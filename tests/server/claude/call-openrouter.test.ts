@@ -96,39 +96,59 @@ const sse = (events: Record<string, unknown>[]) =>
 		.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
 		.join('')}`;
 
-const streamBody = sse([
-	{
-		type: 'message_start',
-		message: {
-			id: 'msg_or_2',
-			type: 'message',
-			role: 'assistant',
-			model: 'openai/gpt-5-mini',
-			content: [],
-			stop_reason: null,
-			stop_sequence: null,
-			usage: { input_tokens: 30_000, output_tokens: 1 }
-		}
-	},
-	{ type: 'ping' },
-	{
-		type: 'content_block_start',
-		index: 0,
-		content_block: { type: 'thinking', thinking: '', signature: '' }
-	},
-	{ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Plan' } },
-	{ type: 'content_block_stop', index: 0 },
-	{ type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
-	{ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Hal' } },
-	{ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'lo' } },
-	{ type: 'content_block_stop', index: 1 },
-	{
-		type: 'message_delta',
-		delta: { stop_reason: 'end_turn', stop_sequence: null },
-		usage: { output_tokens: 50, cache_read_input_tokens: 20_000 }
-	},
-	{ type: 'message_stop' }
-]);
+// OpenRouter reports a Messages stream's usage in message_delta, before message_stop
+// (https://openrouter.ai/docs/api_reference/streaming); the cost comes with it.
+const STREAMED_COST = 0.00915;
+
+const streamOf = (
+	startUsage: Record<string, unknown> = { input_tokens: 30_000, output_tokens: 1 },
+	deltaUsage: Record<string, unknown> = {
+		output_tokens: 50,
+		cache_read_input_tokens: 20_000,
+		cost: STREAMED_COST,
+		is_byok: false
+	}
+) =>
+	sse([
+		{
+			type: 'message_start',
+			message: {
+				id: 'msg_or_2',
+				type: 'message',
+				role: 'assistant',
+				model: 'openai/gpt-5-mini',
+				content: [],
+				stop_reason: null,
+				stop_sequence: null,
+				usage: startUsage
+			}
+		},
+		{ type: 'ping' },
+		{
+			type: 'content_block_start',
+			index: 0,
+			content_block: { type: 'thinking', thinking: '', signature: '' }
+		},
+		{ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Plan' } },
+		{ type: 'content_block_stop', index: 0 },
+		{ type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+		{ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Hal' } },
+		{ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'lo' } },
+		{ type: 'content_block_stop', index: 1 },
+		{
+			type: 'message_delta',
+			delta: { stop_reason: 'end_turn', stop_sequence: null },
+			usage: deltaUsage
+		},
+		{ type: 'message_stop' }
+	]);
+
+const streamBody = streamOf();
+
+const streamResponse = (body: string) =>
+	new Response(body, {
+		headers: { 'content-type': 'text/event-stream', 'x-generation-id': 'gen-stream' }
+	});
 
 const load = async () => {
 	vi.resetModules();
@@ -190,7 +210,7 @@ describe('callClaude with an OpenRouter model', () => {
 			model: 'openai/gpt-5-mini',
 			max_tokens: 16_000,
 			output_config: { effort: 'medium' },
-			provider: { data_collection: 'deny' },
+			provider: { data_collection: 'deny', max_price: { prompt: 0.250001, completion: 2.000002 } },
 			messages: params.messages
 		});
 		expect(body).not.toHaveProperty('container');
@@ -281,10 +301,110 @@ describe('callClaude with an OpenRouter model', () => {
 			'usage-1',
 			expect.objectContaining({
 				status: 'succeeded',
-				costUsd: (30_000 * 0.25 + 50 * 2 + 20_000 * 0.025) / 1e6,
+				costUsd: STREAMED_COST,
 				requestId: 'gen-stream'
 			})
 		);
+	});
+
+	test.each([
+		[
+			'only in message_delta',
+			{ input_tokens: 30_000, output_tokens: 1 },
+			{ output_tokens: 50, cost: 0.0123 },
+			0.0123
+		],
+		[
+			'as a zero in message_start and the real one in message_delta',
+			{ input_tokens: 30_000, output_tokens: 1, cost: 0 },
+			{ output_tokens: 50, cost: 0.0123 },
+			0.0123
+		],
+		[
+			'nowhere: the catalog prices apply',
+			{ input_tokens: 30_000, output_tokens: 1 },
+			{ output_tokens: 50 },
+			(30_000 * 0.25 + 50 * 2) / 1e6
+		],
+		[
+			'only as a zero in message_start: the catalog prices apply',
+			{ input_tokens: 30_000, output_tokens: 1, cost: 0 },
+			{ output_tokens: 50 },
+			(30_000 * 0.25 + 50 * 2) / 1e6
+		]
+	])('settles a stream whose cost comes %s', async (_name, start, delta, costUsd) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => streamResponse(streamOf(start, delta)))
+		);
+		const { mod } = await load();
+		const response = await call(mod, { stream: {} });
+		expect(budget.settleCall).toHaveBeenCalledWith(
+			'usage-1',
+			expect.objectContaining({ status: 'succeeded', costUsd, outputTokens: 50 })
+		);
+		expect(mod.responseCostUsd(response)).toBe(costUsd);
+	});
+
+	test('a provider refusal sent as an error is a free refusal, reported as a warning', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json(
+					{
+						type: 'error',
+						error: {
+							type: 'invalid_request_error',
+							message: 'flagged: secret prompt',
+							error_type: 'content_policy_violation'
+						}
+					},
+					{ status: 403 }
+				)
+			)
+		);
+		const { mod } = await load();
+		const error = await call(mod).catch((e: unknown) => e);
+		expect(error).toMatchObject({ kind: 'invalid_request', topic: 'refusal', retryable: false });
+		expect(JSON.stringify(error)).not.toContain('secret');
+		expect(sentry.captureException).not.toHaveBeenCalled();
+		expect(sentry.captureMessage).toHaveBeenCalledWith('Claude refused a request', {
+			level: 'warning',
+			tags: { model: MODEL, feature: 'ai_task', category: 'provider_block', provider: 'openrouter' }
+		});
+		expect(budget.settleCall.mock.calls[0]![1]).toMatchObject({ costUsd: 0 });
+	});
+
+	test('no provider within the routing rules is not retried and is reported', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json(
+					{
+						type: 'error',
+						error: {
+							type: 'api_error',
+							message: 'No endpoints found matching your data policy and max price'
+						}
+					},
+					{ status: 503 }
+				)
+			)
+		);
+		const { mod } = await load();
+		await expect(call(mod)).rejects.toMatchObject({
+			kind: 'no_provider',
+			status: 503,
+			retryable: false
+		});
+		expect(sentry.captureException).toHaveBeenCalledWith(
+			expect.objectContaining({ kind: 'no_provider' }),
+			{ tags: { model: MODEL, provider: 'openrouter' } }
+		);
+		expect(budget.settleCall.mock.calls[0]![1]).toMatchObject({
+			costUsd: 0,
+			errorCode: 'no_provider'
+		});
 	});
 
 	test('a stream that breaks off before its end is billed as unknown', async () => {
@@ -522,7 +642,7 @@ describe('callClaude with an OpenRouter model', () => {
 		expect(openrouter).toHaveBeenCalledWith(
 			expect.objectContaining({
 				model: 'openai/gpt-5-mini',
-				provider: { data_collection: 'deny' }
+				provider: expect.objectContaining({ data_collection: 'deny' })
 			}),
 			expect.anything()
 		);

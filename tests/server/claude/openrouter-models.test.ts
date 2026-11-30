@@ -70,6 +70,7 @@ describe('toModelInfo', () => {
 			outputUsdPerMtok: 10,
 			cacheReadUsdPerMtok: 1.25,
 			cacheWriteUsdPerMtok: 2.5,
+			longPrompt: null,
 			contextLength: 128000,
 			maxOutputTokens: 16384,
 			supportsTools: true,
@@ -581,5 +582,100 @@ describe('fetchOpenRouterModel', () => {
 		const fetcher = stub(page([GPT_4O]));
 		const found = await fetchOpenRouterModel('openai/gpt-4o', fetcher as unknown as typeof fetch);
 		expect(toModelInfo(found)).toMatchObject({ inputUsdPerMtok: 2.5, outputUsdPerMtok: 10 });
+	});
+});
+
+const GEMINI_25_PRO = {
+	id: 'google/gemini-2.5-pro',
+	canonical_slug: 'google/gemini-2.5-pro',
+	name: 'Google: Gemini 2.5 Pro',
+	context_length: 1048576,
+	architecture: {
+		modality: 'text+image+file->text',
+		input_modalities: ['text', 'image', 'file', 'audio'],
+		output_modalities: ['text'],
+		tokenizer: 'Gemini',
+		instruct_type: null
+	},
+	pricing: {
+		prompt: '0.00000125',
+		completion: '0.00001',
+		input_cache_read: '0.00000031',
+		input_cache_write: '0.000001625',
+		overrides: [
+			{
+				min_prompt_tokens: 200000,
+				prompt: '0.0000025',
+				completion: '0.000015',
+				input_cache_read: '0.000000625'
+			}
+		]
+	},
+	top_provider: { context_length: 1048576, max_completion_tokens: 65536, is_moderated: false },
+	supported_parameters: ['include_reasoning', 'max_tokens', 'reasoning', 'tool_choice', 'tools'],
+	endpoints: ['/api/v1/chat/completions', '/api/v1/messages', '/api/v1/responses']
+};
+
+const tiered = (overrides: unknown[]) =>
+	({
+		...GEMINI_25_PRO,
+		pricing: { ...GEMINI_25_PRO.pricing, overrides }
+	}) as OpenRouterModelRecord;
+
+describe('toModelInfo with price overrides', () => {
+	test('stores a long-prompt tier, keeping the base price of every key it leaves out', () => {
+		expect(toModelInfo(GEMINI_25_PRO as OpenRouterModelRecord)).toMatchObject({
+			inputUsdPerMtok: 1.25,
+			outputUsdPerMtok: 10,
+			cacheReadUsdPerMtok: 0.31,
+			cacheWriteUsdPerMtok: 1.625,
+			longPrompt: {
+				aboveTokens: 200000,
+				inputUsdPerMtok: 2.5,
+				outputUsdPerMtok: 15,
+				cacheReadUsdPerMtok: 0.625,
+				cacheWriteUsdPerMtok: 1.625
+			},
+			supportsReasoning: true
+		});
+	});
+
+	test('has no tier without overrides', () => {
+		expect(toModelInfo(tiered([])).longPrompt).toBeNull();
+	});
+
+	test.each([
+		[
+			'a price by time of day',
+			[{ utc_start: '14:00', utc_end: '18:00', prompt: '0.0000025' }],
+			'The price of this model changes with the time, which the budget cannot price'
+		],
+		[
+			'a price by weekday',
+			[{ utc_days: [0, 6], prompt: '0.000001' }],
+			'The price of this model changes with the time, which the budget cannot price'
+		],
+		[
+			'two long-prompt tiers',
+			[
+				{ min_prompt_tokens: 128000, prompt: '0.000002' },
+				{ min_prompt_tokens: 200000, prompt: '0.000003' }
+			],
+			'This model has price tiers the budget cannot price'
+		],
+		[
+			'an override without a threshold',
+			[{ prompt: '0.000002' }],
+			'This model has price tiers the budget cannot price'
+		],
+		[
+			'a fractional threshold',
+			[{ min_prompt_tokens: 1.5, prompt: '0.000002' }],
+			'This model has price tiers the budget cannot price'
+		]
+	])('refuses %s', (_name, overrides, message) => {
+		expect(() => toModelInfo(tiered(overrides))).toThrow(
+			expect.objectContaining({ status: 400, message })
+		);
 	});
 });

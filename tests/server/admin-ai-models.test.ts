@@ -148,6 +148,7 @@ describe('listAiModels', () => {
 			outputUsdPerMtok: 10,
 			cacheReadUsdPerMtok: 1.25,
 			cacheWriteUsdPerMtok: 2.5,
+			longPrompt: null,
 			contextLength: 128000,
 			maxOutputTokens: 16384,
 			supportsTools: true,
@@ -219,6 +220,11 @@ describe('addOpenRouterModel', () => {
 			outputUsdPerMtok: 10,
 			cacheReadUsdPerMtok: 1.25,
 			cacheWriteUsdPerMtok: 2.5,
+			longPromptAboveTokens: null,
+			longInputUsdPerMtok: null,
+			longOutputUsdPerMtok: null,
+			longCacheReadUsdPerMtok: null,
+			longCacheWriteUsdPerMtok: null,
 			contextLength: 128000,
 			maxOutputTokens: 16384,
 			supportsTools: true,
@@ -836,5 +842,59 @@ describe('deleteAiModel', () => {
 		queueResults([[stored], [], [], []]);
 		await expect(deleteAiModel(failingCommit(), ADMIN, ID)).rejects.toBe(commitFailure);
 		expect(h.invalidateModelCatalog).not.toHaveBeenCalled();
+	});
+});
+
+describe('the server default and long-prompt tiers', () => {
+	test('refuses to disable the server default, like deleting it', async () => {
+		h.config.model = ID;
+		queueResults([[row()]]);
+		await expect(updateAiModel(db as never, ADMIN, ID, { enabled: false })).rejects.toMatchObject({
+			status: 409,
+			message: 'This model is the server default (CLAUDE_MODEL)'
+		});
+		expect(callsOf('update')).toEqual([]);
+		expect(h.invalidateModelCatalog).not.toHaveBeenCalled();
+	});
+
+	test('still reprices or renames the server default', async () => {
+		h.config.model = ID;
+		queueResults([[row()], [{ count: 0 }], [row({ label: 'Renamed' })], []]);
+		const view = await updateAiModel(db as never, ADMIN, ID, { label: 'Renamed' });
+		expect(view.label).toBe('Renamed');
+		expect(view.isDefault).toBe(true);
+	});
+
+	test('stores the long-prompt tier OpenRouter lists and shows it', async () => {
+		const tiered = {
+			...GPT_4O,
+			pricing: {
+				...GPT_4O.pricing,
+				overrides: [{ min_prompt_tokens: 128000, prompt: '0.000005', completion: '0.00002' }]
+			}
+		};
+		const created = row({
+			longPromptAboveTokens: 128000,
+			longInputUsdPerMtok: 5,
+			longOutputUsdPerMtok: 20,
+			longCacheReadUsdPerMtok: 1.25,
+			longCacheWriteUsdPerMtok: 2.5
+		});
+		queueResults([[created], []]);
+		const view = await addOpenRouterModel(db as never, ADMIN, 'openai/gpt-4o', fetcherFor(tiered));
+		expect(callsOf('values')[0]!.args[0]).toMatchObject({
+			longPromptAboveTokens: 128000,
+			longInputUsdPerMtok: 5,
+			longOutputUsdPerMtok: 20,
+			longCacheReadUsdPerMtok: 1.25,
+			longCacheWriteUsdPerMtok: 2.5
+		});
+		expect(view.longPrompt).toEqual({
+			aboveTokens: 128000,
+			inputUsdPerMtok: 5,
+			outputUsdPerMtok: 20,
+			cacheReadUsdPerMtok: 1.25,
+			cacheWriteUsdPerMtok: 2.5
+		});
 	});
 });

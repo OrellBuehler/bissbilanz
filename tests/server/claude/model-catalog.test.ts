@@ -287,3 +287,45 @@ describe('providers', () => {
 		expect(ids.isOpenRouterModelId('claude-opus-5-5')).toBe(false);
 	});
 });
+
+describe('long-prompt tiers of catalog models', () => {
+	const tiered = row({
+		longPromptAboveTokens: 200_000,
+		longInputUsdPerMtok: 2.5,
+		longOutputUsdPerMtok: 15,
+		longCacheReadUsdPerMtok: 0.625,
+		longCacheWriteUsdPerMtok: 1.625
+	});
+
+	test('maps the tier of a row, and none when a column is missing', () => {
+		expect(catalog.toCatalogEntry(tiered as never).longPrompt).toEqual({
+			aboveTokens: 200_000,
+			input: 2.5,
+			output: 15,
+			cacheRead: 0.625,
+			cacheWrite: 1.625
+		});
+		expect(
+			catalog.toCatalogEntry({ ...tiered, longCacheWriteUsdPerMtok: null } as never)
+		).not.toHaveProperty('longPrompt');
+	});
+
+	test('prices a call above the threshold at the tier, like the Anthropic table', () => {
+		cache.replaceCatalog([catalog.toCatalogEntry(tiered as never)]);
+		expect(pricing.pricingFor(FLASH, 200_000)).toMatchObject({ input: 0.3, output: 2.5 });
+		expect(pricing.pricingFor(FLASH, 200_001)).toMatchObject({ input: 2.5, output: 15 });
+		expect(
+			pricing.priceUsage(FLASH, {
+				input_tokens: 150_000,
+				output_tokens: 1_000_000,
+				cache_read_input_tokens: 60_000
+			})
+		).toBe(round(150_000 * 2.5e-6 + 15 + 60_000 * 0.625e-6));
+		expect(pricing.maxCallCostUsd(FLASH, 100_000, 0)).toBe(round(100_000 * 0.3833e-6));
+		expect(pricing.maxCallCostUsd(FLASH, 250_000, 0)).toBe(round(250_000 * 2.5e-6));
+	});
+});
+
+function round(value: number) {
+	return Math.round(value * 1e6) / 1e6;
+}

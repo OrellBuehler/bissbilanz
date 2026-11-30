@@ -1076,3 +1076,20 @@ describe('task model', () => {
 		expect(h.captureException).not.toHaveBeenCalled();
 	});
 });
+
+describe('a provider that declines as an error', () => {
+	test('dismisses the task as refused, like a refusal stop reason', async () => {
+		h.callClaude.mockRejectedValueOnce(
+			new errors.ClaudeApiError({
+				kind: 'invalid_request',
+				status: 403,
+				retryable: false,
+				topic: 'refusal'
+			})
+		);
+		await processTask(TASK_ID, options());
+		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_refused');
+		expect(h.retryOrDismissRun).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
+	});
+});

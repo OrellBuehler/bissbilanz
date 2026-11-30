@@ -3276,3 +3276,21 @@ describe('a model that cannot read photos', () => {
 		expect(finalized()).toEqual([failedWith('images_unsupported')]);
 	});
 });
+
+describe('a provider that declines as an error', () => {
+	test('ends the run as a refusal without retrying', async () => {
+		script(
+			new ClaudeApiError({
+				kind: 'invalid_request',
+				status: 403,
+				retryable: false,
+				topic: 'refusal'
+			}),
+			message([text('Never asked')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(sleep).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('refusal')]);
+	});
+});

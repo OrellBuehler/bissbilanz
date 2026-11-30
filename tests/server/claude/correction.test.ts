@@ -400,3 +400,18 @@ describe('models of a correction', () => {
 		);
 	});
 });
+
+describe('a provider that declines a correction as an error', () => {
+	test('fails the correction as refused', async () => {
+		h.callClaude.mockRejectedValue(
+			new errors.ClaudeApiError({
+				kind: 'invalid_request',
+				status: 403,
+				retryable: false,
+				topic: 'refusal'
+			})
+		);
+		await processCorrection(TASK_ID, options());
+		expect(h.failCorrection).toHaveBeenCalledWith(ctxOf(), 'claude_refused');
+	});
+});

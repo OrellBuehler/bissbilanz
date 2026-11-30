@@ -7,8 +7,11 @@ const {
 	fromOpenRouterMessage,
 	generationIdOf,
 	mapOpenRouterError,
+	maxPriceOf,
+	portableToolUseId,
 	reportedCostUsd,
-	toOpenRouterRequest
+	toOpenRouterRequest,
+	withStreamedCost
 } = await import('$lib/server/claude/openrouter');
 const { ClaudeAbortedError, ClaudeApiError } = await import('$lib/server/claude/errors');
 
@@ -56,12 +59,30 @@ const request = (
 });
 
 describe('toOpenRouterRequest', () => {
-	test('sends the slug and the privacy routing', () => {
+	test('sends the slug, the privacy routing and the catalog prices as the most to pay', () => {
 		const sent = toOpenRouterRequest(request(), entry());
 		expect(sent.model).toBe('openai/gpt-5-mini');
-		expect(sent.provider).toEqual({ data_collection: 'deny' });
+		expect(sent.provider).toEqual({
+			data_collection: 'deny',
+			max_price: maxPriceOf(entry())
+		});
 		expect(OPENROUTER_PROVIDER_PREFERENCES).toEqual({ data_collection: 'deny' });
 	});
+
+	test.each([0.25, 2, 0.3, 0.075, 1.25, 15, 0])(
+		'max_price of %s per million tokens never falls below it and adds at most a hair',
+		(price) => {
+			const { prompt, completion } = maxPriceOf(
+				entry({ pricing: { input: price, output: price, cacheRead: 0, cacheWrite: 0 } })
+			);
+			for (const ceiling of [prompt, completion]) {
+				if (price > 0) expect(ceiling).toBeGreaterThan(price);
+				expect(ceiling / 1e6).toBeGreaterThanOrEqual(price / 1e6);
+				expect(ceiling - price).toBeLessThanOrEqual(price * 1e-6 + 1e-6);
+				expect(Number(ceiling.toFixed(6))).toBe(ceiling);
+			}
+		}
+	);
 
 	test('keeps max_tokens within the output limit of the model', () => {
 		expect(toOpenRouterRequest(request(), entry()).max_tokens).toBe(16_000);
@@ -357,7 +378,9 @@ describe('mapOpenRouterError', () => {
 			'invalid_request',
 			false
 		],
-		[404, { type: 'not_found_error', error_type: 'not_found' }, 'invalid_request', false],
+		[404, { type: 'not_found_error', error_type: 'not_found' }, 'no_provider', false],
+		[503, { type: 'api_error' }, 'no_provider', false],
+		[503, { type: 'api_error', error_type: 'provider_overloaded' }, 'server', true],
 		[500, { type: 'api_error', error_type: 'server' }, 'server', true],
 		[502, { type: 'api_error', error_type: 'provider_unavailable' }, 'server', true],
 		[503, { type: 'overloaded_error', error_type: 'provider_overloaded' }, 'server', true],
@@ -465,5 +488,104 @@ describe('mapOpenRouterError', () => {
 		const aborted = new ClaudeAbortedError();
 		expect(mapOpenRouterError(aborted)).toBe(aborted);
 		expect(mapOpenRouterError(new TypeError('boom'))).toBeNull();
+	});
+});
+
+describe('provider refusals arriving as errors', () => {
+	test.each(['refusal', 'content_policy_violation'])('%s is a refusal, not retried', (type) => {
+		const error = Anthropic.APIError.generate(
+			403,
+			{ type: 'error', error: { type: 'invalid_request_error', error_type: type, message: 'x' } },
+			undefined,
+			new Headers()
+		);
+		expect(mapOpenRouterError(error)).toMatchObject({
+			kind: 'invalid_request',
+			topic: 'refusal',
+			retryable: false,
+			status: 403
+		});
+	});
+
+	test('a moderation block mid-stream is a refusal too', () => {
+		const error = new Anthropic.APIError(
+			undefined,
+			{ type: 'error', error: { type: 'invalid_request_error', error_type: 'refusal' } },
+			undefined,
+			new Headers()
+		);
+		expect(mapOpenRouterError(error)).toMatchObject({ topic: 'refusal', retryable: false });
+	});
+});
+
+describe('withStreamedCost', () => {
+	const streamed = (usage: Record<string, unknown>) =>
+		({ ...answer(), usage }) as unknown as Anthropic.Message;
+
+	test('takes the cost from message_delta', () => {
+		const message = withStreamedCost(streamed({ input_tokens: 10, output_tokens: 5 }), {
+			output_tokens: 5,
+			cost: 0.0042,
+			is_byok: false
+		});
+		expect(message.usage).toEqual({
+			input_tokens: 10,
+			output_tokens: 5,
+			cost: 0.0042,
+			is_byok: false
+		});
+		expect(reportedCostUsd(message.usage)).toBe(0.0042);
+	});
+
+	test('never keeps a cost from message_start', () => {
+		const message = withStreamedCost(
+			streamed({ input_tokens: 10, output_tokens: 1, cost: 0, cost_details: {}, is_byok: true }),
+			{ output_tokens: 5, cost: 0.0042 }
+		);
+		expect(message.usage).toEqual({ input_tokens: 10, output_tokens: 1, cost: 0.0042 });
+		const none = withStreamedCost(streamed({ input_tokens: 10, output_tokens: 1, cost: 0 }), {
+			output_tokens: 5
+		});
+		expect(none.usage).toEqual({ input_tokens: 10, output_tokens: 1 });
+		expect(reportedCostUsd(none.usage)).toBeNull();
+	});
+
+	test('leaves a stream without a delta without a cost', () => {
+		expect(
+			withStreamedCost(streamed({ input_tokens: 3, output_tokens: 2, cost: 0 }), undefined).usage
+		).toEqual({ input_tokens: 3, output_tokens: 2 });
+		expect(
+			withStreamedCost(streamed({ input_tokens: 3, output_tokens: 2 }), { cost: null }).usage
+		).toEqual({ input_tokens: 3, output_tokens: 2 });
+	});
+});
+
+describe('tool_use ids', () => {
+	test('keeps ids a Claude model accepts and maps others to a stable valid id', () => {
+		expect(portableToolUseId('call_bPQO3MRISnlDU09qwfs1xkZv')).toBe(
+			'call_bPQO3MRISnlDU09qwfs1xkZv'
+		);
+		expect(portableToolUseId('toolu_01A-b_c')).toBe('toolu_01A-b_c');
+		const mapped = portableToolUseId('functions.log_food:0');
+		expect(mapped).toMatch(/^toolu_or_[0-9a-f]{24}$/);
+		expect(portableToolUseId('functions.log_food:0')).toBe(mapped);
+		expect(portableToolUseId('functions.log_food:1')).not.toBe(mapped);
+	});
+
+	test('the normalized answer carries the mapped ids, so tool results reference them', () => {
+		const message = fromOpenRouterMessage(
+			answer({
+				content: [
+					{ type: 'tool_use', id: 'functions.log_food:0', name: 'log_food', input: {} },
+					{ type: 'tool_use', id: 'call_ok', name: 'log_food', input: {} }
+				],
+				stop_reason: 'tool_use'
+			}),
+			'openrouter:x/y'
+		);
+		const ids = message.content.map((block) => (block.type === 'tool_use' ? block.id : null));
+		expect(ids[0]).toMatch(/^toolu_or_[0-9a-f]{24}$/);
+		expect(ids[1]).toBe('call_ok');
+		for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9_-]+$/);
 	});
 });

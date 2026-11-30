@@ -1650,6 +1650,33 @@ describe('postMessage: photos and the chat model', () => {
 		cache.replaceCatalog([]);
 	});
 
+	test('refuses a message to a conversation that already holds photos', async () => {
+		const cache = await import('$lib/server/claude/catalog-cache');
+		cache.replaceCatalog([
+			{
+				id: NO_PHOTOS,
+				providerModel: 'deepseek/deepseek-v3.2',
+				label: 'DeepSeek V3.2',
+				pricing: { input: 0.28, output: 0.42, cacheRead: 0.028, cacheWrite: 0.28 },
+				contextLength: 163_840,
+				maxOutputTokens: null,
+				supportsTools: true,
+				supportsImages: false,
+				supportsReasoning: true,
+				enabled: true
+			}
+		]);
+		h.getChatGateState.mockResolvedValue({ ...OPEN_GATE, model: NO_PHOTOS });
+		h.transcriptSize.mockResolvedValue({ bytes: 5000, imageBytes: 400_000 });
+		await expect(service.postMessage(UID, CID, input())).rejects.toMatchObject({
+			status: 400,
+			code: 'images_unsupported'
+		});
+		expectCalledWithDb(h.transcriptSize, CID);
+		expectNothingStored();
+		cache.replaceCatalog([]);
+	});
+
 	test('lets photos through for an Anthropic chat model', async () => {
 		h.getChatGateState.mockResolvedValue({ ...OPEN_GATE, model: 'claude-opus-5-5' });
 		h.ownsUpload.mockResolvedValue(false);
@@ -1663,7 +1690,8 @@ describe('postMessage: photos and the chat model', () => {
 		const response = service.chatErrorResponse(new service.ChatRequestError('images_unsupported'));
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({
-			error: 'The assistant model of this account cannot read photos',
+			error:
+				'The assistant model of this account cannot read photos; start a new chat without photos',
 			code: 'images_unsupported'
 		});
 	});
