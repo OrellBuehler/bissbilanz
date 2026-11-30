@@ -262,9 +262,9 @@ struct InsightsView: View {
         if let streaks {
             CardView {
                 HStack(spacing: 16) {
-                    Label(L10n.streaks, systemImage: "flame")
-                        .font(.ledger(.subheadline))
-                        .fontWeight(.semibold)
+                    Text(L10n.streaks)
+                        .ledgerType(.eyebrow)
+                        .foregroundStyle(Ledger.ink)
                     Spacer()
                     streakStat(streaks.currentStreak, label: L10n.currentStreak, color: accessibleColor(.calories))
                     streakStat(streaks.longestStreak, label: L10n.longestStreak, color: accessibleColor(.fiber))
@@ -484,26 +484,21 @@ struct InsightsView: View {
     private var calendarHeatmapCard: some View {
         CardView {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    LedgerSectionHeader(L10n.calendarHeatmap)
-                    Spacer()
-                    Button {
-                        calendarMonth = calendarMonth.adding(months: -1)
-                        Task { await loadCalendar() }
-                    } label: {
-                        Image(systemName: "chevron.left")
+                LedgerSectionHeader(L10n.calendarHeatmap) {
+                    HStack(spacing: 0) {
+                        LedgerIconButton(systemImage: "chevron.left", accessibilityLabel: L10n.previousMonth) {
+                            calendarMonth = calendarMonth.adding(months: -1)
+                            Task { await loadCalendar() }
+                        }
+                        Text(DateFormatting.monthYear(from: calendarMonth))
+                            .ledgerType(.labelMedium)
+                            .foregroundStyle(Ledger.ink)
+                        LedgerIconButton(systemImage: "chevron.right", accessibilityLabel: L10n.nextMonth) {
+                            calendarMonth = calendarMonth.adding(months: 1)
+                            Task { await loadCalendar() }
+                        }
                     }
-                    .accessibilityLabel(L10n.previousMonth)
-                    Text(DateFormatting.monthYear(from: calendarMonth))
-                        .font(.ledger(.caption))
-                        .fontWeight(.medium)
-                    Button {
-                        calendarMonth = calendarMonth.adding(months: 1)
-                        Task { await loadCalendar() }
-                    } label: {
-                        Image(systemName: "chevron.right")
-                    }
-                    .accessibilityLabel(L10n.nextMonth)
+                    .padding(.vertical, -12)
                 }
 
                 // Headers and day cells share one column set so the weekday
@@ -725,8 +720,11 @@ struct InsightsView: View {
         if !topFoods.isEmpty {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(L10n.topFoods + " (\(selectedRange)d)", systemImage: "trophy")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.topFoods) {
+                        Text("\(selectedRange)d")
+                            .ledgerType(.metaLarge)
+                            .foregroundStyle(Ledger.secondary)
+                    }
 
                     ForEach(Array(topFoods.enumerated()), id: \.element.id) { index, food in
                         HStack {
