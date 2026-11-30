@@ -21,10 +21,10 @@ struct FoodSleepCard: View {
                     let better = impact.delta >= 0
                     HStack {
                         Text(impact.foodName)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                         Spacer()
                         Text(impact.delta.signedRounded1)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.ledger(.subheadline, weight: .semibold))
                             .monospacedDigit()
                             .foregroundStyle(better ? MacroColors.fiber : MacroColors.protein)
                         Text(
@@ -33,7 +33,7 @@ struct FoodSleepCard: View {
                                 Int(impact.occurrences)
                             )
                         )
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
@@ -81,7 +81,7 @@ struct PreSleepWindowCard: View {
         InsightCardView(title: L10n.insightsPreSleepWindowTitle, sectionId: "pre_sleep_window") {
             if let summary, !summary.dailyWindows.isEmpty {
                 Text(L10n.insightsLastMealValue(summary.avgLastMealTime))
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.ledger(.title, weight: .bold))
                     .foregroundStyle(MacroColors.calories)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 InsightRow(label: L10n.insightsFirstMeal, value: summary.avgFirstMealTime)
@@ -119,7 +119,7 @@ struct CaffeineSleepCard: View {
                     result.estimatedCutoffHour.map { L10n.insightsCaffeineCutoff(Int(truncating: $0)) }
                         ?? L10n.insightsCaffeineNoCutoff
                 )
-                .font(.system(.title, design: .rounded, weight: .bold))
+                .font(.ledger(.title, weight: .bold))
                 .foregroundStyle(MacroColors.calories)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(result.hourlyImpact.prefix(8), id: \.hour) { impact in

@@ -162,7 +162,7 @@ struct RecipeEditSheet: View {
                     Section {
                         Text(inlineMessage)
                             .foregroundStyle(.red)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                     }
                 }
             }
@@ -222,12 +222,12 @@ struct RecipeEditSheet: View {
                     }
                 } else {
                     Text(L10n.recipeStepsLimit(RecipeStepLimits.maxSteps))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Text(L10n.recipeStepsUnavailable)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -252,7 +252,7 @@ struct RecipeEditSheet: View {
         let number = (steps.firstIndex(where: { $0.id == step.id }) ?? 0) + 1
         return VStack(alignment: .leading, spacing: 8) {
             Text(L10n.recipeStepNumber(number))
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
             TextField(L10n.recipeStepPlaceholder, text: stepTextBinding(for: step.id), axis: .vertical)
                 .lineLimit(editMode.isEditing ? (1 ... 2) : (2 ... 10))
@@ -678,7 +678,7 @@ struct FoodPicker: View {
                     .foregroundStyle(.primary)
                 if !detail.isEmpty {
                     Text(detail)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             }

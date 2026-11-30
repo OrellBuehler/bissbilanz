@@ -118,7 +118,7 @@ struct ImageCropSheet: View {
                         BackgroundRemovalMessage(removal: removal)
                         BackgroundRemovalToggle(removal: removal)
                         Label(L10n.cropPhotoHint, systemImage: "hand.draw")
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)

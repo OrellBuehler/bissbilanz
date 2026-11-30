@@ -24,16 +24,18 @@ enum AccessibleMacroColor {
         }
     }
 
+    /// The Ledger hues, light and dark (see `Ledger`). The widgets and the
+    /// watch still draw with `MacroColors`.
     static func base(_ macro: Macro) -> Color {
         switch macro {
-        case .calories: MacroColors.calories
-        case .protein: MacroColors.protein
-        case .carbs: MacroColors.carbs
-        case .fat: MacroColors.fat
-        case .fiber: MacroColors.fiber
-        case .fasting: MacroColors.fasting
-        case .water: MacroColors.water
-        case .activity: MacroColors.activity
+        case .calories: Ledger.accent
+        case .protein: Ledger.protein
+        case .carbs: Ledger.carbs
+        case .fat: Ledger.fat
+        case .fiber: Ledger.fiber
+        case .fasting: Ledger.fasting
+        case .water: Ledger.water
+        case .activity: Ledger.activity
         }
     }
 
@@ -58,11 +60,11 @@ enum AccessibleMacroColor {
         switch macro {
         case .calories: Color(red: 0.329, green: 0.573, blue: 0.969) // #5492F7
         case .protein: Color(red: 0.949, green: 0.400, blue: 0.400) // #F26666
-        case .carbs: MacroColors.carbs
-        case .fat: MacroColors.fat
-        case .fiber: MacroColors.fiber
+        case .carbs: Ledger.carbs
+        case .fat: Ledger.fat
+        case .fiber: Ledger.fiber
         case .fasting: Color(red: 0.522, green: 0.533, blue: 0.957) // #8588F4
-        case .water: MacroColors.water
+        case .water: Ledger.water
         case .activity: Color(red: 0.635, green: 0.490, blue: 0.973) // #A27DF8
         }
     }

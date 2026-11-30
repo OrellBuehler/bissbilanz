@@ -106,7 +106,7 @@ private struct ChatMarkdownCode: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             Text(text)
-                .font(.callout.monospaced())
+                .font(.ledgerMono(.callout))
                 .padding(10)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

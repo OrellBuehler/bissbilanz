@@ -161,18 +161,18 @@ private struct SettingsAiProcessorRows: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle")
             }
-            .font(.footnote)
+            .font(.ledger(.footnote))
             .foregroundStyle(.orange)
             Text(L10n.aiTaskProcessorClaudePrivacy)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
         case .selectable:
             Text(L10n.aiTaskProcessorClaudePrivacy)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
             if isClaudeChosen, let remaining = preferencesRepository.claudeCapability?.remainingBudgetUsd {
                 Text(L10n.aiTaskProcessorClaudeRemaining(remaining))
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
             }
         }
@@ -202,7 +202,7 @@ private struct SettingsAiDeviceRows: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle")
             }
-            .font(.footnote)
+            .font(.ledger(.footnote))
             .foregroundStyle(.orange)
         }
 
@@ -225,6 +225,6 @@ private struct SettingsAiDeviceRows: View {
             Spacer()
             Text(value).foregroundStyle(.secondary)
         }
-        .font(.footnote)
+        .font(.ledger(.footnote))
     }
 }

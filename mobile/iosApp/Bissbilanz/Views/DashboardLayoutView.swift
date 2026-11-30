@@ -45,7 +45,7 @@ struct DashboardLayoutView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(for: section))
                 Text(description(for: section))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)

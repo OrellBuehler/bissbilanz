@@ -35,7 +35,7 @@ struct FoodDuplicatesView: View {
                 List {
                     Section {
                         Text(L10n.foodsDuplicatesDescription)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     ForEach(groups) { group in
@@ -71,7 +71,7 @@ struct FoodDuplicatesView: View {
                     Text(food.name)
                     if let brand = food.brand, !brand.isEmpty {
                         Text(brand)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }

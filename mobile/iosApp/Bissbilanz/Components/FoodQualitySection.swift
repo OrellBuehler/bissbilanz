@@ -16,7 +16,7 @@ struct FoodQualitySection: View {
                 if let nutriScore = food.nutriScore {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.nutriScore)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                         nutriScoreBadge(nutriScore)
                             .accessibilityElement(children: .ignore)
@@ -28,7 +28,7 @@ struct FoodQualitySection: View {
                 if let novaGroup = food.novaGroup {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.novaGroup)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                         novaGroupBadge(novaGroup)
                             .accessibilityElement(children: .combine)
@@ -39,10 +39,10 @@ struct FoodQualitySection: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
                             Text(L10n.additives)
-                                .font(.subheadline)
+                                .font(.ledger(.subheadline))
                                 .foregroundStyle(.secondary)
                             Text("\(additives.count)")
-                                .font(.caption2)
+                                .font(.ledger(.caption2))
                                 .fontWeight(.bold)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 2)
@@ -53,7 +53,7 @@ struct FoodQualitySection: View {
                         .accessibilityElement(children: .combine)
                         ForEach(additives, id: \.self) { additive in
                             Text(formatAdditive(additive))
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -102,14 +102,14 @@ struct FoodQualitySection: View {
 
         return HStack(spacing: 10) {
             Text("\(group)")
-                .font(.body)
+                .font(.ledger(.body))
                 .fontWeight(.bold)
                 .foregroundStyle(.white)
                 .frame(width: 36, height: 36)
                 .background(info.1)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             Text(info.0)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .fontWeight(.medium)
                 .foregroundStyle(info.1)
         }
@@ -134,11 +134,11 @@ struct FoodQualitySection: View {
                 } label: {
                     HStack {
                         Text(L10n.ingredients)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                         Spacer()
                         Image(systemName: ingredientsExpanded ? "chevron.up" : "chevron.down")
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
@@ -148,11 +148,11 @@ struct FoodQualitySection: View {
                 .accessibilityValue(ingredientsExpanded ? L10n.collapse : L10n.expand)
             } else {
                 Text(L10n.ingredients)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
             }
             Text(text)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(isLong && !ingredientsExpanded ? 3 : nil)
         }

@@ -11,21 +11,18 @@ struct Chip: View {
         self.tint = tint
     }
 
+    /// No capsule in Ledger: a small mono figure in its colour.
     var body: some View {
         HStack(spacing: 4) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.caption2.weight(.bold))
+                    .font(.ledger(.caption2, weight: .semibold))
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(.brand(.caption, weight: .semibold))
-                .monospacedDigit()
+                .ledgerType(.metaLarge)
                 .lineLimit(1)
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(tint.opacity(0.14), in: Capsule())
     }
 }

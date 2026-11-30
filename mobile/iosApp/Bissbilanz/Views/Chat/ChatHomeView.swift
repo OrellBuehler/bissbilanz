@@ -126,7 +126,7 @@ struct ChatHomeView: View {
             Button(L10n.chatStartChat) {
                 openChat = store.startNewChat()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
         }
     }
 
@@ -239,7 +239,7 @@ private struct ChatConversationRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title ?? L10n.chatNewChat)
-                    .font(.body)
+                    .font(.ledger(.body))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                 subtitle
@@ -263,15 +263,15 @@ private struct ChatConversationRow: View {
     private var subtitle: some View {
         if isWaiting {
             Text(L10n.chatWaitingForYou)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.orange)
         } else if isWorking {
             Text(L10n.chatWorking)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         } else if let when = ChatFormatting.relative(item.lastMessageAt ?? item.updatedAt) {
             Text(when)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
     }

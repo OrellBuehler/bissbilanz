@@ -140,11 +140,11 @@ struct FastingView: View {
                             .monospacedDigit()
                             .multilineTextAlignment(.center)
                         Text(L10n.fastingOfTargetHours(session.targetHours))
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                         if progress >= 1 {
                             Label(L10n.fastingTargetReached, systemImage: "checkmark.circle.fill")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.green)
                         }
                     }
@@ -168,14 +168,14 @@ struct FastingView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.fastingStarted)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                         HStack(spacing: 4) {
                             Text(startLabel(session.startedAt))
-                                .font(.headline)
+                                .font(.ledger(.headline))
                                 .monospacedDigit()
                             Image(systemName: "pencil")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -191,15 +191,15 @@ struct FastingView: View {
                     }
                 } label: {
                     Label(L10n.fastingChangeTarget, systemImage: "slider.horizontal.3")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(L10n.fastingEnds)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                     Text(DateFormatting.timeString(from: session.targetEndDate))
-                        .font(.headline)
+                        .font(.ledger(.headline))
                         .monospacedDigit()
                 }
             }
@@ -209,11 +209,11 @@ struct FastingView: View {
                 showEndConfirmation = true
             } label: {
                 Text(L10n.endFast)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
             .tint(MacroColors.fasting)
         }
     }
@@ -229,7 +229,7 @@ struct FastingView: View {
                 .accessibilityHidden(true)
 
             Text(L10n.fastingNotRunning)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
 
             Picker(L10n.fastingProtocol, selection: $selectedProtocol) {
@@ -248,11 +248,11 @@ struct FastingView: View {
                 .pickerStyle(.wheel)
                 .frame(height: 100)
                 Text(L10n.fastingCustomDescription(customHours))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             } else if let fasting = selectedProtocol.fastingHours {
                 Text(L10n.fastingProtocolDescription(fasting: fasting, eating: 24 - fasting))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
 
@@ -264,7 +264,7 @@ struct FastingView: View {
             VStack(spacing: 8) {
                 HStack {
                     Text(L10n.fastingStartedAt)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     Spacer()
                     if let start = customStart {
                         Button {
@@ -274,7 +274,7 @@ struct FastingView: View {
                                 "\(DateFormatting.displayString(from: start)), "
                                     + DateFormatting.timeString(from: start)
                             )
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .monospacedDigit()
                             .foregroundStyle(showsCustomStartPicker ? Color.accentColor : Color.primary)
                             .padding(.horizontal, 11)
@@ -299,7 +299,7 @@ struct FastingView: View {
                             showsCustomStartPicker = true
                         } label: {
                             Label(L10n.fastingStartNow, systemImage: "pencil")
-                                .font(.subheadline)
+                                .font(.ledger(.subheadline))
                         }
                     }
                 }
@@ -327,11 +327,11 @@ struct FastingView: View {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             } label: {
                 Text(L10n.startFast)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
             .tint(MacroColors.fasting)
         }
         .card()
@@ -344,7 +344,7 @@ struct FastingView: View {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
             Text(L10n.fastingLiveActivityHint)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -356,12 +356,12 @@ struct FastingView: View {
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.history)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .fontWeight(.medium)
 
             if history.isEmpty {
                 Text(L10n.fastingNoHistory)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
@@ -370,7 +370,7 @@ struct FastingView: View {
                     }
                 }
                 Text(L10n.fastingHistoryHint)
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(.tertiary)
             }
         }
@@ -385,18 +385,18 @@ struct FastingView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(DateFormatting.displayString(from: session.startedAt))
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     Text(historySubtitle(session))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text(FastingFormatting.duration(session.duration ?? 0))
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .monospacedDigit()
                 if session.reachedTarget {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.green)
                         .accessibilityLabel(L10n.fastingTargetReached)
                 }

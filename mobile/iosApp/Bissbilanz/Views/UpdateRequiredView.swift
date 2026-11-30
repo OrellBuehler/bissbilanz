@@ -22,12 +22,12 @@ struct UpdateRequiredView: View {
                     .accessibilityHidden(true)
 
                 Text(L10n.updateRequiredTitle)
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .fontWeight(.bold)
                     .multilineTextAlignment(.center)
 
                 Text(L10n.updateRequiredMessage(minVersion: minVersion))
-                    .font(.body)
+                    .font(.ledger(.body))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -38,7 +38,7 @@ struct UpdateRequiredView: View {
                 Text(L10n.updateRequiredButton)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
             .controlSize(.large)
 
             Spacer()

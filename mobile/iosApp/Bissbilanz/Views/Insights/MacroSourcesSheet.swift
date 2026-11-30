@@ -124,28 +124,28 @@ struct MacroSourcesSheet: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(rank).")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                     .frame(width: 22, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.foodName)
                         .lineLimit(1)
                     Text("\(food.count)× · \(amount.formatted(.number.precision(.fractionLength(0 ... 1)))) g")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("\(Int((share * 100).rounded()))%")
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(
                             AccessibleMacroColor.color(macro.accessibleMacro, colorScheme: colorScheme, contrast: colorSchemeContrast)
                         )
                     Text(L10n.macroSourcesShareHint)
-                        .font(.caption2)
+                        .font(.ledger(.caption2))
                         .foregroundStyle(.secondary)
                 }
             }

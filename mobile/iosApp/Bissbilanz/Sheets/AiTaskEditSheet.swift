@@ -209,7 +209,7 @@ struct AiTaskEditSheet: View {
                     } label: {
                         Label(L10n.takePhoto, systemImage: "camera")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                 }
 
                 PhotosPicker(
@@ -219,7 +219,7 @@ struct AiTaskEditSheet: View {
                 ) {
                     Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
             }
         }
 

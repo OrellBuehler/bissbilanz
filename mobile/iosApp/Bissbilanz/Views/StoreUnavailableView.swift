@@ -21,18 +21,18 @@ struct StoreUnavailableView: View {
                     .accessibilityHidden(true)
 
                 Text(L10n.storeUnavailableTitle)
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .fontWeight(.bold)
                     .multilineTextAlignment(.center)
 
                 Text(L10n.storeUnavailableMessage)
-                    .font(.body)
+                    .font(.ledger(.body))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 
                 if hasBackup {
                     Text(L10n.storeUnavailableBackupNote)
-                        .font(.footnote)
+                        .font(.ledger(.footnote))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -43,7 +43,7 @@ struct StoreUnavailableView: View {
                     Text(L10n.storeUnavailableSupport)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
             }
 

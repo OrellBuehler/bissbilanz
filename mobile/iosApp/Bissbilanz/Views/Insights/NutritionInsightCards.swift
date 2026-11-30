@@ -45,7 +45,7 @@ struct NOVAScoreCard: View {
                         tint: headlineTint
                     )
                     Text(L10n.insightsNovaTaggedPct(result.coveragePct.rounded0))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 InsightFootnote(
@@ -101,7 +101,7 @@ struct OmegaRatioCard: View {
                         tint: statusTint
                     )
                     Text(statusLabel)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                         .foregroundStyle(statusTint)
                 }
                 HStack {
@@ -116,11 +116,11 @@ struct OmegaRatioCard: View {
     private func omegaStat(_ grams: Double, name: String, tint: Color) -> some View {
         VStack(spacing: 2) {
             Text(L10n.insightsGramsPerDay(grams.rounded1))
-                .font(.headline)
+                .font(.ledger(.headline))
                 .monospacedDigit()
                 .foregroundStyle(tint)
             Text(name)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -160,12 +160,12 @@ struct DIIScoreCard: View {
                         tint: result.score < 0 ? MacroColors.fiber : MacroColors.protein
                     )
                     Text(classificationLabel)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                         .foregroundStyle(classificationTint)
                 }
                 if !result.contributors.isEmpty {
                     Text(L10n.insightsDiiTopContributors)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(result.contributors.prefix(3), id: \.nutrient) { contributor in
                         InsightRow(
@@ -284,7 +284,7 @@ struct CalorieCyclingCard: View {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
             } else {
                 Text(patternLabel)
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.ledger(.title, weight: .bold))
                     .foregroundStyle(patternTint)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .top) {
@@ -304,7 +304,7 @@ struct CalorieCyclingCard: View {
                     Spacer()
                     Text(L10n.insightsLowDays(Int(result.lowDays)))
                 }
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
             }
         }
@@ -339,7 +339,7 @@ struct WeekdayWeekendCard: View {
     private func dayColumn(_ label: String, _ stats: DayStats) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.subheadline.weight(.semibold))
+                .font(.ledger(.subheadline, weight: .semibold))
             macroStat(stats.avgCalories, unit: L10n.insightsKcalUnit, tint: MacroColors.calories)
             macroStat(stats.avgProtein, unit: L10n.insightsGProtein, tint: MacroColors.protein)
             macroStat(stats.avgCarbs, unit: L10n.insightsGCarbs, tint: MacroColors.carbs)
@@ -351,11 +351,11 @@ struct WeekdayWeekendCard: View {
     private func macroStat(_ value: Double, unit: String, tint: Color) -> some View {
         HStack(spacing: 4) {
             Text("\(value.rounded0)")
-                .font(.subheadline.weight(.bold))
+                .font(.ledger(.subheadline, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
             Text(unit)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
     }
@@ -443,7 +443,7 @@ struct FoodDiversityCard: View {
                         tint: MacroColors.calories
                     )
                     Text(trendLabel)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                         .foregroundStyle(trendTint)
                 }
                 InsightFootnote(text: L10n.insightsDiversityBasedOn(Int(result.sampleSize)))

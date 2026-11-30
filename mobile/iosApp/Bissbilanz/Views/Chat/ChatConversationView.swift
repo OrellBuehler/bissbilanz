@@ -368,7 +368,7 @@ struct ChatLoadFailedView: View {
             Text(notice.message)
         } actions: {
             Button(L10n.retry, action: retry)
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
         }
     }
 }

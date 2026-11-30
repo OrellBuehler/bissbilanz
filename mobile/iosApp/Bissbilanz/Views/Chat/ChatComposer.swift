@@ -71,7 +71,7 @@ struct ChatComposer: View {
             }
             if isTooLong {
                 Text(L10n.chatTextTooLong(ChatLimits.maxTextLength))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.red)
             }
         }
@@ -127,7 +127,7 @@ struct ChatComposer: View {
                 .disabled(!isEnabled)
             if length > ChatLimits.maxTextLength - 500 {
                 Text(verbatim: "\(length)/\(ChatLimits.maxTextLength)")
-                    .font(.caption2.monospacedDigit())
+                    .font(.ledgerMono(.caption2))
                     .foregroundStyle(isTooLong ? Color.red : Color.secondary)
             }
         }
@@ -152,7 +152,7 @@ struct ChatComposer: View {
             }
         } label: {
             Image(systemName: "photo.badge.plus")
-                .font(.title3)
+                .font(.ledger(.title3))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -166,7 +166,7 @@ struct ChatComposer: View {
         if showsStop {
             Button(action: onStop) {
                 Image(systemName: isStopping ? "hourglass" : "stop.circle.fill")
-                    .font(.title)
+                    .font(.ledger(.title))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -175,7 +175,7 @@ struct ChatComposer: View {
         } else {
             Button(action: send) {
                 Image(systemName: "arrow.up.circle.fill")
-                    .font(.title)
+                    .font(.ledger(.title))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

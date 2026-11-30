@@ -170,13 +170,13 @@ struct FoodPackageExportView: View {
                     images: summary.images,
                     size: ByteCountFormatter.string(fromByteCount: Int64(summary.estimatedBytes), countStyle: .file)
                 ))
-                .font(.subheadline.weight(.medium))
+                .font(.ledger(.subheadline, weight: .medium))
                 if summary.ingredientFoods > 0 {
                     Text(L10n.foodPackageIngredientsAdded(summary.ingredientFoods))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 if summary.overLimit {
-                    Text(L10n.foodPackageTooLarge).font(.caption).foregroundStyle(.red)
+                    Text(L10n.foodPackageTooLarge).font(.ledger(.caption)).foregroundStyle(.red)
                 }
             }
         } else {

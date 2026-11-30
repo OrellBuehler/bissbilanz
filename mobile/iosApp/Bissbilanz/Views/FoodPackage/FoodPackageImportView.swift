@@ -94,7 +94,7 @@ struct FoodPackageImportView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
                 .disabled(importing || analyzing)
                 .padding()
@@ -153,23 +153,23 @@ struct FoodPackageImportView: View {
         let newFoods = preview.newFoods
         Section {
             if let errorMessage {
-                Text(errorMessage).font(.caption).foregroundStyle(.red)
+                Text(errorMessage).font(.ledger(.caption)).foregroundStyle(.red)
             }
             Text(L10n.foodPackageNewCounts(
                 foods: newFoods.items.isEmpty ? newFoods.count : newFoods.items.count,
                 recipes: preview.newRecipes.count
             ))
-            .font(.subheadline.weight(.medium))
+            .font(.ledger(.subheadline, weight: .medium))
             if newFoods.ingredientOnly > 0 {
                 Text(L10n.foodPackageIngredientOnly(newFoods.ingredientOnly))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.ledger(.caption)).foregroundStyle(.secondary)
             }
             Text(foods.count + recipes.count > 0
                 ? L10n.foodPackageConflictCount(foods.count + recipes.count)
                 : L10n.foodPackageNoConflicts)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.ledger(.caption)).foregroundStyle(.secondary)
             ForEach(Array(preview.issues.enumerated()), id: \.offset) { _, issue in
-                Text(issue.message).font(.caption).foregroundStyle(.secondary)
+                Text(issue.message).font(.ledger(.caption)).foregroundStyle(.secondary)
             }
             Button(L10n.foodPackageChooseFile) { showPicker = true }
         }
@@ -253,37 +253,37 @@ struct FoodPackageImportView: View {
                 ))
                 if summary.images + summary.imagesFailed > 0 {
                     Text(L10n.bulkImportPhotos(stored: summary.images, failed: summary.imagesFailed))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 if summary.recipesIgnored > 0 {
                     Text(L10n.bulkImportRecipesIgnored(summary.recipesIgnored))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 if summary.created > 0, !appMode.isLocal {
-                    Text(L10n.bulkImportUploadNote).font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.bulkImportUploadNote).font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 ForEach(Array(summary.issues.prefix(5).enumerated()), id: \.offset) { _, issue in
-                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                    Text(issue).font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
             }
         } else {
             Section {
-                Text(L10n.bulkImportHeadline(info.foodCount)).font(.headline)
+                Text(L10n.bulkImportHeadline(info.foodCount)).font(.ledger(.headline))
                 Text(L10n.bulkImportDetails(images: info.imageCount, sizeMB: info.fileBytes / (1024 * 1024)))
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(L10n.bulkImportNoPreview).font(.subheadline)
+                    .font(.ledger(.caption)).foregroundStyle(.secondary)
+                Text(L10n.bulkImportNoPreview).font(.ledger(.subheadline))
                 if !appMode.isLocal {
-                    Text(L10n.bulkImportUploadNote).font(.subheadline)
+                    Text(L10n.bulkImportUploadNote).font(.ledger(.subheadline))
                 }
                 if info.recipeCount > 0 {
                     Text(L10n.bulkImportRecipesIgnored(info.recipeCount))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 if bulkRun.wasStopped {
-                    Text(L10n.bulkImportStopped).font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.bulkImportStopped).font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
                 if let failure = bulkRun.failure ?? errorMessage {
-                    Text(failure).font(.caption).foregroundStyle(.red)
+                    Text(failure).font(.ledger(.caption)).foregroundStyle(.red)
                 }
             }
             Section {
@@ -295,7 +295,7 @@ struct FoodPackageImportView: View {
                             total: Double(max(progress?.total ?? 1, 1))
                         )
                         Text(L10n.bulkImportProgress(done: progress?.processed ?? 0, total: progress?.total ?? 0))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.ledgerMono(.caption)).foregroundStyle(.secondary)
                     }
                     Button(role: .destructive) {
                         bulkRun.cancel()
@@ -312,7 +312,7 @@ struct FoodPackageImportView: View {
                     } label: {
                         Text(L10n.bulkImportButton(info.foodCount)).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.ledgerPrimary)
                     .controlSize(.large)
                     Button(L10n.foodPackageChooseFile) { showPicker = true }
                 }
@@ -380,7 +380,7 @@ struct FoodPackageImportView: View {
         onChange: @escaping (FoodPackageAction) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.foodPackageApplyAll).font(.caption).foregroundStyle(.secondary)
+            Text(L10n.foodPackageApplyAll).font(.ledger(.caption)).foregroundStyle(.secondary)
             FoodPackageActionPicker(value: value, allowed: FoodPackageAction.allCases, onChange: onChange)
         }
     }
@@ -398,7 +398,7 @@ struct FoodPackageImportView: View {
                 keptBoth: result.keptBoth.recipes, skipped: result.skipped.recipes
             ))
             ForEach(Array(result.issues.enumerated()), id: \.offset) { _, issue in
-                Text(issue.message).font(.caption).foregroundStyle(.secondary)
+                Text(issue.message).font(.ledger(.caption)).foregroundStyle(.secondary)
             }
         }
     }
@@ -584,12 +584,12 @@ struct FoodPackageActionPicker: View {
                     onChange(action)
                 } label: {
                     Text(Self.label(action))
-                        .font(.caption.weight(.medium))
+                        .font(.ledger(.caption, weight: .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .tint(selected ? .accentColor : .secondary)
                 .background(selected ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 8))
                 .disabled(!allowed.contains(action))
@@ -618,20 +618,20 @@ private struct FoodPackageNewFoodRow: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(item.name).font(.subheadline.weight(.medium))
+                    Text(item.name).font(.ledger(.subheadline, weight: .medium))
                     if item.isIngredient {
                         Text(L10n.foodPackageIngredientBadge)
-                            .font(.caption2.weight(.semibold))
+                            .font(.ledger(.caption2, weight: .semibold))
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.quaternary, in: .capsule)
                     }
                 }
                 if let brand = item.brand, !brand.isEmpty {
-                    Text(brand).font(.caption).foregroundStyle(.secondary)
+                    Text(brand).font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.ledger(.caption)).foregroundStyle(.secondary)
                 if !item.recipes.isEmpty {
-                    Text(L10n.foodPackageUsedIn(recipeNames)).font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.foodPackageUsedIn(recipeNames)).font(.ledger(.caption)).foregroundStyle(.secondary)
                 }
             }
             .opacity(mapped == nil ? 1 : 0.6)
@@ -640,13 +640,13 @@ private struct FoodPackageNewFoodRow: View {
             if let mapped {
                 HStack(spacing: 8) {
                     Label(L10n.foodPackageWillUse(mapped.name), systemImage: "checkmark.circle.fill")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(MacroColors.fiber)
                     Spacer(minLength: 8)
                     Button(action: onUndo) {
                         Label(L10n.foodPackageUndoMapping, systemImage: "arrow.uturn.backward")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .controlSize(.small)
                     .accessibilityHint(L10n.foodPackageUndoMappingHint(item.name))
                 }
@@ -654,7 +654,7 @@ private struct FoodPackageNewFoodRow: View {
                 Button(action: onChoose) {
                     Label(L10n.foodPackageUseMyFood, systemImage: "arrow.left.arrow.right")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.small)
                 .accessibilityHint(L10n.foodPackageUseMyFoodHint(item.name))
             }
@@ -682,12 +682,12 @@ private struct FoodPackageFoodConflictRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(reasonLabel)
-                .font(.caption2.weight(.semibold))
+                .font(.ledger(.caption2, weight: .semibold))
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(.quaternary, in: .capsule)
             if !conflict.alsoMatches.isEmpty {
                 Text(L10n.foodPackageAlsoMatches(conflict.alsoMatches.map(\.name).joined(separator: ", ")))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.ledger(.caption)).foregroundStyle(.secondary)
             }
             HStack(alignment: .top, spacing: 8) {
                 FoodPackageFoodSide(title: L10n.foodPackageIncoming, item: conflict.incoming)
@@ -696,7 +696,7 @@ private struct FoodPackageFoodConflictRow: View {
             FoodPackageActionPicker(value: action, allowed: conflict.allowed, onChange: onChange)
             ForEach(notes, id: \.self) { note in
                 Label(note, systemImage: "info.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.ledger(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -744,7 +744,7 @@ private struct FoodPackageRecipeConflictRow: View {
             FoodPackageActionPicker(value: action, allowed: conflict.allowed, onChange: onChange)
             if conflict.notes.contains("replace_changes_history") {
                 Label(L10n.foodPackageNoteRecipeHistory(conflict.existing.entryCount), systemImage: "info.circle")
-                    .font(.caption).foregroundStyle(action == .replace ? .red : .secondary)
+                    .font(.ledger(.caption)).foregroundStyle(action == .replace ? .red : .secondary)
             }
         }
         .padding(.vertical, 4)
@@ -752,11 +752,11 @@ private struct FoodPackageRecipeConflictRow: View {
 
     private func side(_ title: String, name: String, ingredients: [String], imageUrl: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased()).font(.caption2).foregroundStyle(.secondary)
+            Text(title.uppercased()).font(.ledger(.caption2)).foregroundStyle(.secondary)
             FoodPackageThumbnail(imageUrl: imageUrl)
-            Text(name).font(.subheadline.weight(.medium)).lineLimit(2)
-            Text(L10n.foodPackageIngredients(ingredients.count)).font(.caption).foregroundStyle(.secondary)
-            Text(ingredients.joined(separator: ", ")).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+            Text(name).font(.ledger(.subheadline, weight: .medium)).lineLimit(2)
+            Text(L10n.foodPackageIngredients(ingredients.count)).font(.ledger(.caption)).foregroundStyle(.secondary)
+            Text(ingredients.joined(separator: ", ")).font(.ledger(.caption2)).foregroundStyle(.secondary).lineLimit(3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
@@ -770,23 +770,23 @@ private struct FoodPackageFoodSide: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased()).font(.caption2).foregroundStyle(.secondary)
+            Text(title.uppercased()).font(.ledger(.caption2)).foregroundStyle(.secondary)
             FoodPackageThumbnail(imageUrl: item.imageUrl)
-            Text(item.name).font(.subheadline.weight(.medium)).lineLimit(2)
+            Text(item.name).font(.ledger(.subheadline, weight: .medium)).lineLimit(2)
             if let brand = item.brand {
-                Text(brand).font(.caption).foregroundStyle(.secondary)
+                Text(brand).font(.ledger(.caption)).foregroundStyle(.secondary)
             }
             Text("\(Self.fmt(item.servingSize)) \(item.servingUnit.replacingOccurrences(of: "_", with: " "))")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.ledger(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 Text("\(Self.fmt(item.calories)) kcal").foregroundStyle(MacroColors.calories)
                 Text("\(Self.fmt(item.protein))P").foregroundStyle(MacroColors.protein)
                 Text("\(Self.fmt(item.carbs))C").foregroundStyle(MacroColors.carbs)
                 Text("\(Self.fmt(item.fat))F").foregroundStyle(MacroColors.fat)
             }
-            .font(.caption2.monospacedDigit())
+            .font(.ledgerMono(.caption2))
             if let barcode = item.barcode {
-                Text(barcode).font(.caption2).foregroundStyle(.secondary)
+                Text(barcode).font(.ledger(.caption2)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

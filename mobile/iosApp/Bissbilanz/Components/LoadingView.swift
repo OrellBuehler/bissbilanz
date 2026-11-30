@@ -7,7 +7,7 @@ struct LoadingView: View {
         VStack(spacing: 12) {
             ProgressView()
             Text(message)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

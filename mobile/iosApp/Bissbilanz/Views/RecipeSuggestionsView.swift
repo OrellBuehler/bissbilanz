@@ -150,7 +150,7 @@ struct RecipeSuggestionsView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.recipeSuggestionsRemainingLabel)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 remainingStat(L10n.calories, value: remaining.calories, unit: "kcal", color: accessibleColor(.calories))
@@ -167,11 +167,11 @@ struct RecipeSuggestionsView: View {
         let clamped = max(value, 0)
         return VStack(spacing: 2) {
             Text(unit == "kcal" ? "\(MacroFormat.kcal(clamped)) kcal" : "\(MacroFormat.nutrient(clamped)) g")
-                .font(.headline)
+                .font(.ledger(.headline))
                 .monospacedDigit()
                 .foregroundStyle(color)
             Text(label)
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -193,16 +193,16 @@ struct RecipeSuggestionsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(recipe.name)
-                        .font(.body)
+                        .font(.ledger(.body))
                     if recipe.isFavorite {
                         Image(systemName: "star.fill")
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(.yellow)
                             .accessibilityHidden(true)
                     }
                     Spacer()
                     Text("\(MacroFormat.servings(suggestion.servings))\u{00D7}")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .fontWeight(.medium)
                         .foregroundStyle(.secondary)
                 }
@@ -216,9 +216,9 @@ struct RecipeSuggestionsView: View {
                     Text("F \(MacroFormat.nutrient(suggestion.fat))")
                         .foregroundStyle(accessibleColor(.fat))
                 }
-                .font(.caption)
+                .font(.ledger(.caption))
                 Text(L10n.recipeSuggestionsFitPercent(suggestion.fit))
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(.tertiary)
             }
         }
@@ -253,7 +253,7 @@ struct RecipeSuggestionsView: View {
             } label: {
                 Text(L10n.createRecipe)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
         }
     }
 

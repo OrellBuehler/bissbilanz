@@ -105,7 +105,7 @@ struct PendingChangeSheet: View {
                 Section {
                     ForEach(details.notes, id: \.self) { note in
                         Text(note)
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -150,15 +150,15 @@ struct PendingChangeSheet: View {
     private func header(_ summary: PendingChangeSummary, type: String, parked: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: PendingChangeDescriber.icon(forType: type))
-                .font(.title3)
+                .font(.ledger(.title3))
                 .foregroundStyle(parked ? Color.red : Color.accentColor)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary.primary)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                 if let secondary = summary.secondary {
                     Text(secondary)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -201,7 +201,7 @@ struct PendingChangeSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.pendingDetailReason)
                 Text(reason)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.red)
             }
         }
@@ -221,28 +221,28 @@ private struct PendingChangeFieldRow: View {
         if let oldValue = field.oldValue, oldValue != field.value {
             VStack(alignment: .leading, spacing: 4) {
                 Text(field.label)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(oldValue)
                         .strikethrough()
                         .foregroundStyle(.secondary)
                     Image(systemName: "arrow.right")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     Text(field.value)
                 }
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
             }
             .accessibilityElement(children: .combine)
         } else if field.value.contains("\n") {
             VStack(alignment: .leading, spacing: 4) {
                 Text(field.label)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                 Text(field.value)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
             }
             .accessibilityElement(children: .combine)
         } else {

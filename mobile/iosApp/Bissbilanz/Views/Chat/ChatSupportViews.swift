@@ -44,13 +44,13 @@ struct ChatEmptyState: View {
         VStack(spacing: 20) {
             VStack(spacing: 8) {
                 Image(systemName: ChatSymbols.chat)
-                    .font(.largeTitle)
+                    .font(.ledger(.largeTitle))
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
                 Text(L10n.chatEmptyTitle)
-                    .font(.title3.weight(.semibold))
+                    .font(.ledger(.title3, weight: .semibold))
                 Text(L10n.chatEmptyMessage)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -84,7 +84,7 @@ private struct ChatSuggestionButton: View {
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .font(.subheadline)
+            .font(.ledger(.subheadline))
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -104,12 +104,12 @@ struct ChatPrivacyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(L10n.chatPrivacyTitle, systemImage: "hand.raised")
-                .font(.subheadline.weight(.semibold))
+                .font(.ledger(.subheadline, weight: .semibold))
             Text(L10n.chatPrivacyBody)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
             Text(L10n.chatPrivacyChanges)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
@@ -123,11 +123,11 @@ struct ChatPrivacyCard: View {
     @ViewBuilder
     private var actions: some View {
         Button(L10n.chatPrivacyAcknowledge, action: onAcknowledge)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
             .controlSize(.small)
         if let url = ChatPrivacyLink.url(baseURL: api.baseURL) {
             Link(L10n.privacyPolicy, destination: url)
-                .font(.footnote)
+                .font(.ledger(.footnote))
         }
     }
 }
@@ -188,9 +188,9 @@ struct ChatUnavailableBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.message)
-                    .font(.footnote.weight(.medium))
+                    .font(.ledger(.footnote, weight: .medium))
                 Text(L10n.chatComposerDisabled)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -207,13 +207,13 @@ struct ChatNoticeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(notice.message, systemImage: "info.circle")
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
             if notice.offersNewChat, let onNewChat {
                 Button(action: onNewChat) {
                     Label(L10n.chatNewChat, systemImage: ChatSymbols.newChat)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.small)
             }
         }

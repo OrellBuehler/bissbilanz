@@ -28,7 +28,7 @@ struct AiTaskPhotoNote: View {
                 Text(L10n.aiMealEstimateUsesFirstPhotos(estimateLimit))
             }
         }
-        .font(.caption)
+        .font(.ledger(.caption))
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
     }

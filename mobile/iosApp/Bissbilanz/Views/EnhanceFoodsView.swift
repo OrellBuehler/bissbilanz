@@ -19,7 +19,7 @@ struct EnhanceFoodsView: View {
         List {
             Section {
                 Text(L10n.enhanceFoodsExplanation)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
             }
             if !connectivity.isOnline {
@@ -103,7 +103,7 @@ struct EnhanceFoodsView: View {
             HStack(spacing: 12) {
                 ProgressView()
                 Text(L10n.enhanceFoodsJobProgress(job))
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
             }
             ProgressView(value: Self.fraction(job.processed, of: job.total))
             countsText(updated: job.updated, notFound: job.notFound, failed: job.failed)
@@ -118,7 +118,7 @@ struct EnhanceFoodsView: View {
             if let job = status.job {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Self.lastRunText(job))
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     countsText(updated: job.updated, notFound: job.notFound, failed: job.failed)
                 }
             }
@@ -149,10 +149,10 @@ struct EnhanceFoodsView: View {
                 ProgressView()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.enhanceFoodsProgress(sweep.done, sweep.total))
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     if let detail = Self.sweepDetail(sweep) {
                         Text(detail)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -175,7 +175,7 @@ struct EnhanceFoodsView: View {
             if let summary = Self.sweepSummary(sweep) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(summary)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     countsText(updated: sweep.updated, notFound: sweep.notFound, failed: sweep.failed)
                 }
             }
@@ -184,7 +184,7 @@ struct EnhanceFoodsView: View {
 
     private func countsText(updated: Int, notFound: Int, failed: Int) -> some View {
         Text(L10n.enhanceFoodsCounts(updated: updated, notFound: notFound, failed: failed))
-            .font(.caption)
+            .font(.ledger(.caption))
             .foregroundStyle(.secondary)
             .monospacedDigit()
     }

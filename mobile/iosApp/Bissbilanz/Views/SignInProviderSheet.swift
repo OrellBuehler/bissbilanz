@@ -43,7 +43,7 @@ struct SignInProviderButtons: View {
 
                 if let appleErrorMessage {
                     Text(appleErrorMessage)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
                 }
@@ -68,9 +68,9 @@ struct SignInProviderButtons: View {
         .controlSize(.large)
 
         if provider == .infomaniak {
-            button.buttonStyle(.borderedProminent)
+            button.buttonStyle(.ledgerPrimary)
         } else {
-            button.buttonStyle(.bordered)
+            button.buttonStyle(.ledgerSecondary)
         }
     }
 
@@ -169,7 +169,7 @@ struct SignInProviderSheet: View {
             ScrollView {
                 VStack(spacing: 24) {
                     Text(message)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     SignInProviderButtons(prompt: prompt)

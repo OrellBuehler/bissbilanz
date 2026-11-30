@@ -100,12 +100,12 @@ struct LoginView: View {
                     .accessibilityHidden(true)
 
                 Text(L10n.appName)
-                    .font(.largeTitle)
+                    .font(.ledger(.largeTitle))
                     .fontWeight(.bold)
                     .foregroundStyle(MacroColors.calories)
 
                 Text(L10n.trackNutrition)
-                    .font(.body)
+                    .font(.ledger(.body))
                     .foregroundStyle(.secondary)
             }
 
@@ -119,11 +119,11 @@ struct LoginView: View {
                         Text(L10n.continueWithoutAccount)
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .controlSize(.large)
 
                     Text(L10n.localModeExplainer)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }

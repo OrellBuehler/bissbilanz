@@ -89,11 +89,11 @@ struct AIMealReviewView: View {
                 Form {
                     Section {
                         Text(L10n.aiMealDisclaimer)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                         if estimate.source == .privateCloudCompute {
                             Label(L10n.aiMealPrivateCloudDisclaimer, systemImage: "cloud")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -138,26 +138,26 @@ struct AIMealReviewView: View {
                     .accessibilityLabel(L10n.aiMealIncludeItem(item.wrappedValue.name))
                 VStack(alignment: .leading, spacing: 2) {
                     TextField(L10n.name, text: item.name)
-                        .font(.body)
+                        .font(.ledger(.body))
                     Text(item.wrappedValue.quantityDescription)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
 
             if let matchedFood = item.wrappedValue.matchedFood {
                 Label(L10n.aiMealMatched(matchedFood.name), systemImage: "checkmark.circle.fill")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.green)
             } else if item.wrappedValue.pendingFoodCreate != nil {
                 Label(L10n.aiTaskProcessorNewFoodBadge, systemImage: "plus.circle.fill")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.blue)
             }
 
             if item.wrappedValue.confidence < 0.5 {
                 Label(L10n.aiMealLowConfidence, systemImage: "exclamationmark.triangle")
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(.orange)
             }
 
@@ -166,7 +166,7 @@ struct AIMealReviewView: View {
                     L10n.aiMealWarning(warning),
                     systemImage: warning.isBlocking ? "exclamationmark.triangle.fill" : "info.circle"
                 )
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(warning.isBlocking ? Color.orange : Color.secondary)
             }
 

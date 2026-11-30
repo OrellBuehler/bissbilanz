@@ -50,7 +50,7 @@ struct RemindersView: View {
                 Section {
                     Text(L10n.remindersEmpty)
                         .foregroundStyle(.secondary)
-                        .font(.footnote)
+                        .font(.ledger(.footnote))
                 }
             } else {
                 Section {
@@ -131,7 +131,7 @@ struct RemindersView: View {
 
             if !notificationsAuthorized {
                 Text(L10n.notificationsDisabled)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.red)
                 Button(L10n.openSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -148,16 +148,16 @@ struct RemindersView: View {
         HStack {
             HStack {
                 Image(systemName: kindIcons[reminder.kind] ?? "bell")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(reminder.enabled ? Color.accentColor : .secondary)
                     .frame(width: 28)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kindLabel(reminder))
-                        .font(.body)
+                        .font(.ledger(.body))
                     Text(summary(reminder))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -226,7 +226,7 @@ struct RemindersView: View {
             if supplementReminders.isEmpty {
                 Text(L10n.remindersSupplementsEmpty)
                     .foregroundStyle(.secondary)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
             } else {
                 ForEach(supplementReminders) { supplement in
                     Button {
@@ -237,7 +237,7 @@ struct RemindersView: View {
                                 .foregroundStyle(.primary)
                             Spacer()
                             Text((supplement.reminderTimes ?? []).joined(separator: ", "))
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }

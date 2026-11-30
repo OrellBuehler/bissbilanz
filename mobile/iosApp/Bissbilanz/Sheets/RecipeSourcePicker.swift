@@ -93,7 +93,7 @@ struct RecipeSourcePicker: View {
                     }
                     Text("\(MacroFormat.nutrient(recipe.totalServings)) \(L10n.servings.lowercased())")
                 }
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
             }
         }
@@ -181,7 +181,7 @@ struct RecipeAmountStep: View {
                 }
                 if let factor, let calories = recipe.calories {
                     Text(L10n.addFromRecipePreview(Int((calories * factor).rounded())))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             } header: {
@@ -194,7 +194,7 @@ struct RecipeAmountStep: View {
                 Section {
                     Text(errorMessage)
                         .foregroundStyle(.red)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                 }
             }
         }

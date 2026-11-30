@@ -7,20 +7,20 @@ struct ErrorView: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.largeTitle)
+                .font(.ledger(.largeTitle))
                 .foregroundStyle(.secondary)
 
             Text(L10n.somethingWentWrong)
-                .font(.headline)
+                .font(.ledger(.headline))
 
             Text(error.localizedDescription)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
             if let retryAction {
                 Button(L10n.retry, action: retryAction)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
             }
         }
         .padding()

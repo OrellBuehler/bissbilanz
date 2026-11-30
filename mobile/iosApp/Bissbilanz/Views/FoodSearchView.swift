@@ -231,21 +231,21 @@ struct FoodSearchView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(recipe.name)
-                        .font(.body)
+                        .font(.ledger(.body))
                         .foregroundStyle(.primary)
                     if let calories = recipe.caloriesPerServing {
                         Text("\(Int(calories)) cal")
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(accessibleColor(.calories))
                     }
                 }
                 Spacer()
                 Label(L10n.recipe, systemImage: "book")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                 if recipe.isFavorite {
                     Image(systemName: "star.fill")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.yellow)
                         .accessibilityHidden(true)
                 }
@@ -346,7 +346,7 @@ struct FoodSearchView: View {
         return VStack(spacing: 8) {
             if count < 2 {
                 Text(L10n.foodsSelectHint)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -356,7 +356,7 @@ struct FoodSearchView: View {
                 } label: {
                     Label(L10n.foodPackageShare, systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .disabled(count < 1)
 
                 Button {
@@ -370,7 +370,7 @@ struct FoodSearchView: View {
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .disabled(count < 2 || count > Self.maxMergeSelection)
             }
             .controlSize(.large)
@@ -492,7 +492,7 @@ struct FoodSearchView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hit.name)
-                        .font(.body)
+                        .font(.ledger(.body))
                         .foregroundStyle(.primary)
                     HStack(spacing: 4) {
                         Text("\(Int(hit.calories)) cal")
@@ -506,12 +506,12 @@ struct FoodSearchView: View {
                         Text("F\(Int(hit.fat))")
                             .foregroundStyle(accessibleColor(.fat))
                     }
-                    .font(.caption)
+                    .font(.ledger(.caption))
                 }
                 Spacer()
                 if let brand = hit.brand, !brand.isEmpty {
                     Text(brand)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -630,7 +630,7 @@ struct FoodSearchView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(food.name)
-                    .font(.body)
+                    .font(.ledger(.body))
                     .foregroundStyle(.primary)
                 HStack(spacing: 4) {
                     Text("\(Int(food.calories)) cal")
@@ -644,17 +644,17 @@ struct FoodSearchView: View {
                     Text("F\(Int(food.fat))")
                         .foregroundStyle(accessibleColor(.fat))
                 }
-                .font(.caption)
+                .font(.ledger(.caption))
             }
             Spacer()
             if let brand = food.brand {
                 Text(brand)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.tertiary)
             }
             if food.isFavorite {
                 Image(systemName: "star.fill")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.yellow)
                     .accessibilityHidden(true)
             }
@@ -683,7 +683,7 @@ struct FoodSearchView: View {
                     Task { await quickLogFood(food) }
                 } label: {
                     Image(systemName: "plus.circle.fill")
-                        .font(.title3)
+                        .font(.ledger(.title3))
                         .foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(.borderless)
@@ -984,11 +984,11 @@ struct LogFoodForm: View {
                     .accessibilityHidden(true)
                 HStack {
                     Text(food.name)
-                        .font(.headline)
+                        .font(.ledger(.headline))
                     Spacer()
                     if let brand = food.brand {
                         Text(brand)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }

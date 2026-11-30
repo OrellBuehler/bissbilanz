@@ -146,16 +146,16 @@ struct SleepView: View {
     private var lastNightCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.lastNight)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
             Text(formatSleepDuration(entries.first?.durationMinutes ?? 0))
-                .font(.title2)
+                .font(.ledger(.title2))
                 .fontWeight(.bold)
                 .foregroundStyle(Color.indigo.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(latestDateText)
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,16 +183,16 @@ struct SleepView: View {
             : Double(recent.map(\.quality).reduce(0, +)) / Double(recent.count)
         return VStack(alignment: .leading, spacing: 4) {
             Text(L10n.sevenDayAverage)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
             Text(recent.isEmpty ? "—" : formatSleepDuration(avgMinutes))
-                .font(.title2)
+                .font(.ledger(.title2))
                 .fontWeight(.bold)
                 .foregroundStyle(Color.purple.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(recent.isEmpty ? "" : "\(L10n.sleepQuality) \(String(format: "%.1f", avgQuality))/10")
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -212,7 +212,7 @@ struct SleepView: View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.trend)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 Picker(L10n.range, selection: $selectedRange) {
                     ForEach(RangeOption.allCases) { option in
@@ -238,7 +238,7 @@ struct SleepView: View {
                         AxisValueLabel {
                             if let hours = value.as(Double.self) {
                                 Text("\(hours, specifier: "%.0f")h")
-                                    .font(.caption2)
+                                    .font(.ledger(.caption2))
                             }
                         }
                         AxisGridLine()
@@ -342,16 +342,16 @@ struct SleepEntryRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let date = DateFormatting.date(from: entry.entryDate) {
                         Text(DateFormatting.displayString(from: date))
-                            .font(.body)
+                            .font(.ledger(.body))
                             .foregroundStyle(.primary)
                     } else {
                         Text(entry.entryDate)
-                            .font(.body)
+                            .font(.ledger(.body))
                             .foregroundStyle(.primary)
                     }
                     if let notes = entry.notes, !notes.isEmpty {
                         Text(notes)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -361,7 +361,7 @@ struct SleepEntryRow: View {
                     Text(formatSleepDuration(entry.durationMinutes))
                         .foregroundStyle(.secondary)
                     Text("\(formatSleepQuality(entry.quality))/10")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(Color.purple.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
                 }
             }
@@ -534,12 +534,12 @@ struct AddSleepSheet: View {
                     .accessibilityElement(children: .combine)
                     HStack(spacing: 8) {
                         Text(L10n.sleepQualityPoor)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(.secondary)
                         Slider(value: $quality, in: 1 ... 10, step: 1)
                             .accessibilityLabel(L10n.sleepQuality)
                         Text(L10n.sleepQualityGreat)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(.secondary)
                     }
                 }

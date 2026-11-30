@@ -113,11 +113,11 @@ struct BarcodeScannerView: View {
                     Spacer()
                     VStack(spacing: 12) {
                         Text(L10n.barcodeLookupFailed)
-                            .font(.headline)
+                            .font(.ledger(.headline))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                         Text(L10n.barcodeLookupFailedHint)
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.white.opacity(0.7))
                             .multilineTextAlignment(.center)
 
@@ -220,9 +220,9 @@ struct BarcodeScannerView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text(L10n.cameraRequired)
-                .font(.headline)
+                .font(.ledger(.headline))
             Text(L10n.enableCameraHint)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button(L10n.openSettings) {

@@ -180,7 +180,7 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(L10n.caloriesTrend, systemImage: "chart.xyaxis.line")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     Chart(dailyStats, id: \.date) { stat in
                         LineMark(
@@ -237,7 +237,7 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(L10n.mealBreakdown, systemImage: "chart.pie")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     Chart(meals, id: \.mealType) { meal in
                         SectorMark(
@@ -249,7 +249,7 @@ struct InsightsView: View {
                         .accessibilityValue(MacroFormat.kcal(meal.calories) + " " + L10n.insightsKcalUnit)
                         .annotation(position: .overlay) {
                             Text(L10n.mealName(meal.mealType))
-                                .font(.caption2)
+                                .font(.ledger(.caption2))
                                 .foregroundStyle(.white)
                         }
                     }
@@ -271,7 +271,7 @@ struct InsightsView: View {
             CardView {
                 HStack(spacing: 16) {
                     Label(L10n.streaks, systemImage: "flame")
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .fontWeight(.semibold)
                     Spacer()
                     streakStat(streaks.currentStreak, label: L10n.currentStreak, color: accessibleColor(.calories))
@@ -284,12 +284,12 @@ struct InsightsView: View {
     private func streakStat(_ value: Int, label: String, color: Color) -> some View {
         HStack(spacing: 4) {
             Text("\(value)")
-                .font(.headline)
+                .font(.ledger(.headline))
                 .fontWeight(.bold)
                 .monospacedDigit()
                 .foregroundStyle(color)
             Text(label)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
@@ -305,7 +305,7 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(L10n.macroTrends, systemImage: "chart.xyaxis.line")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     macroTrendRow(
                         L10n.protein,
@@ -340,13 +340,13 @@ struct InsightsView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(label)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .fontWeight(.semibold)
                     .foregroundStyle(color)
                 Spacer()
                 let avg = data.isEmpty ? 0.0 : data.map(\.1).reduce(0, +) / Double(data.count)
                 Text("\(L10n.average): \(Int(avg)) \(unit)")
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(.secondary)
             }
 
@@ -388,7 +388,7 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(L10n.macroBalance, systemImage: "diamond")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     MacroRadarView(axes: axes)
                         .frame(height: 200)
@@ -411,7 +411,7 @@ struct InsightsView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.ledgerSecondary)
                             .tint(macro.color)
                             .accessibilityHint(L10n.macroSourcesHint)
                         }
@@ -437,10 +437,10 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 14) {
                     Label(L10n.goalAchievement, systemImage: "target")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     Text("\(L10n.daysWithinGoal) (\(totalDays) \(L10n.dayPeriod))")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
 
                     VStack(spacing: 14) {
@@ -460,7 +460,7 @@ struct InsightsView: View {
 
         return HStack(spacing: 10) {
             Text(label)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .fontWeight(.semibold)
                 .foregroundStyle(color)
                 .frame(width: 76, alignment: .leading)
@@ -478,7 +478,7 @@ struct InsightsView: View {
             .accessibilityHidden(true)
 
             Text("\(Int(pct * 100))%")
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .fontWeight(.bold)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -497,7 +497,7 @@ struct InsightsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Label(L10n.calendarHeatmap, systemImage: "calendar")
-                        .font(.headline)
+                        .font(.ledger(.headline))
                     Spacer()
                     Button {
                         calendarMonth = calendarMonth.adding(months: -1)
@@ -507,7 +507,7 @@ struct InsightsView: View {
                     }
                     .accessibilityLabel(L10n.previousMonth)
                     Text(DateFormatting.monthYear(from: calendarMonth))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .fontWeight(.medium)
                     Button {
                         calendarMonth = calendarMonth.adding(months: 1)
@@ -526,7 +526,7 @@ struct InsightsView: View {
                 LazyVGrid(columns: gridColumns, spacing: 2) {
                     ForEach(Array(L10n.weekdayHeaders.enumerated()), id: \.offset) { _, header in
                         Text(header)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .fontWeight(.medium)
                             .foregroundStyle(.secondary)
                     }
@@ -548,7 +548,7 @@ struct InsightsView: View {
                                 .frame(height: 28)
                                 .overlay {
                                     Text("\(day)")
-                                        .font(.caption2)
+                                        .font(.ledger(.caption2))
                                         .foregroundStyle(calDay != nil ? .white : .primary)
                                 }
                                 .overlay(alignment: .topTrailing) {
@@ -571,7 +571,7 @@ struct InsightsView: View {
                     legendItem(color: accessibleColor(.calories), label: L10n.hasEntries, symbol: "circle.fill")
                     legendItem(color: Color(.systemGray5), label: L10n.noData, symbol: nil)
                 }
-                .font(.caption2)
+                .font(.ledger(.caption2))
             }
         }
     }
@@ -620,19 +620,19 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(L10n.avgComparison, systemImage: "arrow.left.arrow.right")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     HStack(spacing: 8) {
                         Text("")
                             .frame(width: 88, alignment: .leading)
                         Text(L10n.weekly)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .fontWeight(.semibold)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         Text(L10n.monthly)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .fontWeight(.semibold)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -702,7 +702,7 @@ struct InsightsView: View {
                     .frame(width: 7, height: 7)
                     .accessibilityHidden(true)
                 Text(label)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -710,18 +710,18 @@ struct InsightsView: View {
             // room and never crowd into a wrap or a hyphenated truncation.
             .frame(width: 88, alignment: .leading)
             Text("\(Int(weekly)) \(unit)")
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .monospacedDigit()
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text("\(Int(monthly)) \(unit)")
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text("\(arrow)\(Int(abs(diffPct)))%")
-                .font(.caption)
+                .font(.ledger(.caption))
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(trendColor)
@@ -739,22 +739,22 @@ struct InsightsView: View {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(L10n.topFoods + " (\(selectedRange)d)", systemImage: "trophy")
-                        .font(.headline)
+                        .font(.ledger(.headline))
 
                     ForEach(Array(topFoods.enumerated()), id: \.element.id) { index, food in
                         HStack {
                             Text("\(index + 1).")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 20, alignment: .leading)
                             Text(food.foodName)
                                 .lineLimit(1)
                             Spacer()
                             Text("\(food.count)x")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                             Text("\(Int(food.calories)) cal")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(accessibleColor(.calories))
                         }
                         .padding(.vertical, 2)

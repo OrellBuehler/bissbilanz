@@ -33,7 +33,7 @@ struct MaintenanceView: View {
                 if let error {
                     Text(error)
                         .foregroundStyle(.red)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .padding()
                 }
             }
@@ -47,7 +47,7 @@ struct MaintenanceView: View {
         CardView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.period)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 Picker(L10n.period, selection: $selectedWeeks) {
                     ForEach(weekOptions, id: \.self) { w in
@@ -63,29 +63,29 @@ struct MaintenanceView: View {
         CardView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.bodyComposition)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 HStack {
                     Text(L10n.fatLabel)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(accessibleColor(.fat))
                         .accessibilityHidden(true)
                     Slider(value: $bodyFatRatio, in: 0 ... 1, step: 0.05)
                         .accessibilityLabel(L10n.bodyComposition)
                         .accessibilityValue(compositionAccessibilityValue)
                     Text(L10n.muscleLabel)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(accessibleColor(.protein))
                         .accessibilityHidden(true)
                 }
 
                 HStack {
                     Text("\(MacroFormat.percent(bodyFatRatio * 100)) fat")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text("\(MacroFormat.percent((1 - bodyFatRatio) * 100)) muscle")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityHidden(true)
@@ -110,7 +110,7 @@ struct MaintenanceView: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.ledgerPrimary)
         .controlSize(.large)
         .disabled(isCalculating)
     }
@@ -119,7 +119,7 @@ struct MaintenanceView: View {
         CardView {
             VStack(spacing: 16) {
                 Text(L10n.maintenanceCalories)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 Text(MacroFormat.kcal(result.maintenanceCalories))
                     .font(.system(size: heroNumberSize, weight: .bold))
@@ -128,7 +128,7 @@ struct MaintenanceView: View {
                     .accessibilityValue("\(MacroFormat.kcal(result.maintenanceCalories)) \(L10n.kcalPerDay)")
 
                 Text(L10n.kcalPerDay)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
 
@@ -153,7 +153,7 @@ struct MaintenanceView: View {
         CardView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.dataCoverage)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 resultRow(L10n.totalDays, value: "\(result.totalDays)")
                 resultRow(L10n.weightEntries, value: "\(result.weightEntryCount)")
@@ -168,7 +168,7 @@ struct MaintenanceView: View {
                             .foregroundStyle(.orange)
                             .accessibilityHidden(true)
                         Text(L10n.lowCoverageWarning)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.orange)
                     }
                     .padding(.top, 4)
@@ -185,7 +185,7 @@ struct MaintenanceView: View {
             Text(value)
                 .fontWeight(.medium)
         }
-        .font(.subheadline)
+        .font(.ledger(.subheadline))
         .accessibilityElement(children: .combine)
     }
 

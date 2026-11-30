@@ -29,9 +29,9 @@ struct NutritionLabelScanView: View {
 
             VStack(spacing: 6) {
                 Text(L10n.scanLabel)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                 Text(L10n.scanLabelHint)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -62,7 +62,7 @@ struct NutritionLabelScanView: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)

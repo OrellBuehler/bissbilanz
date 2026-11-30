@@ -106,7 +106,7 @@ struct RecipeCookingView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.title3.weight(.semibold))
+                        .font(.ledger(.title3, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -115,7 +115,7 @@ struct RecipeCookingView: View {
                 Spacer()
 
                 Text(headerTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
 
@@ -144,7 +144,7 @@ struct RecipeCookingView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
             .disabled(page == 0)
 
             Button {
@@ -160,7 +160,7 @@ struct RecipeCookingView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
         }
         .controlSize(.large)
         .padding(.horizontal, 20)
@@ -180,14 +180,14 @@ struct RecipeCookingView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Stepper(value: $servings, in: 0.5 ... 99, step: 0.5) {
                     Text("\(L10n.servings): \(Self.formattedQuantity(servings))")
-                        .font(.title3.weight(.semibold))
+                        .font(.ledger(.title3, weight: .semibold))
                 }
                 .padding(.bottom, 4)
 
                 Text(
                     "\(L10n.cookingIngredientsHint) \(L10n.cookingIngredientsReady(checked.count, of: ingredients.count))"
                 )
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 12)
 
@@ -215,18 +215,18 @@ struct RecipeCookingView: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .foregroundStyle(isChecked ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
                 Text(name)
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .strikethrough(isChecked)
                     .foregroundStyle(isChecked ? Color.secondary : Color.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text("\(Self.formattedQuantity(quantity)) \(ingredient.servingUnit.displayName)")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.trailing)
             }
@@ -269,7 +269,7 @@ struct RecipeCookingView: View {
                 }
 
                 Text(step.text)
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .lineSpacing(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -288,10 +288,10 @@ struct RecipeCookingView: View {
                     .foregroundStyle(.green)
                     .accessibilityHidden(true)
                 Text(L10n.cookingAllDone)
-                    .font(.largeTitle.weight(.bold))
+                    .font(.ledger(.largeTitle, weight: .bold))
                     .multilineTextAlignment(.center)
                 Text(L10n.cookingEnjoy)
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 
@@ -301,7 +301,7 @@ struct RecipeCookingView: View {
                     Label(L10n.logRecipe, systemImage: "plus")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.large)
                 .padding(.top, 8)
             }

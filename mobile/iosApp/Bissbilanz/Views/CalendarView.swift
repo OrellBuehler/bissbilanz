@@ -80,7 +80,7 @@ struct CalendarView: View {
             .accessibilityLabel(L10n.previousMonth)
             Spacer()
             Text(DateFormatting.monthYear(from: currentMonth))
-                .font(.title3)
+                .font(.ledger(.title3))
                 .fontWeight(.semibold)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -100,7 +100,7 @@ struct CalendarView: View {
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(weekdayHeaders, id: \.self) { day in
                     Text(day)
-                        .font(.caption2)
+                        .font(.ledger(.caption2))
                         .fontWeight(.medium)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
@@ -141,7 +141,7 @@ struct CalendarView: View {
     private func dayCell(dayNum: Int, calendarDay: CalendarDay?, isToday: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(dayNum)")
-                .font(.caption)
+                .font(.ledger(.caption))
                 .fontWeight(isToday ? .bold : .medium)
 
             if let day = calendarDay, day.calories > 0 {
@@ -216,10 +216,10 @@ struct CalendarView: View {
     private func statItem(label: String, value: String) -> some View {
         VStack(spacing: 4) {
             Text(value)
-                .font(.title2)
+                .font(.ledger(.title2))
                 .fontWeight(.bold)
             Text(label)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
@@ -233,7 +233,7 @@ struct CalendarView: View {
             legendItem(color: MacroColors.calories.opacity(0.2), label: L10n.daysLogged, symbol: "circle.fill")
             legendItem(color: Color(.systemGray6), label: L10n.noData, symbol: nil)
         }
-        .font(.caption2)
+        .font(.ledger(.caption2))
     }
 
     private func legendItem(color: Color, label: String, symbol: String?) -> some View {

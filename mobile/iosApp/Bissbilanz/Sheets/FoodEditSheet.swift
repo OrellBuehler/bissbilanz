@@ -198,7 +198,7 @@ struct FoodEditForm: View {
                         Spacer()
                         if !addedNutrients.isEmpty {
                             Text(L10n.nutrientCount(addedNutrients.count))
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -227,7 +227,7 @@ struct FoodEditForm: View {
                 Section {
                     Text(inlineMessage)
                         .foregroundStyle(.red)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                 }
             }
         }

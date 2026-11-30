@@ -188,12 +188,12 @@ struct ChatToolRow: View {
                 icon
                     .frame(width: 16, height: 16)
                 Text(label)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
             }
             if phase == .failed, let summary = part.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 24)
             }
@@ -211,11 +211,11 @@ struct ChatToolRow: View {
                 .controlSize(.mini)
         case .done:
             Image(systemName: doneSymbol)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
         case .failed:
             Image(systemName: "exclamationmark.triangle")
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.orange)
         }
     }
@@ -263,7 +263,7 @@ struct ChatPendingMessageView: View {
                     .controlSize(.mini)
                 Text(L10n.chatSending)
             }
-            .font(.caption)
+            .font(.ledger(.caption))
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
         case let .failed(notice):
@@ -284,7 +284,7 @@ private struct ChatPendingFailure: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             Label(L10n.chatNotSent + ": " + notice.message, systemImage: "exclamationmark.circle")
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.orange)
                 .multilineTextAlignment(.trailing)
             HStack(spacing: 8) {
@@ -303,7 +303,7 @@ private struct ChatPendingFailure: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
             .controlSize(.small)
             .lineLimit(1)
         }
@@ -320,7 +320,7 @@ struct ChatThinkingRow: View {
             ProgressView()
                 .controlSize(.small)
             Text(text)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

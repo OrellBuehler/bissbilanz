@@ -14,23 +14,29 @@ struct ServingsField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             Text(L10n.servings)
-            Spacer()
-            TextField("1", text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .focused($isFocused)
-                .frame(maxWidth: 72)
-                .accessibilityLabel(L10n.servings)
-            Text("x")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Stepper(L10n.servings, value: $servings, in: Self.range, step: 0.25)
-                .labelsHidden()
-                .accessibilityLabel(L10n.servings)
-                .accessibilityValue(MacroFormat.servings(servings))
+            Spacer(minLength: 8)
+            HStack(spacing: 0) {
+                stepButton("minus", label: L10n.ledgerLess) { step(by: -Self.step) }
+                TextField("1", text: $text)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.center)
+                    .ledgerType(.stepper)
+                    .focused($isFocused)
+                    .frame(minWidth: 48, maxWidth: 72)
+                    .accessibilityLabel(L10n.servings)
+                Text("\u{00D7}")
+                    .ledgerType(.stepper)
+                    .foregroundStyle(Ledger.secondary)
+                    .accessibilityHidden(true)
+                stepButton("plus", label: L10n.ledgerMore) { step(by: Self.step) }
+            }
+            .frame(height: Ledger.Metric.controlHeight)
+            .overlay {
+                RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                    .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+            }
         }
         .onAppear { text = MacroFormat.servings(servings) }
         .onChange(of: text) { _, newValue in
@@ -49,6 +55,26 @@ struct ServingsField: View {
             // effect.
             if !focused { text = MacroFormat.servings(servings) }
         }
+    }
+
+    /// The old stepper's quarter-serving nudge.
+    private static let step = 0.25
+
+    private func step(by delta: Double) {
+        servings = min(max(servings + delta, Self.range.lowerBound), Self.range.upperBound)
+    }
+
+    private func stepButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.ledger(.body, weight: .semibold))
+                .foregroundStyle(Ledger.ink)
+                .frame(width: Ledger.Metric.touchTarget, height: Ledger.Metric.controlHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityLabel(label)
+        .accessibilityValue(MacroFormat.servings(servings))
     }
 
     /// Accepts a comma as the decimal separator — a German keyboard's decimal

@@ -173,14 +173,14 @@ struct DayLogView: View {
                 } label: {
                     Label(L10n.addFood, systemImage: "plus.circle.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
 
                 Button {
                     Task { await copyYesterday() }
                 } label: {
                     Label(L10n.copyYesterday, systemImage: "doc.on.doc")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .disabled(isCopying)
             }
         }
@@ -292,7 +292,7 @@ struct DayLogView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.displayName)
-                        .font(.body)
+                        .font(.ledger(.body))
                         .foregroundStyle(.primary)
                     HStack(spacing: 5) {
                         if let time = entry.loggedTimeString {
@@ -301,7 +301,7 @@ struct DayLogView: View {
                         }
                         Text("\(MacroFormat.servings(entry.servings))x \u{00B7} \(Int(entry.totalCalories)) cal")
                     }
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 }
@@ -309,7 +309,7 @@ struct DayLogView: View {
                 // Neutral, single-line macro summary — the colour now lives only
                 // in the meal-header pills, so the list reads calmly.
                 Text("P\(Int(entry.totalProtein)) C\(Int(entry.totalCarbs)) F\(Int(entry.totalFat))")
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -417,7 +417,7 @@ private struct MacroPill: View {
             }
             Text(value).monospacedDigit()
         }
-        .font(.caption2)
+        .font(.ledger(.caption2))
         .foregroundStyle(color)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)

@@ -37,7 +37,7 @@ struct SettingsAccountStatusSection: View {
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text(L10n.localModeStatus)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
             }
             Button {
@@ -52,7 +52,7 @@ struct SettingsAccountStatusSection: View {
                         .foregroundStyle(.orange)
                         .accessibilityHidden(true)
                     Text(L10n.sessionExpiredMessage)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Button {
@@ -70,7 +70,7 @@ struct SettingsAccountStatusSection: View {
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                         Text(L10n.pendingSyncCount(syncManager.pendingCount + syncManager.failedCount))
-                            .font(.subheadline)
+                            .font(.ledger(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -81,7 +81,7 @@ struct SettingsAccountStatusSection: View {
                         .foregroundStyle(.red)
                         .accessibilityHidden(true)
                     Text(syncError)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.red)
                 }
             }
@@ -239,7 +239,7 @@ private struct SettingsTabsLink: View {
                 Label(L10n.navigationTabs, systemImage: "rectangle.3.group")
                 Spacer()
                 Text("\(selectedTabNames)")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -332,7 +332,7 @@ struct SettingsIntegrationsSection: View {
                                     ? L10n.healthConnected
                                     : L10n.healthNotConnected
                             )
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                         }
                     }
@@ -433,7 +433,7 @@ private struct SettingsAutoLabelSection: View {
                     Text(L10n.labelUnlabeledFoods)
                     Spacer()
                     Text(unlabeledSummary)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -460,7 +460,7 @@ struct SettingsEnhanceFoodsSection: View {
                     Spacer()
                     if let enhanceSummary = foodEnrichment.settingsSummary {
                         Text(enhanceSummary)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }

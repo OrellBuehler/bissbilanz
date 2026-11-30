@@ -362,14 +362,14 @@ private struct PendingUploadRow: View {
                 case .sending:
                     ProgressView().controlSize(.small)
                     Text(L10n.aiTaskUploadSending)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 case .failed:
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                         .accessibilityHidden(true)
                     Text(L10n.aiTaskUploadFailedTitle)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -380,14 +380,14 @@ private struct PendingUploadRow: View {
                         : L10n.aiTasksPhotoOnly
                 )
             )
-            .font(.body)
+            .font(.ledger(.body))
             if case let .failed(message, retryable) = upload.state {
                 Text(message)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
                 if retryable {
                     Button(L10n.retry) { store.retryUpload(id: upload.id) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.ledgerSecondary)
                         .controlSize(.small)
                 }
             }
@@ -453,7 +453,7 @@ private struct AiTaskRow: View {
         let content = VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(taskSubtitle)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                 if task.isUnreadDismissal || task.hasUnreadReplies {
                     UnreadChip()
@@ -461,14 +461,14 @@ private struct AiTaskRow: View {
             }
 
             if let description = task.description, !description.isEmpty {
-                Text(description).font(.body)
+                Text(description).font(.ledger(.body))
             } else if !task.photoUrls.isEmpty {
                 Text(
                     task.photoUrls.count > 1
                         ? L10n.aiTasksPhotosOnly(task.photoUrls.count)
                         : L10n.aiTasksPhotoOnly
                 )
-                .font(.body)
+                .font(.ledger(.body))
                 .italic()
                 .foregroundStyle(.secondary)
             }
@@ -483,9 +483,9 @@ private struct AiTaskRow: View {
             if let summary = task.resultSummary, !summary.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.aiTasksAgentComment)
-                        .font(.caption2.weight(.medium))
+                        .font(.ledger(.caption2, weight: .medium))
                         .foregroundStyle(.secondary)
-                    Text(summary).font(.footnote)
+                    Text(summary).font(.ledger(.footnote))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
@@ -497,7 +497,7 @@ private struct AiTaskRow: View {
             // mirroring the web `AiTaskCard`'s own label.
             if let label = processedByLabel {
                 Text(label)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
         }
@@ -552,17 +552,17 @@ private struct ReadyForReviewRow: View {
                     .foregroundStyle(.blue)
                     .accessibilityHidden(true)
                 Text(L10n.aiTaskProcessorReadyForReview)
-                    .font(.caption2.weight(.semibold))
+                    .font(.ledger(.caption2, weight: .semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Color.blue.opacity(0.15))
                     .clipShape(Capsule())
             }
             Text(draft.items.map(\.name).joined(separator: ", "))
-                .font(.body)
+                .font(.ledger(.body))
                 .foregroundStyle(.primary)
             Text(L10n.aiTaskProcessorReviewHint)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
@@ -583,7 +583,7 @@ private struct ClaudeStateChip: View {
                 .accessibilityHidden(true)
             Text(L10n.aiTasksClaudeState(state))
         }
-        .font(.caption2.weight(.semibold))
+        .font(.ledger(.caption2, weight: .semibold))
         .foregroundStyle(tint)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
@@ -626,10 +626,10 @@ private struct ClaudeProposalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.aiTasksProposalTitle)
-                .font(.caption.weight(.semibold))
+                .font(.ledger(.caption, weight: .semibold))
             if let summary = proposal.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
             }
             ForEach(proposal.items) { item in
@@ -637,7 +637,7 @@ private struct ClaudeProposalCard: View {
             }
             if let inlineMessage {
                 Text(inlineMessage)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.red)
             }
             HStack(spacing: 8) {
@@ -646,13 +646,13 @@ private struct ClaudeProposalCard: View {
                 } label: {
                     Text(L10n.aiTasksProposalDiscard).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 Button {
                     Task { await accept() }
                 } label: {
                     Text(L10n.aiTasksProposalLog).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
             }
             .disabled(isWorking)
         }
@@ -679,14 +679,14 @@ private struct ClaudeProposalCard: View {
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.subheadline)
+                    Text(item.name).font(.ledger(.subheadline))
                     if item.newFood != nil {
                         Text(L10n.aiTasksProposalNewFood)
-                            .font(.caption2.weight(.medium))
+                            .font(.ledger(.caption2, weight: .medium))
                             .foregroundStyle(Color.accentColor)
                     }
                     if let quantity = item.quantityDescription, !quantity.isEmpty {
-                        Text(quantity).font(.caption).foregroundStyle(.secondary)
+                        Text(quantity).font(.ledger(.caption)).foregroundStyle(.secondary)
                     }
                     macroLine(item)
                 }
@@ -706,7 +706,7 @@ private struct ClaudeProposalCard: View {
             Text("\(AiTaskProposalSelection.format(item.fat))F").foregroundStyle(MacroColors.fat)
             Text("\(AiTaskProposalSelection.format(item.fiber)) Fi").foregroundStyle(MacroColors.fiber)
         }
-        .font(.caption2.monospacedDigit())
+        .font(.ledgerMono(.caption2))
     }
 
     private func accept() async {

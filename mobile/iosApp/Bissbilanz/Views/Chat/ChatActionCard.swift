@@ -47,7 +47,7 @@ struct ChatActionCard: View {
                 buttons
                 if let expiresAt {
                     Text(L10n.chatActionExpires(DateFormatting.timeString(from: expiresAt)))
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -55,7 +55,7 @@ struct ChatActionCard: View {
             }
             if let notice {
                 Text(notice.message)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.orange)
             }
         }
@@ -84,7 +84,7 @@ struct ChatActionCard: View {
 
     private var header: some View {
         Label(part.label ?? L10n.chatActionNeedsConfirmation, systemImage: "hand.raised")
-            .font(.caption.weight(.semibold))
+            .font(.ledger(.caption, weight: .semibold))
             .foregroundStyle(isOpen ? Color.orange : Color.secondary)
     }
 
@@ -97,7 +97,7 @@ struct ChatActionCard: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
 
             Button {
                 decide(approve: true)
@@ -113,7 +113,7 @@ struct ChatActionCard: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
         }
         .disabled(isDeciding || actionId == nil)
     }
@@ -142,7 +142,7 @@ private struct ChatActionPreviewText: View {
         VStack(alignment: .leading, spacing: 4) {
             if let summary = preview?.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.ledger(.subheadline, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if isLong {
@@ -161,7 +161,7 @@ private struct ChatActionPreviewText: View {
         LazyVStack(alignment: .leading, spacing: 4) {
             ForEach(Array(details.enumerated()), id: \.offset) { _, line in
                 Text(line)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,7 +193,7 @@ private struct ChatActionOutcome: View {
 
     var body: some View {
         Label(label, systemImage: symbol)
-            .font(.caption.weight(.medium))
+            .font(.ledger(.caption, weight: .medium))
             .foregroundStyle(status == ChatActionStatus.approved ? Color.green : Color.secondary)
     }
 }

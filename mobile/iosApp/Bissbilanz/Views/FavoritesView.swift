@@ -248,7 +248,7 @@ struct FavoriteCard: View {
                     }
 
                     Text(name)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .fontWeight(.medium)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -256,7 +256,7 @@ struct FavoriteCard: View {
 
                     if let brand {
                         Text(brand)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -265,12 +265,12 @@ struct FavoriteCard: View {
 
                     HStack {
                         Text("\(calories) cal")
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .fontWeight(.medium)
                             .foregroundStyle(accessibleColor(.calories))
                         Spacer()
                         Text("P\(protein)")
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(accessibleColor(.protein))
                     }
                 }
@@ -283,9 +283,9 @@ struct FavoriteCard: View {
                 Button(action: onQuickLog) {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                         Text(L10n.quickLog)
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)

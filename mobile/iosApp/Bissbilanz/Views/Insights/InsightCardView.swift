@@ -30,11 +30,11 @@ struct InsightCardView<Content: View>: View {
                 } label: {
                     HStack {
                         Text(title)
-                            .font(.headline)
+                            .font(.ledger(.headline))
                             .foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "chevron.down")
-                            .font(.footnote.weight(.semibold))
+                            .font(.ledger(.footnote, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .rotationEffect(.degrees(collapsed ? -90 : 0))
                             .accessibilityHidden(true)
@@ -64,7 +64,7 @@ struct InsightEmptyState: View {
 
     var body: some View {
         Text(message)
-            .font(.subheadline)
+            .font(.ledger(.subheadline))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -82,11 +82,11 @@ struct InsightHeadline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(.title, design: .rounded, weight: .bold))
+                .font(.ledger(.title, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
             Text(caption)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,11 +108,11 @@ struct InsightRow: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .monospacedDigit()
                 .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
         }
@@ -128,7 +128,7 @@ struct InsightFootnote: View {
 
     var body: some View {
         Text(text)
-            .font(.caption)
+            .font(.ledger(.caption))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -147,11 +147,11 @@ struct InsightStat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.headline)
+                .font(.ledger(.headline))
                 .monospacedDigit()
                 .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
             Text(caption)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

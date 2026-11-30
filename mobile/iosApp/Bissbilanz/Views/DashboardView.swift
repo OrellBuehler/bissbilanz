@@ -14,6 +14,9 @@ struct DashboardView: View {
     @Environment(FastingTimerManager.self) var fastingManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
     @Environment(AppModeManager.self) private var appModeManager
+    /// The tab bar's "+" (see `ContentView`); optional so the dashboard also
+    /// works where no launcher is installed.
+    @Environment(LogFoodLauncher.self) private var logLauncher: LogFoodLauncher?
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
 
     @State var entries: [Entry] = []
@@ -27,10 +30,6 @@ struct DashboardView: View {
     @State var refreshFailed = false
     /// Bumped by each `loadData`; only the newest generation writes results back.
     @State var loadGeneration = 0
-    @State var showFoodSearch = false
-    @State var showScanner = false
-    @State var showQuickEntry = false
-    @State var showAIMeal = false
     @State var showCopyConfirmation = false
     @State var toastMessage: String?
     @State var isFastingDay = false
@@ -70,7 +69,6 @@ struct DashboardView: View {
         WidgetsTip()
         WatchAppTip()
     }
-    let scanningTip = ScanningTip()
     private let dashboardLayoutTip = DashboardLayoutTip()
     @State var tipHelpSlug: HelpSlug = .mobileExtras
     @State var showTipHelp = false
@@ -163,8 +161,8 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Brand.Spacing.stack) {
-                    dateNavigator
+                VStack(alignment: .leading, spacing: 22) {
+                    header
 
                     // Widgets/watch-app discovery — TipGroup shows at most one
                     // at a time (`.ordered`: the watch tip only once the
@@ -190,42 +188,16 @@ struct DashboardView: View {
                             .transition(reduceMotion ? .identity : .push(from: slideEdge))
                     }
                 }
-                .padding(Brand.Spacing.screen)
-                // Extra bottom room so the floating action buttons never cover
-                // the last meal card's totals — the content can always scroll
-                // clear of the FAB instead of sitting permanently behind it.
-                .padding(.bottom, 104)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
             }
-            .brandScreen()
+            .ledgerScreenBackground()
             .keyboardDismissable()
             .navigationTitle(L10n.appName)
-            // Inline so the title and the layout-editor button share one row
-            // instead of the large title pushing them onto two (TestFlight
-            // feedback, 1.46.0) — the dashboard's own date navigator already
-            // sits directly below, so a large title only cost vertical room.
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if showsChatEntry {
-                    ToolbarItem(placement: .topBarLeading) {
-                        NavigationLink {
-                            ChatHomeView(contextDate: { dateString })
-                        } label: {
-                            Label(L10n.chatOpenAssistant, systemImage: ChatSymbols.chat)
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        DashboardLayoutView()
-                    } label: {
-                        Label(L10n.editDashboard, systemImage: "slider.horizontal.3")
-                    }
-                    .popoverTip(dashboardLayoutTip) { action in
-                        guard action.id == "learn_more" else { return }
-                        showHelp(for: .gettingStarted)
-                    }
-                }
-            }
+            // The Ledger header below replaces the bar on this root screen;
+            // pushed screens bring their own.
+            .toolbar(.hidden, for: .navigationBar)
             // Unstructured so SwiftUI can't cancel it: `loadData` flips
             // `isLoading` straight away, the body re-renders, and the
             // refreshable task got cancelled mid-flight — every request died
@@ -233,43 +205,15 @@ struct DashboardView: View {
             // MCP never showed until a relaunch.
             .refreshable { await Task { await loadData(paintFromStore: false) }.value }
             .toast(message: $toastMessage)
-            .overlay(alignment: .bottomTrailing) { fab }
             .sheet(isPresented: $showTipHelp) {
                 SafariView(url: HelpLink.url(for: tipHelpSlug))
             }
             .onAppear {
                 WatchAppTip.isEligible = PhoneWatchConnectivity.shared.isWatchAppInstallEligible
             }
-            .sheet(isPresented: $showFoodSearch) {
-                NavigationStack {
-                    FoodSearchView(date: dateString)
-                }
-                // Logging happens inside the sheet; reload on dismiss so the
-                // new entries show without a manual pull-to-refresh.
-                .onDisappear { Task { await loadData() } }
-            }
-            .sheet(isPresented: $showScanner) {
-                // The scanner brings its own NavigationStack — its post-scan
-                // steps are pushed inside it.
-                BarcodeScannerView()
-                    .onDisappear { Task { await loadData() } }
-            }
-            .sheet(isPresented: $showQuickEntry) {
-                QuickEntrySheet(date: dateString) {
-                    Task { await loadData() }
-                }
-            }
             .sheet(item: $selectedFavorite) { food in
                 LogFoodSheet(food: food, date: dateString)
                     .onDisappear { Task { await loadData() } }
-            }
-            .sheet(isPresented: $showAIMeal) {
-                AIMealSheet(date: dateString, onLogged: { count in
-                    toastMessage = L10n.aiMealItemsLogged(count)
-                    Task { await loadData() }
-                }, onQueued: {
-                    toastMessage = L10n.aiTaskQueued
-                })
             }
             .confirmationDialog(L10n.copyYesterday, isPresented: $showCopyConfirmation) {
                 Button(L10n.copyYesterday) {
@@ -322,6 +266,14 @@ struct DashboardView: View {
             .onChange(of: deepLinkRouter.dismissedCount) { _, _ in
                 Task { await loadData() }
             }
+            // The tab bar's "+" logs to the day on screen and the sheets it
+            // opens sit above the tabs, so the same reload applies.
+            .onChange(of: logLauncher?.dismissedCount) { _, _ in
+                Task { await loadData() }
+            }
+            .onChange(of: dateString, initial: true) { _, _ in
+                logLauncher?.dashboardDate = selectedDate.isToday ? nil : dateString
+            }
         }
     }
 
@@ -330,7 +282,7 @@ struct DashboardView: View {
     /// Everything below the date navigator; swapped out with a directional
     /// push transition when the selected date changes.
     private var dayContent: some View {
-        VStack(spacing: Brand.Spacing.stack) {
+        VStack(alignment: .leading, spacing: 26) {
             heroCard
 
             ForEach(renderedSections, id: \.self) { section in
@@ -378,7 +330,7 @@ struct DashboardView: View {
     private func pairedRow(_ first: DashboardSection, _ second: DashboardSection) -> some View {
         // `fixedSize` + `maxHeight` keeps the two cards equal-height when
         // their content differs.
-        HStack(spacing: Brand.Spacing.stack) {
+        HStack(alignment: .top, spacing: 18) {
             pairedCard(first)
             pairedCard(second)
         }
@@ -395,7 +347,7 @@ struct DashboardView: View {
                 } label: {
                     weightWidget(weight, fillHeight: true)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.ledgerPress)
             }
         default:
             NavigationLink {
@@ -403,7 +355,7 @@ struct DashboardView: View {
             } label: {
                 sleepWidget(fillHeight: true)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.ledgerPress)
         }
     }
 
@@ -468,16 +420,18 @@ struct DashboardView: View {
                 emptyState
             }
         } else {
-            ForEach(mealGroups, id: \.0) { meal, mealEntries in
-                // Label-based link like the fasting/weight/sleep cards —
-                // the value-based variant stopped resolving its
-                // destination on iOS 26.6 (card highlighted, no push).
-                NavigationLink {
-                    DayLogView(date: dateString)
-                } label: {
-                    MealCard(mealType: meal, entries: mealEntries)
+            VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap) {
+                ForEach(mealGroups, id: \.0) { meal, mealEntries in
+                    // Label-based link like the fasting/weight/sleep cards —
+                    // the value-based variant stopped resolving its
+                    // destination on iOS 26.6 (card highlighted, no push).
+                    NavigationLink {
+                        DayLogView(date: dateString)
+                    } label: {
+                        MealCard(mealType: meal, entries: mealEntries)
+                    }
+                    .buttonStyle(.ledgerPress)
                 }
-                .buttonStyle(.pressable)
             }
         }
     }
@@ -493,7 +447,7 @@ struct DashboardView: View {
                 } label: {
                     weightWidget(weight, fillHeight: false)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.ledgerPress)
             }
         }
     }
@@ -508,7 +462,7 @@ struct DashboardView: View {
             } label: {
                 sleepWidget(fillHeight: false)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.ledgerPress)
         }
     }
 
@@ -537,14 +491,35 @@ struct DashboardView: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    // MARK: - Date Navigator
+    // MARK: - Header
 
-    private var dateNavigator: some View {
-        DashboardDateNavigator(
+    private var header: some View {
+        DashboardHeader(
             date: selectedDate,
             onPrevious: { changeDay(by: -1) },
             onNext: { changeDay(by: 1) },
             onToday: { goToToday() }
-        )
+        ) {
+            if showsChatEntry {
+                NavigationLink {
+                    ChatHomeView(contextDate: { dateString })
+                } label: {
+                    LedgerIconGlyph(systemImage: ChatSymbols.chat)
+                }
+                .buttonStyle(.ledgerPress)
+                .accessibilityLabel(L10n.chatOpenAssistant)
+            }
+            NavigationLink {
+                DashboardLayoutView()
+            } label: {
+                LedgerIconGlyph(systemImage: "slider.horizontal.3")
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityLabel(L10n.editDashboard)
+            .popoverTip(dashboardLayoutTip) { action in
+                guard action.id == "learn_more" else { return }
+                showHelp(for: .gettingStarted)
+            }
+        }
     }
 }

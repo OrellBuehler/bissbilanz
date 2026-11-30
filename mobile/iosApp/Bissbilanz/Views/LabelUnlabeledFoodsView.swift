@@ -20,7 +20,7 @@ struct LabelUnlabeledFoodsView: View {
             // while idle.
             Section {
                 Text(L10n.labelSweepExplanation(provider: FoodLabelProviderSettings.selected))
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
             }
 
@@ -60,10 +60,10 @@ private struct LabelSweepRunningSection: View {
                 ProgressView()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.foodLabelSweepProgress(progress.done, progress.total))
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     if let name = progress.currentItemName {
                         Text(name)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -95,7 +95,7 @@ private struct LabelSweepIdleSection: View {
                     Image(systemName: progress.state == .completed ? "checkmark.circle" : "stop.circle")
                         .foregroundStyle(progress.state == .completed ? Color.green : Color.secondary)
                 }
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
             }
         }
     }

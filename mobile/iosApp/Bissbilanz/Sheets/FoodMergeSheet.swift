@@ -126,7 +126,7 @@ struct FoodMergeSheet: View {
         let isKeeper = food.id == keeperId
         return HStack(spacing: 12) {
             Image(systemName: isKeeper ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
+                .font(.ledger(.title3))
                 .foregroundStyle(isKeeper ? Color.accentColor : .secondary)
                 .accessibilityHidden(true)
             tagBadge(food)
@@ -135,7 +135,7 @@ struct FoodMergeSheet: View {
                     .foregroundStyle(.primary)
                 if let brand = food.brand, !brand.isEmpty {
                     Text(brand)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 4) {
@@ -150,12 +150,12 @@ struct FoodMergeSheet: View {
                     Text("· \(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)")
                         .foregroundStyle(.secondary)
                 }
-                .font(.caption)
+                .font(.ledger(.caption))
                 .monospacedDigit()
             }
             Spacer(minLength: 8)
             Text(isKeeper ? L10n.foodMergeKeepBadge : L10n.foodMergeRemoveBadge)
-                .font(.caption.weight(.medium))
+                .font(.ledger(.caption, weight: .medium))
                 .foregroundStyle(isKeeper ? Color.accentColor : .secondary)
         }
         .contentShape(Rectangle())
@@ -176,7 +176,7 @@ struct FoodMergeSheet: View {
             }
         } header: {
             Text(L10n.foodMergeDifferenceCount(diffs.count))
-                .font(.headline)
+                .font(.ledger(.headline))
                 .foregroundStyle(.primary)
                 .textCase(nil)
         } footer: {
@@ -237,13 +237,13 @@ struct FoodMergeSheet: View {
                         .strikethrough()
                         .foregroundStyle(.secondary)
                 }
-                .font(.caption)
+                .font(.ledger(.caption))
             }
             if diff.resultFoodId != keeperId, let resultFood {
                 Text(diff.isOverridden
                     ? L10n.foodMergeTakenFrom("\(tag(resultFood)) · \(resultFood.name)")
                     : L10n.foodMergeFilledFrom("\(tag(resultFood)) · \(resultFood.name)"))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             if diff.scaledFoodIds.contains(diff.resultFoodId), let resultFood {
@@ -283,14 +283,14 @@ struct FoodMergeSheet: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: isKept ? "plus" : "minus")
-                    .font(.caption.weight(.bold))
+                    .font(.ledger(.caption, weight: .bold))
                     .foregroundStyle(tint)
                     .frame(width: 14)
                     .accessibilityHidden(true)
                 tagBadge(food)
                 VStack(alignment: .leading, spacing: 2) {
                     valueView(value, key: diff.key, food: food)
-                        .font(.system(.subheadline, design: .monospaced))
+                        .font(.ledgerMono(.subheadline))
                         .foregroundStyle(.primary)
                     if diff.scaledFoodIds.contains(food.id) {
                         scaledHint(food)
@@ -299,7 +299,7 @@ struct FoodMergeSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if isKept, diff.resultFoodId == food.id {
                     Image(systemName: "checkmark")
-                        .font(.caption.weight(.semibold))
+                        .font(.ledger(.caption, weight: .semibold))
                         .foregroundStyle(tint)
                         .accessibilityHidden(true)
                 }
@@ -314,7 +314,7 @@ struct FoodMergeSheet: View {
     /// Subtle note that a per-serving value was converted to the merged serving.
     private func scaledHint(_ food: Food) -> some View {
         Text(L10n.foodMergeScaledFrom("\(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)"))
-            .font(.caption2)
+            .font(.ledger(.caption2))
             .foregroundStyle(.secondary)
     }
 
@@ -379,7 +379,7 @@ struct FoodMergeSheet: View {
 
     private func tagBadge(_ food: Food) -> some View {
         Text(tag(food))
-            .font(.caption2.weight(.bold))
+            .font(.ledger(.caption2, weight: .bold))
             .foregroundStyle(food.id == keeperId ? Color.white : .secondary)
             .frame(width: 20, height: 20)
             .background(

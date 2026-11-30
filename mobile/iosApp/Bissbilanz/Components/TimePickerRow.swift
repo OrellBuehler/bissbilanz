@@ -49,7 +49,7 @@ struct TimePickerRow: View {
                             .foregroundStyle(.primary)
                         if let caption {
                             Text(caption)
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -147,7 +147,7 @@ struct TimePickerRow: View {
             .clipped()
 
             Text(":")
-                .font(.title3.weight(.semibold))
+                .font(.ledger(.title3, weight: .semibold))
                 .foregroundStyle(.secondary)
 
             Picker("", selection: minuteBinding) {

@@ -57,6 +57,13 @@ struct ContentView: View {
     /// Nil until the user switches tabs, so the app opens on the landing tab.
     @State private var selectedTab: String?
     @State private var showSessionExpiredPrompt = false
+    /// The tab bar's "+": Log food, quick entry or the AI meal estimate, for
+    /// the day the dashboard shows (today from every other tab).
+    @State private var logLauncher = LogFoodLauncher()
+    @State private var toastMessage: String?
+    /// The Ledger tab bar steps aside while the keyboard is up, like the
+    /// system one, instead of riding on top of it.
+    @State private var isKeyboardVisible = false
     @State private var reauthSession: ASWebAuthenticationSession?
     @State private var reauthPrompt: SignInPrompt?
 
@@ -89,26 +96,53 @@ struct ContentView: View {
         tab == .aiTasks ? aiTaskStore.attentionCount : 0
     }
 
+    /// Home, the user's tabs and Settings as the Ledger tab bar shows them.
+    /// Home reads "Today" and Settings "More", as in the design.
+    private var tabBarItems: [LedgerTabItem] {
+        var items = [LedgerTabItem(id: TabBarLayout.homeId, title: L10n.today)]
+        for tab in visibleTabs {
+            items.append(LedgerTabItem(id: tab.rawValue, title: tab.label, badge: badgeCount(for: tab)))
+        }
+        items.append(LedgerTabItem(id: TabBarLayout.settingsId, title: L10n.more))
+        return items
+    }
+
+    /// The dashboard's day while it is the tab on screen, today otherwise.
+    private var logDate: String {
+        if tabSelection.wrappedValue == TabBarLayout.homeId, let date = logLauncher.dashboardDate {
+            return date
+        }
+        return DateFormatting.today
+    }
+
+    private func requestLog(_ kind: LogFoodRequest.Kind) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        logLauncher.request = LogFoodRequest(kind: kind, date: logDate)
+    }
+
     var body: some View {
         @Bindable var deepLinkRouter = deepLinkRouter
         @Bindable var foodPackageInbox = foodPackageInbox
+        // The native container keeps each tab's navigation state; its own bar
+        // is hidden and `LedgerTabBar` is drawn in its place below.
         TabView(selection: tabSelection) {
             Tab(L10n.home, systemImage: "house", value: TabBarLayout.homeId) {
                 DashboardView()
+                    .toolbar(.hidden, for: .tabBar)
             }
 
             ForEach(visibleTabs) { tab in
                 Tab(tab.label, systemImage: tab.icon, value: tab.rawValue) {
                     tab.tabRoot
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .badge(badgeCount(for: tab))
             }
 
             Tab(L10n.settings, systemImage: "gear", value: TabBarLayout.settingsId) {
                 SettingsView()
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
-        .minimizableTabBar()
         // A widget's plain tap promises the dashboard, also when the app
         // opens on another tab.
         .onChange(of: deepLinkRouter.homeRequested, initial: true) { _, requested in
@@ -125,8 +159,38 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 BulkUploadBanner()
                 SyncConflictBanner()
+                if !isKeyboardVisible {
+                    LedgerTabBar(items: tabBarItems, selection: tabSelection) {
+                        LogFoodPlusButton(onRequest: { requestLog($0) }) {
+                            deepLinkRouter.pending = .scanner
+                        }
+                    }
+                }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardVisible = false
+        }
+        .sheet(item: $logLauncher.request, onDismiss: { logLauncher.dismissedCount += 1 }) { request in
+            switch request.kind {
+            case .search:
+                NavigationStack {
+                    FoodSearchView(date: request.date)
+                }
+            case .quickEntry:
+                QuickEntrySheet(date: request.date) {}
+            case .aiMeal:
+                AIMealSheet(date: request.date, onLogged: { count in
+                    toastMessage = L10n.aiMealItemsLogged(count)
+                }, onQueued: {
+                    toastMessage = L10n.aiTaskQueued
+                })
+            }
+        }
+        .toast(message: $toastMessage)
         // Widget deep links land here as sheets so they work regardless of
         // which tabs the user has configured. Each case picks its own
         // container: the scanner and WeightView bring their own
@@ -147,7 +211,7 @@ struct ContentView: View {
                 DashboardView()
             case let .food(foodId):
                 NavigationStack {
-                    FoodDetailView(foodId: foodId)
+                    FoodDetailView(foodId: foodId, showsCloseButton: true)
                 }
             case let .recipe(recipeId):
                 NavigationStack {
@@ -198,6 +262,7 @@ struct ContentView: View {
         .sheet(item: $reauthPrompt) { prompt in
             SignInProviderSheet(prompt: prompt)
         }
+        .environment(logLauncher)
     }
 
     private func beginReauth() {
@@ -207,5 +272,45 @@ struct ContentView: View {
         case let .prompt(prompt):
             reauthPrompt = prompt
         }
+    }
+}
+
+/// The tab bar's centre button: a tap opens Log food, a long press offers the
+/// other ways to log (quick entry, barcode, AI estimate) that the dashboard's
+/// floating button used to hold.
+private struct LogFoodPlusButton: View {
+    let onRequest: (LogFoodRequest.Kind) -> Void
+    let onScan: () -> Void
+
+    var body: some View {
+        Menu {
+            Button {
+                onRequest(.search)
+            } label: {
+                Label(L10n.searchFood, systemImage: "magnifyingglass")
+            }
+            Button {
+                onRequest(.quickEntry)
+            } label: {
+                Label(L10n.quickEntry, systemImage: "bolt")
+            }
+            Button {
+                onScan()
+            } label: {
+                Label(L10n.scanBarcode, systemImage: "barcode.viewfinder")
+            }
+            Button {
+                onRequest(.aiMeal)
+            } label: {
+                Label(L10n.aiMealEstimate, systemImage: "sparkles")
+            }
+        } label: {
+            LedgerTabPlusGlyph()
+        } primaryAction: {
+            onRequest(.search)
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.logFood)
     }
 }

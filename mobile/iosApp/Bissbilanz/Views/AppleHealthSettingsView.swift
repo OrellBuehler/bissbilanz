@@ -89,13 +89,13 @@ struct AppleHealthSettingsView: View {
         Section {
             HStack(spacing: 12) {
                 Image(systemName: "heart.fill")
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .foregroundStyle(.red)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.appleHealth)
-                        .font(.headline)
+                        .font(.ledger(.headline))
                     Text(isConnected ? L10n.healthConnected : L10n.healthNotConnected)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -209,13 +209,13 @@ struct AppleHealthSettingsView: View {
                 Button(L10n.selectAll) {
                     setAllNutrients(true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .frame(maxWidth: .infinity)
 
                 Button(L10n.deselectAll) {
                     setAllNutrients(false)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
@@ -242,18 +242,18 @@ struct AppleHealthSettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Image(systemName: direction.icon)
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.secondary)
                     Text(name)
                 }
                 Text(identifier)
-                    .font(.caption2.monospaced())
+                    .font(.ledgerMono(.caption2))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let lastSync = HealthKitService.lastSync(lastSyncKind) {
                     Text(L10n.healthLastSynced(lastSync.formatted(.relative(presentation: .named))))
-                        .font(.caption2)
+                        .font(.ledger(.caption2))
                         .foregroundStyle(.tertiary)
                 }
             }

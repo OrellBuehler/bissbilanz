@@ -141,7 +141,7 @@ struct EntryEditSheet: View {
                     FoodHeaderImage(imageUrl: imageUrl, size: 120)
                         .accessibilityHidden(true)
                     Text(entry.displayName)
-                        .font(.headline)
+                        .font(.ledger(.headline))
                 }
 
                 Section {
@@ -157,7 +157,7 @@ struct EntryEditSheet: View {
                             }
                             if recipeServingAmount?.isEstimated == true {
                                 Text(L10n.servingSizeEstimated)
-                                    .font(.caption)
+                                    .font(.ledger(.caption))
                                     .foregroundStyle(.secondary)
                             }
                         }

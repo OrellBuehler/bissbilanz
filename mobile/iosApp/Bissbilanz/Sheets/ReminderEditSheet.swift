@@ -78,7 +78,7 @@ struct ReminderEditSheet: View {
                                 }
                             } label: {
                                 Text(weekdayLabels[day])
-                                    .font(.caption2)
+                                    .font(.ledger(.caption2))
                                     .frame(maxWidth: .infinity, minHeight: 36)
                                     .background(weekdays.contains(day) ? Color.accentColor : Color.clear)
                                     .foregroundStyle(weekdays.contains(day) ? .white : .primary)
@@ -101,7 +101,7 @@ struct ReminderEditSheet: View {
                 if showsHealthKitHint {
                     Section {
                         Label(L10n.remindersHealthKitHint, systemImage: "heart.text.square")
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -114,7 +114,7 @@ struct ReminderEditSheet: View {
                     Section {
                         Text(errorMessage)
                             .foregroundStyle(.red)
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                     }
                 }
             }

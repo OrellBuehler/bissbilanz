@@ -195,10 +195,10 @@ struct RecipeListView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(recipe.name)
-                    .font(.body)
+                    .font(.ledger(.body))
                 if recipe.isFavorite {
                     Image(systemName: "star.fill")
-                        .font(.caption)
+                        .font(.ledger(.caption))
                         .foregroundStyle(.yellow)
                 }
             }
@@ -210,7 +210,7 @@ struct RecipeListView: View {
                 Text("\(MacroFormat.servings(recipe.totalServings)) \(L10n.servings.lowercased())")
                     .foregroundStyle(.secondary)
             }
-            .font(.caption)
+            .font(.ledger(.caption))
 
             if let ingredients = recipe.ingredients, !ingredients.isEmpty {
                 // The server response has no embedded `food` on ingredients — fall
@@ -218,7 +218,7 @@ struct RecipeListView: View {
                 // per row) instead of silently showing nothing for a synced recipe.
                 let names = ingredients.compactMap { $0.food?.name ?? foodRepository.food(id: $0.foodId)?.name }
                 Text(names.joined(separator: ", "))
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
@@ -376,7 +376,7 @@ struct LogRecipeSheet: View {
                         .accessibilityHidden(true)
                     HStack {
                         Text(recipe.name)
-                            .font(.headline)
+                            .font(.ledger(.headline))
                         Spacer()
                         if recipe.isFavorite {
                             Image(systemName: "star.fill")

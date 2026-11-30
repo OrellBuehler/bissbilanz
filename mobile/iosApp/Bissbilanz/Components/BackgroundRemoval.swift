@@ -62,7 +62,7 @@ struct BackgroundRemovalToggle: View {
             set: { show in Task { await removal.setShowingCutout(show) } }
         )) {
             Label(L10n.removeBackground, systemImage: "wand.and.stars")
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.white)
         }
         .fixedSize()
@@ -80,7 +80,7 @@ struct BackgroundRemovalMessage: View {
     var body: some View {
         if let message = removal.message {
             Text(message)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)

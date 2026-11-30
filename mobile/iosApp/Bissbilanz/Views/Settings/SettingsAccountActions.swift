@@ -230,7 +230,7 @@ private struct SettingsDowngradeSheet: View {
                     Button(L10n.close) {
                         onClose()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.ledgerPrimary)
                     .frame(maxWidth: .infinity)
                 } else if let phase {
                     HStack(spacing: 12) {
@@ -246,7 +246,7 @@ private struct SettingsDowngradeSheet: View {
                     Button(L10n.downgradeConfirm) {
                         onConfirm()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.ledgerPrimary)
                     .frame(maxWidth: .infinity)
                     Button(L10n.cancel) {
                         onClose()

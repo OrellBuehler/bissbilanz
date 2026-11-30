@@ -69,7 +69,7 @@ struct SupplementEditSheet: View {
                                         }
                                     } label: {
                                         Text(weekdays[day])
-                                            .font(.caption2)
+                                            .font(.ledger(.caption2))
                                             .frame(maxWidth: .infinity, minHeight: 36)
                                             .background(scheduleDays.contains(day) ? Color.accentColor : Color.clear)
                                             .foregroundStyle(scheduleDays.contains(day) ? .white : .primary)
@@ -89,7 +89,7 @@ struct SupplementEditSheet: View {
 
                             if scheduleDays.isEmpty {
                                 Text(L10n.supplementDaysRequired)
-                                    .font(.caption)
+                                    .font(.ledger(.caption))
                                     .foregroundStyle(.red)
                             }
                         }
@@ -138,7 +138,7 @@ struct SupplementEditSheet: View {
                     Section {
                         Text(errorMessage)
                             .foregroundStyle(.red)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                     }
                 }
             }
@@ -310,7 +310,7 @@ private extension SupplementEditSheet {
             if reminderTimes.isEmpty {
                 Text(L10n.noReminders)
                     .foregroundStyle(.secondary)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
             } else {
                 ForEach(Array(reminderTimes.enumerated()), id: \.offset) { index, _ in
                     TimePickerRow(selection: reminderBinding(at: index))
@@ -329,7 +329,7 @@ private extension SupplementEditSheet {
                 // A denied authorization can never be re-prompted, so the system settings
                 // page is the only route left.
                 Text(L10n.notificationsDisabled)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.red)
                 Button(L10n.openSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {

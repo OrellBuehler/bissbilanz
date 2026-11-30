@@ -69,11 +69,11 @@ struct MigrationView: View {
     private func choiceCard(localItemCount: Int) -> some View {
         card {
             Text(L10n.migrationAccountHasData)
-                .font(.title3)
+                .font(.ledger(.title3))
                 .fontWeight(.bold)
 
             Text(L10n.migrationChoiceDescription)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
 
             VStack(spacing: 8) {
@@ -83,7 +83,7 @@ struct MigrationView: View {
                     Text(L10n.migrationUploadItems(localItemCount))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
 
                 Button {
@@ -92,7 +92,7 @@ struct MigrationView: View {
                     Text(L10n.migrationStartFresh)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.large)
             }
             .padding(.top, 8)
@@ -102,14 +102,13 @@ struct MigrationView: View {
     private func progressCard(done: Int, total: Int, step: MigrationStep) -> some View {
         card(alignment: .center) {
             Text(L10n.migrationUploading)
-                .font(.title3)
+                .font(.ledger(.title3))
                 .fontWeight(.bold)
 
             ProgressView(value: total > 0 ? Double(done) / Double(total) : 0)
-                .progressViewStyle(.linear)
 
             Text("\(L10n.migrationStepLabel(step)) (\(done)/\(total))…")
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -118,15 +117,15 @@ struct MigrationView: View {
     private func failureCard(message: String) -> some View {
         card {
             Text(L10n.migrationFailedTitle)
-                .font(.title3)
+                .font(.ledger(.title3))
                 .fontWeight(.bold)
 
             Text(L10n.migrationFailureSafe)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
 
             Text(message)
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.red)
 
             VStack(spacing: 8) {
@@ -136,7 +135,7 @@ struct MigrationView: View {
                     Text(L10n.retry)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
 
                 Button {
@@ -151,7 +150,7 @@ struct MigrationView: View {
                     Text(L10n.continueWithoutAccount)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.large)
             }
             .padding(.top, 8)

@@ -71,9 +71,9 @@ struct BarcodeCaptureView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text(L10n.cameraRequired)
-                .font(.headline)
+                .font(.ledger(.headline))
             Text(L10n.enableCameraHint)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button(L10n.openSettings) {

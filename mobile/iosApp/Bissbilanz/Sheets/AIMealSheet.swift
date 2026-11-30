@@ -117,7 +117,7 @@ struct AIMealSheet: View {
                             } icon: {
                                 Image(systemName: "sparkles")
                             }
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -128,7 +128,7 @@ struct AIMealSheet: View {
                             } icon: {
                                 Image(systemName: "sparkles")
                             }
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -139,7 +139,7 @@ struct AIMealSheet: View {
                             } icon: {
                                 Image(systemName: "person.crop.circle.badge.questionmark")
                             }
-                            .font(.footnote)
+                            .font(.ledger(.footnote))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -150,7 +150,7 @@ struct AIMealSheet: View {
                                 Label(L10n.connectAssistantTitle, systemImage: "link")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.ledgerSecondary)
                         }
 
                         HStack(spacing: 8) {
@@ -244,7 +244,7 @@ struct AIMealSheet: View {
             )
         }
         .disabled(!canEstimate)
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.ledgerPrimary)
     }
 
     /// True only when the estimate and queue actions share the row. Alone, a
@@ -300,7 +300,7 @@ struct AIMealSheet: View {
         return isDeviceProcessor ? L10n.aiTaskProcessLaterButton : L10n.aiTaskSendButton
     }
 
-    /// `.buttonStyle(.bordered)` and `.buttonStyle(.borderedProminent)` are
+    /// `.buttonStyle(.ledgerSecondary)` and `.buttonStyle(.ledgerPrimary)` are
     /// distinct concrete types, so the style can't be chosen with a ternary —
     /// branching the whole button through `@ViewBuilder` is the pattern that
     /// type-checks.
@@ -322,9 +322,9 @@ struct AIMealSheet: View {
         )
 
         if mealEstimator.canEstimate {
-            button.buttonStyle(.bordered)
+            button.buttonStyle(.ledgerSecondary)
         } else {
-            button.buttonStyle(.borderedProminent)
+            button.buttonStyle(.ledgerPrimary)
         }
     }
 
@@ -365,7 +365,7 @@ struct AIMealSheet: View {
                     } label: {
                         Label(L10n.takePhoto, systemImage: "camera")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                 }
 
                 PhotosPicker(
@@ -375,7 +375,7 @@ struct AIMealSheet: View {
                 ) {
                     Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
             }
         }
 

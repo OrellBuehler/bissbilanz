@@ -40,7 +40,7 @@ struct PendingSyncView: View {
                             Image(systemName: "exclamationmark.triangle")
                                 .foregroundStyle(.red)
                             Text(syncError)
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.red)
                         }
                     }
@@ -159,24 +159,24 @@ private struct PendingSyncRow: View {
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(summary.primary)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .lineLimit(2)
                     if let secondary = summary.secondary {
                         Text(secondary)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
                     if isParked {
                         if let reason = row.failureReason {
                             Text(L10n.syncParkedReason(reason))
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.red)
                                 .lineLimit(2)
                         }
                     } else {
                         Text(row.createdAt, format: .relative(presentation: .named))
-                            .font(.caption2)
+                            .font(.ledger(.caption2))
                             .foregroundStyle(.tertiary)
                     }
                 }
@@ -185,7 +185,7 @@ private struct PendingSyncRow: View {
                     statusLabel
                 }
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.ledger(.caption, weight: .semibold))
                     .foregroundStyle(.tertiary)
                     .padding(.top, 4)
                     .accessibilityHidden(true)
@@ -199,11 +199,11 @@ private struct PendingSyncRow: View {
     private var statusLabel: some View {
         if row.retryCount > 0 {
             Text(L10n.syncRetryStatus(row.retryCount))
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.orange)
         } else {
             Text(L10n.syncWaiting)
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.secondary)
         }
     }

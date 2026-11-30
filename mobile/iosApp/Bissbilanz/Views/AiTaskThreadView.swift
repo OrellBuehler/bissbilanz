@@ -82,12 +82,12 @@ struct AiTaskThreadView: View {
                 } label: {
                     Label(L10n.aiTasksReplyLabel, systemImage: "arrowshape.turn.up.left")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.small)
             }
         } else if let reason = thread.shownBlockedReason {
             Label(L10n.aiTasksReplyBlocked(reason), systemImage: "info.circle")
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .foregroundStyle(.secondary)
         }
     }
@@ -97,7 +97,7 @@ struct AiTaskThreadView: View {
             ProgressView()
                 .controlSize(.small)
             Text(correction == .retrying ? L10n.aiTasksClaudeState(.retrying) : L10n.aiTasksReplyWorking)
-                .font(.footnote)
+                .font(.ledger(.footnote))
         }
         .foregroundStyle(.blue)
         .accessibilityElement(children: .combine)
@@ -106,7 +106,7 @@ struct AiTaskThreadView: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(L10n.aiTasksReplyPlaceholder, text: $text, axis: .vertical)
-                .font(.footnote)
+                .font(.ledger(.footnote))
                 .lineLimit(2 ... 6)
                 .focused($isFocused)
                 .disabled(isSending)
@@ -135,18 +135,18 @@ struct AiTaskThreadView: View {
                 }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(hint)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if !text.isEmpty {
                     Text(verbatim: "\(AiTaskReplyDraft.length(text))/\(AiTaskReplyDraft.maxLength)")
-                        .font(.caption2.monospacedDigit())
+                        .font(.ledgerMono(.caption2))
                         .foregroundStyle(.secondary)
                 }
             }
             if let failure = composerState.failure {
                 Text(L10n.aiTasksReplyFailure(failure))
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.red)
             }
             Button {
@@ -164,7 +164,7 @@ struct AiTaskThreadView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimary)
             .disabled(!canSend)
         }
     }
@@ -204,10 +204,10 @@ private struct AiTaskThreadMessageRow: View {
     private var userBubble: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(L10n.aiTasksReplyYou)
-                .font(.caption2.weight(.medium))
+                .font(.ledger(.caption2, weight: .medium))
                 .foregroundStyle(.secondary)
             Text(message.text)
-                .font(.footnote)
+                .font(.ledger(.footnote))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -224,7 +224,7 @@ private struct AiTaskThreadMessageRow: View {
                 VStack(alignment: .leading, spacing: 4) { badges }
             }
             Text(message.text)
-                .font(.footnote)
+                .font(.ledger(.footnote))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -241,7 +241,7 @@ private struct AiTaskThreadMessageRow: View {
     @ViewBuilder
     private var badges: some View {
         Label(L10n.aiTasksReplyClaude, systemImage: "sparkles")
-            .font(.caption2.weight(.medium))
+            .font(.ledger(.caption2, weight: .medium))
             .foregroundStyle(.purple)
         switch message.replyOutcome {
         case .changed:
@@ -264,7 +264,7 @@ private struct ReplyOutcomeChip: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.caption2.weight(.semibold))
+            .font(.ledger(.caption2, weight: .semibold))
             .lineLimit(1)
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
@@ -278,7 +278,7 @@ private struct ReplyOutcomeChip: View {
 struct UnreadChip: View {
     var body: some View {
         Text(L10n.aiTasksUnread)
-            .font(.caption2.weight(.semibold))
+            .font(.ledger(.caption2, weight: .semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(Color.accentColor.opacity(0.15))

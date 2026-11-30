@@ -84,7 +84,7 @@ struct TabSelectionView: View {
                 remove(tab)
             } label: {
                 Image(systemName: "minus.circle.fill")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(canRemove ? Color.red : Color.secondary)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
@@ -111,7 +111,7 @@ struct TabSelectionView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle.fill")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(canAdd ? Color.accentColor : Color.secondary)
                     .frame(minWidth: 32, minHeight: 32)
                 Image(systemName: tab.icon)
@@ -122,7 +122,7 @@ struct TabSelectionView: View {
                         .foregroundStyle(canAdd ? Color.primary : Color.secondary)
                     if needsAccount {
                         Text(L10n.tabBarRequiresAccount)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }

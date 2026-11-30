@@ -15,6 +15,8 @@ struct FoodDetailView: View {
     /// `temp_` id whose row the sync drain replaces with the server record
     /// while the log form is still open, so the id can stop resolving locally.
     var initialFood: Food?
+    /// The detail is the root of a sheet (a deep link): it gets a Close button.
+    var showsCloseButton = false
 
     @State private var food: Food?
     @State private var isLoading = true
@@ -53,10 +55,10 @@ struct FoodDetailView: View {
                     showLogSheet = true
                 } label: {
                     Label(L10n.logFood, systemImage: "plus.circle.fill")
-                        .font(.headline)
+                        .font(.ledger(.headline))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -263,7 +265,7 @@ struct FoodDetailView: View {
                         Spacer()
                         Text(barcode)
                             .foregroundStyle(.secondary)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                     }
                     .accessibilityElement(children: .combine)
                 }

@@ -95,10 +95,10 @@ struct SupplementsView: View {
             VStack(spacing: 8) {
                 HStack {
                     Text(L10n.today)
-                        .font(.headline)
+                        .font(.ledger(.headline))
                     Spacer()
                     Text("\(takenCount)/\(totalCount)")
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(takenCount)))
                         .foregroundStyle(.secondary)
@@ -177,7 +177,7 @@ struct SupplementsView: View {
                 } label: {
                     HStack {
                         Image(systemName: isTaken ? "checkmark.circle.fill" : "circle")
-                            .font(.title2)
+                            .font(.ledger(.title2))
                             .foregroundStyle(isTaken ? .green : .secondary)
                             .contentTransition(.symbolEffect(.replace))
                             .symbolEffect(.bounce, value: isTaken)
@@ -185,15 +185,15 @@ struct SupplementsView: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(supplement.name)
-                                .font(.body)
+                                .font(.ledger(.body))
                                 .foregroundStyle(.primary)
                                 .strikethrough(isTaken)
                             Text(dosageSummary(supplement))
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                             if let time = supplement.timeOfDay {
                                 Label(timeOfDayLabel(time), systemImage: timeIcon(time))
-                                    .font(.caption2)
+                                    .font(.ledger(.caption2))
                                     .foregroundStyle(.tertiary)
                             }
                         }
@@ -220,7 +220,7 @@ struct SupplementsView: View {
                             }
                         } label: {
                             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                                 .contentTransition(.symbolEffect(.replace))
                         }
@@ -236,18 +236,18 @@ struct SupplementsView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.ingredients)
-                        .font(.caption2)
+                        .font(.ledger(.caption2))
                         .foregroundStyle(.tertiary)
                         .textCase(.uppercase)
 
                     ForEach(supplement.ingredients) { ingredient in
                         HStack {
                             Text(ingredient.food.name)
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Text(ingredient.food.ingredientsText ?? "")
-                                .font(.caption)
+                                .font(.ledger(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
@@ -281,7 +281,7 @@ struct SupplementsView: View {
                 Text(L10n.custom)
             }
         }
-        .font(.caption2)
+        .font(.ledger(.caption2))
         .foregroundStyle(.tertiary)
     }
 

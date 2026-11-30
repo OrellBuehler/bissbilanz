@@ -42,7 +42,7 @@ struct RecipeDetailView: View {
                         showLogSheet = true
                     } label: {
                         Image(systemName: "plus")
-                            .font(.title2)
+                            .font(.ledger(.title2))
                             .fontWeight(.semibold)
                             .foregroundStyle(.white)
                             .frame(width: 56, height: 56)
@@ -173,7 +173,7 @@ struct RecipeDetailView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.ledgerPrimary)
                     .controlSize(.large)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -303,7 +303,7 @@ struct RecipeDetailView: View {
                 .lineLimit(1)
             Spacer()
             Text("\(ingredient.quantity, specifier: "%.1f") \(ingredient.servingUnit.displayName)")
-                .font(.caption)
+                .font(.ledger(.caption))
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -312,7 +312,7 @@ struct RecipeDetailView: View {
     private func stepRow(_ step: RecipeStep, number: Int) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
-                .font(.subheadline.weight(.semibold))
+                .font(.ledger(.subheadline, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 24, alignment: .trailing)
             VStack(alignment: .leading, spacing: 8) {

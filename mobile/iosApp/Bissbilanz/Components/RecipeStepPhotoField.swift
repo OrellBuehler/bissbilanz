@@ -61,14 +61,14 @@ struct RecipeStepPhotoField: View {
                     systemImage: "photo.badge.plus"
                 )
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
             .controlSize(.small)
             .disabled(isSaving)
             .accessibilityHint(L10n.recipeStepNumber(stepNumber))
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.red)
             }
         }
@@ -119,7 +119,7 @@ struct RecipeStepPhotoField: View {
                     onChange(nil)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
+                        .font(.ledger(.title2))
                         .foregroundStyle(.white, .black.opacity(0.5))
                         // Same 44pt target as `FoodImageField`'s remove button.
                         .frame(width: 44, height: 44, alignment: .topTrailing)

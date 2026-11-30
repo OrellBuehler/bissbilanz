@@ -38,10 +38,10 @@ struct SupplementHistoryView: View {
                         HStack(spacing: 24) {
                             VStack {
                                 Text("\(totalTaken)")
-                                    .font(.title2)
+                                    .font(.ledger(.title2))
                                     .fontWeight(.bold)
                                 Text(L10n.taken)
-                                    .font(.caption)
+                                    .font(.ledger(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             .accessibilityElement(children: .combine)
@@ -59,7 +59,7 @@ struct SupplementHistoryView: View {
                                     Text(item.supplementName)
                                     Spacer()
                                     Text(item.takenAt)
-                                        .font(.caption)
+                                        .font(.ledger(.caption))
                                         .foregroundStyle(.secondary)
                                 }
                                 .accessibilityElement(children: .combine)

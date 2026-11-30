@@ -199,14 +199,14 @@ struct VisibleNutrientsView: View {
                         selectedNutrients = Set(NutrientCatalog.all.map(\.key))
                         isDirty = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .frame(maxWidth: .infinity)
 
                     Button(L10n.deselectAll) {
                         selectedNutrients = []
                         isDirty = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .frame(maxWidth: .infinity)
                 }
                 .listRowBackground(Color.clear)

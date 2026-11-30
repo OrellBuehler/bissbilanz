@@ -37,7 +37,7 @@ struct FoodImageField: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.red)
             }
         }
@@ -97,7 +97,7 @@ struct FoodImageField: View {
                     imageUrl = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
+                        .font(.ledger(.title2))
                         .foregroundStyle(.white, .black.opacity(0.5))
                         // The glyph on its own is a ~22pt target, half of what
                         // a finger needs. The box behind it grows inwards from
@@ -128,7 +128,7 @@ struct FoodImageField: View {
                     Label(L10n.takePhoto, systemImage: "camera")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .disabled(isSaving)
             }
 
@@ -142,7 +142,7 @@ struct FoodImageField: View {
                 Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
             .disabled(isSaving)
         }
         .fixedSize(horizontal: false, vertical: true)

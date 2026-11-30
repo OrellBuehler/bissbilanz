@@ -14,15 +14,15 @@ struct BulkUploadBanner: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.title3)
+                        .font(.ledger(.title3))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.ledger(.subheadline, weight: .semibold))
                         if let detail {
                             Text(detail)
-                                .font(.footnote)
+                                .font(.ledger(.footnote))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
                         }
@@ -32,8 +32,8 @@ struct BulkUploadBanner: View {
                         Button(manager.isPaused ? L10n.bulkUploadResume : L10n.bulkUploadPause) {
                             if manager.isPaused { manager.resume() } else { manager.pause() }
                         }
-                        .font(.subheadline.weight(.medium))
-                        .buttonStyle(.bordered)
+                        .font(.ledger(.subheadline, weight: .medium))
+                        .buttonStyle(.ledgerSecondary)
                         .buttonBorderShape(.capsule)
                         .controlSize(.small)
                     }
@@ -44,7 +44,7 @@ struct BulkUploadBanner: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .font(.title3)
+                            .font(.ledger(.title3))
                     }
                     .accessibilityLabel(L10n.bulkUploadOptions)
                 }

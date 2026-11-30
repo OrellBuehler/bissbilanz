@@ -54,13 +54,13 @@ struct LabelEditorSection: View {
                 }
                 .disabled(isSuggesting)
                 Text(suggestHint)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             if let suggestError {
                 Text(suggestError)
                     .foregroundStyle(.red)
-                    .font(.caption)
+                    .font(.ledger(.caption))
             }
         } header: {
             Text(L10n.labels)

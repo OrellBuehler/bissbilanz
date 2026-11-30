@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// One text item of `LedgerTabBar`.
+struct LedgerTabItem: Identifiable, Equatable {
+    let id: String
+    let title: String
+    var badge = 0
+}
+
+/// The app's tab bar, drawn over the native `TabView` (whose own bar is
+/// hidden): ground colour, hairline top border, text-only items, the selected
+/// one in ink with a 2-point bar on its top edge, and the round ink "+" in the
+/// centre slot. Items share the width by their natural size, shrinking text
+/// only when the German labels would not fit otherwise.
+struct LedgerTabBar<Plus: View>: View {
+    let items: [LedgerTabItem]
+    @Binding var selection: String
+    @ViewBuilder let plus: Plus
+
+    /// The "+" goes after this many items: the middle for an even count,
+    /// one left of it for an odd one.
+    private var plusIndex: Int {
+        items.count / 2
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Ledger.hairline)
+                .frame(height: Ledger.Metric.hairline)
+            LedgerTabBarLayout {
+                ForEach(Array(items.prefix(plusIndex))) { item in
+                    LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
+                }
+                plus
+                    .frame(maxWidth: .infinity)
+                ForEach(Array(items.dropFirst(plusIndex))) { item in
+                    LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+        .background(Ledger.ground.ignoresSafeArea(edges: .bottom))
+        // Like the system tab bar, the labels stop growing at large text sizes;
+        // a long press shows them in the large content viewer instead.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+private struct LedgerTabButton: View {
+    let item: LedgerTabItem
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                ZStack {
+                    // Reserves the selected weight's width so nothing shifts.
+                    Text(item.title)
+                        .ledgerType(.labelStrong)
+                        .hidden()
+                    Text(item.title)
+                        .ledgerType(isSelected ? .labelStrong : .labelMedium)
+                        .foregroundStyle(isSelected ? Ledger.ink : Ledger.secondary)
+                }
+                if item.badge > 0 {
+                    Text("\(item.badge)")
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.accent)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity, minHeight: Ledger.Metric.largeControlHeight)
+            .overlay(alignment: .top) {
+                if isSelected {
+                    Rectangle()
+                        .fill(Ledger.ink)
+                        .frame(height: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityValue(item.badge > 0 ? L10n.ledgerTabBadge(item.badge) : "")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityShowsLargeContentViewer {
+            Text(item.title)
+        }
+    }
+}
+
+/// The round ink "+" of the tab bar.
+struct LedgerTabPlusGlyph: View {
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(Ledger.onInk)
+            .frame(width: Ledger.Metric.largeControlHeight, height: Ledger.Metric.largeControlHeight)
+            .background(Ledger.ink, in: Circle())
+            .contentShape(Circle())
+    }
+}
+
+/// Lays the tab items out side by side, each as wide as its label plus an
+/// equal share of the space left over; when the labels do not fit, every
+/// item is narrowed in proportion and its text shrinks.
+struct LedgerTabBarLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? ideal.reduce(0) { $0 + $1.width }
+        let height = ideal.map(\.height).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let total = ideals.reduce(0, +)
+        let slack = bounds.width - total
+        var x = bounds.minX
+        for (index, subview) in subviews.enumerated() {
+            let width = if slack >= 0 {
+                ideals[index] + slack / CGFloat(subviews.count)
+            } else {
+                ideals[index] * bounds.width / max(total, 1)
+            }
+            subview.place(
+                at: CGPoint(x: x, y: bounds.midY),
+                anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+            x += width
+        }
+    }
+}
+
+/// What the "+" asks for. Presented by `ContentView` above the tabs so it works
+/// from every tab; the dashboard reloads when `dismissedCount` moves.
+struct LogFoodRequest: Identifiable {
+    enum Kind {
+        case search
+        case quickEntry
+        case aiMeal
+    }
+
+    let id = UUID()
+    let kind: Kind
+    let date: String
+}
+
+@MainActor
+@Observable
+final class LogFoodLauncher {
+    /// The day the dashboard is showing when it is not today, so "+" logs to it.
+    var dashboardDate: String?
+    var request: LogFoodRequest?
+    var dismissedCount = 0
+}

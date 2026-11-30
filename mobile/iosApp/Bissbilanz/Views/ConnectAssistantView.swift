@@ -75,7 +75,7 @@ struct ConnectAssistantView: View {
         ScrollView {
             VStack(spacing: 20) {
                 Text(L10n.connectAssistantIntro)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -100,15 +100,15 @@ struct ConnectAssistantView: View {
         CardView {
             HStack(spacing: 12) {
                 Image(systemName: mcpConnectionStatus.isConnected ? "checkmark.circle.fill" : "circle.dashed")
-                    .font(.title2)
+                    .font(.ledger(.title2))
                     .foregroundStyle(mcpConnectionStatus.isConnected ? Color.green : Color.secondary)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.connectAssistantStatusTitle)
-                        .font(.headline)
+                        .font(.ledger(.headline))
                     Text(statusText)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -127,7 +127,7 @@ struct ConnectAssistantView: View {
         CardView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.connectAssistantClaudeTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .accessibilityAddTraits(.isHeader)
 
                 Button {
@@ -136,12 +136,12 @@ struct ConnectAssistantView: View {
                     Text(L10n.connectAssistantClaudeButton)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
                 .accessibilityHint(L10n.connectAssistantOpensInBrowser)
 
                 Text(L10n.connectAssistantClaudeNote)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
             }
         }
@@ -151,11 +151,11 @@ struct ConnectAssistantView: View {
         CardView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.connectAssistantChatGptTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .accessibilityAddTraits(.isHeader)
 
                 Text(L10n.connectAssistantChatGptIntro)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
 
                 VStack(alignment: .leading, spacing: 12) {
                     stepRow(1, L10n.connectAssistantChatGptStep1)
@@ -171,7 +171,7 @@ struct ConnectAssistantView: View {
                     Text(L10n.connectAssistantChatGptOpen)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimary)
                 .controlSize(.large)
                 .accessibilityHint(L10n.connectAssistantOpensInBrowser)
 
@@ -186,11 +186,11 @@ struct ConnectAssistantView: View {
                     )
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.large)
 
                 Text(L10n.connectAssistantChatGptNote)
-                    .font(.footnote)
+                    .font(.ledger(.footnote))
                     .foregroundStyle(.secondary)
             }
         }
@@ -200,11 +200,11 @@ struct ConnectAssistantView: View {
         CardView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.connectAssistantGeminiTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .accessibilityAddTraits(.isHeader)
 
                 Text(L10n.connectAssistantGeminiNote)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
             }
         }
@@ -214,11 +214,11 @@ struct ConnectAssistantView: View {
         CardView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.connectAssistantDesktopTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .accessibilityAddTraits(.isHeader)
 
                 Text(L10n.connectAssistantDesktopBody)
-                    .font(.subheadline)
+                    .font(.ledger(.subheadline))
                     .foregroundStyle(.secondary)
 
                 if let qrImage {
@@ -243,15 +243,15 @@ struct ConnectAssistantView: View {
                         systemImage: "link"
                     )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
 
                 Divider()
 
                 Text(L10n.connectAssistantServerUrlTitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.ledger(.subheadline, weight: .semibold))
 
                 Text(serverURL)
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(.ledgerMono(.footnote))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -263,7 +263,7 @@ struct ConnectAssistantView: View {
                         systemImage: "doc.on.doc"
                     )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
             }
         }
     }
@@ -273,10 +273,10 @@ struct ConnectAssistantView: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.connectAssistantClaudeCodeTitle)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
 
                     Text(claudeCodeCommand)
-                        .font(.system(.footnote, design: .monospaced))
+                        .font(.ledgerMono(.footnote))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -290,25 +290,25 @@ struct ConnectAssistantView: View {
                             systemImage: "doc.on.doc"
                         )
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
 
                     Text(L10n.connectAssistantClaudeCodeThenMcp)
-                        .font(.footnote)
+                        .font(.ledger(.footnote))
                         .foregroundStyle(.secondary)
 
                     Divider()
 
                     Text(L10n.connectAssistantOtherClientsTitle)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
 
                     Text(L10n.connectAssistantOtherClientsBody)
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.top, 12)
             } label: {
                 Text(L10n.connectAssistantMoreTitle)
-                    .font(.headline)
+                    .font(.ledger(.headline))
             }
         }
     }
@@ -316,12 +316,12 @@ struct ConnectAssistantView: View {
     private func stepRow(_ number: Int, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
-                .font(.subheadline.weight(.semibold))
+                .font(.ledger(.subheadline, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: stepBadgeSize, height: stepBadgeSize)
                 .background(Circle().fill(Color.accentColor))
             Text(text)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)

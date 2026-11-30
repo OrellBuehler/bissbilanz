@@ -4,15 +4,17 @@ struct NutrientRow: View {
     let label: String
     let value: Double
     let unit: String
-    var color: Color = .primary
+    var color: Color = Ledger.ink
 
     var body: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text(label)
+                .ledgerType(.bodyDense)
                 .foregroundStyle(color)
             Spacer()
             Text("\(MacroFormat.nutrient(value)) \(unit)")
-                .foregroundStyle(.secondary)
+                .ledgerType(.rowValue)
+                .foregroundStyle(Ledger.secondary)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)

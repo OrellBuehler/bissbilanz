@@ -34,7 +34,7 @@ struct AdaptiveTDEECard: View {
             } else {
                 if let tdee = result.estimatedTDEE?.doubleValue {
                     Text(L10n.formatKcal("\(tdee.rounded0)"))
-                        .font(.system(.title, design: .rounded, weight: .bold))
+                        .font(.ledger(.title, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(MacroColors.calories)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +43,7 @@ struct AdaptiveTDEECard: View {
                     InsightEmptyState(message: L10n.insightsTdeeInsufficientWeightData)
                 }
                 Text(trendLabel)
-                    .font(.caption.weight(.semibold))
+                    .font(.ledger(.caption, weight: .semibold))
                     .foregroundStyle(trendTint)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 InsightRow(
@@ -77,11 +77,11 @@ struct PlateauDetectionCard: View {
                 InsightEmptyState(message: L10n.insightsNeedsWeighIns7)
             } else {
                 Text(result.isPlateaued ? L10n.insightsPlateauDetected : L10n.insightsPlateauNone)
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.ledger(.title, weight: .bold))
                     .foregroundStyle(result.isPlateaued ? MacroColors.carbs : MacroColors.fiber)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(causeLabel)
-                    .font(.caption.weight(.semibold))
+                    .font(.ledger(.caption, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 InsightRow(label: L10n.insightsPlateauDays, value: "\(result.plateauDays)")
@@ -105,12 +105,12 @@ struct WeightForecastCard: View {
                 InsightEmptyState(message: L10n.insightsNeedsTdeeData)
             } else if let current = result.currentWeight?.doubleValue {
                 Text(L10n.weightKgValue(current.rounded1))
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.ledger(.title, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(MacroColors.calories)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(L10n.insightsKgPerWeek(result.weeklyRate.plusSign, result.weeklyRate.rounded2))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 forecastRow(L10n.insightsForecast30Days, result.day30)
@@ -176,7 +176,7 @@ struct CaloricLagCard: View {
         InsightCardView(title: L10n.insightsCaloricLagTitle, sectionId: "caloric_lag") {
             if let bestLag = result.bestLag?.intValue {
                 Text(L10n.insightsCaloricLagDays(Int(bestLag)))
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.ledger(.title, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(MacroColors.calories)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,7 +193,7 @@ struct CaloricLagCard: View {
                                 .monospacedDigit()
                                 .foregroundStyle(isBest ? MacroColors.calories : .secondary)
                         }
-                        .font(.subheadline.weight(isBest ? .semibold : .regular))
+                        .font(.ledger(.subheadline, weight: isBest ? .semibold : .regular))
                         .accessibilityElement(children: .combine)
                     }
                 }

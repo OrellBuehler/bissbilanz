@@ -405,10 +405,10 @@ struct WeightView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.weightTargetValue(targetWeightText, date: targetDateText))
-                        .font(.subheadline)
+                        .font(.ledger(.subheadline))
                     if let targetDeltaText {
                         Text("\(L10n.weightTargetRemaining): \(targetDeltaText)")
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -437,15 +437,15 @@ struct WeightView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Image(systemName: "scalemass")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.blue)
                     .accessibilityHidden(true)
                 Text(L10n.latestWeight)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             Text(MacroFormat.kg(entries.first?.weightKg ?? 0))
-                .font(.title2)
+                .font(.ledger(.title2))
                 .fontWeight(.bold)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: entries.first?.weightKg ?? 0))
@@ -453,7 +453,7 @@ struct WeightView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(latestDateText)
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -476,11 +476,11 @@ struct WeightView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(tint)
                     .accessibilityHidden(true)
                 Text(L10n.trendWeight)
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
@@ -490,13 +490,13 @@ struct WeightView: View {
                     .accessibilityHidden(true)
                 Text(trend.label)
             }
-            .font(.title2)
+            .font(.ledger(.title2))
             .fontWeight(.bold)
             .foregroundStyle(tint)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             Text(trend.delta.map { L10n.deltaPerWeek(MacroFormat.kg($0, signed: true)) } ?? "—")
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -511,10 +511,10 @@ struct WeightView: View {
     private func statChip(_ label: String, value: String, color: Color) -> some View {
         VStack(spacing: 4) {
             Text(label)
-                .font(.caption2)
+                .font(.ledger(.caption2))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.subheadline)
+                .font(.ledger(.subheadline))
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(color.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
@@ -544,7 +544,7 @@ struct WeightView: View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.trend)
-                    .font(.headline)
+                    .font(.ledger(.headline))
 
                 Picker(L10n.range, selection: $selectedRange) {
                     ForEach(RangeOption.allCases) { option in
@@ -604,10 +604,10 @@ struct WeightView: View {
                             ) {
                                 VStack(spacing: 2) {
                                     Text(DateFormatting.displayString(from: selected.date))
-                                        .font(.caption2)
+                                        .font(.ledger(.caption2))
                                         .foregroundStyle(.secondary)
                                     Text(MacroFormat.kg(selected.weightKg))
-                                        .font(.caption)
+                                        .font(.ledger(.caption))
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.blue)
                                 }
@@ -638,7 +638,7 @@ struct WeightView: View {
                         AxisValueLabel {
                             if let kg = value.as(Double.self) {
                                 Text("\(kg, specifier: "%.1f")")
-                                    .font(.caption2)
+                                    .font(.ledger(.caption2))
                             }
                         }
                         AxisGridLine()
@@ -657,7 +657,7 @@ struct WeightView: View {
                 // Projection toggle
                 HStack {
                     Toggle(L10n.projected, isOn: $showProjection)
-                        .font(.caption)
+                        .font(.ledger(.caption))
 
                     if showProjection {
                         Picker("", selection: $projectionDays) {
@@ -675,14 +675,14 @@ struct WeightView: View {
                     HStack(spacing: 4) {
                         Circle().fill(.blue).frame(width: 8, height: 8)
                             .accessibilityHidden(true)
-                        Text(L10n.weight).font(.caption2).foregroundStyle(.secondary)
+                        Text(L10n.weight).font(.ledger(.caption2)).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 4) {
                         RoundedRectangle(cornerRadius: 1)
                             .fill(.orange)
                             .frame(width: 16, height: 2)
                             .accessibilityHidden(true)
-                        Text(L10n.movingAverage7d).font(.caption2).foregroundStyle(.secondary)
+                        Text(L10n.movingAverage7d).font(.ledger(.caption2)).foregroundStyle(.secondary)
                     }
                     if showProjection {
                         HStack(spacing: 4) {
@@ -690,7 +690,7 @@ struct WeightView: View {
                                 .fill(.purple)
                                 .frame(width: 16, height: 2)
                                 .accessibilityHidden(true)
-                            Text(L10n.projected).font(.caption2).foregroundStyle(.secondary)
+                            Text(L10n.projected).font(.ledger(.caption2)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -774,16 +774,16 @@ struct WeightEntryRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let date = DateFormatting.date(from: entry.entryDate) {
                         Text(DateFormatting.displayString(from: date))
-                            .font(.body)
+                            .font(.ledger(.body))
                             .foregroundStyle(.primary)
                     } else {
                         Text(entry.entryDate)
-                            .font(.body)
+                            .font(.ledger(.body))
                             .foregroundStyle(.primary)
                     }
                     if let notes = entry.notes, !notes.isEmpty {
                         Text(notes)
-                            .font(.caption)
+                            .font(.ledger(.caption))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }

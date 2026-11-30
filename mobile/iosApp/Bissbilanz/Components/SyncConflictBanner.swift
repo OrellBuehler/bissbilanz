@@ -18,13 +18,13 @@ struct SyncConflictBanner: View {
         if let first = syncManager.conflictNotices.first {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "info.circle.fill")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.syncConflictBanner(syncManager.conflictNoticeCount))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                     Text(first)
-                        .font(.footnote)
+                        .font(.ledger(.footnote))
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
                 }
@@ -32,8 +32,8 @@ struct SyncConflictBanner: View {
                 Button(L10n.dismiss) {
                     syncManager.clearConflictNotices()
                 }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.bordered)
+                .font(.ledger(.subheadline, weight: .medium))
+                .buttonStyle(.ledgerSecondary)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
             }

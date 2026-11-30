@@ -45,7 +45,7 @@ struct WhereUsedSheet: View {
         List {
             Section {
                 Text(name)
-                    .font(.headline)
+                    .font(.ledger(.headline))
                     .listRowBackground(Color.clear)
             }
             if !usage.recipes.isEmpty {
@@ -59,7 +59,7 @@ struct WhereUsedSheet: View {
                                 Spacer()
                                 if recipe.isLastIngredient {
                                     Text(L10n.whereUsedLastIngredient)
-                                        .font(.caption)
+                                        .font(.ledger(.caption))
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -106,12 +106,12 @@ struct WhereUsedSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(dayLabel(entry.date))
                 Text(L10n.mealName(entry.mealType))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
             }
             Spacer()
             Text(L10n.whereUsedServings(MacroFormat.servings(entry.servings)))
-                .font(.caption)
+                .font(.ledger(.caption))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
