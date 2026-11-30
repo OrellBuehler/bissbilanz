@@ -105,7 +105,10 @@ export const adminAuditActionValues = [
 	'claude_access.grant',
 	'claude_access.revoke',
 	'claude_access.update',
-	'settings.claude_enabled'
+	'settings.claude_enabled',
+	'ai_model.create',
+	'ai_model.update',
+	'ai_model.delete'
 ] as const;
 export type AdminAuditAction = (typeof adminAuditActionValues)[number];
 export const foodEnrichmentJobStateValues = [
@@ -980,6 +983,8 @@ export const claudeAccess = pgTable(
 		// Null falls back to the default user budget from the environment.
 		monthlyBudgetUsd: numeric('monthly_budget_usd', { precision: 10, scale: 2, mode: 'number' }),
 		model: text('model'),
+		// The model of AI tasks and their replies; null uses model.
+		taskModel: text('task_model'),
 		grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
 		grantedAt: timestamp('granted_at', { withTimezone: true }),
 		note: text('note'),
@@ -996,6 +1001,67 @@ export const claudeAccess = pgTable(
 
 export type ClaudeAccess = typeof claudeAccess.$inferSelect;
 export type NewClaudeAccess = typeof claudeAccess.$inferInsert;
+
+export const aiModelProviderValues = ['openrouter'] as const;
+export type AiModelProvider = (typeof aiModelProviderValues)[number];
+
+// Models of other providers an admin added. id is what claude_access stores
+// ('openrouter:<slug>'); Anthropic models stay in the code (claude/pricing.ts).
+export const aiModels = pgTable(
+	'ai_models',
+	{
+		id: text('id').primaryKey(),
+		provider: text('provider').notNull(),
+		providerModel: text('provider_model').notNull(),
+		label: text('label').notNull(),
+		inputUsdPerMtok: numeric('input_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}).notNull(),
+		outputUsdPerMtok: numeric('output_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}).notNull(),
+		cacheReadUsdPerMtok: numeric('cache_read_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}).notNull(),
+		cacheWriteUsdPerMtok: numeric('cache_write_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}).notNull(),
+		contextLength: integer('context_length').notNull(),
+		maxOutputTokens: integer('max_output_tokens'),
+		supportsTools: boolean('supports_tools').notNull(),
+		supportsImages: boolean('supports_images').notNull(),
+		// Whether output_config.effort reaches the model (OpenRouter maps it to its reasoning effort).
+		supportsReasoning: boolean('supports_reasoning').notNull().default(false),
+		enabled: boolean('enabled').notNull().default(true),
+		// Set when an admin typed the prices; a refresh from the provider clears it.
+		pricesOverridden: boolean('prices_overridden').notNull().default(false),
+		pricesUpdatedAt: timestamp('prices_updated_at', { withTimezone: true }).notNull().defaultNow(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		unique('ai_models_provider_model').on(table.provider, table.providerModel),
+		check(
+			'ai_models_provider_valid',
+			sql`${table.provider} IN (${sqlInList(aiModelProviderValues)})`
+		),
+		check(
+			'ai_models_prices_valid',
+			sql`${table.inputUsdPerMtok} >= 0 AND ${table.outputUsdPerMtok} >= 0 AND ${table.cacheReadUsdPerMtok} >= 0 AND ${table.cacheWriteUsdPerMtok} >= 0`
+		)
+	]
+);
+
+export type AiModel = typeof aiModels.$inferSelect;
+export type NewAiModel = typeof aiModels.$inferInsert;
 
 // userId is nullable on purpose: deleting an account anonymizes its rows but
 // keeps the spend in the global month total.
