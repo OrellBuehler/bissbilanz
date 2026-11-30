@@ -99,9 +99,9 @@ export async function listAiModels(db: AdminDb) {
 		db.select().from(aiModels).orderBy(asc(aiModels.provider), asc(aiModels.label)),
 		db.execute<{ model: string; count: string }>(sql`
 			SELECT model, count(*) AS count FROM (
-				SELECT ${claudeAccess.model} AS model FROM ${claudeAccess} WHERE ${claudeAccess.model} IS NOT NULL
-				UNION ALL
-				SELECT ${claudeAccess.taskModel} AS model FROM ${claudeAccess} WHERE ${claudeAccess.taskModel} IS NOT NULL
+				SELECT ${claudeAccess.id} AS id, ${claudeAccess.model} AS model FROM ${claudeAccess} WHERE ${claudeAccess.model} IS NOT NULL
+				UNION
+				SELECT ${claudeAccess.id} AS id, ${claudeAccess.taskModel} AS model FROM ${claudeAccess} WHERE ${claudeAccess.taskModel} IS NOT NULL
 			) refs GROUP BY model
 		`)
 	]);
@@ -225,10 +225,9 @@ export async function refreshAiModel(
 ): Promise<AdminAiModelView> {
 	const [existing] = await db.select().from(aiModels).where(eq(aiModels.id, id));
 	if (!existing) throw new ApiError(404, 'Model not found');
-	const record = await fetchOpenRouterModel(existing.providerModel, fetcher);
 	let info: OpenRouterModelInfo;
 	try {
-		info = toModelInfo(record);
+		info = toModelInfo(await fetchOpenRouterModel(existing.providerModel, fetcher));
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 400) {
 			throw new ApiError(409, `${error.message}; the stored model was left unchanged`);

@@ -1687,7 +1687,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when the model no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
+		/** @description Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when OpenRouter no longer lists the model or it no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
 		post: operations['adminRefreshAiModel'];
 		delete?: never;
 		options?: never;
@@ -7742,7 +7742,7 @@ export interface operations {
 					'application/json': components['schemas']['ChatMessageAcceptedResponse'];
 				};
 			};
-			/** @description Validation error (with `details`, no `code`), or an image that is not one of the user's uploads (`invalid_image`). */
+			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`). */
 			400: {
 				headers: {
 					[name: string]: unknown;

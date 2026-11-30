@@ -2773,7 +2773,7 @@ export const apiPaths = {
 					content: { 'application/json': { schema: chatMessageAcceptedResponseSchema } }
 				},
 				'400': chatError(
-					"Validation error (with `details`, no `code`), or an image that is not one of the user's uploads (`invalid_image`)."
+					"Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`)."
 				),
 				'401': res401,
 				'403': chatRes403,
@@ -3038,7 +3038,7 @@ export const apiPaths = {
 			operationId: 'adminRefreshAiModel',
 			tags: ['Admin'],
 			description:
-				"Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when the model no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
+				"Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when OpenRouter no longer lists the model or it no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: adminAiModelIdSchema } }
