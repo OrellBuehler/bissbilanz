@@ -82,7 +82,7 @@ fun AppTopBar(
         },
         actions = actions,
         colors = ledgerTopAppBarColors(),
-        expandedHeight = if (eyebrow != null) 72.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+        expandedHeight = if (eyebrow != null) 68.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
         scrollBehavior = scrollBehavior,
     )
 }

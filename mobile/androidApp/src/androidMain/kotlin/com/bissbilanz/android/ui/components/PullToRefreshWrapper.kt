@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
@@ -61,13 +62,18 @@ fun PullToRefreshWrapper(
                 containerColor = Ledger.colors.ground,
                 elevation = 0.dp,
             ) {
-                Box(Modifier.matchParentSize().border(Dimens.StrongRule, ink, CircleShape))
+                // Only while pulling or refreshing: a resting progress indicator would read as a
+                // progress bar to TalkBack (and to the store screenshot script's "loaded" check).
+                val pulled = state.distanceFraction > 0f
+                if (isRefreshing || pulled) {
+                    Box(Modifier.matchParentSize().border(Dimens.StrongRule, ink, CircleShape))
+                }
                 if (isRefreshing) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ink, strokeWidth = 2.dp)
-                } else {
+                } else if (pulled) {
                     CircularProgressIndicator(
                         progress = { state.distanceFraction.coerceIn(0f, 1f) },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(18.dp).clearAndSetSemantics {},
                         color = ink,
                         strokeWidth = 2.dp,
                         trackColor = Ledger.colors.hairline,

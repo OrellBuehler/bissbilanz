@@ -300,7 +300,7 @@ fun DashboardScreen(navController: NavController) {
                             )
                         }.verticalScroll(rememberScrollState())
                         .padding(horizontal = Dimens.ScreenPadding)
-                        .padding(top = 6.dp, bottom = Dimens.ScreenPadding),
+                        .padding(bottom = Dimens.ScreenPadding),
             ) {
                 CaloriesLeft(eaten = totalCalories, goal = effectiveGoals?.calorieGoal ?: DefaultGoals.CALORIES)
                 val activity = activityCalories
