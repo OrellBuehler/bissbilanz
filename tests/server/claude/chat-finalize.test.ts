@@ -1372,3 +1372,19 @@ describe('finalizeRunInTx', () => {
 		);
 	});
 });
+
+describe('a run its model could not read photos for', () => {
+	test('says so in the error event', async () => {
+		script();
+		await finalize.finalizeRun(RID, { status: 'failed', reason: 'images_unsupported' });
+		expect(emitted(0)).toEqual([
+			{
+				type: 'error',
+				runId: RID,
+				code: 'images_unsupported',
+				error:
+					'The assistant model of this account cannot read photos; start a new chat without photos.'
+			}
+		]);
+	});
+});

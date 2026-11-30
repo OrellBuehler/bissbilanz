@@ -4,6 +4,7 @@ import { createMockDB } from '../../helpers/mock-db';
 const h = vi.hoisted(() => ({
 	claimCorrection: vi.fn(),
 	failCorrection: vi.fn(),
+	correctionPhotosUnsupportedText: vi.fn((locale: string | null) => `no photos ${locale}`),
 	requeueCorrection: vi.fn(),
 	retryOrFailCorrection: vi.fn(),
 	heartbeat: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('@sentry/sveltekit', () => ({
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/tasks/corrections', () => ({
 	claimCorrection: h.claimCorrection,
+	correctionPhotosUnsupportedText: h.correctionPhotosUnsupportedText,
 	failCorrection: h.failCorrection,
 	requeueCorrection: h.requeueCorrection,
 	retryOrFailCorrection: h.retryOrFailCorrection
@@ -370,5 +372,31 @@ describe('processCorrection', () => {
 		await processCorrection(TASK_ID, { ...options(), heartbeatMs: 5 });
 		expect(h.requeueCorrection).not.toHaveBeenCalled();
 		expect(h.failCorrection).not.toHaveBeenCalled();
+	});
+});
+
+describe('models of a correction', () => {
+	test('runs on the task model and fails with the photo reason when it cannot read them', async () => {
+		queueResults([
+			[{ locale: 'de' }],
+			[{ model: 'claude-opus-5-5', taskModel: 'claude-haiku-5-5' }],
+			[],
+			THREAD
+		]);
+		h.callClaude.mockRejectedValue(
+			new errors.ClaudeApiError({
+				kind: 'invalid_request',
+				retryable: false,
+				topic: 'images_unsupported'
+			})
+		);
+		await processCorrection(TASK_ID, options());
+		expect(h.callClaude.mock.calls[0]![0].model).toBe('claude-haiku-5-5');
+		expect(h.failCorrection).toHaveBeenCalledWith(
+			ctxOf(),
+			'claude_error',
+			'images_unsupported',
+			'no photos de'
+		);
 	});
 });

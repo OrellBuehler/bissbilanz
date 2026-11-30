@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
 	listLoggedLedger: vi.fn(),
 	supersedeIfProcessorChanged: vi.fn(),
 	dismissRun: vi.fn(),
+	dismissUnreadablePhotos: vi.fn(),
 	retryOrDismissRun: vi.fn(),
 	stopOrBlockRun: vi.fn(),
 	supersedeRun: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('$lib/server/claude/tasks/runs', () => ({
 }));
 vi.mock('$lib/server/claude/tasks/outcomes', () => ({
 	dismissRun: h.dismissRun,
+	dismissUnreadablePhotos: h.dismissUnreadablePhotos,
 	retryOrDismissRun: h.retryOrDismissRun,
 	stopOrBlockRun: h.stopOrBlockRun,
 	supersedeRun: h.supersedeRun,
@@ -1043,5 +1045,34 @@ describe('heartbeat', () => {
 		await processTask(TASK_ID, { ...options(), heartbeatMs: 5 });
 		expect(h.captureException).toHaveBeenCalledWith(expect.any(Error), expect.anything());
 		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_refused');
+	});
+});
+
+describe('task model', () => {
+	test('the task model of the access row runs the task when it is set', async () => {
+		queueResults([
+			[{ locale: 'de' }],
+			[{ autoLog: true }],
+			[{ model: 'claude-opus-5-5', taskModel: 'claude-haiku-5-5' }]
+		]);
+		h.callClaude.mockResolvedValueOnce(response('refusal'));
+		await processTask(TASK_ID, options());
+		expect(h.callClaude.mock.calls[0]![0].model).toBe('claude-haiku-5-5');
+	});
+
+	test('photos the model cannot read dismiss the task with that reason', async () => {
+		h.callClaude.mockRejectedValueOnce(
+			new errors.ClaudeApiError({
+				kind: 'invalid_request',
+				retryable: false,
+				topic: 'images_unsupported'
+			})
+		);
+		await processTask(TASK_ID, options());
+		expect(h.dismissUnreadablePhotos).toHaveBeenCalledWith(
+			expect.objectContaining({ taskId: TASK_ID })
+		);
+		expect(h.dismissRun).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
 	});
 });

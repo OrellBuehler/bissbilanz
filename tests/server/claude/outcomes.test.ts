@@ -288,3 +288,22 @@ describe('supersedeOrStopRun and requeueRun', () => {
 		expect(transitions()).toEqual([{ state: 'queued', proposal: null }]);
 	});
 });
+
+describe('dismissUnreadablePhotos', () => {
+	test('dismisses with the photo reason in the user language and a claude_error code', async () => {
+		await expect(outcomes.dismissUnreadablePhotos(ctx('de'))).resolves.toBe('dismissed');
+		expect(h.dismissAiTaskByAgent.mock.calls[0]![2]).toBe(
+			'Das KI-Modell deines Kontos kann keine Fotos lesen, deshalb wurde diese Mahlzeit nicht verarbeitet. Bitte trage sie selbst ein.'
+		);
+		expect(transitions()).toEqual([
+			{
+				state: 'dismissed',
+				proposal: null,
+				failureCode: 'claude_error',
+				failureDetail: 'images_unsupported'
+			}
+		]);
+		await outcomes.dismissUnreadablePhotos(ctx());
+		expect(h.dismissAiTaskByAgent.mock.calls[1]![2]).toContain("can't read photos");
+	});
+});

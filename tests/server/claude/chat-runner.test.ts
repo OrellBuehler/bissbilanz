@@ -3258,3 +3258,21 @@ describe('the new stop reasons', () => {
 		expect(mcp.close).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('a model that cannot read photos', () => {
+	test('fails the run with images_unsupported without retrying or reporting it', async () => {
+		script(
+			new ClaudeApiError({
+				kind: 'invalid_request',
+				retryable: false,
+				topic: 'images_unsupported'
+			}),
+			message([text('Never asked')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(sleep).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('images_unsupported')]);
+	});
+});
