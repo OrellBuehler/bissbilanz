@@ -250,6 +250,94 @@ scroll_to_nutrients() {
   adb shell input swipe 100 1750 100 300 1800
 }
 
+# --- Review shots: settings, account, sync and tools (Ledger group 3) ---------------------
+# g3_scroll <n>: n slow swipes up in the left gutter, clear of the goal sliders.
+g3_scroll() {
+  local i
+  for i in $(seq 1 "$1"); do
+    adb shell input swipe 30 1700 30 250 1500
+    sleep 1
+  done
+}
+
+# g3_tap <label>...: taps the centre of the first node whose text or content-desc starts with
+# the label, one label after another (a sheet, then a row inside it).
+g3_tap() {
+  local label ui bounds x1 y1 x2 y2
+  for label in "$@"; do
+    ui="$(dump_ui)" || return 1
+    bounds="$(grep -oE "(text|content-desc)=\"$label[^\"]*\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" <<<"$ui" |
+      head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]')" || return 1
+    read -r x1 y1 x2 y2 < <(tr '[],' '   ' <<<"$bounds")
+    adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+    sleep 2
+  done
+}
+
+g3_texts() {
+  if [ "$1" = "en" ]; then
+    g3_goals="DAILY GOALS"; g3_personal="PERSONALIZATION"; g3_privacy="Privacy policy"
+    g3_sign_in="Sign in to sync"; g3_providers="Choose sign-in method"
+    g3_reminders="Reminders"; g3_add="Add reminder"; g3_kind="Remind me to"; g3_time="Time"
+    g3_save="Save"; g3_every_day="Every day"; g3_layout="Dashboard layout"; g3_calculate="Calculate"
+    g3_connect="Connect an assistant"; g3_package="Choose package file"
+  else
+    g3_goals="TAGESZIELE"; g3_personal="PERSONALISIERUNG"; g3_privacy="Datenschutzerklärung"
+    g3_sign_in="Zum Synchronisieren anmelden"; g3_providers="Anmeldemethode wählen"
+    g3_reminders="Erinnerungen"; g3_add="Erinnerung hinzufügen"; g3_kind="Erinnere mich an"; g3_time="Uhrzeit"
+    g3_save="Speichern"; g3_every_day="Jeden Tag"; g3_layout="Dashboard-Layout"; g3_calculate="Berechnen"
+    g3_connect="KI-Assistent verbinden"; g3_package="Paketdatei wählen"
+  fi
+}
+
+g3_review_light() {
+  local locale="$1"
+  g3_texts "$locale"
+  shoot "$locale" review/settings-goals settings "" "$settings_ready" g3_scroll_goals "$g3_goals" || failed=1
+  shoot "$locale" review/settings-personal settings "" "$settings_ready" g3_scroll_personal "$g3_personal" || failed=1
+  shoot "$locale" review/settings-end settings "" "$settings_ready" g3_scroll_end "$g3_privacy" || failed=1
+  shoot "$locale" review/settings-sign-in settings "" "$settings_ready" g3_sign_in_dialog "$g3_providers" || failed=1
+  shoot "$locale" review/reminder-sheet reminders "" "$g3_reminders" g3_open_sheet "$g3_kind" || failed=1
+  shoot "$locale" review/time-picker reminders "" "$g3_reminders" g3_time_picker "OK" || failed=1
+  shoot "$locale" review/reminders reminders "" "$g3_reminders" g3_add_reminder "$g3_every_day" || failed=1
+  shoot "$locale" review/dashboard-layout dashboard-layout "" "$g3_layout" || failed=1
+  shoot "$locale" review/maintenance maintenance "" "$g3_calculate" || failed=1
+  shoot "$locale" review/health health "" "Health Connect" || failed=1
+  shoot "$locale" review/connect-assistant connect-claude "" "$g3_connect" || failed=1
+  shoot "$locale" review/package-import food-package-import "" "$g3_package" || failed=1
+}
+
+g3_review_dark() {
+  local locale="$1"
+  g3_texts "$locale"
+  shoot "$locale" review/settings-dark settings "" "$settings_ready" || failed=1
+  shoot "$locale" review/settings-goals-dark settings "" "$settings_ready" g3_scroll_goals "$g3_goals" || failed=1
+  shoot "$locale" review/reminder-sheet-dark reminders "" "$g3_reminders" g3_open_sheet "$g3_kind" || failed=1
+}
+
+g3_scroll_goals() { g3_scroll 1; }
+g3_scroll_personal() { g3_scroll 3; }
+g3_scroll_end() { g3_scroll 12; }
+
+g3_open_sheet() {
+  g3_tap "$g3_add"
+}
+
+g3_sign_in_dialog() {
+  g3_scroll 12
+  g3_tap "$g3_sign_in"
+}
+
+g3_time_picker() {
+  g3_tap "$g3_add" "$g3_time"
+}
+
+# Saves the default reminder from the sheet, so the list has a row to show.
+g3_add_reminder() {
+  g3_tap "$g3_add" "$g3_save"
+}
+# --- end of group 3 review shots -----------------------------------------------------------
+
 prepare_device
 failed=0
 
@@ -311,6 +399,7 @@ for locale in en de; do
     shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
     shoot "$locale" review/sleep sleep "" "$sleep_ready" || failed=1
     shoot "$locale" review/calendar calendar "" "$calendar_ready" || failed=1
+    g3_review_light "$locale"
   fi
 
   adb shell cmd uimode night yes
@@ -322,6 +411,7 @@ for locale in en de; do
     LAUNCH_QUERY=""
     shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
     shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+    g3_review_dark "$locale"
   fi
 done
 

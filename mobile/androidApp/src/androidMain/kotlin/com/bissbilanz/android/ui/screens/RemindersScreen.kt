@@ -2,25 +2,20 @@ package com.bissbilanz.android.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -32,24 +27,30 @@ import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.NAV_KEY_EDIT_SUPPLEMENT_ID
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.reminders.SupplementReminderPreferences
-import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.ChoiceDropdown
 import com.bissbilanz.android.ui.components.ExactAlarmPrompt
-import com.bissbilanz.android.ui.components.LedgerFab
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ReminderEditSheet
+import com.bissbilanz.android.ui.components.SettingCaption
+import com.bissbilanz.android.ui.components.SettingChoiceRow
+import com.bissbilanz.android.ui.components.SettingNavRow
+import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
 import com.bissbilanz.android.ui.components.rememberExactAlarmsAllowed
 import com.bissbilanz.android.ui.components.weekdayLabels
 import com.bissbilanz.android.ui.openNotificationSettings
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.api.generated.model.Reminder
 import com.bissbilanz.api.generated.model.ReminderUpdate
-import com.bissbilanz.model.Supplement
 import com.bissbilanz.util.mealTypes
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -102,15 +103,21 @@ fun RemindersScreen(navController: NavController) {
                 scrollBehavior = scrollBehavior,
                 title = stringResource(R.string.reminders_title),
                 onBack = { navController.popBackStack() },
+                actions = {
+                    // A header action rather than a floating button: the tab bar's "+" means
+                    // "log food", and two round "+" buttons would compete.
+                    HeaderIconAction(
+                        icon = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.reminders_add),
+                        onClick = {
+                            editingReminderId = null
+                            showForm = true
+                        },
+                        tint = Ledger.colors.accent,
+                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
+                    )
+                },
             )
-        },
-        floatingActionButton = {
-            LedgerFab(onClick = {
-                editingReminderId = null
-                showForm = true
-            }) {
-                Icon(Icons.Default.Add, stringResource(R.string.reminders_add))
-            }
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -140,67 +147,34 @@ fun RemindersScreen(navController: NavController) {
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(Dimens.CardGap + 8.dp),
             ) {
-                // Snooze duration + notification-permission nudge, moved here from Settings
-                // since they now apply to every reminder kind, not just supplements.
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.settings_reminders_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ChoiceDropdown(
-                            selectedLabel = snoozeLabel(snoozeMinutes),
-                            options = SupplementReminderPreferences.SNOOZE_PRESETS.map { snoozeLabel(it) to it },
-                            onSelect = { minutes ->
-                                snoozeMinutes = minutes
-                                reminderPrefs.snoozeMinutes = minutes
-                            },
-                            label = stringResource(R.string.settings_snooze_duration),
-                        )
-
+                // Why reminders would not arrive comes first, where it cannot be missed.
+                if (!notificationsEnabled || !exactAlarmsAllowed) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (!notificationsEnabled) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                stringResource(R.string.settings_reminders_permission_missing),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            TextButton(onClick = { openNotificationSettings(context) }) {
-                                Text(stringResource(R.string.settings_reminders_permission_grant))
+                            LedgerNotice(
+                                text = stringResource(R.string.settings_reminders_permission_missing),
+                                icon = Icons.Outlined.NotificationsOff,
+                                tone = NoticeTone.Warning,
+                            ) {
+                                LinkAction(
+                                    stringResource(R.string.settings_reminders_permission_grant),
+                                    { openNotificationSettings(context) },
+                                )
                             }
                         }
-
                         ExactAlarmPrompt()
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            stringResource(
-                                if (exactAlarmsAllowed) {
-                                    R.string.settings_reminders_on_time_note
-                                } else {
-                                    R.string.settings_reminders_delay_note
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
 
-                if (reminders.isEmpty()) {
-                    Text(
-                        stringResource(R.string.reminders_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSection(stringResource(R.string.reminders_list_title)) {
+                    if (reminders.isEmpty()) {
+                        SettingCaption(stringResource(R.string.reminders_empty), Modifier.padding(vertical = 12.dp))
+                        HairlineRule()
+                    } else {
                         reminders.forEach { reminder ->
                             ReminderRow(
                                 reminder = reminder,
@@ -216,116 +190,117 @@ fun RemindersScreen(navController: NavController) {
                     }
                 }
 
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.reminders_supplements_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                SettingsSection(
+                    title = stringResource(R.string.reminders_supplements_title),
+                    description = stringResource(R.string.reminders_supplements_desc),
+                ) {
+                    if (supplementReminders.isEmpty()) {
+                        SettingCaption(
+                            stringResource(R.string.reminders_supplements_empty),
+                            Modifier.padding(vertical = 12.dp),
                         )
-                        Text(
-                            stringResource(R.string.reminders_supplements_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (supplementReminders.isEmpty()) {
-                            Text(
-                                stringResource(R.string.reminders_supplements_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        HairlineRule()
+                    } else {
+                        supplementReminders.forEach { supplement ->
+                            SettingNavRow(
+                                label = supplement.name,
+                                value = supplement.reminderTimes.orEmpty().joinToString(", "),
+                                onClick = {
+                                    navController.openDestination("supplements", barRoutes)
+                                    navController.currentBackStackEntry
+                                        ?.savedStateHandle
+                                        ?.set(NAV_KEY_EDIT_SUPPLEMENT_ID, supplement.id)
+                                },
                             )
-                        } else {
-                            supplementReminders.forEach { supplement ->
-                                SupplementReminderRow(
-                                    supplement = supplement,
-                                    onClick = {
-                                        navController.openDestination("supplements", barRoutes)
-                                        navController.currentBackStackEntry
-                                            ?.savedStateHandle
-                                            ?.set(NAV_KEY_EDIT_SUPPLEMENT_ID, supplement.id)
-                                    },
-                                )
-                            }
                         }
                     }
+                }
+
+                // Snooze duration + notification-permission nudge, moved here from Settings
+                // since they now apply to every reminder kind, not just supplements.
+                SettingsSection(stringResource(R.string.settings_reminders_title)) {
+                    SettingChoiceRow(
+                        label = stringResource(R.string.settings_snooze_duration),
+                        selectedLabel = snoozeLabel(snoozeMinutes),
+                        options = SupplementReminderPreferences.SNOOZE_PRESETS.map { snoozeLabel(it) to it },
+                        onSelect = { minutes ->
+                            snoozeMinutes = minutes
+                            reminderPrefs.snoozeMinutes = minutes
+                        },
+                    )
+
+                    SettingCaption(
+                        stringResource(
+                            if (exactAlarmsAllowed) {
+                                R.string.settings_reminders_on_time_note
+                            } else {
+                                R.string.settings_reminders_delay_note
+                            },
+                        ),
+                        Modifier.padding(top = 12.dp),
+                    )
                 }
             }
         }
     }
 }
 
+/**
+ * A reminder as a ledger line: what it is for (and the meal), its days below, the time in mono
+ * and its switch on the right. The row opens the reminder; the switch turns it on and off.
+ */
 @Composable
 private fun ReminderRow(
     reminder: Reminder,
     onClick: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    val icon = reminderKindIcon(reminder.kind)
     val dayLabels = weekdayLabels()
-    AppCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(reminderSummary(reminder, dayLabels), modifier = Modifier.weight(1f))
-            Switch(checked = reminder.enabled, onCheckedChange = { onToggle() })
-        }
-    }
-}
-
-@Composable
-private fun SupplementReminderRow(
-    supplement: Supplement,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onClick)
-                .heightIn(min = 48.dp)
-                .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(supplement.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(
-            supplement.reminderTimes.orEmpty().joinToString(", "),
-            modifier = Modifier.padding(start = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private fun reminderKindIcon(kind: Reminder.Kind): ImageVector =
-    when (kind) {
-        Reminder.Kind.weight -> Icons.Default.MonitorWeight
-        Reminder.Kind.meal -> Icons.Default.Restaurant
-        Reminder.Kind.sleep -> Icons.Default.Bedtime
-    }
-
-/** e.g. "Lunch · 12:30 · Mon, Tue, Wed, Thu, Fri" or "08:00 · Every day". */
-@Composable
-private fun reminderSummary(
-    reminder: Reminder,
-    dayLabels: List<String>,
-): String {
-    val parts = mutableListOf<String>()
-    if (reminder.kind == Reminder.Kind.meal) {
-        reminder.mealType?.let { parts.add(mealTypeDisplayName(it)) }
-    }
-    parts.add(reminder.time)
-    parts.add(
+    val days =
         if (reminder.weekdays.size == 7) {
             stringResource(R.string.reminders_every_day)
         } else {
             reminder.weekdays.sorted().joinToString(", ") { dayLabels[it] }
-        },
-    )
-    return parts.joinToString(" · ")
+        }
+    val kind =
+        when (reminder.kind) {
+            Reminder.Kind.weight -> stringResource(R.string.reminders_kind_weight)
+            Reminder.Kind.meal -> stringResource(R.string.reminders_kind_meal)
+            Reminder.Kind.sleep -> stringResource(R.string.reminders_kind_sleep)
+        }
+    val meal = if (reminder.kind == Reminder.Kind.meal) reminder.mealType?.let { mealTypeDisplayName(it) } else null
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.PickerRowHeight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.reminders_edit), onClick = onClick)
+                        .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        listOfNotNull(kind, meal).joinToString(" · "),
+                        style = Ledger.type.bodyDense,
+                        color = if (reminder.enabled) Ledger.colors.ink else Ledger.colors.secondary,
+                    )
+                    Text(days, style = Ledger.type.label, color = Ledger.colors.secondary)
+                }
+                Text(
+                    reminder.time,
+                    style = Ledger.type.rowValueLarge,
+                    color = if (reminder.enabled) Ledger.colors.ink else Ledger.colors.tertiary,
+                    maxLines = 1,
+                )
+            }
+            Switch(checked = reminder.enabled, onCheckedChange = { onToggle() })
+        }
+        HairlineRule()
+    }
 }
