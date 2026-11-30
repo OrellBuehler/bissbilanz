@@ -30,6 +30,7 @@ struct ServerFoodPackageBackend: FoodPackageBackend {
     let api: BissbilanzAPI
     let foodRepository: FoodRepository
     let recipeRepository: RecipeRepository
+    let syncManager: SyncManager
 
     func brandStats() async throws -> [FoodBrandStat] {
         try await api.getFoodBrands()
@@ -40,11 +41,37 @@ struct ServerFoodPackageBackend: FoodPackageBackend {
     }
 
     func summarize(_ selection: FoodPackageSelection) async throws -> FoodPackageSummary {
-        try await api.summarizeFoodPackage(selection)
+        try await api.summarizeFoodPackage(serverSelection(selection))
     }
 
     func export(_ selection: FoodPackageSelection) async throws -> FoodPackageExport {
-        try await api.exportFoodPackage(selection)
+        try await api.exportFoodPackage(serverSelection(selection))
+    }
+
+    /// The selection as the server knows it. A sheet opened on a just-created food or
+    /// recipe still holds its temp id, which the server rejects (BISSBILANZ-4P): ids
+    /// whose create has uploaded get their server ids, and creates still waiting in
+    /// the queue are uploaded first.
+    private func serverSelection(_ selection: FoodPackageSelection) async throws -> FoodPackageSelection {
+        var resolved = withServerIds(selection)
+        if hasTempIds(resolved) {
+            await syncManager.drainPendingQueue()
+            resolved = withServerIds(selection)
+        }
+        guard !hasTempIds(resolved) else { throw FoodPackageError.notUploaded }
+        return resolved
+    }
+
+    private func withServerIds(_ selection: FoodPackageSelection) -> FoodPackageSelection {
+        var resolved = selection
+        resolved.foodIds = selection.foodIds?.map { TempIdMap.resolved($0) }
+        resolved.recipeIds = selection.recipeIds?.map { TempIdMap.resolved($0) }
+        return resolved
+    }
+
+    private func hasTempIds(_ selection: FoodPackageSelection) -> Bool {
+        let ids = (selection.foodIds ?? []) + (selection.recipeIds ?? [])
+        return ids.contains { LocalStore.isTempId($0) }
     }
 
     func preview(_ data: Data, filename: String) async throws -> FoodPackagePreview {
@@ -95,11 +122,14 @@ enum FoodPackageBackends {
         api: BissbilanzAPI,
         foodRepository: FoodRepository,
         recipeRepository: RecipeRepository,
+        syncManager: SyncManager,
         context: ModelContext
     ) -> any FoodPackageBackend {
         if appMode.isLocal {
             return LocalFoodPackageService(context: context)
         }
-        return ServerFoodPackageBackend(api: api, foodRepository: foodRepository, recipeRepository: recipeRepository)
+        return ServerFoodPackageBackend(
+            api: api, foodRepository: foodRepository, recipeRepository: recipeRepository, syncManager: syncManager
+        )
     }
 }

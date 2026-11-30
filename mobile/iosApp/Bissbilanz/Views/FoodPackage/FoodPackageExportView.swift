@@ -22,6 +22,7 @@ struct FoodPackageExportView: View {
     @Environment(AppModeManager.self) private var appMode
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
+    @Environment(SyncManager.self) private var syncManager
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
@@ -53,7 +54,7 @@ struct FoodPackageExportView: View {
     private var backend: any FoodPackageBackend {
         FoodPackageBackends.make(
             appMode: appMode, api: api, foodRepository: foodRepository,
-            recipeRepository: recipeRepository, context: modelContext
+            recipeRepository: recipeRepository, syncManager: syncManager, context: modelContext
         )
     }
 

@@ -31,7 +31,9 @@ import com.bissbilanz.foodpackage.MappedFood
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.storage.KeyValueStore
+import com.bissbilanz.sync.SyncManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -78,6 +80,9 @@ class FoodPackageViewModelTest {
     private lateinit var foodRepo: FoodRepository
     private lateinit var bulkImporter: BulkPackageImporter
     private lateinit var bulkImports: BulkImportScheduler
+    private lateinit var recipeRepo: RecipeRepository
+    private lateinit var syncManager: SyncManager
+    private lateinit var errorReporter: ErrorReporter
     private lateinit var pkg: File
     private val mainDispatcher = UnconfinedTestDispatcher()
 
@@ -91,6 +96,9 @@ class FoodPackageViewModelTest {
         foodRepo = mockk(relaxed = true)
         bulkImporter = mockk(relaxed = true)
         bulkImports = mockk(relaxed = true)
+        recipeRepo = mockk(relaxed = true)
+        syncManager = mockk(relaxed = true)
+        errorReporter = mockk(relaxed = true)
         pkg = File.createTempFile("package", ".pkg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
     }
 
@@ -106,13 +114,15 @@ class FoodPackageViewModelTest {
         return FoodPackageViewModel(
             api,
             refreshManager,
-            mockk<ErrorReporter>(relaxed = true),
+            errorReporter,
             modeManager,
             local,
             archive,
             foodRepo,
             bulkImporter,
             bulkImports,
+            recipeRepo,
+            syncManager,
         )
     }
 
@@ -483,6 +493,98 @@ class FoodPackageViewModelTest {
             mainDispatcher.scheduler.advanceUntilIdle()
             assertFalse(vm.exportState.value.summaryFailed)
             assertNotNull(vm.exportState.value.summary)
+        }
+
+    private val serverRecipeId = "0b6f1c1e-4d2a-4f6e-9a51-7c3d2e8f9a10"
+    private val serverFoodId = "5d1e2f3a-8b7c-4d6e-a5f4-3b2c1d0e9f8a"
+    private val existingFoodId = "9e8d7c6b-5a4f-4e3d-b2c1-a0f9e8d7c6b5"
+
+    @Test
+    fun aSyncedShareSendsTheServerIdsOfFoodsAndRecipesCreatedOnThisDevice() =
+        runBlocking<Unit> {
+            coEvery { foodRepo.resolveId(any()) } answers { firstArg() }
+            coEvery { foodRepo.resolveId("temp_f1") } returns serverFoodId
+            coEvery { recipeRepo.resolveId("temp_r1") } returns serverRecipeId
+            val summarized = slot<FoodPackageSelection>()
+            coEvery { api.summarizeFoodPackage(capture(summarized)) } returns mockk(relaxed = true)
+            val exported = slot<FoodPackageSelection>()
+            coEvery { api.exportFoodPackage(capture(exported)) } returns FoodPackageDownload(byteArrayOf(7), "Lasagne.bissbilanz")
+            val cache = createTempDirectory().toFile()
+            val vm = viewModel(AppMode.SYNCED)
+
+            vm.startExport(foodIds = listOf("temp_f1", existingFoodId), recipeIds = listOf("temp_r1"))
+            mainDispatcher.scheduler.advanceUntilIdle()
+            vm.exportPackage(cache)
+            awaitState(vm.exportedFile) { it != null }
+
+            assertEquals(listOf(serverFoodId, existingFoodId), summarized.captured.foodIds)
+            assertEquals(listOf(serverRecipeId), summarized.captured.recipeIds)
+            assertEquals(listOf(serverFoodId, existingFoodId), exported.captured.foodIds)
+            assertEquals(listOf(serverRecipeId), exported.captured.recipeIds)
+            // The sheet keeps the ids it was opened with.
+            assertEquals(listOf("temp_r1"), vm.exportState.value.recipeIds)
+            coVerify(exactly = 0) { syncManager.syncPendingQueue() }
+            cache.deleteRecursively()
+        }
+
+    @Test
+    fun aRecipeStillWaitingInTheQueueIsUploadedBeforeTheSummary() =
+        runBlocking<Unit> {
+            coEvery { recipeRepo.resolveId("temp_r1") } returnsMany listOf("temp_r1", serverRecipeId)
+            val summarized = slot<FoodPackageSelection>()
+            coEvery { api.summarizeFoodPackage(capture(summarized)) } returns mockk(relaxed = true)
+            val vm = viewModel(AppMode.SYNCED)
+
+            vm.startExport(recipeIds = listOf("temp_r1"), recipesOnly = true)
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            coVerify { syncManager.syncPendingQueue() }
+            assertEquals(listOf(serverRecipeId), summarized.captured.recipeIds)
+            assertFalse(vm.exportState.value.notUploaded)
+            assertNotNull(vm.exportState.value.summary)
+        }
+
+    @Test
+    fun aRecipeNotOnTheServerYetIsNeverSentAndCanBeRetriedOnceItIs() =
+        runBlocking<Unit> {
+            coEvery { recipeRepo.resolveId("temp_r1") } returns "temp_r1"
+            coEvery { api.summarizeFoodPackage(any()) } returns mockk(relaxed = true)
+            val vm = viewModel(AppMode.SYNCED)
+
+            vm.startExport(recipeIds = listOf("temp_r1"), recipesOnly = true)
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue(vm.exportState.value.notUploaded)
+            assertFalse(vm.exportState.value.summaryFailed)
+            assertNull(vm.exportState.value.summary)
+            coVerify(exactly = 0) { api.summarizeFoodPackage(any()) }
+            verify(exactly = 0) { errorReporter.captureException(any()) }
+
+            coEvery { recipeRepo.resolveId("temp_r1") } returns serverRecipeId
+            vm.retrySummary()
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(vm.exportState.value.notUploaded)
+            assertNotNull(vm.exportState.value.summary)
+        }
+
+    @Test
+    fun exportingARecipeNotOnTheServerYetSaysSoInsteadOfSendingIt() =
+        runBlocking<Unit> {
+            coEvery { recipeRepo.resolveId("temp_r1") } returns "temp_r1"
+            val cache = createTempDirectory().toFile()
+            val vm = viewModel(AppMode.SYNCED)
+
+            vm.startExport(recipeIds = listOf("temp_r1"), recipesOnly = true)
+            vm.exportPackage(cache)
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(UiMessage(R.string.food_package_not_uploaded), vm.snackbarMessage.value)
+            assertFalse(vm.exportState.value.exporting)
+            assertNull(vm.exportedFile.value)
+            coVerify(exactly = 0) { api.exportFoodPackage(any()) }
+            verify(exactly = 0) { errorReporter.captureException(any()) }
+            cache.deleteRecursively()
         }
 
     @Test
