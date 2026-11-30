@@ -72,7 +72,9 @@
 </p>
 <p class="mb-6">
 	Your messages, the photos you attach, the earlier conversation and whatever diary data the
-	assistant looks up to answer (that can be any of your data) are sent to Anthropic, the provider of
-	Claude. Conversations stay until you delete them and are part of your data export. Chat uses your
-	monthly Claude budget, and a long conversation eventually asks you to start a new one.
+	assistant looks up to answer (that can be any of your data) are sent to the provider of the AI
+	model set up for your account: Anthropic, the provider of Claude, directly, or OpenRouter, which
+	passes them on to the provider of the chosen model. Conversations stay until you delete them and
+	are part of your data export. Chat uses your monthly AI budget, and a long conversation eventually
+	asks you to start a new one.
 </p>

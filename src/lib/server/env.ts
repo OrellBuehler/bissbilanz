@@ -1,3 +1,5 @@
+import { OPENROUTER_MODEL_PREFIX, isOpenRouterModelId } from './claude/model-ids';
+
 type DatabaseEnv = Record<string, string | undefined>;
 
 const toNumber = (value: string | undefined, fallback: number) => {
@@ -88,8 +90,15 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
 		problems.push(`${appleVars.join(', ')} must be set together (or all left unset)`);
 	}
 	const claudeModel = env.CLAUDE_MODEL?.trim();
-	if (claudeModel && !/^claude-[a-z0-9-]+$/.test(claudeModel)) {
+	if (claudeModel?.startsWith(OPENROUTER_MODEL_PREFIX)) {
+		if (!isOpenRouterModelId(claudeModel)) {
+			problems.push('CLAUDE_MODEL must look like openrouter:<author>/<model> (not :online)');
+		}
+	} else if (claudeModel && !/^claude-[a-z0-9-]+$/.test(claudeModel)) {
 		problems.push('CLAUDE_MODEL must look like claude-<name>');
+	}
+	if (claudeModel && isOpenRouterModelId(claudeModel) && !env.OPENROUTER_API_KEY?.trim()) {
+		problems.push('CLAUDE_MODEL names an OpenRouter model, so OPENROUTER_API_KEY is required');
 	}
 	const globalBudgetRaw = env.CLAUDE_GLOBAL_MONTHLY_BUDGET_USD?.trim();
 	const globalBudget = parseClaudeBudget(globalBudgetRaw, CLAUDE_DEFAULT_GLOBAL_BUDGET_USD);
@@ -217,6 +226,11 @@ export const config = {
 			CLAUDE_DEFAULT_USER_BUDGET_USD
 		),
 		configured: !!process.env.ANTHROPIC_API_KEY?.trim()
+	},
+	// OpenRouter (optional): a second provider for models an admin adds in /admin.
+	// Without a key those models are unavailable; the budgets above cover both.
+	openrouter: {
+		apiKey: process.env.OPENROUTER_API_KEY?.trim() || undefined
 	},
 	fdc: {
 		apiKey: process.env.FDC_API_KEY?.trim() || undefined

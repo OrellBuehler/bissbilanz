@@ -28,6 +28,7 @@ import {
 	type ChatMessageRow
 } from '../../schema';
 import type { ChatMessageCreate } from '../../validation/chat';
+import { modelSupport } from '../models';
 import type { ChatErrorCode } from './codes';
 import { getChatCapabilitySafe, getChatGateState, toChatCapability } from './capability';
 import {
@@ -84,7 +85,8 @@ const STATUS: Record<ChatErrorCode, number> = {
 	run_not_active: 409,
 	action_not_found: 404,
 	action_not_pending: 409,
-	action_expired: 409
+	action_expired: 409,
+	images_unsupported: 400
 };
 
 const MESSAGES: Record<ChatErrorCode, string> = {
@@ -102,7 +104,9 @@ const MESSAGES: Record<ChatErrorCode, string> = {
 	run_not_active: 'The run has already finished',
 	action_not_found: 'Action not found',
 	action_not_pending: 'The action was already decided',
-	action_expired: 'The action expired'
+	action_expired: 'The action expired',
+	images_unsupported:
+		'The assistant model of this account cannot read photos; start a new chat without photos'
 };
 
 export class ChatRequestError extends ApiError {
@@ -330,6 +334,14 @@ export async function postMessage(
 			null,
 			{ capability }
 		);
+	}
+	// Every run replays the photos the conversation already holds, so a model that cannot read
+	// them fails every run: refuse the message now instead.
+	if (gate.model && !modelSupport(gate.model).images) {
+		const photos =
+			(input.imageFilenames?.length ?? 0) > 0 ||
+			(await transcriptSize(getDB(), conversationId)).imageBytes > 0;
+		if (photos) throw new ChatRequestError('images_unsupported');
 	}
 	const images = await readImages(userId, input.imageFilenames ?? []);
 	const window = await dailyWindow(userId);

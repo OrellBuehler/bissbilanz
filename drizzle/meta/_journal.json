@@ -561,6 +561,13 @@
       "when": 1795278058323,
       "tag": "0079_flashy_human_robot",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796037164975,
+      "tag": "0080_stiff_lifeguard",
+      "breakpoints": true
     }
   ]
 }

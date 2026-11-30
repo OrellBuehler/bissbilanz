@@ -202,12 +202,13 @@ image would emit raw `claude` in `processedBy`/`aiTaskProcessor`; before rolling
 
 `config.claude` in `src/lib/server/env.ts`, documented in `.env.example` under `# Claude (optional)`:
 
-| Var                                | Default                        | Validation (`validateEnv`)             |
-| ---------------------------------- | ------------------------------ | -------------------------------------- |
-| `ANTHROPIC_API_KEY`                | unset → feature off everywhere | none (never logged)                    |
-| `CLAUDE_MODEL`                     | `claude-opus-5-5`              | must match `/^claude-[a-z0-9-]+$/`     |
-| `CLAUDE_GLOBAL_MONTHLY_BUDGET_USD` | `90`                           | finite number, `0 ≤ x ≤ 10000`         |
-| `CLAUDE_DEFAULT_USER_BUDGET_USD`   | `10`                           | finite number, `0 ≤ x ≤ global budget` |
+| Var                                | Default                       | Validation (`validateEnv`)             |
+| ---------------------------------- | ----------------------------- | -------------------------------------- |
+| `ANTHROPIC_API_KEY`                | unset → Claude models off     | none (never logged)                    |
+| `OPENROUTER_API_KEY`               | unset → OpenRouter models off | none (never logged)                    |
+| `CLAUDE_MODEL`                     | `claude-opus-5-5`             | `claude-<name>` or `openrouter:<slug>` |
+| `CLAUDE_GLOBAL_MONTHLY_BUDGET_USD` | `90`                          | finite number, `0 ≤ x ≤ 10000`         |
+| `CLAUDE_DEFAULT_USER_BUDGET_USD`   | `10`                          | finite number, `0 ≤ x ≤ global budget` |
 
 `config.claude = { apiKey, model, globalMonthlyBudgetUsd, defaultUserBudgetUsd, configured: !!apiKey }`.
 Default user budget $10: a task costs roughly $0.08–0.15 on Opus 5.5 (cached ~3k-token system+tools,
@@ -430,6 +431,47 @@ Sentry: gate errors, aborts and retryable API errors are `Sentry.logger.info`/br
 API errors `captureException(new ClaudeApiError(...))` whose message is built only from
 kind/status/requestId. Never pass SDK error objects, request params, prompts, photos or the key to
 Sentry or `console`. Logs carry `taskId`, `model`, token counts, `costUsd`, `stop_reason`, iteration.
+
+### 6.5 OpenRouter models (added 2026-11)
+
+A model id `openrouter:<slug>` (an admin adds it to the `ai_models` catalog in /admin; name, prices
+per 1M tokens, an optional long-prompt tier, context window and capabilities come from `GET
+https://openrouter.ai/api/v1/models`) is called through OpenRouter's Anthropic-compatible Messages
+API (`POST https://openrouter.ai/api/v1/messages`) with the same SDK (`baseURL:
+https://openrouter.ai/api`, `OPENROUTER_API_KEY`), so `callClaude` keeps its contract and the
+Anthropic message types. Routing is by the id prefix; Claude models go to Anthropic unchanged.
+
+- `claude/openrouter.ts` holds the one translation step (`toOpenRouterRequest`): slug, `max_tokens`
+  clamped to the model's output limit, `output_config.effort` only for reasoning models, custom tools
+  only, without `strict` and tool `cache_control`, no `container`, history without Anthropic
+  server-tool blocks and web citations, and `provider: { data_collection: 'deny', max_price: {
+prompt, completion } }` with the catalog's base prices (USD per 1M tokens, a hair above), so a
+  request fails instead of reaching a provider that costs more than the budget reserved for.
+- The normalization back (`fromOpenRouterMessage`): our model id, numeric usage, a signature on every
+  thinking block, and tool_use ids that do not match `^[a-zA-Z0-9_-]+$` mapped to a stable
+  `toolu_or_<hash>` (tool results reference the mapped id, so a conversation can move to a Claude
+  model). An error body after the 200 or a missing stop reason throws as billed-unknown.
+- Settlement uses the cost OpenRouter reports (`usage.cost`, not with BYOK): from the response of a
+  non-streaming call, and from the `message_delta` event of a stream (a cost in `message_start` is
+  ignored; the SDK would otherwise keep it). Without a reported cost, the catalog prices apply,
+  which `max_price` makes an upper bound for the base prices.
+- A model's long-prompt tier (`pricing.overrides` with `min_prompt_tokens`) is priced like the
+  Anthropic table's `longPrompt`; prices by time of day or week and more than one tier are refused
+  when the model is added.
+- Errors map onto the same kinds (`mapOpenRouterError`), plus `credits_exhausted` (402, account
+  spending limits) and `no_provider` (404, or a 503 that is not an overload: no provider meets
+  `data_collection`/`max_price`; not retried, reported to Sentry; raise the model's prices or pick
+  another model). A provider refusal or content-policy block sent as an error ends like a refusal
+  stop reason (chat `refusal`, task `claude_refused`) and is a Sentry warning, not an exception.
+- Web search and fetch are Anthropic server tools: OpenRouter models never get them, and the prompts,
+  built from the declared tools, do not mention them. A model without image input fails a call with
+  photos before any reservation (`images_unsupported`), and the chat refuses a message to a
+  conversation that holds photos.
+- A model is only added when it supports tools, is served on the Messages API, has a fixed per-token
+  price and a context window of at least `CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_MAX_TOKENS` tokens.
+  The server default (`CLAUDE_MODEL`) can be neither disabled nor deleted.
+  `claude_access.task_model` optionally gives AI tasks (and replies) their own model; null uses
+  `claude_access.model`.
 
 ## 7. AI task processing (phase 2b)
 

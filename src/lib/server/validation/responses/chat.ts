@@ -13,6 +13,7 @@ import {
 	chatRunReasonValues,
 	chatToolStatusValues
 } from '$lib/server/claude/chat/codes';
+import { modelProviderValues } from '$lib/server/claude/model-ids';
 
 const UNKNOWN_HINT = 'Clients must accept values not listed here.';
 
@@ -132,7 +133,7 @@ export const chatRunSchema = z
 			.string()
 			.nullable()
 			.meta({
-				description: `Why the run ended, null while active and for a normal completion. completed: output_limit, iteration_limit. failed: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted, refusal, conversation_too_long, api_error, internal_error. cancelled: user_cancelled, superseded, action_expired. interrupted: server_restart. ${UNKNOWN_HINT}`,
+				description: `Why the run ended, null while active and for a normal completion. completed: output_limit, iteration_limit. failed: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted, refusal, conversation_too_long, api_error, internal_error, images_unsupported. cancelled: user_cancelled, superseded, action_expired. interrupted: server_restart. ${UNKNOWN_HINT}`,
 				'x-extensible-enum': [...chatRunReasonValues]
 			}),
 		changed: z.array(domain).meta({ description: 'Every domain the run changed, so far.' }),
@@ -181,7 +182,14 @@ export const chatCapabilitySchema = z
 			}),
 		remainingBudgetUsd: z.number().optional().meta({
 			description: 'USD left this month (2 decimals), only when available.'
-		})
+		}),
+		provider: z
+			.string()
+			.optional()
+			.meta({
+				description: `Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). ${UNKNOWN_HINT}`,
+				'x-extensible-enum': [...modelProviderValues]
+			})
 	})
 	.meta({
 		id: 'ChatCapability',

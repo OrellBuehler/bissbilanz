@@ -41,6 +41,10 @@ const hasUnansweredServerTool = (content: Anthropic.ContentBlock[]): boolean => 
 const isInvalidRequest = (error: unknown): error is ClaudeApiError =>
 	error instanceof ClaudeApiError && error.kind === 'invalid_request' && error.status === 400;
 
+// A provider that declines as an error rather than with a refusal stop reason.
+const isRefusal = (error: unknown): boolean =>
+	error instanceof ClaudeApiError && error.topic === 'refusal';
+
 function withCacheBreakpoint(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
 	const last = messages[messages.length - 1];
 	if (!last || last.role !== 'user') return messages;
@@ -114,6 +118,10 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 			response = await call(tools, mayDropFetch ? isInvalidRequest : undefined);
 			if (declaresFetch) acceptWebFetch();
 		} catch (error) {
+			if (isRefusal(error)) {
+				await loop.onRefusal();
+				return;
+			}
 			if (!mayDropFetch || !isInvalidRequest(error)) throw error;
 			const dropped = tools.filter(isWebFetchTool);
 			const withoutFetch = tools.filter((tool) => !isWebFetchTool(tool));

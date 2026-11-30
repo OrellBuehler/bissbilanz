@@ -25,6 +25,7 @@ import kotlinx.serialization.encoding.*
  * @param available
  * @param blockedReason Why chat is unavailable: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted. Absent when available. Clients must accept values not listed here.
  * @param remainingBudgetUsd USD left this month (2 decimals), only when available.
+ * @param provider Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here.
  */
 @Serializable
 data class ChatCapability(
@@ -33,4 +34,6 @@ data class ChatCapability(
     @SerialName(value = "blockedReason") val blockedReason: kotlin.String? = null,
     // USD left this month (2 decimals), only when available.
     @SerialName(value = "remainingBudgetUsd") val remainingBudgetUsd: kotlin.Double? = null,
+    // Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here.
+    @SerialName(value = "provider") val provider: kotlin.String? = null,
 )

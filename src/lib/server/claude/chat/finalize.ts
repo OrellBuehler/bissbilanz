@@ -56,7 +56,9 @@ const ERROR_MESSAGES: Record<string, string> = {
 	refusal: 'The assistant declined to answer this request.',
 	conversation_too_long: 'This conversation is too long; start a new one.',
 	api_error: 'The assistant service returned an error. Try again.',
-	internal_error: 'The assistant stopped because of an internal error.'
+	internal_error: 'The assistant stopped because of an internal error.',
+	images_unsupported:
+		'The assistant model of this account cannot read photos; start a new chat without photos.'
 };
 
 export function notExecutedText(ending: RunEnding): string {

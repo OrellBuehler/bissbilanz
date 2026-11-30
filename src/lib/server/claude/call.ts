@@ -3,6 +3,8 @@ import type { Middleware } from '@anthropic-ai/sdk';
 import * as Sentry from '@sentry/sveltekit';
 import { reportRefusal, retryAfterMs } from './api-signals';
 import { reserveCall, settleCall, type Settlement } from './budget';
+import { catalogEntry, type CatalogEntry } from './catalog-cache';
+import { loadModelCatalog } from './catalog';
 import { claudeApiKey, claudeConfig, isClaudeConfigured } from './config';
 import {
 	IMAGE_TOKEN_BOUND,
@@ -25,6 +27,21 @@ import {
 	webFetchResultTokenBound,
 	type ServerToolAllowance
 } from './pricing';
+import {
+	OPENROUTER_BASE_URL,
+	fromOpenRouterMessage,
+	generationIdOf,
+	mapOpenRouterError,
+	reportedCostUsd,
+	toOpenRouterRequest,
+	withStreamedCost
+} from './openrouter';
+import {
+	isOpenRouterConfigured,
+	openRouterApiKey,
+	providerOf,
+	type ModelProvider
+} from './providers';
 
 export type ClaudeCallParams = {
 	system: Anthropic.TextBlockParam[];
@@ -76,9 +93,15 @@ export type ClaudeClient = {
 
 let client: ClaudeClient | null = null;
 let testClient: ClaudeClient | null = null;
+let openRouterClient: ClaudeClient | null = null;
+let openRouterTestClient: ClaudeClient | null = null;
 
 export function setClaudeClientForTests(fake: ClaudeClient | null): void {
 	testClient = fake;
+}
+
+export function setOpenRouterClientForTests(fake: ClaudeClient | null): void {
+	openRouterTestClient = fake;
 }
 
 const activityMiddleware =
@@ -126,6 +149,71 @@ function getClient(): ClaudeClient {
 	}
 	return client;
 }
+
+// A copy: the SDK sets its own read-only _request_id (the request-id header) on parsed bodies.
+const withRequestId = (message: Anthropic.Message, requestId: string | null) =>
+	Object.assign({ ...message }, { _request_id: requestId });
+
+// The same SDK against OpenRouter's Anthropic Messages endpoint. Its request id is the
+// generation id (x-generation-id), which /api/v1/generation looks up.
+function getOpenRouterClient(): ClaudeClient {
+	if (openRouterTestClient) return openRouterTestClient;
+	if (!openRouterClient) {
+		const apiKey = openRouterApiKey();
+		if (!apiKey) throw new ClaudeGateError('not_configured');
+		const real = new Anthropic({
+			apiKey,
+			baseURL: OPENROUTER_BASE_URL,
+			timeout: REQUEST_TIMEOUT_MS,
+			maxRetries: 0
+		});
+		openRouterClient = {
+			messages: {
+				create: async (params, options) => {
+					const { data, response } = await real.messages.create(params, options).withResponse();
+					return withRequestId(data, generationIdOf(response.headers));
+				},
+				stream: async (params, { signal, onText, onBlock, onActivity }) => {
+					const stream = real.messages.stream(params, {
+						signal,
+						middleware: onActivity ? [activityMiddleware(onActivity)] : []
+					});
+					const final = stream.finalMessage();
+					let billed: unknown;
+					stream.on('streamEvent', (event) => {
+						if (event.type === 'message_delta') billed = event.usage;
+					});
+					if (onText) stream.on('text', (delta) => onText(delta));
+					if (onBlock) stream.on('contentBlock', (block) => onBlock(block));
+					const message = withStreamedCost(await final, billed);
+					return withRequestId(message, generationIdOf(stream.response?.headers));
+				}
+			}
+		};
+	}
+	return openRouterClient;
+}
+
+/** The catalog entry an OpenRouter call needs: a model that is gone or disabled is not configured. */
+async function openRouterEntry(model: string): Promise<CatalogEntry> {
+	await loadModelCatalog();
+	const entry = catalogEntry(model);
+	if (!entry?.enabled) throw new ClaudeGateError('not_configured');
+	return entry;
+}
+
+const mapperFor = (provider: ModelProvider) =>
+	provider === 'openrouter' ? mapOpenRouterError : mapSdkError;
+
+/** What a response cost: OpenRouter's own figure when it sent one, else its tokens at the model's prices. */
+export function responseCostUsd(response: Anthropic.Message): number {
+	const reported =
+		providerOf(response.model) === 'openrouter' ? reportedCostUsd(response.usage) : null;
+	return reported ?? priceUsage(response.model, response.usage);
+}
+
+// Sentry tags name the provider only when it is not the default one, Anthropic.
+const providerTag = (provider: ModelProvider) => (provider === 'anthropic' ? {} : { provider });
 
 export function estimateInputTokens(params: ClaudeCallParams, imageCount: number): number {
 	const text = JSON.stringify(params, function (this: { type?: string }, key, value) {
@@ -208,13 +296,14 @@ export function settlementFor(outcome: {
 	error?: unknown;
 	sent: boolean;
 	reservedUsd: number;
+	provider?: ModelProvider;
 }): Settlement {
-	const { response, error, sent, reservedUsd } = outcome;
+	const { response, error, sent, reservedUsd, provider = 'anthropic' } = outcome;
 	if (response) {
 		return {
 			status: 'succeeded',
 			model: response.model,
-			costUsd: priceUsage(response.model, response.usage),
+			costUsd: responseCostUsd(response),
 			inputTokens: response.usage.input_tokens,
 			outputTokens: response.usage.output_tokens,
 			cacheReadInputTokens: response.usage.cache_read_input_tokens ?? 0,
@@ -229,20 +318,17 @@ export function settlementFor(outcome: {
 		!(error instanceof Anthropic.APIConnectionError) &&
 		!(error instanceof Anthropic.APIUserAbortError);
 	if (answered) {
+		const mapped = mapperFor(provider)(error);
 		return {
 			status: 'failed',
 			costUsd: 0,
-			errorCode: kindOf(error),
-			requestId: error.requestID ?? null
+			errorCode: mapped instanceof ClaudeApiError ? mapped.kind : 'other',
+			requestId:
+				(mapped instanceof ClaudeApiError ? mapped.requestId : undefined) ?? error.requestID ?? null
 		};
 	}
 	return { status: 'failed', costUsd: reservedUsd, errorCode: 'billing_unknown' };
 }
-
-const kindOf = (error: unknown): string => {
-	const mapped = mapSdkError(error);
-	return mapped instanceof ClaudeApiError ? mapped.kind : 'other';
-};
 
 async function streamWithDeadlines(
 	stream: NonNullable<ClaudeClient['messages']['stream']>,
@@ -295,9 +381,25 @@ async function streamWithDeadlines(
 }
 
 export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.Message> {
-	if (!isClaudeConfigured()) throw new ClaudeGateError('not_configured');
-	const { effort } = claudeConfig();
 	const { model, params, signal } = options;
+	const provider = providerOf(model);
+	const configured = provider === 'anthropic' ? isClaudeConfigured() : isOpenRouterConfigured();
+	if (!configured) throw new ClaudeGateError('not_configured');
+	const entry = provider === 'openrouter' ? await openRouterEntry(model) : undefined;
+	if (entry && options.imageCount > 0 && !entry.supportsImages) {
+		Sentry.addBreadcrumb({
+			category: 'claude',
+			level: 'info',
+			message: 'Claude call blocked',
+			data: { reason: 'images_unsupported', model, provider }
+		});
+		throw new ClaudeApiError({
+			kind: 'invalid_request',
+			retryable: false,
+			topic: 'images_unsupported'
+		});
+	}
+	const { effort } = claudeConfig();
 	const maxTokens = options.maxTokens ?? TASK_MAX_TOKENS;
 	const request: Anthropic.MessageCreateParamsNonStreaming = {
 		model,
@@ -343,15 +445,18 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 	let failure: unknown;
 	try {
 		if (signal?.aborted) throw new ClaudeAbortedError();
-		const { messages } = getClient();
+		const { messages } = entry ? getOpenRouterClient() : getClient();
 		if (options.stream && !messages.stream) throw new Error('The Claude client cannot stream');
+		const sending = entry ? toOpenRouterRequest(request, entry) : request;
 		sent = true;
-		response =
+		const answer =
 			options.stream && messages.stream
-				? await streamWithDeadlines(messages.stream, request, signal, options.stream)
-				: await messages.create(request, { signal });
+				? await streamWithDeadlines(messages.stream, sending, signal, options.stream)
+				: await messages.create(sending, { signal });
+		response = entry ? fromOpenRouterMessage(answer, model) : answer;
 		Sentry.logger.info('Claude call finished', {
 			feature: options.feature,
+			provider,
 			taskId: options.aiTaskId ?? '',
 			chatConversationId: options.chatConversationId ?? '',
 			model: response.model,
@@ -362,7 +467,7 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 			cacheCreationInputTokens: response.usage.cache_creation_input_tokens ?? 0,
 			webSearchRequests: response.usage.server_tool_use?.web_search_requests ?? 0,
 			webFetchRequests: response.usage.server_tool_use?.web_fetch_requests ?? 0,
-			costUsd: priceUsage(response.model, response.usage),
+			costUsd: responseCostUsd(response),
 			reservedUsd,
 			stopReason: response.stop_reason ?? '',
 			refusalCategory: response.stop_details?.category ?? ''
@@ -371,12 +476,13 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 		return response;
 	} catch (error) {
 		failure = error;
-		const mapped = mapSdkError(error);
+		const mapped = mapperFor(provider)(error);
 		if (!mapped) throw error;
 		if (mapped instanceof ClaudeApiError) {
 			if (mapped.retryable) {
 				Sentry.logger.info('Claude call failed', {
 					feature: options.feature,
+					provider,
 					taskId: options.aiTaskId ?? '',
 					requestedModel: model,
 					kind: mapped.kind,
@@ -387,7 +493,12 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 					category: 'claude',
 					level: 'info',
 					message: 'Claude call rejected as expected',
-					data: { kind: mapped.kind, status: mapped.status ?? 0, model }
+					data: { kind: mapped.kind, status: mapped.status ?? 0, model, provider }
+				});
+			} else if (mapped.topic === 'refusal') {
+				Sentry.captureMessage('Claude refused a request', {
+					level: 'warning',
+					tags: { model, feature: options.feature, category: 'provider_block', provider }
 				});
 			} else {
 				Sentry.captureException(
@@ -397,14 +508,17 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 						requestId: mapped.requestId,
 						retryable: false
 					}),
-					{ tags: { model } }
+					{ tags: { model, ...providerTag(provider) } }
 				);
 			}
 		}
 		throw mapped;
 	} finally {
 		try {
-			await settleCall(usageId, settlementFor({ response, error: failure, sent, reservedUsd }));
+			await settleCall(
+				usageId,
+				settlementFor({ response, error: failure, sent, reservedUsd, provider })
+			);
 		} catch (settleError) {
 			Sentry.captureException(settleError, { tags: { job: 'claude-settle' } });
 		}

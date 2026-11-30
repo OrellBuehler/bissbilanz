@@ -90,10 +90,18 @@
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<Card.Title>{m.admin_claude_title()}</Card.Title>
 			{#if overview}
-				<Badge variant={overview.configured ? 'secondary' : 'destructive'}>
-					<KeyRound />
-					{overview.configured ? m.admin_claude_configured() : m.admin_claude_not_configured()}
-				</Badge>
+				<div class="flex flex-wrap gap-1">
+					<Badge variant={overview.configured ? 'secondary' : 'destructive'}>
+						<KeyRound />
+						{overview.configured ? m.admin_claude_configured() : m.admin_claude_not_configured()}
+					</Badge>
+					<Badge variant={overview.openRouterConfigured ? 'secondary' : 'outline'}>
+						<KeyRound />
+						{overview.openRouterConfigured
+							? m.admin_claude_openrouter_configured()
+							: m.admin_claude_openrouter_not_configured()}
+					</Badge>
+				</div>
 			{/if}
 		</div>
 	</Card.Header>

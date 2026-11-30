@@ -28,7 +28,7 @@ import {
 	isWebFetchRejected,
 	isWebFetchTool,
 	rejectWebFetch,
-	resolveClaudeModel
+	resolveModel
 } from '../models';
 import { changedDomains, mergeChanges, parseChanges, type ChatChange } from './changes';
 import {
@@ -380,7 +380,7 @@ async function loadModelAndLocale(userId: string) {
 			.where(eq(claudeAccess.userId, userId)),
 		db.select({ locale: users.locale }).from(users).where(eq(users.id, userId))
 	]);
-	return { model: resolveClaudeModel(access?.model), userLocale: owner?.locale ?? null };
+	return { model: await resolveModel(access?.model), userLocale: owner?.locale ?? null };
 }
 
 async function countUnconfirmedWrites(runId: string): Promise<number> {
@@ -964,6 +964,9 @@ async function endingForFailure(
 		return { status: 'interrupted', reason: 'server_restart' };
 	}
 	if (error instanceof ClaudeApiError) {
+		if (error.topic === 'images_unsupported')
+			return { status: 'failed', reason: 'images_unsupported' };
+		if (error.topic === 'refusal') return { status: 'failed', reason: 'refusal' };
 		return {
 			status: 'failed',
 			reason: error.status === 413 || isPromptTooLong(error) ? 'conversation_too_long' : 'api_error'

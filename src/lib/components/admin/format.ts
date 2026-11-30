@@ -11,6 +11,50 @@ export function formatUsd(value: number, locale: string = getLocale()): string {
 	}).format(value);
 }
 
+// Prices per 1M tokens of cheap models need more than cents (0.075).
+export function formatPrice(value: number, locale: string = getLocale()): string {
+	return new Intl.NumberFormat(locale, {
+		style: 'currency',
+		currency: 'USD',
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 4
+	}).format(value);
+}
+
+export function formatTokens(value: number, locale: string = getLocale()): string {
+	return new Intl.NumberFormat(locale).format(value);
+}
+
+// A price in USD per 1M tokens: 0 or more, a comma as the decimal separator works too.
+export function parsePriceInput(text: string): number | null {
+	const trimmed = text.trim();
+	if (!/^\d+([.,]\d{1,6})?$/.test(trimmed)) return null;
+	const value = Number(trimmed.replace(',', '.'));
+	return Number.isFinite(value) && value <= 10_000 ? value : null;
+}
+
+export type ModelGroup<T> = { provider: string; models: T[] };
+
+/** Models grouped by provider in the order they come, Anthropic's first. */
+export function groupByProvider<T extends { provider?: string }>(models: T[]): ModelGroup<T>[] {
+	const groups: ModelGroup<T>[] = [];
+	for (const model of models) {
+		const provider = model.provider ?? 'anthropic';
+		const group = groups.find((entry) => entry.provider === provider);
+		if (group) group.models.push(model);
+		else groups.push({ provider, models: [model] });
+	}
+	return groups;
+}
+
+const MODEL_PROVIDER_LABELS: Record<string, string> = {
+	anthropic: 'Anthropic',
+	openrouter: 'OpenRouter'
+};
+
+export const modelProviderLabel = (provider: string): string =>
+	MODEL_PROVIDER_LABELS[provider] ?? provider;
+
 export function formatDateTime(value: string, locale: string = getLocale()): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
 		new Date(value)

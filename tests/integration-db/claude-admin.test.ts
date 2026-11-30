@@ -162,7 +162,9 @@ describe('listAdminUsers', () => {
 			monthCalls: 0,
 			note: null,
 			model: null,
-			effectiveModel: 'claude-sonnet-5-5'
+			effectiveModel: 'claude-sonnet-5-5',
+			taskModel: null,
+			effectiveTaskModel: 'claude-sonnet-5-5'
 		});
 	});
 
@@ -430,7 +432,9 @@ describe('getAdminUserDetail', () => {
 			id: 'claude-fable-5-2',
 			label: 'Claude Fable 5.2',
 			inputUsdPerMtok: 8,
-			outputUsdPerMtok: 40
+			outputUsdPerMtok: 40,
+			provider: 'anthropic',
+			supportsImages: true
 		});
 	});
 

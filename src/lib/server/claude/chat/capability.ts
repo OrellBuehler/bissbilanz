@@ -5,25 +5,31 @@ import {
 	gateStatesFor,
 	minTaskCallUsd,
 	type ClaudeCapability,
-	type ClaudeGateState
+	type ClaudeGateState,
+	type GateMinimum
 } from '../capability';
 import type { ClaudeGateCode } from '../errors';
 import { taskServerTools } from '../models';
 import { maxCallCostUsd } from '../pricing';
+import { providerOf, type ModelProvider } from '../providers';
 import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_MAX_TOKENS } from './constants';
 
-export const minChatCallUsd = (model: string) =>
-	maxCallCostUsd(
-		model,
-		CHAT_FIRST_CALL_INPUT_TOKENS,
-		CHAT_MAX_TOKENS,
-		serverToolAllowanceOf(taskServerTools(model))
-	);
+export const minChatCallUsd: GateMinimum = Object.assign(
+	(model: string) =>
+		maxCallCostUsd(
+			model,
+			CHAT_FIRST_CALL_INPUT_TOKENS,
+			CHAT_MAX_TOKENS,
+			serverToolAllowanceOf(taskServerTools(model))
+		),
+	{ feature: 'chat' as const }
+);
 
 export type ChatCapability = {
 	available: boolean;
 	blockedReason?: ClaudeGateCode;
 	remainingBudgetUsd?: number;
+	provider?: ModelProvider;
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -33,12 +39,17 @@ export function getChatGateState(userId: string): Promise<ClaudeGateState> {
 }
 
 export function toChatCapability(state: ClaudeGateState): ChatCapability {
+	const provider = state.model ? { provider: providerOf(state.model) } : {};
 	if (!state.available) {
 		return state.blockedBy
-			? { available: false, blockedReason: state.blockedBy }
-			: { available: false };
+			? { available: false, blockedReason: state.blockedBy, ...provider }
+			: { available: false, ...provider };
 	}
-	return { available: true, remainingBudgetUsd: round2(Math.max(0, state.remainingUsd)) };
+	return {
+		available: true,
+		remainingBudgetUsd: round2(Math.max(0, state.remainingUsd)),
+		...provider
+	};
 }
 
 export async function getChatCapability(userId: string): Promise<ChatCapability> {

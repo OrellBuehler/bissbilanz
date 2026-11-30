@@ -201,3 +201,24 @@ describe('failCorrectionsWithoutProcessor', () => {
 		expect(values()).toHaveLength(0);
 	});
 });
+
+describe('a correction its model could not read photos for', () => {
+	test('answers with the text it is given', async () => {
+		fenced([], [{ taskId: 'task-1' }]);
+		await corrections.failCorrection(
+			ctx('de'),
+			'claude_error',
+			'images_unsupported',
+			corrections.correctionPhotosUnsupportedText('de')
+		);
+		expect(values()[0]).toMatchObject({
+			text: 'Das KI-Modell deines Kontos kann die Fotos dieser Mahlzeit nicht lesen, deshalb wurde nichts geändert.',
+			outcome: 'failed'
+		});
+		expect(sets()[0]).toMatchObject({
+			failureCode: 'claude_error',
+			failureDetail: 'images_unsupported'
+		});
+		expect(corrections.correctionPhotosUnsupportedText(null)).toContain("can't read");
+	});
+});

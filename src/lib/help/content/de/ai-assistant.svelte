@@ -80,8 +80,10 @@
 </p>
 <p class="mb-6">
 	Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der
-	Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden an Anthropic, den
-	Anbieter von Claude, gesendet. Gespräche bleiben gespeichert, bis du sie löschst, und sind Teil
-	deines Datenexports. Der Chat nutzt dein monatliches Claude-Budget, und ein langes Gespräch bittet
-	dich irgendwann, ein neues zu beginnen.
+	Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden an den Anbieter
+	des KI-Modells gesendet, das für dein Konto eingerichtet ist: direkt an Anthropic, den Anbieter
+	von Claude, oder an OpenRouter, das sie an den Anbieter des gewählten Modells weitergibt.
+	Gespräche bleiben gespeichert, bis du sie löschst, und sind Teil deines Datenexports. Der Chat
+	nutzt dein monatliches KI-Budget, und ein langes Gespräch bittet dich irgendwann, ein neues zu
+	beginnen.
 </p>

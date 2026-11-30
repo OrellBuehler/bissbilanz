@@ -6,8 +6,15 @@ import { serverToolAllowanceOf } from './call';
 import { claudeConfig } from './config';
 import { TASK_MAX_TOKENS } from './constants';
 import { ClaudeGateError, ClaudeProcessorChangedError, type ClaudeGateCode } from './errors';
-import { resolveClaudeModel, taskServerTools } from './models';
+import {
+	isModelUsable,
+	resolveModel,
+	resolveTaskModel,
+	taskServerTools,
+	type ModelChoice
+} from './models';
 import { maxCallCostUsd } from './pricing';
+import { isOpenRouterConfigured } from './providers';
 import { getClaudeEnabled } from './settings';
 import { effectiveUserBudgetUsd, getMonthSpend } from './usage';
 
@@ -15,7 +22,10 @@ export const FIRST_CALL_INPUT_TOKENS = 32_000;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-export const minTaskCallUsd = (model: string) =>
+/** The minimum cost of one call, priced with the model of its feature (the task model unless it says chat). */
+export type GateMinimum = ((model: string) => number) & { feature?: 'task' | 'chat' };
+
+export const minTaskCallUsd: GateMinimum = (model: string) =>
 	maxCallCostUsd(
 		model,
 		FIRST_CALL_INPUT_TOKENS,
@@ -27,19 +37,30 @@ export type ClaudeCapability = { available: boolean; remainingBudgetUsd?: number
 
 async function checkAccessGates(userId: string) {
 	const config = claudeConfig();
-	if (!config.configured) throw new ClaudeGateError('not_configured');
+	if (!config.configured && !isOpenRouterConfigured()) throw new ClaudeGateError('not_configured');
 	const db = getDB();
 	if (!(await getClaudeEnabled(db))) throw new ClaudeGateError('disabled');
 	const [access] = await db
 		.select({
 			enabled: claudeAccess.enabled,
 			monthlyBudgetUsd: claudeAccess.monthlyBudgetUsd,
-			model: claudeAccess.model
+			model: claudeAccess.model,
+			taskModel: claudeAccess.taskModel
 		})
 		.from(claudeAccess)
 		.where(eq(claudeAccess.userId, userId));
 	if (!access?.enabled) throw new ClaudeGateError('no_access');
 	return { db, config, access };
+}
+
+/** The resolved model of a feature, or not_configured when its provider has no key or the model is gone. */
+async function featureModel(
+	access: ModelChoice,
+	feature: 'task' | 'chat'
+): Promise<{ model: string; usable: boolean }> {
+	const model =
+		feature === 'chat' ? await resolveModel(access.model) : await resolveTaskModel(access);
+	return { model, usable: isModelUsable(model, claudeConfig().configured) };
 }
 
 // The access gates without the processor preference: a reply to a task Claude
@@ -64,17 +85,18 @@ export async function getClaudeHeadroom(userId: string): Promise<ClaudeHeadroom>
 	return { available, remainingUsd };
 }
 
-export type ClaudeGateState = ClaudeHeadroom & { blockedBy: ClaudeGateCode | null };
+// model is the resolved model of the feature, present once the access gates passed.
+export type ClaudeGateState = ClaudeHeadroom & { blockedBy: ClaudeGateCode | null; model?: string };
 
 /** Headroom plus which gate is closed, when one is. */
 export function getClaudeGateState(userId: string): Promise<ClaudeGateState> {
 	return gateStateFor(userId, minTaskCallUsd);
 }
 
-/** Headroom against the minimum cost of one call of a feature, priced with the user's model. */
+/** Headroom against the minimum cost of one call of a feature, priced with the user's model for it. */
 export async function gateStateFor(
 	userId: string,
-	minCallUsd: (model: string) => number
+	minCallUsd: GateMinimum
 ): Promise<ClaudeGateState> {
 	const [state] = await gateStatesFor(userId, [minCallUsd]);
 	return state!;
@@ -83,7 +105,7 @@ export async function gateStateFor(
 /** gateStateFor for several minimums from one read of the gates and the month's spend. */
 export async function gateStatesFor(
 	userId: string,
-	minimums: ((model: string) => number)[]
+	minimums: GateMinimum[]
 ): Promise<ClaudeGateState[]> {
 	let gates: Awaited<ReturnType<typeof checkAccessGates>>;
 	try {
@@ -99,8 +121,13 @@ export async function gateStatesFor(
 	const userRemaining = effectiveUserBudgetUsd(access) - user.spendUsd;
 	const globalRemaining = config.globalMonthlyBudgetUsd - global.spendUsd;
 	const remainingUsd = Math.min(userRemaining, globalRemaining);
-	const model = resolveClaudeModel(access.model);
-	return minimums.map((minCallUsd) => {
+	const models = {
+		task: await featureModel(access, 'task'),
+		chat: await featureModel(access, 'chat')
+	};
+	return minimums.map((minCallUsd): ClaudeGateState => {
+		const { model, usable } = models[minCallUsd.feature ?? 'task'];
+		if (!usable) return { available: false, remainingUsd: 0, blockedBy: 'not_configured', model };
 		const available = remainingUsd >= minCallUsd(model);
 		return {
 			available,
@@ -109,7 +136,8 @@ export async function gateStatesFor(
 				? null
 				: userRemaining <= globalRemaining
 					? 'user_budget_exhausted'
-					: 'global_budget_exhausted'
+					: 'global_budget_exhausted',
+			model
 		};
 	});
 }

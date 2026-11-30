@@ -1636,7 +1636,7 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		/** @description Grant, revoke or adjust a user's Claude access, monthly budget (null = default), model (null = default) and note. A model change applies from the user's next task run. Writes an audit entry and stops that user's in-flight Claude runs on revoke. Admin cookie session only; everyone else gets 404. */
+		/** @description Grant, revoke or adjust a user's Claude access, monthly budget (null = default), model (null = default), AI task model (taskModel, null = model) and note. A model is an Anthropic id or `openrouter:<slug>` of an enabled catalog model (GET /api/admin/ai-models); anything else is a 400. A model change applies from the user's next task run or chat run. Writes an audit entry and stops that user's in-flight Claude runs on revoke. Admin cookie session only; everyone else gets 404. */
 		patch: operations['adminUpdateClaudeAccess'];
 		trace?: never;
 	};
@@ -1656,6 +1656,43 @@ export interface paths {
 		head?: never;
 		/** @description Turn the global Claude kill switch on or off. Turning it off stops all in-flight Claude runs. Admin cookie session only; everyone else gets 404. */
 		patch: operations['adminUpdateClaudeSettings'];
+		trace?: never;
+	};
+	'/api/admin/ai-models': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The catalog of models from other providers (OpenRouter) an admin added, with stored prices (USD per 1M tokens), capabilities and how many users use each. Admin cookie session only; everyone else gets 404. */
+		get: operations['adminListAiModels'];
+		put?: never;
+		/** @description Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price, a per-request fee, a time-dependent price or more than one long-prompt tier, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
+		post: operations['adminCreateAiModel'];
+		/** @description Delete a catalog model. 409 while any user has it as model or task model, or while it is the server default (CLAUDE_MODEL). Admin cookie session only; everyone else gets 404. */
+		delete: operations['adminDeleteAiModel'];
+		options?: never;
+		head?: never;
+		/** @description Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). Calls send the input and output prices as OpenRouter max_price, so a provider costing more is never used. A disabled model is no longer offered, and users who have it fall back to the server default; the server default itself cannot be disabled (409). Admin cookie session only; everyone else gets 404. */
+		patch: operations['adminUpdateAiModel'];
+		trace?: never;
+	};
+	'/api/admin/ai-models/refresh': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when OpenRouter no longer lists the model or it no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
+		post: operations['adminRefreshAiModel'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
 		trace?: never;
 	};
 }
@@ -2380,11 +2417,31 @@ export interface components {
 			enabled?: boolean;
 			monthlyBudgetUsd?: number | null;
 			note?: string | null;
-			/** @description An id from the `models` list returned by GET /api/admin/users/{id}; that set can change between releases, and any other id is rejected. null uses the server default. */
+			/** @description The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default. */
 			model?: string | null;
+			/** @description The model of AI tasks and replies to them, from the same `models` list. null uses `model`. */
+			taskModel?: string | null;
 		};
 		AdminClaudeSettingsUpdate: {
 			enabled: boolean;
+		};
+		AdminAiModelCreate: {
+			/** @description The OpenRouter model id (author/model, optionally :variant; never :online). The server reads its name, prices and capabilities from OpenRouter. */
+			slug: string;
+		};
+		AdminAiModelUpdate: {
+			/** @description The catalog id, `openrouter:<slug>`. */
+			id: string;
+			enabled?: boolean;
+			label?: string;
+			inputUsdPerMtok?: number;
+			outputUsdPerMtok?: number;
+			cacheReadUsdPerMtok?: number;
+			cacheWriteUsdPerMtok?: number;
+		};
+		AdminAiModelId: {
+			/** @description The catalog id, `openrouter:<slug>`. */
+			id: string;
 		};
 		AuthProvidersResponse: {
 			providers: string[];
@@ -3394,6 +3451,8 @@ export interface components {
 			blockedReason?: string;
 			/** @description USD left this month (2 decimals), only when available. */
 			remainingBudgetUsd?: number;
+			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here. */
+			provider?: string;
 		};
 		MealTypesListResponse: {
 			mealTypes: components['schemas']['MealType'][];
@@ -3946,7 +4005,7 @@ export interface components {
 			assistantMessageId: string | null;
 			/** @description queued, running and awaiting_confirmation are active; completed, failed, cancelled and interrupted are final. Clients must accept values not listed here. */
 			status: string;
-			/** @description Why the run ended, null while active and for a normal completion. completed: output_limit, iteration_limit. failed: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted, refusal, conversation_too_long, api_error, internal_error. cancelled: user_cancelled, superseded, action_expired. interrupted: server_restart. Clients must accept values not listed here. */
+			/** @description Why the run ended, null while active and for a normal completion. completed: output_limit, iteration_limit. failed: not_configured, disabled, no_access, user_budget_exhausted, global_budget_exhausted, refusal, conversation_too_long, api_error, internal_error, images_unsupported. cancelled: user_cancelled, superseded, action_expired. interrupted: server_restart. Clients must accept values not listed here. */
 			reason: string | null;
 			/** @description Every domain the run changed, so far. */
 			changed: string[];
@@ -4157,6 +4216,10 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
+			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			taskModel?: string | null;
+			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			effectiveTaskModel?: string;
 		};
 		AdminUserDetailResponse: {
 			user: components['schemas']['AdminUserRow'];
@@ -4206,6 +4269,10 @@ export interface components {
 			label: string;
 			inputUsdPerMtok: number;
 			outputUsdPerMtok: number;
+			/** @description Who serves the model. Values: anthropic, openrouter; more can be added, so accept unknown values. */
+			provider?: string;
+			/** @description Whether the model reads photos; AI tasks and chats with photos fail on one that does not. */
+			supportsImages?: boolean;
 		};
 		AdminClaudeAccessResponse: {
 			access: components['schemas']['AdminClaudeAccess'];
@@ -4217,11 +4284,17 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
+			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			taskModel?: string | null;
+			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			effectiveTaskModel?: string;
 			grantedAt: string | null;
 			updatedAt: string;
 		};
 		AdminClaudeOverviewResponse: {
 			configured: boolean;
+			/** @description Whether OPENROUTER_API_KEY is set; without it the catalog models cannot run. */
+			openRouterConfigured?: boolean;
 			enabled: boolean;
 			model: string;
 			monthStart: string;
@@ -4250,6 +4323,51 @@ export interface components {
 		};
 		AdminClaudeSettingsResponse: {
 			enabled: boolean;
+		};
+		AdminAiModelsResponse: {
+			models: components['schemas']['AdminAiModel'][];
+			openRouterConfigured: boolean;
+			/** @description The smallest context window a model needs to be added. */
+			minContextTokens: number;
+		};
+		AdminAiModel: {
+			/** @description The id claude access stores: `openrouter:<slug>`. */
+			id: string;
+			/** @description Who serves the model. Values: anthropic, openrouter; more can be added, so accept unknown values. */
+			provider: string;
+			/** @description The provider's model id (OpenRouter slug). */
+			providerModel: string;
+			label: string;
+			inputUsdPerMtok: number;
+			outputUsdPerMtok: number;
+			cacheReadUsdPerMtok: number;
+			cacheWriteUsdPerMtok: number;
+			/** @description Prices of a long prompt: above aboveTokens prompt tokens the whole call bills at these. null when the model has one price. */
+			longPrompt?: {
+				aboveTokens: number;
+				inputUsdPerMtok: number;
+				outputUsdPerMtok: number;
+				cacheReadUsdPerMtok: number;
+				cacheWriteUsdPerMtok: number;
+			} | null;
+			contextLength: number;
+			maxOutputTokens: number | null;
+			supportsTools: boolean;
+			supportsImages: boolean;
+			supportsReasoning: boolean;
+			enabled: boolean;
+			/** @description The prices were typed by an admin; a refresh from the provider replaces them. */
+			pricesOverridden: boolean;
+			/** @description Users whose model or task model this is. */
+			usedBy: number;
+			/** @description The server default model (CLAUDE_MODEL). */
+			isDefault: boolean;
+			pricesUpdatedAt: string;
+			createdAt: string;
+			updatedAt: string;
+		};
+		AdminAiModelResponse: {
+			model: components['schemas']['AdminAiModel'];
 		};
 	};
 	responses: {
@@ -7632,7 +7750,7 @@ export interface operations {
 					'application/json': components['schemas']['ChatMessageAcceptedResponse'];
 				};
 			};
-			/** @description Validation error (with `details`, no `code`), or an image that is not one of the user's uploads (`invalid_image`). */
+			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos (sent now or already in the conversation) while the account's chat model cannot read them (`images_unsupported`). */
 			400: {
 				headers: {
 					[name: string]: unknown;
@@ -7943,6 +8061,148 @@ export interface operations {
 			400: components['responses']['ValidationErrorResponse'];
 			404: components['responses']['NotFoundResponse'];
 			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	adminListAiModels: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminAiModelsResponse'];
+				};
+			};
+			404: components['responses']['NotFoundResponse'];
+		};
+	};
+	adminCreateAiModel: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AdminAiModelCreate'];
+			};
+		};
+		responses: {
+			/** @description Created */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminAiModelResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+			429: components['responses']['RateLimitedResponse'];
+			/** @description An upstream provider could not be reached or answered with an error */
+			502: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ErrorResponse'];
+				};
+			};
+		};
+	};
+	adminDeleteAiModel: {
+		parameters: {
+			query: {
+				/** @description The catalog id, `openrouter:<slug>`. */
+				id: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			400: components['responses']['ValidationErrorResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	adminUpdateAiModel: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AdminAiModelUpdate'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminAiModelResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	adminRefreshAiModel: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AdminAiModelId'];
+			};
+		};
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminAiModelResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
+			429: components['responses']['RateLimitedResponse'];
+			/** @description An upstream provider could not be reached or answered with an error */
+			502: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ErrorResponse'];
+				};
+			};
 		};
 	};
 }

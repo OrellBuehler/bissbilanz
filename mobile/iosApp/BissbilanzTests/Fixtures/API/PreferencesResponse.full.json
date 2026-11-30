@@ -4,6 +4,7 @@
 		"chat": {
 			"available": true,
 			"blockedReason": "sample-blockedReason",
+			"provider": "sample-provider",
 			"remainingBudgetUsd": 12.5
 		},
 		"remainingBudgetUsd": 12.5

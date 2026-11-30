@@ -1,6 +1,7 @@
 # Assistant chat: client implementation guide
 
-The assistant chat lets a signed-in user talk to Claude about their diary. Claude runs on the
+The assistant chat lets a signed-in user talk to an AI model about their diary: Claude, or a model of
+another provider through OpenRouter, as the admin set up for the account. The model runs on the
 server, reads the user's data through the same tools the MCP server offers, and can change it
 (log food, create foods and recipes, update goals, weight, sleep, supplements, …). This document
 is the contract for the web, Android and iOS clients. The OpenAPI spec (`docs/openapi.json`, tag
@@ -26,9 +27,14 @@ right now is the capability, which comes from four places, all with the same sha
 | 403 body of `POST …/messages` → `capability`      | When a send is refused                        |
 
 ```json
-{ "available": true, "remainingBudgetUsd": 8.31 }
-{ "available": false, "blockedReason": "user_budget_exhausted" }
+{ "available": true, "remainingBudgetUsd": 8.31, "provider": "anthropic" }
+{ "available": false, "blockedReason": "user_budget_exhausted", "provider": "openrouter" }
 ```
+
+`provider` (optional, extensible) names who runs the user's chat model and so receives the chat
+data: `anthropic` (Claude, directly) or `openrouter` (OpenRouter and the provider of the chosen
+model). It is absent when unknown (for example without access); unknown value → word the privacy
+notice generically ("the AI provider of your account").
 
 `blockedReason` (absent when available, may be absent when unknown): `not_configured`,
 `disabled` (admin kill switch), `no_access` (user not granted), `user_budget_exhausted`,
@@ -123,6 +129,7 @@ Errors (`ChatErrorResponse { error, code?, … }`):
 | ------ | ------------------------ | --------------------------------------------------------------------------------------------------------- |
 | 400    | (none)                   | Validation error (`details` present)                                                                      |
 | 400    | `invalid_image`          | An image is not the user's upload                                                                         |
+| 400    | `images_unsupported`     | The chat model of the account cannot read photos, sent now or held by the conversation: start a new chat  |
 | 403    | (none)                   | Token without `account:manage`                                                                            |
 | 403    | `chat_unavailable`       | Gate closed (key, kill switch, access); body has `capability`                                             |
 | 403    | `budget_exhausted`       | User or global monthly budget too low; body has `capability`                                              |
@@ -332,6 +339,7 @@ changes, createdAt, startedAt, finishedAt }`
 | `failed`      | `refusal`                                          | "The assistant declined this request."      |
 | `failed`      | `conversation_too_long`                            | "This chat is full. Start a new one."       |
 | `failed`      | `api_error`                                        | "Something went wrong. Try again."          |
+| `failed`      | `images_unsupported`                               | "This model can't read photos."             |
 | `failed`      | `internal_error`                                   | "Something went wrong. Try again."          |
 | `cancelled`   | `user_cancelled`                                   | (none, or "Stopped")                        |
 | `cancelled`   | `superseded`                                       | (none: the user sent a new message)         |
@@ -480,8 +488,9 @@ touched, without scope, so `run_finished` always covers everything that may have
 The assistant uses the MCP tools (see `docs/mcp-tools.json`), except the AI-task queue tools
 (`list_ai_tasks`, `get_ai_task`, `complete_ai_task`, `dismiss_ai_task`: the queue has its own
 processing) and the bulk label sweep (`list_unlabeled_foods`, `list_unlabeled_recipes`,
-`set_food_labels_batch`, `set_recipe_labels_batch`). It also has web search and, where the model
-supports it, web fetch. Through those tools it reads and writes entries, foods (including
+`set_food_labels_batch`, `set_recipe_labels_batch`). With a Claude model it also has web search and,
+where the model supports it, web fetch; a model through OpenRouter has neither, and its prompt does
+not mention them. Through those tools it reads and writes entries, foods (including
 favorites), recipes, goals, weight, sleep, supplements and their logs, day properties (water,
 activity, notes, the fasting-day flag), labels, recorded fasts, reminders, custom meal types and
 part of the preferences, and reads statistics, analytics, where a food or recipe is used, the
@@ -516,7 +525,8 @@ appear in `changed`.
 ## 13. Privacy
 
 Everything the user writes or attaches in a chat, the conversation so far, and whatever diary data
-the assistant looks up to answer (potentially any of the user's data) is sent to Anthropic to be
-processed by Claude. Conversations stay until the user deletes them (or the account), and are part
+the assistant looks up to answer (potentially any of the user's data) is sent to the provider of the
+account's chat model: Anthropic for Claude, or OpenRouter, which forwards it to a provider of the
+chosen model that does not collect the data (`capability.provider` says which). Conversations stay until the user deletes them (or the account), and are part
 of the account export (`chatConversations`, `chatMessages` in `bissbilanz.json`). The privacy
 policy says this; link to it from the chat's first-use screen.
