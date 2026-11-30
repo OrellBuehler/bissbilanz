@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.viewmodels.MigrationUiState
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
 import com.bissbilanz.migration.LocalDataMigrator
@@ -136,11 +136,11 @@ private fun ChoiceCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onUpload, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = onUpload, modifier = Modifier.fillMaxWidth()) {
                 Text(pluralStringResource(R.plurals.migration_upload_button, localItemCount, localItemCount))
             }
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onStartFresh, modifier = Modifier.fillMaxWidth()) {
+            SecondaryButton(onClick = onStartFresh, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.migration_start_fresh))
             }
         }
@@ -205,7 +205,7 @@ private fun FailureCard(
                 color = MaterialTheme.colorScheme.error,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_retry))
             }
             Spacer(modifier = Modifier.height(8.dp))

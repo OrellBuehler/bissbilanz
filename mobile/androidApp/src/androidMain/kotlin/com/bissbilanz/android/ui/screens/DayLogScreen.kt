@@ -40,9 +40,11 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AddFoodSheet
 import com.bissbilanz.android.ui.components.AiMealSheet
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.DayLogSkeleton
 import com.bissbilanz.android.ui.components.EntryEditSheet
+import com.bissbilanz.android.ui.components.LedgerFab
 import com.bissbilanz.android.ui.components.MacroChipRow
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
@@ -239,7 +241,7 @@ fun DayLogScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            LedgerFab(
                 // Logs to the day on screen, not today — the food search tab always logs today.
                 onClick = {
                     haptic(HapticFeedbackType.LongPress)
@@ -249,7 +251,7 @@ fun DayLogScreen(
                 Icon(Icons.Default.Add, stringResource(R.string.dashboard_add_entry))
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (editingEntryId != null) {
             EntryEditSheet(

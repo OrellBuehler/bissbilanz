@@ -51,10 +51,12 @@ import com.bissbilanz.android.ui.components.AiTaskImageViewer
 import com.bissbilanz.android.ui.components.AiTaskThread
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppCardDefaults
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ClaudeProposalCard
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.FoodImage
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.formatTimeOfDay
@@ -187,17 +189,18 @@ fun AiTasksScreen(
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 filters.forEachIndexed { index, (filter, label) ->
-                    SegmentedButton(
+                    LedgerSegmentedButton(
                         selected = selectedFilter == filter,
                         onClick = { viewModel.selectFilter(filter) },
-                        shape = SegmentedButtonDefaults.itemShape(index, filters.size),
+                        index = index,
+                        count = filters.size,
                     ) {
                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

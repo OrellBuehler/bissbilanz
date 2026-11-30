@@ -1,7 +1,14 @@
 package com.bissbilanz.android.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -9,9 +16,6 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,10 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 
 /**
@@ -43,16 +50,11 @@ fun ToggleRow(
     enabled: Boolean = true,
 ) {
     val haptic = rememberHaptic()
-    ListItem(
-        headlineContent = { Text(label) },
-        supportingContent = supportingText?.let { { Text(it) } },
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .toggleable(
                     value = checked,
                     enabled = enabled,
@@ -61,8 +63,33 @@ fun ToggleRow(
                         haptic(HapticFeedbackType.LongPress)
                         onCheckedChange(it)
                     },
-                ),
-    )
+                ).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RowLabel(label, supportingText, enabled, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** Label and optional supporting line of a [ToggleRow] or [CheckboxRow]. */
+@Composable
+private fun RowLabel(
+    label: String,
+    supportingText: String?,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            label,
+            style = Ledger.type.bodyDense,
+            color = if (enabled) Ledger.colors.ink else Ledger.colors.tertiary,
+        )
+        supportingText?.let {
+            Text(it, style = Ledger.type.label, color = Ledger.colors.secondary)
+        }
+    }
 }
 
 /** [ToggleRow]'s checkbox sibling, for the multi-select settings lists. */
@@ -75,25 +102,11 @@ fun CheckboxRow(
     enabled: Boolean = true,
 ) {
     val haptic = rememberHaptic()
-    ListItem(
-        headlineContent = {
-            Text(
-                label,
-                color =
-                    if (enabled) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    },
-            )
-        },
-        leadingContent = {
-            Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .toggleable(
                     value = checked,
                     enabled = enabled,
@@ -103,7 +116,12 @@ fun CheckboxRow(
                         onCheckedChange(it)
                     },
                 ),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        RowLabel(label, null, enabled, Modifier.weight(1f))
+    }
 }
 
 /**
@@ -138,7 +156,15 @@ fun <T> ChoiceDropdown(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(Dimens.ControlRadius),
+            containerColor = Ledger.colors.ground,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(Dimens.StrongRule, Ledger.colors.ink),
+        ) {
             options.forEach { (optionLabel, value) ->
                 DropdownMenuItem(
                     text = { Text(optionLabel) },

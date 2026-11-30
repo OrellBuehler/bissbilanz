@@ -23,10 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -169,11 +166,11 @@ fun FoodPickerSheet(
                     )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     tabLabels.forEachIndexed { index, label ->
-                        SegmentedButton(
+                        LedgerSegmentedButton(
                             selected = selectedTab == index,
                             onClick = { viewModel.selectTab(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size),
-                            icon = {},
+                            index = index,
+                            count = tabLabels.size,
                         ) {
                             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -216,7 +213,7 @@ fun FoodPickerSheet(
                         }
                 }
             }
-            SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+            AppSnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }

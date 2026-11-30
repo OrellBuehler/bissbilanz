@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -219,7 +218,7 @@ fun FoodPackageExportSheet(
                 }
             }
 
-            Button(
+            PrimaryButton(
                 onClick = { viewModel.exportPackage(context.cacheDir) },
                 enabled =
                     !state.exporting &&

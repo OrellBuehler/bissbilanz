@@ -28,9 +28,12 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.formatShortDate
@@ -224,7 +227,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = {
@@ -248,7 +251,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(stringResource(R.string.supplement_history_from), style = MaterialTheme.typography.labelMedium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    OutlinedButton(
+                                    SecondaryButton(
                                         onClick = { showFromPicker = true },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
@@ -264,7 +267,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(stringResource(R.string.supplement_history_to), style = MaterialTheme.typography.labelMedium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    OutlinedButton(
+                                    SecondaryButton(
                                         onClick = { showToPicker = true },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
@@ -279,7 +282,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(
+                            PrimaryButton(
                                 onClick = { scope.launch { loadData() } },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

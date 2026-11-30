@@ -33,9 +33,11 @@ import com.bissbilanz.android.navigation.NAV_KEY_EDIT_SUPPLEMENT_ID
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.reminders.SupplementReminderPreferences
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ChoiceDropdown
 import com.bissbilanz.android.ui.components.ExactAlarmPrompt
+import com.bissbilanz.android.ui.components.LedgerFab
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ReminderEditSheet
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
@@ -103,14 +105,14 @@ fun RemindersScreen(navController: NavController) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = {
+            LedgerFab(onClick = {
                 editingReminderId = null
                 showForm = true
             }) {
                 Icon(Icons.Default.Add, stringResource(R.string.reminders_add))
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (showForm) {
             ReminderEditSheet(

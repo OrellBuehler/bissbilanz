@@ -20,7 +20,10 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppCardDefaults
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.util.formatIsoDate
@@ -83,7 +86,7 @@ fun MaintenanceScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             modifier =
@@ -105,8 +108,9 @@ fun MaintenanceScreen(navController: NavController) {
                     Spacer(modifier = Modifier.height(8.dp))
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         rangeOptions.forEachIndexed { index, days ->
-                            SegmentedButton(
-                                shape = SegmentedButtonDefaults.itemShape(index, rangeOptions.size),
+                            LedgerSegmentedButton(
+                                index = index,
+                                count = rangeOptions.size,
                                 onClick = { selectedRange = days },
                                 selected = selectedRange == days,
                             ) {
@@ -149,7 +153,7 @@ fun MaintenanceScreen(navController: NavController) {
             }
 
             // Calculate button
-            Button(
+            PrimaryButton(
                 onClick = { calculate() },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isLoading,

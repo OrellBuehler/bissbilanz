@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -34,9 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -301,7 +298,7 @@ fun AddFoodSheet(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 SheetActionRow {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             selectedFood = null
                             selectRecipe(null)
@@ -311,9 +308,9 @@ fun AddFoodSheet(
                         enabled = !isSaving,
                     ) { Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     val servings = servingsText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
-                    Button(
+                    PrimaryButton(
                         onClick = {
-                            if (servings == null) return@Button
+                            if (servings == null) return@PrimaryButton
                             val eatenAt = buildEatenAt(logDate, eatenHour, eatenMinute)
                             if (selectedFood != null) {
                                 viewModel.logFood(selectedFood!!, selectedMeal, servings, logDate, eatenAt) { onLogged() }
@@ -446,7 +443,7 @@ fun AddFoodSheet(
             }
         }
 
-        SnackbarHost(snackbarHostState)
+        AppSnackbarHost(snackbarHostState)
     }
 }
 
@@ -676,7 +673,7 @@ private fun QuickTab(
         if (isSaving) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        Button(
+        PrimaryButton(
             onClick = onSave,
             modifier = Modifier.fillMaxWidth(),
             enabled = canSaveQuickEntry(name, calories) && !isSaving,

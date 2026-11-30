@@ -16,6 +16,9 @@ import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.CheckboxRow
 import com.bissbilanz.android.ui.components.ChoiceDropdown
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.android.ui.theme.ThemeMode
 import com.bissbilanz.android.ui.util.rememberPreference
@@ -258,13 +261,13 @@ internal fun VisibleNutrientsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         onSelectionChange(ALL_NUTRIENT_KEYS.toSet())
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.settings_select_all)) }
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         onSelectionChange(emptySet())
                     },
@@ -293,7 +296,7 @@ internal fun VisibleNutrientsCard(
             }
             if (dirty) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
+                PrimaryButton(
                     onClick = {
                         onSave()
                     },
@@ -333,10 +336,11 @@ internal fun LanguageCard() {
                 )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 options.forEachIndexed { index, (tag, label) ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    LedgerSegmentedButton(
+                        index = index,
+                        count = options.size,
                         onClick = {
-                            if (tag == selected) return@SegmentedButton
+                            if (tag == selected) return@LedgerSegmentedButton
                             selected = tag
                             AppLanguage.applyAndRefresh(context, tag)
                         },

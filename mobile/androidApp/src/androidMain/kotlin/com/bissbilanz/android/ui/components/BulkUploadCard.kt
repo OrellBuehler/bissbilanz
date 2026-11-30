@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,7 +88,7 @@ fun BulkUploadCard(modifier: Modifier = Modifier) {
                 )
                 Switch(checked = wifiOnly, onCheckedChange = { controller.setWifiOnly(it) })
             }
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { if (paused) controller.resume() else controller.pause() },
                 modifier = Modifier.fillMaxWidth(),
             ) {

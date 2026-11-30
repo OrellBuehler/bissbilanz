@@ -33,13 +33,16 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
+import com.bissbilanz.android.ui.components.LedgerExtendedFab
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeDeleteBlockedDialog
 import com.bissbilanz.android.ui.components.RecipeEditSheet
@@ -326,14 +329,14 @@ fun RecipeDetailScreen(
         },
         floatingActionButton = {
             if (recipe != null) {
-                ExtendedFloatingActionButton(
+                LedgerExtendedFab(
                     onClick = { showLogDialog = true },
                     icon = { Icon(Icons.Default.Add, stringResource(R.string.food_detail_log)) },
                     text = { Text(stringResource(R.string.recipe_detail_log_recipe)) },
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (isLoading && recipe == null) {
             LoadingScreen()
@@ -403,7 +406,7 @@ fun RecipeDetailScreen(
                         val steps = r.steps.orEmpty().sortedBy { it.sortOrder }
                         if (steps.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(
+                            PrimaryButton(
                                 onClick = { navController.navigate("recipe/$currentId/cook") },
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,

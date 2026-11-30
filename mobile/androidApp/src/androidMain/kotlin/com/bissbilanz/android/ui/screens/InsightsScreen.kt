@@ -36,15 +36,18 @@ import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.CalendarHeatmap
 import com.bissbilanz.android.ui.components.CollapsibleCard
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.MacroRadarChart
 import com.bissbilanz.android.ui.components.MacroSource
 import com.bissbilanz.android.ui.components.MacroSourcesSheet
 import com.bissbilanz.android.ui.components.MealColors
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RadarAxis
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SimpleLineChart
 import com.bissbilanz.android.ui.components.SimplePieChart
 import com.bissbilanz.android.ui.components.insights.AdaptiveTDEECard
@@ -165,7 +168,7 @@ fun InsightsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
@@ -191,10 +194,11 @@ fun InsightsScreen(
             ) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     ranges.forEachIndexed { index, label ->
-                        SegmentedButton(
+                        LedgerSegmentedButton(
                             selected = selectedRange == index,
                             onClick = { viewModel.selectRange(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, ranges.size),
+                            index = index,
+                            count = ranges.size,
                         ) {
                             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -386,7 +390,7 @@ fun InsightsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             pair.forEach { source ->
-                                                OutlinedButton(
+                                                SecondaryButton(
                                                     onClick = { macroSources = source },
                                                     modifier = Modifier.weight(1f),
                                                     colors =

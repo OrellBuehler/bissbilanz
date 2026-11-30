@@ -19,14 +19,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -273,7 +271,7 @@ fun RecipeSourceSheet(
                     )
                     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     SheetActionRow {
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = {
                                 selected = null
                                 errorMessage = null
@@ -282,9 +280,9 @@ fun RecipeSourceSheet(
                         ) {
                             Text(stringResource(R.string.action_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Button(
+                        PrimaryButton(
                             onClick = {
-                                val scale = factor ?: return@Button
+                                val scale = factor ?: return@PrimaryButton
                                 isAdding = true
                                 errorMessage = null
                                 scope.launch {

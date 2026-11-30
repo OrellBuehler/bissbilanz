@@ -383,7 +383,7 @@ fun SupplementEditSheet(
                 }
 
                 SheetActionRow {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                         },
@@ -391,9 +391,9 @@ fun SupplementEditSheet(
                     ) {
                         Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Button(
+                    PrimaryButton(
                         onClick = {
-                            if (!isValid) return@Button
+                            if (!isValid) return@PrimaryButton
                             isSaving = true
                             scope.launch {
                                 try {
@@ -567,7 +567,7 @@ private fun ReminderTimesSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val parsed = SupplementSchedule.parseReminderTime(time)
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         TimePickerDialog(
                             context,

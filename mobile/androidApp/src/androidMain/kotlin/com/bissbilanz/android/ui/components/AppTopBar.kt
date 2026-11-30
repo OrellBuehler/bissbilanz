@@ -1,6 +1,9 @@
 package com.bissbilanz.android.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -8,20 +11,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 
 /**
- * The app bar used by the bottom-tab destinations.
- *
- * Those screens used to fake a title with a bold `headlineMedium` Text inside their
- * scrolling content, which meant the title scrolled away, never tinted on scroll, and
- * looked nothing like the real [TopAppBar] every pushed screen already used. This is
- * the same small top app bar, minus the back arrow (unless [onBack] is given for a tab
- * screen opened from elsewhere), so the whole app shares one header.
+ * The top app bar of every screen, in the Ledger header style: ground colour (also when content
+ * scrolls under it), an optional [eyebrow] line (a date, a range, the parent screen) above a
+ * 22sp title on the screen padding line, ink icons. [onBack] adds the back arrow for pushed
+ * screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,12 +35,14 @@ fun AppTopBar(
     title: String,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     onBack: (() -> Unit)? = null,
+    eyebrow: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     AppTopBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         scrollBehavior = scrollBehavior,
         onBack = onBack,
+        eyebrow = eyebrow,
         actions = actions,
     )
 }
@@ -47,10 +55,22 @@ fun AppTopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     onBack: (() -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
+    eyebrow: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val hasNavigation = navigationIcon != null || onBack != null
     TopAppBar(
-        title = title,
+        title = {
+            // Without a navigation icon Material starts the title 16dp in; Ledger's titles sit
+            // on the 24dp screen padding line like everything below them.
+            Column(
+                modifier = Modifier.padding(start = if (hasNavigation) 0.dp else Dimens.ScreenPadding - 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                eyebrow?.let { Eyebrow(it) }
+                title()
+            }
+        },
         navigationIcon = {
             if (navigationIcon != null) {
                 navigationIcon()
@@ -61,6 +81,20 @@ fun AppTopBar(
             }
         },
         actions = actions,
+        colors = ledgerTopAppBarColors(),
+        expandedHeight = if (eyebrow != null) 72.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
         scrollBehavior = scrollBehavior,
     )
 }
+
+/** Ground in both states (no tint once content scrolls under it), ink title and icons. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ledgerTopAppBarColors(): TopAppBarColors =
+    TopAppBarDefaults.topAppBarColors(
+        containerColor = Ledger.colors.ground,
+        scrolledContainerColor = Ledger.colors.ground,
+        navigationIconContentColor = Ledger.colors.ink,
+        titleContentColor = Ledger.colors.ink,
+        actionIconContentColor = Ledger.colors.ink,
+    )

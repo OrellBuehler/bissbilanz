@@ -41,7 +41,10 @@ import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.util.AssistantLinks
 import com.bissbilanz.android.util.QrCodeImage
 import com.bissbilanz.api.BissbilanzApi
@@ -96,7 +99,7 @@ fun ConnectAssistantScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             modifier =
@@ -150,7 +153,7 @@ fun ConnectAssistantScreen(navController: NavController) {
                     onClick = { uriHandler.openUri(AssistantLinks.CHATGPT_PLUGINS_URL) },
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { copyToClipboard(serverUrl) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -335,7 +338,7 @@ private fun OpenLinkButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    PrimaryButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ fun PhotoReviewDialog(
                 TextButton(onClick = onCancel) {
                     Text(stringResource(R.string.food_image_crop_cancel), color = Color.White)
                 }
-                Button(onClick = { onConfirm(shown, cutout.transparent) }, enabled = !cutout.busy) {
+                PrimaryButton(onClick = { onConfirm(shown, cutout.transparent) }, enabled = !cutout.busy) {
                     Text(stringResource(R.string.food_image_crop_confirm))
                 }
             }

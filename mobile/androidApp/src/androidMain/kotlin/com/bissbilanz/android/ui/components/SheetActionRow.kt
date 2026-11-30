@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -32,14 +30,14 @@ fun SheetActionRow(
     confirmEnabled: Boolean = true,
 ) {
     SheetActionRow(modifier = modifier) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = onCancel,
             enabled = cancelEnabled,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         ) {
             Text(cancelLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Button(
+        PrimaryButton(
             onClick = onConfirm,
             enabled = confirmEnabled,
             modifier = Modifier.weight(1f).fillMaxHeight(),

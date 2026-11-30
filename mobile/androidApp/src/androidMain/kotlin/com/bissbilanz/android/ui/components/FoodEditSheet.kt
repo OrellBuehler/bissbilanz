@@ -352,7 +352,7 @@ fun FoodEditSheet(
                 )
 
                 if (!isEditing) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { showLabelScanner = true },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -471,8 +471,9 @@ fun FoodEditSheet(
                             ) to true,
                         )
                     basisOptions.forEachIndexed { index, (label, value) ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index, basisOptions.size),
+                        LedgerSegmentedButton(
+                            index = index,
+                            count = basisOptions.size,
                             onClick = { perHundredBasis = value },
                             selected = perHundredBasis == value,
                         ) {
@@ -575,7 +576,7 @@ fun FoodEditSheet(
                                 Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                                 Text(stringResource(R.string.food_form_add_nutrient))
                             }
-                            DropdownMenu(
+                            LedgerDropdownMenu(
                                 expanded = showNutrientPicker,
                                 onDismissRequest = { showNutrientPicker = false },
                             ) {
@@ -620,7 +621,7 @@ fun FoodEditSheet(
                 }
 
                 SheetActionRow {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             scope.launch { sheetState.hide() }.invokeOnCompletion { close() }
                         },
@@ -629,7 +630,7 @@ fun FoodEditSheet(
                     ) {
                         Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Button(
+                    PrimaryButton(
                         onClick = { save() },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         enabled =

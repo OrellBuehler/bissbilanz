@@ -39,12 +39,14 @@ import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.FoodEditSheet
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPickerSheet
 import com.bissbilanz.android.ui.components.ForceDeleteDialog
+import com.bissbilanz.android.ui.components.LedgerExtendedFab
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
@@ -402,14 +404,14 @@ fun FoodDetailScreen(
         },
         floatingActionButton = {
             if (food != null) {
-                ExtendedFloatingActionButton(
+                LedgerExtendedFab(
                     onClick = { showLogDialog = true },
                     icon = { Icon(Icons.Default.Add, stringResource(R.string.food_detail_log)) },
                     text = { Text(stringResource(R.string.food_detail_log_this_food)) },
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (isLoading) {
             LoadingScreen()

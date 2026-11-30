@@ -27,14 +27,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +70,8 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.RecipeStep
 import com.bissbilanz.model.Recipe
@@ -221,7 +221,7 @@ fun RecipeCookScreen(
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { goTo(page - 1) },
                             enabled = page > 0,
                             modifier = Modifier.weight(1f),
@@ -232,7 +232,7 @@ fun RecipeCookScreen(
                             Text(stringResource(R.string.recipe_cook_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (page < pageCount - 1) {
-                            Button(
+                            PrimaryButton(
                                 onClick = { goTo(page + 1) },
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -241,7 +241,7 @@ fun RecipeCookScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             }
                         } else {
-                            Button(
+                            PrimaryButton(
                                 onClick = { close() },
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -270,7 +270,7 @@ fun RecipeCookScreen(
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.size(16.dp))
-                    OutlinedButton(onClick = { close() }) { Text(stringResource(R.string.recipe_cook_close)) }
+                    SecondaryButton(onClick = { close() }) { Text(stringResource(R.string.recipe_cook_close)) }
                 }
             }
 
@@ -466,7 +466,7 @@ private fun FinishedPage(onLog: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.size(24.dp))
-        Button(onClick = onLog, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        PrimaryButton(onClick = onLog, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
             Icon(Icons.Default.Add, null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.recipe_cook_log))

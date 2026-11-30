@@ -39,6 +39,9 @@ import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.fasting.FastingSession
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.FastingIndigo
 import com.bissbilanz.android.ui.theme.TrendGreen
@@ -378,7 +381,7 @@ private fun ActiveFastSection(
                         Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.fasting_change_target), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    DropdownMenu(expanded = showTargetMenu, onDismissRequest = { onShowTargetMenu(false) }) {
+                    LedgerDropdownMenu(expanded = showTargetMenu, onDismissRequest = { onShowTargetMenu(false) }) {
                         TARGET_OPTIONS.forEach { hours ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.fasting_target_hours, hours)) },
@@ -401,7 +404,7 @@ private fun ActiveFastSection(
             }
         }
 
-        Button(
+        PrimaryButton(
             onClick = onEnd,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = FastingIndigo),
@@ -453,10 +456,11 @@ private fun StartSection(
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 FastingProtocol.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
+                    LedgerSegmentedButton(
                         selected = selectedProtocol == option,
                         onClick = { onSelectProtocol(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, FastingProtocol.entries.size),
+                        index = index,
+                        count = FastingProtocol.entries.size,
                     ) {
                         Text(option.hours?.let { option.label } ?: customLabel, maxLines = 1)
                     }
@@ -514,7 +518,7 @@ private fun StartSection(
                 )
             }
 
-            Button(
+            PrimaryButton(
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = FastingIndigo),
@@ -644,7 +648,7 @@ private fun FastingHistoryEditDialog(
                         stringResource(R.string.fasting_target),
                         stringResource(R.string.fasting_target_hours, targetHours),
                     ) { showTargetMenu = true }
-                    DropdownMenu(expanded = showTargetMenu, onDismissRequest = { showTargetMenu = false }) {
+                    LedgerDropdownMenu(expanded = showTargetMenu, onDismissRequest = { showTargetMenu = false }) {
                         (TARGET_OPTIONS + targetHours).distinct().sorted().forEach { hours ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.fasting_target_hours, hours)) },

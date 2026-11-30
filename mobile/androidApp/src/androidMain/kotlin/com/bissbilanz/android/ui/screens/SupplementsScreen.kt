@@ -35,8 +35,10 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppCardDefaults
 import com.bissbilanz.android.ui.components.AppProgressBar
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.LedgerFab
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SupplementEditSheet
@@ -155,14 +157,14 @@ fun SupplementsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = {
+            LedgerFab(onClick = {
                 haptic(HapticFeedbackType.LongPress)
                 showCreateSheet = true
             }) {
                 Icon(Icons.Default.Add, stringResource(R.string.supplements_add))
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (showCreateSheet) {
             SupplementEditSheet(

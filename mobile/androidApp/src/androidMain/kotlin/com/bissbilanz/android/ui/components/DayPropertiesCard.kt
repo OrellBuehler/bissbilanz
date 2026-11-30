@@ -131,8 +131,8 @@ private fun WaterSection(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(onClick = { onAddWater(250) }) { Text(stringResource(R.string.day_water_add, 250)) }
-        OutlinedButton(onClick = { onAddWater(500) }) { Text(stringResource(R.string.day_water_add, 500)) }
+        SecondaryButton(onClick = { onAddWater(250) }) { Text(stringResource(R.string.day_water_add, 250)) }
+        SecondaryButton(onClick = { onAddWater(500) }) { Text(stringResource(R.string.day_water_add, 500)) }
         OutlinedTextField(
             value = draft,
             onValueChange = { draft = it },

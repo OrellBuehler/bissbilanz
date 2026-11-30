@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +26,8 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.bulk.BulkImportStatus
 import com.bissbilanz.android.bulk.formatCount
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.theme.MacroColors
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.foodpackage.BulkImportSummary
@@ -69,7 +69,7 @@ internal fun BulkReadyView(
                 if (!isLocalMode) SmallText(stringResource(R.string.bulk_import_ready_upload_hint))
             }
         }
-        Button(
+        PrimaryButton(
             onClick = { viewModel.startBulkImport() },
             enabled = !state.importing,
             modifier = Modifier.fillMaxWidth(),
@@ -80,7 +80,7 @@ internal fun BulkReadyView(
                 Text(stringResource(R.string.bulk_import_button, formatCount(info.foodCount)), maxLines = 1)
             }
         }
-        OutlinedButton(onClick = onPickAnother, enabled = !state.importing, modifier = Modifier.fillMaxWidth()) {
+        SecondaryButton(onClick = onPickAnother, enabled = !state.importing, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.food_package_choose_file), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }
@@ -108,7 +108,7 @@ internal fun BulkRunningView(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         SmallText(stringResource(R.string.bulk_import_running_hint))
-        OutlinedButton(onClick = onCancel) {
+        SecondaryButton(onClick = onCancel) {
             Text(stringResource(R.string.bulk_import_cancel), maxLines = 1)
         }
     }
@@ -147,7 +147,7 @@ internal fun BulkFinishedView(
         }
         if (summary.recipesSkipped > 0) SmallText(stringResource(R.string.bulk_import_result_recipes, formatCount(summary.recipesSkipped)))
         if (summary.queuedForUpload > 0) SmallText(stringResource(R.string.bulk_import_result_upload, formatCount(summary.queuedForUpload)))
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+        PrimaryButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.food_package_done))
         }
     }
@@ -164,7 +164,7 @@ internal fun BulkFailedView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(messageRes), color = MaterialTheme.colorScheme.error)
-        Button(onClick = onDone) {
+        PrimaryButton(onClick = onDone) {
             Text(stringResource(R.string.food_package_done))
         }
     }

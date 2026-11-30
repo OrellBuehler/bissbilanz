@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +83,7 @@ fun QuickNutrientInputs(
                         Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.food_form_add_nutrient))
                     }
-                    DropdownMenu(
+                    LedgerDropdownMenu(
                         expanded = showNutrientPicker,
                         onDismissRequest = { showNutrientPicker = false },
                     ) {

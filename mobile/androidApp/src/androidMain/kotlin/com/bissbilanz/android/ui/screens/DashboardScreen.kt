@@ -58,6 +58,7 @@ import com.bissbilanz.android.ui.components.ActivityCard
 import com.bissbilanz.android.ui.components.AddFoodSheet
 import com.bissbilanz.android.ui.components.AiMealSheet
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.CalorieTrendWidget
 import com.bissbilanz.android.ui.components.DashboardHeroCard
 import com.bissbilanz.android.ui.components.DashboardSkeleton
@@ -65,12 +66,15 @@ import com.bissbilanz.android.ui.components.EntryEditSheet
 import com.bissbilanz.android.ui.components.FastingCard
 import com.bissbilanz.android.ui.components.FavoritesQuickLogWidget
 import com.bissbilanz.android.ui.components.FoodEditSheet
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerFab
 import com.bissbilanz.android.ui.components.MacroTarget
 import com.bissbilanz.android.ui.components.MealBreakdownWidget
 import com.bissbilanz.android.ui.components.MealCard
 import com.bissbilanz.android.ui.components.NotesCard
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeSuggestionsWidget
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionTitle
 import com.bissbilanz.android.ui.components.SleepWidget
 import com.bissbilanz.android.ui.components.SupplementsWidget
@@ -286,7 +290,7 @@ fun DashboardScreen(navController: NavController) {
             // (search) is declared last to sit closest to the thumb — the
             // same nearest-first order as iOS.
             Box {
-                FloatingActionButton(
+                LedgerFab(
                     onClick = {
                         haptic(HapticFeedbackType.LongPress)
                         fabMenuExpanded = true
@@ -294,7 +298,7 @@ fun DashboardScreen(navController: NavController) {
                 ) {
                     Icon(Icons.Default.Add, stringResource(R.string.dashboard_add_entry))
                 }
-                DropdownMenu(
+                LedgerDropdownMenu(
                     expanded = fabMenuExpanded,
                     onDismissRequest = { fabMenuExpanded = false },
                 ) {
@@ -353,7 +357,7 @@ fun DashboardScreen(navController: NavController) {
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (showAiMealSheet) {
             AiMealSheet(
@@ -634,7 +638,7 @@ fun DashboardScreen(navController: NavController) {
                                                     if (refreshFailed) {
                                                         RefreshErrorState(onRetry = { viewModel.loadData() })
                                                     } else {
-                                                        OutlinedButton(
+                                                        SecondaryButton(
                                                             onClick = { viewModel.copyEntriesFromYesterday() },
                                                             modifier = Modifier.align(Alignment.CenterHorizontally),
                                                         ) {
@@ -768,7 +772,7 @@ private fun RefreshErrorState(onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = onRetry) {
+        SecondaryButton(onClick = onRetry) {
             Text(stringResource(R.string.dashboard_retry))
         }
     }

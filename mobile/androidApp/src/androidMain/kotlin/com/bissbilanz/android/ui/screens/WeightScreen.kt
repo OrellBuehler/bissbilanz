@@ -37,8 +37,11 @@ import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.LedgerFab
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.WeightTrendChart
@@ -218,7 +221,7 @@ fun WeightScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            LedgerFab(
                 onClick = {
                     haptic(HapticFeedbackType.LongPress)
                     showAddDialog = true
@@ -227,7 +230,7 @@ fun WeightScreen(
                 Icon(Icons.Default.Add, stringResource(R.string.weight_add_content_desc))
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { viewModel.refresh() },
@@ -285,10 +288,11 @@ fun WeightScreen(
                         item(key = "range") {
                             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 ranges.forEachIndexed { index, label ->
-                                    SegmentedButton(
+                                    LedgerSegmentedButton(
                                         selected = selectedRange == index,
                                         onClick = { viewModel.selectRange(index) },
-                                        shape = SegmentedButtonDefaults.itemShape(index, ranges.size),
+                                        index = index,
+                                        count = ranges.size,
                                     ) {
                                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -301,10 +305,11 @@ fun WeightScreen(
                             item(key = "projection") {
                                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                     projectionOptions.forEachIndexed { index, days ->
-                                        SegmentedButton(
+                                        LedgerSegmentedButton(
                                             selected = projectionDays == days,
                                             onClick = { viewModel.setProjectionDays(days) },
-                                            shape = SegmentedButtonDefaults.itemShape(index, projectionOptions.size),
+                                            index = index,
+                                            count = projectionOptions.size,
                                         ) {
                                             Text(projectionLabels[index], maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }

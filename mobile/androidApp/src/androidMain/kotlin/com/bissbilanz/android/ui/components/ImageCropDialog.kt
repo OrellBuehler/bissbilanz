@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -196,7 +195,7 @@ fun ImageCropDialog(
                 TextButton(onClick = onCancel) {
                     Text(stringResource(R.string.food_image_crop_cancel), color = Color.White)
                 }
-                Button(
+                PrimaryButton(
                     onClick = { onCropped(cropSquare(shown, window, baseScale, scale, offsetX, offsetY), cutout.transparent) },
                     enabled = !cutout.busy,
                 ) {

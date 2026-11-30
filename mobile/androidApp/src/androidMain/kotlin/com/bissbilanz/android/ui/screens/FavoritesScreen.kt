@@ -19,10 +19,12 @@ import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.FavoritesSkeleton
 import com.bissbilanz.android.ui.components.FoodImage
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.MealLogDetails
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
@@ -146,7 +148,7 @@ fun FavoritesScreen(
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { refreshManager.refreshAll() },
@@ -161,10 +163,11 @@ fun FavoritesScreen(
                     )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     tabLabels.forEachIndexed { index, label ->
-                        SegmentedButton(
+                        LedgerSegmentedButton(
                             selected = selectedTab == index,
                             onClick = { viewModel.selectTab(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size),
+                            index = index,
+                            count = tabLabels.size,
                         ) {
                             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

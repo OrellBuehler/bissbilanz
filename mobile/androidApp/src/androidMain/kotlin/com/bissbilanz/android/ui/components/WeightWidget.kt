@@ -107,7 +107,7 @@ fun WeightWidget(
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                     )
-                    Button(
+                    PrimaryButton(
                         onClick = {
                             val kg = weightInput.toLocalizedDoubleOrNull()
                             if (kg != null) {

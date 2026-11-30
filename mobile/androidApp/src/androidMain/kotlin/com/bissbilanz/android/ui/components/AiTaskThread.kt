@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -291,7 +290,7 @@ private fun ReplyComposer(
             modifier = Modifier.weight(1f),
         )
         val sendingLabel = stringResource(R.string.ai_tasks_reply_sending)
-        Button(
+        PrimaryButton(
             onClick = onSend,
             enabled = draft.canSend,
             modifier = Modifier.semantics { if (draft.sending) stateDescription = sendingLabel },

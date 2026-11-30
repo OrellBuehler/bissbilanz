@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -159,11 +158,11 @@ fun BarcodeCaptureDialog(
                             if (!cameraError) {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 if (cameraPermission.permanentlyDenied) {
-                                    Button(onClick = { context.openAppSettings() }) {
+                                    PrimaryButton(onClick = { context.openAppSettings() }) {
                                         Text(stringResource(R.string.scan_barcode_open_settings))
                                     }
                                 } else {
-                                    Button(onClick = cameraPermission::request) {
+                                    PrimaryButton(onClick = cameraPermission::request) {
                                         Text(stringResource(R.string.scan_barcode_grant_permission))
                                     }
                                 }

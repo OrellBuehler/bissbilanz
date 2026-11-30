@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -144,14 +142,14 @@ fun ClaudeProposalCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
+                PrimaryButton(
                     onClick = { onLog(chosen) },
                     enabled = !busy && chosen.isNotEmpty(),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.ai_tasks_proposal_log), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onDiscard,
                     enabled = !busy,
                     modifier = Modifier.weight(1f),

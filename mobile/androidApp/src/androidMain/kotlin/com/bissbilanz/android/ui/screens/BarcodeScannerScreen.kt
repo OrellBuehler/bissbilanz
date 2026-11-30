@@ -50,6 +50,8 @@ import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.NAV_KEY_CREATE_FOOD_BARCODE
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SheetActionRow
 import com.bissbilanz.android.ui.components.rememberCameraPermission
 import com.bissbilanz.android.ui.theme.CaloriesBlue
@@ -275,7 +277,7 @@ fun BarcodeScannerScreen(navController: NavController) {
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             SheetActionRow {
-                                OutlinedButton(
+                                SecondaryButton(
                                     onClick = {
                                         scanState = ScanState.SCANNING
                                         scannedBarcode = null
@@ -285,7 +287,7 @@ fun BarcodeScannerScreen(navController: NavController) {
                                 ) {
                                     Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Button(
+                                PrimaryButton(
                                     onClick = {
                                         navController.previousBackStackEntry
                                             ?.savedStateHandle
@@ -314,7 +316,7 @@ fun BarcodeScannerScreen(navController: NavController) {
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             SheetActionRow {
-                                OutlinedButton(
+                                SecondaryButton(
                                     onClick = {
                                         scanState = ScanState.SCANNING
                                         scannedBarcode = null
@@ -324,7 +326,7 @@ fun BarcodeScannerScreen(navController: NavController) {
                                 ) {
                                     Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Button(
+                                PrimaryButton(
                                     onClick = { scannedBarcode?.let { lookup(it) } },
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                 ) {
@@ -354,11 +356,11 @@ fun BarcodeScannerScreen(navController: NavController) {
                         if (!cameraError) {
                             Spacer(modifier = Modifier.height(16.dp))
                             if (cameraPermission.permanentlyDenied) {
-                                Button(onClick = { context.openAppSettings() }) {
+                                PrimaryButton(onClick = { context.openAppSettings() }) {
                                     Text(stringResource(R.string.scan_barcode_open_settings))
                                 }
                             } else {
-                                Button(onClick = cameraPermission::request) {
+                                PrimaryButton(onClick = cameraPermission::request) {
                                     Text(stringResource(R.string.scan_barcode_grant_permission))
                                 }
                             }

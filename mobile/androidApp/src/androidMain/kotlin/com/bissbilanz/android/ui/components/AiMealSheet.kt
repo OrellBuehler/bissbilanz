@@ -325,7 +325,7 @@ fun AiMealSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
                 if (onConnectAssistant != null) {
-                    OutlinedButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth()) {
+                    SecondaryButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth()) {
                         Text(
                             stringResource(R.string.ai_task_mcp_connect),
                             maxLines = 1,
@@ -349,7 +349,7 @@ fun AiMealSheet(
 
             if (isEditing) {
                 Text(stringResource(R.string.ai_task_date_label), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -375,7 +375,7 @@ fun AiMealSheet(
                 style = MaterialTheme.typography.labelLarge,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { showTimePicker = true },
                     modifier = Modifier.weight(1f),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -472,7 +472,7 @@ fun AiMealSheet(
 
             if (totalPhotoCount < MAX_AI_TASK_PHOTOS) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             val uri = createImageUri(context, "ai_meal_")
                             cameraUri = uri
@@ -485,7 +485,7 @@ fun AiMealSheet(
                         Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.ai_task_photo_camera), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             pickMedia.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -543,12 +543,12 @@ fun AiMealSheet(
             }
 
             SheetActionRow {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     enabled = !isSending,
                 ) { Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Button(
+                PrimaryButton(
                     onClick = {
                         isSending = true
                         errorMessage = null

@@ -182,7 +182,7 @@ fun MealPickerSheet(
 
             if (gramsPerServing != null && gramsPerServing > 0.0) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
+                    LedgerSegmentedButton(
                         selected = !byWeight,
                         onClick = {
                             if (byWeight) {
@@ -190,11 +190,12 @@ fun MealPickerSheet(
                             }
                             byWeight = false
                         },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        index = 0,
+                        count = 2,
                     ) {
                         Text(stringResource(R.string.meal_picker_mode_servings), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    SegmentedButton(
+                    LedgerSegmentedButton(
                         selected = byWeight,
                         onClick = {
                             if (!byWeight) {
@@ -202,7 +203,8 @@ fun MealPickerSheet(
                             }
                             byWeight = true
                         },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        index = 1,
+                        count = 2,
                     ) {
                         Text(stringResource(R.string.meal_picker_mode_grams), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -249,7 +251,7 @@ fun MealPickerSheet(
 
             if (showDateTimeNotes) {
                 Text(stringResource(R.string.entry_edit_date_label), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -283,7 +285,7 @@ fun MealPickerSheet(
             }
 
             SheetActionRow {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                     },
@@ -291,7 +293,7 @@ fun MealPickerSheet(
                 ) {
                     Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Button(
+                PrimaryButton(
                     onClick = {
                         if (!confirmed && servings > 0) {
                             // invokeOnCompletion also fires when the hide animation is

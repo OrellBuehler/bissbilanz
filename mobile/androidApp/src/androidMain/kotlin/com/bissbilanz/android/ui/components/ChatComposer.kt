@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -194,7 +193,7 @@ fun ChatComposer(
                     IconButton(onClick = { menuOpen = true }, enabled = enabled && photoRoom > 0) {
                         Icon(Icons.Default.AddPhotoAlternate, stringResource(R.string.chat_attach_photo))
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    LedgerDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.ai_task_photo_camera)) },
                             leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },

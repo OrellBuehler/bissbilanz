@@ -17,12 +17,10 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -137,7 +135,7 @@ fun NutritionLabelScanDialog(
                         )
                     }
                 } else {
-                    Button(
+                    PrimaryButton(
                         onClick = {
                             val uri = createImageUri(context, "label_")
                             cameraUri = uri
@@ -150,7 +148,7 @@ fun NutritionLabelScanDialog(
                         Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.scan_label_take_photo))
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             pickMedia.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),

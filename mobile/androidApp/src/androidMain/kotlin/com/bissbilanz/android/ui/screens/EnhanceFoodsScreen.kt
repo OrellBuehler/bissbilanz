@@ -24,11 +24,14 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.bulk.formatCount
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppCardDefaults
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.viewmodels.EnhanceFoodsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatIsoDateTime
@@ -64,7 +67,7 @@ fun EnhanceFoodsScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             val status = state.status
@@ -118,7 +121,7 @@ internal fun EnhanceFoodsContent(
             !isOnline -> Notice(stringResource(R.string.enhance_foods_offline))
             state.loadStalled ->
                 Notice(stringResource(R.string.enhance_foods_load_failed)) {
-                    OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.action_retry), maxLines = 1) }
+                    SecondaryButton(onClick = onRetry) { Text(stringResource(R.string.action_retry), maxLines = 1) }
                 }
         }
         if (state.rateLimited) Notice(stringResource(R.string.enhance_foods_rate_limited))
@@ -126,7 +129,7 @@ internal fun EnhanceFoodsContent(
         val job = state.job
         if (job != null && state.isActive) {
             ActiveRunCard(job)
-            OutlinedButton(
+            SecondaryButton(
                 onClick = onStop,
                 enabled = isOnline && state.canStop,
                 modifier = Modifier.fillMaxWidth(),
@@ -146,7 +149,7 @@ internal fun EnhanceFoodsContent(
                 fontWeight = FontWeight.Medium,
             )
             job?.let { LastRunCard(it) }
-            Button(
+            PrimaryButton(
                 onClick = onStart,
                 enabled = isOnline && state.canStart,
                 modifier = Modifier.fillMaxWidth(),

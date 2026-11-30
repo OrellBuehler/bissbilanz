@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.ChoiceDropdown
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.model.Goals
 import com.bissbilanz.model.Preferences
@@ -168,7 +169,7 @@ internal fun DailyGoalsCard(
                         color = if (isValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )
                 }
-                Button(
+                PrimaryButton(
                     onClick = {
                         onSave(
                             Goals(

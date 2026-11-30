@@ -28,6 +28,7 @@ import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.FoodImage
@@ -35,6 +36,7 @@ import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroChipRow
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.theme.Dimens
@@ -95,7 +97,7 @@ fun RecipeSuggestionsScreen(
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { refreshManager.refreshAll() },
@@ -112,7 +114,7 @@ fun RecipeSuggestionsScreen(
                             message = stringResource(R.string.recipe_suggestions_no_goals),
                             icon = Icons.Filled.Flag,
                             action = {
-                                Button(onClick = { navController.navigate("settings") }) {
+                                PrimaryButton(onClick = { navController.navigate("settings") }) {
                                     Text(stringResource(R.string.recipe_suggestions_set_goals))
                                 }
                             },
@@ -124,7 +126,7 @@ fun RecipeSuggestionsScreen(
                             message = stringResource(R.string.recipe_suggestions_no_recipes),
                             icon = Icons.AutoMirrored.Filled.MenuBook,
                             action = {
-                                Button(onClick = { navController.openDestination("recipes", barRoutes) }) {
+                                PrimaryButton(onClick = { navController.openDestination("recipes", barRoutes) }) {
                                     Text(stringResource(R.string.recipe_suggestions_browse_recipes))
                                 }
                             },

@@ -25,21 +25,17 @@ import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,14 +76,18 @@ import com.bissbilanz.android.chat.ChatPreferences
 import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AiTaskImageViewer
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ChatComposer
 import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
 import com.bissbilanz.android.ui.components.ChatRow
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerExtendedFab
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.chatRows
 import com.bissbilanz.android.ui.components.message
 import com.bissbilanz.android.ui.theme.Dimens
@@ -219,14 +219,14 @@ fun ChatScreen(
         },
         floatingActionButton = {
             if (openId == null) {
-                ExtendedFloatingActionButton(
+                LedgerExtendedFab(
                     onClick = { viewModel.startNew() },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.chat_new), maxLines = 1) },
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (openId == null) {
@@ -267,7 +267,7 @@ fun ChatScreen(
                         when {
                             thread == null && state.threadFailed ->
                                 EmptyState(stringResource(R.string.chat_thread_load_failed), Icons.AutoMirrored.Filled.Chat) {
-                                    OutlinedButton(
+                                    SecondaryButton(
                                         onClick = { viewModel.retryLoad() },
                                     ) { Text(stringResource(R.string.action_retry), maxLines = 1) }
                                 }
@@ -476,7 +476,7 @@ private fun ChatOverflowMenu(
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, stringResource(R.string.chat_more_actions))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        LedgerDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canEdit) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, onClick = {
                     open = false
@@ -561,7 +561,7 @@ private fun ConversationRow(
                 IconButton(onClick = { open = true }) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.chat_actions_for, title))
                 }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                LedgerDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, onClick = {
                         open = false
                         onRename(conversation.id)

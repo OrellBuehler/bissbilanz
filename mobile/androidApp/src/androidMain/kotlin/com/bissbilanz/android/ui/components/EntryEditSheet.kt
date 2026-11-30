@@ -376,7 +376,7 @@ private fun EntryEditForm(
         // Date (edit mode) — lets a wrong-day AI log get moved to the right day.
         if (isEditing) {
             Text(stringResource(R.string.entry_edit_date_label), style = MaterialTheme.typography.labelLarge)
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -393,7 +393,7 @@ private fun EntryEditForm(
         // Time (edit mode)
         if (isEditing) {
             Text(stringResource(R.string.entry_edit_time_label), style = MaterialTheme.typography.labelLarge)
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { showTimePicker = true },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -463,7 +463,7 @@ private fun EntryEditForm(
         }
 
         SheetActionRow {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                 },
@@ -471,7 +471,7 @@ private fun EntryEditForm(
             ) {
                 Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Button(
+            PrimaryButton(
                 onClick = {
                     isSaving = true
                     scope.launch {

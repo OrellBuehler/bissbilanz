@@ -222,7 +222,7 @@ fun ReminderEditSheet(
 
                 Text(stringResource(R.string.reminders_time), style = MaterialTheme.typography.labelLarge)
                 val parsedTime = SupplementSchedule.parseReminderTime(time)
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         TimePickerDialog(
                             context,
@@ -290,7 +290,7 @@ fun ReminderEditSheet(
                 }
 
                 SheetActionRow {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                         },
@@ -298,9 +298,9 @@ fun ReminderEditSheet(
                     ) {
                         Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Button(
+                    PrimaryButton(
                         onClick = {
-                            if (!isValid) return@Button
+                            if (!isValid) return@PrimaryButton
                             isSaving = true
                             scope.launch {
                                 try {

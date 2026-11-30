@@ -36,6 +36,7 @@ import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.sync.RefreshManager
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BulkUploadCard
 import com.bissbilanz.android.ui.components.EmptyState
@@ -43,6 +44,9 @@ import com.bissbilanz.android.ui.components.FoodEditSheet
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
 import com.bissbilanz.android.ui.components.FoodSearchSkeleton
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerFab
+import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
@@ -174,7 +178,7 @@ fun FoodSearchScreen(
                     IconButton(onClick = { showMoreMenu = true }) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.food_package_more))
                     }
-                    DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                    LedgerDropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.food_package_share)) },
                             leadingIcon = { Icon(Icons.Default.Share, null) },
@@ -200,13 +204,13 @@ fun FoodSearchScreen(
             // A menu rather than a single action: the Foods tab is the entry
             // point for creating recipes too, matching the iOS toolbar menu.
             Box {
-                FloatingActionButton(onClick = {
+                LedgerFab(onClick = {
                     haptic(HapticFeedbackType.LongPress)
                     showCreateMenu = true
                 }) {
                     Icon(Icons.Default.Add, stringResource(R.string.food_search_create))
                 }
-                DropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
+                LedgerDropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.food_search_create_food)) },
                         leadingIcon = { Icon(Icons.Default.Restaurant, null) },
@@ -226,7 +230,7 @@ fun FoodSearchScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = {
@@ -305,10 +309,11 @@ fun FoodSearchScreen(
                         )
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         tabLabels.forEachIndexed { index, label ->
-                            SegmentedButton(
+                            LedgerSegmentedButton(
                                 selected = selectedTab == index,
                                 onClick = { viewModel.selectTab(index) },
-                                shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size),
+                                index = index,
+                                count = tabLabels.size,
                             ) {
                                 Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -477,7 +482,7 @@ fun FoodListItem(
                 ),
         )
 
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+        LedgerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             if (onQuickLog != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.food_detail_log)) },

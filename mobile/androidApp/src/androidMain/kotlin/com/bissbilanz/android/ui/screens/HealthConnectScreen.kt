@@ -29,7 +29,10 @@ import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.ToggleRow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -186,7 +189,7 @@ fun HealthConnectScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             modifier =
@@ -249,7 +252,7 @@ fun HealthConnectScreen(navController: NavController) {
 
                     if (available) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        Button(
+                        PrimaryButton(
                             onClick = { permissionLauncher.launch(health.allPermissions) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -263,7 +266,7 @@ fun HealthConnectScreen(navController: NavController) {
 
                     if (available && isConnected) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { showDisconnectConfirm = true },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.fillMaxWidth(),
@@ -301,7 +304,7 @@ fun HealthConnectScreen(navController: NavController) {
                             prefs.readActivity = it
                         }
                         if (readSleep) {
-                            OutlinedButton(
+                            SecondaryButton(
                                 onClick = { showReimportConfirm = true },
                                 enabled = !isReimporting,
                                 modifier = Modifier.fillMaxWidth(),
@@ -315,7 +318,7 @@ fun HealthConnectScreen(navController: NavController) {
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = {
                                 isImporting = true
                                 scope.launch {
@@ -384,14 +387,14 @@ fun HealthConnectScreen(navController: NavController) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedButton(
+                                SecondaryButton(
                                     onClick = {
                                         prefs.setAllNutrientsEnabled(true)
                                         EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = true }
                                     },
                                     modifier = Modifier.weight(1f),
                                 ) { Text(stringResource(R.string.settings_select_all)) }
-                                OutlinedButton(
+                                SecondaryButton(
                                     onClick = {
                                         prefs.setAllNutrientsEnabled(false)
                                         EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = false }
@@ -423,7 +426,7 @@ fun HealthConnectScreen(navController: NavController) {
             }
 
             if (!available) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         // Deep-links to the Health Connect listing so the user can
                         // install or update the provider app.

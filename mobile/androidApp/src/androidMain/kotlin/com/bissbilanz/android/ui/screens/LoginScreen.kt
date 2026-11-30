@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
@@ -71,7 +73,7 @@ fun LoginProviderButtons(
 ) {
     visibleLoginProviders(enabledProviders).forEachIndexed { index, (provider, labelRes) ->
         if (index == 0) {
-            Button(
+            PrimaryButton(
                 onClick = { onSelect(provider) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -79,7 +81,7 @@ fun LoginProviderButtons(
             }
         } else {
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { onSelect(provider) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -125,7 +127,7 @@ fun LoginScreen(
             LoginProviderButtons(enabledProviders) { provider -> launchLoginFlow(context, authManager, provider) }
             if (showContinueWithoutAccount(mode)) {
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { appModeManager.setMode(AppMode.LOCAL) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {

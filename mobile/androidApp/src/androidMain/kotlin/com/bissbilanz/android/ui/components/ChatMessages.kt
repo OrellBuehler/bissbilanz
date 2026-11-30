@@ -29,12 +29,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -431,12 +429,12 @@ private fun ActionCard(
                         )
                     }
                     SheetActionRow(modifier = Modifier.padding(top = 4.dp)) {
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { actionId?.let(onReject) },
                             enabled = actionable && !busy,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         ) { Text(stringResource(R.string.chat_action_reject), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        Button(
+                        PrimaryButton(
                             onClick = { actionId?.let(onApprove) },
                             enabled = actionable && !busy,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -685,7 +683,7 @@ fun ChatPrivacyNotice(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 TextButton(onClick = onPrivacyPolicy) { Text(stringResource(R.string.settings_privacy_policy), maxLines = 1) }
-                Button(onClick = onSeen) { Text(stringResource(R.string.chat_privacy_ok), maxLines = 1) }
+                PrimaryButton(onClick = onSeen) { Text(stringResource(R.string.chat_privacy_ok), maxLines = 1) }
             }
         }
     }

@@ -19,6 +19,8 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.auth.AuthState
 
 @Composable
@@ -49,7 +51,7 @@ internal fun AccountCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
+                PrimaryButton(
                     onClick = { onSignIn() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -80,7 +82,7 @@ internal fun AccountCard(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Button(
+                    PrimaryButton(
                         onClick = { onSignIn() },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -100,7 +102,7 @@ internal fun AccountCard(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { onExportData() },
                     enabled = !exportingData,
                     modifier = Modifier.fillMaxWidth(),
@@ -115,7 +117,7 @@ internal fun AccountCard(
                     Text(stringResource(R.string.settings_export_data))
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { onSignOut() },
                     enabled = signOutEnabled,
                     modifier = Modifier.fillMaxWidth(),
@@ -244,7 +246,7 @@ internal fun DeleteAccountDialog(
             Column {
                 Text(stringResource(R.string.settings_delete_account_message))
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = {
                         onDowngrade()
                     },
@@ -253,7 +255,7 @@ internal fun DeleteAccountDialog(
                     Text(stringResource(R.string.settings_downgrade_option))
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { onExportData() },
                     enabled = !exportingData,
                     modifier = Modifier.fillMaxWidth(),

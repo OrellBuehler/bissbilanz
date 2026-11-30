@@ -346,7 +346,7 @@ fun RecipeEditSheet(
                     )
                 }
 
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { showRecipeSource = true },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = ingredients.size < MAX_RECIPE_INGREDIENTS,
@@ -456,7 +456,7 @@ fun RecipeEditSheet(
                 }
 
                 SheetActionRow {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = {
                             scope.launch { sheetState.hide() }.invokeOnCompletion { close() }
                         },
@@ -465,12 +465,17 @@ fun RecipeEditSheet(
                     ) {
                         Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Button(
+                    PrimaryButton(
                         onClick = {
                             val nameVal = name.trim()
-                            val servingsVal = servingsValue?.takeIf { it > 0.0 } ?: return@Button
-                            val quantities = ingredientQuantities.map { it?.takeIf { q -> q > 0.0 } ?: return@Button }
-                            if (nameVal.isBlank() || ingredients.isEmpty() || ingredients.size > MAX_RECIPE_INGREDIENTS) return@Button
+                            val servingsVal = servingsValue?.takeIf { it > 0.0 } ?: return@PrimaryButton
+                            val quantities = ingredientQuantities.map { it?.takeIf { q -> q > 0.0 } ?: return@PrimaryButton }
+                            if (nameVal.isBlank() ||
+                                ingredients.isEmpty() ||
+                                ingredients.size > MAX_RECIPE_INGREDIENTS
+                            ) {
+                                return@PrimaryButton
+                            }
                             isSaving = true
                             errorMessage = null
                             scope.launch {

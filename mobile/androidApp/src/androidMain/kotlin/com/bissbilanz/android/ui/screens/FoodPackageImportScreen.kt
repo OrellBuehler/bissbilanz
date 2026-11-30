@@ -30,15 +30,12 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -77,10 +74,13 @@ import com.bissbilanz.android.bulk.BulkImportStatus
 import com.bissbilanz.android.navigation.IncomingPackageFiles
 import com.bissbilanz.android.navigation.PendingPackageImport
 import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ChoiceDropdown
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPickerSheet
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.MacroColors
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
@@ -165,12 +165,12 @@ fun FoodPackageImportScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         bottomBar = {
             val preview = state.preview
             if (preview != null && state.result == null) {
                 Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
-                    Button(
+                    PrimaryButton(
                         onClick = { viewModel.commit() },
                         enabled = !state.importing && !state.analyzing,
                         modifier = Modifier.fillMaxWidth(),
@@ -247,7 +247,7 @@ fun FoodPackageImportScreen(navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Button(onClick = { navController.popBackStack() }, modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(onClick = { navController.popBackStack() }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.food_package_done))
                         }
                     }
@@ -279,11 +279,11 @@ fun FoodPackageImportScreen(navController: NavController) {
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         state.errorRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                         if (state.retryable && state.path != null) {
-                            OutlinedButton(onClick = viewModel::retryPreview) {
+                            SecondaryButton(onClick = viewModel::retryPreview) {
                                 Text(stringResource(R.string.action_retry), maxLines = 1)
                             }
                         }
-                        Button(onClick = { picker.launch(mimeTypes) }) {
+                        PrimaryButton(onClick = { picker.launch(mimeTypes) }) {
                             Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
                             Text(stringResource(R.string.food_package_choose_file), modifier = Modifier.padding(start = 8.dp))
                         }
@@ -336,7 +336,7 @@ private fun ReviewList(
                         },
                     )
                     preview.issues.forEach { SmallText(it.message) }
-                    OutlinedButton(onClick = onPickAnother) {
+                    SecondaryButton(onClick = onPickAnother) {
                         Text(stringResource(R.string.food_package_choose_file))
                     }
                 }
@@ -446,7 +446,7 @@ private fun NewFoodsSection(
                 }
             }
             if (items.size > limit) {
-                OutlinedButton(onClick = { limit += NEW_FOODS_PAGE }, modifier = Modifier.fillMaxWidth()) {
+                SecondaryButton(onClick = { limit += NEW_FOODS_PAGE }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.food_package_show_more))
                 }
             }
@@ -553,7 +553,7 @@ private fun NewFoodCard(
                         }
                     }
                 else ->
-                    OutlinedButton(onClick = onStartSearch, modifier = Modifier.fillMaxWidth()) {
+                    SecondaryButton(onClick = onStartSearch, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.food_package_use_own), modifier = Modifier.padding(start = 8.dp))
                     }
