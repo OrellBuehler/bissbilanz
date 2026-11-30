@@ -211,6 +211,14 @@ extension View {
         background(Ledger.ground.ignoresSafeArea())
     }
 
+    /// The rows of a `Form`/`List` section on the ground with hairline
+    /// separators, instead of the grouped fill. Apply it to each `Section`
+    /// (a modifier on the `Form` itself does not reach the rows).
+    func ledgerFormRows() -> some View {
+        listRowBackground(Ledger.ground)
+            .listRowSeparatorTint(Ledger.hairline)
+    }
+
     /// Ground under the status bar of a root screen without a navigation bar,
     /// so content scrolling up does not run behind the clock.
     func ledgerStatusBarBackground() -> some View {

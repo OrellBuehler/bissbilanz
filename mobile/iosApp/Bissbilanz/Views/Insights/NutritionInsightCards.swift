@@ -299,6 +299,10 @@ struct ProteinDistributionCard: View {
                     caption: L10n.insightsDistributionScore,
                     tint: scoreTint
                 )
+                InsightScoreScale(
+                    score: result.score,
+                    label: L10n.insightsDistributionScore
+                )
                 HStack(alignment: .top) {
                     InsightStat(
                         value: "\(result.avgPerMeal.rounded1) g",
@@ -461,6 +465,10 @@ struct MealRegularityCard: View {
                     caption: L10n.insightsOverallRegularityScore,
                     tint: scoreTint
                 )
+                InsightScoreScale(
+                    score: result.overallScore,
+                    label: L10n.insightsOverallRegularityScore
+                )
                 ForEach(result.meals, id: \.mealType) { meal in
                     InsightRow(
                         label: meal.mealType.capitalizedFirst,
@@ -528,5 +536,27 @@ struct FoodDiversityCard: View {
                 InsightFootnote(text: L10n.insightsDiversityBasedOn(Int(result.sampleSize)))
             }
         }
+    }
+}
+
+/// A 0–100 score on the Ledger scale, the band from 70 up marking a good score
+/// (the same threshold the cards colour by).
+struct InsightScoreScale: View {
+    let score: Double
+    let label: String
+
+    var body: some View {
+        LedgerScaleBar(
+            value: score,
+            range: 0 ... 100,
+            goodBand: 70 ... 100,
+            ticks: [
+                LedgerScaleBar.Tick(value: 0, label: "0"),
+                LedgerScaleBar.Tick(value: 70, label: "70"),
+                LedgerScaleBar.Tick(value: 100, label: "100"),
+            ],
+            accessibilityLabel: label,
+            accessibilityValue: "\(score.rounded0)/100"
+        )
     }
 }
