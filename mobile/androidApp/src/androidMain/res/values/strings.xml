@@ -1589,6 +1589,7 @@
     <string name="food_package_too_large">Too large to share at once — narrow the selection.</string>
     <string name="food_package_nothing_selected">Nothing selected yet.</string>
     <string name="food_package_summary_failed">Couldn\'t calculate the package size.</string>
+    <string name="food_package_not_uploaded">Not uploaded to your account yet. Try again once your changes have synced.</string>
     <string name="food_package_export_button">Export and share</string>
     <string name="food_package_export_failed">Export failed. Please try again.</string>
     <string name="food_package_import_title">Import food package</string>

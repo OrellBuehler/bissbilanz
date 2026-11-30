@@ -22,6 +22,7 @@ struct FoodPackageImportView: View {
     @Environment(AppModeManager.self) private var appMode
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
+    @Environment(SyncManager.self) private var syncManager
     @Environment(AuthManager.self) private var authManager
     @Environment(BulkUploadManager.self) private var bulkUploads
     @Environment(\.modelContext) private var modelContext
@@ -49,7 +50,7 @@ struct FoodPackageImportView: View {
     private var backend: any FoodPackageBackend {
         FoodPackageBackends.make(
             appMode: appMode, api: api, foodRepository: foodRepository,
-            recipeRepository: recipeRepository, context: modelContext
+            recipeRepository: recipeRepository, syncManager: syncManager, context: modelContext
         )
     }
 
@@ -542,6 +543,7 @@ enum FoodPackageErrorText {
         case .stalePreview, .packageChanged: L10n.foodPackageStale
         case let .badRequest(message): message
         case .nothingToExport: L10n.foodPackageNothingSelected
+        case .notUploaded: L10n.foodPackageNotUploaded
         case .exportTooLarge: L10n.foodPackageTooLarge
         case .tooManyFoods, .tooManyRecipes: L10n.foodPackageTooManyItems
         }

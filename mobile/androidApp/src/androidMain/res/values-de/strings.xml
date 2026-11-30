@@ -1587,6 +1587,7 @@
     <string name="food_package_too_large">Zu gross für einmal — schränke die Auswahl ein.</string>
     <string name="food_package_nothing_selected">Noch nichts ausgewählt.</string>
     <string name="food_package_summary_failed">Paketgröße konnte nicht berechnet werden.</string>
+    <string name="food_package_not_uploaded">Noch nicht in dein Konto hochgeladen. Versuche es erneut, sobald deine Änderungen synchronisiert sind.</string>
     <string name="food_package_export_button">Exportieren und teilen</string>
     <string name="food_package_export_failed">Export fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="food_package_import_title">Lebensmittelpaket importieren</string>

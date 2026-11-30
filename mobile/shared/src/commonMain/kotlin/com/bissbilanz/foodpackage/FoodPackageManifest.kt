@@ -43,6 +43,9 @@ class FoodPackageException(
         /** The selection matches no foods or recipes. */
         NOTHING_TO_EXPORT,
 
+        /** The selection holds a food or recipe whose create has not reached the server yet. */
+        NOT_UPLOADED,
+
         /** The database changed since the preview; run the preview again. */
         STALE_PREVIEW,
 

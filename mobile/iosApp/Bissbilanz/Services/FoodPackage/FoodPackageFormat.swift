@@ -72,6 +72,8 @@ enum FoodPackageError: Error, Equatable {
     case packageChanged
     case badRequest(String)
     case nothingToExport
+    /// The selection holds a food or recipe whose create has not reached the server yet.
+    case notUploaded
     case exportTooLarge
     case tooManyFoods
     case tooManyRecipes

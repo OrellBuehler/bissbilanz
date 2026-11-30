@@ -5498,6 +5498,14 @@ enum L10n {
         localized("food_package_nothing_selected", en: "Nothing selected yet.", de: "Noch nichts ausgewählt.")
     }
 
+    static var foodPackageNotUploaded: String {
+        localized(
+            "food_package_not_uploaded",
+            en: "Not uploaded to your account yet. Try again once your changes have synced.",
+            de: "Noch nicht in dein Konto hochgeladen. Versuche es erneut, sobald deine Änderungen synchronisiert sind."
+        )
+    }
+
     static var foodPackageExportFailed: String {
         localized("food_package_export_failed", en: "Export failed. Please try again.", de: "Export fehlgeschlagen. Bitte versuche es erneut.")
     }
