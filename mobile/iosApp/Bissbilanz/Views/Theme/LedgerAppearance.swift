@@ -41,31 +41,11 @@ enum LedgerAppearance {
     }
 
     private static func installNavigationBar() {
-        let standard = UINavigationBarAppearance()
-        standard.configureWithOpaqueBackground()
-        standard.backgroundColor = Ledger.UI.ground
-        standard.shadowColor = Ledger.UI.hairline
-        standard.titleTextAttributes = attributes(
-            LedgerType(face: .semibold, size: 17, tracking: -0.2, relativeTo: .headline),
-            color: Ledger.UI.ink
-        )
-        standard.largeTitleTextAttributes = attributes(.titleLarge, color: Ledger.UI.ink)
-
-        let plain = UIBarButtonItemAppearance(style: .plain)
-        plain.normal.titleTextAttributes = attributes(.textButton, color: Ledger.UI.ink)
-        plain.disabled.titleTextAttributes = attributes(.textButton, color: Ledger.UI.tertiary)
-        standard.buttonAppearance = plain
-        standard.backButtonAppearance = plain
-
-        let done = UIBarButtonItemAppearance(style: .done)
-        done.normal.titleTextAttributes = attributes(.button, color: Ledger.UI.ink)
-        done.disabled.titleTextAttributes = attributes(.button, color: Ledger.UI.tertiary)
-        standard.doneButtonAppearance = done
-
-        // At the top of a scroll view the bar sits flush with the screen;
-        // the hairline appears once content scrolls underneath.
-        let edge = standard.copy()
-        edge.shadowColor = .clear
+        let standard = navigationAppearance(transparent: false)
+        // At the top of a scroll view the bar sits flush with the screen, with
+        // no background of its own: on iOS 26 an opaque background there hid
+        // the large title (it draws beneath the bar's background layer).
+        let edge = navigationAppearance(transparent: true)
 
         let proxy = UINavigationBar.appearance()
         proxy.standardAppearance = standard
@@ -73,6 +53,39 @@ enum LedgerAppearance {
         proxy.scrollEdgeAppearance = edge
         proxy.compactScrollEdgeAppearance = edge
         proxy.tintColor = Ledger.UI.ink
+    }
+
+    /// Geist titles and bar buttons; ground with a hairline once content
+    /// scrolls under the bar, nothing at the scroll edge.
+    private static func navigationAppearance(transparent: Bool) -> UINavigationBarAppearance {
+        let appearance = UINavigationBarAppearance()
+        if transparent {
+            appearance.configureWithTransparentBackground()
+        } else {
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = Ledger.UI.ground
+            appearance.shadowColor = Ledger.UI.hairline
+        }
+        appearance.titleTextAttributes = attributes(
+            LedgerType(face: .semibold, size: 17, tracking: -0.2, relativeTo: .headline),
+            color: Ledger.UI.ink
+        )
+        var largeTitle: [NSAttributedString.Key: Any] = [:]
+        largeTitle[.font] = LedgerType.titleLarge.uiFont
+        largeTitle[.foregroundColor] = Ledger.UI.ink
+        appearance.largeTitleTextAttributes = largeTitle
+
+        let plain = UIBarButtonItemAppearance(style: .plain)
+        plain.normal.titleTextAttributes = attributes(.textButton, color: Ledger.UI.ink)
+        plain.disabled.titleTextAttributes = attributes(.textButton, color: Ledger.UI.tertiary)
+        appearance.buttonAppearance = plain
+        appearance.backButtonAppearance = plain
+
+        let done = UIBarButtonItemAppearance(style: .done)
+        done.normal.titleTextAttributes = attributes(.button, color: Ledger.UI.ink)
+        done.disabled.titleTextAttributes = attributes(.button, color: Ledger.UI.tertiary)
+        appearance.doneButtonAppearance = done
+        return appearance
     }
 
     /// The system tab bar stays hidden behind `LedgerTabBar`; styled anyway so
