@@ -6,7 +6,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Ledger
 
 @Composable
 fun LoadingScreen(message: String = stringResource(R.string.loading_message)) {
@@ -24,9 +24,9 @@ fun LoadingScreen(message: String = stringResource(R.string.loading_message)) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(strokeWidth = 2.dp)
             Spacer(modifier = Modifier.height(16.dp))
-            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(message, style = Ledger.type.bodyDense, color = Ledger.colors.secondary)
         }
     }
 }
@@ -48,12 +48,12 @@ fun ErrorState(
                 Icons.Outlined.ErrorOutline,
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.error,
+                tint = Ledger.colors.destructive,
             )
             Text(
                 message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.secondary,
                 textAlign = TextAlign.Center,
             )
             if (onRetry != null) {
@@ -87,13 +87,13 @@ fun EmptyState(
         ) {
             IconTile(
                 icon = icon,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = 56.dp,
+                tint = Ledger.colors.secondary,
+                size = 48.dp,
             )
             Text(
                 message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.secondary,
                 textAlign = TextAlign.Center,
             )
             action?.invoke()
