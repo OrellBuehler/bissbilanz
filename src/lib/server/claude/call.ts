@@ -33,7 +33,8 @@ import {
 	generationIdOf,
 	mapOpenRouterError,
 	reportedCostUsd,
-	toOpenRouterRequest
+	toOpenRouterRequest,
+	withStreamedCost
 } from './openrouter';
 import {
 	isOpenRouterConfigured,
@@ -178,9 +179,13 @@ function getOpenRouterClient(): ClaudeClient {
 						middleware: onActivity ? [activityMiddleware(onActivity)] : []
 					});
 					const final = stream.finalMessage();
+					let billed: unknown;
+					stream.on('streamEvent', (event) => {
+						if (event.type === 'message_delta') billed = event.usage;
+					});
 					if (onText) stream.on('text', (delta) => onText(delta));
 					if (onBlock) stream.on('contentBlock', (block) => onBlock(block));
-					const message = await final;
+					const message = withStreamedCost(await final, billed);
 					return withRequestId(message, generationIdOf(stream.response?.headers));
 				}
 			}
@@ -489,6 +494,11 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 					level: 'info',
 					message: 'Claude call rejected as expected',
 					data: { kind: mapped.kind, status: mapped.status ?? 0, model, provider }
+				});
+			} else if (mapped.topic === 'refusal') {
+				Sentry.captureMessage('Claude refused a request', {
+					level: 'warning',
+					tags: { model, feature: options.feature, category: 'provider_block', provider }
 				});
 			} else {
 				Sentry.captureException(

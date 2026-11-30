@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { createHash } from 'node:crypto';
 import { retryAfterMs } from './api-signals';
 import type { CatalogEntry } from './catalog-cache';
 import {
@@ -17,9 +18,23 @@ export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api';
 // https://openrouter.ai/docs/guides/routing/provider-selection
 export const OPENROUTER_PROVIDER_PREFERENCES = { data_collection: 'deny' } as const;
 
+// USD per 1M tokens, like the catalog: {"prompt": 1, "completion": 2} routes to providers at or
+// below $1/M prompt and $2/M completion tokens, and fails when none is.
+export type OpenRouterMaxPrice = { prompt: number; completion: number };
+
 export type OpenRouterRequest = Anthropic.MessageCreateParamsNonStreaming & {
-	provider: typeof OPENROUTER_PROVIDER_PREFERENCES;
+	provider: typeof OPENROUTER_PROVIDER_PREFERENCES & { max_price: OpenRouterMaxPrice };
 };
+
+// A hair above the stored price, rounded up to the 6 decimals it is stored with, so that a
+// provider at exactly that price is never excluded by floating point.
+const priceCeiling = (usdPerMtok: number) => Math.ceil(usdPerMtok * (1 + 1e-6) * 1e6) / 1e6;
+
+/** The catalog's base prices as OpenRouter's max_price: the reservation is then an upper bound. */
+export const maxPriceOf = (entry: CatalogEntry): OpenRouterMaxPrice => ({
+	prompt: priceCeiling(entry.pricing.input),
+	completion: priceCeiling(entry.pricing.output)
+});
 
 const isCustomTool = (tool: Anthropic.ToolUnion): tool is Anthropic.Tool =>
 	!('type' in tool) || tool.type == null || tool.type === 'custom';
@@ -73,7 +88,8 @@ function openRouterMessages(messages: Anthropic.MessageParam[]): Anthropic.Messa
  * - container: dropped (code execution is Anthropic's);
  * - messages: without the blocks of Anthropic's server tools and without web citations, which a
  *   conversation that moved from a Claude model still holds;
- * - provider: the privacy routing.
+ * - provider: the privacy routing, and max_price at the catalog's prices, so a request fails
+ *   rather than reaching a provider that costs more than the budget reserved for.
  * Thinking blocks stay: OpenRouter wants assistant turns back as returned, and a conversation
  * only replays those of its current model.
  */
@@ -95,7 +111,7 @@ export function toOpenRouterRequest(
 			: {}),
 		...(request.tools ? { tools: request.tools.filter(isCustomTool).map(openRouterTool) } : {}),
 		messages: openRouterMessages(request.messages),
-		provider: OPENROUTER_PROVIDER_PREFERENCES
+		provider: { ...OPENROUTER_PROVIDER_PREFERENCES, max_price: maxPriceOf(entry) }
 	};
 }
 
@@ -109,6 +125,33 @@ export const generationIdOf = (headers: Headers | null | undefined): string | nu
 
 const requestIdOf = (message: unknown): string | undefined =>
 	(message as { _request_id?: string | null })._request_id ?? undefined;
+
+const BILLING_FIELDS = ['cost', 'cost_details', 'is_byok'] as const;
+
+/**
+ * A streamed message with OpenRouter's billing from its message_delta event. The SDK builds the
+ * final message from message_start and copies only Anthropic's usage counters from the delta, so
+ * a cost in message_start (a placeholder before any output) would survive and one in the delta
+ * would be lost. Without a cost in the delta there is none, and the catalog prices apply.
+ */
+export function withStreamedCost(message: Anthropic.Message, delta: unknown): Anthropic.Message {
+	const usage: Record<string, unknown> = { ...message.usage };
+	for (const field of BILLING_FIELDS) delete usage[field];
+	const billed = (delta ?? {}) as Record<string, unknown>;
+	for (const field of BILLING_FIELDS) {
+		if (billed[field] !== undefined && billed[field] !== null) usage[field] = billed[field];
+	}
+	return { ...message, usage: usage as unknown as Anthropic.Usage };
+}
+
+// Anthropic only takes tool_use ids like this; another provider may send ids such as
+// "functions.log_food:0", which would break a conversation that moves to a Claude model.
+const TOOL_USE_ID = /^[a-zA-Z0-9_-]+$/;
+
+export const portableToolUseId = (id: string): string =>
+	TOOL_USE_ID.test(id)
+		? id
+		: `toolu_or_${createHash('sha256').update(id).digest('hex').slice(0, 24)}`;
 
 /**
  * An OpenRouter answer in the shape the pipeline expects: our model id (so it is priced and
@@ -129,7 +172,11 @@ export function fromOpenRouterMessage(raw: Anthropic.Message, model: string): An
 		...raw,
 		model,
 		content: raw.content.map((block) =>
-			block.type === 'thinking' ? { ...block, signature: block.signature ?? '' } : block
+			block.type === 'thinking'
+				? { ...block, signature: block.signature ?? '' }
+				: block.type === 'tool_use'
+					? { ...block, id: portableToolUseId(block.id) }
+					: block
 		),
 		usage: {
 			...usage,
@@ -195,6 +242,15 @@ function classify(status: number | undefined, body: ErrorBody): Classified {
 	}
 	if (status === 408 || type === 'timeout' || native === 'timeout_error') {
 		return { kind: 'timeout', retryable: true };
+	}
+	if (type === 'refusal' || type === 'content_policy_violation') {
+		return { kind: 'invalid_request', retryable: false, topic: 'refusal' };
+	}
+	if (
+		status === 404 ||
+		(status === 503 && type !== 'provider_overloaded' && native !== 'overloaded_error')
+	) {
+		return { kind: 'no_provider', retryable: false };
 	}
 	if (status === 403 || native === 'permission_error') {
 		return { kind: type === 'permission_denied' ? 'auth' : 'invalid_request', retryable: false };

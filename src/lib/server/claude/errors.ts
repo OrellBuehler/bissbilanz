@@ -24,6 +24,8 @@ export class ClaudeProcessorChangedError extends Error {
 }
 
 // credits_exhausted: the provider account has no credit left (OpenRouter 402); an admin has to top it up.
+// no_provider: no provider serves the model within the routing rules (data collection denied, the
+// catalog price as max_price); an admin raises the model's prices or picks another model.
 export type ClaudeApiErrorKind =
 	| 'timeout'
 	| 'connection'
@@ -32,10 +34,13 @@ export type ClaudeApiErrorKind =
 	| 'invalid_request'
 	| 'auth'
 	| 'credits_exhausted'
+	| 'no_provider'
 	| 'other';
 
 // images_unsupported never reaches the API: the model of the call cannot read photos.
-export type ClaudeApiErrorTopic = 'prompt_too_long' | 'web_fetch' | 'images_unsupported';
+// refusal: the provider declined the request as an error instead of a refusal stop reason.
+export type ClaudeApiErrorTopic =
+	'prompt_too_long' | 'web_fetch' | 'images_unsupported' | 'refusal';
 
 export class ClaudeApiError extends Error {
 	readonly kind: ClaudeApiErrorKind;

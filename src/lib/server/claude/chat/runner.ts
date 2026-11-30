@@ -966,6 +966,7 @@ async function endingForFailure(
 	if (error instanceof ClaudeApiError) {
 		if (error.topic === 'images_unsupported')
 			return { status: 'failed', reason: 'images_unsupported' };
+		if (error.topic === 'refusal') return { status: 'failed', reason: 'refusal' };
 		return {
 			status: 'failed',
 			reason: error.status === 413 || isPromptTooLong(error) ? 'conversation_too_long' : 'api_error'
