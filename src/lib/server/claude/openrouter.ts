@@ -31,6 +31,36 @@ function openRouterTool(tool: Anthropic.Tool): Anthropic.Tool {
 	return copy;
 }
 
+// Blocks any model on the Messages API takes. The rest (server tool calls and results, code
+// execution output) can only come from a Claude model earlier in a conversation.
+const PORTABLE_BLOCKS = new Set([
+	'text',
+	'image',
+	'document',
+	'tool_use',
+	'tool_result',
+	'thinking',
+	'redacted_thinking'
+]);
+
+function portableBlock(block: Anthropic.ContentBlockParam): Anthropic.ContentBlockParam | null {
+	if (!PORTABLE_BLOCKS.has(block.type)) return null;
+	if (block.type !== 'text' || !('citations' in block)) return block;
+	const copy = { ...block };
+	delete copy.citations;
+	return copy;
+}
+
+function openRouterMessages(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+	return messages.flatMap((message): Anthropic.MessageParam[] => {
+		if (typeof message.content === 'string') return [message];
+		const content = message.content
+			.map(portableBlock)
+			.filter((block): block is Anthropic.ContentBlockParam => block !== null);
+		return content.length > 0 ? [{ ...message, content } as Anthropic.MessageParam] : [];
+	});
+}
+
 /**
  * The one place an Anthropic request becomes an OpenRouter request:
  * - model: the OpenRouter slug instead of our namespaced id;
@@ -41,6 +71,8 @@ function openRouterTool(tool: Anthropic.Tool): Anthropic.Tool {
  *   server validates every tool input anyway) and without cache_control (documented for content
  *   blocks, which keep theirs);
  * - container: dropped (code execution is Anthropic's);
+ * - messages: without the blocks of Anthropic's server tools and without web citations, which a
+ *   conversation that moved from a Claude model still holds;
  * - provider: the privacy routing.
  * Thinking blocks stay: OpenRouter wants assistant turns back as returned, and a conversation
  * only replays those of its current model.
@@ -62,6 +94,7 @@ export function toOpenRouterRequest(
 			? { output_config: request.output_config }
 			: {}),
 		...(request.tools ? { tools: request.tools.filter(isCustomTool).map(openRouterTool) } : {}),
+		messages: openRouterMessages(request.messages),
 		provider: OPENROUTER_PROVIDER_PREFERENCES
 	};
 }

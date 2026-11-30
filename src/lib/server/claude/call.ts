@@ -149,8 +149,9 @@ function getClient(): ClaudeClient {
 	return client;
 }
 
+// A copy: the SDK sets its own read-only _request_id (the request-id header) on parsed bodies.
 const withRequestId = (message: Anthropic.Message, requestId: string | null) =>
-	Object.assign(message, { _request_id: requestId });
+	Object.assign({ ...message }, { _request_id: requestId });
 
 // The same SDK against OpenRouter's Anthropic Messages endpoint. Its request id is the
 // generation id (x-generation-id), which /api/v1/generation looks up.
