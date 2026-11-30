@@ -172,10 +172,12 @@ fun FoodPackageExportSheet(
                 when {
                     state.loadingSummary && summary == null ->
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    state.summaryFailed ->
+                    state.summaryFailed || state.notUploaded ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                stringResource(R.string.food_package_summary_failed),
+                                stringResource(
+                                    if (state.notUploaded) R.string.food_package_not_uploaded else R.string.food_package_summary_failed,
+                                ),
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.weight(1f),
                             )

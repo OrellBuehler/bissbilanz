@@ -91,6 +91,13 @@ final class AuthManager {
         }
     }
 
+    /// A proxy's 502 mid-deploy has no JSON body to decode (BISSBILANZ-4N): report the
+    /// status the way the API layer does instead of a decoding error.
+    private nonisolated static func requireSuccess(_ response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) else { return }
+        throw APIError.serverError(http.statusCode, String(data: data, encoding: .utf8))
+    }
+
     /// Flags `updateGate` and returns true when `response` is a 426 — every
     /// call site here treats that the same as any other failure (return
     /// false/nil without touching `authState` the way a real auth rejection
@@ -191,6 +198,7 @@ final class AuthManager {
         do {
             let (data, response) = try await session.data(for: request)
             guard !flagIfUpdateRequired(response, data: data) else { return nil }
+            try Self.requireSuccess(response, data: data)
             return try JSONDecoder().decode(LoginProvidersResponse.self, from: data).providers
         } catch {
             ErrorReporter.captureWarning("Failed to fetch login providers", context: ["reason": ErrorReporter.reason(for: error)])
@@ -251,6 +259,7 @@ final class AuthManager {
         do {
             let (data, response) = try await session.data(for: request)
             guard !flagIfUpdateRequired(response, data: data) else { return false }
+            try Self.requireSuccess(response, data: data)
             let tokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
             storeTokens(tokenResponse)
             if let provider { tokenStorage.save(Self.providerKey, provider) }

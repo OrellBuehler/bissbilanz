@@ -34,6 +34,9 @@ import com.bissbilanz.foodpackage.MappedFood
 import com.bissbilanz.foodpackage.resolvable
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.repository.RecipeRepository
+import com.bissbilanz.sync.SyncManager
+import com.bissbilanz.util.isTempId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,6 +48,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
@@ -64,6 +68,8 @@ class FoodPackageViewModel(
     private val foodRepository: FoodRepository,
     private val bulkImporter: BulkPackageImporter,
     private val bulkImports: BulkImportScheduler,
+    private val recipeRepository: RecipeRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
     private val isLocalMode: Boolean get() = appModeManager.isLocal
 
@@ -83,6 +89,8 @@ class FoodPackageViewModel(
         val loadingSummary: Boolean = false,
         /** The summary could not be loaded (e.g. offline); the sheet offers a retry. */
         val summaryFailed: Boolean = false,
+        /** A picked food or recipe has no server id yet (its create is still queued); the sheet offers a retry. */
+        val notUploaded: Boolean = false,
         val exporting: Boolean = false,
     ) {
         val hasSelection get() = foodIds.isNotEmpty() || recipeIds.isNotEmpty()
@@ -208,18 +216,19 @@ class FoodPackageViewModel(
         summaryJob?.cancel()
         val selection = _exportState.value.selection()
         if (selection == null) {
-            _exportState.update { it.copy(summary = null, loadingSummary = false, summaryFailed = false) }
+            _exportState.update { it.copy(summary = null, loadingSummary = false, summaryFailed = false, notUploaded = false) }
             return
         }
         summaryJob =
             viewModelScope.launch {
-                _exportState.update { it.copy(loadingSummary = true, summaryFailed = false) }
+                _exportState.update { it.copy(loadingSummary = true, summaryFailed = false, notUploaded = false) }
                 delay(300)
                 try {
-                    val summary = if (isLocalMode) localPackages.summarize(selection) else api.summarizeFoodPackage(selection)
+                    val summary =
+                        if (isLocalMode) localPackages.summarize(selection) else api.summarizeFoodPackage(serverSelection(selection))
                     _exportState.update { it.copy(summary = summary) }
                 } catch (e: FoodPackageException) {
-                    _exportState.update { it.copy(summary = null) }
+                    _exportState.update { it.copy(summary = null, notUploaded = e.kind == FoodPackageException.Kind.NOT_UPLOADED) }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     errorReporter.captureException(e)
@@ -240,7 +249,7 @@ class FoodPackageViewModel(
                         if (isLocalMode) {
                             localPackages.export(selection).let { it.bytes to it.fileName }
                         } else {
-                            api.exportFoodPackage(selection).let { it.bytes to it.fileName }
+                            api.exportFoodPackage(serverSelection(selection)).let { it.bytes to it.fileName }
                         }
                     _exportedFile.value =
                         withContext(Dispatchers.IO) {
@@ -263,8 +272,37 @@ class FoodPackageViewModel(
         when (e.kind) {
             FoodPackageException.Kind.TOO_LARGE -> R.string.food_package_too_large
             FoodPackageException.Kind.NOTHING_TO_EXPORT -> R.string.food_package_nothing_selected
+            FoodPackageException.Kind.NOT_UPLOADED -> R.string.food_package_not_uploaded
             else -> R.string.food_package_export_failed
         }
+
+    /**
+     * [selection] as the server knows it. A sheet opened on a just-created food or recipe still
+     * holds its temp id, which the server rejects (BISSBILANZ-4P): ids whose create has uploaded
+     * get their server ids, and creates still waiting in the queue are uploaded first.
+     */
+    private suspend fun serverSelection(selection: FoodPackageSelection): FoodPackageSelection {
+        var resolved = withServerIds(selection)
+        if (resolved.hasTempIds()) {
+            withTimeoutOrNull(UPLOAD_TIMEOUT_MS) {
+                syncManager.syncPendingQueue()
+                // A drain that was already running when this one was asked for still has to end.
+                syncManager.withSyncPaused {}
+            }
+            resolved = withServerIds(selection)
+        }
+        if (resolved.hasTempIds()) throw FoodPackageException(FoodPackageException.Kind.NOT_UPLOADED, "not_uploaded")
+        return resolved
+    }
+
+    private suspend fun withServerIds(selection: FoodPackageSelection): FoodPackageSelection =
+        selection.copy(
+            foodIds = selection.foodIds?.map { foodRepository.resolveId(it) },
+            recipeIds = selection.recipeIds?.map { recipeRepository.resolveId(it) },
+        )
+
+    private fun FoodPackageSelection.hasTempIds(): Boolean =
+        foodIds.orEmpty().any { it.isTempId() } || recipeIds.orEmpty().any { it.isTempId() }
 
     fun clearExportedFile() {
         _exportedFile.value = null
@@ -584,6 +622,7 @@ class FoodPackageViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val UPLOAD_TIMEOUT_MS = 5_000L
     }
 
     private fun serverError(e: ApiException): String? {
