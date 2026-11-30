@@ -34,13 +34,17 @@ struct SyncConflictBanner: View {
                 }
                 .font(.ledger(.subheadline, weight: .medium))
                 .buttonStyle(.ledgerSecondary)
-                .buttonBorderShape(.capsule)
                 .controlSize(.small)
             }
-            .card(padding: Brand.Spacing.compact)
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            // Sits right above the tab bar: ground, with a hairline on top.
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .background(Ledger.ground)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Ledger.hairline)
+                    .frame(height: Ledger.Metric.hairline)
+            }
         }
     }
 }

@@ -105,6 +105,10 @@ extension L10n {
         localized("ledger_pro_inflammatory", en: "pro", de: "pro")
     }
 
+    static var ledgerClearSearch: String {
+        localized("ledger_clear_search", en: "Clear search", de: "Suche löschen")
+    }
+
     private static func localized(_ key: String, en: String, de: String) -> String {
         switch currentLocale {
         case .en: en

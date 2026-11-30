@@ -193,6 +193,7 @@ struct DashboardView: View {
                 .padding(.bottom, 32)
             }
             .ledgerScreenBackground()
+            .ledgerStatusBarBackground()
             .keyboardDismissable()
             .navigationTitle(L10n.appName)
             // The Ledger header below replaces the bar on this root screen;

@@ -6,63 +6,71 @@ import SwiftUI
 struct FoodQualitySection: View {
     let food: Food
 
+    var body: some View {
+        if FoodQualityRows.hasContent(food) {
+            Section(L10n.quality) {
+                FoodQualityRows(food: food)
+            }
+        }
+    }
+}
+
+/// The rows of `FoodQualitySection` on their own, for a Ledger group outside a
+/// `List` (the food detail page draws its own section header above them).
+struct FoodQualityRows: View {
+    let food: Food
+
     @State private var ingredientsExpanded = false
 
+    static func hasContent(_ food: Food) -> Bool {
+        food.nutriScore != nil || food.novaGroup != nil
+            || !(food.additives?.isEmpty ?? true) || !(food.ingredientsText?.isEmpty ?? true)
+    }
+
     var body: some View {
-        if food.nutriScore != nil || food
-            .novaGroup != nil || !(food.additives?.isEmpty ?? true) || !(food.ingredientsText?.isEmpty ?? true)
-        {
-            Section(L10n.quality) {
-                if let nutriScore = food.nutriScore {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.nutriScore)
-                            .font(.ledger(.subheadline))
-                            .foregroundStyle(.secondary)
-                        nutriScoreBadge(nutriScore)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(L10n.nutriScore)
-                            .accessibilityValue(nutriScore.uppercased())
-                    }
-                    .padding(.vertical, 4)
+        if let nutriScore = food.nutriScore {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.nutriScore)
+                    .font(.ledger(.subheadline))
+                    .foregroundStyle(Ledger.secondary)
+                nutriScoreBadge(nutriScore)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.nutriScore)
+                    .accessibilityValue(nutriScore.uppercased())
+            }
+            .padding(.vertical, 4)
+        }
+        if let novaGroup = food.novaGroup {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.novaGroup)
+                    .font(.ledger(.subheadline))
+                    .foregroundStyle(Ledger.secondary)
+                novaGroupBadge(novaGroup)
+                    .accessibilityElement(children: .combine)
+            }
+            .padding(.vertical, 4)
+        }
+        if let additives = food.additives, !additives.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(L10n.additives)
+                        .font(.ledger(.subheadline))
+                        .foregroundStyle(Ledger.secondary)
+                    Text("\(additives.count)")
+                        .ledgerType(.metaLargeStrong)
+                        .foregroundStyle(Ledger.destructive)
                 }
-                if let novaGroup = food.novaGroup {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.novaGroup)
-                            .font(.ledger(.subheadline))
-                            .foregroundStyle(.secondary)
-                        novaGroupBadge(novaGroup)
-                            .accessibilityElement(children: .combine)
-                    }
-                    .padding(.vertical, 4)
-                }
-                if let additives = food.additives, !additives.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text(L10n.additives)
-                                .font(.ledger(.subheadline))
-                                .foregroundStyle(.secondary)
-                            Text("\(additives.count)")
-                                .font(.ledger(.caption2))
-                                .fontWeight(.bold)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.red.opacity(0.15))
-                                .foregroundStyle(.red)
-                                .clipShape(Capsule())
-                        }
-                        .accessibilityElement(children: .combine)
-                        ForEach(additives, id: \.self) { additive in
-                            Text(formatAdditive(additive))
-                                .font(.ledger(.caption))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                if let ingredients = food.ingredientsText, !ingredients.isEmpty {
-                    ingredientsRow(ingredients)
+                .accessibilityElement(children: .combine)
+                ForEach(additives, id: \.self) { additive in
+                    Text(formatAdditive(additive))
+                        .font(.ledger(.caption))
+                        .foregroundStyle(Ledger.secondary)
                 }
             }
+            .padding(.vertical, 4)
+        }
+        if let ingredients = food.ingredientsText, !ingredients.isEmpty {
+            ingredientsRow(ingredients)
         }
     }
 

@@ -49,34 +49,52 @@ struct InsightsView: View {
 
     var body: some View {
         NavigationStack {
-            // One scroll view directly under the navigation stack, with the
-            // pickers as its pinned section header: the large title sits above
-            // them and collapses on scroll, and they then stick below the bar.
-            // A top safe-area inset instead pushed the title underneath them.
+            // One scroll view: the header scrolls away, the section tabs stay
+            // pinned at the top while the cards scroll under them.
             ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    InsightsHeader(range: $selectedRange)
+                        .padding(.horizontal, Ledger.Metric.screenPadding)
+                        .padding(.top, 16)
+                        .padding(.bottom, 14)
                     Section {
                         tabContent
-                            .padding([.horizontal, .bottom])
-                            .padding(.top, 8)
+                            .padding(.horizontal, Ledger.Metric.screenPadding)
+                            .padding(.top, 22)
+                            .padding(.bottom, 32)
                     } header: {
-                        VStack(spacing: 12) {
-                            dateRangePicker
-                            tabPicker
+                        LedgerUnderlineTabs(
+                            selection: $selectedTab.animation(reduceMotion ? nil : .default),
+                            tabs: [Tab.overview, .nutrition, .weight, .sleep]
+                        ) { tab in
+                            Self.title(for: tab)
                         }
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .background(Brand.background)
+                        .padding(.horizontal, Ledger.Metric.screenPadding)
+                        .background(Ledger.ground)
                     }
                 }
             }
-            .brandScreen()
+            .ledgerScreenBackground()
+            .ledgerStatusBarBackground()
             .refreshable { await refresh() }
             .navigationTitle(L10n.insights)
+            .toolbar(.hidden, for: .navigationBar)
             .task { await loadAll() }
+            .onChange(of: selectedRange) { _, _ in
+                Task { await loadChartData() }
+            }
             .sheet(item: $macroSources) { macro in
                 MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
             }
+        }
+    }
+
+    private static func title(for tab: Tab) -> String {
+        switch tab {
+        case .overview: L10n.insightsTabOverview
+        case .nutrition: L10n.insightsTabNutrition
+        case .weight: L10n.weightWidgetTitle
+        case .sleep: L10n.sleepSectionTitle
         }
     }
 
@@ -98,22 +116,12 @@ struct InsightsView: View {
         }
     }
 
-    private var tabPicker: some View {
-        Picker(L10n.insights, selection: $selectedTab.animation(reduceMotion ? nil : .default)) {
-            Text(L10n.insightsTabOverview).tag(Tab.overview)
-            Text(L10n.insightsTabNutrition).tag(Tab.nutrition)
-            Text(L10n.weightWidgetTitle).tag(Tab.weight)
-            Text(L10n.sleepSectionTitle).tag(Tab.sleep)
-        }
-        .pickerStyle(.segmented)
-    }
-
     /// The analytics tabs all share one bundle; whichever is opened first pays
     /// for the computation and the rest read the memoised result.
     private func analyticsTab<Content: View>(
         @ViewBuilder content: @escaping (InsightsBundle) -> Content
     ) -> some View {
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 30) {
             if let bundle = analytics.bundle {
                 content(bundle)
             } else if analytics.isLoading {
@@ -133,7 +141,7 @@ struct InsightsView: View {
     /// frames on every swipe; the segmented picker already switches the
     /// range, so one page is enough and scrolls smoothly.
     private var overviewContent: some View {
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 30) {
             if isLoading {
                 LoadingView()
             } else {
@@ -158,20 +166,6 @@ struct InsightsView: View {
         }
     }
 
-    // MARK: - Date Range Picker
-
-    private var dateRangePicker: some View {
-        Picker(L10n.period, selection: $selectedRange) {
-            Text("7d").tag(7)
-            Text("30d").tag(30)
-            Text("90d").tag(90)
-        }
-        .pickerStyle(.segmented)
-        .onChange(of: selectedRange) { _, _ in
-            Task { await loadChartData() }
-        }
-    }
-
     // MARK: - Calorie Trend Chart
 
     @ViewBuilder
@@ -179,8 +173,7 @@ struct InsightsView: View {
         if !dailyStats.isEmpty {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(L10n.caloriesTrend, systemImage: "chart.xyaxis.line")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.caloriesTrend)
 
                     Chart(dailyStats, id: \.date) { stat in
                         LineMark(
@@ -236,8 +229,7 @@ struct InsightsView: View {
         if !meals.isEmpty {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(L10n.mealBreakdown, systemImage: "chart.pie")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.mealBreakdown)
 
                     Chart(meals, id: \.mealType) { meal in
                         SectorMark(
@@ -304,8 +296,7 @@ struct InsightsView: View {
         if !dailyStats.isEmpty {
             CardView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label(L10n.macroTrends, systemImage: "chart.xyaxis.line")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.macroTrends)
 
                     macroTrendRow(
                         L10n.protein,
@@ -387,8 +378,7 @@ struct InsightsView: View {
 
             CardView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label(L10n.macroBalance, systemImage: "diamond")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.macroBalance)
 
                     MacroRadarView(axes: axes)
                         .frame(height: 200)
@@ -436,8 +426,7 @@ struct InsightsView: View {
 
             CardView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label(L10n.goalAchievement, systemImage: "target")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.goalAchievement)
 
                     Text("\(L10n.daysWithinGoal) (\(totalDays) \(L10n.dayPeriod))")
                         .font(.ledger(.caption))
@@ -467,14 +456,14 @@ struct InsightsView: View {
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color(.systemGray5))
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: Ledger.Radius.segment)
+                        .fill(Ledger.hairline)
+                    RoundedRectangle(cornerRadius: Ledger.Radius.segment)
                         .fill(color)
                         .frame(width: geo.size.width * min(pct, 1))
                 }
             }
-            .frame(height: 14)
+            .frame(height: 6)
             .accessibilityHidden(true)
 
             Text("\(Int(pct * 100))%")
@@ -496,8 +485,7 @@ struct InsightsView: View {
         CardView {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label(L10n.calendarHeatmap, systemImage: "calendar")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.calendarHeatmap)
                     Spacer()
                     Button {
                         calendarMonth = calendarMonth.adding(months: -1)
@@ -619,8 +607,7 @@ struct InsightsView: View {
         if let weekly = weeklyStats, let monthly = monthlyStats {
             CardView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(L10n.avgComparison, systemImage: "arrow.left.arrow.right")
-                        .font(.ledger(.headline))
+                    LedgerSectionHeader(L10n.avgComparison)
 
                     HStack(spacing: 8) {
                         Text("")

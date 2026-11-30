@@ -210,6 +210,17 @@ extension View {
     func ledgerScreenBackground() -> some View {
         background(Ledger.ground.ignoresSafeArea())
     }
+
+    /// Ground under the status bar of a root screen without a navigation bar,
+    /// so content scrolling up does not run behind the clock.
+    func ledgerStatusBarBackground() -> some View {
+        overlay(alignment: .top) {
+            Ledger.ground
+                .frame(height: 0)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 // MARK: - Bars
@@ -434,9 +445,9 @@ struct LedgerHeroNumber: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .contentTransition(.numericText())
-                    // The mono face's line box is far taller than its digits;
-                    // pull the block together the way a 0.9 line height does.
-                    .padding(.vertical, -type.size * scale * 0.12)
+                    // Geist's line box is 1.3 em tall around 0.71 em digits;
+                    // trim it towards the design's 0.9 line height.
+                    .padding(.vertical, -type.size * scale * 0.18)
                 Text(unit)
                     .ledgerType(.unit)
                     .foregroundStyle(Ledger.ink)
@@ -560,7 +571,10 @@ struct LedgerBottomBar<Content: View>: View {
 
 /// The tapped row of a picker turned into a raised block: raised fill, radius
 /// 12, bleeding 16 past the list edges. The one filled surface of the language.
+/// Inside a `List`, pass `bleeds: false` and give the row insets 16 narrower
+/// than the other rows instead (rows clip what spills past their bounds).
 struct LedgerExpandedRow<Content: View>: View {
+    var bleeds = true
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -572,7 +586,7 @@ struct LedgerExpandedRow<Content: View>: View {
         .padding(.horizontal, Ledger.Metric.expandedBleed)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Ledger.raised, in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
-        .padding(.horizontal, -Ledger.Metric.expandedBleed)
+        .padding(.horizontal, bleeds ? -Ledger.Metric.expandedBleed : 0)
     }
 }
 

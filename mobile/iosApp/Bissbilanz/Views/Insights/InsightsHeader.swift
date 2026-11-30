@@ -1,0 +1,26 @@
+import SwiftUI
+
+/// Insights' screen header: the covered days as eyebrow ("24 – 30 Nov"), the
+/// title, and the 7d / 30d / 90d range on the right.
+struct InsightsHeader: View {
+    @Binding var range: Int
+
+    private static let ranges = [7, 30, 90]
+
+    private var eyebrow: String {
+        let today = Date()
+        let start = today.adding(days: -(range - 1))
+        return LedgerDateFormat.dayRange(from: start, to: today)
+    }
+
+    var body: some View {
+        LedgerScreenHeader(eyebrow: eyebrow, title: L10n.insights) {
+            LedgerSegmentedRange(
+                selection: $range,
+                options: Self.ranges,
+                label: { "\($0)d" },
+                accessibilityLabel: L10n.period
+            )
+        }
+    }
+}

@@ -133,7 +133,11 @@ struct ChatComposer: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .cardSurface(radius: 20)
+        .background(Ledger.ground, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+        }
     }
 
     private var attachButton: some View {
