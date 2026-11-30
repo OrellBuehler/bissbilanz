@@ -151,42 +151,60 @@
 
 	<h2 class="mb-3 mt-8 text-xl font-semibold">AI logging on the Bissbilanz server (optional)</h2>
 	<p class="mb-6">
-		If Claude is available for your account and you choose it in settings to process the meals you
-		queue, the Bissbilanz server sends each queued meal to Anthropic, the provider of Claude, to
-		have it logged: your description, the photos you attached, its date, time and meal type, your
-		language, time zone and meal type names, and the entries from your own foods and recipes that
-		Claude looks up for it (names, serving sizes and nutrition values). When you reply to a meal
-		Claude logged, your reply, the earlier conversation and that meal's diary entries and foods are
-		sent as well, so Claude can correct them. For queued meals and replies, nothing else from your
-		account, such as your weight, sleep or goals, is sent. Anthropic processes this data under its
-		commercial terms and
-		<a href="https://www.anthropic.com/legal/privacy" class="underline">privacy policy</a>. You can
-		choose another processor at any time.
+		If server-side AI processing is available for your account and you choose it in settings to
+		process the meals you queue, the Bissbilanz server sends each queued meal to the provider of the
+		AI model set up for your account to have it logged: your description, the photos you attached,
+		its date, time and meal type, your language, time zone and meal type names, and the entries from
+		your own foods and recipes that the model looks up for it (names, serving sizes and nutrition
+		values). When you reply to a meal it logged, your reply, the earlier conversation and that
+		meal's diary entries and foods are sent as well, so it can correct them. For queued meals and
+		replies, nothing else from your account, such as your weight, sleep or goals, is sent. You can
+		choose another processor at any time. Which provider receives the data is described below under
+		"AI model providers".
 	</p>
 
 	<h2 class="mb-3 mt-8 text-xl font-semibold">Assistant chat (optional)</h2>
 	<p class="mb-6">
-		If Claude is available for your account and you use the assistant chat, the Bissbilanz server
-		sends Anthropic, the provider of Claude, everything you write or attach in that chat, the
-		earlier messages of the conversation, your language, time zone and the day you have open, and
-		whatever data from your account the assistant looks up to answer you. Depending on what you ask,
-		that can be any of your data: food entries, foods, recipes, goals, weight, sleep, supplements,
-		fasts, reminders, meal types, app settings, day notes, statistics and the details of what it
-		changes for you. To answer, the assistant can also search the web, look products up in Open Food
-		Facts and look foods up in USDA FoodData Central. Anthropic processes this data under its
-		commercial terms and
-		<a href="https://www.anthropic.com/legal/privacy" class="underline">privacy policy</a>. The
-		assistant only acts on your account. These changes wait for your confirmation: deleting, merging
-		foods, copying a day, removing a supplement log, changing the nutrition, serving size or photo
-		of a food that is logged (directly or as an ingredient of a logged recipe), replacing or
-		removing the photo of any food or recipe, clearing a day's note, water or activity details or
-		all the labels the assistant gave a food or recipe, changing a recipe's ingredients or steps (or
-		the servings or cooked weight of a recipe that has diary entries), changing a supplement's
-		ingredients, replacing the time windows for favourites, removing visible nutrients or pinned
-		insights, anything the assistant wants to force, and every change after the first ten in one
-		answer. Photos you attach are copied into the chat, and the conversations and their photos stay
-		stored until you delete them.
+		If the assistant is available for your account and you use the assistant chat, the Bissbilanz
+		server sends the provider of the AI model set up for your account (see "AI model providers"
+		below) everything you write or attach in that chat, the earlier messages of the conversation,
+		your language, time zone and the day you have open, and whatever data from your account the
+		assistant looks up to answer you. Depending on what you ask, that can be any of your data: food
+		entries, foods, recipes, goals, weight, sleep, supplements, fasts, reminders, meal types, app
+		settings, day notes, statistics and the details of what it changes for you. To answer, the
+		assistant can also look products up in Open Food Facts and look foods up in USDA FoodData
+		Central, and with a Claude model it can search the web. The assistant only acts on your account.
+		These changes wait for your confirmation: deleting, merging foods, copying a day, removing a
+		supplement log, changing the nutrition, serving size or photo of a food that is logged (directly
+		or as an ingredient of a logged recipe), replacing or removing the photo of any food or recipe,
+		clearing a day's note, water or activity details or all the labels the assistant gave a food or
+		recipe, changing a recipe's ingredients or steps (or the servings or cooked weight of a recipe
+		that has diary entries), changing a supplement's ingredients, replacing the time windows for
+		favourites, removing visible nutrients or pinned insights, anything the assistant wants to
+		force, and every change after the first ten in one answer. Photos you attach are copied into the
+		chat, and the conversations and their photos stay stored until you delete them.
 	</p>
+
+	<h2 class="mb-3 mt-8 text-xl font-semibold">AI model providers</h2>
+	<p class="mb-6">
+		The administrator chooses the AI model for each account, and can choose a separate one for
+		queued meals. The data described in the two sections above goes to the provider of that model,
+		and nowhere else:
+	</p>
+	<ul class="mb-6 list-disc space-y-2 pl-6">
+		<li>
+			For a Claude model, to Anthropic, which processes it under its commercial terms and
+			<a href="https://www.anthropic.com/legal/privacy" class="underline">privacy policy</a>.
+		</li>
+		<li>
+			For a model from another provider (for example OpenAI, Google, Mistral or DeepSeek), to
+			OpenRouter, a service that forwards each request to a provider of that model. Bissbilanz asks
+			OpenRouter to use only providers that do not store the data or use it for training. OpenRouter
+			processes the data under its
+			<a href="https://openrouter.ai/privacy" class="underline">privacy policy</a>, and the provider
+			of the model under its own terms.
+		</li>
+	</ul>
 
 	<h2 class="mb-3 mt-8 text-xl font-semibold">AI meal estimation (iOS)</h2>
 	<p class="mb-3">
