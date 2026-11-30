@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
-import java.util.Locale
 
 /** Upper-case, tracked caption: section headers and the line above a screen title. */
 @Composable
@@ -61,7 +61,7 @@ fun Eyebrow(
     maxLines: Int = 1,
 ) {
     Text(
-        text.uppercase(Locale.getDefault()),
+        text.uppercase(LocalConfiguration.current.locales[0]),
         modifier = modifier,
         style = Ledger.type.eyebrow,
         color = color,
