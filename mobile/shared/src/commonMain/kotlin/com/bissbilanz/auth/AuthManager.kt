@@ -1,5 +1,6 @@
 package com.bissbilanz.auth
 
+import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.UpdateGate
 import com.bissbilanz.api.applyClientVersionHeaders
 import com.bissbilanz.api.installUpdateGate
@@ -11,6 +12,7 @@ import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +131,10 @@ class AuthManager(
     /** Which sign-in providers the server has configured, or null when the request fails. */
     suspend fun fetchLoginProviders(): List<String>? =
         try {
-            val response: LoginProvidersResponse = client.get("$baseUrl/api/auth/providers").body()
+            val httpResponse = client.get("$baseUrl/api/auth/providers")
+            // A proxy's 502 mid-deploy has no JSON body to read (BISSBILANZ-4N).
+            if (!httpResponse.status.isSuccess()) throw httpResponse.failure("GET /api/auth/providers")
+            val response: LoginProvidersResponse = httpResponse.body()
             response.providers
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -159,7 +164,7 @@ class AuthManager(
                     contentType(ContentType.Application.Json)
                     setBody(listOfNotNull("code" to code, codeVerifier?.let { "code_verifier" to it }).toMap())
                 }
-            if (!httpResponse.status.isSuccess()) return false
+            if (!httpResponse.status.isSuccess()) throw httpResponse.failure("POST /api/auth/mobile/token")
             val response: TokenResponse = httpResponse.body()
 
             secureStorage.save(KEY_ACCESS_TOKEN, response.accessToken)
@@ -237,6 +242,11 @@ class AuthManager(
                 false
             }
         }
+    }
+
+    private suspend fun HttpResponse.failure(request: String): ApiException {
+        val body = bodyAsText()
+        return ApiException("$request failed: HTTP ${status.value} $body", status.value, this, body)
     }
 
     private fun retryAfterMs(response: HttpResponse): Long {
