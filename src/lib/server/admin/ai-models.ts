@@ -21,6 +21,13 @@ export type AdminAiModelView = {
 	outputUsdPerMtok: number;
 	cacheReadUsdPerMtok: number;
 	cacheWriteUsdPerMtok: number;
+	longPrompt: {
+		aboveTokens: number;
+		inputUsdPerMtok: number;
+		outputUsdPerMtok: number;
+		cacheReadUsdPerMtok: number;
+		cacheWriteUsdPerMtok: number;
+	} | null;
 	contextLength: number;
 	maxOutputTokens: number | null;
 	supportsTools: boolean;
@@ -72,6 +79,20 @@ function toView(row: AiModel, usedBy: number): AdminAiModelView {
 		outputUsdPerMtok: row.outputUsdPerMtok,
 		cacheReadUsdPerMtok: row.cacheReadUsdPerMtok,
 		cacheWriteUsdPerMtok: row.cacheWriteUsdPerMtok,
+		longPrompt:
+			row.longPromptAboveTokens != null &&
+			row.longInputUsdPerMtok != null &&
+			row.longOutputUsdPerMtok != null &&
+			row.longCacheReadUsdPerMtok != null &&
+			row.longCacheWriteUsdPerMtok != null
+				? {
+						aboveTokens: row.longPromptAboveTokens,
+						inputUsdPerMtok: row.longInputUsdPerMtok,
+						outputUsdPerMtok: row.longOutputUsdPerMtok,
+						cacheReadUsdPerMtok: row.longCacheReadUsdPerMtok,
+						cacheWriteUsdPerMtok: row.longCacheWriteUsdPerMtok
+					}
+				: null,
 		contextLength: row.contextLength,
 		maxOutputTokens: row.maxOutputTokens,
 		supportsTools: row.supportsTools,
@@ -119,6 +140,11 @@ const infoColumns = (info: OpenRouterModelInfo) => ({
 	outputUsdPerMtok: info.outputUsdPerMtok,
 	cacheReadUsdPerMtok: info.cacheReadUsdPerMtok,
 	cacheWriteUsdPerMtok: info.cacheWriteUsdPerMtok,
+	longPromptAboveTokens: info.longPrompt?.aboveTokens ?? null,
+	longInputUsdPerMtok: info.longPrompt?.inputUsdPerMtok ?? null,
+	longOutputUsdPerMtok: info.longPrompt?.outputUsdPerMtok ?? null,
+	longCacheReadUsdPerMtok: info.longPrompt?.cacheReadUsdPerMtok ?? null,
+	longCacheWriteUsdPerMtok: info.longPrompt?.cacheWriteUsdPerMtok ?? null,
 	contextLength: info.contextLength,
 	maxOutputTokens: info.maxOutputTokens,
 	supportsTools: info.supportsTools,
@@ -189,6 +215,9 @@ export async function updateAiModel(
 			cacheReadUsdPerMtok: patch.cacheReadUsdPerMtok ?? current.cacheReadUsdPerMtok,
 			cacheWriteUsdPerMtok: patch.cacheWriteUsdPerMtok ?? current.cacheWriteUsdPerMtok
 		};
+		if (!next.enabled && current.enabled && claudeConfig().model === id) {
+			throw new ApiError(409, 'This model is the server default (CLAUDE_MODEL)');
+		}
 		const usedBy = await usageCount(tx, id);
 		if (!repriced && next.enabled === current.enabled && next.label === current.label) {
 			return { row: current, usedBy, changed: false };

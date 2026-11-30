@@ -1034,6 +1034,29 @@ export const aiModels = pgTable(
 			scale: 6,
 			mode: 'number'
 		}).notNull(),
+		// OpenRouter's long-prompt tier: above this many prompt tokens the whole call bills at the
+		// long_* prices. Null when the model has one price.
+		longPromptAboveTokens: integer('long_prompt_above_tokens'),
+		longInputUsdPerMtok: numeric('long_input_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}),
+		longOutputUsdPerMtok: numeric('long_output_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}),
+		longCacheReadUsdPerMtok: numeric('long_cache_read_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}),
+		longCacheWriteUsdPerMtok: numeric('long_cache_write_usd_per_mtok', {
+			precision: 14,
+			scale: 6,
+			mode: 'number'
+		}),
 		contextLength: integer('context_length').notNull(),
 		maxOutputTokens: integer('max_output_tokens'),
 		supportsTools: boolean('supports_tools').notNull(),

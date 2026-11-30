@@ -2773,7 +2773,7 @@ export const apiPaths = {
 					content: { 'application/json': { schema: chatMessageAcceptedResponseSchema } }
 				},
 				'400': chatError(
-					"Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`)."
+					"Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos (sent now or already in the conversation) while the account's chat model cannot read them (`images_unsupported`)."
 				),
 				'401': res401,
 				'403': chatRes403,
@@ -2982,7 +2982,7 @@ export const apiPaths = {
 			operationId: 'adminCreateAiModel',
 			tags: ['Admin'],
 			description:
-				"Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price or a per-request fee, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
+				"Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price, a per-request fee, a time-dependent price or more than one long-prompt tier, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: adminAiModelCreateSchema } }
@@ -3003,7 +3003,7 @@ export const apiPaths = {
 			operationId: 'adminUpdateAiModel',
 			tags: ['Admin'],
 			description:
-				'Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). A disabled model is no longer offered, and users who have it fall back to the server default. Admin cookie session only; everyone else gets 404.',
+				'Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). Calls send the input and output prices as OpenRouter max_price, so a provider costing more is never used. A disabled model is no longer offered, and users who have it fall back to the server default; the server default itself cannot be disabled (409). Admin cookie session only; everyone else gets 404.',
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: adminAiModelUpdateSchema } }
@@ -3015,6 +3015,7 @@ export const apiPaths = {
 				},
 				'400': res400,
 				'404': res404,
+				'409': res409,
 				'429': res429
 			}
 		},

@@ -5,11 +5,15 @@ export type CatalogPricing = {
 	cacheWrite: number;
 };
 
+// Above aboveTokens prompt tokens (input + cache read + cache write) the whole call bills at these prices.
+export type CatalogLongPrompt = CatalogPricing & { aboveTokens: number };
+
 export type CatalogEntry = {
 	id: string;
 	providerModel: string;
 	label: string;
 	pricing: CatalogPricing;
+	longPrompt?: CatalogLongPrompt;
 	contextLength: number;
 	maxOutputTokens: number | null;
 	supportsTools: boolean;

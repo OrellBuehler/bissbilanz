@@ -195,6 +195,20 @@ export const adminAiModelSchema = z
 		outputUsdPerMtok: z.number(),
 		cacheReadUsdPerMtok: z.number(),
 		cacheWriteUsdPerMtok: z.number(),
+		longPrompt: z
+			.object({
+				aboveTokens: z.number().int(),
+				inputUsdPerMtok: z.number(),
+				outputUsdPerMtok: z.number(),
+				cacheReadUsdPerMtok: z.number(),
+				cacheWriteUsdPerMtok: z.number()
+			})
+			.nullable()
+			.optional()
+			.meta({
+				description:
+					'Prices of a long prompt: above aboveTokens prompt tokens the whole call bills at these. null when the model has one price.'
+			}),
 		contextLength: z.number().int(),
 		maxOutputTokens: z.number().int().nullable(),
 		supportsTools: z.boolean(),

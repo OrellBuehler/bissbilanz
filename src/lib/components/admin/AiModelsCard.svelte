@@ -246,6 +246,15 @@
 										output: formatPrice(model.outputUsdPerMtok)
 									})}
 								</span>
+								{#if model.longPrompt}
+									<span class="tabular-nums">
+										{m.admin_models_long_prompt({
+											tokens: formatTokens(model.longPrompt.aboveTokens),
+											input: formatPrice(model.longPrompt.inputUsdPerMtok),
+											output: formatPrice(model.longPrompt.outputUsdPerMtok)
+										})}
+									</span>
+								{/if}
 								<span class="tabular-nums">
 									{m.admin_models_context({ tokens: formatTokens(model.contextLength) })}
 								</span>

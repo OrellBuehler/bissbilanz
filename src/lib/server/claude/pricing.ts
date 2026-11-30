@@ -107,7 +107,10 @@ const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 // Anthropic models from the table, an admin's models from the loaded catalog, anything else at the most expensive row.
 export function pricingFor(model: string, promptTokens = 0): ModelPricing {
 	const catalog = CLAUDE_PRICING_USD_PER_MTOK[model] ? undefined : catalogEntry(model);
-	if (catalog) return catalog.pricing;
+	if (catalog) {
+		const long = catalog.longPrompt;
+		return long && promptTokens > long.aboveTokens ? long : catalog.pricing;
+	}
 	const row = CLAUDE_PRICING_USD_PER_MTOK[model] ?? MOST_EXPENSIVE;
 	return row.longPrompt && promptTokens > row.longPrompt.aboveTokens ? row.longPrompt : row;
 }

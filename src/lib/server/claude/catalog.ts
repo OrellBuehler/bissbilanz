@@ -14,6 +14,23 @@ export const CATALOG_TTL_MS = 60_000;
 
 let loading: Promise<void> | null = null;
 
+const longPromptOf = (row: AiModel) =>
+	row.longPromptAboveTokens != null &&
+	row.longInputUsdPerMtok != null &&
+	row.longOutputUsdPerMtok != null &&
+	row.longCacheReadUsdPerMtok != null &&
+	row.longCacheWriteUsdPerMtok != null
+		? {
+				longPrompt: {
+					aboveTokens: row.longPromptAboveTokens,
+					input: row.longInputUsdPerMtok,
+					output: row.longOutputUsdPerMtok,
+					cacheRead: row.longCacheReadUsdPerMtok,
+					cacheWrite: row.longCacheWriteUsdPerMtok
+				}
+			}
+		: {};
+
 export const toCatalogEntry = (row: AiModel): CatalogEntry => ({
 	id: row.id,
 	providerModel: row.providerModel,
@@ -24,6 +41,7 @@ export const toCatalogEntry = (row: AiModel): CatalogEntry => ({
 		cacheRead: row.cacheReadUsdPerMtok,
 		cacheWrite: row.cacheWriteUsdPerMtok
 	},
+	...longPromptOf(row),
 	contextLength: row.contextLength,
 	maxOutputTokens: row.maxOutputTokens,
 	supportsTools: row.supportsTools,

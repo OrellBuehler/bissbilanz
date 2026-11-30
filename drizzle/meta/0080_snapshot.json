@@ -1,5 +1,5 @@
 {
-  "id": "b5e2f19f-0548-4fe6-849e-73a9bda719c3",
+  "id": "d60b197a-fade-4ded-a8d8-ecba33b13b2f",
   "prevId": "e7f15809-c535-4ba4-a412-ad11361ef910",
   "version": "7",
   "dialect": "postgresql",
@@ -187,6 +187,36 @@
           "type": "numeric(14, 6)",
           "primaryKey": false,
           "notNull": true
+        },
+        "long_prompt_above_tokens": {
+          "name": "long_prompt_above_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_input_usd_per_mtok": {
+          "name": "long_input_usd_per_mtok",
+          "type": "numeric(14, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_output_usd_per_mtok": {
+          "name": "long_output_usd_per_mtok",
+          "type": "numeric(14, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_cache_read_usd_per_mtok": {
+          "name": "long_cache_read_usd_per_mtok",
+          "type": "numeric(14, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_cache_write_usd_per_mtok": {
+          "name": "long_cache_write_usd_per_mtok",
+          "type": "numeric(14, 6)",
+          "primaryKey": false,
+          "notNull": false
         },
         "context_length": {
           "name": "context_length",

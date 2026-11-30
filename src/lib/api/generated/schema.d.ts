@@ -1668,13 +1668,13 @@ export interface paths {
 		/** @description The catalog of models from other providers (OpenRouter) an admin added, with stored prices (USD per 1M tokens), capabilities and how many users use each. Admin cookie session only; everyone else gets 404. */
 		get: operations['adminListAiModels'];
 		put?: never;
-		/** @description Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price or a per-request fee, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
+		/** @description Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price, a per-request fee, a time-dependent price or more than one long-prompt tier, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404. */
 		post: operations['adminCreateAiModel'];
 		/** @description Delete a catalog model. 409 while any user has it as model or task model, or while it is the server default (CLAUDE_MODEL). Admin cookie session only; everyone else gets 404. */
 		delete: operations['adminDeleteAiModel'];
 		options?: never;
 		head?: never;
-		/** @description Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). A disabled model is no longer offered, and users who have it fall back to the server default. Admin cookie session only; everyone else gets 404. */
+		/** @description Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). Calls send the input and output prices as OpenRouter max_price, so a provider costing more is never used. A disabled model is no longer offered, and users who have it fall back to the server default; the server default itself cannot be disabled (409). Admin cookie session only; everyone else gets 404. */
 		patch: operations['adminUpdateAiModel'];
 		trace?: never;
 	};
@@ -4342,6 +4342,14 @@ export interface components {
 			outputUsdPerMtok: number;
 			cacheReadUsdPerMtok: number;
 			cacheWriteUsdPerMtok: number;
+			/** @description Prices of a long prompt: above aboveTokens prompt tokens the whole call bills at these. null when the model has one price. */
+			longPrompt?: {
+				aboveTokens: number;
+				inputUsdPerMtok: number;
+				outputUsdPerMtok: number;
+				cacheReadUsdPerMtok: number;
+				cacheWriteUsdPerMtok: number;
+			} | null;
 			contextLength: number;
 			maxOutputTokens: number | null;
 			supportsTools: boolean;
@@ -7742,7 +7750,7 @@ export interface operations {
 					'application/json': components['schemas']['ChatMessageAcceptedResponse'];
 				};
 			};
-			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos while the account's chat model cannot read them (`images_unsupported`). */
+			/** @description Validation error (with `details`, no `code`), an image that is not one of the user's uploads (`invalid_image`), or photos (sent now or already in the conversation) while the account's chat model cannot read them (`images_unsupported`). */
 			400: {
 				headers: {
 					[name: string]: unknown;
@@ -8156,6 +8164,7 @@ export interface operations {
 			};
 			400: components['responses']['ValidationErrorResponse'];
 			404: components['responses']['NotFoundResponse'];
+			409: components['responses']['ConflictResponse'];
 			429: components['responses']['RateLimitedResponse'];
 		};
 	};

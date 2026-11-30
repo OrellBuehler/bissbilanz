@@ -14,6 +14,18 @@ export const MIN_CONTEXT_TOKENS = CHAT_FIRST_CALL_INPUT_TOKENS + CHAT_MAX_TOKENS
 
 const price = z.string().or(z.number()).nullish();
 
+// https://openrouter.ai/docs/guides/overview/models: conditional prices; later entries win per key.
+const priceOverrideSchema = z.object({
+	min_prompt_tokens: z.number().nullish(),
+	utc_start: z.unknown().optional(),
+	utc_end: z.unknown().optional(),
+	utc_days: z.unknown().optional(),
+	prompt: price,
+	completion: price,
+	input_cache_read: price,
+	input_cache_write: price
+});
+
 // https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties
 const openRouterModelSchema = z.object({
 	id: z.string(),
@@ -26,7 +38,8 @@ const openRouterModelSchema = z.object({
 		completion: price,
 		input_cache_read: price,
 		input_cache_write: price,
-		request: price
+		request: price,
+		overrides: z.array(priceOverrideSchema).nullish()
 	}),
 	top_provider: z
 		.object({ context_length: z.number().nullish(), max_completion_tokens: z.number().nullish() })
@@ -44,6 +57,13 @@ export type OpenRouterModelInfo = {
 	outputUsdPerMtok: number;
 	cacheReadUsdPerMtok: number;
 	cacheWriteUsdPerMtok: number;
+	longPrompt: {
+		aboveTokens: number;
+		inputUsdPerMtok: number;
+		outputUsdPerMtok: number;
+		cacheReadUsdPerMtok: number;
+		cacheWriteUsdPerMtok: number;
+	} | null;
 	contextLength: number;
 	maxOutputTokens: number | null;
 	supportsTools: boolean;
@@ -57,10 +77,49 @@ const perMtok = (value: string | number | null | undefined): number | null => {
 	return Number.isFinite(parsed) ? Math.round(parsed * 1e6 * 1e6) / 1e6 : null;
 };
 
+type BasePrices = { input: number; output: number; cacheRead: number; cacheWrite: number };
+
+const nonNegative = (value: number | null, fallback: number) =>
+	value !== null && value >= 0 ? value : fallback;
+
+/**
+ * The long-prompt tier of a model, which the budget prices like Anthropic's (pricingFor). A price
+ * that depends on the time of day or week, more than one tier, or an override without a prompt
+ * token threshold cannot be priced ahead of a call, so such a model is refused.
+ */
+function longPromptOf(
+	overrides: z.infer<typeof priceOverrideSchema>[],
+	base: BasePrices
+): OpenRouterModelInfo['longPrompt'] {
+	if (overrides.length === 0) return null;
+	const timed = overrides.some(
+		(entry) => entry.utc_start != null || entry.utc_end != null || entry.utc_days != null
+	);
+	if (timed) {
+		throw new ApiError(
+			400,
+			'The price of this model changes with the time, which the budget cannot price'
+		);
+	}
+	const [tier] = overrides;
+	const above = tier?.min_prompt_tokens;
+	if (overrides.length > 1 || typeof above !== 'number' || !Number.isInteger(above) || above <= 0) {
+		throw new ApiError(400, 'This model has price tiers the budget cannot price');
+	}
+	const input = nonNegative(perMtok(tier!.prompt), base.input);
+	return {
+		aboveTokens: above,
+		inputUsdPerMtok: input,
+		outputUsdPerMtok: nonNegative(perMtok(tier!.completion), base.output),
+		cacheReadUsdPerMtok: nonNegative(perMtok(tier!.input_cache_read), base.cacheRead),
+		cacheWriteUsdPerMtok: nonNegative(perMtok(tier!.input_cache_write), base.cacheWrite)
+	};
+}
+
 /**
  * The catalog row of an OpenRouter record, or why the model cannot be used here: it must call
  * tools, be served on the Messages API, have a fixed per-token price (no router, no per-request
- * fee) and a context window that fits a chat.
+ * fee, at most a long-prompt tier) and a context window that fits a chat.
  */
 export function toModelInfo(record: OpenRouterModelRecord): OpenRouterModelInfo {
 	const params = new Set(record.supported_parameters ?? []);
@@ -86,15 +145,21 @@ export function toModelInfo(record: OpenRouterModelRecord): OpenRouterModelInfo 
 			`The context window of this model is below ${MIN_CONTEXT_TOKENS} tokens, too small for the assistant`
 		);
 	}
-	const cacheRead = perMtok(record.pricing.input_cache_read);
-	const cacheWrite = perMtok(record.pricing.input_cache_write);
+	const base = {
+		input,
+		output,
+		cacheRead: nonNegative(perMtok(record.pricing.input_cache_read), input),
+		cacheWrite: nonNegative(perMtok(record.pricing.input_cache_write), input)
+	};
+	const longPrompt = longPromptOf(record.pricing.overrides ?? [], base);
 	const maxOutput = record.top_provider?.max_completion_tokens;
 	return {
 		label: record.name?.trim() || record.id,
 		inputUsdPerMtok: input,
 		outputUsdPerMtok: output,
-		cacheReadUsdPerMtok: cacheRead !== null && cacheRead >= 0 ? cacheRead : input,
-		cacheWriteUsdPerMtok: cacheWrite !== null && cacheWrite >= 0 ? cacheWrite : input,
+		cacheReadUsdPerMtok: base.cacheRead,
+		cacheWriteUsdPerMtok: base.cacheWrite,
+		longPrompt,
 		contextLength,
 		maxOutputTokens: typeof maxOutput === 'number' && maxOutput > 0 ? maxOutput : null,
 		supportsTools: true,

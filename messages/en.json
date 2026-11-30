@@ -219,6 +219,7 @@
 	"admin_models_enable": "Offer {model}",
 	"admin_models_in_use": "Used by {count} users",
 	"admin_models_default": "Server default",
+	"admin_models_long_prompt": "above {tokens} tokens: {input} in · {output} out",
 	"admin_models_context": "{tokens} tokens context",
 	"admin_models_photos": "Photos",
 	"admin_models_no_photos": "No photos",
