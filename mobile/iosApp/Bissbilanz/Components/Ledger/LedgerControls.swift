@@ -106,25 +106,15 @@ struct LedgerProgressViewStyle: ProgressViewStyle {
 
 // MARK: - Outlined field
 
-/// The outlined field: 48 high, 1.5 ink outline, radius 10, optional leading
-/// icon, 16 text. `.small` control size makes it 36 high for inline use.
-struct LedgerFieldStyle: TextFieldStyle {
-    var systemImage: String?
-
-    func _body(configuration: TextField<Self._Label>) -> some View {
-        LedgerFieldChrome(systemImage: systemImage) {
-            configuration
-        }
-    }
-}
-
-extension TextFieldStyle where Self == LedgerFieldStyle {
-    static var ledgerOutlined: LedgerFieldStyle {
-        LedgerFieldStyle()
-    }
-
-    static var ledgerSearch: LedgerFieldStyle {
-        LedgerFieldStyle(systemImage: "magnifyingglass")
+extension View {
+    /// The outlined field: 48 high, 1.5 ink outline, radius 10, optional
+    /// leading icon, 16 text. Apply it to a `TextField` (or any input);
+    /// `.controlSize(.small)` makes it 36 high for inline use. A modifier
+    /// rather than a `TextFieldStyle`: that protocol's `_body` is not
+    /// main-actor isolated, and wrapping the field from there trips Swift 6
+    /// region checking.
+    func ledgerOutlinedField(systemImage: String? = nil) -> some View {
+        LedgerFieldChrome(systemImage: systemImage) { self }
     }
 }
 

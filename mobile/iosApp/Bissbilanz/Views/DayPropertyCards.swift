@@ -84,7 +84,7 @@ struct WaterCard: View {
                     .controlSize(.small)
                 TextField(L10n.dayWaterInputLabel, text: $waterDraft)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.ledgerOutlined).controlSize(.small)
+                    .ledgerOutlinedField().controlSize(.small)
                     .frame(minWidth: 68)
                     .focused($focusedField, equals: .water)
                     .onSubmit(commitWater)
@@ -200,7 +200,7 @@ struct ActivityCard: View {
             adaptiveInputLayout {
                 TextField("0", text: $activityDraft)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.ledgerOutlined).controlSize(.small)
+                    .ledgerOutlinedField().controlSize(.small)
                     .frame(minWidth: 68)
                     .focused($focusedField, equals: .activity)
                     .onSubmit(commitActivity)
@@ -209,7 +209,7 @@ struct ActivityCard: View {
                     .font(.ledger(.caption))
                     .foregroundStyle(.secondary)
                 TextField(L10n.dayActivityNotePlaceholder, text: $activityNoteDraft)
-                    .textFieldStyle(.ledgerOutlined).controlSize(.small)
+                    .ledgerOutlinedField().controlSize(.small)
                     .focused($focusedField, equals: .activityNote)
                     .onSubmit(commitActivityNote)
                 if properties?.activityCalories != nil || !(properties?.activityNote ?? "").isEmpty {
