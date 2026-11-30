@@ -34,7 +34,9 @@ struct NOVAScoreCard: View {
         InsightCardView(
             title: L10n.insightsNovaScoreTitle,
             sectionId: "nova_score",
-            status: isInsufficient ? nil : L10n.insightsNovaTaggedPct(result.coveragePct.rounded0)
+            status: isInsufficient
+                ? nil
+                : L10n.ledgerNovaEntries(Int(result.sampleSize), tagged: result.coveragePct.rounded0)
         ) {
             if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodEntries7)
@@ -61,6 +63,11 @@ private struct NOVAScoreBody: View {
         return shares
     }
 
+    /// NOVA 1 against everything processed (2–4), as the design splits it.
+    private func unprocessedPct(_ rows: [(Int, String, Color, Double)]) -> Double {
+        rows.first { $0.0 == 1 }?.3 ?? 0
+    }
+
     var body: some View {
         let rows = shares
         VStack(alignment: .leading, spacing: 10) {
@@ -68,10 +75,7 @@ private struct NOVAScoreBody: View {
                 value: "\(result.ultraProcessedPct.rounded0)%",
                 caption: L10n.insightsNovaUltraProcessedLabel
             )
-            LedgerSplitBar(
-                segments: rows.map { LedgerSplitBar.Segment(id: "nova\($0.0)", share: $0.3, tint: $0.2) },
-                accessibilityLabel: rows.map { "\($0.1) \($0.3.rounded0)%" }.joined(separator: ", ")
-            )
+            NOVASplit(unprocessed: unprocessedPct(rows), processed: 100 - unprocessedPct(rows))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows, id: \.0) { id, label, _, pct in
                     InsightRow(label: L10n.insightsNovaRowFormat(id, label), value: "\(pct.rounded0)%")
@@ -80,6 +84,42 @@ private struct NOVAScoreBody: View {
             InsightFootnote(
                 text: L10n.insightsNovaBasedOn(Int(result.sampleSize), result.coveragePct.rounded0)
             )
+        }
+    }
+}
+
+/// Unprocessed (ink) against processed (tertiary), with the two shares under it.
+private struct NOVASplit: View {
+    let unprocessed: Double
+    let processed: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LedgerSplitBar(
+                segments: [
+                    LedgerSplitBar.Segment(id: "unprocessed", share: unprocessed, tint: Ledger.ink),
+                    LedgerSplitBar.Segment(id: "processed", share: processed, tint: Ledger.tertiary),
+                ],
+                accessibilityLabel: "\(L10n.ledgerNovaUnprocessed) \(unprocessed.rounded0)%, "
+                    + "\(L10n.ledgerNovaProcessed) \(processed.rounded0)%"
+            )
+            HStack(alignment: .firstTextBaseline) {
+                legend(L10n.ledgerNovaUnprocessed, unprocessed)
+                Spacer(minLength: 8)
+                legend(L10n.ledgerNovaProcessed, processed)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func legend(_ label: String, _ pct: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+            Text("\(pct.rounded0)%")
+                .ledgerType(.metaLarge)
+                .foregroundStyle(Ledger.ink)
         }
     }
 }
@@ -217,8 +257,8 @@ private struct DIIScoreBody: View {
 
     /// The index runs from strongly anti- to strongly pro-inflammatory; below
     /// zero is the good side.
-    private static let scale = -6.0 ... 6.0
-    private static let good = -6.0 ... 0.0
+    private static let scale = -5.0 ... 5.0
+    private static let good = -5.0 ... 0.0
 
     private var score: String {
         result.score < 0 ? "\u{2212}\((-result.score).rounded1)" : result.score.rounded1
@@ -232,9 +272,9 @@ private struct DIIScoreBody: View {
                 range: Self.scale,
                 goodBand: Self.good,
                 ticks: [
-                    LedgerScaleBar.Tick(value: -6, label: "\u{2212}6 \(L10n.ledgerAntiInflammatory)"),
+                    LedgerScaleBar.Tick(value: -5, label: "\u{2212}5"),
                     LedgerScaleBar.Tick(value: 0, label: "0"),
-                    LedgerScaleBar.Tick(value: 6, label: "+6 \(L10n.ledgerProInflammatory)"),
+                    LedgerScaleBar.Tick(value: 5, label: "+5"),
                 ],
                 accessibilityLabel: L10n.insightsDiiTitle,
                 accessibilityValue: result.score.rounded1
@@ -556,7 +596,7 @@ struct InsightScoreScale: View {
                 LedgerScaleBar.Tick(value: 100, label: "100"),
             ],
             accessibilityLabel: label,
-            accessibilityValue: "\(score.rounded0)/100"
+            accessibilityValue: L10n.ledgerScoreOf100(score.rounded0)
         )
     }
 }

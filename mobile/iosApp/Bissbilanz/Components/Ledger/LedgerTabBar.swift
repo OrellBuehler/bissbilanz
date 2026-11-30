@@ -28,18 +28,17 @@ struct LedgerTabBar<Plus: View>: View {
             Rectangle()
                 .fill(Ledger.hairline)
                 .frame(height: Ledger.Metric.hairline)
-            LedgerTabBarLayout {
+            LedgerTabBarLayout(plusIndex: plusIndex) {
                 ForEach(Array(items.prefix(plusIndex))) { item in
                     LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
                 }
                 plus
-                    .frame(maxWidth: .infinity)
                 ForEach(Array(items.dropFirst(plusIndex))) { item in
                     LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 7)
         }
         .background(Ledger.ground.ignoresSafeArea(edges: .bottom))
         // Like the system tab bar, the labels stop growing at large text sizes;
@@ -106,10 +105,14 @@ struct LedgerTabPlusGlyph: View {
     }
 }
 
-/// Lays the tab items out side by side, each as wide as its label plus an
-/// equal share of the space left over; when the labels do not fit, every
-/// item is narrowed in proportion and its text shrinks.
+/// Lays the tab items out side by side: the "+" (the subview at `plusIndex`)
+/// in a fixed 64-wide slot, every other item as wide as its label plus an
+/// equal share of the space left over; when the labels do not fit, they are
+/// narrowed in proportion and their text shrinks.
 struct LedgerTabBarLayout: Layout {
+    let plusIndex: Int
+    var plusWidth: CGFloat = 64
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
         let width = proposal.width ?? ideal.reduce(0) { $0 + $1.width }
@@ -119,19 +122,25 @@ struct LedgerTabBarLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
         guard !subviews.isEmpty else { return }
-        let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let hasPlus = subviews.indices.contains(plusIndex)
+        let itemCount = subviews.count - (hasPlus ? 1 : 0)
+        let available = bounds.width - (hasPlus ? plusWidth : 0)
+        var ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
+        if hasPlus { ideals[plusIndex] = 0 }
         let total = ideals.reduce(0, +)
-        let slack = bounds.width - total
+        let slack = available - total
         var x = bounds.minX
         for (index, subview) in subviews.enumerated() {
-            let width = if slack >= 0 {
-                ideals[index] + slack / CGFloat(subviews.count)
+            let width: CGFloat = if hasPlus && index == plusIndex {
+                plusWidth
+            } else if slack >= 0 {
+                ideals[index] + slack / CGFloat(max(itemCount, 1))
             } else {
-                ideals[index] * bounds.width / max(total, 1)
+                ideals[index] * available / max(total, 1)
             }
             subview.place(
-                at: CGPoint(x: x, y: bounds.midY),
-                anchor: .leading,
+                at: CGPoint(x: x + width / 2, y: bounds.midY),
+                anchor: .center,
                 proposal: ProposedViewSize(width: width, height: bounds.height)
             )
             x += width
@@ -151,6 +160,8 @@ struct LogFoodRequest: Identifiable {
     let id = UUID()
     let kind: Kind
     let date: String
+    /// Preselects the meal in Log food (the "+" on a dashboard meal).
+    var mealType: String?
 }
 
 @MainActor

@@ -423,15 +423,22 @@ struct DashboardView: View {
         } else {
             VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap) {
                 ForEach(mealGroups, id: \.0) { meal, mealEntries in
-                    // Label-based link like the fasting/weight/sleep cards —
-                    // the value-based variant stopped resolving its
-                    // destination on iOS 26.6 (card highlighted, no push).
-                    NavigationLink {
-                        DayLogView(date: dateString)
-                    } label: {
-                        MealCard(mealType: meal, entries: mealEntries)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // The header's "+" logs to this meal; the rows open
+                        // the day log. Kept apart so neither swallows the other.
+                        MealLedgerHeader(mealType: meal, entries: mealEntries) {
+                            logLauncher?.request = LogFoodRequest(kind: .search, date: dateString, mealType: meal)
+                        }
+                        // Label-based link like the fasting/weight/sleep cards —
+                        // the value-based variant stopped resolving its
+                        // destination on iOS 26.6 (card highlighted, no push).
+                        NavigationLink {
+                            DayLogView(date: dateString)
+                        } label: {
+                            MealLedgerRows(entries: mealEntries)
+                        }
+                        .buttonStyle(.ledgerPress)
                     }
-                    .buttonStyle(.ledgerPress)
                 }
             }
         }

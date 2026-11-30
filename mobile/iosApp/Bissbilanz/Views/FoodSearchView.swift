@@ -38,6 +38,8 @@ struct FoodSearchView: View {
     /// hand-off (`FoodVisualIntelligenceSearchIntent`) opens this screen with
     /// its best-guess label already typed in.
     var initialQuery: String?
+    /// The meal Log food opens on (a dashboard meal's "+"); the clock's otherwise.
+    var initialMealType: String?
 
     @State private var query = ""
     @State private var searchResults: [Food] = []
@@ -202,6 +204,9 @@ struct FoodSearchView: View {
         .task {
             if let initialQuery, !initialQuery.isEmpty {
                 query = initialQuery
+            }
+            if let initialMealType {
+                mealType = initialMealType
             }
             loadMealTypes()
             refreshRemaining()

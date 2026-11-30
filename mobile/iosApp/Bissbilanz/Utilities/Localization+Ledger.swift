@@ -22,11 +22,11 @@ extension L10n {
     }
 
     static var ledgerLogTo: String {
-        localized("ledger_log_to", en: "Log to", de: "Eintragen in")
+        localized("ledger_log_to", en: "Log to", de: "Erfassen für")
     }
 
     static func ledgerLogToMeal(_ meal: String) -> String {
-        localized("ledger_log_to_meal", en: "Log to \(meal)", de: "\(meal) eintragen")
+        localized("ledger_log_to_meal", en: "Log to \(meal)", de: "\(meal) erfassen")
     }
 
     static func ledgerAddAmount(_ amount: String) -> String {
@@ -34,15 +34,15 @@ extension L10n {
     }
 
     static func ledgerLeavesToday(_ kcal: String) -> String {
-        localized("ledger_leaves_today", en: "leaves \(kcal) kcal today", de: "heute bleiben \(kcal) kcal")
+        localized("ledger_leaves_today", en: "leaves \(kcal) kcal today", de: "heute noch \(kcal) kcal")
     }
 
     static func ledgerLeavesThatDay(_ kcal: String) -> String {
-        localized("ledger_leaves_that_day", en: "leaves \(kcal) kcal that day", de: "an dem Tag bleiben \(kcal) kcal")
+        localized("ledger_leaves_that_day", en: "leaves \(kcal) kcal that day", de: "an dem Tag noch \(kcal) kcal")
     }
 
     static var ledgerAllFoods: String {
-        localized("ledger_all_foods", en: "All foods", de: "Alle")
+        localized("ledger_all_foods", en: "All foods", de: "Alle Lebensmittel")
     }
 
     static func ledgerPerAmount(_ amount: String) -> String {
@@ -50,7 +50,7 @@ extension L10n {
     }
 
     static var ledgerLogWithDetails: String {
-        localized("ledger_log_with_details", en: "Log with details", de: "Mit Details eintragen")
+        localized("ledger_log_with_details", en: "Log with details\u{2026}", de: "Mit Details erfassen\u{2026}")
     }
 
     static var ledgerLess: String {
@@ -78,7 +78,7 @@ extension L10n {
     }
 
     static var ledgerOmegaIdealLimit: String {
-        localized("ledger_omega_ideal_limit", en: "4:1 ideal limit", de: "4:1 Idealgrenze")
+        localized("ledger_omega_ideal_limit", en: "4:1 ideal limit", de: "4:1 Grenze")
     }
 
     static var ledgerNovaUnprocessed: String {
@@ -89,24 +89,36 @@ extension L10n {
         localized("ledger_nova_processed", en: "Processed", de: "Verarbeitet")
     }
 
-    static var ledgerNovaUltra: String {
-        localized("ledger_nova_ultra", en: "Ultra", de: "Hoch")
-    }
-
     static func ledgerTabBadge(_ count: Int) -> String {
         localized("ledger_tab_badge", en: "\(count) need attention", de: "\(count) brauchen Aufmerksamkeit")
     }
 
-    static var ledgerAntiInflammatory: String {
-        localized("ledger_anti_inflammatory", en: "anti", de: "anti")
-    }
-
-    static var ledgerProInflammatory: String {
-        localized("ledger_pro_inflammatory", en: "pro", de: "pro")
-    }
-
     static var ledgerClearSearch: String {
         localized("ledger_clear_search", en: "Clear search", de: "Suche löschen")
+    }
+
+    static func ledgerAddToMeal(_ meal: String) -> String {
+        localized("ledger_add_to_meal", en: "Add to \(meal)", de: "Zu \(meal) hinzufügen")
+    }
+
+    static func ledgerRangeShort(_ days: Int) -> String {
+        localized("ledger_range_short", en: "\(days)d", de: "\(days)T")
+    }
+
+    static func ledgerNovaEntries(_ count: Int, tagged: Int) -> String {
+        localized("ledger_nova_entries", en: "\(count) entries, \(tagged)% tagged", de: "\(count) Einträge, \(tagged)% zugeordnet")
+    }
+
+    static func ledgerScoreOf100(_ score: Int) -> String {
+        localized("ledger_score_of_100", en: "\(score) of 100", de: "\(score) von 100")
+    }
+
+    static var ledgerTabSupplements: String {
+        localized("ledger_tab_supplements", en: "Supplements", de: "Supplemente")
+    }
+
+    static var ledgerTabSuggestions: String {
+        localized("ledger_tab_suggestions", en: "Suggestions", de: "Vorschläge")
     }
 
     private static func localized(_ key: String, en: String, de: String) -> String {

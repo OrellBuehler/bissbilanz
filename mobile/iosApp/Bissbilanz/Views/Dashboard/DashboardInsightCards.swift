@@ -70,14 +70,14 @@ private struct DashboardTrendChart: View {
 }
 
 /// Favorites as picker rows: the row opens the full log form, the accent "+"
-/// logs one serving to the meal the clock suggests. The first five; the rest
+/// logs one serving to the meal the clock suggests. The first eight; the rest
 /// are one tap away on the favorites screen.
 struct DashboardFavoritesSection: View {
     let foods: [Food]
     let onSelect: (Food) -> Void
     let onQuickLog: (Food) -> Void
 
-    private static let limit = 5
+    private static let limit = 8
 
     var body: some View {
         if !foods.isEmpty {

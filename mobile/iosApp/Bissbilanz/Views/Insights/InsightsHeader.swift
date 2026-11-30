@@ -18,7 +18,7 @@ struct InsightsHeader: View {
             LedgerSegmentedRange(
                 selection: $range,
                 options: Self.ranges,
-                label: { "\($0)d" },
+                label: { L10n.ledgerRangeShort($0) },
                 accessibilityLabel: L10n.period
             )
         }

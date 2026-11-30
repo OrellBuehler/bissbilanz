@@ -46,6 +46,18 @@ extension NavigableTab {
     }
 }
 
+extension NavigableTab {
+    /// The label in the Ledger tab bar: the screen's name, shortened where the
+    /// German one would not fit next to four others.
+    var tabBarLabel: String {
+        switch self {
+        case .supplements: L10n.ledgerTabSupplements
+        case .recipeSuggestions: L10n.ledgerTabSuggestions
+        default: label
+        }
+    }
+}
+
 struct ContentView: View {
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(AuthManager.self) private var authManager
@@ -101,7 +113,7 @@ struct ContentView: View {
     private var tabBarItems: [LedgerTabItem] {
         var items = [LedgerTabItem(id: TabBarLayout.homeId, title: L10n.today)]
         for tab in visibleTabs {
-            items.append(LedgerTabItem(id: tab.rawValue, title: tab.label, badge: badgeCount(for: tab)))
+            items.append(LedgerTabItem(id: tab.rawValue, title: tab.tabBarLabel, badge: badgeCount(for: tab)))
         }
         items.append(LedgerTabItem(id: TabBarLayout.settingsId, title: L10n.more))
         return items
@@ -178,7 +190,7 @@ struct ContentView: View {
             switch request.kind {
             case .search:
                 NavigationStack {
-                    FoodSearchView(date: request.date)
+                    FoodSearchView(date: request.date, initialMealType: request.mealType)
                 }
             case .quickEntry:
                 QuickEntrySheet(date: request.date) {}

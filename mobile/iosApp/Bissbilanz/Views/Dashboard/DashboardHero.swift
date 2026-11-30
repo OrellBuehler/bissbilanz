@@ -124,6 +124,9 @@ struct DashboardHeader<Actions: View>: View {
             DashboardHeaderTitle(date: date, onToday: onToday)
         } trailing: {
             actions
+            if !date.isToday {
+                LedgerIconButton(systemImage: "calendar", accessibilityLabel: L10n.goToToday, action: onToday)
+            }
             LedgerIconButton(systemImage: "chevron.left", accessibilityLabel: L10n.previousDay, action: onPrevious)
             LedgerIconButton(systemImage: "chevron.right", accessibilityLabel: L10n.nextDay, action: onNext)
                 .disabled(date.isToday)
