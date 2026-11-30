@@ -6,6 +6,11 @@ name: Store Screenshots (Android)
 # store/promo/screens-android/ and render the promo images (store/promo/README.md).
 on:
   workflow_dispatch:
+    inputs:
+      review:
+        description: Also capture the extra design-review screens (not store screenshots)
+        type: boolean
+        default: false
   # Also when the capture itself changes, so a broken script or seed shows up
   # on the pull request instead of on the next manual run.
   pull_request:
@@ -84,7 +89,7 @@ jobs:
           working-directory: ${{ github.workspace }}
           script: |
             adb install -r -t mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
-            ./scripts/android/store-screenshots.sh ${{ runner.temp }}/store-screenshots
+            REVIEW_SHOTS=${{ inputs.review && '1' || '' }} ./scripts/android/store-screenshots.sh ${{ runner.temp }}/store-screenshots
 
       - name: Upload screenshots
         if: always()

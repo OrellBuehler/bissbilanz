@@ -7,6 +7,8 @@
 #
 # Usage: store-screenshots.sh <output dir>
 # Needs: adb with exactly one emulator running and the Debug APK installed.
+# REVIEW_SHOTS=1 also captures more screens into <output dir>/<locale>/review/ for design
+# review; they are not store screenshots.
 set -euo pipefail
 
 OUT_DIR="$1"
@@ -197,7 +199,7 @@ shoot() {
   fi
   local file="$OUT_DIR/$locale/$name.png"
   local attempt texts
-  mkdir -p "$OUT_DIR/$locale"
+  mkdir -p "$(dirname "$file")"
   for attempt in $(seq 1 "$ATTEMPTS"); do
     log "$locale/$name (attempt $attempt)"
     if ! launch "$screen" "$insights_tab"; then
@@ -253,25 +255,38 @@ failed=0
 
 for locale in en de; do
   if [ "$locale" = "en" ]; then
-    breakfast="Breakfast"
+    # Meal names are section headers, which are set in capitals.
+    breakfast="BREAKFAST"
     log_food_result="Basmati rice"
     foods_ready="Almonds"
     insights_ready="Overview"
     weight_ready="Weight Log"
     nutrients_ready="Salmon fillet"
-    vitamins="Vitamins"
+    vitamins="VITAMINS"
     recipe_ready="Start cooking"
     SEARCH_QUERY="rice"
+    nutrition_tab="Nutrition"
+    settings_ready="Settings"
+    favorites_ready="Favorites"
+    recipes_ready="Recipes"
+    sleep_ready="Sleep"
+    calendar_ready="Calendar"
   else
-    breakfast="Frühstück"
+    breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
     foods_ready="Apfel"
     insights_ready="Übersicht"
     weight_ready="Gewichtsverlauf"
     nutrients_ready="Lachsfilet"
-    vitamins="Vitamine"
+    vitamins="VITAMINE"
     recipe_ready="Kochen starten"
     SEARCH_QUERY="reis"
+    nutrition_tab="Ernährung"
+    settings_ready="Einstellungen"
+    favorites_ready="Favoriten"
+    recipes_ready="Rezepte"
+    sleep_ready="Schlaf"
+    calendar_ready="Kalender"
   fi
 
   reset_app "$locale"
@@ -288,10 +303,26 @@ for locale in en de; do
   shoot "$locale" weight weight "" "$weight_ready" || failed=1
   shoot "$locale" recipe recipe "" "$recipe_ready" || failed=1
   shoot "$locale" nutrients nutrients "" "$nutrients_ready" scroll_to_nutrients "$vitamins" || failed=1
+  if [ -n "${REVIEW_SHOTS:-}" ]; then
+    shoot "$locale" review/food nutrients "" "$nutrients_ready" || failed=1
+    shoot "$locale" review/insights-nutrition insights nutrition "$nutrition_tab" || failed=1
+    shoot "$locale" review/settings settings "" "$settings_ready" || failed=1
+    shoot "$locale" review/favorites favorites "" "$favorites_ready" || failed=1
+    shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
+    shoot "$locale" review/sleep sleep "" "$sleep_ready" || failed=1
+    shoot "$locale" review/calendar calendar "" "$calendar_ready" || failed=1
+  fi
 
   adb shell cmd uimode night yes
   shoot "$locale" dashboard-dark home "" "$breakfast" || failed=1
   shoot "$locale" insights-dark insights overview "$insights_ready" || failed=1
+  if [ -n "${REVIEW_SHOTS:-}" ]; then
+    LAUNCH_QUERY="$SEARCH_QUERY"
+    shoot "$locale" review/log-food-dark log-food "" "$log_food_result" || failed=1
+    LAUNCH_QUERY=""
+    shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
+    shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+  fi
 done
 
 exit "$failed"

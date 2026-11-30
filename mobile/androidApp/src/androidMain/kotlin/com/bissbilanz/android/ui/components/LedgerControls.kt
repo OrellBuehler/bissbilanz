@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
@@ -426,6 +428,7 @@ fun SegmentedRange(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     segmentWidth: Dp? = 48.dp,
+    descriptions: List<String>? = null,
 ) {
     SingleChoiceSegmentedButtonRow(modifier = modifier.height(Dimens.SegmentHeight)) {
         options.forEachIndexed { index, label ->
@@ -434,7 +437,13 @@ fun SegmentedRange(
                 onClick = { onSelect(index) },
                 index = index,
                 count = options.size,
-                modifier = if (segmentWidth != null) Modifier.width(segmentWidth) else Modifier.weight(1f),
+                modifier =
+                    (if (segmentWidth != null) Modifier.width(segmentWidth) else Modifier.weight(1f))
+                        .then(
+                            descriptions?.getOrNull(index)?.let { description ->
+                                Modifier.semantics { contentDescription = description }
+                            } ?: Modifier,
+                        ),
             ) {
                 Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

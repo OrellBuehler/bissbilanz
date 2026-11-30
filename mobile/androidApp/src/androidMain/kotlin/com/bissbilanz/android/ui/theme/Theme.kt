@@ -14,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // The app's fixed graphic colours, kept as constants because many call sites pass them
 // around as data (a macro's colour, a chart series) and the home-screen widgets draw with
@@ -36,6 +37,16 @@ val FastingIndigo = Color(0xFF6366F1)
 // same two tones are used on web and iOS.
 val WaterCyan = Color(0xFF06B6D4)
 val ActivityViolet = Color(0xFF8B5CF6)
+
+/** The official Nutri-Score letter colours, A to E. */
+val NutriScoreColors =
+    listOf(Color(0xFF038141), Color(0xFF85BB2F), Color(0xFFFECB02), Color(0xFFEE8100), Color(0xFFE63E11))
+
+/** The NOVA group colours, 1 to 4, as Open Food Facts draws them. */
+val NovaColors = listOf(Color(0xFF038141), Color(0xFFFECB02), Color(0xFFEE8100), Color(0xFFE63E11))
+
+/** Readable text on one of the scale colours above. */
+fun onScaleColor(background: Color): Color = if (background.luminance() > 0.3f) LightLedgerColors.ink else Color.White
 
 /**
  * Text-safe equivalents of the macro colours, resolved per theme.

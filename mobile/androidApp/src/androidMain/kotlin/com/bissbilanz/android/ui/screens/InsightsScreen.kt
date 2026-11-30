@@ -35,12 +35,11 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.CalendarHeatmap
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.MacroRadarChart
 import com.bissbilanz.android.ui.components.MacroSource
 import com.bissbilanz.android.ui.components.MacroSourcesSheet
@@ -48,8 +47,11 @@ import com.bissbilanz.android.ui.components.MealColors
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RadarAxis
 import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.SimpleLineChart
 import com.bissbilanz.android.ui.components.SimplePieChart
+import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.insights.AdaptiveTDEECard
 import com.bissbilanz.android.ui.components.insights.CaffeineSleepCard
 import com.bissbilanz.android.ui.components.insights.CaloricLagCard
@@ -79,10 +81,12 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.FatYellow
 import com.bissbilanz.android.ui.theme.FiberGreen
 import com.bissbilanz.android.ui.theme.GentleSpring
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.ProteinRed
 import com.bissbilanz.android.ui.theme.macroTextTone
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatDayRange
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.model.DailyStatsEntry
 import com.bissbilanz.model.Goals
@@ -92,10 +96,13 @@ import com.bissbilanz.model.SleepEntry
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.formatDecimal1
 import com.bissbilanz.util.formatNutrient
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +144,12 @@ fun InsightsScreen(
             stringResource(R.string.insights_range_30_days),
             stringResource(R.string.insights_range_90_days),
         )
+    val shortRanges =
+        listOf(
+            stringResource(R.string.insights_range_7_short),
+            stringResource(R.string.insights_range_30_short),
+            stringResource(R.string.insights_range_90_short),
+        )
 
     // Nutrition, Weight and Sleep analytics are now computed on-device from the
     // local DB (AnalyticsRepository -> LocalAnalytics), so every tab works in both
@@ -171,11 +184,26 @@ fun InsightsScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            val rangeDays =
+                when (selectedRange) {
+                    0 -> 7
+                    1 -> 30
+                    else -> 90
+                }
             AppTopBar(
                 stringResource(R.string.settings_nav_insights),
                 scrollBehavior,
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
-            )
+                eyebrow = formatDayRange(Clock.System.todayIn(TimeZone.currentSystemDefault()), rangeDays),
+            ) {
+                SegmentedRange(
+                    options = shortRanges,
+                    descriptions = ranges,
+                    selectedIndex = selectedRange,
+                    onSelect = { viewModel.selectRange(it) },
+                    modifier = Modifier.padding(end = Dimens.ScreenPadding - 4.dp),
+                )
+            }
         },
     ) { padding ->
         PullToRefreshWrapper(
@@ -190,80 +218,33 @@ fun InsightsScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    ranges.forEachIndexed { index, label ->
-                        LedgerSegmentedButton(
-                            selected = selectedRange == index,
-                            onClick = { viewModel.selectRange(index) },
-                            index = index,
-                            count = ranges.size,
-                        ) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
-                    modifier = Modifier.fillMaxWidth(),
-                    edgePadding = 0.dp,
-                ) {
-                    tabs.forEach { (index, title) ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { viewModel.selectTab(index) },
-                            text = { Text(title) },
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+                UnderlineTabs(
+                    tabs = tabs.map { it.second },
+                    selectedIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
+                    onSelect = { viewModel.selectTab(tabs[it].first) },
+                )
+                Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                 when (selectedTab) {
                     0 -> {
                         // Streaks
                         streaks?.let { s ->
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        stringResource(R.string.insights_streaks),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                "${s.currentStreak}",
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                color = CaloriesBlue.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_streaks_current),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                "${s.longestStreak}",
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                color = FiberGreen.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_streaks_longest),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            SectionHeader(stringResource(R.string.insights_streaks))
+                            LedgerRow(
+                                label = stringResource(R.string.insights_streaks_current),
+                                value = "${s.currentStreak}",
+                                valueColor = Ledger.colors.ink,
+                                valueStyle = Ledger.type.rowValueLarge,
+                            )
+                            LedgerRow(
+                                label = stringResource(R.string.insights_streaks_longest),
+                                value = "${s.longestStreak}",
+                                valueColor = Ledger.colors.ink,
+                                valueStyle = Ledger.type.rowValueLarge,
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(Dimens.CardGap))
@@ -328,7 +309,7 @@ fun InsightsScreen(
                         // 2. Goal Adherence
                         if (goals != null && dailyStats.isNotEmpty()) {
                             GoalAdherenceCard(dailyStats, goals!!, prefs)
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 3. Calendar Heatmap
@@ -344,7 +325,7 @@ fun InsightsScreen(
                                     onDayClick = { },
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 4. Macro Balance Radar
@@ -415,7 +396,7 @@ fun InsightsScreen(
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 5. Meal Distribution
@@ -430,7 +411,7 @@ fun InsightsScreen(
                                     Spacer(modifier = Modifier.height(12.dp))
                                     MealBreakdownLegend(mealBreakdown, totalCalories)
                                 }
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(Dimens.CardGap))
                             }
                         }
 
@@ -502,43 +483,43 @@ fun InsightsScreen(
                         if (hasNutritionContent || !nutritionLoading) {
                             novaResult?.let {
                                 NOVAScoreCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             omegaResult?.let {
                                 OmegaRatioCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             diiResult?.let {
                                 DIIScoreCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             tefResult?.let {
                                 TEFCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             proteinDistResult?.let {
                                 ProteinDistributionCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             frontLoadResult?.let {
                                 CalorieFrontLoadingCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             calorieCyclingResult?.let {
                                 CalorieCyclingCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             weekdayWeekendResult?.let {
                                 WeekdayWeekendCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             mealRegularityResult?.let {
                                 MealRegularityCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             foodDiversityResult?.let {
                                 FoodDiversityCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                         }
                     }
@@ -561,30 +542,30 @@ fun InsightsScreen(
                         if (hasWeightContent || !weightLoading) {
                             tdeeResult?.let {
                                 AdaptiveTDEECard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             plateauResult?.let {
                                 PlateauDetectionCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             weightForecastResult?.let {
                                 WeightForecastCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             sodiumWeightResult?.let {
                                 SodiumWeightCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             caloricLagResult?.let {
                                 CaloricLagCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             if (macroImpactResult.isNotEmpty()) {
                                 MacroImpactCard(macroImpactResult)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             MealTimingWeightCard(mealTimingSummary)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             if (nutrientAdequacyResult.isNotEmpty()) {
                                 NutrientAdequacyCard(nutrientAdequacyResult)
                             }
@@ -849,11 +830,11 @@ fun InsightsScreen(
                         AnalyticsLoadingIndicator(sleepLoading, hasSleepContent)
                         if (hasSleepContent || !sleepLoading) {
                             FoodSleepCard(foodSleepResult)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             NutrientSleepCard(nutrientSleepCorrelations)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             PreSleepWindowCard(preSleepTimingSummary)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             CaffeineSleepCard(caffeineSleepResult)
                         }
 

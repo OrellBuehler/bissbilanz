@@ -289,7 +289,7 @@ fun ScaleBar(
 
 /**
  * Tick labels under a [ScaleBar]: the first is left-aligned, the last right-aligned, the ones
- * in between start at their position, each pushed right of its predecessor if they would touch.
+ * in between centred on their position, each pushed right of its predecessor if they would touch.
  */
 @Composable
 private fun ScaleTicks(ticks: List<ScaleTick>) {
@@ -311,7 +311,7 @@ private fun ScaleTicks(ticks: List<ScaleTick>) {
                     when (index) {
                         0 -> 0
                         placeables.lastIndex -> width - placeable.width
-                        else -> at
+                        else -> at - placeable.width / 2
                     }
                 val x = desired.coerceAtLeast(minX).coerceAtMost((width - placeable.width).coerceAtLeast(0))
                 placeable.place(x, 0)

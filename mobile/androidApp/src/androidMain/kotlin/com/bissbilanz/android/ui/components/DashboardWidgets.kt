@@ -1,6 +1,5 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,10 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,7 +19,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,13 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,9 +41,7 @@ import com.bissbilanz.analytics.SuggestionMacros
 import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.suggestRecipes
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.ui.viewmodels.SuggestedRecipe
@@ -95,27 +86,10 @@ private fun WidgetCard(
     action: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(Dimens.CardPadding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(icon = icon, tint = MaterialTheme.colorScheme.primary, size = 32.dp)
-                    Spacer(modifier = Modifier.width(Dimens.ListGap + 2.dp))
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                action?.invoke()
-            }
-            Spacer(modifier = Modifier.height(Dimens.CardGap))
-            content()
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(title) { action?.invoke() }
+        Spacer(modifier = Modifier.height(12.dp))
+        content()
     }
 }
 
@@ -168,7 +142,7 @@ fun CalorieTrendWidget(
         } else {
             SimpleLineChart(
                 data = calories.map { it.toFloat() },
-                color = CaloriesBlue,
+                color = Ledger.colors.accent,
                 modifier = Modifier.fillMaxWidth().height(96.dp),
                 unit = stringResource(R.string.unit_kcal),
             )
@@ -258,9 +232,7 @@ fun FavoritesQuickLogWidget(
         title = stringResource(R.string.favorites_title),
         icon = Icons.Default.Star,
         modifier = modifier,
-        action = {
-            TextButton(onClick = onViewAll) { Text(stringResource(R.string.chart_view_all)) }
-        },
+        action = { SectionTextAction(stringResource(R.string.chart_view_all), onViewAll) },
     ) {
         val loadedFavorites = favorites
         if (loadedFavorites == null) {
@@ -343,26 +315,17 @@ fun MealBreakdownWidget(
             )
         } else {
             val max = meals.maxOf { it.second }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 meals.forEach { (meal, calories) ->
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(mealTypeDisplayName(meal), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Text(
-                                stringResource(R.string.format_kcal, calories.formatAsInt()),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = CaloriesBlue.macroTextTone(),
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Text(mealTypeDisplayName(meal), style = Ledger.type.bodyDense, modifier = Modifier.weight(1f))
+                            Text(calories.formatAsInt(), style = Ledger.type.rowValue, color = Ledger.colors.secondary)
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        AppProgressBar(
-                            progress = (calories / max).toFloat(),
-                            color = CaloriesBlue,
-                        )
+                        LedgerBar(progress = (calories / max).toFloat(), color = Ledger.colors.accent)
                     }
                 }
             }
@@ -416,27 +379,12 @@ fun TopFoodsWidget(
                 )
 
             else ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column {
                     foods?.forEach { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                item.foodName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.dashboard_top_foods_count, item.count),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        LedgerRow(
+                            label = item.foodName,
+                            value = stringResource(R.string.dashboard_top_foods_count, item.count),
+                        )
                     }
                 }
         }
@@ -557,9 +505,7 @@ fun RecipeSuggestionsWidget(
         title = stringResource(R.string.recipe_suggestions_title),
         icon = Icons.Default.Lightbulb,
         modifier = modifier,
-        action = {
-            TextButton(onClick = onViewAll) { Text(stringResource(R.string.chart_view_all)) }
-        },
+        action = { SectionTextAction(stringResource(R.string.chart_view_all), onViewAll) },
     ) {
         when {
             loadedRecipes == null -> Spacer(modifier = Modifier.height(32.dp))
@@ -579,45 +525,20 @@ fun RecipeSuggestionsWidget(
                 )
 
             else ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     suggestions.forEach { suggested ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { pendingSuggestion = suggested }
-                                    .heightIn(min = 48.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                suggested.recipe.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
+                        LedgerRow(
+                            label = suggested.recipe.name,
+                            suffix =
                                 stringResource(
                                     R.string.recipe_suggestions_servings_chip,
                                     suggested.suggestion.servings.toDisplayString(),
                                 ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                stringResource(
-                                    R.string.format_kcal,
-                                    suggested.suggestion.macros.calories
-                                        .formatAsInt(),
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CaloriesBlue.macroTextTone(),
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
+                            value =
+                                suggested.suggestion.macros.calories
+                                    .formatAsInt(),
+                            onClick = { pendingSuggestion = suggested },
+                        )
                     }
                 }
         }

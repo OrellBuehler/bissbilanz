@@ -223,6 +223,45 @@ fun SectionHeader(
     }
 }
 
+/**
+ * A small icon action inside a [SectionHeader] (add to a meal, clear a value). Drawn at 20dp
+ * so the header keeps its height; the touch target still extends to the platform minimum.
+ */
+@Composable
+fun SectionIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Ledger.colors.secondary,
+) {
+    Box(
+        modifier =
+            modifier
+                .size(24.dp)
+                .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** A link inside a [SectionHeader] ("View all"): 13sp in the accent colour. */
+@Composable
+fun SectionTextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        style = Ledger.type.labelMedium,
+        color = Ledger.colors.accent,
+        maxLines = 1,
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
 /** A section header status ("Optimal", "94 entries"): 12sp, [color] for a verdict. */
 @Composable
 fun SectionStatus(

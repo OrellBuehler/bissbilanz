@@ -2,21 +2,20 @@ package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.util.toLocalizedDoubleOrNull
@@ -53,80 +52,53 @@ fun WeightWidget(
         }
     }
 
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.weight_widget_title)) {
+            SectionTextAction(stringResource(R.string.chart_view_all), onViewAll)
+        }
+        if (latestEntry != null) {
+            LedgerRow(
+                label = formatIsoDate(latestEntry.entryDate),
+                value = stringResource(R.string.weight_kg_value, formatLocalizedNumber(latestEntry.weightKg, 1)),
+                valueStyle = Ledger.type.rowValueLarge,
+                valueColor = Ledger.colors.ink,
+            )
+        }
+
+        if (loadedEntries != null && todayEntry == null) {
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.MonitorWeight,
-                        contentDescription = stringResource(R.string.weight_widget_title),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.weight_widget_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                TextButton(onClick = onViewAll) {
-                    Text(stringResource(R.string.chart_view_all))
-                }
-            }
-
-            if (latestEntry != null) {
-                Text(
-                    stringResource(R.string.weight_kg_value, "%.1f".format(latestEntry.weightKg)),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                OutlinedTextField(
+                    value = weightInput,
+                    onValueChange = { weightInput = it },
+                    label = { Text(stringResource(R.string.weight_kg_unit)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
                 )
-                Text(
-                    formatIsoDate(latestEntry.entryDate),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            if (loadedEntries != null && todayEntry == null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = weightInput,
-                        onValueChange = { weightInput = it },
-                        label = { Text(stringResource(R.string.weight_kg_unit)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    PrimaryButton(
-                        onClick = {
-                            val kg = weightInput.toLocalizedDoubleOrNull()
-                            if (kg != null) {
-                                scope.launch {
-                                    try {
-                                        weightRepo.createEntry(WeightCreate(weightKg = kg, entryDate = date))
-                                        weightInput = ""
-                                    } catch (e: Exception) {
-                                        if (e is kotlinx.coroutines.CancellationException) throw e
-                                        errorReporter.captureException(e)
-                                        onError(logFailedMessage)
-                                    }
+                PrimaryButton(
+                    onClick = {
+                        val kg = weightInput.toLocalizedDoubleOrNull()
+                        if (kg != null) {
+                            scope.launch {
+                                try {
+                                    weightRepo.createEntry(WeightCreate(weightKg = kg, entryDate = date))
+                                    weightInput = ""
+                                } catch (e: Exception) {
+                                    if (e is kotlinx.coroutines.CancellationException) throw e
+                                    errorReporter.captureException(e)
+                                    onError(logFailedMessage)
                                 }
                             }
-                        },
-                        enabled = weightInput.toLocalizedDoubleOrNull() != null,
-                    ) {
-                        Text(stringResource(R.string.food_detail_log))
-                    }
+                        }
+                    },
+                    enabled = weightInput.toLocalizedDoubleOrNull() != null,
+                ) {
+                    Text(stringResource(R.string.food_detail_log), maxLines = 1)
                 }
             }
         }

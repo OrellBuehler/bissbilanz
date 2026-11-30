@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppCardDefaults
+import com.bissbilanz.android.ui.theme.Ledger
 
 /**
  * A dismissible, inline nudge toward a feature that has no single persistent control to
@@ -44,7 +45,7 @@ fun HintCard(
 ) {
     AppCard(
         modifier = modifier.fillMaxWidth(),
-        colors = AppCardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors = AppCardDefaults.colors(containerColor = Ledger.colors.raised),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {

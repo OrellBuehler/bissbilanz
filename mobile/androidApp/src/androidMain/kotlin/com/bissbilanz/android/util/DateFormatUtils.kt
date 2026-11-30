@@ -56,6 +56,24 @@ fun formatShortDate(
         .format(java.time.LocalDate.of(date.year, date.month.number, date.day))
 }
 
+/** Numeric day and month without the year ("30.11." in German, "11/30" in English), for ranges. */
+fun formatDayMonth(
+    date: LocalDate,
+    locale: Locale = Locale.getDefault(),
+): String =
+    DateTimeFormatter
+        .ofPattern(
+            android.text.format.DateFormat
+                .getBestDateTimePattern(locale, "dM"),
+            locale,
+        ).format(java.time.LocalDate.of(date.year, date.month.number, date.day))
+
+/** "24.11. – 30.11.": the [days] days ending on [end], as an insights range eyebrow. */
+fun formatDayRange(
+    end: LocalDate,
+    days: Int,
+): String = "${formatDayMonth(end.minus(days - 1, DateTimeUnit.DAY))} – ${formatDayMonth(end)}"
+
 /**
  * Abbreviated month and year for a month header ("Okt. 2026" / "Oct 2026"); the full
  * month name is too wide for a header between two arrow buttons in German.

@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,12 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.ActivityViolet
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.WaterCyan
 import com.bissbilanz.api.generated.model.DayProperties
 import kotlinx.coroutines.delay
@@ -44,10 +40,8 @@ fun WaterCard(
     onClearWater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            WaterSection(waterMl, waterGoalMl, onAddWater, onSetWater, onClearWater)
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        WaterSection(waterMl, waterGoalMl, onAddWater, onSetWater, onClearWater)
     }
 }
 
@@ -60,10 +54,8 @@ fun ActivityCard(
     onClearActivity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            ActivitySection(activityCalories, activityCaloriesSource, activityNote, onSetActivity, onClearActivity)
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        ActivitySection(activityCalories, activityCaloriesSource, activityNote, onSetActivity, onClearActivity)
     }
 }
 
@@ -73,10 +65,8 @@ fun NotesCard(
     onNotesChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            NotesSection(notes, onNotesChanged)
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        NotesSection(notes, onNotesChanged)
     }
 }
 
@@ -101,28 +91,19 @@ private fun WaterSection(
         onDispose { commitDraft() }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon = Icons.Default.WaterDrop, tint = WaterCyan, size = 32.dp)
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            stringResource(R.string.day_water_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
+    SectionHeader(stringResource(R.string.day_water_title)) {
         Text(
             stringResource(R.string.day_water_progress, current, waterGoalMl),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Ledger.type.rowTotal,
+            color = Ledger.colors.ink,
+            maxLines = 1,
         )
         if (waterMl != null) {
-            IconButton(onClick = onClearWater) {
-                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.day_water_clear))
-            }
+            SectionIconAction(Icons.Default.Clear, stringResource(R.string.day_water_clear), onClearWater)
         }
     }
-    Spacer(modifier = Modifier.height(8.dp))
-    AppProgressBar(
+    Spacer(modifier = Modifier.height(12.dp))
+    LedgerBar(
         progress = current.toFloat() / waterGoalMl.coerceAtLeast(1),
         color = WaterCyan,
     )
@@ -131,8 +112,8 @@ private fun WaterSection(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SecondaryButton(onClick = { onAddWater(250) }) { Text(stringResource(R.string.day_water_add, 250)) }
-        SecondaryButton(onClick = { onAddWater(500) }) { Text(stringResource(R.string.day_water_add, 500)) }
+        SecondaryButton(onClick = { onAddWater(250) }) { Text(stringResource(R.string.day_water_add, 250), maxLines = 1) }
+        SecondaryButton(onClick = { onAddWater(500) }) { Text(stringResource(R.string.day_water_add, 500), maxLines = 1) }
         OutlinedTextField(
             value = draft,
             onValueChange = { draft = it },
@@ -174,23 +155,13 @@ private fun ActivitySection(
         onDispose { commit() }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon = Icons.AutoMirrored.Filled.DirectionsRun, tint = ActivityViolet, size = 32.dp)
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            stringResource(R.string.day_activity_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
+    SectionHeader(stringResource(R.string.day_activity_title)) {
         if (activityCalories != null || !activityNote.isNullOrBlank()) {
-            IconButton(onClick = onClearActivity) {
-                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.day_activity_clear))
-            }
+            SectionIconAction(Icons.Default.Clear, stringResource(R.string.day_activity_clear), onClearActivity)
         }
     }
     activitySourceLabel(activityCaloriesSource)?.let { label ->
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Default.Sync,
@@ -202,7 +173,7 @@ private fun ActivitySection(
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(12.dp))
     OutlinedTextField(
         value = caloriesDraft,
         onValueChange = { caloriesDraft = it },
@@ -270,20 +241,8 @@ private fun NotesSection(
         }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.AutoMirrored.Filled.Notes,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            stringResource(R.string.day_notes_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-    Spacer(modifier = Modifier.height(8.dp))
+    SectionHeader(stringResource(R.string.day_notes_title))
+    Spacer(modifier = Modifier.height(12.dp))
     OutlinedTextField(
         value = draft,
         onValueChange = { draft = it },

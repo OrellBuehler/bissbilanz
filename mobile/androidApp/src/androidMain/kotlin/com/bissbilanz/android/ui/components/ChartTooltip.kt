@@ -58,8 +58,8 @@ fun BoxScope.ChartTooltip(
         Surface(
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.inverseSurface,
-            tonalElevation = 4.dp,
-            shadowElevation = 4.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.onSizeChanged { tooltipSize = it },
         ) {
             Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
