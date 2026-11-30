@@ -3,33 +3,59 @@ package com.bissbilanz.android.ui.components
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.screens.nutrientCategories
-import com.bissbilanz.android.ui.theme.*
+import com.bissbilanz.android.ui.theme.CaloriesBlue
+import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.FatYellow
+import com.bissbilanz.android.ui.theme.FiberGreen
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.ui.theme.ProteinRed
 import com.bissbilanz.android.util.NAMED_NUTRIENT_KEYS
 import com.bissbilanz.android.util.extraNutrientValues
 import com.bissbilanz.android.util.toEditableString
@@ -315,35 +341,54 @@ fun FoodEditSheet(
         if (hasAdvanced) showAdvanced = true
     }
 
-    ModalBottomSheet(
+    LedgerBottomSheet(
         onDismissRequest = { close() },
         sheetState = sheetState,
         // confirmValueChange covers swipe and scrim; Back goes straight to the dialog.
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isBusy),
     ) {
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(48.dp),
-                contentAlignment = androidx.compose.ui.Alignment.Center,
-            ) {
-                CircularProgressIndicator()
+            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                LedgerLoadingRow()
             }
         } else {
-            Column(
-                modifier =
-                    Modifier
-                        .padding(horizontal = Dimens.SheetHorizontalPadding)
-                        .padding(bottom = Dimens.SheetBottomPadding)
-                        .imePadding()
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            val canSave =
+                !isBusy &&
+                    name.isNotBlank() &&
+                    calories.toLocalizedDoubleOrNull() != null &&
+                    protein.toLocalizedDoubleOrNull() != null &&
+                    carbs.toLocalizedDoubleOrNull() != null &&
+                    fat.toLocalizedDoubleOrNull() != null &&
+                    servingSize.toLocalizedDoubleOrNull() != null
+            LedgerSheetLayout(
+                header = {
+                    ScreenHeader(
+                        title = if (isEditing) stringResource(R.string.food_edit_title) else stringResource(R.string.food_create_title),
+                    ) {
+                        HeaderTextAction(
+                            stringResource(R.string.action_close),
+                            { scope.launch { sheetState.hide() }.invokeOnCompletion { close() } },
+                            enabled = !isBusy,
+                            dismiss = true,
+                        )
+                    }
+                },
+                bottomBar = {
+                    BottomActionBar {
+                        PrimaryButton(onClick = { save() }, enabled = canSave, large = true, modifier = Modifier.weight(1f)) {
+                            if (isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Ledger.colors.tertiary,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                },
             ) {
-                Text(
-                    if (isEditing) stringResource(R.string.food_edit_title) else stringResource(R.string.food_create_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-
                 FoodImageField(
                     imageUrl = imageUrl,
                     onImageUrlChange = { imageUrl = it },
@@ -357,15 +402,11 @@ fun FoodEditSheet(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
-                        Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.scan_label))
+                        Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.scan_label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(
-                        stringResource(R.string.scan_label_footer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    FormNote(stringResource(R.string.scan_label_footer))
                 }
 
                 if (showLabelScanner) {
@@ -379,43 +420,42 @@ fun FoodEditSheet(
                 }
 
                 // Basic info
-                OutlinedTextField(
+                LedgerTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.food_form_name)) },
+                    label = stringResource(R.string.food_form_name),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
-                OutlinedTextField(
+                LedgerTextField(
                     value = brand,
                     onValueChange = { brand = it },
-                    label = { Text(stringResource(R.string.food_form_brand)) },
+                    label = stringResource(R.string.food_form_brand),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    LedgerTextField(
                         value = servingSize,
                         onValueChange = { servingSize = it },
-                        label = { Text(stringResource(R.string.food_form_serving_size)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        label = stringResource(R.string.food_form_serving_size),
+                        numeric = true,
                         modifier = Modifier.weight(1f),
-                        singleLine = true,
                     )
-                    ChoiceDropdown(
-                        selectedLabel = servingUnit.name.lowercase(),
-                        options = ServingUnit.entries.map { it.name.lowercase() to it },
-                        onSelect = { servingUnit = it },
+                    LedgerSelectField(
                         label = stringResource(R.string.food_form_unit),
+                        selectedLabel = unitLabel(servingUnit.value),
+                        options = ServingUnit.entries.map { unitLabel(it.value) to it },
+                        onSelect = { servingUnit = it },
+                        numeric = true,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                OutlinedTextField(
+                LedgerTextField(
                     value = barcode,
                     onValueChange = { barcode = it },
-                    label = { Text(stringResource(R.string.food_form_barcode)) },
+                    label = stringResource(R.string.food_form_barcode),
+                    numeric = true,
+                    keyboardOptions = KeyboardOptions.Default,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                     trailingIcon = {
                         IconButton(onClick = { showBarcodeScanner = true }) {
                             Icon(Icons.Default.QrCodeScanner, stringResource(R.string.scan_barcode_title))
@@ -441,96 +481,83 @@ fun FoodEditSheet(
                     },
                     onRemove = { label -> labels = labels - label },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.action_favorite))
-                    Switch(checked = isFavorite, onCheckedChange = { isFavorite = it })
+                Column {
+                    ToggleRow(
+                        label = stringResource(R.string.action_favorite),
+                        checked = isFavorite,
+                        onCheckedChange = { isFavorite = it },
+                    )
+                    HairlineRule()
                 }
-
-                HorizontalDivider()
 
                 // Macros
-                Text(
-                    stringResource(R.string.food_form_macros),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(stringResource(R.string.food_form_values_per), style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val basisOptions =
-                        listOf(
-                            stringResource(R.string.food_form_per_serving) to false,
-                            stringResource(
-                                if (servingUnit.isVolume()) {
-                                    R.string.food_form_per_100_ml
-                                } else {
-                                    R.string.food_form_per_100_g
-                                },
-                            ) to true,
+                FormSection(stringResource(R.string.food_form_macros)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            stringResource(R.string.food_form_values_per),
+                            style = Ledger.type.bodyDense,
+                            color = Ledger.colors.ink,
+                            modifier = Modifier.weight(1f),
                         )
-                    basisOptions.forEachIndexed { index, (label, value) ->
-                        LedgerSegmentedButton(
-                            index = index,
-                            count = basisOptions.size,
-                            onClick = { perHundredBasis = value },
-                            selected = perHundredBasis == value,
-                        ) {
-                            Text(label)
+                        val basisOptions =
+                            listOf(
+                                stringResource(R.string.food_form_per_serving) to false,
+                                stringResource(
+                                    if (servingUnit.isVolume()) R.string.food_form_per_100_ml else R.string.food_form_per_100_g,
+                                ) to true,
+                            )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.width(200.dp)) {
+                            basisOptions.forEachIndexed { index, (label, value) ->
+                                LedgerSegmentedButton(
+                                    index = index,
+                                    count = basisOptions.size,
+                                    onClick = { perHundredBasis = value },
+                                    selected = perHundredBasis == value,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    SegmentWord(label, selected = perHundredBasis == value)
+                                }
+                            }
                         }
                     }
+                    FormNote(stringResource(R.string.food_form_macro_basis_footer))
+                    NutrientTextField(stringResource(R.string.food_form_calories_required), calories, CaloriesBlue) { calories = it }
+                    NutrientTextField(stringResource(R.string.food_form_protein_required), protein, ProteinRed) { protein = it }
+                    NutrientTextField(stringResource(R.string.food_form_carbs_required), carbs, CarbsOrange) { carbs = it }
+                    NutrientTextField(stringResource(R.string.food_form_fat_required), fat, FatYellow) { fat = it }
+                    NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber, FiberGreen) { fiber = it }
                 }
-                Text(
-                    stringResource(R.string.food_form_macro_basis_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                NutrientTextField(stringResource(R.string.food_form_calories_required), calories, CaloriesBlue) { calories = it }
-                NutrientTextField(stringResource(R.string.food_form_protein_required), protein, ProteinRed) { protein = it }
-                NutrientTextField(stringResource(R.string.food_form_carbs_required), carbs, CarbsOrange) { carbs = it }
-                NutrientTextField(stringResource(R.string.food_form_fat_required), fat, FatYellow) { fat = it }
-                NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber, FiberGreen) { fiber = it }
 
                 // Advanced
-                TextButton(
+                LedgerRow(
+                    label = stringResource(if (showAdvanced) R.string.food_form_hide_advanced else R.string.food_form_show_advanced),
                     onClick = { showAdvanced = !showAdvanced },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(if (showAdvanced) R.string.food_form_hide_advanced else R.string.food_form_show_advanced))
-                }
+                    minHeight = Dimens.TouchTarget,
+                    trailing = {
+                        Icon(
+                            Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = Ledger.colors.secondary,
+                            modifier = Modifier.size(20.dp).rotate(if (showAdvanced) 180f else 0f),
+                        )
+                    },
+                )
                 AnimatedVisibility(visible = showAdvanced) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            stringResource(R.string.nutrient_category_fat_breakdown),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Eyebrow(stringResource(R.string.nutrient_category_fat_breakdown), modifier = Modifier.padding(top = 4.dp))
                         NutrientTextField(stringResource(R.string.food_form_nutrient_saturated_fat), saturatedFat) { saturatedFat = it }
 
-                        Text(
-                            stringResource(R.string.nutrient_category_sugar_carb),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Eyebrow(stringResource(R.string.nutrient_category_sugar_carb), modifier = Modifier.padding(top = 4.dp))
                         NutrientTextField(stringResource(R.string.food_form_nutrient_sugar), sugar) { sugar = it }
 
-                        Text(
-                            stringResource(R.string.nutrient_category_mineral),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Eyebrow(stringResource(R.string.nutrient_category_mineral), modifier = Modifier.padding(top = 4.dp))
                         NutrientTextField(stringResource(R.string.food_form_nutrient_sodium), sodium) { sodium = it }
                         NutrientTextField(stringResource(R.string.food_form_nutrient_salt), salt) { salt = it }
                         NutrientTextField(stringResource(R.string.food_form_nutrient_potassium), potassium) { potassium = it }
                         NutrientTextField(stringResource(R.string.food_form_nutrient_calcium), calcium) { calcium = it }
                         NutrientTextField(stringResource(R.string.food_form_nutrient_iron), iron) { iron = it }
 
-                        Text(
-                            stringResource(R.string.nutrient_category_vitamin),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Eyebrow(stringResource(R.string.nutrient_category_vitamin), modifier = Modifier.padding(top = 4.dp))
                         NutrientTextField(stringResource(R.string.food_form_nutrient_vitamin_c), vitaminC) { vitaminC = it }
                         NutrientTextField(stringResource(R.string.food_form_nutrient_vitamin_d), vitaminD) { vitaminD = it }
 
@@ -542,11 +569,7 @@ fun FoodEditSheet(
                             }
 
                         if (extraNutrients.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.food_form_additional_nutrients),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Eyebrow(stringResource(R.string.food_form_additional_nutrients), modifier = Modifier.padding(top = 4.dp))
                             extraNutrients.keys.sorted().forEach { key ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -557,25 +580,22 @@ fun FoodEditSheet(
                                             extraNutrients = extraNutrients + (key to value)
                                         }
                                     }
-                                    IconButton(onClick = { extraNutrients = extraNutrients - key }) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            stringResource(R.string.food_form_remove_nutrient),
-                                        )
-                                    }
+                                    HeaderIconAction(
+                                        Icons.Default.Close,
+                                        stringResource(R.string.food_form_remove_nutrient),
+                                        { extraNutrients = extraNutrients - key },
+                                        tint = Ledger.colors.destructive,
+                                    )
                                 }
                             }
                         }
 
                         Box {
-                            TextButton(
+                            SectionLinkButton(
+                                text = stringResource(R.string.food_form_add_nutrient),
+                                icon = Icons.Default.Add,
                                 onClick = { showNutrientPicker = true },
-                                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                            ) {
-                                Icon(Icons.Default.Add, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(R.string.food_form_add_nutrient))
-                            }
+                            )
                             LedgerDropdownMenu(
                                 expanded = showNutrientPicker,
                                 onDismissRequest = { showNutrientPicker = false },
@@ -587,15 +607,10 @@ fun FoodEditSheet(
                                         }
                                     if (available.isEmpty()) return@forEach
                                     DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                category,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        },
+                                        text = { Eyebrow(category) },
                                         onClick = {},
                                         enabled = false,
+                                        colors = ledgerMenuItemColors(),
                                     )
                                     available.forEach { (key, label) ->
                                         DropdownMenuItem(
@@ -604,6 +619,7 @@ fun FoodEditSheet(
                                                 extraNutrients = extraNutrients + (key to "")
                                                 showNutrientPicker = false
                                             },
+                                            colors = ledgerMenuItemColors(),
                                         )
                                     }
                                 }
@@ -612,41 +628,7 @@ fun FoodEditSheet(
                     }
                 }
 
-                errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                }
-
-                if (isSaving) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-
-                SheetActionRow {
-                    SecondaryButton(
-                        onClick = {
-                            scope.launch { sheetState.hide() }.invokeOnCompletion { close() }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        enabled = !isBusy,
-                    ) {
-                        Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    PrimaryButton(
-                        onClick = { save() },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        enabled =
-                            !isBusy &&
-                                name.isNotBlank() &&
-                                calories.toLocalizedDoubleOrNull() != null &&
-                                protein.toLocalizedDoubleOrNull() != null &&
-                                carbs.toLocalizedDoubleOrNull() != null &&
-                                fat.toLocalizedDoubleOrNull() != null &&
-                                servingSize.toLocalizedDoubleOrNull() != null,
-                    ) {
-                        Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
+                errorMessage?.let { FormNote(it, isError = true) }
             }
         }
     }

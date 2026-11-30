@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,14 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +44,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.images.FoodImageUploader
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.createImageUri
 import com.bissbilanz.android.util.rememberCameraCaptureLauncher
 import com.bissbilanz.android.util.requireUprightBitmap
@@ -215,65 +218,26 @@ fun FoodImageField(
         uploads.upload(uploadKey, cropped, transparent)
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                modifier = Modifier.size(72.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isUploading) {
-                    CircularProgressIndicator()
-                } else {
-                    FoodImage(
-                        imageUrl = imageUrl,
-                        contentDescription = label,
-                        modifier =
-                            Modifier
-                                .size(72.dp)
-                                .clip(RoundedCornerShape(12.dp)),
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedIconButton(
-                        onClick = {
-                            val uri = createImageUri(context, "food-photo")
-                            cameraUri = uri
-                            takePicture.launch(uri)
-                        },
-                        enabled = !isUploading,
-                    ) {
-                        Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.food_image_take_photo))
-                    }
-                    OutlinedIconButton(
-                        onClick = {
-                            pickMedia.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        enabled = !isUploading,
-                    ) {
-                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.food_image_choose_photo))
-                    }
-                }
-                if (imageUrl != null && !isUploading) {
-                    TextButton(onClick = { onImageUrlChange(null) }) {
-                        Text(stringResource(R.string.food_image_remove))
-                    }
-                }
-            }
-        }
-
-        errorMessage?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-    }
+    LedgerPhotoRow(
+        label = label,
+        imageUrl = imageUrl,
+        imageDescription = label,
+        isUploading = isUploading,
+        errorMessage = errorMessage,
+        cameraDescription = stringResource(R.string.food_image_take_photo),
+        libraryDescription = stringResource(R.string.food_image_choose_photo),
+        onCamera = {
+            val uri = createImageUri(context, "food-photo")
+            cameraUri = uri
+            takePicture.launch(uri)
+        },
+        onLibrary = {
+            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        removeLabel = stringResource(R.string.food_image_remove),
+        onRemove = { onImageUrlChange(null) },
+        modifier = modifier,
+    )
 
     cropCandidate?.let { bitmap ->
         ImageCropDialog(
@@ -281,5 +245,78 @@ fun FoodImageField(
             onCancel = { cropCandidate = null },
             onCropped = { cropped, transparent -> upload(cropped, transparent) },
         )
+    }
+}
+
+/**
+ * A photo field as a Ledger row: the thumbnail (or a hairline placeholder) beside its
+ * [label], the outlined camera and library buttons and, once there is a photo, a
+ * destructive "remove" text action. Shared by the food, recipe and step photo fields.
+ */
+@Composable
+internal fun LedgerPhotoRow(
+    label: String,
+    imageUrl: String?,
+    imageDescription: String,
+    isUploading: Boolean,
+    errorMessage: String?,
+    cameraDescription: String,
+    libraryDescription: String,
+    onCamera: () -> Unit,
+    onLibrary: () -> Unit,
+    removeLabel: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    thumbSize: Dp = 64.dp,
+) {
+    val shape = RoundedCornerShape(Dimens.ControlRadius)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(thumbSize)
+                        .clip(shape)
+                        .then(
+                            if (imageUrl == null ||
+                                isUploading
+                            ) {
+                                Modifier.border(Dimens.Hairline, Ledger.colors.hairline, shape)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    isUploading ->
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Ledger.colors.ink, strokeWidth = 2.dp)
+                    imageUrl != null ->
+                        FoodImage(imageUrl = imageUrl, contentDescription = imageDescription, modifier = Modifier.size(thumbSize))
+                    else ->
+                        Icon(
+                            Icons.Outlined.Image,
+                            contentDescription = null,
+                            tint = Ledger.colors.tertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = Ledger.type.bodyDense, color = Ledger.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LedgerOutlinedIconButton(Icons.Outlined.PhotoCamera, cameraDescription, onCamera, enabled = !isUploading)
+                    LedgerOutlinedIconButton(Icons.Outlined.PhotoLibrary, libraryDescription, onLibrary, enabled = !isUploading)
+                    if (imageUrl != null && !isUploading) {
+                        TertiaryButton(text = removeLabel, onClick = onRemove, color = Ledger.colors.destructive)
+                    }
+                }
+            }
+        }
+        errorMessage?.let { FormNote(it, isError = true) }
     }
 }

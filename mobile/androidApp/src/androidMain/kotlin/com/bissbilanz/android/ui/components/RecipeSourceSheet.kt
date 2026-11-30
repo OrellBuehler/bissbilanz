@@ -1,12 +1,10 @@
 package com.bissbilanz.android.ui.components
 
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -23,9 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -38,18 +33,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.RecipeScaleMode
+import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.recipeScaleFactor
 import com.bissbilanz.util.scaleSourceIngredients
 import com.bissbilanz.util.toDisplayString
@@ -112,46 +108,44 @@ fun RecipeSourceSheet(
                 .sortedBy { it.name.lowercase() }
         }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Box(modifier = Modifier.height(screenHeight * 0.9f).imePadding()) {
-            val source = selected
-            if (source == null) {
-                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    Text(
-                        stringResource(R.string.recipe_edit_add_from_recipe),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        val source = selected
+        if (source == null) {
+            Box(modifier = Modifier.height(screenHeight * 0.92f)) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = Dimens.ScreenPadding)
+                            .padding(top = 20.dp)
+                            .imePadding(),
+                ) {
+                    ScreenHeader(title = stringResource(R.string.recipe_edit_add_from_recipe)) {
+                        HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
+                    }
+                    Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+                    LedgerSearchField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = {
-                            Text(stringResource(R.string.recipe_list_search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                        leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.food_search_icon_desc)) },
-                        trailingIcon =
+                        placeholder = stringResource(R.string.recipe_list_search_placeholder),
+                        leadingIcon = Icons.Default.Search,
+                        trailing =
                             if (query.isNotEmpty()) {
                                 {
                                     IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Default.Close, stringResource(R.string.daylog_search_clear))
+                                        Icon(
+                                            Icons.Default.Close,
+                                            stringResource(R.string.daylog_search_clear),
+                                            tint = Ledger.colors.secondary,
+                                        )
                                     }
                                 }
                             } else {
                                 null
                             },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                     )
-                    errorMessage?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                    errorMessage?.let { FormNote(it, isError = true, modifier = Modifier.padding(top = 8.dp)) }
                     Spacer(modifier = Modifier.height(8.dp))
                     if (visibleRecipes.isEmpty()) {
                         EmptyState(
@@ -164,156 +158,144 @@ fun RecipeSourceSheet(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = Dimens.ScreenPadding),
                         ) {
                             items(visibleRecipes, key = { it.id }) { recipe ->
-                                AppCard(
+                                LedgerPickRow(
+                                    name = recipe.name,
+                                    meta =
+                                        stringResource(
+                                            R.string.recipe_list_item_summary,
+                                            formatLocalizedNumber(recipe.totalServings, 2),
+                                            recipe.ingredients.size,
+                                        ),
+                                    calories = recipe.calories.formatAsInt(),
                                     onClick = {
                                         selected = recipe
                                         amountText = recipe.totalServings.toDisplayString()
                                         mode = RecipeScaleMode.Servings
                                         errorMessage = null
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        Text(
-                                            recipe.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            stringResource(
-                                                R.string.recipe_list_item_summary,
-                                                formatLocalizedNumber(recipe.totalServings, 2),
-                                                recipe.ingredients.size,
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
                     }
                 }
-            } else {
-                val cookedWeight = source.cookedWeight?.takeIf { it > 0.0 }
-                val amount = amountText.toLocalizedDoubleOrNull()
-                val factor = amount?.let { recipeScaleFactor(source.totalServings, cookedWeight, it, mode) }
-                val previewCalories = factor?.let { source.calories * source.totalServings * it }
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        source.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (cookedWeight != null) {
-                        ChoiceDropdown(
-                            selectedLabel = if (mode == RecipeScaleMode.Servings) servingsLabel else gramsLabel,
-                            options =
-                                listOf(
-                                    servingsLabel to RecipeScaleMode.Servings,
-                                    gramsLabel to RecipeScaleMode.Grams,
-                                ),
-                            onSelect = {
-                                mode = it
-                                amountText =
-                                    if (it == RecipeScaleMode.Servings) {
-                                        source.totalServings.toDisplayString()
-                                    } else {
-                                        cookedWeight.toDisplayString()
-                                    }
-                            },
-                            label = stringResource(R.string.recipe_source_mode_label),
-                        )
+            }
+        } else {
+            val cookedWeight = source.cookedWeight?.takeIf { it > 0.0 }
+            val amount = amountText.toLocalizedDoubleOrNull()
+            val factor = amount?.let { recipeScaleFactor(source.totalServings, cookedWeight, it, mode) }
+            val previewCalories = factor?.let { source.calories * source.totalServings * it }
+
+            fun add() {
+                val scale = factor ?: return
+                isAdding = true
+                errorMessage = null
+                scope.launch {
+                    try {
+                        val sourceIngredients =
+                            source.ingredients.ifEmpty { recipeRepo.getRecipe(source.id).ingredients }
+                        when {
+                            sourceIngredients.isEmpty() -> errorMessage = noIngredientsMessage
+                            existingCount + sourceIngredients.size > MAX_RECIPE_INGREDIENTS -> errorMessage = tooManyMessage
+                            else -> onAdd(scaleSourceIngredients(sourceIngredients, scale))
+                        }
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        Log.e("RecipeSourceSheet", "Failed to load source recipe", e)
+                        errorReporter.captureException(e)
+                        errorMessage = loadFailedMessage
                     }
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it },
-                        label = {
-                            Text(
-                                if (mode == RecipeScaleMode.Servings) {
-                                    stringResource(R.string.meal_picker_servings_label)
-                                } else {
-                                    stringResource(R.string.recipe_source_grams_label)
-                                },
-                            )
-                        },
-                        supportingText = {
-                            Text(
-                                if (mode == RecipeScaleMode.Servings || cookedWeight == null) {
-                                    stringResource(R.string.recipe_source_of_servings, source.totalServings.toDisplayString())
-                                } else {
-                                    stringResource(R.string.recipe_source_of_grams, cookedWeight.toDisplayString())
-                                },
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                    Text(
-                        previewCalories?.let { stringResource(R.string.recipe_source_preview_kcal, it.toInt()) } ?: "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        stringResource(R.string.recipe_source_snapshot_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    SheetActionRow {
+                    isAdding = false
+                }
+            }
+
+            LedgerSheetLayout(
+                header = {
+                    ScreenHeader(title = source.name, eyebrow = stringResource(R.string.recipe_edit_add_from_recipe)) {
+                        HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
+                    }
+                },
+                bottomBar = {
+                    BottomActionBar {
                         SecondaryButton(
                             onClick = {
                                 selected = null
                                 errorMessage = null
                             },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            large = true,
+                            modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.action_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         PrimaryButton(
-                            onClick = {
-                                val scale = factor ?: return@PrimaryButton
-                                isAdding = true
-                                errorMessage = null
-                                scope.launch {
-                                    try {
-                                        val sourceIngredients =
-                                            source.ingredients.ifEmpty { recipeRepo.getRecipe(source.id).ingredients }
-                                        when {
-                                            sourceIngredients.isEmpty() -> errorMessage = noIngredientsMessage
-                                            existingCount + sourceIngredients.size > MAX_RECIPE_INGREDIENTS -> errorMessage = tooManyMessage
-                                            else -> onAdd(scaleSourceIngredients(sourceIngredients, scale))
-                                        }
-                                    } catch (e: Exception) {
-                                        if (e is kotlinx.coroutines.CancellationException) throw e
-                                        Log.e("RecipeSourceSheet", "Failed to load source recipe", e)
-                                        errorReporter.captureException(e)
-                                        errorMessage = loadFailedMessage
-                                    }
-                                    isAdding = false
-                                }
-                            },
+                            onClick = { add() },
                             enabled = factor != null && !isAdding,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            large = true,
+                            modifier = Modifier.weight(1f),
                         ) {
                             if (isAdding) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Ledger.colors.tertiary,
+                                    strokeWidth = 2.dp,
+                                )
                             } else {
                                 Text(stringResource(R.string.action_add), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
+                },
+            ) {
+                // What the chosen amount adds to the recipe.
+                HeroFigure(
+                    value = previewCalories?.formatAsInt() ?: "–",
+                    unit = stringResource(R.string.unit_kcal),
+                    style = Ledger.type.figure,
+                )
+                if (cookedWeight != null) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        listOf(RecipeScaleMode.Servings to servingsLabel, RecipeScaleMode.Grams to gramsLabel)
+                            .forEachIndexed { index, (option, label) ->
+                                LedgerSegmentedButton(
+                                    selected = mode == option,
+                                    onClick = {
+                                        mode = option
+                                        amountText =
+                                            if (option == RecipeScaleMode.Servings) {
+                                                source.totalServings.toDisplayString()
+                                            } else {
+                                                cookedWeight.toDisplayString()
+                                            }
+                                    },
+                                    index = index,
+                                    count = 2,
+                                    modifier = Modifier.weight(1f),
+                                ) { SegmentWord(label, selected = mode == option) }
+                            }
+                    }
                 }
+                LedgerTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label =
+                        if (mode == RecipeScaleMode.Servings) {
+                            stringResource(R.string.meal_picker_servings_label)
+                        } else {
+                            stringResource(R.string.recipe_source_grams_label)
+                        },
+                    numeric = true,
+                    supportingText =
+                        if (mode == RecipeScaleMode.Servings || cookedWeight == null) {
+                            stringResource(R.string.recipe_source_of_servings, source.totalServings.toDisplayString())
+                        } else {
+                            stringResource(R.string.recipe_source_of_grams, cookedWeight.toDisplayString())
+                        },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                FormNote(stringResource(R.string.recipe_source_snapshot_hint))
+                errorMessage?.let { FormNote(it, isError = true) }
             }
         }
     }

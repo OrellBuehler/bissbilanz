@@ -271,6 +271,11 @@ for locale in en de; do
     recipes_ready="Recipes"
     sleep_ready="Sleep"
     calendar_ready="Calendar"
+    # Foods and recipes (Ledger group 1); section headers are set in capitals.
+    food_edit_ready="Edit Food"
+    recipe_edit_ready="Edit Recipe"
+    details_ready="DETAILS"
+    cook_ready="Next"
   else
     breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
@@ -287,6 +292,10 @@ for locale in en de; do
     recipes_ready="Rezepte"
     sleep_ready="Schlaf"
     calendar_ready="Kalender"
+    food_edit_ready="Lebensmittel bearbeiten"
+    recipe_edit_ready="Rezept bearbeiten"
+    details_ready="DETAILS"
+    cook_ready="Weiter"
   fi
 
   reset_app "$locale"
@@ -311,6 +320,11 @@ for locale in en de; do
     shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
     shoot "$locale" review/sleep sleep "" "$sleep_ready" || failed=1
     shoot "$locale" review/calendar calendar "" "$calendar_ready" || failed=1
+    # Foods and recipes (Ledger group 1): the forms, the log sheet and cooking mode.
+    shoot "$locale" review/food-edit food-edit "" "$food_edit_ready" || failed=1
+    shoot "$locale" review/recipe-edit recipe-edit "" "$recipe_edit_ready" || failed=1
+    shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
+    shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
   fi
 
   adb shell cmd uimode night yes
@@ -322,6 +336,10 @@ for locale in en de; do
     LAUNCH_QUERY=""
     shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
     shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+    # Foods and recipes (Ledger group 1).
+    shoot "$locale" review/foods-dark foods "" "$foods_ready" || failed=1
+    shoot "$locale" review/recipe-dark recipe "" "$recipe_ready" || failed=1
+    shoot "$locale" review/food-edit-dark food-edit "" "$food_edit_ready" || failed=1
   fi
 done
 

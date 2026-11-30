@@ -34,7 +34,8 @@ import org.koin.java.KoinJavaComponent
  * Screens: `home`, `log-food`, `foods`, `favorites`, `insights` (with
  * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`), `weight`,
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
- * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`.
+ * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`, and for
+ * design review `food-edit`, `recipe-edit`, `recipe-log`, `recipe-cook`.
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -67,6 +68,42 @@ object StoreScreenshots {
     fun consumeSearchQuery() {
         _searchQuery.value = null
     }
+
+    // Design review shots of the foods and recipes group: a sheet opened over its screen.
+    const val SHEET_EDIT = "edit"
+    const val SHEET_LOG = "log"
+
+    private val _editFoodId = MutableStateFlow<String?>(null)
+
+    /** The food the Foods screen should open its edit form for, once. */
+    val editFoodId: StateFlow<String?> = _editFoodId.asStateFlow()
+
+    fun consumeEditFoodId() {
+        _editFoodId.value = null
+    }
+
+    private val _recipeSheet = MutableStateFlow<String?>(null)
+
+    /** The sheet ([SHEET_EDIT] or [SHEET_LOG]) the recipe detail should open, once. */
+    val recipeSheet: StateFlow<String?> = _recipeSheet.asStateFlow()
+
+    fun consumeRecipeSheet() {
+        _recipeSheet.value = null
+    }
+
+    /** Routes for the foods and recipes review shots; null when [screen] is not one of them. */
+    private fun foodsReviewRoute(
+        screen: String,
+        salmonId: String?,
+        oatsId: String?,
+    ): String? =
+        when (screen) {
+            "food-edit" -> "foods".also { _editFoodId.value = salmonId }
+            "recipe-edit" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_EDIT }
+            "recipe-log" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_LOG }
+            "recipe-cook" -> "recipe/$oatsId/cook"
+            else -> null
+        }
 
     @Volatile
     private var insightsTab: Int? = null
@@ -133,7 +170,11 @@ object StoreScreenshots {
                     "recipe" -> PendingNavigation.request("recipe/${prefs.getString(KEY_OATS, null)}")
                     "recipe-bowl" -> PendingNavigation.request("recipe/${prefs.getString(KEY_BOWL, null)}")
                     "", "home" -> Unit
-                    else -> PendingNavigation.request(screen)
+                    else ->
+                        PendingNavigation.request(
+                            foodsReviewRoute(screen, prefs.getString(KEY_SALMON, null), prefs.getString(KEY_OATS, null))
+                                ?: screen,
+                        )
                 }
                 Log.i(TAG, "ready $screen")
             } catch (e: Exception) {
