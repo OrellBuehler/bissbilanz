@@ -273,7 +273,8 @@ describe('capability', () => {
 		expect(await capability.getClaudeGateState('user-1')).toEqual({
 			available: true,
 			remainingUsd: 5,
-			blockedBy: null
+			blockedBy: null,
+			model: 'claude-opus-5-5'
 		});
 		access([{ enabled: true, monthlyBudgetUsd: 5 }]);
 		spend(4.5, 0);

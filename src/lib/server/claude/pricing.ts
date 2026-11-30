@@ -1,3 +1,5 @@
+import { catalogEntry } from './catalog-cache';
+
 export type ModelPricing = { input: number; output: number; cacheWrite: number; cacheRead: number };
 
 type ModelRow = ModelPricing & {
@@ -102,7 +104,10 @@ const NO_SERVER_TOOLS: ServerToolAllowance = { webSearches: 0, webFetches: 0, we
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
+// Anthropic models from the table, an admin's models from the loaded catalog, anything else at the most expensive row.
 export function pricingFor(model: string, promptTokens = 0): ModelPricing {
+	const catalog = CLAUDE_PRICING_USD_PER_MTOK[model] ? undefined : catalogEntry(model);
+	if (catalog) return catalog.pricing;
 	const row = CLAUDE_PRICING_USD_PER_MTOK[model] ?? MOST_EXPENSIVE;
 	return row.longPrompt && promptTokens > row.longPrompt.aboveTokens ? row.longPrompt : row;
 }
@@ -137,7 +142,7 @@ export function maxCallCostUsd(
 	const rereads = (passes - 1) * inputTokens + Math.max(0, passes - 2) * added;
 	const price = pricingFor(model, inputTokens + added + rereads);
 	return round6(
-		((inputTokens + added) * price.cacheWrite +
+		((inputTokens + added) * Math.max(price.cacheWrite, price.input) +
 			rereads * price.cacheRead +
 			maxTokens * price.output) /
 			1e6 +

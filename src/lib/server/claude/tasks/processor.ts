@@ -15,7 +15,7 @@ import {
 	type AssistantOptions
 } from '../assistant-options';
 import { isFdcConfigured } from '../../fooddata-central';
-import { resolveClaudeModel, taskServerTools } from '../models';
+import { resolveTaskModel, taskServerTools } from '../models';
 import { AI_TASK_FEATURE } from '../constants';
 import {
 	ClaudeAbortedError,
@@ -26,6 +26,7 @@ import {
 } from '../errors';
 import {
 	dismissRun,
+	dismissUnreadablePhotos,
 	requeueRun,
 	retryOrDismissRun,
 	stopOrBlockRun,
@@ -100,7 +101,7 @@ async function loadInputs(run: ClaudeRun, locale: string | null): Promise<Loaded
 		listLoggedLedger(db, run.taskId, run.userId),
 		loadTaskPhotos(run.userId, task.photoUrls),
 		db
-			.select({ model: claudeAccess.model })
+			.select({ model: claudeAccess.model, taskModel: claudeAccess.taskModel })
 			.from(claudeAccess)
 			.where(eq(claudeAccess.userId, run.userId))
 	]);
@@ -119,7 +120,7 @@ async function loadInputs(run: ClaudeRun, locale: string | null): Promise<Loaded
 		locale,
 		content,
 		imageCount: content.filter((block) => block.type === 'image').length,
-		model: resolveClaudeModel(access?.model),
+		model: await resolveTaskModel(access),
 		options: resolveAssistantOptions(prefs)
 	};
 }
@@ -218,6 +219,10 @@ async function handleFailure(
 		}
 		await requeueRun(ctx);
 		return 'requeued';
+	}
+	if (error instanceof ClaudeApiError && error.topic === 'images_unsupported') {
+		await dismissUnreadablePhotos(ctx);
+		return;
 	}
 	if (error instanceof ClaudeApiError) {
 		if (error.retryable) await retryOrDismissRun(ctx, run.failures, failureDetail(error));

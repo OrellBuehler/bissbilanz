@@ -35,7 +35,8 @@ export const chatRunReasonValues = [
 	'user_cancelled',
 	'superseded',
 	'action_expired',
-	'server_restart'
+	'server_restart',
+	'images_unsupported'
 ] as const;
 export type ChatRunReason = (typeof chatRunReasonValues)[number];
 
@@ -54,6 +55,7 @@ export const chatErrorCodeValues = [
 	'run_not_active',
 	'action_not_found',
 	'action_not_pending',
-	'action_expired'
+	'action_expired',
+	'images_unsupported'
 ] as const;
 export type ChatErrorCode = (typeof chatErrorCodeValues)[number];

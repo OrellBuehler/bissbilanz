@@ -65,6 +65,9 @@ export const correctionFailureText = (code: CorrectionFailureCode, locale: strin
 	}
 };
 
+export const correctionPhotosUnsupportedText = (locale: string | null) =>
+	m.claude_reply_failed_photos_unsupported({}, { locale: toLocale(locale) });
+
 export async function claimCorrection(
 	taskId: string,
 	instance: string
@@ -151,13 +154,14 @@ export async function addAssistantMessage(
 export function failCorrection(
 	ctx: CorrectionContext,
 	code: CorrectionFailureCode,
-	detail: string | null = null
+	detail: string | null = null,
+	text: string = correctionFailureText(code, ctx.locale)
 ): Promise<void> {
 	return withFence(ctx.fence, async (tx) => {
 		await addAssistantMessage(tx, {
 			taskId: ctx.taskId,
 			userId: ctx.userId,
-			text: correctionFailureText(code, ctx.locale),
+			text,
 			outcome: 'failed'
 		});
 		await transitionCorrection(tx, ctx.fence, {

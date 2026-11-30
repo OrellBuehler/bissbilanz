@@ -98,6 +98,19 @@ export function dismissRun(
 	);
 }
 
+/** The model of the user's AI tasks cannot read photos and this task has some. */
+export function dismissUnreadablePhotos(ctx: OutcomeContext): Promise<TaskOutcome> {
+	return withFence(ctx.fence, (tx) =>
+		dismissInTx(
+			tx,
+			ctx,
+			m.claude_task_reason_photos_unsupported({}, { locale: toLocale(ctx.locale) }),
+			'claude_error',
+			'images_unsupported'
+		)
+	);
+}
+
 export function dismissByModel(ctx: OutcomeContext, reason: string): Promise<TaskOutcome> {
 	return withFence(ctx.fence, (tx) => dismissInTx(tx, ctx, reason, null, null));
 }

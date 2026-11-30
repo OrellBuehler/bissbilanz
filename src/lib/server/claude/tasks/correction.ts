@@ -22,7 +22,7 @@ import {
 	resolveAssistantOptions,
 	type AssistantOptions
 } from '../assistant-options';
-import { resolveClaudeModel, taskServerTools } from '../models';
+import { resolveTaskModel, taskServerTools } from '../models';
 import { buildCorrectionUserContent, correctionSystem } from './correction-prompt';
 import {
 	ENTRY_TOOLS,
@@ -39,6 +39,7 @@ import {
 } from './correction-tools';
 import {
 	claimCorrection,
+	correctionPhotosUnsupportedText,
 	failCorrection,
 	requeueCorrection,
 	retryOrFailCorrection,
@@ -92,7 +93,7 @@ async function loadInputs(
 		listMealTypes(userId),
 		loadTaskPhotos(userId, task.photoUrls),
 		db
-			.select({ model: claudeAccess.model })
+			.select({ model: claudeAccess.model, taskModel: claudeAccess.taskModel })
 			.from(claudeAccess)
 			.where(eq(claudeAccess.userId, userId)),
 		db
@@ -149,7 +150,7 @@ async function loadInputs(
 		tools,
 		content,
 		imageCount: content.filter((block) => block.type === 'image').length,
-		model: resolveClaudeModel(access?.model),
+		model: await resolveTaskModel(access),
 		options
 	};
 }
@@ -221,6 +222,15 @@ async function handleFailure(
 		}
 		await requeueCorrection(ctx);
 		return 'requeued';
+	}
+	if (error instanceof ClaudeApiError && error.topic === 'images_unsupported') {
+		await failCorrection(
+			ctx,
+			'claude_error',
+			'images_unsupported',
+			correctionPhotosUnsupportedText(ctx.locale)
+		);
+		return;
 	}
 	if (error instanceof ClaudeApiError) {
 		if (error.retryable)
