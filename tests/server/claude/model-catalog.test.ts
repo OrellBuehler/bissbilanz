@@ -195,14 +195,13 @@ describe('model selection with the catalog', () => {
 
 	test('a model is usable with its provider key and, for OpenRouter, while enabled', () => {
 		cache.replaceCatalog([entry(), entry({ id: MINI, enabled: false })]);
-		expect(models.isModelUsable('claude-haiku-5-5')).toBe(true);
-		expect(models.isModelUsable(FLASH)).toBe(true);
-		expect(models.isModelUsable(MINI)).toBe(false);
-		expect(models.isModelUsable('openrouter:not/added')).toBe(false);
+		expect(models.isModelUsable('claude-haiku-5-5', true)).toBe(true);
+		expect(models.isModelUsable('claude-haiku-5-5', false)).toBe(false);
+		expect(models.isModelUsable(FLASH, false)).toBe(true);
+		expect(models.isModelUsable(MINI, true)).toBe(false);
+		expect(models.isModelUsable('openrouter:not/added', true)).toBe(false);
 		h.openrouter = { apiKey: undefined };
-		expect(models.isModelUsable(FLASH)).toBe(false);
-		h.config.configured = false;
-		expect(models.isModelUsable('claude-haiku-5-5')).toBe(false);
+		expect(models.isModelUsable(FLASH, true)).toBe(false);
 	});
 
 	test('an OpenRouter model gets no web tools, whatever the web research option', () => {
@@ -259,18 +258,11 @@ describe('providers', () => {
 		expect(providers.modelProviderValues).toEqual(['anthropic', 'openrouter']);
 	});
 
-	test('knows which provider has a key', () => {
+	test('knows whether OpenRouter has a key', () => {
 		expect(providers.openRouterApiKey()).toBe('sk-or-test');
-		expect(providers.isProviderConfigured('openrouter')).toBe(true);
-		expect(providers.isProviderConfigured('anthropic')).toBe(true);
-		expect(providers.isAnyProviderConfigured()).toBe(true);
+		expect(providers.isOpenRouterConfigured()).toBe(true);
 		h.openrouter = { apiKey: undefined };
 		expect(providers.isOpenRouterConfigured()).toBe(false);
-		expect(providers.isAnyProviderConfigured()).toBe(true);
-		h.anthropicConfigured = false;
-		expect(providers.isAnyProviderConfigured()).toBe(false);
-		h.openrouter = { apiKey: 'k' };
-		expect(providers.isAnyProviderConfigured()).toBe(true);
 	});
 
 	test.each([

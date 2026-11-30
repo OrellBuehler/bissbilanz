@@ -60,7 +60,7 @@ async function featureModel(
 ): Promise<{ model: string; usable: boolean }> {
 	const model =
 		feature === 'chat' ? await resolveModel(access.model) : await resolveTaskModel(access);
-	return { model, usable: isModelUsable(model) };
+	return { model, usable: isModelUsable(model, claudeConfig().configured) };
 }
 
 // The access gates without the processor preference: a reply to a task Claude

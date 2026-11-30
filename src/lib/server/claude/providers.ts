@@ -1,5 +1,4 @@
 import { config } from '$lib/server/env';
-import { claudeConfig, isClaudeConfigured } from './config';
 import { OPENROUTER_MODEL_PREFIX, type ModelProvider } from './model-ids';
 
 export { modelProviderValues, type ModelProvider } from './model-ids';
@@ -19,13 +18,4 @@ export function openRouterApiKey(): string | undefined {
 
 export function isOpenRouterConfigured(): boolean {
 	return !!config.openrouter?.apiKey;
-}
-
-export function isProviderConfigured(provider: ModelProvider): boolean {
-	return provider === 'openrouter' ? isOpenRouterConfigured() : claudeConfig().configured;
-}
-
-/** Whether any provider has a key: without one no AI processing runs at all. */
-export function isAnyProviderConfigured(): boolean {
-	return isClaudeConfigured() || isOpenRouterConfigured();
 }

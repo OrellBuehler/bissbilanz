@@ -3,7 +3,7 @@ import { catalogEntry } from './catalog-cache';
 import { loadModelCatalog } from './catalog';
 import { claudeConfig } from './config';
 import { CLAUDE_PRICING_USD_PER_MTOK, WEB_FETCH_MAX_CONTENT_TOKENS } from './pricing';
-import { isProviderConfigured, providerOf } from './providers';
+import { isOpenRouterConfigured, providerOf } from './providers';
 
 export type ClaudeModelOption = {
 	id: string;
@@ -74,10 +74,15 @@ export function modelSupport(model: string): ModelSupport {
 	};
 }
 
-/** Whether the provider of a resolved model has a key and, for OpenRouter, the model is enabled. */
-export const isModelUsable = (model: string): boolean =>
-	isProviderConfigured(providerOf(model)) &&
-	(providerOf(model) === 'anthropic' || catalogEntry(model)?.enabled === true);
+/**
+ * Whether a resolved model can run: an Anthropic one when the caller's config has the key
+ * (passed in, so the gates read it from their own config), an OpenRouter one with its key
+ * while the catalog has it enabled.
+ */
+export const isModelUsable = (model: string, anthropicConfigured: boolean): boolean =>
+	providerOf(model) === 'anthropic'
+		? anthropicConfigured
+		: isOpenRouterConfigured() && catalogEntry(model)?.enabled === true;
 
 export function webSearchTool(model: string, maxUses: number): Anthropic.ToolUnion {
 	const type = CLAUDE_PRICING_USD_PER_MTOK[model]?.webSearch ?? 'web_search_20260209';

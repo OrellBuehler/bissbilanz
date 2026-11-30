@@ -5,7 +5,8 @@ import { aiTasks, claudeTaskRuns, userPreferences } from '../../schema';
 import { abandonStaleReservations } from '../budget';
 import { assertClaudeAllowed, getClaudeHeadroom, type ClaudeHeadroom } from '../capability';
 import { ClaudeGateError, ClaudeProcessorChangedError } from '../errors';
-import { isAnyProviderConfigured } from '../providers';
+import { isClaudeConfigured } from '../config';
+import { isOpenRouterConfigured } from '../providers';
 import { onClaudeAccessChanged } from '../events';
 import { processCorrection } from './correction';
 import { failCorrectionsWithoutProcessor } from './corrections';
@@ -76,7 +77,7 @@ function push(job: Job): void {
 
 export async function enqueueClaudeTaskIfEligible(userId: string, taskId: string): Promise<void> {
 	try {
-		if (!isAnyProviderConfigured()) return;
+		if (!isClaudeConfigured() && !isOpenRouterConfigured()) return;
 		const [prefs] = await getDB()
 			.select({ processor: userPreferences.aiTaskProcessor })
 			.from(userPreferences)
@@ -236,7 +237,7 @@ export async function sweepClaudeTasks(): Promise<void> {
 export function startClaudeWorker(): void {
 	if (started) return;
 	started = true;
-	if (!isAnyProviderConfigured()) {
+	if (!isClaudeConfigured() && !isOpenRouterConfigured()) {
 		failCorrectionsWithoutProcessor().catch((error) => {
 			Sentry.captureException(error, { tags: { job: 'claude-corrections-unconfigured' } });
 		});
