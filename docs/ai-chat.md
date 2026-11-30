@@ -129,7 +129,7 @@ Errors (`ChatErrorResponse { error, code?, … }`):
 | ------ | ------------------------ | --------------------------------------------------------------------------------------------------------- |
 | 400    | (none)                   | Validation error (`details` present)                                                                      |
 | 400    | `invalid_image`          | An image is not the user's upload                                                                         |
-| 400    | `images_unsupported`     | The chat model of the account cannot read photos: send without photos                                     |
+| 400    | `images_unsupported`     | The chat model of the account cannot read photos, sent now or held by the conversation: start a new chat  |
 | 403    | (none)                   | Token without `account:manage`                                                                            |
 | 403    | `chat_unavailable`       | Gate closed (key, kill switch, access); body has `capability`                                             |
 | 403    | `budget_exhausted`       | User or global monthly budget too low; body has `capability`                                              |
