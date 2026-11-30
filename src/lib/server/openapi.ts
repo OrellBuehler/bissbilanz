@@ -178,14 +178,19 @@ import {
 	adminUserListQuerySchema,
 	adminUserDetailQuerySchema,
 	adminClaudeAccessUpdateSchema,
-	adminClaudeSettingsUpdateSchema
+	adminClaudeSettingsUpdateSchema,
+	adminAiModelCreateSchema,
+	adminAiModelIdSchema,
+	adminAiModelUpdateSchema
 } from './validation/admin';
 import {
 	adminUsersResponseSchema,
 	adminUserDetailResponseSchema,
 	adminClaudeAccessResponseSchema,
 	adminClaudeOverviewResponseSchema,
-	adminClaudeSettingsResponseSchema
+	adminClaudeSettingsResponseSchema,
+	adminAiModelsResponseSchema,
+	adminAiModelResponseSchema
 } from './validation/responses/admin';
 import {
 	authProvidersResponseSchema,
@@ -242,6 +247,11 @@ const res204: ZodOpenApiResponseObject = {
 const res404: ZodOpenApiResponseObject = {
 	id: 'NotFoundResponse',
 	description: 'Not found',
+	content: { 'application/json': { schema: errorResponseSchema } }
+};
+
+const res502Upstream: ZodOpenApiResponseObject = {
+	description: 'An upstream provider could not be reached or answered with an error',
 	content: { 'application/json': { schema: errorResponseSchema } }
 };
 
@@ -2903,7 +2913,7 @@ export const apiPaths = {
 			operationId: 'adminUpdateClaudeAccess',
 			tags: ['Admin'],
 			description:
-				"Grant, revoke or adjust a user's Claude access, monthly budget (null = default), model (null = default) and note. A model change applies from the user's next task run. Writes an audit entry and stops that user's in-flight Claude runs on revoke. Admin cookie session only; everyone else gets 404.",
+				"Grant, revoke or adjust a user's Claude access, monthly budget (null = default), model (null = default), AI task model (taskModel, null = model) and note. A model is an Anthropic id or `openrouter:<slug>` of an enabled catalog model (GET /api/admin/ai-models); anything else is a 400. A model change applies from the user's next task run or chat run. Writes an audit entry and stops that user's in-flight Claude runs on revoke. Admin cookie session only; everyone else gets 404.",
 			requestParams: { path: uuidPathId },
 			requestBody: {
 				required: true,
@@ -2951,6 +2961,98 @@ export const apiPaths = {
 				'400': res400,
 				'404': res404,
 				'429': res429
+			}
+		}
+	},
+	'/api/admin/ai-models': {
+		get: {
+			operationId: 'adminListAiModels',
+			tags: ['Admin'],
+			description:
+				'The catalog of models from other providers (OpenRouter) an admin added, with stored prices (USD per 1M tokens), capabilities and how many users use each. Admin cookie session only; everyone else gets 404.',
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: adminAiModelsResponseSchema } }
+				},
+				'404': res404
+			}
+		},
+		post: {
+			operationId: 'adminCreateAiModel',
+			tags: ['Admin'],
+			description:
+				"Add an OpenRouter model by slug. The server reads its name, prices, context window and capabilities from OpenRouter's public models API. Refused (400) when the model cannot call tools, is not served on OpenRouter's Messages API, has no fixed per-token price or a per-request fee, or has a context window below `minContextTokens`. 409 when it is already in the catalog, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: adminAiModelCreateSchema } }
+			},
+			responses: {
+				'201': {
+					description: 'Created',
+					content: { 'application/json': { schema: adminAiModelResponseSchema } }
+				},
+				'400': res400,
+				'404': res404,
+				'409': res409,
+				'429': res429,
+				'502': res502Upstream
+			}
+		},
+		patch: {
+			operationId: 'adminUpdateAiModel',
+			tags: ['Admin'],
+			description:
+				'Enable or disable a catalog model, rename it, or type its prices (USD per 1M tokens; marks them overridden until the next refresh). A disabled model is no longer offered, and users who have it fall back to the server default. Admin cookie session only; everyone else gets 404.',
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: adminAiModelUpdateSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: adminAiModelResponseSchema } }
+				},
+				'400': res400,
+				'404': res404,
+				'429': res429
+			}
+		},
+		delete: {
+			operationId: 'adminDeleteAiModel',
+			tags: ['Admin'],
+			description:
+				'Delete a catalog model. 409 while any user has it as model or task model, or while it is the server default (CLAUDE_MODEL). Admin cookie session only; everyone else gets 404.',
+			requestParams: { query: adminAiModelIdSchema },
+			responses: {
+				'204': res204,
+				'400': res400,
+				'404': res404,
+				'409': res409,
+				'429': res429
+			}
+		}
+	},
+	'/api/admin/ai-models/refresh': {
+		post: {
+			operationId: 'adminRefreshAiModel',
+			tags: ['Admin'],
+			description:
+				"Reload a catalog model's name, prices and capabilities from OpenRouter, replacing typed prices. 409 (and nothing changes) when the model no longer qualifies, 502 when OpenRouter cannot be reached. Admin cookie session only; everyone else gets 404.",
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: adminAiModelIdSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: adminAiModelResponseSchema } }
+				},
+				'400': res400,
+				'404': res404,
+				'409': res409,
+				'429': res429,
+				'502': res502Upstream
 			}
 		}
 	}

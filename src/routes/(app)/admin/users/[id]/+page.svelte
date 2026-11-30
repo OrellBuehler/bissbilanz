@@ -10,6 +10,7 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import AccessDialog from '$lib/components/admin/AccessDialog.svelte';
+	import ModelSelect from '$lib/components/admin/ModelSelect.svelte';
 	import AccessHistory from '$lib/components/admin/AccessHistory.svelte';
 	import BudgetInput from '$lib/components/admin/BudgetInput.svelte';
 	import RecentCallsTable from '$lib/components/admin/RecentCallsTable.svelte';
@@ -21,7 +22,6 @@
 		patchClaudeAccess,
 		runOptimistic,
 		type AdminClaudeAccessUpdate,
-		type AdminClaudeModel,
 		type AdminUserDetail
 	} from '$lib/components/admin/admin-api';
 	import {
@@ -41,6 +41,7 @@
 
 	const RANGES = [7, 30, 90];
 	const DEFAULT_MODEL = 'default';
+	const SAME_AS_CHAT = 'same';
 
 	const id = $derived(page.params.id ?? '');
 
@@ -109,6 +110,8 @@
 			detail.user.claude.note = access.note;
 			detail.user.claude.model = access.model;
 			detail.user.claude.effectiveModel = access.effectiveModel;
+			detail.user.claude.taskModel = access.taskModel;
+			detail.user.claude.effectiveTaskModel = access.effectiveTaskModel;
 			learnDefaultBudget(detail.user.claude);
 			toast.success(m.admin_saved(), { duration: 1500 });
 			void load(id, days);
@@ -156,13 +159,20 @@
 		);
 	}
 
-	const rangeLabel = (range: number) => m.admin_user_usage_range({ days: range });
+	async function saveTaskModel(value: string) {
+		if (!detail) return;
+		const claude = detail.user.claude;
+		const taskModel = value === SAME_AS_CHAT ? null : value;
+		if (taskModel === (claude.taskModel ?? null)) return;
+		const previous = claude.taskModel ?? null;
+		await save(
+			{ taskModel },
+			() => (claude.taskModel = taskModel),
+			() => (claude.taskModel = previous)
+		);
+	}
 
-	const priceText = (model: AdminClaudeModel) =>
-		m.admin_user_model_price({
-			input: formatUsd(model.inputUsdPerMtok),
-			output: formatUsd(model.outputUsdPerMtok)
-		});
+	const rangeLabel = (range: number) => m.admin_user_usage_range({ days: range });
 </script>
 
 <div class="mx-auto max-w-5xl space-y-6">
@@ -193,9 +203,15 @@
 		{@const labels = modelLabels(detail)}
 		{@const selectedModel =
 			models.find((model) => model.id === user.claude.model)?.id ?? DEFAULT_MODEL}
+		{@const selectedTaskModel =
+			models.find((model) => model.id === user.claude.taskModel)?.id ?? SAME_AS_CHAT}
 		{@const defaultOption = models.find((model) => model.id === defaultModel)}
+		{@const chatModel = models.find((model) => model.id === user.claude.effectiveModel)}
 		{@const defaultModelText = m.admin_user_model_default({
 			model: modelLabel(labels, defaultModel)
+		})}
+		{@const sameAsChatText = m.admin_user_task_model_same({
+			model: modelLabel(labels, user.claude.effectiveModel)
 		})}
 		<Card.Root data-testid="admin-user-header">
 			<Card.Content class="space-y-4">
@@ -264,44 +280,35 @@
 					<div class="col-span-2">
 						<dt class="text-muted-foreground text-xs">{m.admin_user_model()}</dt>
 						<dd>
-							<Select.Root
-								type="single"
+							<ModelSelect
 								value={selectedModel}
+								fallbackValue={DEFAULT_MODEL}
+								fallbackText={defaultModelText}
+								fallbackModel={defaultOption}
+								{models}
+								{labels}
+								label={m.admin_user_model()}
 								disabled={saving}
+								testid="admin-user-model"
 								onValueChange={saveModel}
-							>
-								<Select.Trigger
-									size="sm"
-									class="w-full max-w-xs text-sm"
-									aria-label={m.admin_user_model()}
-									data-testid="admin-user-model"
-								>
-									<span class="truncate">
-										{selectedModel === DEFAULT_MODEL
-											? defaultModelText
-											: modelLabel(labels, selectedModel)}
-									</span>
-								</Select.Trigger>
-								<Select.Content>
-									<Select.Item value={DEFAULT_MODEL} label={defaultModelText}>
-										<div class="flex min-w-0 flex-col">
-											<span>{defaultModelText}</span>
-											{#if defaultOption}
-												<span class="text-muted-foreground text-xs">{priceText(defaultOption)}</span
-												>
-											{/if}
-										</div>
-									</Select.Item>
-									{#each models as model (model.id)}
-										<Select.Item value={model.id} label={model.label}>
-											<div class="flex min-w-0 flex-col">
-												<span>{model.label}</span>
-												<span class="text-muted-foreground text-xs">{priceText(model)}</span>
-											</div>
-										</Select.Item>
-									{/each}
-								</Select.Content>
-							</Select.Root>
+							/>
+						</dd>
+					</div>
+					<div class="col-span-2">
+						<dt class="text-muted-foreground text-xs">{m.admin_user_task_model()}</dt>
+						<dd>
+							<ModelSelect
+								value={selectedTaskModel}
+								fallbackValue={SAME_AS_CHAT}
+								fallbackText={sameAsChatText}
+								fallbackModel={chatModel}
+								{models}
+								{labels}
+								label={m.admin_user_task_model()}
+								disabled={saving}
+								testid="admin-user-task-model"
+								onValueChange={saveTaskModel}
+							/>
 						</dd>
 					</div>
 					<div class="col-span-2">

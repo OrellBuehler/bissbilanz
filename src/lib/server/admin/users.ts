@@ -1,7 +1,8 @@
-import { and, count, desc, eq, gte, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { ApiError } from '../errors';
 import {
 	adminAuditLog,
+	aiModels,
 	aiTasks,
 	claudeAccess,
 	claudeTaskRuns,
@@ -10,7 +11,14 @@ import {
 	users
 } from '../schema';
 import { claudeConfig } from '../claude/config';
-import { CLAUDE_MODELS, claudeModelLabel, resolveClaudeModel } from '../claude/models';
+import {
+	CLAUDE_MODELS,
+	claudeModelLabel,
+	prepareModels,
+	resolveClaudeModel,
+	resolvePreparedTaskModel
+} from '../claude/models';
+import { isOpenRouterConfigured, type ModelProvider } from '../claude/providers';
 import { getClaudeEnabled } from '../claude/settings';
 import {
 	effectiveUserBudgetUsd,
@@ -52,7 +60,18 @@ export type AdminUserRowData = {
 		note: string | null;
 		model: string | null;
 		effectiveModel: string;
+		taskModel: string | null;
+		effectiveTaskModel: string;
 	};
+};
+
+export type AdminModelOption = {
+	id: string;
+	label: string;
+	inputUsdPerMtok: number;
+	outputUsdPerMtok: number;
+	provider: ModelProvider;
+	supportsImages: boolean;
 };
 
 const toDate = (value: unknown) =>
@@ -94,6 +113,7 @@ const rowSelect = {
 	accessBudget: claudeAccess.monthlyBudgetUsd,
 	accessNote: claudeAccess.note,
 	accessModel: claudeAccess.model,
+	accessTaskModel: claudeAccess.taskModel,
 	monthSpendUsd: monthSpend,
 	monthCalls
 };
@@ -138,9 +158,13 @@ type RowSelection = {
 	accessBudget: number | null;
 	accessNote: string | null;
 	accessModel: string | null;
+	accessTaskModel: string | null;
 	monthSpendUsd: number;
 	monthCalls: number;
 };
+
+const prepareRows = (rows: RowSelection[]) =>
+	prepareModels(rows.flatMap((row) => [row.accessModel, row.accessTaskModel]));
 
 async function providersByUser(db: AdminDb, rows: RowSelection[]) {
 	const ids = rows.map((row) => row.id);
@@ -185,9 +209,38 @@ function toRow(row: RowSelection, providers: Set<string> | undefined): AdminUser
 			monthCalls: row.monthCalls,
 			note: row.accessNote,
 			model: row.accessModel,
-			effectiveModel: resolveClaudeModel(row.accessModel)
+			effectiveModel: resolveClaudeModel(row.accessModel),
+			taskModel: row.accessTaskModel,
+			effectiveTaskModel: resolvePreparedTaskModel({
+				model: row.accessModel,
+				taskModel: row.accessTaskModel
+			})
 		}
 	};
+}
+
+/** Every model an admin can assign: Anthropic's from the code, then the enabled catalog models. */
+export async function assignableModels(db: AdminDb): Promise<AdminModelOption[]> {
+	const catalog = await db
+		.select()
+		.from(aiModels)
+		.where(eq(aiModels.enabled, true))
+		.orderBy(asc(aiModels.provider), asc(aiModels.label));
+	return [
+		...CLAUDE_MODELS.map((model) => ({
+			...model,
+			provider: 'anthropic' as const,
+			supportsImages: true
+		})),
+		...catalog.map((row) => ({
+			id: row.id,
+			label: row.label,
+			inputUsdPerMtok: row.inputUsdPerMtok,
+			outputUsdPerMtok: row.outputUsdPerMtok,
+			provider: 'openrouter' as const,
+			supportsImages: row.supportsImages
+		}))
+	];
 }
 
 export async function listAdminUsers(
@@ -213,7 +266,7 @@ export async function listAdminUsers(
 			.where(where)
 	]);
 
-	const providers = await providersByUser(db, rows);
+	const [providers] = await Promise.all([providersByUser(db, rows), prepareRows(rows)]);
 	return {
 		users: rows.map((row) => toRow(row, providers.get(row.id))),
 		total: totalRow?.total ?? 0
@@ -227,7 +280,7 @@ export async function getAdminUser(db: AdminDb, id: string): Promise<AdminUserRo
 		.leftJoin(claudeAccess, eq(claudeAccess.userId, users.id))
 		.where(eq(users.id, id));
 	if (!row) return null;
-	const providers = await providersByUser(db, [row]);
+	const [providers] = await Promise.all([providersByUser(db, [row]), prepareRows([row])]);
 	return toRow(row, providers.get(row.id));
 }
 
@@ -243,7 +296,7 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 	const rangeStart = new Date(startOfToday - (days - 1) * DAY_MS);
 
 	const dayCol = sql<string>`to_char(${claudeUsage.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
-	const [usageRows, calls, audit] = await Promise.all([
+	const [usageRows, calls, audit, models] = await Promise.all([
 		db
 			.select({
 				date: dayCol,
@@ -289,7 +342,8 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 			.from(adminAuditLog)
 			.where(eq(adminAuditLog.targetUserId, id))
 			.orderBy(desc(adminAuditLog.createdAt), desc(adminAuditLog.id))
-			.limit(50)
+			.limit(50),
+		assignableModels(db)
 	]);
 
 	const usageByDay = new Map(usageRows.map((row) => [row.date, row]));
@@ -325,7 +379,7 @@ export async function getAdminUserDetail(db: AdminDb, id: string, days: number) 
 			before: asPayload(entry.before),
 			after: asPayload(entry.after)
 		})),
-		models: CLAUDE_MODELS,
+		models,
 		defaultModel: claudeConfig().model,
 		defaultModelLabel: claudeModelLabel(claudeConfig().model)
 	};
@@ -387,6 +441,7 @@ export async function getClaudeOverview(db: AdminDb) {
 
 	return {
 		configured: config.configured,
+		openRouterConfigured: isOpenRouterConfigured(),
 		enabled,
 		model: config.model,
 		monthStart: new Date(Number(monthRow.ms)).toISOString(),

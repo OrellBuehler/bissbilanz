@@ -19,6 +19,7 @@
 	"capability": {
 		"available": true,
 		"blockedReason": "sample-blockedReason",
+		"provider": "sample-provider",
 		"remainingBudgetUsd": 12.5
 	},
 	"code": "sample-code",

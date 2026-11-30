@@ -1,6 +1,7 @@
 import 'zod-openapi';
 import { z } from 'zod';
 import { isSelectableModel } from '$lib/server/claude/models';
+import { isOpenRouterModelId, isOpenRouterSlug } from '$lib/server/claude/model-ids';
 
 const emptyToUndefined = (value: unknown) =>
 	value === undefined || value === null || value === '' ? undefined : value;
@@ -34,6 +35,10 @@ export const adminUserDetailQuerySchema = z
 	})
 	.meta({ id: 'AdminUserDetailQuery' });
 
+// An Anthropic model the code lists, or an OpenRouter id by its shape: whether that one is in
+// the catalog and enabled is checked against the database (updateClaudeAccess).
+const assignableModel = (id: string) => isSelectableModel(id) || isOpenRouterModelId(id);
+
 export const adminClaudeAccessUpdateSchema = z
 	.object({
 		enabled: z.boolean().optional(),
@@ -41,12 +46,21 @@ export const adminClaudeAccessUpdateSchema = z
 		note: z.string().max(500).nullable().optional(),
 		model: z
 			.string()
-			.refine(isSelectableModel, { message: 'Unknown model' })
+			.refine(assignableModel, { message: 'Unknown model' })
 			.nullable()
 			.optional()
 			.meta({
 				description:
-					'An id from the `models` list returned by GET /api/admin/users/{id}; that set can change between releases, and any other id is rejected. null uses the server default.'
+					'The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default.'
+			}),
+		taskModel: z
+			.string()
+			.refine(assignableModel, { message: 'Unknown model' })
+			.nullable()
+			.optional()
+			.meta({
+				description:
+					'The model of AI tasks and replies to them, from the same `models` list. null uses `model`.'
 			})
 	})
 	.refine(
@@ -54,10 +68,58 @@ export const adminClaudeAccessUpdateSchema = z
 			value.enabled !== undefined ||
 			value.monthlyBudgetUsd !== undefined ||
 			value.note !== undefined ||
-			value.model !== undefined,
+			value.model !== undefined ||
+			value.taskModel !== undefined,
 		{ message: 'At least one field is required' }
 	)
 	.meta({ id: 'AdminClaudeAccessUpdate' });
+
+const usdPerMtok = z.number().min(0).max(10_000);
+
+export const adminAiModelCreateSchema = z
+	.object({
+		slug: z
+			.string()
+			.trim()
+			.max(200)
+			.refine(isOpenRouterSlug, {
+				message: 'Use an OpenRouter model id such as openai/gpt-5-mini (no :online)'
+			})
+			.meta({
+				description:
+					'The OpenRouter model id (author/model, optionally :variant; never :online). The server reads its name, prices and capabilities from OpenRouter.'
+			})
+	})
+	.meta({ id: 'AdminAiModelCreate' });
+
+const aiModelId = z
+	.string()
+	.refine(isOpenRouterModelId, { message: 'Unknown model' })
+	.meta({ description: 'The catalog id, `openrouter:<slug>`.' });
+
+export const adminAiModelIdSchema = z.object({ id: aiModelId }).meta({ id: 'AdminAiModelId' });
+
+export const adminAiModelUpdateSchema = z
+	.object({
+		id: aiModelId,
+		enabled: z.boolean().optional(),
+		label: z.string().trim().min(1).max(120).optional(),
+		inputUsdPerMtok: usdPerMtok.optional(),
+		outputUsdPerMtok: usdPerMtok.optional(),
+		cacheReadUsdPerMtok: usdPerMtok.optional(),
+		cacheWriteUsdPerMtok: usdPerMtok.optional()
+	})
+	.refine(
+		(value) =>
+			value.enabled !== undefined ||
+			value.label !== undefined ||
+			value.inputUsdPerMtok !== undefined ||
+			value.outputUsdPerMtok !== undefined ||
+			value.cacheReadUsdPerMtok !== undefined ||
+			value.cacheWriteUsdPerMtok !== undefined,
+		{ message: 'At least one field is required' }
+	)
+	.meta({ id: 'AdminAiModelUpdate' });
 
 export const adminClaudeSettingsUpdateSchema = z
 	.object({

@@ -7,6 +7,9 @@ export type AdminClaudeOverview = components['schemas']['AdminClaudeOverviewResp
 export type AdminClaudeAccess = components['schemas']['AdminClaudeAccess'];
 export type AdminClaudeAccessUpdate = components['schemas']['AdminClaudeAccessUpdate'];
 export type AdminClaudeModel = components['schemas']['AdminClaudeModel'];
+export type AdminAiModel = components['schemas']['AdminAiModel'];
+export type AdminAiModels = components['schemas']['AdminAiModelsResponse'];
+export type AdminAiModelUpdate = components['schemas']['AdminAiModelUpdate'];
 export type AdminUserSort = NonNullable<
 	paths['/api/admin/users']['get']['parameters']['query']
 >['sort'];
@@ -88,6 +91,41 @@ export async function patchKillSwitch(enabled: boolean): Promise<boolean> {
 	});
 	if (!data) failure(response, error);
 	return data.enabled;
+}
+
+export async function fetchAiModels(): Promise<AdminAiModels> {
+	const { data, error, response } = await client.GET('/api/admin/ai-models');
+	if (!data) failure(response, error);
+	return data;
+}
+
+export async function createAiModel(slug: string): Promise<AdminAiModel> {
+	const { data, error, response } = await client.POST('/api/admin/ai-models', {
+		body: { slug }
+	});
+	if (!data) failure(response, error);
+	return data.model;
+}
+
+export async function updateAiModel(body: AdminAiModelUpdate): Promise<AdminAiModel> {
+	const { data, error, response } = await client.PATCH('/api/admin/ai-models', { body });
+	if (!data) failure(response, error);
+	return data.model;
+}
+
+export async function refreshAiModel(id: string): Promise<AdminAiModel> {
+	const { data, error, response } = await client.POST('/api/admin/ai-models/refresh', {
+		body: { id }
+	});
+	if (!data) failure(response, error);
+	return data.model;
+}
+
+export async function deleteAiModel(id: string): Promise<void> {
+	const { error, response } = await client.DELETE('/api/admin/ai-models', {
+		params: { query: { id } }
+	});
+	if (!response.ok) failure(response, error);
 }
 
 /**

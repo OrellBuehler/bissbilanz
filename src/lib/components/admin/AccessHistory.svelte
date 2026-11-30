@@ -38,6 +38,11 @@
 			? modelLabel(models, value)
 			: m.admin_user_model_default({ model: modelLabel(models, defaultModel) });
 
+	const taskModelText = (value: unknown, chatModel: unknown) =>
+		typeof value === 'string'
+			? modelLabel(models, value)
+			: m.admin_user_task_model_same({ model: modelText(chatModel) });
+
 	function details(entry: Entry): string[] {
 		const before = entry.before ?? {};
 		const after = entry.after ?? {};
@@ -48,6 +53,9 @@
 		}
 		if ('model' in after && before.model !== after.model) {
 			lines.push(m.admin_audit_model({ value: modelText(after.model) }));
+		}
+		if ((before.taskModel ?? null) !== (after.taskModel ?? null)) {
+			lines.push(m.admin_audit_task_model({ value: taskModelText(after.taskModel, after.model) }));
 		}
 		if (before.note !== after.note && typeof after.note === 'string' && after.note) {
 			lines.push(m.admin_audit_note({ value: after.note }));

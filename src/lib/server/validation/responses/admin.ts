@@ -1,5 +1,21 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { modelProviderValues } from '$lib/server/claude/model-ids';
+
+const provider = (description: string) =>
+	z.string().meta({
+		description: `${description} Values: anthropic, openrouter; more can be added, so accept unknown values.`,
+		'x-extensible-enum': [...modelProviderValues]
+	});
+
+const taskModelFields = {
+	taskModel: z.string().nullable().optional().meta({
+		description: 'The model of AI tasks; null (or absent) uses `model`.'
+	}),
+	effectiveTaskModel: z.string().optional().meta({
+		description: 'The model AI tasks run with now: taskModel, model or the server default.'
+	})
+};
 
 const auditPayloadSchema = z.record(z.string(), z.unknown()).nullable();
 
@@ -12,7 +28,8 @@ const adminUserClaudeSchema = z
 		monthCalls: z.number().int(),
 		note: z.string().nullable(),
 		model: z.string().nullable(),
-		effectiveModel: z.string()
+		effectiveModel: z.string(),
+		...taskModelFields
 	})
 	.meta({ id: 'AdminUserClaude' });
 
@@ -81,7 +98,12 @@ const adminClaudeModelSchema = z
 		id: z.string(),
 		label: z.string(),
 		inputUsdPerMtok: z.number(),
-		outputUsdPerMtok: z.number()
+		outputUsdPerMtok: z.number(),
+		provider: provider('Who serves the model.').optional(),
+		supportsImages: z.boolean().optional().meta({
+			description:
+				'Whether the model reads photos; AI tasks and chats with photos fail on one that does not.'
+		})
 	})
 	.meta({ id: 'AdminClaudeModel' });
 
@@ -105,6 +127,7 @@ const adminClaudeAccessSchema = z
 		note: z.string().nullable(),
 		model: z.string().nullable(),
 		effectiveModel: z.string(),
+		...taskModelFields,
 		grantedAt: z.string().nullable(),
 		updatedAt: z.string()
 	})
@@ -140,6 +163,9 @@ const adminClaudeRunsSchema = z
 export const adminClaudeOverviewResponseSchema = z
 	.object({
 		configured: z.boolean(),
+		openRouterConfigured: z.boolean().optional().meta({
+			description: 'Whether OPENROUTER_API_KEY is set; without it the catalog models cannot run.'
+		}),
 		enabled: z.boolean(),
 		model: z.string(),
 		monthStart: z.string(),
@@ -158,3 +184,44 @@ export const adminClaudeSettingsResponseSchema = z
 		enabled: z.boolean()
 	})
 	.meta({ id: 'AdminClaudeSettingsResponse' });
+
+export const adminAiModelSchema = z
+	.object({
+		id: z.string().meta({ description: 'The id claude access stores: `openrouter:<slug>`.' }),
+		provider: provider('Who serves the model.'),
+		providerModel: z.string().meta({ description: "The provider's model id (OpenRouter slug)." }),
+		label: z.string(),
+		inputUsdPerMtok: z.number(),
+		outputUsdPerMtok: z.number(),
+		cacheReadUsdPerMtok: z.number(),
+		cacheWriteUsdPerMtok: z.number(),
+		contextLength: z.number().int(),
+		maxOutputTokens: z.number().int().nullable(),
+		supportsTools: z.boolean(),
+		supportsImages: z.boolean(),
+		supportsReasoning: z.boolean(),
+		enabled: z.boolean(),
+		pricesOverridden: z.boolean().meta({
+			description: 'The prices were typed by an admin; a refresh from the provider replaces them.'
+		}),
+		usedBy: z.number().int().meta({ description: 'Users whose model or task model this is.' }),
+		isDefault: z.boolean().meta({ description: 'The server default model (CLAUDE_MODEL).' }),
+		pricesUpdatedAt: z.string(),
+		createdAt: z.string(),
+		updatedAt: z.string()
+	})
+	.meta({ id: 'AdminAiModel' });
+
+export const adminAiModelsResponseSchema = z
+	.object({
+		models: z.array(adminAiModelSchema),
+		openRouterConfigured: z.boolean(),
+		minContextTokens: z.number().int().meta({
+			description: 'The smallest context window a model needs to be added.'
+		})
+	})
+	.meta({ id: 'AdminAiModelsResponse' });
+
+export const adminAiModelResponseSchema = z
+	.object({ model: adminAiModelSchema })
+	.meta({ id: 'AdminAiModelResponse' });
