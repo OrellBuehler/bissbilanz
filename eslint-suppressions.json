@@ -107,16 +107,6 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/foods/NutrientCategoryInputs.svelte": {
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
-	"src/lib/components/history/Calendar.svelte": {
-		"svelte/require-each-key": {
-			"count": 3
-		}
-	},
 	"src/lib/components/insights/AnalyticsGroupSection.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
