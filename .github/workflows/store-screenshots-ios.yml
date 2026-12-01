@@ -7,8 +7,10 @@ name: Store Screenshots (iOS)
 # The Apple Watch captures are its `watch/` folder; they are the raws for
 # store/promo/screens-watch/.
 # With review=true, two more jobs capture the design-review screens (every
-# screen the store set does not show), one language each, into
-# `ios-review-<locale>` artifacts.
+# screen the store set does not show, the widget gallery among them), one
+# language each, into `ios-review-<locale>` artifacts; `shots` limits them to
+# the named captures. The store job also captures the watch's review screens
+# into `watch-review/`.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +18,10 @@ on:
         description: Also capture the extra design-review screens (not store screenshots)
         type: boolean
         default: false
+      shots:
+        description: Review only these shots (space-separated names, e.g. "widgets-small widgets-lock"); empty for all
+        type: string
+        default: ''
   # Also when the capture itself changes, so a broken script or seed shows up
   # on the pull request instead of on the next manual run.
   pull_request:
@@ -24,6 +30,7 @@ on:
       - scripts/ios/store-screenshots.sh
       - scripts/ios/store-screenshots-watch.sh
       - mobile/iosApp/Bissbilanz/Utilities/StoreScreenshotSeed.swift
+      - mobile/iosApp/Bissbilanz/Utilities/WidgetGallery.swift
       - mobile/iosApp/BissbilanzWatch/WatchScreenshotSeed.swift
 
 concurrency:
@@ -138,6 +145,13 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch"
 
+      # The watch screens the store set does not show (loggers, the meal
+      # breakdown, the complication faces), in their own folder so they never
+      # end up among the store raws.
+      - name: Capture watch review screenshots
+        working-directory: ${{ github.workspace }}
+        run: REVIEW=1 scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch-review"
+
       - name: Capture screenshots
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots.sh "$DEVICE_ID" "$RUNNER_TEMP/store-screenshots"
@@ -223,6 +237,8 @@ jobs:
 
       - name: Capture review screenshots
         working-directory: ${{ github.workspace }}
+        env:
+          SHOTS: ${{ inputs.shots }}
         run: REVIEW=1 LOCALES=${{ matrix.locale }} scripts/ios/store-screenshots.sh "$DEVICE_ID" "$RUNNER_TEMP/review-screenshots"
 
       - name: Upload screenshots

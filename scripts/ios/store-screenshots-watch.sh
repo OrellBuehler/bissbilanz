@@ -6,6 +6,9 @@
 # is chosen with -store_screenshot_screen, so nothing has to be tapped.
 #
 # Usage: store-screenshots-watch.sh <watch simulator udid> <output dir>
+#
+# REVIEW=1 captures the design-review screens instead: the meal breakdown,
+# the loggers, the voice estimate review and the complication faces.
 set -euo pipefail
 
 DEVICE_ID="$1"
@@ -55,10 +58,19 @@ xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES >/dev/null
 sleep 20
 
 for locale in en de; do
-  capture "$locale" today insights
-  capture "$locale" log log
-  capture "$locale" weight weight
-  capture "$locale" sleep sleep
+  if [ -n "${REVIEW:-}" ]; then
+    capture "$locale" meals meals
+    capture "$locale" log-detail log-detail
+    capture "$locale" voice-confirm voice-confirm
+    capture "$locale" weight-log weight-log
+    capture "$locale" sleep-log sleep-log
+    capture "$locale" complications complications
+  else
+    capture "$locale" today insights
+    capture "$locale" log log
+    capture "$locale" weight weight
+    capture "$locale" sleep sleep
+  fi
 done
 
 xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
