@@ -83,5 +83,6 @@
 	"ledger_dii_label": "DII-Wert",
 	"ledger_nutrients": "Nährwerte",
 	"foods_delete_confirm_title": "{name} löschen?",
-	"foods_delete_failed": "Lebensmittel konnte nicht gelöscht werden"
+	"foods_delete_failed": "Lebensmittel konnte nicht gelöscht werden",
+	"error_page_not_found_message": "Diese Seite gibt es nicht. Vielleicht wurde sie verschoben, oder der Link ist veraltet."
 }

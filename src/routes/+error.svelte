@@ -41,7 +41,13 @@
 				{/if}
 			</h1>
 			<p class="text-[1.0625rem] leading-relaxed text-ink-secondary">
-				{unreachable ? m.error_page_unreachable_message() : m.error_page_message()}
+				{#if page.status === 404}
+					{m.error_page_not_found_message()}
+				{:else if unreachable}
+					{m.error_page_unreachable_message()}
+				{:else}
+					{m.error_page_message()}
+				{/if}
 			</p>
 			{#if page.status !== 404 && page.error?.message}
 				<p class="type-meta break-words text-ink-secondary">{page.error.message}</p>
