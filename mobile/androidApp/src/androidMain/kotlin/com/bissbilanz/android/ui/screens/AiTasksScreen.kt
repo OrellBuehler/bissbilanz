@@ -48,11 +48,14 @@ import com.bissbilanz.android.ui.components.AiTaskThread
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ClaudeProposalCard
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.TertiaryButton
@@ -156,22 +159,22 @@ fun AiTasksScreen(
     }
 
     taskToDelete?.let { task ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { taskToDelete = null },
-            title = { Text(stringResource(R.string.ai_tasks_delete)) },
-            text = { Text(stringResource(R.string.ai_tasks_delete_confirm)) },
+            title = stringResource(R.string.ai_tasks_delete),
+            text = stringResource(R.string.ai_tasks_delete_confirm),
             confirmButton = {
-                TertiaryButton(
+                DialogAction(
                     stringResource(R.string.action_delete),
                     onClick = {
                         viewModel.delete(task.id)
                         taskToDelete = null
                     },
-                    color = Ledger.colors.destructive,
+                    tone = DialogActionTone.Destructive,
                 )
             },
             dismissButton = {
-                TertiaryButton(stringResource(R.string.dialog_cancel), onClick = { taskToDelete = null })
+                DialogAction(stringResource(R.string.dialog_cancel), { taskToDelete = null }, tone = DialogActionTone.Dismiss)
             },
         )
     }

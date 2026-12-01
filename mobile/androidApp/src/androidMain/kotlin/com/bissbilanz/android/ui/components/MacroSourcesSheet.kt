@@ -14,19 +14,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.insights.InsightBarRow
-import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.ledgerTone
 import com.bissbilanz.android.ui.viewmodels.MacroSourcesState
 import com.bissbilanz.model.DailyStatsEntry
 import com.bissbilanz.model.TopFoodEntry
@@ -42,13 +38,24 @@ import kotlin.time.Clock
 enum class MacroSource(
     val key: String,
     @StringRes val label: Int,
-    val color: Color,
 ) {
-    PROTEIN("protein", R.string.macro_protein, ProteinRed),
-    CARBS("carbs", R.string.macro_carbs, CarbsOrange),
-    FAT("fat", R.string.macro_fat, FatYellow),
-    FIBER("fiber", R.string.macro_fiber, FiberGreen),
+    PROTEIN("protein", R.string.macro_protein),
+    CARBS("carbs", R.string.macro_carbs),
+    FAT("fat", R.string.macro_fat),
+    FIBER("fiber", R.string.macro_fiber),
     ;
+
+    /** The macro's colour in the active theme. */
+    val color: Color
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            when (this) {
+                PROTEIN -> Ledger.colors.protein
+                CARBS -> Ledger.colors.carbs
+                FAT -> Ledger.colors.fat
+                FIBER -> Ledger.colors.fiber
+            }
 
     fun of(food: TopFoodEntry): Double =
         when (this) {
@@ -157,7 +164,7 @@ private fun SourceRow(
         label = food.foodName,
         value = "${(share * 100).roundToInt()}%",
         progress = share.toFloat(),
-        color = macro.color.ledgerTone(),
+        color = macro.color,
         caption = stringResource(R.string.insights_macro_sources_amount, food.count, amount.formatAsInt()),
         leading = {
             Text(

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +23,7 @@ fun LoadingScreen(message: String = stringResource(R.string.loading_message)) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(strokeWidth = 2.dp)
+            InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
             Spacer(modifier = Modifier.height(16.dp))
             Text(message, style = Ledger.type.bodyDense, color = Ledger.colors.secondary)
         }

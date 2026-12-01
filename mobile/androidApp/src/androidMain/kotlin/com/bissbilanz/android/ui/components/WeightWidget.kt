@@ -1,13 +1,11 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
@@ -72,13 +70,12 @@ fun WeightWidget(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
+                LedgerTextField(
                     value = weightInput,
                     onValueChange = { weightInput = it },
-                    label = { Text(stringResource(R.string.weight_kg_unit)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    label = stringResource(R.string.weight_kg_unit),
+                    numeric = true,
                     modifier = Modifier.weight(1f),
-                    singleLine = true,
                 )
                 PrimaryButton(
                     onClick = {

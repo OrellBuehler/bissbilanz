@@ -615,36 +615,19 @@ private fun ChatIntro(onSuggestion: (String) -> Unit) {
  * What the assistant sends where, shown until the user has seen it: a raised block with the
  * policy link and an acknowledgement.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatPrivacyNotice(
     onSeen: () -> Unit,
     onPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(
-        modifier = modifier.fillMaxWidth(),
-        colors = AppCardDefaults.colors(containerColor = Ledger.colors.raised),
+    LedgerNotice(
+        title = stringResource(R.string.chat_privacy_title),
+        text = stringResource(R.string.chat_privacy_text),
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.chat_privacy_title),
-                style = Ledger.type.bodyStrong,
-                color = Ledger.colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(stringResource(R.string.chat_privacy_text), style = Ledger.type.label, color = Ledger.colors.secondary)
-            // "Datenschutzerklärung" does not fit half a row in German, so the link is a
-            // text button that wraps above the acknowledgement when the row is too narrow.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                itemVerticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TertiaryButton(stringResource(R.string.settings_privacy_policy), onClick = onPrivacyPolicy, color = Ledger.colors.accent)
-                PrimaryButton(onClick = onSeen) { Text(stringResource(R.string.chat_privacy_ok), maxLines = 1) }
-            }
-        }
+        LinkAction(stringResource(R.string.settings_privacy_policy), onPrivacyPolicy, modifier = Modifier.weight(1f))
+        PrimaryButton(onClick = onSeen) { Text(stringResource(R.string.chat_privacy_ok), maxLines = 1) }
     }
 }
 

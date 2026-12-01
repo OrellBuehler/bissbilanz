@@ -29,10 +29,12 @@ fun InsightFigure(
     color: Color = Ledger.colors.ink,
     aside: List<String> = emptyList(),
 ) {
+    // The aside is measured first at its own width and set flush right; the figure takes
+    // what is left and shrinks only when both cannot fit.
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         HeroFigure(
             value = value,
@@ -43,7 +45,7 @@ fun InsightFigure(
             modifier = Modifier.weight(1f, fill = false),
         )
         if (aside.isNotEmpty()) {
-            Column(modifier = Modifier.weight(1f).padding(bottom = 4.dp), horizontalAlignment = Alignment.End) {
+            Column(modifier = Modifier.padding(start = 12.dp, bottom = 4.dp), horizontalAlignment = Alignment.End) {
                 aside.forEach {
                     Text(it, style = Ledger.type.rowValue, color = Ledger.colors.secondary, textAlign = TextAlign.End, maxLines = 1)
                 }

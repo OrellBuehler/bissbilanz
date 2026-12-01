@@ -18,7 +18,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.WaterCyan
+import com.bissbilanz.android.ui.theme.MacroColors
 import com.bissbilanz.api.generated.model.DayProperties
 import kotlinx.coroutines.delay
 
@@ -105,7 +105,7 @@ private fun WaterSection(
     Spacer(modifier = Modifier.height(12.dp))
     LedgerBar(
         progress = current.toFloat() / waterGoalMl.coerceAtLeast(1),
-        color = WaterCyan,
+        color = MacroColors.current.water,
     )
     Spacer(modifier = Modifier.height(12.dp))
     Row(
@@ -114,13 +114,13 @@ private fun WaterSection(
     ) {
         SecondaryButton(onClick = { onAddWater(250) }) { Text(stringResource(R.string.day_water_add, 250), maxLines = 1) }
         SecondaryButton(onClick = { onAddWater(500) }) { Text(stringResource(R.string.day_water_add, 500), maxLines = 1) }
-        OutlinedTextField(
+        LedgerTextField(
             value = draft,
             onValueChange = { draft = it },
-            label = { Text(stringResource(R.string.day_water_input_label)) },
+            label = stringResource(R.string.day_water_input_label),
+            numeric = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            singleLine = true,
             modifier =
                 Modifier.weight(1f).onFocusChanged { focus ->
                     if (!focus.isFocused) commitDraft()
@@ -166,34 +166,33 @@ private fun ActivitySection(
             Icon(
                 Icons.Default.Sync,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Ledger.colors.secondary,
                 modifier = Modifier.size(14.dp),
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = Ledger.type.caption, color = Ledger.colors.secondary)
         }
     }
     Spacer(modifier = Modifier.height(12.dp))
-    OutlinedTextField(
+    LedgerTextField(
         value = caloriesDraft,
         onValueChange = { caloriesDraft = it },
-        label = { Text(stringResource(R.string.day_activity_calories_label)) },
+        label = stringResource(R.string.day_activity_calories_label),
+        numeric = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        singleLine = true,
         modifier =
             Modifier.fillMaxWidth().onFocusChanged { focus ->
                 if (!focus.isFocused) commit()
             },
     )
     Spacer(modifier = Modifier.height(8.dp))
-    OutlinedTextField(
+    LedgerTextField(
         value = noteDraft,
         onValueChange = { noteDraft = it },
-        label = { Text(stringResource(R.string.day_activity_note_label)) },
+        label = stringResource(R.string.day_activity_note_label),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        singleLine = true,
         modifier =
             Modifier.fillMaxWidth().onFocusChanged { focus ->
                 if (!focus.isFocused) commit()
@@ -243,10 +242,10 @@ private fun NotesSection(
 
     SectionHeader(stringResource(R.string.day_notes_title))
     Spacer(modifier = Modifier.height(12.dp))
-    OutlinedTextField(
+    LedgerTextArea(
         value = draft,
         onValueChange = { draft = it },
-        placeholder = { Text(stringResource(R.string.day_notes_placeholder)) },
+        placeholder = stringResource(R.string.day_notes_placeholder),
         modifier =
             Modifier.fillMaxWidth().onFocusChanged { focus ->
                 focused = focus.isFocused

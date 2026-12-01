@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +25,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.FullScreenState
+import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.PrimaryButton
@@ -79,7 +79,7 @@ fun MigrationScreen() {
         when (val state = uiState) {
             is MigrationUiState.Loading ->
                 Box(modifier = insets, contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
+                    InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                 }
 
             is MigrationUiState.Choice ->

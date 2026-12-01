@@ -31,7 +31,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -246,7 +245,7 @@ fun FoodPackageImportScreen(navController: NavController) {
                         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
+                        InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                         Text(
                             stringResource(R.string.food_package_analyzing),
                             style = Ledger.type.bodyDense,

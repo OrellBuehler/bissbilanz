@@ -1,20 +1,15 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -87,61 +82,15 @@ private fun gramsColumn(
     color = Color.Unspecified,
 )
 
-/** The day log while its entries load: a figure, then two meal ledgers of shimmering rows. */
+/** The day log while its entries load: a figure, then two meal ledgers of placeholder rows. */
 @Composable
 fun DayLedgerSkeleton(modifier: Modifier = Modifier) {
-    val bar = RoundedCornerShape(Dimens.BarRadius)
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)) {
-        Box(
-            Modifier
-                .width(150.dp)
-                .height(56.dp)
-                .clip(bar)
-                .shimmer(),
-        )
+        SkeletonStub(width = 150.dp, height = 56.dp)
         Spacer(Modifier.height(18.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(Dimens.SplitBarHeight)
-                .clip(bar)
-                .shimmer(),
-        )
-        listOf(4, 2).forEach { rows ->
-            Spacer(Modifier.height(Dimens.CardGap + 8.dp))
-            Box(
-                Modifier
-                    .width(90.dp)
-                    .height(12.dp)
-                    .clip(bar)
-                    .shimmer(),
-            )
-            Spacer(Modifier.height(Dimens.SectionRuleGap))
-            StrongRule()
-            repeat(rows) { index ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(Dimens.RowHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .width(if (index % 2 == 0) 160.dp else 120.dp)
-                            .height(12.dp)
-                            .clip(bar)
-                            .shimmer(),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .width(32.dp)
-                            .height(12.dp)
-                            .clip(bar)
-                            .shimmer(),
-                    )
-                }
-                HairlineRule()
-            }
-        }
+        SkeletonStub(width = null, height = Dimens.SplitBarHeight)
+        Spacer(Modifier.height(Dimens.CardGap + 8.dp))
+        LedgerSkeleton(rowsPerSection = listOf(4, 2))
     }
 }
 

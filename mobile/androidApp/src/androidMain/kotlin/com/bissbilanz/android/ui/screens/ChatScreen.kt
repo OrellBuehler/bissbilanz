@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -22,8 +23,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,6 +53,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,12 +73,16 @@ import com.bissbilanz.android.ui.components.ChatComposer
 import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
 import com.bissbilanz.android.ui.components.ChatRow
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
 import com.bissbilanz.android.ui.components.LedgerFab
-import com.bissbilanz.android.ui.components.LedgerTextArea
+import com.bissbilanz.android.ui.components.LedgerTextField
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -308,19 +311,18 @@ fun ChatScreen(
     }
 
     if (showAbout) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showAbout = false },
-            icon = { Icon(Icons.Default.Info, contentDescription = null, tint = Ledger.colors.ink) },
-            title = { Text(stringResource(R.string.chat_privacy_title)) },
-            text = {
+            title = stringResource(R.string.chat_privacy_title),
+            text = stringResource(R.string.chat_privacy_text),
+            body = {
                 Column {
-                    Text(stringResource(R.string.chat_privacy_text), style = Ledger.type.bodyDense)
-                    LinkButton(stringResource(R.string.settings_privacy_policy)) { uriHandler.openUri(PRIVACY_URL) }
-                    LinkButton(stringResource(R.string.chat_help)) { openHelp(context, HelpSlugs.AI_ASSISTANT) }
+                    LinkAction(stringResource(R.string.settings_privacy_policy), { uriHandler.openUri(PRIVACY_URL) })
+                    LinkAction(stringResource(R.string.chat_help), { openHelp(context, HelpSlugs.AI_ASSISTANT) })
                 }
             },
             confirmButton = {
-                TertiaryButton(stringResource(R.string.chat_privacy_ok), onClick = {
+                DialogAction(stringResource(R.string.chat_privacy_ok), {
                     showAbout = false
                     chatPrefs.markNoticeSeen()
                 })
@@ -346,22 +348,22 @@ fun ChatScreen(
     }
 
     deleting?.let { id ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.chat_delete)) },
-            text = { Text(stringResource(R.string.chat_delete_confirm)) },
+            title = stringResource(R.string.chat_delete),
+            text = stringResource(R.string.chat_delete_confirm),
             confirmButton = {
-                TertiaryButton(
+                DialogAction(
                     stringResource(R.string.action_delete),
                     onClick = {
                         viewModel.delete(id)
                         deleting = null
                     },
-                    color = Ledger.colors.destructive,
+                    tone = DialogActionTone.Destructive,
                 )
             },
             dismissButton = {
-                TertiaryButton(stringResource(R.string.dialog_cancel), onClick = { deleting = null })
+                DialogAction(stringResource(R.string.dialog_cancel), { deleting = null }, tone = DialogActionTone.Dismiss)
             },
         )
     }
@@ -450,22 +452,6 @@ private fun Banner(
             }
         }
         HairlineRule()
-    }
-}
-
-/** A link inside a dialog: accent text, aligned with the dialog text, still 44dp to tap. */
-@Composable
-private fun LinkButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.heightIn(min = Dimens.TouchTarget),
-        colors = ButtonDefaults.textButtonColors(contentColor = Ledger.colors.accent),
-    ) {
-        Text(text, style = Ledger.type.button, maxLines = 1)
     }
 }
 
@@ -610,19 +596,19 @@ private fun RenameDialog(
     onSave: (String) -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.chat_rename_title)) },
-        text = {
-            LedgerTextArea(
+        title = stringResource(R.string.chat_rename_title),
+        body = {
+            LedgerTextField(
                 value = title,
                 onValueChange = { title = it.take(ChatViewModel.MAX_TITLE_CHARS) },
                 label = stringResource(R.string.chat_rename_label),
-                maxLines = 1,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TertiaryButton(stringResource(R.string.action_save), onClick = { onSave(title) }) },
-        dismissButton = { TertiaryButton(stringResource(R.string.dialog_cancel), onClick = onDismiss) },
+        confirmButton = { DialogAction(stringResource(R.string.action_save), { onSave(title) }) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }

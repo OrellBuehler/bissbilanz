@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -133,6 +135,34 @@ fun LedgerFilterChip(
             ),
         elevation = FilterChipDefaults.filterChipElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         border = BorderStroke(Dimens.StrongRule, if (enabled) Ledger.colors.ink else Ledger.colors.hairline),
+    )
+}
+
+/**
+ * Material's assist chip as a Ledger action (a favourite logged with one tap): the outline,
+ * height and radius of [LedgerFilterChip], 13sp label, an optional leading thumbnail.
+ */
+@Composable
+fun LedgerActionChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label, style = Ledger.type.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = modifier.heightIn(min = Dimens.SegmentHeight),
+        leadingIcon = leadingIcon,
+        shape = ControlShape,
+        colors =
+            AssistChipDefaults.assistChipColors(
+                containerColor = Ledger.colors.ground,
+                labelColor = Ledger.colors.ink,
+                leadingIconContentColor = Ledger.colors.ink,
+            ),
+        elevation = AssistChipDefaults.assistChipElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+        border = BorderStroke(Dimens.StrongRule, Ledger.colors.ink),
     )
 }
 

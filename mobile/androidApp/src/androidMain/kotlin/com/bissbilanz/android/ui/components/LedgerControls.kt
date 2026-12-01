@@ -36,7 +36,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingActionButtonElevation
@@ -530,31 +529,6 @@ fun LedgerFab(
         elevation = elevation,
         interactionSource = interactionSource,
         content = content,
-    )
-}
-
-/** Solid-ink extended floating button (icon and text) without a shadow, radius 12. */
-@Composable
-fun LedgerExtendedFab(
-    text: @Composable () -> Unit,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    expanded: Boolean = true,
-    shape: Shape = LargeShape,
-    containerColor: Color = Ledger.colors.ink,
-    contentColor: Color = Ledger.colors.onInk,
-) {
-    ExtendedFloatingActionButton(
-        text = { ProvideTextStyle(Ledger.type.button) { text() } },
-        icon = icon,
-        onClick = onClick,
-        modifier = modifier,
-        expanded = expanded,
-        shape = shape,
-        containerColor = containerColor,
-        contentColor = contentColor,
-        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
     )
 }
 

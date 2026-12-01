@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -89,9 +91,10 @@ fun LedgerLoadingRow(modifier: Modifier = Modifier) {
 enum class NoticeTone { Neutral, Warning, Problem }
 
 /**
- * A banner as Ledger draws one: the raised block (radius 12, bleeding 16dp so its text stays
- * on the row line) with an optional [icon], an optional bold [title], the [text] and an
- * [action] line under it. Not a tinted card.
+ * The one notice block (a banner, a tip, a warning): the raised block (radius 12, bleeding
+ * 16dp so its text stays on the row line) with an optional [icon], an optional bold [title],
+ * the [text], an [action] line under it (usually [LinkAction]s) and, with [onDismiss], a close
+ * mark in its corner. Not a tinted card.
  */
 @Composable
 fun LedgerNotice(
@@ -100,6 +103,8 @@ fun LedgerNotice(
     title: String? = null,
     icon: ImageVector? = null,
     tone: NoticeTone = NoticeTone.Neutral,
+    onDismiss: (() -> Unit)? = null,
+    dismissDescription: String? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val textColor = if (tone == NoticeTone.Problem) Ledger.colors.destructiveOnRaised else Ledger.colors.ink
@@ -129,6 +134,9 @@ fun LedgerNotice(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 title?.let { Text(it, style = Ledger.type.labelStrong, color = textColor) }
                 Text(text, style = Ledger.type.label, color = if (title != null) Ledger.colors.secondary else textColor)
+            }
+            if (onDismiss != null) {
+                SectionIconAction(Icons.Default.Close, dismissDescription.orEmpty(), onDismiss)
             }
         }
         if (action != null) {

@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -72,6 +71,7 @@ import com.bissbilanz.android.ui.components.FastingCard
 import com.bissbilanz.android.ui.components.FavoritesQuickLogWidget
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeroNumberBlock
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
 import com.bissbilanz.android.ui.components.MealBreakdownWidget
@@ -353,14 +353,14 @@ fun DashboardScreen(navController: NavController) {
                         onDismiss = { tipStore.dismiss(TipIds.WIDGETS) },
                         action = {
                             if (widgetManager.isRequestPinAppWidgetSupported) {
-                                TextButton(onClick = {
+                                LinkAction(stringResource(R.string.tip_widgets_add_widget), {
                                     widgetManager.requestPinAppWidget(
                                         ComponentName(widgetTipContext, DayOverviewWidgetReceiver::class.java),
                                         null,
                                         null,
                                     )
                                     tipStore.dismiss(TipIds.WIDGETS)
-                                }) { Text(stringResource(R.string.tip_widgets_add_widget)) }
+                                })
                             }
                         },
                     )

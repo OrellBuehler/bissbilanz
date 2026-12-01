@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,7 +121,7 @@ fun NutritionLabelScanDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Ledger.colors.ink, strokeWidth = 2.dp)
+                    InlineSpinner(color = Ledger.colors.ink, size = 20.dp)
                     Text(stringResource(R.string.scan_label_scanning), style = Ledger.type.label, color = Ledger.colors.secondary)
                 }
             } else {

@@ -16,8 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
@@ -136,8 +133,8 @@ fun CalorieTrendWidget(
         } else if (calories.size < 2) {
             Text(
                 stringResource(R.string.dashboard_widget_not_enough_data),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
         } else {
             SimpleLineChart(
@@ -152,8 +149,8 @@ fun CalorieTrendWidget(
                     R.string.dashboard_calorie_trend_average,
                     calories.average().formatAsInt(),
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
         }
     }
@@ -240,8 +237,8 @@ fun FavoritesQuickLogWidget(
         } else if (loadedFavorites.isEmpty()) {
             Text(
                 stringResource(R.string.dashboard_favorites_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
         } else {
             Row(
@@ -249,7 +246,7 @@ fun FavoritesQuickLogWidget(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 loadedFavorites.take(8).forEach { food ->
-                    AssistChip(
+                    LedgerActionChip(
                         onClick = {
                             haptic(HapticFeedbackType.LongPress)
                             val meal = resolveDefaultMeal(prefs)
@@ -259,9 +256,7 @@ fun FavoritesQuickLogWidget(
                                 log(food, MealLogDetails(mealType = meal, servings = 1.0, date = date, eatenAt = null, notes = null))
                             }
                         },
-                        label = {
-                            Text(food.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
+                        label = food.name,
                         leadingIcon =
                             food.imageUrl?.let { url ->
                                 {
@@ -310,8 +305,8 @@ fun MealBreakdownWidget(
         if (meals.isEmpty()) {
             Text(
                 stringResource(R.string.dashboard_widget_no_data_for_day),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
         } else {
             val max = meals.maxOf { it.second }
@@ -365,8 +360,8 @@ fun TopFoodsWidget(
             isLocalMode ->
                 Text(
                     stringResource(R.string.dashboard_widget_account_only),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
                 )
 
             foods == null -> Spacer(modifier = Modifier.height(32.dp))
@@ -374,8 +369,8 @@ fun TopFoodsWidget(
             foods?.isEmpty() != false ->
                 Text(
                     stringResource(R.string.dashboard_widget_not_enough_data),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
                 )
 
             else ->
@@ -513,15 +508,15 @@ fun RecipeSuggestionsWidget(
             goals == null || recipes.isEmpty() ->
                 Text(
                     stringResource(R.string.dashboard_recipe_suggestions_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
                 )
 
             suggestions.isEmpty() ->
                 Text(
                     stringResource(R.string.dashboard_recipe_suggestions_goal_reached),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
                 )
 
             else ->

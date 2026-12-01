@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
@@ -175,7 +175,7 @@ fun CalendarScreen(
             ) {
                 if (isLoading && !hasLoaded) {
                     Box(modifier = Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
+                        InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {

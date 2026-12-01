@@ -34,9 +34,14 @@ import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.CalendarHeatmap
 import com.bissbilanz.android.ui.components.CollapsibleCard
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerLoadingRow
+import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.MacroRadarChart
 import com.bissbilanz.android.ui.components.MacroSource
@@ -52,7 +57,6 @@ import com.bissbilanz.android.ui.components.SectionStatus
 import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.SimpleLineChart
 import com.bissbilanz.android.ui.components.SplitSegment
-import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.insights.AdaptiveTDEECard
 import com.bissbilanz.android.ui.components.insights.CaffeineSleepCard
@@ -85,14 +89,8 @@ import com.bissbilanz.android.ui.components.insights.WeightForecastCard
 import com.bissbilanz.android.ui.components.insights.inkShade
 import com.bissbilanz.android.ui.components.insights.signedNumber
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.ledgerTone
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatDayRange
@@ -471,22 +469,26 @@ fun InsightsScreen(
                         }
 
                         sleepEntryToDelete?.let { entry ->
-                            AlertDialog(
+                            LedgerAlertDialog(
                                 onDismissRequest = { sleepEntryToDelete = null },
-                                title = { Text(stringResource(R.string.sleep_delete_dialog_title)) },
-                                text = { Text(stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate))) },
+                                title = stringResource(R.string.sleep_delete_dialog_title),
+                                text = stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate)),
                                 confirmButton = {
-                                    TertiaryButton(
+                                    DialogAction(
                                         text = stringResource(R.string.action_delete),
                                         onClick = {
                                             viewModel.deleteSleepEntry(entry.id)
                                             sleepEntryToDelete = null
                                         },
-                                        color = Ledger.colors.destructive,
+                                        tone = DialogActionTone.Destructive,
                                     )
                                 },
                                 dismissButton = {
-                                    TertiaryButton(stringResource(R.string.dialog_cancel), onClick = { sleepEntryToDelete = null })
+                                    DialogAction(
+                                        stringResource(R.string.dialog_cancel),
+                                        { sleepEntryToDelete = null },
+                                        tone = DialogActionTone.Dismiss,
+                                    )
                                 },
                             )
                         }
@@ -520,19 +522,10 @@ private fun AnalyticsLoadingIndicator(
     hasContent: Boolean,
 ) {
     if (loading && !hasContent) {
-        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(strokeWidth = 2.dp, color = Ledger.colors.ink)
-        }
+        LedgerLoadingRow(Modifier.padding(vertical = 8.dp))
     } else {
-        Box(Modifier.fillMaxWidth().height(2.dp)) {
-            if (loading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = Ledger.colors.ink,
-                    trackColor = Ledger.colors.hairline,
-                    gapSize = 0.dp,
-                )
-            }
+        Box(Modifier.fillMaxWidth().height(Dimens.MacroBarHeight)) {
+            if (loading) LedgerProgressBar(progress = null)
         }
     }
 }
@@ -560,17 +553,17 @@ private fun TrendsSection(dailyStats: List<DailyStatsEntry>) {
         InsightGap(12.dp)
         SimpleLineChart(
             data = calories,
-            color = CaloriesBlue,
+            color = Ledger.colors.accent,
             modifier = Modifier.fillMaxWidth().height(120.dp),
             unit = kcal,
             showRange = true,
             contentDescription = trendDescription(stringResource(R.string.insights_calorie_trend), calories, kcal),
         )
         SubLabel(stringResource(R.string.insights_macro_trends))
-        MacroTrendRow(stringResource(R.string.macro_protein), dailyStats.map { it.protein.toFloat() }, ProteinRed)
-        MacroTrendRow(stringResource(R.string.macro_carbs), dailyStats.map { it.carbs.toFloat() }, CarbsOrange)
-        MacroTrendRow(stringResource(R.string.macro_fat), dailyStats.map { it.fat.toFloat() }, FatYellow)
-        MacroTrendRow(stringResource(R.string.macro_fiber), dailyStats.map { it.fiber.toFloat() }, FiberGreen)
+        MacroTrendRow(stringResource(R.string.macro_protein), dailyStats.map { it.protein.toFloat() }, Ledger.colors.protein)
+        MacroTrendRow(stringResource(R.string.macro_carbs), dailyStats.map { it.carbs.toFloat() }, Ledger.colors.carbs)
+        MacroTrendRow(stringResource(R.string.macro_fat), dailyStats.map { it.fat.toFloat() }, Ledger.colors.fat)
+        MacroTrendRow(stringResource(R.string.macro_fiber), dailyStats.map { it.fiber.toFloat() }, Ledger.colors.fiber)
     }
 }
 
@@ -718,7 +711,7 @@ private fun MacroBalanceSection(
                 valueColor = Ledger.colors.ink,
                 minHeight = 40.dp,
                 onClick = onSources?.let { { it(source) } },
-                leading = { ShadeSwatch(source.color.ledgerTone()) },
+                leading = { ShadeSwatch(source.color) },
                 trailing =
                     onSources?.let {
                         {

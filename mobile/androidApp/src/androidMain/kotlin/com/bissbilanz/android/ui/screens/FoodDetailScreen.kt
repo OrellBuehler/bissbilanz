@@ -40,6 +40,8 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodEditSheet
@@ -50,7 +52,9 @@ import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroColumn
@@ -221,12 +225,13 @@ fun FoodDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.food_detail_delete_title)) },
-            text = { Text(stringResource(R.string.food_detail_delete_text, food?.name ?: "")) },
+            title = stringResource(R.string.food_detail_delete_title),
+            text = stringResource(R.string.food_detail_delete_text, food?.name ?: ""),
             confirmButton = {
-                TextButton(
+                DialogAction(
+                    stringResource(R.string.action_delete),
                     onClick = {
                         showDeleteDialog = false
                         scope.launch {
@@ -242,11 +247,11 @@ fun FoodDetailScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                DialogAction(stringResource(R.string.dialog_cancel), { showDeleteDialog = false }, tone = DialogActionTone.Dismiss)
             },
         )
     }
@@ -524,7 +529,7 @@ fun FoodDetailScreen(
                                 .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
                     ) {
                         if (isEnriching) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LedgerProgressBar(progress = null)
                             Spacer(modifier = Modifier.height(12.dp))
                         }
                         FoodHeading(f, servings)

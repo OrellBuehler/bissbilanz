@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -173,7 +172,7 @@ fun FoodPackageExportSheet(
             Column(modifier = Modifier.heightIn(min = 40.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
                     state.loadingSummary && summary == null ->
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Ledger.colors.ink, strokeWidth = 2.dp)
+                        InlineSpinner(color = Ledger.colors.ink, size = 20.dp)
                     state.summaryFailed || state.notUploaded ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(

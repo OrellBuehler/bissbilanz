@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -56,6 +55,7 @@ import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.components.LedgerBar
 import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.PickerRow
@@ -302,7 +302,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
+                            InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                         }
                     }
                 } else if (adherence.isEmpty()) {

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import com.bissbilanz.android.ui.components.CameraStatusPanel
 import com.bissbilanz.android.ui.components.CameraTheme
 import com.bissbilanz.android.ui.components.CameraTopBar
 import com.bissbilanz.android.ui.components.CameraUnavailable
+import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SheetActionRow
@@ -241,7 +241,7 @@ private fun ScanStatus(
         }
 
         ScanState.SEARCHING -> {
-            CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
             Spacer(modifier = Modifier.height(4.dp))
             Text(stringResource(R.string.scan_barcode_searching), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
         }

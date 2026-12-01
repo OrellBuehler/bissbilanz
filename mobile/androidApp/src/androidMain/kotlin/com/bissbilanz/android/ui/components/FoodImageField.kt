@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -294,7 +293,7 @@ internal fun LedgerPhotoRow(
             ) {
                 when {
                     isUploading ->
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Ledger.colors.ink, strokeWidth = 2.dp)
+                        InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                     imageUrl != null ->
                         FoodImage(imageUrl = imageUrl, contentDescription = imageDescription, modifier = Modifier.size(thumbSize))
                     else ->
