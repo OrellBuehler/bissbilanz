@@ -576,7 +576,7 @@ struct AddSleepSheet: View {
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.bottom, 10)
-                .ledgerBlockRow(top: 20)
+                .ledgerBlockRow(top: 16)
                 AddSleepFields(
                     hours: $hours,
                     minutes: $minutes,

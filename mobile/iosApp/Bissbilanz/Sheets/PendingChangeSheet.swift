@@ -86,7 +86,7 @@ struct PendingChangeSheet: View {
                     .buttonStyle(.ledgerQuiet)
             }
             .padding(.bottom, 10)
-            .ledgerBlockRow(top: 20)
+            .ledgerBlockRow(top: 16)
             PendingChangeHeader(summary: details.summary, type: row.type, parked: parked)
                 .ledgerBlockRow(top: 18)
             PendingChangeStatusRows(row: row, parked: parked)

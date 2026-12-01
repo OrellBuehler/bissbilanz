@@ -45,7 +45,7 @@ struct SupplementEditSheet: View {
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.bottom, 10)
-                .ledgerBlockRow(top: 20)
+                .ledgerBlockRow(top: 16)
 
                 TextField(L10n.name, text: $name)
                     .ledgerOutlinedField()

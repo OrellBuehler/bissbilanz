@@ -964,7 +964,7 @@ struct AddWeightSheet: View {
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.bottom, 10)
-                .ledgerBlockRow(top: 20)
+                .ledgerBlockRow(top: 16)
                 AddWeightFields(weight: $weight, date: $date, notes: $notes)
             }
             .ledgerList()

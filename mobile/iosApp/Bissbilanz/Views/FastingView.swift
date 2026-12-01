@@ -608,7 +608,7 @@ struct FastingStartSheet: View {
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.bottom, 10)
-                .ledgerBlockRow(top: 20)
+                .ledgerBlockRow(top: 16)
                 LedgerTimeRow(
                     L10n.fastingStartedAt,
                     selection: $startedAt,
@@ -677,7 +677,7 @@ struct FastingEditSheet: View {
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.bottom, 10)
-                .ledgerBlockRow(top: 20)
+                .ledgerBlockRow(top: 16)
                 FastingEditFields(
                     startedAt: $startedAt,
                     endedAt: $endedAt,

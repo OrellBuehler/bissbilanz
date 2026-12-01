@@ -113,7 +113,9 @@ struct AiTasksView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                LedgerScreenHeader(title: L10n.aiTasks)
+                if !isPresented {
+                    LedgerScreenHeader(title: L10n.aiTasks)
+                }
                 LedgerUnderlineTabs(selection: filterBinding, tabs: Filter.allCases) { $0.label }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
@@ -125,10 +127,10 @@ struct AiTasksView: View {
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
         // As a tab the screen draws its own header; pushed from Settings or
-        // opened from a notification it keeps the bar for the way back.
-        .navigationTitle(isPresented ? "" : L10n.aiTasks)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(isPresented ? .automatic : .hidden, for: .navigationBar)
+        // opened from a notification it keeps the bar, with the title, for
+        // the way back.
+        .navigationTitle(L10n.aiTasks)
+        .ledgerNavigationBar(isRoot: !isPresented)
         .refreshable { await load() }
         .task { await load() }
         .onAppear { isOnScreen = true }

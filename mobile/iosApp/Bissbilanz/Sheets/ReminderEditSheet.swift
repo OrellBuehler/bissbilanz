@@ -95,7 +95,7 @@ struct ReminderEditSheet: View {
                     }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.top, 20)
+                .padding(.top, 16)
                 .padding(.bottom, 24)
             }
             .ledgerScreenBackground()
