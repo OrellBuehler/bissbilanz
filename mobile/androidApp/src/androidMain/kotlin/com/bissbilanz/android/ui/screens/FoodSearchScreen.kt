@@ -1,8 +1,13 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -10,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.JoinFull
@@ -19,21 +25,32 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
+import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -41,30 +58,35 @@ import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BulkUploadCard
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.FoodEditSheet
-import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
-import com.bissbilanz.android.ui.components.FoodSearchSkeleton
+import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
-import com.bissbilanz.android.ui.components.LedgerFab
-import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.LedgerLoadingRow
+import com.bissbilanz.android.ui.components.LedgerPickRow
+import com.bissbilanz.android.ui.components.LedgerProgressLine
+import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeEditSheet
+import com.bissbilanz.android.ui.components.UnderlineTabs
+import com.bissbilanz.android.ui.components.ledgerMenuItemColors
+import com.bissbilanz.android.ui.components.macroLine
 import com.bissbilanz.android.ui.components.openFoodFactsSection
 import com.bissbilanz.android.ui.components.rememberJsonStateSaver
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.model.Food
+import com.bissbilanz.util.formatAsInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +132,26 @@ fun FoodSearchScreen(
         }
     }
 
+    // Debug-only: the design review screenshots open the food form on a demo food, or the
+    // share-foods sheet.
+    if (BuildConfig.DEBUG) {
+        val screenshotEditFood by StoreScreenshots.editFoodId.collectAsStateWithLifecycle()
+        LaunchedEffect(screenshotEditFood) {
+            screenshotEditFood?.let {
+                foodToEditId = it
+                StoreScreenshots.consumeEditFoodId()
+            }
+        }
+        val screenshotExport by StoreScreenshots.exportFoods.collectAsStateWithLifecycle()
+        LaunchedEffect(screenshotExport) {
+            if (screenshotExport) {
+                packageViewModel.startExport()
+                showExportSheet = true
+                StoreScreenshots.consumeExportFoods()
+            }
+        }
+    }
+
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
 
     foodToLog?.let { food ->
@@ -121,6 +163,7 @@ fun FoodSearchScreen(
             },
             macros = MealPickerMacros(food.calories, food.protein, food.carbs, food.fat, food.fiber),
             imageUrl = food.imageUrl,
+            subject = food.name,
         )
     }
 
@@ -171,13 +214,13 @@ fun FoodSearchScreen(
                 scrollBehavior,
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             ) {
-                IconButton(onClick = { navController.navigate("food-duplicates") }) {
-                    Icon(Icons.Default.JoinFull, stringResource(R.string.food_duplicates_title))
-                }
+                HeaderIconAction(
+                    Icons.Default.JoinFull,
+                    stringResource(R.string.food_duplicates_title),
+                    { navController.navigate("food-duplicates") },
+                )
                 Box {
-                    IconButton(onClick = { showMoreMenu = true }) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.food_package_more))
-                    }
+                    HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.food_package_more), { showMoreMenu = true })
                     LedgerDropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.food_package_share)) },
@@ -187,6 +230,7 @@ fun FoodSearchScreen(
                                 packageViewModel.startExport()
                                 showExportSheet = true
                             },
+                            colors = ledgerMenuItemColors(),
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.food_package_import)) },
@@ -195,38 +239,42 @@ fun FoodSearchScreen(
                                 showMoreMenu = false
                                 navController.navigate("food-package-import")
                             },
+                            colors = ledgerMenuItemColors(),
                         )
                     }
                 }
-            }
-        },
-        floatingActionButton = {
-            // A menu rather than a single action: the Foods tab is the entry
-            // point for creating recipes too, matching the iOS toolbar menu.
-            Box {
-                LedgerFab(onClick = {
-                    haptic(HapticFeedbackType.LongPress)
-                    showCreateMenu = true
-                }) {
-                    Icon(Icons.Default.Add, stringResource(R.string.food_search_create))
-                }
-                LedgerDropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.food_search_create_food)) },
-                        leadingIcon = { Icon(Icons.Default.Restaurant, null) },
-                        onClick = {
-                            showCreateMenu = false
-                            showCreateFoodSheet = true
+                // A menu rather than a single action: the Foods tab is the entry point for
+                // creating recipes too, matching the iOS toolbar menu. A header action, not a
+                // floating button: the tab bar's round "+" already means "log food".
+                Box {
+                    HeaderIconAction(
+                        Icons.Default.Add,
+                        stringResource(R.string.food_search_create),
+                        {
+                            haptic(HapticFeedbackType.LongPress)
+                            showCreateMenu = true
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.food_search_create_recipe)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
-                        onClick = {
-                            showCreateMenu = false
-                            showCreateRecipeSheet = true
-                        },
-                    )
+                    LedgerDropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.food_search_create_food)) },
+                            leadingIcon = { Icon(Icons.Default.Restaurant, null) },
+                            onClick = {
+                                showCreateMenu = false
+                                showCreateFoodSheet = true
+                            },
+                            colors = ledgerMenuItemColors(),
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.food_search_create_recipe)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
+                            onClick = {
+                                showCreateMenu = false
+                                showCreateRecipeSheet = true
+                            },
+                            colors = ledgerMenuItemColors(),
+                        )
+                    }
                 }
             }
         },
@@ -239,52 +287,58 @@ fun FoodSearchScreen(
             },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.ScreenPadding)) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-                SearchBar(
-                    inputField = {
-                        SearchBarDefaults.InputField(
-                            query = query,
-                            onQueryChange = { viewModel.updateQuery(it) },
-                            onSearch = {},
-                            expanded = false,
-                            onExpandedChange = {},
-                            placeholder = { Text(stringResource(R.string.food_search_placeholder)) },
-                            leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.food_search_icon_desc)) },
-                        )
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
+                LedgerSearchField(
+                    value = query,
+                    onValueChange = { viewModel.updateQuery(it) },
+                    placeholder = stringResource(R.string.food_search_placeholder),
+                    leadingIcon = Icons.Default.Search,
+                    trailing =
+                        if (query.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { viewModel.updateQuery("") }) {
+                                    Icon(Icons.Default.Close, stringResource(R.string.daylog_search_clear), tint = Ledger.colors.secondary)
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     modifier = Modifier.fillMaxWidth(),
-                ) {}
+                )
 
-                BulkUploadCard(modifier = Modifier.padding(top = 8.dp))
+                BulkUploadCard(modifier = Modifier.padding(top = Dimens.HeaderGap))
+
+                val foodRows: LazyListScope.(List<Food>) -> Unit = { foods ->
+                    items(foods, key = { it.id }) { food ->
+                        FoodListItem(
+                            food = food,
+                            onClick = { navController.navigate("food/${food.id}") },
+                            onQuickLog = {
+                                haptic(HapticFeedbackType.LongPress)
+                                foodToLog = food
+                            },
+                            onEdit = { foodToEditId = food.id },
+                            onToggleFavorite = { viewModel.toggleFavorite(food) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                val listPadding = PaddingValues(bottom = Dimens.ScreenPadding)
 
                 if (query.length >= 2) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Dimens.HeaderGap - 2.dp))
                     if (isSearching && searchResults.isEmpty() && offResults.isEmpty()) {
-                        FoodSearchSkeleton()
+                        LedgerLoadingRow()
                     } else if (!isSearching && searchResults.isEmpty() && offResults.isEmpty() && !isSearchingOff) {
                         PullableEmptyState(stringResource(R.string.food_search_no_results, query))
                     } else {
-                        Box(modifier = Modifier.fillMaxWidth().height(4.dp)) {
-                            if (isSearching) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
+                            if (isSearching) LedgerProgressLine()
                         }
-                        LazyColumn(state = searchListState, contentPadding = PaddingValues(top = 4.dp, bottom = Dimens.FabClearance)) {
-                            items(searchResults, key = { it.id }) { food ->
-                                FoodListItem(
-                                    food = food,
-                                    onClick = { navController.navigate("food/${food.id}") },
-                                    onQuickLog = {
-                                        haptic(HapticFeedbackType.LongPress)
-                                        foodToLog = food
-                                    },
-                                    onEdit = { foodToEditId = food.id },
-                                    onToggleFavorite = { viewModel.toggleFavorite(food) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
+                        LazyColumn(state = searchListState, contentPadding = listPadding) {
+                            foodRows(searchResults)
                             // An Open Food Facts hit is copied into the user's database on
                             // tap and then opened like any own food, mirroring the scanner.
                             openFoodFactsSection(
@@ -300,27 +354,17 @@ fun FoodSearchScreen(
                         }
                     }
                 } else {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val tabLabels =
-                        listOf(
-                            stringResource(R.string.food_search_tab_all),
-                            stringResource(R.string.food_search_tab_recent),
-                            stringResource(R.string.food_search_tab_favorites),
-                        )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        tabLabels.forEachIndexed { index, label ->
-                            LedgerSegmentedButton(
-                                selected = selectedTab == index,
-                                onClick = { viewModel.selectTab(index) },
-                                index = index,
-                                count = tabLabels.size,
-                            ) {
-                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+                    UnderlineTabs(
+                        tabs =
+                            listOf(
+                                stringResource(R.string.food_search_tab_all),
+                                stringResource(R.string.food_search_tab_recent),
+                                stringResource(R.string.food_search_tab_favorites),
+                            ),
+                        selectedIndex = selectedTab,
+                        onSelect = { viewModel.selectTab(it) },
+                    )
 
                     LaunchedEffect(allFoodsListState) {
                         snapshotFlow { allFoodsListState.layoutInfo }
@@ -333,59 +377,33 @@ fun FoodSearchScreen(
                             }
                     }
 
-                    val foodItems: LazyListScope.(List<Food>) -> Unit = { foods ->
-                        items(foods, key = { it.id }) { food ->
-                            FoodListItem(
-                                food = food,
-                                onClick = { navController.navigate("food/${food.id}") },
-                                onQuickLog = {
-                                    haptic(HapticFeedbackType.LongPress)
-                                    foodToLog = food
-                                },
-                                onEdit = { foodToEditId = food.id },
-                                onToggleFavorite = { viewModel.toggleFavorite(food) },
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
-
                     when (selectedTab) {
                         FoodSearchViewModel.TAB_RECENT -> {
                             if (recentFoods.isEmpty()) {
                                 PullableEmptyState(stringResource(R.string.food_search_no_recent))
                             } else {
-                                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = Dimens.FabClearance)) {
-                                    foodItems(recentFoods)
-                                }
+                                LazyColumn(contentPadding = listPadding) { foodRows(recentFoods) }
                             }
                         }
+
                         FoodSearchViewModel.TAB_FAVORITES -> {
                             if (favoriteFoods.isEmpty()) {
                                 PullableEmptyState(stringResource(R.string.favorites_no_foods))
                             } else {
-                                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = Dimens.FabClearance)) {
-                                    foodItems(favoriteFoods)
-                                }
+                                LazyColumn(contentPadding = listPadding) { foodRows(favoriteFoods) }
                             }
                         }
+
                         else -> {
                             if (allFoods.isEmpty() && !isLoadingMore) {
                                 PullableEmptyState(stringResource(R.string.food_search_no_foods))
+                            } else if (allFoods.isEmpty()) {
+                                LedgerLoadingRow()
                             } else {
-                                LazyColumn(
-                                    state = allFoodsListState,
-                                    contentPadding = PaddingValues(top = 8.dp, bottom = Dimens.FabClearance),
-                                ) {
-                                    foodItems(allFoods)
+                                LazyColumn(state = allFoodsListState, contentPadding = listPadding) {
+                                    foodRows(allFoods)
                                     if (isLoadingMore) {
-                                        item {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                                            }
-                                        }
+                                        item(key = "more") { LedgerLoadingRow() }
                                     }
                                 }
                             }
@@ -405,7 +423,12 @@ private fun PullableEmptyState(message: String) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * A food as a Log food picker row: name over brand and macros, the mono calories per
+ * serving and, with [onQuickLog], the accent "+" that opens the log sheet. Long-press opens
+ * a named menu rather than jumping straight into editing, so tap (open) and long-press
+ * (manage) are both discoverable.
+ */
 @Composable
 fun FoodListItem(
     food: Food,
@@ -415,71 +438,19 @@ fun FoodListItem(
     onToggleFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    // Long-press opens a named menu rather than jumping straight into editing,
-    // so tap (log) and long-press (manage) are both discoverable.
     var showMenu by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        ListItem(
-            headlineContent = { Text(food.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingContent =
-                food.imageUrl?.let { url ->
-                    {
-                        FoodImage(
-                            imageUrl = url,
-                            contentDescription = food.name,
-                            modifier =
-                                Modifier
-                                    .size(Dimens.ThumbList)
-                                    .clip(MaterialTheme.shapes.small),
-                        )
-                    }
-                },
-            supportingContent = {
-                Column {
-                    Text(
-                        stringResource(
-                            R.string.food_search_item_summary,
-                            food.calories.roundToInt(),
-                            stringResource(R.string.macro_chip_protein),
-                            food.protein.roundToInt(),
-                            stringResource(R.string.macro_chip_carbs),
-                            food.carbs.roundToInt(),
-                            stringResource(R.string.macro_chip_fat),
-                            food.fat.roundToInt(),
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    food.brand?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            },
-            trailingContent = {
-                if (onQuickLog != null) {
-                    IconButton(onClick = onQuickLog) {
-                        Icon(Icons.Default.Add, stringResource(R.string.food_search_quick_log), tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            },
-            modifier =
-                Modifier.fillMaxWidth().combinedClickable(
-                    onClick = onClick,
-                    onLongClick =
-                        if (onEdit != null || onToggleFavorite != null) {
-                            { showMenu = true }
-                        } else {
-                            null
-                        },
-                ),
+        LedgerPickRow(
+            name = food.name,
+            meta = macroLine(food.protein, food.carbs, food.fat),
+            metaPrefix = food.brand,
+            calories = food.calories.formatAsInt(),
+            onClick = onClick,
+            onLongClick = if (onEdit != null || onToggleFavorite != null) ({ showMenu = true }) else null,
+            onLongClickLabel = stringResource(R.string.food_detail_more_actions),
+            onAdd = onQuickLog,
+            addDescription = stringResource(R.string.food_search_quick_log),
         )
 
         LedgerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -491,6 +462,7 @@ fun FoodListItem(
                         showMenu = false
                         onQuickLog()
                     },
+                    colors = ledgerMenuItemColors(),
                 )
             }
             if (onEdit != null) {
@@ -501,6 +473,7 @@ fun FoodListItem(
                         showMenu = false
                         onEdit()
                     },
+                    colors = ledgerMenuItemColors(),
                 )
             }
             if (onToggleFavorite != null) {
@@ -523,6 +496,7 @@ fun FoodListItem(
                         showMenu = false
                         onToggleFavorite()
                     },
+                    colors = ledgerMenuItemColors(),
                 )
             }
         }

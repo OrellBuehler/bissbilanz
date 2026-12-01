@@ -301,7 +301,7 @@ g3_review_light() {
   shoot "$locale" review/settings-end settings "" "$settings_ready" g3_scroll_end "$g3_privacy" || failed=1
   shoot "$locale" review/settings-sign-in settings "" "$settings_ready" g3_sign_in_dialog "$g3_providers" || failed=1
   shoot "$locale" review/reminder-sheet reminders "" "$g3_reminders" g3_open_sheet "$g3_kind" || failed=1
-  shoot "$locale" review/time-picker reminders "" "$g3_reminders" g3_time_picker "OK" || failed=1
+  shoot "$locale" review/reminder-time-picker reminders "" "$g3_reminders" g3_time_picker "OK" || failed=1
   shoot "$locale" review/reminders reminders "" "$g3_reminders" g3_add_reminder "$g3_every_day" || failed=1
   shoot "$locale" review/dashboard-layout dashboard-layout "" "$g3_layout" || failed=1
   shoot "$locale" review/maintenance maintenance "" "$g3_calculate" || failed=1
@@ -349,6 +349,35 @@ g3_add_reminder() {
 }
 # --- end of group 3 review shots -----------------------------------------------------------
 
+# Foods and recipes (Ledger group 1): scroll a form sheet's content, page cooking mode on.
+scroll_sheet() {
+  adb shell input swipe 540 1450 540 450 1500
+}
+
+scroll_sheet_twice() {
+  scroll_sheet
+  sleep 1
+  scroll_sheet
+}
+
+next_cook_page() {
+  adb shell input swipe 900 1000 150 1000 300
+}
+
+# Scrolls a detail screen from inside its content, above the bottom action bar.
+scroll_detail() {
+  adb shell input swipe 540 1450 540 250 1500
+}
+
+# The log sheet's Date and Time rows, where the 1080x1920 capture draws them.
+tap_log_date() {
+  adb shell input tap 540 1180
+}
+
+tap_log_time() {
+  adb shell input tap 540 1308
+}
+
 prepare_device
 failed=0
 
@@ -370,6 +399,20 @@ for locale in en de; do
     recipes_ready="Recipes"
     sleep_ready="Sleep"
     calendar_ready="History"
+    # Foods and recipes (Ledger group 1); section headers are set in capitals.
+    food_edit_ready="Edit Food"
+    recipe_edit_ready="Edit Recipe"
+    details_ready="DETAILS"
+    cook_ready="Next"
+    cook_step_ready="Step 1 of 3"
+    whole_recipe_ready="WHOLE RECIPE"
+    calories_field_ready="Calories (kcal) *"
+    ingredient_ready="Rolled oats"
+    step_ready="STEP 1"
+    picker_ready="Add Ingredient"
+    source_ready="Search recipes"
+    export_ready="Export and share"
+    delete_ready="Delete Recipe"
   else
     breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
@@ -386,6 +429,19 @@ for locale in en de; do
     recipes_ready="Rezepte"
     sleep_ready="Schlaf"
     calendar_ready="Verlauf"
+    food_edit_ready="Lebensmittel bearbeiten"
+    recipe_edit_ready="Rezept bearbeiten"
+    details_ready="DETAILS"
+    cook_ready="Weiter"
+    cook_step_ready="Schritt 1 von 3"
+    whole_recipe_ready="GANZES REZEPT"
+    calories_field_ready="Kalorien (kcal) *"
+    ingredient_ready="Haferflocken"
+    step_ready="SCHRITT 1"
+    picker_ready="Zutat hinzufügen"
+    source_ready="Rezepte suchen"
+    export_ready="Exportieren und teilen"
+    delete_ready="Rezept löschen"
   fi
 
   reset_app "$locale"
@@ -449,10 +505,26 @@ for locale in en de; do
     shoot "$locale" review/supplements supplements "" "$g2_supplements" || failed=1
     shoot "$locale" review/supplement-add supplement-add "" "$g2_supplement_add" || failed=1
     shoot "$locale" review/supplement-history supplement-history "" "$g2_supplement_history" || failed=1
-    shoot "$locale" review/date-picker history-from "" "$g2_dialog" || failed=1
+    shoot "$locale" review/history-date-picker history-from "" "$g2_dialog" || failed=1
     shoot "$locale" review/recipe-suggestions recipe-suggestions "" "$g2_suggestions" || failed=1
     shoot "$locale" review/calendar calendar-previous "" "$g2_calendar" || failed=1
     g3_review_light "$locale"
+    # Foods and recipes (Ledger group 1): the forms, the log sheet and cooking mode.
+    shoot "$locale" review/food-edit food-edit "" "$food_edit_ready" || failed=1
+    shoot "$locale" review/recipe-edit recipe-edit "" "$recipe_edit_ready" || failed=1
+    shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
+    shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
+    shoot "$locale" review/recipe-cook-step recipe-cook "" "$cook_ready" next_cook_page "$cook_step_ready" || failed=1
+    shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_detail "$whole_recipe_ready" || failed=1
+    shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
+    shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
+    shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
+    shoot "$locale" review/food-picker recipe-picker "" "$picker_ready" || failed=1
+    shoot "$locale" review/recipe-source recipe-source "" "$source_ready" || failed=1
+    shoot "$locale" review/food-export food-export "" "$export_ready" || failed=1
+    shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
+    shoot "$locale" review/log-date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
+    shoot "$locale" review/log-time-picker recipe-log "" "$details_ready" tap_log_time 'text="OK"' || failed=1
   fi
 
   adb shell cmd uimode night yes
@@ -471,6 +543,11 @@ for locale in en de; do
     shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
     shoot "$locale" review/fasting-start-dark fasting-start "" "$g2_fasting_start" || failed=1
     g3_review_dark "$locale"
+    # Foods and recipes (Ledger group 1).
+    shoot "$locale" review/foods-dark foods "" "$foods_ready" || failed=1
+    shoot "$locale" review/recipe-dark recipe "" "$recipe_ready" || failed=1
+    shoot "$locale" review/food-edit-dark food-edit "" "$food_edit_ready" || failed=1
+    shoot "$locale" review/recipe-delete-dark recipe-delete "" "$delete_ready" || failed=1
   fi
 
   # Review shots of the Insights overview, weight and sleep tabs (Ledger group 4). The

@@ -2,25 +2,11 @@ package com.bissbilanz.android.ui.components
 
 import androidx.camera.core.Camera
 import androidx.camera.core.ExperimentalGetImage
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,18 +15,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.screens.CameraPreview
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.util.openAppSettings
 import org.koin.compose.koinInject
@@ -50,7 +34,6 @@ import org.koin.compose.koinInject
  * code to [onScanned] with no lookup or navigation. The food form uses it to
  * fill its barcode field.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
 fun BarcodeCaptureDialog(
@@ -76,98 +59,77 @@ fun BarcodeCaptureDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.scan_barcode_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, stringResource(R.string.scan_barcode_close))
-                        }
-                    },
-                    actions = {
-                        if (hasFlash) {
-                            IconButton(onClick = { torchOn = !torchOn }) {
-                                Icon(
-                                    if (torchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                                    contentDescription =
-                                        stringResource(
-                                            if (torchOn) R.string.scan_barcode_flash_off else R.string.scan_barcode_flash_on,
-                                        ),
-                                )
-                            }
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Black.copy(alpha = 0.6f),
-                            titleContentColor = Color.White,
-                            navigationIconContentColor = Color.White,
-                            actionIconContentColor = Color.White,
-                        ),
-                )
-            },
-        ) { padding ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (cameraPermission.granted && !cameraError) {
-                    CameraPreview(
-                        lifecycleOwner = lifecycleOwner,
-                        isScanning = { !delivered },
-                        onCameraReady = { camera = it },
-                        onCameraError = { e ->
-                            errorReporter.captureException(e)
-                            cameraError = true
-                        },
-                        onScanFailure = { e -> errorReporter.captureException(e) },
-                        onScannerUnavailable = { e -> errorReporter.captureException(e) },
-                        onBarcodeScanned = { barcode ->
-                            if (!delivered) {
-                                delivered = true
-                                haptic(HapticFeedbackType.LongPress)
-                                onScanned(barcode)
-                                onDismiss()
-                            }
-                        },
+        val cameraOn = cameraPermission.granted && !cameraError
+        CameraTheme(cameraOn = cameraOn) {
+            Scaffold(
+                topBar = {
+                    CameraTopBar(
+                        title = stringResource(R.string.scan_barcode_title),
+                        onClose = onDismiss,
+                        overCamera = cameraOn,
+                        hasFlash = hasFlash,
+                        torchOn = torchOn,
+                        onToggleTorch = { torchOn = !torchOn },
                     )
-                    Text(
-                        stringResource(R.string.scan_barcode_hint),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(padding),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
+                },
+                containerColor = Ledger.colors.ground,
+            ) { padding ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (cameraOn) {
+                        CameraPreview(
+                            lifecycleOwner = lifecycleOwner,
+                            isScanning = { !delivered },
+                            onCameraReady = { camera = it },
+                            onCameraError = { e ->
+                                errorReporter.captureException(e)
+                                cameraError = true
+                            },
+                            onScanFailure = { e -> errorReporter.captureException(e) },
+                            onScannerUnavailable = { e -> errorReporter.captureException(e) },
+                            onBarcodeScanned = { barcode ->
+                                if (!delivered) {
+                                    delivered = true
+                                    haptic(HapticFeedbackType.LongPress)
+                                    onScanned(barcode)
+                                    onDismiss()
+                                }
+                            },
+                        )
+                        ViewfinderOverlay(frameColor = Ledger.colors.ink)
+                        CameraStatusPanel(modifier = Modifier.align(Alignment.BottomCenter)) {
+                            Text(stringResource(R.string.scan_barcode_hint), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
                             Text(
-                                stringResource(
-                                    if (cameraError) {
-                                        R.string.scan_barcode_camera_error
-                                    } else {
-                                        R.string.scan_barcode_permission_required
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
+                                stringResource(R.string.scan_barcode_focus_hint),
+                                style = Ledger.type.label,
+                                color = Ledger.colors.secondary,
                             )
-                            if (!cameraError) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                if (cameraPermission.permanentlyDenied) {
-                                    PrimaryButton(onClick = { context.openAppSettings() }) {
-                                        Text(stringResource(R.string.scan_barcode_open_settings))
+                        }
+                    } else {
+                        CameraUnavailable(
+                            message =
+                                stringResource(
+                                    if (cameraError) R.string.scan_barcode_camera_error else R.string.scan_barcode_permission_required,
+                                ),
+                            modifier = Modifier.padding(padding),
+                            action =
+                                if (cameraError) {
+                                    null
+                                } else if (cameraPermission.permanentlyDenied) {
+                                    {
+                                        PrimaryButton(
+                                            stringResource(R.string.scan_barcode_open_settings),
+                                            onClick = { context.openAppSettings() },
+                                        )
                                     }
                                 } else {
-                                    PrimaryButton(onClick = cameraPermission::request) {
-                                        Text(stringResource(R.string.scan_barcode_grant_permission))
+                                    {
+                                        PrimaryButton(
+                                            stringResource(R.string.scan_barcode_grant_permission),
+                                            onClick = cameraPermission::request,
+                                        )
                                     }
-                                }
-                            }
-                        }
+                                },
+                        )
                     }
                 }
             }

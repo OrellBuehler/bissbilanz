@@ -1,17 +1,19 @@
 package com.bissbilanz.android.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 
 /**
  * Final confirmation before an irreversible merge: [message] names what will be
@@ -25,25 +27,28 @@ fun MergeConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        title = { Text(stringResource(R.string.food_merge_confirm_title)) },
+        title = stringResource(R.string.food_merge_confirm_title),
         text = { Text(message) },
         confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(stringResource(R.string.food_merge_confirm))
+            if (isSubmitting) {
+                Box(
+                    modifier = Modifier.heightIn(min = Dimens.ButtonHeight).padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Ledger.colors.destructive, strokeWidth = 2.dp)
                 }
+            } else {
+                TertiaryButton(
+                    text = stringResource(R.string.food_merge_confirm),
+                    onClick = onConfirm,
+                    color = Ledger.colors.destructive,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) { Text(stringResource(R.string.dialog_cancel)) }
+            DialogDismissButton(stringResource(R.string.dialog_cancel), onDismiss, enabled = !isSubmitting)
         },
     )
 }

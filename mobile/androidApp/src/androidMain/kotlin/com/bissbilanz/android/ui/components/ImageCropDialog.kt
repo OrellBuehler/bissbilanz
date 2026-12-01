@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -63,6 +63,8 @@ import kotlin.math.roundToInt
  *
  * "Remove background" swaps the photo for its transparent cut-out (zoom and pan start over)
  * and [onCropped] then reports `true` for the transparent flag, so the caller encodes PNG.
+ *
+ * A photo is framed on the dark Ledger ground whatever the app's appearance.
  */
 @Composable
 fun ImageCropDialog(
@@ -74,158 +76,182 @@ fun ImageCropDialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        val cutout = rememberCutoutState(bitmap)
-        val shown = cutout.shown
-        var scale by remember { mutableFloatStateOf(1f) }
-        var offsetX by remember { mutableFloatStateOf(0f) }
-        var offsetY by remember { mutableFloatStateOf(0f) }
+        CameraTheme(cameraOn = true) {
+            CropContent(bitmap = bitmap, onCancel = onCancel, onCropped = onCropped)
+        }
+    }
+}
 
-        LaunchedEffect(shown) {
-            scale = 1f
-            offsetX = 0f
-            offsetY = 0f
+@Composable
+private fun CropContent(
+    bitmap: Bitmap,
+    onCancel: () -> Unit,
+    onCropped: (Bitmap, Boolean) -> Unit,
+) {
+    val cutout = rememberCutoutState(bitmap)
+    val shown = cutout.shown
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    val ground = Ledger.colors.ground
+    val ink = Ledger.colors.ink
+
+    LaunchedEffect(shown) {
+        scale = 1f
+        offsetX = 0f
+        offsetY = 0f
+    }
+
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(ground),
+    ) {
+        val density = LocalDensity.current
+        // Inset from the edges so the frame and the dimmed photo beside it
+        // stay visible, not only above and below.
+        val windowDp = minOf(maxWidth, maxHeight) - 32.dp
+        val window = with(density) { windowDp.toPx() }
+        // Scale that makes the photo cover the square window, so there is
+        // never a gap inside the crop area at rest.
+        val baseScale = max(window / shown.width, window / shown.height)
+        val displayed = { s: Float -> Pair(shown.width * baseScale * s, shown.height * baseScale * s) }
+
+        fun clamp() {
+            val (w, h) = displayed(scale)
+            val maxX = max(0f, (w - window) / 2f)
+            val maxY = max(0f, (h - window) / 2f)
+            offsetX = offsetX.coerceIn(-maxX, maxX)
+            offsetY = offsetY.coerceIn(-maxY, maxY)
         }
 
-        BoxWithConstraints(
+        // The whole screen takes the gesture, dimmed area included, so a
+        // pan that starts outside the square still moves the photo.
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black),
+                    .clipToBounds()
+                    .pointerInput(shown) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 6f)
+                            offsetX += pan.x
+                            offsetY += pan.y
+                            clamp()
+                        }
+                    },
+            contentAlignment = Alignment.Center,
         ) {
-            val density = LocalDensity.current
-            // Inset from the edges so the frame and the dimmed photo beside it
-            // stay visible, not only above and below.
-            val windowDp = minOf(maxWidth, maxHeight) - 32.dp
-            val window = with(density) { windowDp.toPx() }
-            // Scale that makes the photo cover the square window, so there is
-            // never a gap inside the crop area at rest.
-            val baseScale = max(window / shown.width, window / shown.height)
-            val displayed = { s: Float -> Pair(shown.width * baseScale * s, shown.height * baseScale * s) }
-
-            fun clamp() {
-                val (w, h) = displayed(scale)
-                val maxX = max(0f, (w - window) / 2f)
-                val maxY = max(0f, (h - window) / 2f)
-                offsetX = offsetX.coerceIn(-maxX, maxX)
-                offsetY = offsetY.coerceIn(-maxY, maxY)
-            }
-
-            // The whole screen takes the gesture, dimmed area included, so a
-            // pan that starts outside the square still moves the photo.
+            val (w, h) = displayed(1f)
+            // `requiredSize`, not `size`: the photo is larger than the
+            // square on one axis, and `size` would let the parent's
+            // constraints shrink it back to fit — the crop math assumes
+            // it is drawn at exactly this size.
             Box(
                 modifier =
                     Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
-                        .pointerInput(shown) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 6f)
-                                offsetX += pan.x
-                                offsetY += pan.y
-                                clamp()
-                            }
-                        },
-                contentAlignment = Alignment.Center,
+                        .requiredSize(
+                            with(density) { w.toDp() },
+                            with(density) { h.toDp() },
+                        ).graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offsetX,
+                            translationY = offsetY,
+                        ),
             ) {
-                val (w, h) = displayed(1f)
-                // `requiredSize`, not `size`: the photo is larger than the
-                // square on one axis, and `size` would let the parent's
-                // constraints shrink it back to fit — the crop math assumes
-                // it is drawn at exactly this size.
-                Box(
-                    modifier =
-                        Modifier
-                            .requiredSize(
-                                with(density) { w.toDp() },
-                                with(density) { h.toDp() },
-                            ).graphicsLayer(
-                                scaleX = scale,
-                                scaleY = scale,
-                                translationX = offsetX,
-                                translationY = offsetY,
-                            ),
-                ) {
-                    if (cutout.transparent) Checkerboard(Modifier.fillMaxSize())
-                    Image(
-                        bitmap = shown.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize(),
+                if (cutout.transparent) Checkerboard(Modifier.fillMaxSize())
+                Image(
+                    bitmap = shown.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val crop =
+                    Rect(
+                        offset = Offset((size.width - window) / 2f, (size.height - window) / 2f),
+                        size = Size(window, window),
                     )
-                }
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val crop =
-                        Rect(
-                            offset = Offset((size.width - window) / 2f, (size.height - window) / 2f),
-                            size = Size(window, window),
-                        )
-                    val dimming =
-                        Path().apply {
-                            fillType = PathFillType.EvenOdd
-                            addRect(Rect(Offset.Zero, size))
-                            addRect(crop)
-                        }
-                    drawPath(dimming, Color.Black.copy(alpha = 0.6f))
-                    // Rule-of-thirds guides.
-                    val guide = Color.White.copy(alpha = 0.35f)
-                    for (i in 1..2) {
-                        val x = crop.left + crop.width * i / 3f
-                        val y = crop.top + crop.height * i / 3f
-                        drawLine(guide, Offset(x, crop.top), Offset(x, crop.bottom), strokeWidth = 1f)
-                        drawLine(guide, Offset(crop.left, y), Offset(crop.right, y), strokeWidth = 1f)
+                val dimming =
+                    Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addRect(Rect(Offset.Zero, size))
+                        addRect(crop)
                     }
-                    drawRect(
-                        Color.White,
-                        topLeft = crop.topLeft,
-                        size = crop.size,
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
+                drawPath(dimming, ground.copy(alpha = 0.6f))
+                // Rule-of-thirds guides.
+                val guide = ink.copy(alpha = 0.35f)
+                for (i in 1..2) {
+                    val x = crop.left + crop.width * i / 3f
+                    val y = crop.top + crop.height * i / 3f
+                    drawLine(guide, Offset(x, crop.top), Offset(x, crop.bottom), strokeWidth = 1f)
+                    drawLine(guide, Offset(crop.left, y), Offset(crop.right, y), strokeWidth = 1f)
                 }
-            }
-
-            Row(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .safeDrawingPadding()
-                        .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.food_image_crop_cancel), color = Color.White)
-                }
-                PrimaryButton(
-                    onClick = { onCropped(cropSquare(shown, window, baseScale, scale, offsetX, offsetY), cutout.transparent) },
-                    enabled = !cutout.busy,
-                ) {
-                    Text(stringResource(R.string.food_image_crop_confirm))
-                }
-            }
-
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CutoutToggle(cutout)
-                Text(
-                    stringResource(R.string.food_image_crop_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    modifier =
-                        Modifier
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                drawRect(
+                    ink,
+                    topLeft = crop.topLeft,
+                    size = crop.size,
+                    style = Stroke(width = Dimens.StrongRule.toPx()),
                 )
             }
         }
+
+        Row(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .safeDrawingPadding()
+                    .padding(horizontal = Dimens.ScreenPadding - 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeaderTextAction(stringResource(R.string.food_image_crop_cancel), onCancel, dismiss = true)
+            PrimaryButton(
+                text = stringResource(R.string.food_image_crop_confirm),
+                onClick = { onCropped(cropSquare(shown, window, baseScale, scale, offsetX, offsetY), cutout.transparent) },
+                enabled = !cutout.busy,
+            )
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(Dimens.ScreenPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CutoutToggle(cutout)
+            OverlayNote(stringResource(R.string.food_image_crop_hint))
+        }
     }
+}
+
+/**
+ * A short line over a photo: 13sp on a translucent ground block (radius 10), so it stays
+ * legible on any image. [color] is ink, or destructive for a failure.
+ */
+@Composable
+fun OverlayNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Ledger.colors.ink,
+) {
+    Text(
+        text,
+        style = Ledger.type.label,
+        color = color,
+        textAlign = TextAlign.Center,
+        modifier =
+            modifier
+                .background(Ledger.colors.ground.copy(alpha = 0.72f), RoundedCornerShape(Dimens.ControlRadius))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }
 
 /**

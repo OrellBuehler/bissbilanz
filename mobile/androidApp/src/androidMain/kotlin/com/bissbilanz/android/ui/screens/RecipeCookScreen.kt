@@ -4,14 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,16 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,16 +64,23 @@ import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.unitLabel
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.RecipeStep
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.RecipeRepository
-import com.bissbilanz.util.toDisplayString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -180,73 +183,67 @@ fun RecipeCookScreen(
         }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val closeDescription = stringResource(R.string.recipe_cook_close)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
                 scrollBehavior = scrollBehavior,
+                eyebrow = recipe?.name,
                 title = {
-                    Column {
-                        recipe?.name?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
+                    Text(
+                        title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { close() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.recipe_cook_close))
-                    }
+                    HeaderTextAction(
+                        stringResource(R.string.action_close),
+                        { close() },
+                        modifier =
+                            Modifier
+                                .padding(start = Dimens.ScreenPadding - 16.dp)
+                                .semantics { contentDescription = closeDescription },
+                        dismiss = true,
+                    )
                 },
             )
         },
         bottomBar = {
             if (steps.isNotEmpty()) {
-                Surface(tonalElevation = 3.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                BottomActionBar {
+                    SecondaryButton(
+                        onClick = { goTo(page - 1) },
+                        enabled = page > 0,
+                        large = true,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
-                        SecondaryButton(
-                            onClick = { goTo(page - 1) },
-                            enabled = page > 0,
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.recipe_cook_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (page < pageCount - 1) {
+                        PrimaryButton(
+                            onClick = { goTo(page + 1) },
+                            large = true,
                             modifier = Modifier.weight(1f),
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(stringResource(R.string.recipe_cook_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.recipe_cook_next), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, modifier = Modifier.size(20.dp))
                         }
-                        if (page < pageCount - 1) {
-                            PrimaryButton(
-                                onClick = { goTo(page + 1) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(R.string.recipe_cook_next), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                            }
-                        } else {
-                            PrimaryButton(
-                                onClick = { close() },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(R.string.recipe_cook_done), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                    } else {
+                        PrimaryButton(
+                            onClick = { close() },
+                            large = true,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.recipe_cook_done), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -260,17 +257,18 @@ fun RecipeCookScreen(
 
             steps.isEmpty() -> {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(Dimens.ScreenPadding),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         stringResource(R.string.recipe_cook_no_steps),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = Ledger.type.bodyDense,
+                        color = Ledger.colors.secondary,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.size(16.dp))
-                    SecondaryButton(onClick = { close() }) { Text(stringResource(R.string.recipe_cook_close)) }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SecondaryButton(text = stringResource(R.string.recipe_cook_close), onClick = { close() })
                 }
             }
 
@@ -309,6 +307,7 @@ fun RecipeCookScreen(
     }
 }
 
+/** How far through the recipe the cook is: one thin segment per page, ink up to the current one. */
 @Composable
 private fun PageIndicator(
     current: Int,
@@ -319,24 +318,19 @@ private fun PageIndicator(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = Dimens.ScreenPadding, vertical = 10.dp)
+                .height(Dimens.MacroBarHeight)
                 .clearAndSetSemantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SplitBarGap),
     ) {
         repeat(total) { index ->
             Box(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(
-                            if (index <= current) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        ),
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(Dimens.BarRadius))
+                        .background(if (index <= current) Ledger.colors.ink else Ledger.colors.hairline),
             )
         }
     }
@@ -352,20 +346,21 @@ private fun IngredientsPage(
     val unknownFood = stringResource(R.string.food_detail_default_title)
     val ingredients = recipe?.ingredients.orEmpty().sortedBy { it.sortOrder }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.ScreenPadding)
+                .padding(top = 12.dp, bottom = Dimens.ScreenPadding),
     ) {
-        recipe?.let {
-            Text(
-                stringResource(R.string.recipe_cook_servings, formatLocalizedNumber(it.totalServings, 2)),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         Text(
             stringResource(R.string.recipe_cook_ingredients_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
+        )
+        Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+        SectionHeader(
+            title = recipe?.let { stringResource(R.string.recipe_cook_servings, formatLocalizedNumber(it.totalServings, 2)) } ?: "",
         )
         ingredients.forEachIndexed { position, ingredient ->
             val isChecked = position in checked
@@ -373,35 +368,41 @@ private fun IngredientsPage(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 52.dp)
                         .toggleable(
                             value = isChecked,
                             role = Role.Checkbox,
                             onValueChange = { onToggle(position, it) },
-                        ).padding(vertical = 4.dp),
+                        ),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Checkbox(checked = isChecked, onCheckedChange = null)
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        foodNames[ingredient.foodId] ?: unknownFood,
-                        style = MaterialTheme.typography.titleMedium,
-                        textDecoration = if (isChecked) TextDecoration.LineThrough else null,
-                        color =
-                            if (isChecked) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                    )
-                    Text(
-                        "${ingredient.quantity.toDisplayString()} ${ingredient.servingUnit.value}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Checkbox(
+                    checked = isChecked,
+                    onCheckedChange = null,
+                    colors =
+                        CheckboxDefaults.colors(
+                            checkedColor = Ledger.colors.ink,
+                            uncheckedColor = Ledger.colors.ink,
+                            checkmarkColor = Ledger.colors.onInk,
+                        ),
+                )
+                Text(
+                    foodNames[ingredient.foodId] ?: unknownFood,
+                    style = Ledger.type.body,
+                    textDecoration = if (isChecked) TextDecoration.LineThrough else null,
+                    color = if (isChecked) Ledger.colors.secondary else Ledger.colors.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${formatLocalizedNumber(ingredient.quantity, 2)} ${unitLabel(ingredient.servingUnit.value)}",
+                    style = Ledger.type.rowValueLarge,
+                    color = Ledger.colors.secondary,
+                    textDecoration = if (isChecked) TextDecoration.LineThrough else null,
+                    maxLines = 1,
+                )
             }
+            HairlineRule()
         }
     }
 }
@@ -416,7 +417,8 @@ private fun StepPage(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(PaddingValues(horizontal = 20.dp, vertical = 12.dp)),
+                .padding(horizontal = Dimens.ScreenPadding)
+                .padding(top = 12.dp, bottom = Dimens.ScreenPadding),
     ) {
         step.imageUrl?.let { url ->
             FoodImage(
@@ -427,13 +429,17 @@ private fun StepPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp)
-                        .clip(MaterialTheme.shapes.medium),
+                        .clip(RoundedCornerShape(Dimens.LargeRadius)),
             )
             Spacer(modifier = Modifier.size(20.dp))
         }
+        Eyebrow(stringResource(R.string.recipe_edit_step_label, number))
+        Spacer(modifier = Modifier.height(8.dp))
+        // Read from arm's length at the stove: the title size, at regular weight for running text.
         Text(
             step.text,
-            style = MaterialTheme.typography.headlineMedium,
+            style = Ledger.type.title.copy(fontWeight = FontWeight.Normal, letterSpacing = Ledger.type.body.letterSpacing),
+            color = Ledger.colors.ink,
         )
     }
 }
@@ -441,35 +447,39 @@ private fun StepPage(
 @Composable
 private fun FinishedPage(onLog: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Dimens.ScreenPadding),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            Icons.Default.CheckCircle,
+            Icons.Default.Check,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(72.dp),
+            tint = Ledger.colors.ink,
+            modifier = Modifier.size(40.dp),
         )
         Spacer(modifier = Modifier.size(16.dp))
         Text(
             stringResource(R.string.recipe_cook_finished_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = Ledger.type.title,
+            color = Ledger.colors.ink,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.size(8.dp))
         Text(
             stringResource(R.string.recipe_cook_finished_text),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Ledger.type.bodyDense,
+            color = Ledger.colors.secondary,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.size(24.dp))
         PrimaryButton(onClick = onLog, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.recipe_cook_log))
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.recipe_cook_log), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

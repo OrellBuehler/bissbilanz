@@ -42,8 +42,9 @@ import kotlin.time.Clock
  * route of the nav graph by name. For the design review also `daylog`, `entry-edit`,
  * `weight-log`, `sleep-log`, `fasting`, `supplements`, `supplement-add`, `supplement-history`,
  * `recipe-suggestions`, `calendar-previous`, `fasting-start` (the start time dialog),
- * `history-from` (a date picker), `login` (clears the mode, so the sign-in screen shows; the
- * next launch sets Local mode again) and `update-required`.
+ * `history-from` (a date picker), `food-edit`, `food-export`, `recipe-edit`, `recipe-log`,
+ * `recipe-delete`, `recipe-picker`, `recipe-source`, `recipe-cook`, `login` (clears the mode,
+ * so the sign-in screen shows; the next launch sets Local mode again) and `update-required`.
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -107,6 +108,62 @@ object StoreScreenshots {
 
     private val diaryReviewScreens =
         setOf("daylog", "entry-edit", "weight-log", "sleep-log", "supplement-add", "calendar-previous", "fasting-start", "history-from")
+
+    // Design review shots of the foods and recipes group: a sheet opened over its screen.
+    const val SHEET_EDIT = "edit"
+    const val SHEET_LOG = "log"
+    const val SHEET_DELETE = "delete"
+
+    /** The recipe's edit sheet with its ingredient picker open over it. */
+    const val SHEET_PICKER = "picker"
+
+    /** The recipe's edit sheet with "Add from recipe" open over it. */
+    const val SHEET_SOURCE = "source"
+
+    private val _exportFoods = MutableStateFlow(false)
+
+    /** Whether the Foods screen should open its share-foods sheet, once. */
+    val exportFoods: StateFlow<Boolean> = _exportFoods.asStateFlow()
+
+    fun consumeExportFoods() {
+        _exportFoods.value = false
+    }
+
+    private val _editFoodId = MutableStateFlow<String?>(null)
+
+    /** The food the Foods screen should open its edit form for, once. */
+    val editFoodId: StateFlow<String?> = _editFoodId.asStateFlow()
+
+    fun consumeEditFoodId() {
+        _editFoodId.value = null
+    }
+
+    private val _recipeSheet = MutableStateFlow<String?>(null)
+
+    /** The sheet ([SHEET_EDIT] or [SHEET_LOG]) the recipe detail should open, once. */
+    val recipeSheet: StateFlow<String?> = _recipeSheet.asStateFlow()
+
+    fun consumeRecipeSheet() {
+        _recipeSheet.value = null
+    }
+
+    /** Routes for the foods and recipes review shots; null when [screen] is not one of them. */
+    private fun foodsReviewRoute(
+        screen: String,
+        salmonId: String?,
+        oatsId: String?,
+    ): String? =
+        when (screen) {
+            "food-edit" -> "foods".also { _editFoodId.value = salmonId }
+            "food-export" -> "foods".also { _exportFoods.value = true }
+            "recipe-edit" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_EDIT }
+            "recipe-log" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_LOG }
+            "recipe-delete" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_DELETE }
+            "recipe-picker" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_PICKER }
+            "recipe-source" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_SOURCE }
+            "recipe-cook" -> "recipe/$oatsId/cook"
+            else -> null
+        }
 
     @Volatile
     private var insightsTab: Int? = null
@@ -177,7 +234,11 @@ object StoreScreenshots {
                     "login" -> koin.get<AppModeManager>().clear()
                     "update-required" -> koin.get<UpdateGate>().flag("99.0.0")
                     "", "home" -> Unit
-                    else -> PendingNavigation.request(screen)
+                    else ->
+                        PendingNavigation.request(
+                            foodsReviewRoute(screen, prefs.getString(KEY_SALMON, null), prefs.getString(KEY_OATS, null))
+                                ?: screen,
+                        )
                 }
                 Log.i(TAG, "ready $screen")
             } catch (e: Exception) {
