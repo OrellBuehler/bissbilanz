@@ -10,10 +10,6 @@
 		"plateauThresholdKgPerWeek": 0.1,
 		"minPlateauSpanDays": 10
 	},
-	"omegaRatio": {
-		"optimalMax": 11,
-		"elevatedMax": 20
-	},
 	"dii": {
 		"zeroValidNutrients": ["alcohol", "transFat", "caffeine"],
 		"neutralCutpoint": 1.0,

@@ -4,7 +4,7 @@
  * analytics. Run with `bun run constants:generate`; `bun run constants:check`
  * (CI-enforced) fails when the generated files drift from the source.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +28,6 @@ type Spec = {
 		expenditurePerKgKcalPerDay: number;
 	};
 	tdee: { plateauThresholdKgPerWeek: number; minPlateauSpanDays: number };
-	omegaRatio: { optimalMax: number; elevatedMax: number };
 	coverage: { minDayFraction: number };
 	caffeine: { defaultCutoffHour: number };
 	protein: { targetFeedingsPerDay: number; perMealGramsPerKg: number; defaultPerMealGrams: number };
@@ -108,9 +107,6 @@ export const EXPENDITURE_PER_KG_KCAL_PER_DAY = ${spec.energy.expenditurePerKgKca
 export const PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek};
 export const PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays};
 
-export const OMEGA_RATIO_OPTIMAL_MAX = ${spec.omegaRatio.optimalMax};
-export const OMEGA_RATIO_ELEVATED_MAX = ${spec.omegaRatio.elevatedMax};
-
 export const MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction};
 
 export const DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour};
@@ -167,9 +163,6 @@ const val EXPENDITURE_PER_KG_KCAL_PER_DAY = ${kt(spec.energy.expenditurePerKgKca
 const val PLATEAU_THRESHOLD_KG_PER_WEEK = ${spec.tdee.plateauThresholdKgPerWeek}
 const val PLATEAU_MIN_SPAN_DAYS = ${spec.tdee.minPlateauSpanDays}
 
-const val OMEGA_RATIO_OPTIMAL_MAX = ${kt(spec.omegaRatio.optimalMax)}
-const val OMEGA_RATIO_ELEVATED_MAX = ${kt(spec.omegaRatio.elevatedMax)}
-
 const val MIN_NUTRIENT_COVERAGE = ${spec.coverage.minDayFraction}
 
 const val DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour}
@@ -195,12 +188,8 @@ const checkMode = process.argv.includes('--check');
 let drift = false;
 for (const { path, content } of targets) {
 	if (checkMode) {
-		let current = '';
-		try {
-			current = readFileSync(path, 'utf-8');
-		} catch {
-			// missing file counts as drift
-		}
+		// A missing file counts as drift.
+		const current = existsSync(path) ? readFileSync(path, 'utf-8') : '';
 		if (current !== content) {
 			console.error(`DRIFT: ${path} is stale — run \`bun run constants:generate\``);
 			drift = true;

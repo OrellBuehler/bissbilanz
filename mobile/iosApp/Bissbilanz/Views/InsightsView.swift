@@ -41,6 +41,7 @@ struct InsightsView: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(AppModeManager.self) private var appModeManager
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     /// Pushed (from Settings) rather than a tab root: the native bar stays
     /// then, with its back button and title.
     @Environment(\.isPresented) private var isPresented
@@ -134,6 +135,7 @@ struct InsightsView: View {
         if selectedTab == .overview {
             await loadAll()
         } else {
+            analytics.biologicalSex = preferencesRepository.preferences()?.biologicalSex
             await analytics.refresh(context: modelContext, entries: entryRepository, foods: foodRepository)
         }
     }
@@ -154,6 +156,7 @@ struct InsightsView: View {
         }
         .task(id: selectedRange) {
             analytics.range = InsightsAnalyticsModel.Window(rawValue: selectedRange) ?? .month
+            analytics.biologicalSex = preferencesRepository.preferences()?.biologicalSex
             await analytics.load(context: modelContext, entries: entryRepository, foods: foodRepository)
         }
     }

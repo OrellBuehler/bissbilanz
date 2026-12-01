@@ -59,22 +59,87 @@ describe('computeNOVAScore', () => {
 });
 
 describe('computeOmegaRatio', () => {
-	test('ratio 2:1 → status optimal', () => {
+	test('reports the ratio of the mean intakes without grading it', () => {
 		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 2, omega6: 4 }]);
 		expect(result.ratio).toBe(2);
-		expect(result.status).toBe('optimal');
+		expect(result).not.toHaveProperty('status');
 	});
 
-	test('ratio 15:1 → status elevated', () => {
-		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 1, omega6: 15 }]);
-		expect(result.ratio).toBe(15);
-		expect(result.status).toBe('elevated');
+	test('a high ratio is not a verdict: each fatty acid is judged on its own intake', () => {
+		// 25:1 — the old bands called this "high"; both intakes still meet the male AI.
+		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.6, omega6: 40 }], 'male');
+		expect(result.ratio).toBe(25);
+		expect(result.omega3Adequacy?.verdict).toBe('likely_adequate');
+		expect(result.omega6Adequacy?.verdict).toBe('likely_adequate');
 	});
 
-	test('a diet exactly at the IOM adequate intakes is optimal, not high', () => {
-		// 17 g n-6 / 1.6 g n-3 (male AI) ≈ 10.6:1 — the app's own reference table.
-		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.6, omega6: 17 }]);
-		expect(result.status).toBe('optimal');
+	test('omega-6 has no upper verdict', () => {
+		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 2, omega6: 80 }], 'female');
+		expect(result.omega6Adequacy?.verdict).toBe('likely_adequate');
+		expect(result.omega6Adequacy?.pct).toBeCloseTo((80 / 12) * 100);
+	});
+
+	test('men are judged against 1.6 g omega-3 and 17 g omega-6', () => {
+		const at = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.6, omega6: 17 }], 'male');
+		expect(at.omega3Adequacy).toMatchObject({
+			verdict: 'likely_adequate',
+			target: 1.6,
+			type: 'ai'
+		});
+		expect(at.omega6Adequacy).toMatchObject({ verdict: 'likely_adequate', target: 17, type: 'ai' });
+
+		const below = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.5, omega6: 16 }], 'male');
+		expect(below.omega3Adequacy?.verdict).toBe('no_conclusion');
+		expect(below.omega6Adequacy?.verdict).toBe('no_conclusion');
+	});
+
+	test('women are judged against 1.1 g omega-3 and 12 g omega-6', () => {
+		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.2, omega6: 13 }], 'female');
+		expect(result.omega3Adequacy).toMatchObject({ verdict: 'likely_adequate', target: 1.1 });
+		expect(result.omega6Adequacy).toMatchObject({ verdict: 'likely_adequate', target: 12 });
+		// The same intake falls short of the male references.
+		const male = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.2, omega6: 13 }], 'male');
+		expect(male.omega3Adequacy?.verdict).toBe('no_conclusion');
+		expect(male.omega6Adequacy?.verdict).toBe('no_conclusion');
+	});
+
+	test('with sex unknown, an intake between the two references depends on sex', () => {
+		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 1.3, omega6: 14 }]);
+		expect(result.omega3Adequacy).toMatchObject({
+			verdict: 'depends_on_sex',
+			target: 1.6,
+			targetLow: 1.1,
+			targetHigh: 1.6
+		});
+		expect(result.omega6Adequacy).toMatchObject({
+			verdict: 'depends_on_sex',
+			target: 17,
+			targetLow: 12,
+			targetHigh: 17
+		});
+		expect(result.omega3Adequacy?.pct).toBeCloseTo((1.3 / 1.6) * 100);
+	});
+
+	test('with sex unknown, intakes on the same side of both references agree', () => {
+		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 2, omega6: 6 }]);
+		expect(result.omega3Adequacy?.verdict).toBe('likely_adequate');
+		expect(result.omega6Adequacy?.verdict).toBe('no_conclusion');
+	});
+
+	test('adequacy is judged on the same days and means as the ratio', () => {
+		const result = computeOmegaRatio(
+			[
+				{ date: '2024-01-01', omega3: 1, omega6: 10 },
+				{ date: '2024-01-02', omega3: 3, omega6: 20 },
+				{ date: '2024-01-03', omega3: 0.1, omega6: 30, coverage: 0.4 }
+			],
+			'female'
+		);
+		expect(result.sampleSize).toBe(2);
+		expect(result.avgOmega3).toBe(2);
+		expect(result.avgOmega6).toBe(15);
+		expect(result.omega3Adequacy?.pct).toBeCloseTo((2 / 1.1) * 100);
+		expect(result.omega6Adequacy?.pct).toBeCloseTo((15 / 12) * 100);
 	});
 
 	test('days below the coverage floor are excluded', () => {
@@ -86,9 +151,11 @@ describe('computeOmegaRatio', () => {
 		expect(result.ratio).toBe(8);
 	});
 
-	test('no data → ratio null', () => {
-		const result = computeOmegaRatio([]);
+	test('no data → no ratio and nothing to judge', () => {
+		const result = computeOmegaRatio([], 'male');
 		expect(result.ratio).toBeNull();
+		expect(result.omega3Adequacy).toBeNull();
+		expect(result.omega6Adequacy).toBeNull();
 		expect(result.sampleSize).toBe(0);
 		expect(result.confidence).toBe('insufficient');
 	});
@@ -102,9 +169,15 @@ describe('computeOmegaRatio', () => {
 		expect(result.ratio).toBe(4);
 	});
 
-	test('ratio > 20 → status high', () => {
-		const result = computeOmegaRatio([{ date: '2024-01-01', omega3: 0.5, omega6: 12 }]);
-		expect(result.status).toBe('high');
+	test('only unusable days → nothing to judge', () => {
+		const result = computeOmegaRatio([
+			{ date: '2024-01-01', omega3: 0, omega6: 12 },
+			{ date: '2024-01-02', omega3: 2, omega6: 0 },
+			{ date: '2024-01-03', omega3: 2, omega6: 12, coverage: 0.5 }
+		]);
+		expect(result.sampleSize).toBe(0);
+		expect(result.omega3Adequacy).toBeNull();
+		expect(result.omega6Adequacy).toBeNull();
 	});
 });
 

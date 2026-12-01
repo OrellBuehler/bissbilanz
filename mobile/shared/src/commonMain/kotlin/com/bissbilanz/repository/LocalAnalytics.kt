@@ -326,6 +326,7 @@ class LocalAnalytics(
         startDate: String,
         endDate: String,
         timeZoneId: String,
+        biologicalSex: String? = null,
     ): InsightsBundle {
         val inputs = buildInputs(loadEntries(startDate, endDate))
         val weights =
@@ -352,6 +353,7 @@ class LocalAnalytics(
                 weights = weights,
                 sleep = sleep,
                 timeZoneId = timeZoneId,
+                biologicalSex = biologicalSex,
             ),
         )
     }

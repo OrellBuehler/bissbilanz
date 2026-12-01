@@ -1277,12 +1277,15 @@
     <!-- Insights: omega ratio card -->
     <string name="insights_omega_ratio_title">Omega-Verhältnis</string>
     <string name="insights_omega_ratio_label">Omega-6 : Omega-3</string>
-    <string name="insights_omega_optimal">Optimal</string>
-    <string name="insights_omega_elevated">Erhöht</string>
-    <string name="insights_omega_high">Hoch</string>
-    <string name="insights_omega_critical">Kritisch</string>
     <string name="insights_grams_per_day">%1$s g/Tag</string>
-    <string name="insights_omega_ideal_ratio">Ideales Verhältnis ist 4:1 oder niedriger</string>
+    <string name="insights_omega_reference">AI %1$s</string>
+    <string name="insights_omega_note">FAO/WHO, EFSA und die Nordic Nutrition Recommendations legen keinen Zielwert für dieses Verhältnis fest. Entscheidend ist, von beidem genug zu bekommen. Die Studienlage spricht nicht dafür, weniger Omega-6 zu essen: Eine höhere Zufuhr von Linolsäure, der wichtigsten Omega-6-Fettsäure in der Nahrung, geht mit einem geringeren Risiko für Herzkrankheiten einher.</string>
+    <string name="insights_omega_limitation">Die App zählt Omega-3 insgesamt und kann daher pflanzliches Omega-3 (ALA) nicht von den marinen Formen (EPA, DHA) unterscheiden.</string>
+    <string name="insights_omega_sources">Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Angemessene Zufuhr (AI): US Dietary Reference Intakes 2005.</string>
+    <string name="insights_adequacy_likely_adequate">Wahrscheinlich ausreichend</string>
+    <string name="insights_adequacy_no_conclusion">Unter AI — keine Aussage möglich</string>
+    <string name="insights_adequacy_depends_on_sex">Abhängig vom Geschlecht</string>
+    <string name="insights_adequacy_set_sex">Lege dein biologisches Geschlecht in den Einstellungen fest für geschlechtsspezifische Referenzen.</string>
 
     <!-- Insights: DII score card -->
     <string name="insights_dii_title">Entzündungsindex (DII)</string>
@@ -1809,8 +1812,6 @@
     <string name="insights_nova_unprocessed">Unverarbeitet</string>
     <string name="insights_nova_processed">Verarbeitet</string>
     <string name="insights_nova_split_description">%1$d Prozent unverarbeitet, %2$d Prozent verarbeitet</string>
-    <string name="insights_omega_limit_tick">4:1 Grenze</string>
-    <string name="insights_omega_scale_description">Omega-6-zu-3-Verhältnis %1$s auf einer Skala von 1:1 bis 10:1, der gute Bereich endet bei 4:1</string>
     <string name="insights_dii_scale_description">Entzündungsindex %1$s auf einer Skala von minus 5 bis plus 5</string>
     <string name="insights_score_scale_description">%1$s von 100</string>
     <string name="insights_range_7_short">7T</string>

@@ -59,6 +59,11 @@ data class InsightsInput(
      * agree with the server.
      */
     val lateMealCutoffHour: Int = LATE_MEAL_CUTOFF_HOUR,
+    /**
+     * "male", "female" or null when unset: picks the adequate intakes the omega
+     * card judges each fatty acid against.
+     */
+    val biologicalSex: String? = null,
 )
 
 /**
@@ -123,6 +128,7 @@ fun defaultInsightsInput(
     weights: List<WeightRow>,
     sleep: List<InsightsSleepRow>,
     timeZoneId: String,
+    biologicalSex: String?,
 ): InsightsInput =
     InsightsInput(
         entries = entries,
@@ -131,6 +137,7 @@ fun defaultInsightsInput(
         weights = weights,
         sleep = sleep,
         timeZoneId = timeZoneId,
+        biologicalSex = biologicalSex,
     )
 
 /** Runs every insights analytic over [input]. Pure: same input, same bundle. */
@@ -175,6 +182,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 dailyData.map {
                     OmegaDay(it.date, it.omega3 ?: 0.0, it.omega6 ?: 0.0, minOf(it.omega3Coverage, it.omega6Coverage))
                 },
+                input.biologicalSex,
             ),
         dii =
             computeDIIScore(

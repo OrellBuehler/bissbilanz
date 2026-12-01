@@ -22,11 +22,13 @@ enum LocalInsights {
     ///
     /// `timeZoneId` drives the time-of-day analytics (meal timing, regularity,
     /// calorie front-loading, the caffeine cutoff), which bucket a stored UTC
-    /// instant into the user's local hours.
+    /// instant into the user's local hours. `biologicalSex` ("male", "female"
+    /// or nil) picks the adequate intakes the omega card judges against.
     static func compute(
         context: ModelContext,
         startDate: String,
         endDate: String,
+        biologicalSex: String?,
         timeZoneId: String = TimeZone.current.identifier
     ) -> InsightsBundle? {
         let entryDescriptor = FetchDescriptor<LocalEntry>(
@@ -71,7 +73,8 @@ enum LocalInsights {
                         )
                     }
                 },
-                timeZoneId: timeZoneId
+                timeZoneId: timeZoneId,
+                biologicalSex: biologicalSex
             )
         )
     }

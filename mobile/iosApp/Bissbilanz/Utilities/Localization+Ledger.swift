@@ -77,10 +77,6 @@ extension L10n {
         )
     }
 
-    static var ledgerOmegaIdealLimit: String {
-        localized("ledger_omega_ideal_limit", en: "4:1 ideal limit", de: "4:1 Grenze")
-    }
-
     static var ledgerNovaUnprocessed: String {
         localized("ledger_nova_unprocessed", en: "Unprocessed", de: "Unverarbeitet")
     }

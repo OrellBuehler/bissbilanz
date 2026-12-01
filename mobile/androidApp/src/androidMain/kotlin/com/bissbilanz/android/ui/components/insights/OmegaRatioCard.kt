@@ -1,82 +1,102 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.analytics.AdequacyAssessment
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.OmegaResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.components.ScaleBar
-import com.bissbilanz.android.ui.components.ScaleTick
 import com.bissbilanz.android.ui.components.SectionStatus
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
 
-/** Where the scale ends: a 10:1 ratio sits at the right edge, the 4:1 limit at 40%. */
-private const val OMEGA_SCALE_MAX = 10.0
-private const val OMEGA_IDEAL_LIMIT = 4.0
-
 /**
- * Omega 6 : 3: the ratio as the figure with the daily omega-3 and omega-6 beside it, then the
- * ratio on a 1:1 to 10:1 scale whose good zone ends at the 4:1 limit.
+ * Omega 6 : 3: the ratio as the figure, reported without a verdict, then omega-3 and omega-6
+ * each against its adequate intake as a bar row with the adequacy verdict under it, and the
+ * note on why the ratio itself is not judged, with its sources.
  */
 @Composable
 fun OmegaRatioCard(result: OmegaResult) {
     val insufficient = result.confidence == ConfidenceLevel.INSUFFICIENT
-    val statusColor =
-        when (result.status) {
-            "optimal" -> Ledger.colors.positive
-            "elevated" -> Ledger.colors.secondary
-            "high" -> Ledger.colors.warning
-            else -> Ledger.colors.destructive
-        }
-    val statusLabel =
-        when (result.status) {
-            "optimal" -> stringResource(R.string.insights_omega_optimal)
-            "elevated" -> stringResource(R.string.insights_omega_elevated)
-            "high" -> stringResource(R.string.insights_omega_high)
-            else -> stringResource(R.string.insights_omega_critical)
-        }
+    val days = pluralStringResource(R.plurals.insights_days_count, result.sampleSize, result.sampleSize)
     CollapsibleCard(
         title = stringResource(R.string.insights_omega_ratio_title),
         sectionId = "omega_ratio",
-        status = if (insufficient) null else ({ SectionStatus(statusLabel, color = statusColor) }),
+        status = if (insufficient) null else ({ SectionStatus(days) }),
     ) {
         if (insufficient) {
             InsightNote(stringResource(R.string.insights_needs_omega_days_7))
             return@CollapsibleCard
         }
-        val ratio = result.ratio
-        val ratioText = ratio?.let { "${formatLocalizedNumber(it, 1)}:1" } ?: "—"
         InsightFigure(
-            value = ratioText,
-            label = null,
-            aside =
-                listOf(
-                    "ω-3 " + stringResource(R.string.insights_grams_per_day, formatLocalizedNumber(result.avgOmega3, 1)),
-                    "ω-6 " + stringResource(R.string.insights_grams_per_day, formatLocalizedNumber(result.avgOmega6, 1)),
-                ),
+            value = result.ratio?.let { "${formatLocalizedNumber(it, 1)}:1" } ?: "—",
+            label = stringResource(R.string.insights_omega_ratio_label),
         )
-        if (ratio != null) {
-            Spacer(Modifier.height(10.dp))
-            ScaleBar(
-                marker = (ratio / OMEGA_SCALE_MAX).toFloat(),
-                bandStart = 0f,
-                bandEnd = (OMEGA_IDEAL_LIMIT / OMEGA_SCALE_MAX).toFloat(),
-                ticks =
-                    listOf(
-                        ScaleTick(0f, "1:1"),
-                        ScaleTick((OMEGA_IDEAL_LIMIT / OMEGA_SCALE_MAX).toFloat(), stringResource(R.string.insights_omega_limit_tick)),
-                        ScaleTick(1f, "10:1"),
-                    ),
-                contentDescription = stringResource(R.string.insights_omega_scale_description, ratioText),
-            )
+        InsightGap(8.dp)
+        OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy)
+        OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy)
+        InsightGap()
+        if (result.omega3Adequacy?.let { it.targetLow != it.targetHigh } == true) {
+            InsightNote(stringResource(R.string.insights_adequacy_set_sex))
+            InsightGap(8.dp)
         }
-        Spacer(Modifier.height(8.dp))
-        InsightNote(stringResource(R.string.insights_omega_ideal_ratio))
+        InsightNote(stringResource(R.string.insights_omega_note))
+        InsightGap(8.dp)
+        InsightNote(stringResource(R.string.insights_omega_limitation))
+        InsightGap(8.dp)
+        InsightNote(stringResource(R.string.insights_omega_sources), style = Ledger.type.caption)
     }
 }
+
+/**
+ * One fatty acid against its adequate intake: the reference beside the name (a range while the
+ * biological sex is not set), the daily intake right, a bar to the reference and the verdict
+ * under it. Below the AI nothing can be concluded, so that row stays secondary, not a warning.
+ */
+@Composable
+private fun OmegaAdequacyRow(
+    nutrientKey: String,
+    intake: Double,
+    adequacy: AdequacyAssessment?,
+) {
+    adequacy ?: return
+    val reference =
+        if (adequacy.targetLow != adequacy.targetHigh) {
+            "${formatLocalizedNumber(adequacy.targetLow, 1)}–${formatLocalizedNumber(adequacy.targetHigh, 1)} g"
+        } else {
+            "${formatLocalizedNumber(adequacy.target, 1)} g"
+        }
+    InsightBarRow(
+        label = nutrientDisplayName(nutrientKey),
+        suffix = stringResource(R.string.insights_omega_reference, reference),
+        value = stringResource(R.string.insights_grams_per_day, formatLocalizedNumber(intake, 1)),
+        valueColor = verdictColor(adequacy.verdict),
+        progress = (adequacy.pct / 100.0).coerceIn(0.0, 1.0).toFloat(),
+        color = if (adequacy.verdict == "no_conclusion") Ledger.colors.tertiary else Ledger.colors.ink,
+        caption = verdictLabel(adequacy.verdict),
+        captionStyle = Ledger.type.label,
+    )
+}
+
+/** The nutrient adequacy wording; an adequate-intake reference only ever yields these three. */
+@Composable
+private fun verdictLabel(verdict: String): String =
+    stringResource(
+        when (verdict) {
+            "likely_adequate" -> R.string.insights_adequacy_likely_adequate
+            "depends_on_sex" -> R.string.insights_adequacy_depends_on_sex
+            else -> R.string.insights_adequacy_no_conclusion
+        },
+    )
+
+@Composable
+private fun verdictColor(verdict: String): Color =
+    when (verdict) {
+        "likely_adequate" -> Ledger.colors.ink
+        "depends_on_sex" -> Ledger.colors.warning
+        else -> Ledger.colors.secondary
+    }

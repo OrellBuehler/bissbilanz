@@ -233,6 +233,17 @@ class AnalyticsParityTest {
                     input.getValue("dailyNutrients").jsonArray.map { it.jsonObject }.map { o ->
                         OmegaDay(o.str("date"), o.dbl("omega3"), o.dbl("omega6"), o.optDouble("coverage") ?: 1.0)
                     },
+                    input.optStr("biologicalSex"),
+                ).toJson()
+            }
+
+            "assessAdequacy" -> {
+                val key = input.str("nutrientKey")
+                assessAdequacy(
+                    RDA_VALUES.firstOrNull { it.nutrientKey == key } ?: fail("No RDA row for $key"),
+                    input.dbl("intake"),
+                    input.optStr("biologicalSex"),
+                    input.optDouble("avgCalories"),
                 ).toJson()
             }
 
@@ -599,9 +610,22 @@ class AnalyticsParityTest {
             putNullableDouble("ratio", ratio)
             put("avgOmega3", avgOmega3)
             put("avgOmega6", avgOmega6)
-            put("status", status)
+            put("omega3Adequacy", omega3Adequacy?.toJson() ?: JsonNull)
+            put("omega6Adequacy", omega6Adequacy?.toJson() ?: JsonNull)
             put("confidence", confidence.wire())
             put("sampleSize", sampleSize)
+        }
+
+    private fun AdequacyAssessment.toJson() =
+        buildJsonObject {
+            put("verdict", verdict)
+            put("pct", pct)
+            put("pctLow", pctLow)
+            put("pctHigh", pctHigh)
+            put("target", target)
+            put("targetLow", targetLow)
+            put("targetHigh", targetHigh)
+            put("type", type)
         }
 
     // Kotlin: weeklyEntries/uniqueFoods/avgUniquePerWeek. TS: weeklyData/uniqueCount/

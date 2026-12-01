@@ -387,6 +387,12 @@ scroll_detail() {
   adb shell input swipe 540 1450 540 250 1500
 }
 
+# Scrolls the Nutrition tab of Insights until the omega card, the second section, sits near
+# the top with all of its rows and notes on screen.
+scroll_to_omega() {
+  adb shell input swipe 540 1550 540 750 1500
+}
+
 # The log sheet's Date and Time rows, where the 1080x1920 capture draws them.
 tap_log_date() {
   adb shell input tap 540 1180
@@ -422,6 +428,7 @@ store_dark() {
 review_base() {
   shoot "$locale" review/food nutrients "" "$nutrients_ready" || failed=1
   shoot "$locale" review/insights-nutrition insights nutrition "$nutrition_tab" || failed=1
+  shoot "$locale" review/insights-omega insights nutrition "$nutrition_tab" scroll_to_omega "$omega_ready" || failed=1
   shoot "$locale" review/settings settings "" "$settings_ready" || failed=1
   shoot "$locale" review/favorites favorites "" "$favorites_ready" || failed=1
   shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
@@ -518,6 +525,7 @@ review_dark() {
   LAUNCH_QUERY=""
   shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
   shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+  shoot "$locale" review/insights-omega-dark insights nutrition "$nutrition_tab" scroll_to_omega "$omega_ready" || failed=1
   shoot "$locale" review/daylog-dark daylog "" "$g2_daylog" || failed=1
   shoot "$locale" review/weight-dark weight "" "$weight_ready" || failed=1
   shoot "$locale" review/sleep-dark sleep "" "$g2_sleep" || failed=1
@@ -578,6 +586,8 @@ for locale in ${LOCALES:-en de}; do
     recipe_ready="Start cooking"
     SEARCH_QUERY="rice"
     nutrition_tab="Nutrition"
+    # The omega card's notes, which only show once the card is scrolled fully into view.
+    omega_ready="Sources: FAO/WHO 2010"
     settings_ready="Settings"
     favorites_ready="Favorites"
     recipes_ready="Recipes"
@@ -606,6 +616,7 @@ for locale in ${LOCALES:-en de}; do
     recipe_ready="Kochen starten"
     SEARCH_QUERY="reis"
     nutrition_tab="Ernährung"
+    omega_ready="Quellen: FAO/WHO 2010"
     settings_ready="Einstellungen"
     favorites_ready="Favoriten"
     recipes_ready="Rezepte"

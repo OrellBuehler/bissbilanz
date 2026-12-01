@@ -2,7 +2,10 @@
 	import InsightCard from './InsightCard.svelte';
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
-	import { formatNutrient } from '$lib/utils/number';
+	import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
+	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { formatNutrient, formatGrams } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -20,6 +23,9 @@
 		loading: boolean;
 	} = $props();
 
+	const prefs = useLiveQuery(() => preferencesService.preferences(), undefined);
+	const sex = $derived(prefs.value?.biologicalSex ?? null);
+
 	const dailyAggregates = $derived.by(() =>
 		aggregateEntriesByDay(nutrientEntries, ['omega3', 'omega6'] as const).map((day) => ({
 			date: day.date,
@@ -29,27 +35,32 @@
 		}))
 	);
 
+	// The ratio is shown without a verdict; each fatty acid is judged on its own
+	// adequate intake (see OmegaResult in food-quality.ts).
 	const result = $derived.by(() => {
 		if (dailyAggregates.length === 0) return null;
-		return computeOmegaRatio(dailyAggregates);
+		return computeOmegaRatio(dailyAggregates, sex);
 	});
 
-	const statusLabel = $derived.by(() => {
-		const s = result?.status;
-		if (s === 'optimal') return m.analytics_omega_optimal();
-		if (s === 'elevated') return m.analytics_omega_elevated();
-		if (s === 'high') return m.analytics_omega_high();
-		return '';
-	});
+	const verdictLabel = (a: AdequacyAssessment) => {
+		if (a.verdict === 'likely_adequate') return m.analytics_adequacy_likely_adequate();
+		if (a.verdict === 'depends_on_sex') return m.analytics_adequacy_depends_on_sex();
+		return m.analytics_adequacy_no_conclusion();
+	};
 
-	const statusClass = $derived.by(() => {
-		const s = result?.status;
-		if (s === 'optimal')
-			return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (s === 'elevated')
-			return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
-		return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
-	});
+	const verdictClass = (a: AdequacyAssessment) => {
+		if (a.verdict === 'likely_adequate') return 'text-green-600 dark:text-green-400';
+		if (a.verdict === 'depends_on_sex') return 'text-amber-600 dark:text-amber-400';
+		return 'text-muted-foreground';
+	};
+
+	const reference = (a: AdequacyAssessment) =>
+		m.analytics_omega_reference({
+			amount:
+				a.targetLow !== a.targetHigh
+					? `${formatGrams(a.targetLow)}–${formatGrams(a.targetHigh)} g`
+					: `${formatGrams(a.target)} g`
+		});
 </script>
 
 <InsightCard
@@ -65,26 +76,30 @@
 	{#snippet children()}
 		{#if result?.ratio != null}
 			<div class="space-y-3">
-				<div class="flex items-center gap-2">
-					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {statusClass}">
-						{statusLabel}
-					</span>
-				</div>
 				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">Omega-3</p>
-						<p class="text-sm font-semibold tabular-nums">
-							{formatNutrient(result.avgOmega3, 'g')}
-						</p>
-					</div>
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">Omega-6</p>
-						<p class="text-sm font-semibold tabular-nums">
-							{formatNutrient(result.avgOmega6, 'g')}
-						</p>
-					</div>
+					{#each [{ label: 'Omega-3', avg: result.avgOmega3, adequacy: result.omega3Adequacy }, { label: 'Omega-6', avg: result.avgOmega6, adequacy: result.omega6Adequacy }] as item (item.label)}
+						<div>
+							<p class="text-[11px] text-muted-foreground uppercase tracking-wide">{item.label}</p>
+							<p class="text-sm font-semibold tabular-nums">
+								{formatNutrient(item.avg, 'g')}
+							</p>
+							{#if item.adequacy}
+								<p class="text-[11px] text-muted-foreground tabular-nums">
+									{reference(item.adequacy)}
+								</p>
+								<p class="text-[11px] {verdictClass(item.adequacy)}">
+									{verdictLabel(item.adequacy)}
+								</p>
+							{/if}
+						</div>
+					{/each}
 				</div>
-				<p class="text-xs text-muted-foreground">{m.analytics_omega_target()}</p>
+				{#if sex === null}
+					<p class="text-[11px] text-muted-foreground">{m.analytics_adequacy_set_sex()}</p>
+				{/if}
+				<p class="text-xs text-muted-foreground">{m.analytics_omega_note()}</p>
+				<p class="text-xs text-muted-foreground">{m.analytics_omega_limitation()}</p>
+				<p class="text-[11px] text-muted-foreground">{m.analytics_omega_sources()}</p>
 			</div>
 		{/if}
 	{/snippet}

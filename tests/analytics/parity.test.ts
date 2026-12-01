@@ -38,6 +38,8 @@ import { getConfidenceLevel } from '../../src/lib/analytics/correlation';
 import { localMinutesOfDay } from '../../src/lib/analytics/local-time';
 import { nullDiv, nullSum } from '../../src/lib/analytics/aggregation';
 import { classifyGoalOutcome } from '../../src/lib/analytics/goal-adherence';
+import { assessAdequacy } from '../../src/lib/analytics/nutrient-reference';
+import { RDA_VALUES } from '../../src/lib/analytics/constants.generated';
 
 /**
  * Cross-language golden-vector parity. The same frozen fixtures are asserted by
@@ -104,7 +106,12 @@ function runFn(fn: string, input: any): unknown {
 		case 'computeNOVAScore':
 			return computeNOVAScore(input.entries);
 		case 'computeOmegaRatio':
-			return computeOmegaRatio(input.dailyNutrients);
+			return computeOmegaRatio(input.dailyNutrients, input.biologicalSex ?? null);
+		case 'assessAdequacy': {
+			const entry = RDA_VALUES.find((r) => r.nutrientKey === input.nutrientKey);
+			if (!entry) throw new Error('No RDA row for ' + input.nutrientKey);
+			return assessAdequacy(entry, input.intake, input.biologicalSex, input.avgCalories);
+		}
 		case 'suggestRecipes':
 			return suggestRecipes(input.remaining, input.candidates, input.limit);
 		case 'computeFoodDiversity':

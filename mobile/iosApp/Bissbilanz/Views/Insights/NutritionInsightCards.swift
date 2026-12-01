@@ -124,25 +124,11 @@ private struct NOVASplit: View {
     }
 }
 
+/// The ratio as the figure, reported without a verdict, then omega-3 and
+/// omega-6 each against its adequate intake, and the note on why the ratio
+/// itself is not judged, with its sources.
 struct OmegaRatioCard: View {
     let result: OmegaResult
-
-    private var statusTint: Color {
-        switch result.status {
-        case "optimal": Ledger.positive
-        case "elevated", "high": Ledger.warning
-        default: Ledger.destructive
-        }
-    }
-
-    private var statusLabel: String {
-        switch result.status {
-        case "optimal": L10n.insightsOmegaOptimal
-        case "elevated": L10n.insightsOmegaElevated
-        case "high": L10n.insightsOmegaHigh
-        default: L10n.insightsOmegaCritical
-        }
-    }
 
     private var isInsufficient: Bool {
         result.confidence == .insufficient
@@ -152,8 +138,7 @@ struct OmegaRatioCard: View {
         InsightCardView(
             title: L10n.insightsOmegaRatioTitle,
             sectionId: "omega_ratio",
-            status: isInsufficient ? nil : statusLabel,
-            statusTint: statusTint
+            status: isInsufficient ? nil : L10n.ledgerInsightDays(Int(result.sampleSize))
         ) {
             if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsOmegaDays7)
@@ -161,53 +146,90 @@ struct OmegaRatioCard: View {
                 OmegaRatioBody(result: result)
             }
         }
+        .insightScrollAnchor("omega_ratio")
     }
 }
 
 private struct OmegaRatioBody: View {
     let result: OmegaResult
 
-    /// 1:1 to 10:1, with the ideal zone up to 4:1.
-    private static let scale = 1.0 ... 10.0
-    private static let ideal = 1.0 ... 4.0
+    /// Only while the biological sex is unset do the two references differ.
+    private var sexUnknown: Bool {
+        guard let omega3 = result.omega3Adequacy else { return false }
+        return omega3.targetLow != omega3.targetHigh
+    }
 
     var body: some View {
-        let ratio = result.ratio?.doubleValue
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(ratio.map { "\($0.rounded1):1" } ?? "\u{2014}")
-                    .ledgerType(.figure)
-                    .foregroundStyle(Ledger.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .accessibilityLabel(L10n.insightsOmegaRatioLabel)
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\u{03C9}-3 \(L10n.insightsGramsPerDay(result.avgOmega3.rounded1))")
-                        .accessibilityLabel("\(L10n.nutrientOmega3) \(L10n.insightsGramsPerDay(result.avgOmega3.rounded1))")
-                    Text("\u{03C9}-6 \(L10n.insightsGramsPerDay(result.avgOmega6.rounded1))")
-                        .accessibilityLabel("\(L10n.nutrientOmega6) \(L10n.insightsGramsPerDay(result.avgOmega6.rounded1))")
+            InsightHeadline(
+                value: result.ratio.map { "\($0.doubleValue.rounded1):1" } ?? "\u{2014}",
+                caption: L10n.insightsOmegaRatioLabel
+            )
+            VStack(alignment: .leading, spacing: 0) {
+                if let omega3 = result.omega3Adequacy {
+                    OmegaAdequacyRow(label: L10n.nutrientOmega3, intake: result.avgOmega3, adequacy: omega3)
                 }
-                .ledgerType(.metaLarge)
+                if let omega6 = result.omega6Adequacy {
+                    OmegaAdequacyRow(label: L10n.nutrientOmega6, intake: result.avgOmega6, adequacy: omega6)
+                }
+            }
+            if sexUnknown {
+                InsightFootnote(text: L10n.insightsAdequacySetSex)
+            }
+            InsightFootnote(text: L10n.insightsOmegaNote)
+            InsightFootnote(text: L10n.insightsOmegaLimitation)
+            Text(L10n.insightsOmegaSources)
+                .ledgerType(.caption)
                 .foregroundStyle(Ledger.secondary)
-                .multilineTextAlignment(.trailing)
-            }
-            if let ratio {
-                LedgerScaleBar(
-                    value: ratio,
-                    range: Self.scale,
-                    goodBand: Self.ideal,
-                    ticks: [
-                        LedgerScaleBar.Tick(value: 1, label: "1:1"),
-                        LedgerScaleBar.Tick(value: 4, label: L10n.ledgerOmegaIdealLimit),
-                        LedgerScaleBar.Tick(value: 10, label: "10:1"),
-                    ],
-                    accessibilityLabel: L10n.insightsOmegaRatioTitle,
-                    accessibilityValue: "\(ratio.rounded1):1, \(L10n.insightsOmegaIdealRatio)"
-                )
-            }
-            InsightFootnote(text: L10n.insightsOmegaIdealRatio)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// One fatty acid against its adequate intake: the reference beside the name
+/// (a range while the biological sex is unset), the daily intake right, a bar
+/// to the reference and the verdict under it. Below the AI nothing can be
+/// concluded, so that row stays secondary rather than a warning.
+private struct OmegaAdequacyRow: View {
+    let label: String
+    let intake: Double
+    let adequacy: AdequacyAssessment
+
+    private var reference: String {
+        if adequacy.targetLow != adequacy.targetHigh {
+            return "\(MacroFormat.editable(adequacy.targetLow))\u{2013}\(MacroFormat.editable(adequacy.targetHigh)) g"
+        }
+        return "\(MacroFormat.editable(adequacy.target)) g"
+    }
+
+    private var verdictLabel: String {
+        switch adequacy.verdict {
+        case "likely_adequate": L10n.insightsAdequacyLikelyAdequate
+        case "depends_on_sex": L10n.insightsAdequacyDependsOnSex
+        default: L10n.insightsAdequacyNoConclusion
+        }
+    }
+
+    private var valueColor: Color {
+        switch adequacy.verdict {
+        case "likely_adequate": Ledger.ink
+        case "depends_on_sex": Ledger.warning
+        default: Ledger.secondary
+        }
+    }
+
+    var body: some View {
+        InsightBarRow(
+            label: label,
+            suffix: L10n.insightsOmegaReference(reference),
+            value: L10n.insightsGramsPerDay(intake.rounded1),
+            progress: min(max(adequacy.pct / 100, 0), 1),
+            tint: adequacy.verdict == "no_conclusion" ? Ledger.tertiary : Ledger.ink,
+            valueColor: valueColor,
+            caption: verdictLabel,
+            captionType: .label
+        )
     }
 }
 

@@ -3295,7 +3295,7 @@
     },
     {
       "fn": "computeOmegaRatio",
-      "name": "optimal_with_dropped_days",
+      "name": "dropped_days_sex_unknown",
       "input": {
         "dailyNutrients": [
           {
@@ -3335,127 +3335,338 @@
         "ratio": 6.444444444444444,
         "avgOmega3": 1.5,
         "avgOmega6": 9.666666666666666,
-        "status": "optimal",
+        "omega3Adequacy": {
+          "verdict": "depends_on_sex",
+          "pct": 93.75,
+          "pctLow": 93.75,
+          "pctHigh": 136.36363636363635,
+          "target": 1.6,
+          "targetLow": 1.1,
+          "targetHigh": 1.6,
+          "type": "ai"
+        },
+        "omega6Adequacy": {
+          "verdict": "no_conclusion",
+          "pct": 56.86274509803921,
+          "pctLow": 56.86274509803921,
+          "pctHigh": 80.55555555555554,
+          "target": 17,
+          "targetLow": 12,
+          "targetHigh": 17,
+          "type": "ai"
+        },
         "confidence": "insufficient",
         "sampleSize": 3
       }
     },
     {
       "fn": "computeOmegaRatio",
-      "name": "high",
+      "name": "high_ratio_male_adequate",
       "input": {
         "dailyNutrients": [
           {
             "date": "2025-01-01",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-02",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-03",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-04",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-05",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-06",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-07",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           },
           {
             "date": "2025-01-08",
-            "omega3": 0.5,
-            "omega6": 15,
+            "omega3": 2,
+            "omega6": 60,
             "coverage": 1
           }
-        ]
+        ],
+        "biologicalSex": "male"
       },
       "expected": {
         "ratio": 30,
-        "avgOmega3": 0.5,
-        "avgOmega6": 15,
-        "status": "high",
+        "avgOmega3": 2,
+        "avgOmega6": 60,
+        "omega3Adequacy": {
+          "verdict": "likely_adequate",
+          "pct": 125,
+          "pctLow": 125,
+          "pctHigh": 125,
+          "target": 1.6,
+          "targetLow": 1.6,
+          "targetHigh": 1.6,
+          "type": "ai"
+        },
+        "omega6Adequacy": {
+          "verdict": "likely_adequate",
+          "pct": 352.94117647058823,
+          "pctLow": 352.94117647058823,
+          "pctHigh": 352.94117647058823,
+          "target": 17,
+          "targetLow": 17,
+          "targetHigh": 17,
+          "type": "ai"
+        },
         "confidence": "low",
         "sampleSize": 8
       }
     },
     {
       "fn": "computeOmegaRatio",
-      "name": "elevated",
+      "name": "between_references_female",
       "input": {
         "dailyNutrients": [
           {
             "date": "2025-01-01",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-02",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-03",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-04",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-05",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-06",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-07",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           },
           {
             "date": "2025-01-08",
-            "omega3": 1,
-            "omega6": 15
+            "omega3": 1.3,
+            "omega6": 14
           }
-        ]
+        ],
+        "biologicalSex": "female"
       },
       "expected": {
-        "ratio": 15,
-        "avgOmega3": 1,
-        "avgOmega6": 15,
-        "status": "elevated",
+        "ratio": 10.769230769230768,
+        "avgOmega3": 1.3,
+        "avgOmega6": 14,
+        "omega3Adequacy": {
+          "verdict": "likely_adequate",
+          "pct": 118.18181818181816,
+          "pctLow": 118.18181818181816,
+          "pctHigh": 118.18181818181816,
+          "target": 1.1,
+          "targetLow": 1.1,
+          "targetHigh": 1.1,
+          "type": "ai"
+        },
+        "omega6Adequacy": {
+          "verdict": "likely_adequate",
+          "pct": 116.66666666666667,
+          "pctLow": 116.66666666666667,
+          "pctHigh": 116.66666666666667,
+          "target": 12,
+          "targetLow": 12,
+          "targetHigh": 12,
+          "type": "ai"
+        },
+        "confidence": "low",
+        "sampleSize": 8
+      }
+    },
+    {
+      "fn": "computeOmegaRatio",
+      "name": "between_references_male",
+      "input": {
+        "dailyNutrients": [
+          {
+            "date": "2025-01-01",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-02",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-03",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-04",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-05",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-06",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-07",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-08",
+            "omega3": 1.3,
+            "omega6": 14
+          }
+        ],
+        "biologicalSex": "male"
+      },
+      "expected": {
+        "ratio": 10.769230769230768,
+        "avgOmega3": 1.3,
+        "avgOmega6": 14,
+        "omega3Adequacy": {
+          "verdict": "no_conclusion",
+          "pct": 81.25,
+          "pctLow": 81.25,
+          "pctHigh": 81.25,
+          "target": 1.6,
+          "targetLow": 1.6,
+          "targetHigh": 1.6,
+          "type": "ai"
+        },
+        "omega6Adequacy": {
+          "verdict": "no_conclusion",
+          "pct": 82.35294117647058,
+          "pctLow": 82.35294117647058,
+          "pctHigh": 82.35294117647058,
+          "target": 17,
+          "targetLow": 17,
+          "targetHigh": 17,
+          "type": "ai"
+        },
+        "confidence": "low",
+        "sampleSize": 8
+      }
+    },
+    {
+      "fn": "computeOmegaRatio",
+      "name": "between_references_unknown",
+      "input": {
+        "dailyNutrients": [
+          {
+            "date": "2025-01-01",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-02",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-03",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-04",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-05",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-06",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-07",
+            "omega3": 1.3,
+            "omega6": 14
+          },
+          {
+            "date": "2025-01-08",
+            "omega3": 1.3,
+            "omega6": 14
+          }
+        ],
+        "biologicalSex": null
+      },
+      "expected": {
+        "ratio": 10.769230769230768,
+        "avgOmega3": 1.3,
+        "avgOmega6": 14,
+        "omega3Adequacy": {
+          "verdict": "depends_on_sex",
+          "pct": 81.25,
+          "pctLow": 81.25,
+          "pctHigh": 118.18181818181816,
+          "target": 1.6,
+          "targetLow": 1.1,
+          "targetHigh": 1.6,
+          "type": "ai"
+        },
+        "omega6Adequacy": {
+          "verdict": "depends_on_sex",
+          "pct": 82.35294117647058,
+          "pctLow": 82.35294117647058,
+          "pctHigh": 116.66666666666667,
+          "target": 17,
+          "targetLow": 12,
+          "targetHigh": 17,
+          "type": "ai"
+        },
         "confidence": "low",
         "sampleSize": 8
       }
@@ -3464,15 +3675,277 @@
       "fn": "computeOmegaRatio",
       "name": "empty",
       "input": {
-        "dailyNutrients": []
+        "dailyNutrients": [],
+        "biologicalSex": "female"
       },
       "expected": {
         "ratio": null,
         "avgOmega3": 0,
         "avgOmega6": 0,
-        "status": "insufficient",
+        "omega3Adequacy": null,
+        "omega6Adequacy": null,
         "confidence": "insufficient",
         "sampleSize": 0
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "rda_at_target_male",
+      "input": {
+        "nutrientKey": "iron",
+        "intake": 8,
+        "biologicalSex": "male",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "likely_adequate",
+        "pct": 100,
+        "pctLow": 100,
+        "pctHigh": 100,
+        "target": 8,
+        "targetLow": 8,
+        "targetHigh": 8,
+        "type": "rda"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "rda_between_ear_and_rda_female",
+      "input": {
+        "nutrientKey": "iron",
+        "intake": 10,
+        "biologicalSex": "female",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "uncertain",
+        "pct": 55.55555555555556,
+        "pctLow": 55.55555555555556,
+        "pctHigh": 55.55555555555556,
+        "target": 18,
+        "targetLow": 18,
+        "targetHigh": 18,
+        "type": "rda"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "rda_below_ear_female",
+      "input": {
+        "nutrientKey": "iron",
+        "intake": 5,
+        "biologicalSex": "female",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "likely_inadequate",
+        "pct": 27.77777777777778,
+        "pctLow": 27.77777777777778,
+        "pctHigh": 27.77777777777778,
+        "target": 18,
+        "targetLow": 18,
+        "targetHigh": 18,
+        "type": "rda"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "rda_sexes_disagree",
+      "input": {
+        "nutrientKey": "iron",
+        "intake": 13,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "depends_on_sex",
+        "pct": 72.22222222222221,
+        "pctLow": 72.22222222222221,
+        "pctHigh": 162.5,
+        "target": 18,
+        "targetLow": 8,
+        "targetHigh": 18,
+        "type": "rda"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "rda_sexes_agree",
+      "input": {
+        "nutrientKey": "iron",
+        "intake": 20,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "likely_adequate",
+        "pct": 111.11111111111111,
+        "pctLow": 111.11111111111111,
+        "pctHigh": 250,
+        "target": 18,
+        "targetLow": 8,
+        "targetHigh": 18,
+        "type": "rda"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "ai_below_male",
+      "input": {
+        "nutrientKey": "vitaminK",
+        "intake": 60,
+        "biologicalSex": "male",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "no_conclusion",
+        "pct": 50,
+        "pctLow": 50,
+        "pctHigh": 50,
+        "target": 120,
+        "targetLow": 120,
+        "targetHigh": 120,
+        "type": "ai"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "ai_at_target_female",
+      "input": {
+        "nutrientKey": "vitaminK",
+        "intake": 90,
+        "biologicalSex": "female",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "likely_adequate",
+        "pct": 100,
+        "pctLow": 100,
+        "pctHigh": 100,
+        "target": 90,
+        "targetLow": 90,
+        "targetHigh": 90,
+        "type": "ai"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "ai_omega3_between_unknown",
+      "input": {
+        "nutrientKey": "omega3",
+        "intake": 1.3,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "depends_on_sex",
+        "pct": 81.25,
+        "pctLow": 81.25,
+        "pctHigh": 118.18181818181816,
+        "target": 1.6,
+        "targetLow": 1.1,
+        "targetHigh": 1.6,
+        "type": "ai"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "ai_omega6_below_both_unknown",
+      "input": {
+        "nutrientKey": "omega6",
+        "intake": 6,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "no_conclusion",
+        "pct": 35.294117647058826,
+        "pctLow": 35.294117647058826,
+        "pctHigh": 50,
+        "target": 17,
+        "targetLow": 12,
+        "targetHigh": 17,
+        "type": "ai"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "cdrr_under_limit",
+      "input": {
+        "nutrientKey": "sodium",
+        "intake": 1500,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "likely_adequate",
+        "pct": 65.21739130434783,
+        "pctLow": 65.21739130434783,
+        "pctHigh": 65.21739130434783,
+        "target": 2300,
+        "targetLow": 2300,
+        "targetHigh": 2300,
+        "type": "cdrr"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "cdrr_over_limit",
+      "input": {
+        "nutrientKey": "sodium",
+        "intake": 3100,
+        "biologicalSex": "male",
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "above_limit",
+        "pct": 134.7826086956522,
+        "pctLow": 134.7826086956522,
+        "pctHigh": 134.7826086956522,
+        "target": 2300,
+        "targetLow": 2300,
+        "targetHigh": 2300,
+        "type": "cdrr"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "energy_scaled_fiber",
+      "input": {
+        "nutrientKey": "fiber",
+        "intake": 21,
+        "biologicalSex": "male",
+        "avgCalories": 1500
+      },
+      "expected": {
+        "verdict": "likely_adequate",
+        "pct": 100,
+        "pctLow": 100,
+        "pctHigh": 100,
+        "target": 21,
+        "targetLow": 21,
+        "targetHigh": 21,
+        "type": "ai"
+      }
+    },
+    {
+      "fn": "assessAdequacy",
+      "name": "energy_scaled_fiber_no_calories",
+      "input": {
+        "nutrientKey": "fiber",
+        "intake": 30,
+        "biologicalSex": null,
+        "avgCalories": null
+      },
+      "expected": {
+        "verdict": "depends_on_sex",
+        "pct": 78.94736842105263,
+        "pctLow": 78.94736842105263,
+        "pctHigh": 120,
+        "target": 38,
+        "targetLow": 25,
+        "targetHigh": 38,
+        "type": "ai"
       }
     },
     {

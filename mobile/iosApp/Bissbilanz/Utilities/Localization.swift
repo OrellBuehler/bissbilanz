@@ -4887,26 +4887,6 @@ enum L10n {
         localized("insights_nutrient_sleep_title", en: "Nutrients & Sleep", de: "Nährstoffe & Schlaf")
     }
 
-    static var insightsOmegaCritical: String {
-        localized("insights_omega_critical", en: "Critical", de: "Kritisch")
-    }
-
-    static var insightsOmegaElevated: String {
-        localized("insights_omega_elevated", en: "Elevated", de: "Erhöht")
-    }
-
-    static var insightsOmegaHigh: String {
-        localized("insights_omega_high", en: "High", de: "Hoch")
-    }
-
-    static var insightsOmegaIdealRatio: String {
-        localized("insights_omega_ideal_ratio", en: "Ideal ratio is 4:1 or lower", de: "Ideales Verhältnis ist 4:1 oder niedriger")
-    }
-
-    static var insightsOmegaOptimal: String {
-        localized("insights_omega_optimal", en: "Optimal", de: "Optimal")
-    }
-
     static var insightsOmegaRatioLabel: String {
         localized("insights_omega_ratio_label", en: "Omega-6 : Omega-3", de: "Omega-6 : Omega-3")
     }

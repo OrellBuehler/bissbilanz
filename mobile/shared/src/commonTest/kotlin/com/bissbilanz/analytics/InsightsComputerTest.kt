@@ -136,6 +136,13 @@ class InsightsComputerTest {
             ),
             b.omega,
         )
+        assertEquals(
+            computeOmegaRatio(
+                daily.map { OmegaDay(it.date, it.omega3 ?: 0.0, it.omega6 ?: 0.0, minOf(it.omega3Coverage, it.omega6Coverage)) },
+                "female",
+            ),
+            computeInsights(input().copy(biologicalSex = "female")).omega,
+        )
         assertEquals(computeTEF(daily.map { TEFInput(it.protein, it.carbs, it.fat, it.calories, it.alcohol) }), b.tef)
         assertEquals(
             computeProteinDistribution(

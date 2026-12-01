@@ -151,6 +151,8 @@ review_set() {
   capture "$locale" calendar-dark dark "foods,calendar,insights" calendar
   capture "$locale" insights-weight-dark dark "foods,insights,weight" insights "" weight
   # "tab:section:days" opens Insights on a section further down, over 30 days of demo data.
+  capture "$locale" insights-omega light "foods,insights,weight" insights "" "nutrition:omega_ratio:30"
+  capture "$locale" insights-omega-dark dark "foods,insights,weight" insights "" "nutrition:omega_ratio:30"
   capture "$locale" insights-nutrition-2 light "foods,insights,weight" insights "" "nutrition:tef:30"
   capture "$locale" insights-nutrition-3 light "foods,insights,weight" insights "" "nutrition:weekday_weekend:30"
   capture "$locale" insights-weight-30 light "foods,insights,weight" insights "" "weight::30"

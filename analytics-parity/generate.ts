@@ -55,6 +55,8 @@ import { localMinutesOfDay } from '../src/lib/analytics/local-time';
 import { nullDiv, nullSum } from '../src/lib/analytics/aggregation';
 import { suggestRecipes, type SuggestionCandidate } from '../src/lib/analytics/recipe-suggestions';
 import { classifyGoalOutcome, type GoalRule } from '../src/lib/analytics/goal-adherence';
+import { assessAdequacy, type BiologicalSex } from '../src/lib/analytics/nutrient-reference';
+import { RDA_VALUES } from '../src/lib/analytics/constants.generated';
 
 type Case = { fn: string; name: string; input: Record<string, unknown>; expected: unknown };
 
@@ -694,7 +696,8 @@ function round(v: number, dp: number): number {
 
 // --- computeOmegaRatio ----------------------------------------------------------
 {
-	// Days missing either omega are dropped before averaging.
+	// Days missing either omega, or under the coverage floor, are dropped before
+	// averaging; the ratio is reported and each fatty acid judged against its AI.
 	const days = [
 		{ date: '2025-02-01', omega3: 1.5, omega6: 9.0 },
 		{ date: '2025-02-02', omega3: 2.0, omega6: 14.0 },
@@ -705,28 +708,82 @@ function round(v: number, dp: number): number {
 	];
 	add(
 		'computeOmegaRatio',
-		'optimal_with_dropped_days',
+		'dropped_days_sex_unknown',
 		{ dailyNutrients: days },
 		computeOmegaRatio(days)
 	);
 
-	const high = Array.from({ length: 8 }, (_, i) => ({
+	// A 30:1 ratio that the old bands called "high": both intakes meet the male AI.
+	const highRatio = Array.from({ length: 8 }, (_, i) => ({
 		date: isoDay(i),
-		omega3: 0.5,
-		omega6: 15.0,
+		omega3: 2.0,
+		omega6: 60.0,
 		coverage: 1
 	}));
-	add('computeOmegaRatio', 'high', { dailyNutrients: high }, computeOmegaRatio(high));
+	add(
+		'computeOmegaRatio',
+		'high_ratio_male_adequate',
+		{ dailyNutrients: highRatio, biologicalSex: 'male' },
+		computeOmegaRatio(highRatio, 'male')
+	);
 
-	const elevated = Array.from({ length: 8 }, (_, i) => ({
+	// Between the female and the male AI for both: adequate for women, no
+	// conclusion for men, and "depends on sex" when the sex is unknown.
+	const between = Array.from({ length: 8 }, (_, i) => ({
 		date: isoDay(i),
-		omega3: 1.0,
-		omega6: 15.0
+		omega3: 1.3,
+		omega6: 14.0
 	}));
-	add('computeOmegaRatio', 'elevated', { dailyNutrients: elevated }, computeOmegaRatio(elevated));
+	for (const sex of ['female', 'male', null] as const) {
+		add(
+			'computeOmegaRatio',
+			'between_references_' + (sex ?? 'unknown'),
+			{ dailyNutrients: between, biologicalSex: sex },
+			computeOmegaRatio(between, sex)
+		);
+	}
 
-	// No usable day at all: there is no ratio to report and the status says so.
-	add('computeOmegaRatio', 'empty', { dailyNutrients: [] }, computeOmegaRatio([]));
+	// No usable day at all: there is no ratio to report and nothing to judge.
+	add(
+		'computeOmegaRatio',
+		'empty',
+		{ dailyNutrients: [], biologicalSex: 'female' },
+		computeOmegaRatio([], 'female')
+	);
+}
+
+// --- assessAdequacy --------------------------------------------------------------
+{
+	// Every reference type and both sexes, plus the unknown-sex range, so the
+	// Kotlin port reads intakes exactly like the server's nutrient-gaps report.
+	const entry = (key: string) => {
+		const found = RDA_VALUES.find((r) => r.nutrientKey === key);
+		if (!found) throw new Error('no RDA row for ' + key);
+		return found;
+	};
+	const adequacyCases: [string, string, number, BiologicalSex | null, number | null][] = [
+		['rda_at_target_male', 'iron', 8, 'male', null],
+		['rda_between_ear_and_rda_female', 'iron', 10, 'female', null],
+		['rda_below_ear_female', 'iron', 5, 'female', null],
+		['rda_sexes_disagree', 'iron', 13, null, null],
+		['rda_sexes_agree', 'iron', 20, null, null],
+		['ai_below_male', 'vitaminK', 60, 'male', null],
+		['ai_at_target_female', 'vitaminK', 90, 'female', null],
+		['ai_omega3_between_unknown', 'omega3', 1.3, null, null],
+		['ai_omega6_below_both_unknown', 'omega6', 6, null, null],
+		['cdrr_under_limit', 'sodium', 1500, null, null],
+		['cdrr_over_limit', 'sodium', 3100, 'male', null],
+		['energy_scaled_fiber', 'fiber', 21, 'male', 1500],
+		['energy_scaled_fiber_no_calories', 'fiber', 30, null, null]
+	];
+	for (const [name, key, intake, sex, avgCalories] of adequacyCases) {
+		add(
+			'assessAdequacy',
+			name,
+			{ nutrientKey: key, intake, biologicalSex: sex, avgCalories },
+			assessAdequacy(entry(key), intake, sex, avgCalories)
+		);
+	}
 }
 
 // --- computeFoodDiversity -------------------------------------------------------

@@ -8,10 +8,10 @@ import {
 	DII_FULL_INDEX_ABS_COEF_SUM,
 	DII_CAFFEINE_MG_PER_TABLE_UNIT,
 	ZERO_VALID_NUTRIENTS,
-	OMEGA_RATIO_OPTIMAL_MAX,
-	OMEGA_RATIO_ELEVATED_MAX,
-	MIN_NUTRIENT_COVERAGE
+	MIN_NUTRIENT_COVERAGE,
+	RDA_VALUES
 } from './constants.generated';
+import { assessAdequacy, type AdequacyAssessment, type BiologicalSex } from './nutrient-reference';
 
 export type NOVAResult = {
 	/** Share of *all* logged calories from NOVA group 4. */
@@ -73,24 +73,36 @@ export type OmegaDay = {
 	coverage?: number;
 };
 
+/**
+ * The ratio is reported, not graded. FAO/WHO (2010), EFSA (2010) and the Nordic
+ * Nutrition Recommendations (2023) set no target ratio, and the AHA (2009)
+ * concluded that reducing omega-6 intake would more likely raise than lower
+ * heart-disease risk, so each fatty acid is judged on its own: its average
+ * intake against the US adequate intake (IOM 2005), read with the AI rule of
+ * `assessAdequacy`. At or above the AI is likely adequate, below it says
+ * nothing, and there is no upper verdict for omega-6.
+ */
 export type OmegaResult = {
+	/** Mean omega-6 over mean omega-3; null when no day has both. */
 	ratio: number | null;
 	avgOmega3: number;
 	avgOmega6: number;
-	/**
-	 * Bands follow the IOM adequate-intake proportions (17 g n-6 : 1.6 g n-3 ≈
-	 * 10.6:1 for men, 12 : 1.1 ≈ 10.9:1 for women): at or under that is
-	 * "optimal". The 4:1 target the card used to assert is not endorsed by the
-	 * AHA and contradicted the app's own reference table, and no band carries a
-	 * clinical "critical" register any more.
-	 */
-	status: 'optimal' | 'elevated' | 'high' | 'insufficient';
+	/** Null when no day has both values. */
+	omega3Adequacy: AdequacyAssessment | null;
+	omega6Adequacy: AdequacyAssessment | null;
 	confidence: ConfidenceLevel;
 	sampleSize: number;
 };
 
+function rdaEntry(key: 'omega3' | 'omega6') {
+	const entry = RDA_VALUES.find((r) => r.nutrientKey === key);
+	if (!entry) throw new Error(`No reference intake for ${key}`);
+	return entry;
+}
+
 export function computeOmegaRatio(
 	dailyNutrients: OmegaDay[],
+	sex: BiologicalSex | null = null,
 	minCoverage = MIN_NUTRIENT_COVERAGE
 ): OmegaResult {
 	const validDays = dailyNutrients.filter(
@@ -103,7 +115,8 @@ export function computeOmegaRatio(
 			ratio: null,
 			avgOmega3: 0,
 			avgOmega6: 0,
-			status: 'insufficient',
+			omega3Adequacy: null,
+			omega6Adequacy: null,
 			confidence: 'insufficient',
 			sampleSize: 0
 		};
@@ -111,18 +124,13 @@ export function computeOmegaRatio(
 
 	const avgOmega3 = validDays.reduce((sum, d) => sum + d.omega3, 0) / sampleSize;
 	const avgOmega6 = validDays.reduce((sum, d) => sum + d.omega6, 0) / sampleSize;
-	const ratio = avgOmega3 > 0 ? avgOmega6 / avgOmega3 : null;
-
-	let status: OmegaResult['status'];
-	if (ratio === null || ratio <= OMEGA_RATIO_OPTIMAL_MAX) status = 'optimal';
-	else if (ratio <= OMEGA_RATIO_ELEVATED_MAX) status = 'elevated';
-	else status = 'high';
 
 	return {
-		ratio,
+		ratio: avgOmega3 > 0 ? avgOmega6 / avgOmega3 : null,
 		avgOmega3,
 		avgOmega6,
-		status,
+		omega3Adequacy: assessAdequacy(rdaEntry('omega3'), avgOmega3, sex),
+		omega6Adequacy: assessAdequacy(rdaEntry('omega6'), avgOmega6, sex),
 		confidence: getConfidenceLevel(sampleSize),
 		sampleSize
 	};
