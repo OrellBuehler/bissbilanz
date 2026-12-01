@@ -1,13 +1,11 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
-	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
 	import { toast } from 'svelte-sonner';
 	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
 	import { isCorrectionActive } from '$lib/utils/claude-tasks';
@@ -24,6 +22,7 @@
 
 	let text = $state('');
 	let sending = $state(false);
+	let formEl = $state<HTMLFormElement | null>(null);
 	// One key per reply, kept for a retry after a network failure so the server
 	// answers it from the first attempt instead of recording the reply twice.
 	let pending = $state<{ key: string; text: string } | null>(null);
@@ -73,61 +72,58 @@
 			sending = false;
 		}
 	};
+
+	// Cmd/Ctrl+Enter sends; a plain Enter keeps adding lines.
+	const onComposerKeydown = (event: KeyboardEvent) => {
+		if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+		event.preventDefault();
+		formEl?.requestSubmit();
+	};
 </script>
 
 {#if thread}
-	<div class="space-y-3 border-t border-border/60 pt-3" data-testid="ai-task-thread">
+	<!-- A typographic transcript: your replies as raised blocks, Claude's answers
+	     as plain text on the ground; the composer is an outlined field with a solid send. -->
+	<div class="flex flex-col gap-3 pt-1" data-testid="ai-task-thread">
 		{#if thread.messages.length > 0}
-			<ol class="space-y-2">
+			<ol class="flex flex-col gap-3.5">
 				{#each thread.messages as message (message.id)}
 					{#if message.role === 'user'}
-						<li class="ml-8 rounded-lg bg-muted px-3 py-2" data-role="user">
-							<p class="text-[0.7rem] font-medium text-muted-foreground">
-								{m.ai_tasks_reply_you()}
+						<li class="ml-8 self-end rounded-xl bg-raised px-3.5 py-2.5 sm:ml-16" data-role="user">
+							<span class="sr-only">{m.ai_tasks_reply_you()}:</span>
+							<p class="type-body-dense break-words whitespace-pre-line text-ink">
+								<MonoNumbers text={message.text} />
 							</p>
-							<p class="text-sm break-words whitespace-pre-line">{message.text}</p>
 						</li>
 					{:else}
 						<li
-							class="mr-8 rounded-lg border px-3 py-2 {message.outcome === 'failed'
-								? 'border-amber-500/40 bg-amber-500/5'
-								: 'border-violet-300/60 bg-violet-50/60 dark:border-violet-800/60 dark:bg-violet-950/20'}"
+							class="mr-4 flex flex-col gap-1"
 							data-role="assistant"
 							data-outcome={message.outcome}
 						>
-							<div class="flex flex-wrap items-center gap-1.5">
-								<p
-									class="flex items-center gap-1 text-[0.7rem] font-medium text-violet-700 dark:text-violet-300"
-								>
-									<Sparkles class="size-3" />
-									{m.ai_tasks_reply_claude()}
-								</p>
+							<p class="type-label flex flex-wrap items-center gap-x-1.5 text-ink-secondary">
+								<span>{m.ai_tasks_reply_claude()}</span>
 								{#if message.outcome === 'changed'}
-									<Badge
-										variant="outline"
-										class="border-green-300/60 text-green-700 dark:border-green-700/60 dark:text-green-400"
-									>
-										<CircleCheck />
+									<span aria-hidden="true">·</span>
+									<span class="inline-flex items-center gap-1 font-semibold text-positive">
+										<CircleCheck class="size-3.5" />
 										{m.ai_tasks_reply_changed()}
-									</Badge>
+									</span>
 								{:else if message.outcome === 'failed'}
-									<Badge
-										variant="outline"
-										class="border-amber-500/50 text-amber-700 dark:text-amber-400"
-									>
-										<TriangleAlert />
+									<span aria-hidden="true">·</span>
+									<span class="inline-flex items-center gap-1 font-semibold text-warning">
+										<TriangleAlert class="size-3.5" />
 										{m.ai_tasks_reply_failed()}
-									</Badge>
+									</span>
 								{/if}
 								{#if message.unread}
-									<Badge
-										class="border-transparent bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-									>
-										{m.ai_tasks_unread()}
-									</Badge>
+									<span aria-hidden="true">·</span>
+									<span class="font-semibold text-ledger-accent">{m.ai_tasks_unread()}</span>
 								{/if}
-							</div>
-							<p class="mt-0.5 text-sm break-words whitespace-pre-line">{message.text}</p>
+							</p>
+							<p class="type-body-dense break-words whitespace-pre-line text-ink">
+								<MonoNumbers text={message.text} />
+							</p>
 						</li>
 					{/if}
 				{/each}
@@ -136,7 +132,7 @@
 
 		{#if working}
 			<p
-				class="flex items-center gap-1.5 text-xs text-blue-700 dark:text-blue-300"
+				class="type-label flex items-center gap-1.5 text-ink-secondary"
 				role="status"
 				data-testid="ai-task-reply-working"
 			>
@@ -144,35 +140,36 @@
 				{m.ai_tasks_reply_working()}
 			</p>
 		{:else if thread.canReply}
-			<form class="space-y-2" onsubmit={send}>
-				<Textarea
-					bind:value={text}
-					rows={2}
-					maxlength={MAX_CHARS}
-					placeholder={m.ai_tasks_reply_placeholder()}
-					aria-label={m.ai_tasks_reply_label()}
-					disabled={sending}
-					class="min-h-16 text-sm"
-				/>
-				<div class="flex items-start justify-between gap-2">
-					<p class="text-xs text-muted-foreground">{m.ai_tasks_reply_hint()}</p>
-					<Button
+			<form class="flex flex-col gap-1.5" onsubmit={send} bind:this={formEl}>
+				<div class="flex items-end gap-2">
+					<Textarea
+						bind:value={text}
+						rows={1}
+						maxlength={MAX_CHARS}
+						placeholder={m.ai_tasks_reply_placeholder()}
+						aria-label={m.ai_tasks_reply_label()}
+						disabled={sending}
+						class="max-h-40 min-h-11 flex-1 resize-none py-2.5 text-[0.9375rem]"
+						onkeydown={onComposerKeydown}
+					/>
+					<button
 						type="submit"
-						size="sm"
-						class="shrink-0"
+						class="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink transition-colors hover:bg-ink/88 disabled:bg-raised disabled:text-ink-tertiary"
 						disabled={sending || text.trim().length === 0}
+						aria-label={m.ai_tasks_reply_send()}
+						title={m.ai_tasks_reply_send()}
 					>
 						{#if sending}
-							<Spinner class="mr-1 size-4" />
+							<Spinner class="size-[18px]" />
 						{:else}
-							<SendHorizontal class="mr-1 size-4" />
+							<ArrowUp class="size-5" strokeWidth={2.2} />
 						{/if}
-						{m.ai_tasks_reply_send()}
-					</Button>
+					</button>
 				</div>
+				<p class="type-label text-ink-secondary">{m.ai_tasks_reply_hint()}</p>
 			</form>
 		{:else if thread.replyBlockedReason && thread.replyBlockedReason !== 'not_completed'}
-			<p class="text-xs text-muted-foreground" data-testid="ai-task-reply-blocked">
+			<p class="type-label text-ink-secondary" data-testid="ai-task-reply-blocked">
 				{blockedText(thread.replyBlockedReason)}
 			</p>
 		{/if}

@@ -3,11 +3,10 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
-	import MacroValue from '$lib/components/shared/MacroValue.svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Check from '@lucide/svelte/icons/check';
-	import X from '@lucide/svelte/icons/x';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import MacroLine from '$lib/components/ledger/MacroLine.svelte';
+	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import { formatKcal } from '$lib/utils/number';
 	import { toast } from 'svelte-sonner';
 	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
 	import {
@@ -32,6 +31,9 @@
 	const key = $derived(proposalKey(proposal.items));
 	let selection = $state(initialSelection(untrack(() => proposal.items)));
 	const selected = $derived(selection.selected);
+	const selectedKcal = $derived(
+		proposal.items.reduce((sum, item) => sum + (selected.has(item.id) ? item.calories : 0), 0)
+	);
 
 	$effect.pre(() => {
 		void key;
@@ -80,21 +82,24 @@
 	};
 </script>
 
-<div
-	class="space-y-3 rounded-lg border border-blue-300/60 bg-blue-50/50 p-3 dark:border-blue-800/60 dark:bg-blue-950/20"
-	data-testid="ai-task-proposal"
->
-	<div class="space-y-0.5">
-		<p class="text-sm font-medium">{m.ai_tasks_proposal_title()}</p>
-		{#if proposal.summary}
-			<p class="text-xs break-words text-muted-foreground">{proposal.summary}</p>
-		{/if}
-	</div>
+<!-- A proposal as a ledger group: what Claude would log, ticked by default; discard or log. -->
+<section class="flex flex-col" data-testid="ai-task-proposal" aria-labelledby="proposal-{taskId}">
+	<SectionHeader
+		title={m.ai_tasks_proposal_title()}
+		id="proposal-{taskId}"
+		level={3}
+		total={`${formatKcal(selectedKcal)} ${m.ledger_kcal()}`}
+	/>
+	{#if proposal.summary}
+		<p class="type-body-dense pt-2.5 pb-1 break-words text-ink">
+			<MonoNumbers text={proposal.summary} />
+		</p>
+	{/if}
 
-	<ul class="space-y-2">
+	<ul class="flex flex-col">
 		{#each proposal.items as item (item.id)}
-			<li>
-				<label class="flex cursor-pointer items-start gap-3 py-1">
+			<li class="border-b border-hairline">
+				<label class="flex cursor-pointer items-start gap-3 py-3">
 					<Checkbox
 						class="mt-0.5"
 						aria-label={item.name}
@@ -102,26 +107,31 @@
 						onCheckedChange={() => toggle(item.id)}
 						disabled={working}
 					/>
-					<span class="min-w-0 flex-1 space-y-0.5">
-						<span class="block text-sm font-medium break-words">{item.name}</span>
+					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+						<span class="type-body font-semibold break-words text-ink">{item.name}</span>
 						{#if item.newFood}
-							<Badge variant="secondary" class="gap-1" data-testid="ai-task-proposal-new-food">
-								<Plus />
+							<span
+								class="type-label font-medium text-ledger-accent"
+								data-testid="ai-task-proposal-new-food"
+							>
 								{m.ai_tasks_proposal_new_food()}
-							</Badge>
-						{/if}
-						{#if item.quantityDescription}
-							<span class="block text-xs break-words text-muted-foreground">
-								{item.quantityDescription}
 							</span>
 						{/if}
-						<span class="flex flex-wrap gap-x-2 gap-y-0.5 text-xs">
-							<MacroValue macro="calories" value={item.calories} unit="kcal" />
-							<MacroValue macro="protein" value={item.protein} suffix="P" />
-							<MacroValue macro="carbs" value={item.carbs} suffix="C" />
-							<MacroValue macro="fat" value={item.fat} suffix="F" />
-							<MacroValue macro="fiber" value={item.fiber} suffix="Fi" />
-						</span>
+						{#if item.quantityDescription}
+							<span class="type-label break-words text-ink-secondary">
+								<MonoNumbers text={item.quantityDescription} />
+							</span>
+						{/if}
+						<MacroLine
+							protein={item.protein}
+							carbs={item.carbs}
+							fat={item.fat}
+							fiber={item.fiber}
+							withFiber
+						/>
+					</span>
+					<span class="type-row-value-large shrink-0 text-ledger-accent">
+						{formatKcal(item.calories)}
 					</span>
 				</label>
 			</li>
@@ -129,25 +139,21 @@
 	</ul>
 
 	{#if message}
-		<p class="text-xs text-destructive" role="alert">{message}</p>
+		<p class="type-label pt-2.5 text-destructive" role="alert">{message}</p>
 	{/if}
 
-	<div class="flex gap-2">
+	<div class="flex gap-2.5 pt-3.5">
 		<Button variant="outline" class="flex-1" disabled={working} onclick={discard}>
 			{#if discarding}
-				<Spinner class="mr-1 size-4" />
-			{:else}
-				<X class="mr-1 size-4" />
+				<Spinner class="size-4" />
 			{/if}
 			{m.ai_tasks_proposal_discard()}
 		</Button>
 		<Button class="flex-1" disabled={working} onclick={accept}>
 			{#if accepting}
-				<Spinner class="mr-1 size-4" />
-			{:else}
-				<Check class="mr-1 size-4" />
+				<Spinner class="size-4" />
 			{/if}
 			{m.ai_tasks_proposal_log()}
 		</Button>
 	</div>
-</div>
+</section>
