@@ -3,7 +3,7 @@ import SwiftUI
 /// Debug store-screenshot runs only: which part of Settings to show on launch
 /// (`-store_screenshot_settings reminders`), so the capture script reaches the
 /// subpages and the lower groups without a tap. Nil in every other run.
-enum SettingsScreenshotRoute: String, Hashable {
+enum SettingsScreenshotRoute: String, Hashable, Identifiable {
     case goals
     case scrollCenter = "scroll-center"
     case scrollBottom = "scroll-bottom"
@@ -17,6 +17,13 @@ enum SettingsScreenshotRoute: String, Hashable {
     case nutrients
     case chat
     case chatPreview = "chat-preview"
+    case signIn = "sign-in"
+    case updateRequired = "update-required"
+    case storeUnavailable = "store-unavailable"
+
+    var id: String {
+        rawValue
+    }
 
     static let launchKey = "store_screenshot_settings"
 
@@ -41,8 +48,17 @@ enum SettingsScreenshotRoute: String, Hashable {
     /// Pushed onto Settings' own stack (the others are not pages).
     var isPage: Bool {
         switch self {
-        case .goals, .scrollCenter, .scrollBottom: false
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable: false
         default: true
+        }
+    }
+
+    /// The blocking root screens, shown full screen over Settings: the app
+    /// only reaches them through states a demo run cannot produce.
+    var isCover: Bool {
+        switch self {
+        case .updateRequired, .storeUnavailable: true
+        default: false
         }
     }
 }
@@ -91,8 +107,22 @@ struct SettingsScreenshotDestination: View {
             #else
             EmptyView()
             #endif
-        case .goals, .scrollCenter, .scrollBottom:
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable:
             EmptyView()
+        }
+    }
+}
+
+/// The blocking root screen a screenshot route shows full screen.
+struct SettingsScreenshotCover: View {
+    let route: SettingsScreenshotRoute
+
+    var body: some View {
+        switch route {
+        case .storeUnavailable:
+            StoreUnavailableView(hasBackup: true)
+        default:
+            UpdateRequiredView(minVersion: "1.70.0")
         }
     }
 }

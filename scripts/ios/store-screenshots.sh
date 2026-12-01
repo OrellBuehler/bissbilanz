@@ -94,6 +94,9 @@ for locale in en de; do
   SETTINGS_PAGE=chat capture "$locale" settings-chat light "foods,insights,weight" settings
   SETTINGS_PAGE=chat-preview capture "$locale" chat-preview light "foods,insights,weight" settings
   SETTINGS_PAGE=chat-preview capture "$locale" chat-preview-dark dark "foods,insights,weight" settings
+  SETTINGS_PAGE=sign-in capture "$locale" sign-in-sheet light "foods,insights,weight" settings
+  SETTINGS_PAGE=update-required capture "$locale" update-required light "foods,insights,weight" settings
+  SETTINGS_PAGE=store-unavailable capture "$locale" store-unavailable dark "foods,insights,weight" settings
   APP_MODE=none capture "$locale" login light "foods,insights,weight" home
   APP_MODE=none capture "$locale" login-dark dark "foods,insights,weight" home
 done
