@@ -44,6 +44,7 @@ struct SupplementEditSheet: View {
                     Button(L10n.close) { dismiss() }
                         .buttonStyle(.ledgerQuiet)
                 }
+                .padding(.bottom, 10)
                 .ledgerBlockRow(top: 20)
 
                 TextField(L10n.name, text: $name)
@@ -364,7 +365,7 @@ private struct SupplementReminderFields: View {
             Text(L10n.noReminders)
                 .ledgerType(.bodyDense)
                 .foregroundStyle(Ledger.secondary)
-                .frame(minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .ledgerListRow()
         } else {
             ForEach(Array(reminderTimes.enumerated()), id: \.offset) { index, _ in

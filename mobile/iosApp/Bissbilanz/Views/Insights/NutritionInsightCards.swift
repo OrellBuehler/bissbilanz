@@ -658,7 +658,7 @@ private struct MealRegularityBody: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(result.meals, id: \.mealType) { meal in
                         LedgerRow(
-                            label: meal.mealType.capitalizedFirst,
+                            label: L10n.mealName(meal.mealType),
                             value: Self.regularityLabel(meal.regularity),
                             valueColor: Self.regularityTint(meal.regularity),
                             minHeight: Ledger.Metric.compactRowHeight,

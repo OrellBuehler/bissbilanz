@@ -643,6 +643,7 @@ private struct WeightChart: View {
     var body: some View {
         // Formatted outside the chart builder, which is not main-actor bound.
         let calloutCaption = selectedEntry.map { LedgerDayLabel.medium($0.date) } ?? ""
+        let dateFormat = LedgerDayLabel.axisDateFormat
         Chart {
             ForEach(chart.points) { point in
                 LineMark(
@@ -708,7 +709,6 @@ private struct WeightChart: View {
             }
         }
         .chartXSelection(value: $selectedDate)
-        .environment(\.locale, LedgerDateFormat.locale)
         .chartYScale(domain: chart.weightRange)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
@@ -724,7 +724,7 @@ private struct WeightChart: View {
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                AxisValueLabel(format: dateFormat)
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
@@ -964,6 +964,7 @@ struct AddWeightSheet: View {
                     Button(L10n.close) { dismiss() }
                         .buttonStyle(.ledgerQuiet)
                 }
+                .padding(.bottom, 10)
                 .ledgerBlockRow(top: 20)
                 AddWeightFields(weight: $weight, date: $date, notes: $notes)
             }

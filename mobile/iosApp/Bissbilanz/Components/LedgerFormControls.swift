@@ -96,6 +96,12 @@ enum LedgerDayLabel {
     static func monthYear(_ month: Date) -> String {
         month.formatted(.dateTime.month(.wide).year().locale(LedgerDateFormat.locale))
     }
+
+    /// Chart axis dates, "2 Nov" / "2. Nov.". Read it outside the chart
+    /// builder and pass it to `AxisValueLabel(format:)`.
+    static var axisDateFormat: Date.FormatStyle {
+        .dateTime.day().month(.abbreviated).locale(LedgerDateFormat.locale)
+    }
 }
 
 // MARK: - Check box

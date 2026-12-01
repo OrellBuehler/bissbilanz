@@ -161,6 +161,7 @@ private struct OverviewCalorieChart: View {
     let goal: Double?
 
     var body: some View {
+        let dateFormat = LedgerDayLabel.axisDateFormat
         Chart {
             ForEach(dailyStats, id: \.date) { stat in
                 LineMark(
@@ -182,13 +183,12 @@ private struct OverviewCalorieChart: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(Ledger.hairline)
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                AxisValueLabel(format: dateFormat)
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
         }
         .chartXScale(range: .plotDimension(endPadding: 16))
-        .environment(\.locale, LedgerDateFormat.locale)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
                 AxisGridLine().foregroundStyle(Ledger.hairline)

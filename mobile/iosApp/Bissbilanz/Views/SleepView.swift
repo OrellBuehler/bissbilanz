@@ -311,6 +311,7 @@ private struct SleepDurationChart: View {
     let points: [(date: Date, hours: Double)]
 
     var body: some View {
+        let dateFormat = LedgerDayLabel.axisDateFormat
         Chart {
             ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                 BarMark(
@@ -335,14 +336,13 @@ private struct SleepDurationChart: View {
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                AxisValueLabel(format: dateFormat)
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
         }
         // Room for the last date label, which starts at the last bar.
         .chartXScale(range: .plotDimension(endPadding: 28))
-        .environment(\.locale, LedgerDateFormat.locale)
     }
 }
 
@@ -350,6 +350,7 @@ private struct SleepQualityChart: View {
     let points: [(date: Date, quality: Double)]
 
     var body: some View {
+        let dateFormat = LedgerDayLabel.axisDateFormat
         Chart {
             ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                 LineMark(
@@ -377,13 +378,12 @@ private struct SleepQualityChart: View {
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                AxisValueLabel(format: dateFormat)
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
         }
         .chartXScale(range: .plotDimension(endPadding: 28))
-        .environment(\.locale, LedgerDateFormat.locale)
     }
 }
 
@@ -572,6 +572,7 @@ struct AddSleepSheet: View {
                     Button(L10n.close) { dismiss() }
                         .buttonStyle(.ledgerQuiet)
                 }
+                .padding(.bottom, 10)
                 .ledgerBlockRow(top: 20)
                 AddSleepFields(
                     hours: $hours,
