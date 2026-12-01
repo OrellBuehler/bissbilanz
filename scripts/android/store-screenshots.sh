@@ -63,7 +63,7 @@ prepare_device() {
 # mode switch and at the start of each language: System UI can drop demo mode when it
 # rebuilds, or miss the first commands while it is still starting.
 demo_mode_on() {
-  sleep 2
+  sleep 1
   demo_cmd enter
   demo_cmd clock -e hhmm 0941
   demo_cmd battery -e level 100 -e plugged false
@@ -71,7 +71,7 @@ demo_mode_on() {
   demo_cmd network -e mobile hide
   demo_cmd notifications -e visible false
   demo_cmd status -e volume hide -e bluetooth hide
-  sleep 2
+  sleep 1
 }
 
 # set_night yes|no: switches the emulator's night mode and puts demo mode back.
@@ -236,7 +236,9 @@ shoot() {
         continue
       fi
     fi
-    sleep "$SETTLE_SECONDS"
+    # System UI drops demo mode now and then (more often early in a run), which shows the
+    # real clock and notification icons; it is put back before every capture.
+    demo_mode_on
     if system_dialog_showing; then
       log "$locale/$name: a system dialog is showing"
       continue
