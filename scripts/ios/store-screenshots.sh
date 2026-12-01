@@ -92,6 +92,8 @@ for locale in en de; do
   SETTINGS_PAGE=assistant capture "$locale" settings-assistant dark "foods,insights,weight" settings
   SETTINGS_PAGE=nutrients capture "$locale" settings-nutrients light "foods,insights,weight" settings
   SETTINGS_PAGE=chat capture "$locale" settings-chat light "foods,insights,weight" settings
+  SETTINGS_PAGE=chat-preview capture "$locale" chat-preview light "foods,insights,weight" settings
+  SETTINGS_PAGE=chat-preview capture "$locale" chat-preview-dark dark "foods,insights,weight" settings
   APP_MODE=none capture "$locale" login light "foods,insights,weight" home
   APP_MODE=none capture "$locale" login-dark dark "foods,insights,weight" home
 done

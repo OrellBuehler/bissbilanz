@@ -16,6 +16,7 @@ enum SettingsScreenshotRoute: String, Hashable {
     case assistant
     case nutrients
     case chat
+    case chatPreview = "chat-preview"
 
     static let launchKey = "store_screenshot_settings"
 
@@ -84,6 +85,12 @@ struct SettingsScreenshotDestination: View {
             VisibleNutrientsView(preferences: $preferences)
         case .chat:
             ChatHomeView()
+        case .chatPreview:
+            #if DEBUG
+            ChatScreenshotPreview()
+            #else
+            EmptyView()
+            #endif
         case .goals, .scrollCenter, .scrollBottom:
             EmptyView()
         }
