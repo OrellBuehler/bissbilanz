@@ -468,12 +468,12 @@ review_extra() {
   else
     chat="Assistent"; tasks="KI-Aufgaben"; pending="Ausstehende Änderungen"; dupes="Doppelte Lebensmittel"; enhance="Lebensmittel anreichern"
   fi
-  # An empty chat is mostly blank ground, below the usual blank-capture threshold.
+  # Empty states in Local mode: mostly blank ground, under the usual blank-capture threshold.
   MIN_PNG_BYTES=20000 shoot "$locale" review/chat chat "" "$chat" || failed=1
-  shoot "$locale" review/ai-tasks ai-tasks "" "$tasks" || failed=1
-  shoot "$locale" review/pending-sync pending-sync "" "$pending" || failed=1
-  shoot "$locale" review/food-duplicates food-duplicates "" "$dupes" || failed=1
-  shoot "$locale" review/enhance-foods enhance-foods "" "$enhance" || failed=1
+  MIN_PNG_BYTES=20000 shoot "$locale" review/ai-tasks ai-tasks "" "$tasks" || failed=1
+  MIN_PNG_BYTES=20000 shoot "$locale" review/pending-sync pending-sync "" "$pending" || failed=1
+  MIN_PNG_BYTES=20000 shoot "$locale" review/food-duplicates food-duplicates "" "$dupes" || failed=1
+  MIN_PNG_BYTES=20000 shoot "$locale" review/enhance-foods enhance-foods "" "$enhance" || failed=1
 }
 
 review_dark() {
