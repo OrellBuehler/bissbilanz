@@ -19,59 +19,62 @@ struct NutritionLabelScanView: View {
 
     private let scanner = NutritionLabelScanner()
 
+    @ScaledMetric(relativeTo: .largeTitle) private var glyph: CGFloat = 40
+
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Image(systemName: "doc.text.viewfinder")
+                    .font(.system(size: glyph, weight: .light))
+                    .foregroundStyle(Ledger.ink)
+                    .accessibilityHidden(true)
+                    .padding(.top, 12)
 
-            Image(systemName: "doc.text.viewfinder")
-                .font(.system(size: 56))
-                .foregroundStyle(.secondary)
-
-            VStack(spacing: 6) {
-                Text(L10n.scanLabel)
-                    .font(.ledger(.headline))
-                Text(L10n.scanLabelHint)
-                    .font(.ledger(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            if isProcessing {
-                ProgressView(L10n.scanningLabel)
-                    .padding(.top, 8)
-            } else {
-                VStack(spacing: 12) {
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button {
-                            showCamera = true
-                        } label: {
-                            Label(L10n.takePhoto, systemImage: "camera")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
+                VStack(alignment: .leading, spacing: 8) {
+                    LedgerTitle(L10n.scanLabel)
+                    Text(L10n.scanLabelHint)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 40)
-            }
 
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            }
+                if isProcessing {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(L10n.scanningLabel)
+                            .ledgerType(.bodyDense)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                    .frame(minHeight: Ledger.Metric.largeControlHeight)
+                } else {
+                    VStack(spacing: 10) {
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                            Button {
+                                showCamera = true
+                            } label: {
+                                Label(L10n.takePhoto, systemImage: "camera")
+                            }
+                            .buttonStyle(.ledgerPrimaryWide)
+                        }
 
-            Spacer()
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
+                        }
+                        .buttonStyle(.ledgerSecondaryWide)
+                    }
+                    .controlSize(.large)
+                }
+
+                if let errorMessage {
+                    LedgerFormNote(errorMessage, tint: Ledger.destructive, systemImage: "exclamationmark.circle")
+                }
+            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.bottom, 24)
         }
-        .padding()
-        .navigationTitle(L10n.scanLabel)
+        .ledgerScreenBackground()
+        // The title is in the content, under the glyph.
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(

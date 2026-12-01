@@ -1,9 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// Presentation wrapper for `LogFoodForm`: supplies the `NavigationStack` and
-/// Cancel button a flat sheet needs. Flows that push the form into their own
-/// stack (the barcode scanner) use `LogFoodForm` directly.
+/// Presentation wrapper for `LogFoodForm`: supplies the `NavigationStack` a
+/// flat sheet needs, and makes the form draw its own header with Close.
+/// Flows that push the form into their own stack (the barcode scanner) use
+/// `LogFoodForm` directly.
 struct LogFoodSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -28,19 +29,21 @@ struct LogFoodSheet: View {
                 dismiss()
                 onLogged?()
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-            }
+            .closable { dismiss() }
         }
     }
 }
 
-/// Bare log form: no `NavigationStack`, no Cancel item, and it never dismisses
-/// itself — `@Environment(\.dismiss)` pops when pushed and dismisses when
-/// presented, so the enclosing container decides what happens after `onLogged`
-/// and one body stays correct in both modes.
+/// Bare log form: no `NavigationStack`, and it never dismisses itself —
+/// `@Environment(\.dismiss)` pops when pushed and dismisses when presented, so
+/// the enclosing container decides what happens after `onLogged` and one body
+/// stays correct in both modes.
+///
+/// Laid out as a ledger: the food's calorie figure and macro columns for the
+/// picked amount first, then the entry's inputs (meal, servings, date, time),
+/// the note, and the food's nutrient groups; "Log to <meal>" sits in the
+/// bottom bar. Pushed, it keeps the navigation bar; as a sheet root
+/// (`closable`) it draws Close and its actions itself.
 struct LogFoodForm: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(AppModeManager.self) private var appMode
@@ -55,6 +58,9 @@ struct LogFoodForm: View {
     /// detail page presents this form itself, so linking back from there
     /// would let the two stack on each other indefinitely.
     var showsDetailsLink = false
+    /// Set by `LogFoodSheet`: the form is the root of a sheet, hides the
+    /// navigation bar and puts Close in its own top line.
+    private var onClose: (() -> Void)?
 
     @State private var logDate: Date
     @State private var servings: Double = 1.0
@@ -81,26 +87,24 @@ struct LogFoodForm: View {
         _mealType = State(initialValue: MealTiming.mealForCurrentTime())
     }
 
+    /// The form as the root of a sheet: Close in its own top line instead of
+    /// the navigation bar.
+    func closable(_ action: @escaping () -> Void) -> LogFoodForm {
+        var form = self
+        form.onClose = action
+        return form
+    }
+
     /// A food that hasn't synced yet has a `temp_` id the server can't export;
     /// on-device export works off the local store whatever the id looks like.
     private var canShare: Bool { appMode.isLocal || !LocalStore.isTempId(food.id) }
-
-    /// "2 × 100 g = 200 g" — without the total there is no way to tell what a
-    /// multiplier actually amounts to.
-    private var servingSizeText: String {
-        let count = MacroFormat.servings(servings)
-        let unit = food.servingUnit.displayName
-        let perServing = "\(MacroFormat.nutrient(food.servingSize)) \(unit)"
-        let total = "\(MacroFormat.nutrient(food.servingSize * servings)) \(unit)"
-        return "\(count) × \(perServing) = \(total)"
-    }
 
     /// Loaded once in `.task` rather than computed in `body`: it reads the
     /// store, and `body` re-evaluates on every servings tick.
     private func loadMealTypes() {
         var types = WidgetSnapshotWriter.mealTypes(context: modelContext)
         // The current selection may predate the window the list is learned
-        // from; a Picker whose selection isn't among its options renders blank.
+        // from; a picker whose selection isn't among its options renders blank.
         if !types.contains(mealType) {
             types.append(mealType)
         }
@@ -108,99 +112,52 @@ struct LogFoodForm: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                FoodHeaderImage(imageUrl: food.imageUrl)
-                    .accessibilityHidden(true)
-                HStack {
-                    Text(food.name)
-                        .font(.ledger(.headline))
-                    Spacer()
-                    if let brand = food.brand {
-                        Text(brand)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let onClose {
+                    LedgerSheetTopBar(onClose: onClose) {
+                        actions
                     }
+                    .padding(.top, 8)
                 }
-                .accessibilityElement(children: .combine)
+                LogFoodHeadline(food: food, servings: servings)
+                LogFoodInputs(
+                    food: food,
+                    servings: $servings,
+                    mealType: $mealType,
+                    mealTypes: mealTypes,
+                    logDate: $logDate,
+                    eatenTime: $eatenTime
+                )
+                LedgerTextAreaSection(L10n.notes, text: $notes)
+                LogFoodNutrients(food: food, servings: servings)
             }
-
-            Section(L10n.servings) {
-                ServingsField(servings: $servings)
-                HStack {
-                    Text(L10n.servingSize)
-                    Spacer()
-                    Text(servingSizeText)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-            }
-
-            Section {
-                Picker(L10n.meal, selection: $mealType) {
-                    ForEach(mealTypes, id: \.self) { meal in
-                        Text(L10n.mealName(meal)).tag(meal)
-                    }
-                }
-                .pickerStyle(.menu)
-                DatePicker(L10n.date, selection: $logDate, displayedComponents: .date)
-                TimePickerRow(L10n.time, selection: $eatenTime)
-            }
-
-            Section(L10n.notes) {
-                TextField(L10n.notes, text: $notes, axis: .vertical)
-                    .lineLimit(2 ... 4)
-            }
-
-            Section(L10n.nutrition) {
-                NutrientRow(label: L10n.calories, value: food.calories * servings, unit: "kcal")
-                NutrientRow(label: L10n.protein, value: food.protein * servings, unit: "g")
-                NutrientRow(label: L10n.carbs, value: food.carbs * servings, unit: "g")
-                NutrientRow(label: L10n.fat, value: food.fat * servings, unit: "g")
-                NutrientRow(label: L10n.fiber, value: food.fiber * servings, unit: "g")
-            }
-
-            NutrientSection(title: L10n.fatBreakdown, nutrients: scaled(food.fatBreakdownNutrients))
-            NutrientSection(title: L10n.sugarsCarbs, nutrients: scaled(food.sugarCarbNutrients))
-            NutrientSection(title: L10n.minerals, nutrients: scaled(food.mineralNutrients))
-            NutrientSection(title: L10n.vitamins, nutrients: scaled(food.vitaminNutrients))
-            NutrientSection(title: L10n.other, nutrients: scaled(food.otherNutrients))
-
-            FoodQualitySection(food: food)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, onClose == nil ? 12 : 0)
+            .padding(.bottom, 24)
         }
-        .brandForm()
+        .keyboardDismissable()
+        .ledgerScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            LedgerBottomBar {
+                Button(L10n.ledgerLogToMeal(L10n.mealName(mealType))) {
+                    Task { await logFood() }
+                }
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
+                .disabled(isLogging)
+            }
+        }
         .task { loadMealTypes() }
         .navigationTitle(L10n.logFood)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.log) {
-                    Task { await logFood() }
-                }
-                .disabled(isLogging)
-                .fontWeight(.semibold)
-            }
-            // Logging is the fast path, but the full detail — and the edit
-            // action on it — stays one tap away. Logging from the detail page
-            // completes this flow the same way logging here does. Share sits
-            // last in the group so it lands directly beside Log.
+            // Pushed (the scanner's log step): the system back button stays,
+            // the actions sit in the bar.
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if showsDetailsLink {
-                    NavigationLink {
-                        FoodDetailView(foodId: food.id, onLogged: onLogged, initialFood: food)
-                    } label: {
-                        Image(systemName: "info.circle")
-                    }
-                    .accessibilityLabel(L10n.details)
-                }
-                if canShare {
-                    Button {
-                        showShareSheet = true
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel(L10n.foodPackageShare)
+                if onClose == nil {
+                    actions
                 }
             }
         }
@@ -215,6 +172,19 @@ struct LogFoodForm: View {
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
+    }
+
+    /// Logging is the fast path, but the full detail — and the edit action on
+    /// it — stays one tap away. Logging from the detail page completes this
+    /// flow the same way logging here does.
+    private var actions: some View {
+        LogFoodActions(
+            food: food,
+            showsDetailsLink: showsDetailsLink,
+            canShare: canShare,
+            onLogged: onLogged,
+            onShare: { showShareSheet = true }
+        )
     }
 
     private func logFood() async {
@@ -237,16 +207,136 @@ struct LogFoodForm: View {
         isLogging = false
     }
 
-    /// Extended nutrients scaled to the picked serving count, matching the
-    /// per-serving macro rows above.
-    private func scaled(_ nutrients: [(String, Double, String)]) -> [(String, Double, String)] {
-        nutrients.map { ($0.0, $0.1 * servings, $0.2) }
-    }
-
     /// The picked time-of-day on the picked log date, as the UTC ISO-8601
     /// `eatenAt` wire value. `nil` (log time falls back to `createdAt`) only if
     /// the components can't be combined.
     private func eatenAtString() -> String? {
         DateFormatting.eatenAtString(time: eatenTime, on: logDate)
+    }
+}
+
+/// The detail link and share button of the log form, as 44-point icons.
+private struct LogFoodActions: View {
+    let food: Food
+    let showsDetailsLink: Bool
+    let canShare: Bool
+    let onLogged: () -> Void
+    let onShare: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if showsDetailsLink {
+                NavigationLink {
+                    FoodDetailView(foodId: food.id, onLogged: onLogged, initialFood: food)
+                } label: {
+                    LedgerIconGlyph(systemImage: "info.circle")
+                }
+                .buttonStyle(.ledgerPress)
+                .accessibilityLabel(L10n.details)
+            }
+            if canShare {
+                LedgerIconButton(
+                    systemImage: "square.and.arrow.up",
+                    accessibilityLabel: L10n.foodPackageShare,
+                    action: onShare
+                )
+            }
+        }
+    }
+}
+
+/// Brand and the picked amount as eyebrow, the food's name, its photo, and
+/// the calories and macros for the picked servings.
+private struct LogFoodHeadline: View {
+    let food: Food
+    let servings: Double
+
+    private var eyebrow: String {
+        let amount = "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
+        return [food.brand, amount]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " \u{00B7} ")
+    }
+
+    var body: some View {
+        LedgerFigureHeadline(
+            eyebrow: eyebrow,
+            title: food.name,
+            imageUrl: food.imageUrl,
+            totals: DashboardTotals(
+                calories: food.calories * servings,
+                protein: food.protein * servings,
+                carbs: food.carbs * servings,
+                fat: food.fat * servings,
+                fiber: food.fiber * servings
+            )
+        )
+    }
+}
+
+/// Meal, servings (field and stepper), the amount they make, date and time.
+private struct LogFoodInputs: View {
+    let food: Food
+    @Binding var servings: Double
+    @Binding var mealType: String
+    let mealTypes: [String]
+    @Binding var logDate: Date
+    @Binding var eatenTime: Date
+
+    /// "2 × 100 g = 200 g" — without the total there is no way to tell what a
+    /// multiplier actually amounts to.
+    private var servingSizeText: String {
+        let count = MacroFormat.servings(servings)
+        let unit = food.servingUnit.displayName
+        let perServing = "\(MacroFormat.nutrient(food.servingSize)) \(unit)"
+        let total = "\(MacroFormat.nutrient(food.servingSize * servings)) \(unit)"
+        return "\(count) \u{00D7} \(perServing) = \(total)"
+    }
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerEntryGroup) {
+            LedgerMenuRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            ServingsField(servings: $servings)
+                .ledgerType(.bodyDense)
+                .padding(.vertical, 6)
+                .frame(minHeight: Ledger.Metric.fieldHeight)
+                .ledgerDivider()
+            LedgerRow(label: L10n.servingSize, value: servingSizeText)
+            LedgerFormDateRow(L10n.date, selection: $logDate)
+            VStack(spacing: 0) {
+                TimePickerRow(L10n.time, selection: $eatenTime)
+            }
+            .ledgerType(.bodyDense)
+            .padding(.vertical, 2)
+            .ledgerDivider()
+        }
+    }
+}
+
+/// The food's extended nutrients scaled to the picked servings, group by
+/// group, and its quality block — the same ledgers as the food detail.
+private struct LogFoodNutrients: View {
+    let food: Food
+    let servings: Double
+
+    private func scaled(_ nutrients: [(String, Double, String)]) -> [(String, Double, String)] {
+        nutrients.map { ($0.0, $0.1 * servings, $0.2) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap + 4) {
+            FoodNutrientLedger(title: L10n.fatBreakdown, nutrients: scaled(food.fatBreakdownNutrients))
+            FoodNutrientLedger(title: L10n.sugarsCarbs, nutrients: scaled(food.sugarCarbNutrients))
+            FoodNutrientLedger(title: L10n.minerals, nutrients: scaled(food.mineralNutrients))
+            FoodNutrientLedger(title: L10n.vitamins, nutrients: scaled(food.vitaminNutrients))
+            FoodNutrientLedger(title: L10n.other, nutrients: scaled(food.otherNutrients))
+            if FoodQualityRows.hasContent(food) {
+                VStack(alignment: .leading, spacing: 8) {
+                    LedgerSectionHeader(L10n.quality)
+                    FoodQualityRows(food: food)
+                }
+            }
+        }
     }
 }

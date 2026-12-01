@@ -24,7 +24,7 @@ struct PhotoReviewSheet: View {
                 if removal.isShowingCutout {
                     CutoutCheckerboard()
                 } else {
-                    Color.black
+                    Ledger.ground
                 }
                 Image(uiImage: removal.displayed)
                     .resizable()
@@ -32,11 +32,7 @@ struct PhotoReviewSheet: View {
                     .padding(16)
                     .accessibilityHidden(true)
                 if removal.isWorking {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(.white)
-                        .padding(20)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    BackgroundRemovalProgress()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,9 +42,12 @@ struct PhotoReviewSheet: View {
                     BackgroundRemovalMessage(removal: removal)
                     BackgroundRemovalToggle(removal: removal)
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 16)
             }
-            .background(Color.black)
+            .background(Ledger.ground.ignoresSafeArea())
+            .ledgerCameraAppearance()
+            .ledgerCameraNavigationBar()
             .navigationTitle(L10n.reviewPhoto)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

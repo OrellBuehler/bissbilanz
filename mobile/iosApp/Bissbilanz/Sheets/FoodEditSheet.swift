@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Presentation wrapper for `FoodEditForm`: supplies the `NavigationStack` and
-/// Cancel button a flat sheet needs. Flows that push the form into their own
-/// stack (the barcode scanner) use `FoodEditForm` directly.
+/// Presentation wrapper for `FoodEditForm`: supplies the `NavigationStack` a
+/// flat sheet needs and makes the form draw its own header with Close. Flows
+/// that push the form into their own stack (the barcode scanner) use
+/// `FoodEditForm` directly.
 struct FoodEditSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -22,19 +23,21 @@ struct FoodEditSheet: View {
                 onSaved(saved)
                 dismiss()
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-            }
+            .closable { dismiss() }
         }
     }
 }
 
-/// Bare food create/edit form: no `NavigationStack`, no Cancel item, and it
-/// never dismisses itself — `@Environment(\.dismiss)` pops when pushed and
-/// dismisses when presented, so the enclosing container decides what happens
-/// after `onSaved` and one body stays correct in both modes.
+/// Bare food create/edit form: no `NavigationStack`, and it never dismisses
+/// itself — `@Environment(\.dismiss)` pops when pushed and dismisses when
+/// presented, so the enclosing container decides what happens after `onSaved`
+/// and one body stays correct in both modes.
+///
+/// A ledger of labelled inputs: photo, name / brand / barcode, serving, the
+/// main macros and the optional nutrients under their section headers, then
+/// labels and favourite; Save sits in the bottom bar with whatever keeps it
+/// disabled said right above it. Pushed, it keeps the navigation bar; as a
+/// sheet root (`closable`) it draws its title and Close itself.
 struct FoodEditForm: View {
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(FoodLabeler.self) private var foodLabeler
@@ -42,6 +45,9 @@ struct FoodEditForm: View {
 
     let existingFood: Food?
     let onSaved: (Food) -> Void
+    /// Set by `FoodEditSheet`: the form is the root of a sheet and draws its
+    /// own header with Close instead of the navigation bar.
+    private var onClose: (() -> Void)?
 
     @State private var name = ""
     @State private var brand = ""
@@ -70,7 +76,7 @@ struct FoodEditForm: View {
     /// than the core fields above, so hiding them behind one disclosure keeps
     /// the common case (name, macros, save) short. Mirrors web's collapsible
     /// "Advanced" section (`FoodForm.svelte`) and Android's `showAdvanced`
-    /// toggle. Labels get their own always-visible section below instead —
+    /// toggle. Labels get their own always-visible group below instead —
     /// they're a form of their own (search matching), not a nutrient.
     @State private var showAdvanced = false
     @State private var isSuggestingLabels = false
@@ -88,183 +94,98 @@ struct FoodEditForm: View {
         self.onSaved = onSaved
     }
 
+    /// The form as the root of a sheet: its title and Close in its own header
+    /// instead of the navigation bar.
+    func closable(_ action: @escaping () -> Void) -> FoodEditForm {
+        var form = self
+        form.onClose = action
+        return form
+    }
+
+    private var title: String {
+        existingFood != nil ? L10n.editFood : L10n.createFood
+    }
+
     var body: some View {
-        Form {
-            if existingFood == nil {
-                Section {
-                    // Pushed, not presented: the scan is a step inside this
-                    // form's flow, and it works in whichever stack encloses
-                    // the form (the sheet wrapper's or the barcode scanner's).
-                    NavigationLink {
-                        NutritionLabelScanView { parsed in
-                            apply(parsed)
-                        }
-                    } label: {
-                        Label(L10n.scanLabel, systemImage: "doc.text.viewfinder")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                if let onClose {
+                    LedgerScreenHeader(title: title) {
+                        Button(L10n.close, action: onClose)
+                            .buttonStyle(.ledgerQuiet)
                     }
-                } footer: {
-                    Text(L10n.scanLabelFooter)
+                    .padding(.top, 16)
                 }
-            }
-
-            Section(L10n.foodPhoto) {
-                FoodImageField(imageUrl: $imageUrl)
-            }
-
-            Section {
-                TextField(L10n.name, text: $name)
-                TextField(L10n.brand, text: $brand)
-                HStack {
-                    TextField(L10n.barcode, text: $barcode)
-                        .keyboardType(.numberPad)
-                    Button {
-                        showBarcodeScanner = true
-                    } label: {
-                        Image(systemName: "barcode.viewfinder")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(L10n.scanBarcode)
-                }
-            }
-
-            Section(L10n.servingSize) {
-                // Split the row 60/40 so the amount gets most of the width
-                // and the unit picker no longer crowds it out.
-                GeometryReader { geo in
-                    HStack(spacing: 8) {
-                        TextField("100", text: $servingSize)
-                            .keyboardType(.decimalPad)
-                            .frame(width: max(geo.size.width * 0.6 - 4, 0), alignment: .leading)
-                            .accessibilityLabel(L10n.servingSize)
-                        Picker(L10n.unit, selection: $servingUnit) {
-                            ForEach(ServingUnit.allCases, id: \.self) { unit in
-                                Text(unit.displayName).tag(unit)
-                            }
-                        }
-                        .labelsHidden()
-                        .accessibilityLabel(L10n.unit)
-                        .frame(width: max(geo.size.width * 0.4 - 4, 0), alignment: .trailing)
+                if existingFood == nil {
+                    FoodEditScanLabel { parsed in
+                        apply(parsed)
                     }
                 }
-                .frame(height: 34)
-            }
-
-            Section {
-                Picker(L10n.valuesPer, selection: $perHundredBasis) {
-                    Text(L10n.perServing).tag(false)
-                    Text(servingUnit.isVolume ? L10n.per100Ml : L10n.per100).tag(true)
+                LedgerFormSection(L10n.foodPhoto) {
+                    FoodImageField(imageUrl: $imageUrl)
+                        .padding(.top, 12)
                 }
-                .pickerStyle(.segmented)
-                macroField(L10n.calories, text: $calories, unit: "kcal")
-                macroField(L10n.protein, text: $protein, unit: "g")
-                macroField(L10n.carbs, text: $carbs, unit: "g")
-                macroField(L10n.fat, text: $fat, unit: "g")
-                macroField(L10n.fiber, text: $fiber, unit: "g")
-            } header: {
-                Text(L10n.mainMacros)
-            } footer: {
-                Text(L10n.macroBasisFooter)
-            }
-
-            // Additional nutrients collapse behind a "Advanced" disclosure —
-            // edited far less often than the core fields above, and a
-            // `DisclosureGroup` as the Section's sole row expands in place
-            // without leaving the Form's inset-grouped styling.
-            Section {
-                DisclosureGroup(isExpanded: $showAdvanced) {
-                    ForEach(addedNutrients) { spec in
-                        additionalNutrientField(spec)
-                    }
-                    .onDelete(perform: removeAdditionalNutrients)
-
-                    Menu {
-                        ForEach(NutrientCatalog.categories) { category in
-                            if category.nutrients.contains(where: { additionalValues[$0.key] == nil }) {
-                                Menu(category.title) {
-                                    ForEach(category.nutrients) { spec in
-                                        if additionalValues[spec.key] == nil {
-                                            Button(spec.label) { additionalValues[spec.key] = "" }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        Label(L10n.addNutrient, systemImage: "plus.circle")
-                    }
-                } label: {
-                    HStack {
-                        Text(L10n.advanced)
-                        Spacer()
-                        if !addedNutrients.isEmpty {
-                            Text(L10n.nutrientCount(addedNutrients.count))
-                                .font(.ledger(.caption))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                FoodEditBasics(
+                    name: $name,
+                    brand: $brand,
+                    barcode: $barcode,
+                    isFavorite: $isFavorite,
+                    onScanBarcode: { showBarcodeScanner = true }
+                )
+                FoodEditServing(servingSize: $servingSize, servingUnit: $servingUnit)
+                FoodEditMacros(
+                    perHundredBasis: $perHundredBasis,
+                    servingUnit: servingUnit,
+                    calories: $calories,
+                    protein: $protein,
+                    carbs: $carbs,
+                    fat: $fat,
+                    fiber: $fiber
+                )
+                FoodEditAdvanced(isExpanded: $showAdvanced, values: $additionalValues)
+                // Labels get their own group, separate from the nutrient
+                // fields above — folding both into one "Advanced" disclosure
+                // read as one undifferentiated pile of fields.
+                LabelEditorSection(
+                    labels: $labels,
+                    hint: L10n.labelsHint,
+                    suggestHint: L10n.suggestLabelsHint,
+                    canSuggest: foodLabeler.isAvailable,
+                    isSuggesting: isSuggestingLabels,
+                    suggestError: suggestLabelsError
+                ) {
+                    Task { await suggestLabels() }
                 }
             }
-
-            // Labels get their own section, separate from the nutrient
-            // fields above — folding both into one "Advanced" disclosure
-            // read as one undifferentiated pile of fields.
-            LabelEditorSection(
-                labels: $labels,
-                hint: L10n.labelsHint,
-                suggestHint: L10n.suggestLabelsHint,
-                canSuggest: foodLabeler.isAvailable,
-                isSuggesting: isSuggestingLabels,
-                suggestError: suggestLabelsError
-            ) {
-                Task { await suggestLabels() }
-            }
-
-            Section {
-                Toggle(L10n.favorite, isOn: $isFavorite)
-            }
-
-            if let inlineMessage {
-                Section {
-                    Text(inlineMessage)
-                        .foregroundStyle(.red)
-                        .font(.ledger(.caption))
-                }
-            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, onClose == nil ? 12 : 0)
+            .padding(.bottom, 24)
         }
-        .brandForm()
         .keyboardDismissable()
-        .navigationTitle(existingFood != nil ? L10n.editFood : L10n.createFood)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.save) {
-                    Task { await save() }
+        .ledgerScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            LedgerBottomBar {
+                VStack(spacing: 10) {
+                    if let inlineMessage {
+                        LedgerFormNote(inlineMessage, tint: Ledger.destructive, systemImage: "exclamationmark.circle")
+                    }
+                    Button(L10n.save) {
+                        Task { await save() }
+                    }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
+                    .disabled(formIssue != nil || isSaving)
                 }
-                .disabled(formIssue != nil || isSaving)
-                .fontWeight(.semibold)
             }
         }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
         .onAppear { prefill() }
         .sheet(isPresented: $showBarcodeScanner) {
             BarcodeCaptureView { scanned in
                 barcode = scanned
             }
-        }
-    }
-
-    private func macroField(_ label: String, text: Binding<String>, unit: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            TextField("0", text: text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 80)
-                .accessibilityLabel("\(label) (\(unit))")
-            Text(unit)
-                .foregroundStyle(.secondary)
-                .frame(width: 35, alignment: .leading)
-                .accessibilityHidden(true)
         }
     }
 
@@ -292,25 +213,6 @@ struct FoodEditForm: View {
             return issue.message
         }
         return errorMessage
-    }
-
-    /// Catalog rows the user has added a value row for, in catalog order.
-    private var addedNutrients: [AdditionalNutrientSpec] {
-        NutrientCatalog.all.filter { additionalValues[$0.key] != nil }
-    }
-
-    private func additionalNutrientField(_ spec: AdditionalNutrientSpec) -> some View {
-        macroField(spec.label, text: Binding(
-            get: { additionalValues[spec.key] ?? "" },
-            set: { additionalValues[spec.key] = $0 }
-        ), unit: spec.unit)
-    }
-
-    private func removeAdditionalNutrients(at offsets: IndexSet) {
-        let specs = addedNutrients
-        for index in offsets {
-            additionalValues[specs[index].key] = nil
-        }
     }
 
     /// Runs the labeller on the form's current values and merges its
@@ -346,13 +248,14 @@ struct FoodEditForm: View {
         name = food.name
         brand = food.brand ?? ""
         barcode = food.barcode ?? ""
-        servingSize = "\(food.servingSize)"
+        // Without a trailing ".0", so the mono fields read "150", not "150.0".
+        servingSize = Self.numberString(food.servingSize)
         servingUnit = food.servingUnit
-        calories = "\(food.calories)"
-        protein = "\(food.protein)"
-        carbs = "\(food.carbs)"
-        fat = "\(food.fat)"
-        fiber = "\(food.fiber)"
+        calories = Self.numberString(food.calories)
+        protein = Self.numberString(food.protein)
+        carbs = Self.numberString(food.carbs)
+        fat = Self.numberString(food.fat)
+        fiber = Self.numberString(food.fiber)
         isFavorite = food.isFavorite
         imageUrl = food.imageUrl
         originalImageUrl = food.imageUrl
@@ -498,5 +401,234 @@ struct FoodEditForm: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+}
+
+/// "Scan label" for a new food: pushed, not presented — the scan is a step
+/// inside this form's flow, and it works in whichever stack encloses the form
+/// (the sheet wrapper's or the barcode scanner's).
+private struct FoodEditScanLabel: View {
+    let onParsed: (ParsedNutrition) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NavigationLink {
+                NutritionLabelScanView { parsed in
+                    onParsed(parsed)
+                }
+            } label: {
+                Label(L10n.scanLabel, systemImage: "doc.text.viewfinder")
+            }
+            .buttonStyle(.ledgerSecondaryWide)
+            LedgerFormNote(L10n.scanLabelFooter)
+        }
+    }
+}
+
+/// Name, brand and barcode as outlined fields (the barcode with its scan
+/// button), and the favourite switch.
+private struct FoodEditBasics: View {
+    @Binding var name: String
+    @Binding var brand: String
+    @Binding var barcode: String
+    @Binding var isFavorite: Bool
+    let onScanBarcode: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 19
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LedgerSectionHeader(L10n.details)
+            LedgerLabeledField(L10n.name) {
+                TextField(L10n.name, text: $name, prompt: ledgerPrompt(L10n.name))
+            }
+            LedgerLabeledField(L10n.brand) {
+                TextField(L10n.brand, text: $brand, prompt: ledgerPrompt(L10n.brand))
+            }
+            LedgerLabeledField(L10n.barcode) {
+                HStack(spacing: 6) {
+                    TextField(L10n.barcode, text: $barcode, prompt: ledgerPrompt(L10n.barcode))
+                        .keyboardType(.numberPad)
+                        .ledgerType(.rowValueLarge)
+                    Button(action: onScanBarcode) {
+                        Image(systemName: "barcode.viewfinder")
+                            .font(.system(size: glyph, weight: .medium))
+                            .foregroundStyle(Ledger.ink)
+                            .frame(minWidth: 36, minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityLabel(L10n.scanBarcode)
+                }
+            }
+            LedgerToggleRow(L10n.favorite, isOn: $isFavorite)
+        }
+    }
+}
+
+/// The serving amount as a mono field beside its unit.
+private struct FoodEditServing: View {
+    @Binding var servingSize: String
+    @Binding var servingUnit: ServingUnit
+
+    @ScaledMetric(relativeTo: .body) private var unitWidth: CGFloat = 132
+
+    var body: some View {
+        LedgerFormSection(L10n.servingSize) {
+            HStack(spacing: 10) {
+                LedgerFieldChrome {
+                    TextField("100", text: $servingSize, prompt: Text("100").foregroundStyle(Ledger.tertiary))
+                        .keyboardType(.decimalPad)
+                        .ledgerType(.rowValueLarge)
+                        .accessibilityLabel(L10n.servingSize)
+                }
+                .frame(maxWidth: .infinity)
+                Menu {
+                    Picker(L10n.unit, selection: $servingUnit) {
+                        ForEach(ServingUnit.allCases, id: \.self) { unit in
+                            Text(unit.displayName).tag(unit)
+                        }
+                    }
+                } label: {
+                    LedgerFieldChrome {
+                        HStack(spacing: 6) {
+                            Text(servingUnit.displayName)
+                                .ledgerType(.rowValueLarge)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.ledger(.caption2, weight: .semibold))
+                                .foregroundStyle(Ledger.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(width: unitWidth)
+                .accessibilityLabel(L10n.unit)
+                .accessibilityValue(servingUnit.displayName)
+            }
+            .padding(.top, 12)
+        }
+    }
+}
+
+/// What the values are entered for, then the five main nutrient inputs.
+private struct FoodEditMacros: View {
+    @Binding var perHundredBasis: Bool
+    let servingUnit: ServingUnit
+    @Binding var calories: String
+    @Binding var protein: String
+    @Binding var carbs: String
+    @Binding var fat: String
+    @Binding var fiber: String
+
+    private func basisTitle(_ perHundred: Bool) -> String {
+        guard perHundred else { return L10n.perServing }
+        return servingUnit.isVolume ? L10n.per100Ml : L10n.per100
+    }
+
+    var body: some View {
+        LedgerFormSection(L10n.mainMacros, footer: L10n.macroBasisFooter) {
+            LedgerMenuRow(L10n.valuesPer, selection: $perHundredBasis, options: [false, true]) { basisTitle($0) }
+            NutrientInputField(label: L10n.calories, text: $calories, unit: "kcal")
+            NutrientInputField(label: L10n.protein, text: $protein, unit: "g")
+            NutrientInputField(label: L10n.carbs, text: $carbs, unit: "g")
+            NutrientInputField(label: L10n.fat, text: $fat, unit: "g")
+            NutrientInputField(label: L10n.fiber, text: $fiber, unit: "g")
+        }
+    }
+}
+
+/// The additional nutrients behind an "Advanced" disclosure: a header that
+/// opens and closes the group, the added nutrients with remove buttons, and
+/// the categorized menu that adds one. Offers every catalog nutrient, not
+/// only those enabled in Settings, since a food carries them all.
+private struct FoodEditAdvanced: View {
+    @Binding var isExpanded: Bool
+    @Binding var values: [String: String]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var addedNutrients: [AdditionalNutrientSpec] {
+        NutrientCatalog.all.filter { values[$0.key] != nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
+            } label: {
+                FoodEditAdvancedHeader(count: addedNutrients.count, isExpanded: isExpanded)
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityHint(isExpanded ? L10n.collapse : L10n.expand)
+            if isExpanded {
+                ForEach(addedNutrients) { spec in
+                    RemovableNutrientField(label: spec.label, text: binding(for: spec.key), unit: spec.unit) {
+                        values[spec.key] = nil
+                    }
+                }
+                Menu {
+                    ForEach(NutrientCatalog.categories) { category in
+                        if category.nutrients.contains(where: { values[$0.key] == nil }) {
+                            Menu(category.title) {
+                                ForEach(category.nutrients) { spec in
+                                    if values[spec.key] == nil {
+                                        Button(spec.label) { values[spec.key] = "" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    LedgerAddLabel(title: L10n.addNutrient)
+                }
+                .buttonStyle(.ledgerPress)
+            }
+        }
+    }
+
+    private func binding(for key: String) -> Binding<String> {
+        Binding(
+            get: { values[key] ?? "" },
+            set: { values[key] = $0 }
+        )
+    }
+}
+
+/// "ADVANCED" as a section header with the count of added nutrients and a
+/// chevron, so the disclosure reads as the head of its group.
+private struct FoodEditAdvancedHeader: View {
+    let count: Int
+    let isExpanded: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(L10n.advanced)
+                    .ledgerType(.eyebrow)
+                    .foregroundStyle(Ledger.ink)
+                Spacer(minLength: 8)
+                if count > 0 {
+                    Text(L10n.nutrientCount(count))
+                        .ledgerType(.caption)
+                        .foregroundStyle(Ledger.secondary)
+                }
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.ledger(.caption, weight: .semibold))
+                    .foregroundStyle(Ledger.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.bottom, 8)
+            .frame(minHeight: Ledger.Metric.touchTarget, alignment: .bottom)
+            Rectangle()
+                .fill(Ledger.ink)
+                .frame(height: Ledger.Metric.rule)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

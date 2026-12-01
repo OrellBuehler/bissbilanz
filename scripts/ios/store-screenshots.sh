@@ -74,5 +74,52 @@ for locale in en de; do
   capture "$locale" favorites light "foods,favorites,insights" favorites
 done
 
+# --- Logging and food screens ------------------------------------------------
+# No link reaches the day log, the log and entry forms, quick entry, the AI
+# meal sheet and review, the food editor, the merge review, Enhance Foods, the
+# label sweep, the label scan or the photo screens, so Favorites opens them
+# over itself (StoreScreenshotLoggingHook) when the app is launched with
+# -store_screenshot_g1 <screen>.
+capture_logging() {
+  local locale="$1" name="$2" appearance="$3" screen="$4"
+  xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
+  xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
+  xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" \
+    -store_screenshots YES -app_mode local -app_locale "$locale" \
+    -AppleLanguages "($locale)" -AppleLocale "${locale}_CH" \
+    -selected_tabs "foods,favorites,insights" -landing_tab favorites \
+    -store_screenshot_g1 "$screen" >/dev/null
+  sleep "$SETTLE_SECONDS"
+  mkdir -p "$OUT_DIR/$locale"
+  xcrun simctl io "$DEVICE_ID" screenshot "$OUT_DIR/$locale/$name.png"
+}
+
+for locale in en de; do
+  capture_logging "$locale" day-log light day-log
+  capture_logging "$locale" day-log-dark dark day-log
+  capture_logging "$locale" log-form light log-form
+  capture_logging "$locale" log-form-dark dark log-form
+  capture_logging "$locale" entry-edit light entry-edit
+  capture_logging "$locale" quick-entry light quick-entry
+  capture_logging "$locale" ai-meal light ai-meal
+  capture_logging "$locale" ai-review light ai-review
+  capture_logging "$locale" food-edit light food-edit
+  capture_logging "$locale" food-edit-dark dark food-edit
+  capture_logging "$locale" food-create light food-create
+  capture_logging "$locale" food-merge light food-merge
+  capture_logging "$locale" enhance-foods light enhance-foods
+  capture_logging "$locale" food-edit-bottom light food-edit-bottom
+  capture_logging "$locale" label-sweep light label-sweep
+  capture_logging "$locale" nutrition-label light nutrition-label
+  capture_logging "$locale" photo-review light photo-review
+  capture_logging "$locale" image-crop light image-crop
+  # The simulator has no camera: granted, the scanner shows its header and
+  # frame over black; revoked, the permission screen.
+  xcrun simctl privacy "$DEVICE_ID" grant camera "$BUNDLE_ID" || true
+  capture "$locale" scanner light "foods,insights,weight" home "bissbilanz://scan"
+  xcrun simctl privacy "$DEVICE_ID" revoke camera "$BUNDLE_ID" || true
+  capture "$locale" scanner-denied light "foods,insights,weight" home "bissbilanz://scan"
+done
+
 xcrun simctl ui "$DEVICE_ID" appearance light
 xcrun simctl status_bar "$DEVICE_ID" clear

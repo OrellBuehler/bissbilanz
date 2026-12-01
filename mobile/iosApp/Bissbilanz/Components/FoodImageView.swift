@@ -189,9 +189,10 @@ struct FoodHeaderImage: View {
         if let imageUrl, !imageUrl.isEmpty {
             FoodImageView(imageUrl: imageUrl)
                 .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
                 .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden)
+                .listRowBackground(Ledger.ground)
         }
     }
 }

@@ -1,12 +1,16 @@
 import SwiftUI
 
+/// One day's log as the Today screen draws its meals: the day's calories
+/// against the goal and the macro columns on top, a search field, then one
+/// ledger per meal (name, mono total, accent "+") with a two-line row per
+/// entry. A tap edits an entry; swipes edit or delete it.
 struct DayLogView: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
+    @Environment(GoalsRepository.self) private var goalsRepository
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     let date: String
     /// Set from a "where it's logged" list: this entry is scrolled to and
     /// briefly highlighted.
@@ -20,9 +24,13 @@ struct DayLogView: View {
     /// own, and looking one up per row per render would be a SwiftData fetch
     /// inside `body`.
     @State private var entryImageUrls: [String: String] = [:]
+    /// The day's goals, adjusted for its activity like the dashboard's.
+    @State private var goals: Goals = .defaults
     @State private var isLoading = true
     @State private var error: Error?
     @State private var showFoodSearch = false
+    /// The meal a header's "+" opens Log food on; nil for the toolbar "+".
+    @State private var searchMealType: String?
     @State private var editingEntry: Entry?
     @State private var isCopying = false
     @State private var showQuickEntry = false
@@ -39,6 +47,17 @@ struct DayLogView: View {
 
     private var mealGroups: [(String, [Entry])] {
         MealGrouping.group(filteredEntries)
+    }
+
+    /// The whole day's totals, whatever the search field narrows the list to.
+    private var totals: DashboardTotals {
+        DashboardTotals(
+            calories: entries.reduce(0) { $0 + $1.totalCalories },
+            protein: entries.reduce(0) { $0 + $1.totalProtein },
+            carbs: entries.reduce(0) { $0 + $1.totalCarbs },
+            fat: entries.reduce(0) { $0 + $1.totalFat },
+            fiber: entries.reduce(0) { $0 + $1.totalFiber }
+        )
     }
 
     /// Logged-time order within a meal; entries without a timestamp sort last.
@@ -58,43 +77,21 @@ struct DayLogView: View {
                 entryList
             }
         }
+        .ledgerScreenBackground()
         // Lets Siri resolve "this day" against the day on screen (iOS 18.4+;
         // a no-op before).
         .siriEntity(DaySummaryEntity.self, id: date)
         .navigationTitle(displayDate)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        showAIMeal = true
-                    } label: {
-                        Label(L10n.aiMealEstimate, systemImage: "sparkles")
-                    }
-
-                    Button {
-                        Task { await copyYesterday() }
-                    } label: {
-                        Label(L10n.copyYesterday, systemImage: "doc.on.doc")
-                    }
-                    .disabled(isCopying)
-
-                    Button {
-                        showQuickEntry = true
-                    } label: {
-                        Label(L10n.quickEntry, systemImage: "pencil")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .accessibilityLabel(L10n.more)
-
-                Button {
-                    showFoodSearch = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel(L10n.addFood)
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                DayLogToolbarActions(
+                    isCopying: isCopying,
+                    onAIMeal: { showAIMeal = true },
+                    onCopyYesterday: { Task { await copyYesterday() } },
+                    onQuickEntry: { showQuickEntry = true },
+                    onAddFood: { openFoodSearch(mealType: nil) }
+                )
             }
         }
         // Unstructured for the same reason as the dashboard: the state writes
@@ -102,7 +99,7 @@ struct DayLogView: View {
         .refreshable { await Task { await loadEntries() }.value }
         .sheet(isPresented: $showFoodSearch) {
             NavigationStack {
-                FoodSearchView(date: date)
+                FoodSearchView(date: date, initialMealType: searchMealType)
             }
             .onDisappear {
                 Task { await loadEntries() }
@@ -161,28 +158,42 @@ struct DayLogView: View {
         return date
     }
 
-    private var emptyView: some View {
-        ContentUnavailableView {
-            Label(L10n.noEntries, systemImage: "tray")
-        } description: {
-            Text(L10n.noEntriesYet)
-        } actions: {
-            VStack(spacing: 12) {
-                Button {
-                    showFoodSearch = true
-                } label: {
-                    Label(L10n.addFood, systemImage: "plus.circle.fill")
-                }
-                .buttonStyle(.ledgerPrimary)
+    private func openFoodSearch(mealType: String?) {
+        searchMealType = mealType.map { Self.storedMealType($0) }
+        showFoodSearch = true
+    }
 
-                Button {
-                    Task { await copyYesterday() }
-                } label: {
-                    Label(L10n.copyYesterday, systemImage: "doc.on.doc")
+    /// `MealGrouping` keys the standard meals in lower case; Log food lists
+    /// them as stored ("Breakfast"), so its menu would gain a duplicate.
+    private nonisolated static func storedMealType(_ key: String) -> String {
+        WidgetSnapshotWriter.standardMealTypes.first { $0.caseInsensitiveCompare(key) == .orderedSame } ?? key
+    }
+
+    private var emptyView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                DayLogTotals(totals: totals, goals: goals)
+                LedgerEmptyState(title: L10n.noEntries, message: L10n.noEntriesYet) {
+                    HStack(spacing: 10) {
+                        Button {
+                            openFoodSearch(mealType: nil)
+                        } label: {
+                            Label(L10n.addFood, systemImage: "plus")
+                        }
+                        .buttonStyle(.ledgerPrimary)
+
+                        Button {
+                            Task { await copyYesterday() }
+                        } label: {
+                            Label(L10n.copyYesterday, systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.ledgerSecondary)
+                        .disabled(isCopying)
+                    }
                 }
-                .buttonStyle(.ledgerSecondary)
-                .disabled(isCopying)
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 16)
         }
     }
 
@@ -209,116 +220,86 @@ struct DayLogView: View {
 
     private var entryListContent: some View {
         List {
+            DayLogTotals(totals: totals, goals: goals)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+                .ledgerListRow()
+                .listRowSeparator(.hidden)
+            DayLogSearchField(text: $searchText)
+                .padding(.vertical, 8)
+                .ledgerListRow()
+                .listRowSeparator(.hidden)
+            if mealGroups.isEmpty, !searchText.isEmpty {
+                LedgerEmptyState(title: L10n.noResults, message: "\(L10n.noResults): \"\(searchText)\"")
+                    .ledgerListRow()
+                    .listRowSeparator(.hidden)
+            }
             ForEach(mealGroups, id: \.0) { mealType, mealEntries in
                 Section {
                     ForEach(sortedByTime(mealEntries)) { entry in
                         entryRow(entry)
-                            .listRowBackground(
-                                entry.id == highlightedEntryId ? Color.accentColor.opacity(0.2) : nil
-                            )
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button(role: .destructive) {
-                                    Task { await deleteEntry(entry) }
-                                } label: {
-                                    Label(L10n.delete, systemImage: "trash")
-                                }
-
-                                Button {
-                                    editingEntry = entry
-                                } label: {
-                                    Label(L10n.edit, systemImage: "pencil")
-                                }
-                                .tint(Brand.accent)
-                            }
-                            .swipeActions(edge: .leading) {
-                                Button {
-                                    editingEntry = entry
-                                } label: {
-                                    Label(L10n.edit, systemImage: "pencil")
-                                }
-                                .tint(Brand.accent)
-                            }
                     }
                 } header: {
-                    mealHeader(mealType, mealEntries)
+                    MealLedgerHeader(mealType: mealType, entries: mealEntries) {
+                        openFoodSearch(mealType: mealType)
+                    }
+                    // The plain list already spaces its sections; this brings
+                    // the gap between meals near the Today screen's.
+                    .padding(.top, 6)
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Ledger.ground)
+                    .listRowInsets(EdgeInsets())
                 }
             }
         }
-        .brandForm()
-        .listStyle(.insetGrouped)
-        .searchable(text: $searchText, prompt: L10n.search)
-        .overlay {
-            if mealGroups.isEmpty, !searchText.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            }
-        }
-    }
-
-    /// Meal section header: the meal name with the per-meal totals as compact,
-    /// quietly tinted pills instead of a row of bright coloured numbers.
-    private func mealHeader(_ mealType: String, _ mealEntries: [Entry]) -> some View {
-        let cal = mealEntries.reduce(0.0) { $0 + $1.totalCalories }
-        let p = mealEntries.reduce(0.0) { $0 + $1.totalProtein }
-        let c = mealEntries.reduce(0.0) { $0 + $1.totalCarbs }
-        let f = mealEntries.reduce(0.0) { $0 + $1.totalFat }
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.mealName(mealType))
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 6) {
-                MacroPill(value: "\(Int(cal)) cal", color: accessibleColor(.calories))
-                MacroPill(label: "P", value: "\(Int(p))g", color: accessibleColor(.protein))
-                MacroPill(label: "C", value: "\(Int(c))g", color: accessibleColor(.carbs))
-                MacroPill(label: "F", value: "\(Int(f))g", color: accessibleColor(.fat))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(MacroSpokenSummary.macros(calories: cal, protein: p, carbs: c, fat: f))
-        }
-    }
-
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+        .ledgerList()
     }
 
     private func entryRow(_ entry: Entry) -> some View {
         Button {
             editingEntry = entry
         } label: {
-            HStack {
-                if let imageUrl = imageUrl(for: entry) {
-                    FoodImageView(imageUrl: imageUrl)
-                        .frame(width: 36, height: 36)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.displayName)
-                        .font(.ledger(.body))
-                        .foregroundStyle(.primary)
-                    HStack(spacing: 5) {
-                        if let time = entry.loggedTimeString {
-                            Text(time)
-                            Text("\u{00B7}")
-                        }
-                        Text("\(MacroFormat.servings(entry.servings))x \u{00B7} \(Int(entry.totalCalories)) cal")
-                    }
-                    .font(.ledger(.caption))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                }
-                Spacer()
-                // Neutral, single-line macro summary — the colour now lives only
-                // in the meal-header pills, so the list reads calmly.
-                Text("P\(Int(entry.totalProtein)) C\(Int(entry.totalCarbs)) F\(Int(entry.totalFat))")
-                    .font(.ledger(.caption2))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
+            DayLogEntryRow(entry: entry, imageUrl: imageUrl(for: entry))
         }
-        // List otherwise tints Button labels with the accent color, overriding
-        // the explicit .primary/.secondary colors set above.
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entryAccessibilityLabel(entry))
+        .accessibilityAddTraits(.isButton)
+        .listRowInsets(EdgeInsets(
+            top: 0,
+            leading: Ledger.Metric.screenPadding,
+            bottom: 0,
+            trailing: Ledger.Metric.screenPadding
+        ))
+        .listRowBackground(entry.id == highlightedEntryId ? Ledger.raised : Ledger.ground)
+        .listRowSeparatorTint(Ledger.hairline)
+        .alignmentGuide(.listRowSeparatorTrailing) { dimensions in
+            dimensions[.trailing]
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) {
+                Task { await deleteEntry(entry) }
+            } label: {
+                Label(L10n.delete, systemImage: "trash")
+            }
+            .tint(LedgerSwipe.destructive)
+
+            Button {
+                editingEntry = entry
+            } label: {
+                Label(L10n.edit, systemImage: "pencil")
+            }
+            .tint(LedgerSwipe.neutral)
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                editingEntry = entry
+            } label: {
+                Label(L10n.edit, systemImage: "pencil")
+            }
+            .tint(LedgerSwipe.neutral)
+        }
     }
 
     private func entryAccessibilityLabel(_ entry: Entry) -> String {
@@ -361,15 +342,30 @@ struct DayLogView: View {
         entryImageUrls = urls
     }
 
+    /// The calorie and macro goals of the day, raised by its activity when
+    /// the user has that switched on — the budget the dashboard shows.
+    private func loadGoals() {
+        let base = goalsRepository.goals() ?? .defaults
+        let preferences = preferencesRepository.preferences() ?? .defaults
+        goals = adjustGoalsForActivity(
+            goals: base,
+            activityCalories: entryRepository.dayProperties(date: date)?.activityCalories,
+            enabled: preferences.activityGoalAdjustment,
+            creditPercent: preferences.activityCreditPercent
+        ).goals
+    }
+
     private func loadEntries(showSpinner: Bool = false) async {
         entries = entryRepository.entries(date: date)
         resolveEntryImages()
+        loadGoals()
         if showSpinner { isLoading = entries.isEmpty }
         error = nil
         do {
             try await entryRepository.refresh(date: date)
             entries = entryRepository.entries(date: date)
             resolveEntryImages()
+            loadGoals()
         } catch {
             // Local data still renders — only block the screen when there is none.
             if entries.isEmpty { self.error = error }
@@ -403,24 +399,154 @@ struct DayLogView: View {
     }
 }
 
-/// A compact, quietly tinted capsule for a single macro total — used in the
-/// day-log meal headers to replace the row of bright coloured numbers.
-private struct MacroPill: View {
-    var label: String = ""
-    let value: String
-    let color: Color
+/// The overflow menu (AI estimate, copy yesterday, quick entry) and the "+"
+/// that opens Log food, as 44-point icons in the navigation bar.
+private struct DayLogToolbarActions: View {
+    let isCopying: Bool
+    let onAIMeal: () -> Void
+    let onCopyYesterday: () -> Void
+    let onQuickEntry: () -> Void
+    let onAddFood: () -> Void
 
     var body: some View {
-        HStack(spacing: 3) {
-            if !label.isEmpty {
-                Text(label).fontWeight(.semibold)
+        HStack(spacing: 2) {
+            Menu {
+                Button(action: onAIMeal) {
+                    Label(L10n.aiMealEstimate, systemImage: "sparkles")
+                }
+                Button(action: onCopyYesterday) {
+                    Label(L10n.copyYesterday, systemImage: "doc.on.doc")
+                }
+                .disabled(isCopying)
+                Button(action: onQuickEntry) {
+                    Label(L10n.quickEntry, systemImage: "bolt")
+                }
+            } label: {
+                LedgerIconGlyph(systemImage: "ellipsis")
             }
-            Text(value).monospacedDigit()
+            .accessibilityLabel(L10n.more)
+
+            LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.addFood, action: onAddFood)
         }
-        .font(.ledger(.caption2))
-        .foregroundStyle(color)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.16), in: Capsule())
+    }
+}
+
+/// The day's calories as a figure in accent with the goal bar under it ("355
+/// kcal left" / "2200 goal"), then the macro columns against their goals —
+/// the Today headline at the size of a section.
+private struct DayLogTotals: View {
+    let totals: DashboardTotals
+    let goals: Goals
+
+    private var left: Double {
+        goals.calorieGoal - totals.calories
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            LedgerHeroNumber(
+                value: MacroFormat.kcal(totals.calories),
+                unit: "kcal",
+                type: .figure,
+                progress: goals.calorieGoal > 0 ? totals.calories / goals.calorieGoal : 0,
+                barTint: left < 0 ? Ledger.destructive : Ledger.accent,
+                leadingCaption: left < 0
+                    ? L10n.ledgerKcalOverAmount(MacroFormat.kcal(-left))
+                    : L10n.ledgerKcalLeftAmount(MacroFormat.kcal(left)),
+                trailingCaption: L10n.ledgerGoal(MacroFormat.kcal(goals.calorieGoal))
+            )
+            LedgerMacroColumns(columns: DashboardMacroColumns.columns(totals: totals, goals: goals))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The outlined search field over the meals.
+private struct DayLogSearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        LedgerFieldChrome(systemImage: "magnifyingglass") {
+            HStack(spacing: 6) {
+                TextField(L10n.search, text: $text, prompt: ledgerPrompt(L10n.ledgerSearchEntries))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Ledger.tertiary)
+                            .frame(minWidth: 32, minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityLabel(L10n.ledgerClearSearch)
+                }
+            }
+        }
+    }
+}
+
+/// One entry: the photo when there is one, the name with its portion
+/// ("1.5×"), a mono line with the time and macros, and the mono calories.
+private struct DayLogEntryRow: View {
+    let entry: Entry
+    let imageUrl: String?
+
+    @ScaledMetric(relativeTo: .body) private var thumbnail: CGFloat = 36
+
+    /// "1.5×" next to the name; nothing for a single serving.
+    private var portion: String? {
+        abs(entry.servings - 1) < 0.001 ? nil : "\(MacroFormat.servings(entry.servings))\u{00D7}"
+    }
+
+    private var metaLine: String {
+        let macros = LedgerMacroLine.macros(
+            protein: entry.totalProtein,
+            carbs: entry.totalCarbs,
+            fat: entry.totalFat
+        )
+        guard let time = entry.loggedTimeString else { return macros }
+        return "\(time) \u{00B7} \(macros)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let imageUrl {
+                FoodImageView(imageUrl: imageUrl)
+                    .frame(width: thumbnail, height: thumbnail)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(entry.displayName)
+                        .ledgerType(.body)
+                        .foregroundStyle(Ledger.ink)
+                        .lineLimit(2)
+                    if let portion {
+                        Text(portion)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
+                            .fixedSize()
+                    }
+                }
+                Text(metaLine)
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(MacroFormat.kcal(entry.totalCalories))
+                .ledgerType(.rowValueLarge)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: Ledger.Metric.pickerRowHeight)
+        .contentShape(Rectangle())
     }
 }
