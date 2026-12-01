@@ -201,7 +201,6 @@ fun InsightsScreen(
                     descriptions = ranges,
                     selectedIndex = selectedRange,
                     onSelect = { viewModel.selectRange(it) },
-                    modifier = Modifier.padding(end = Dimens.ScreenPadding - 4.dp),
                 )
             }
         },

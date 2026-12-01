@@ -395,7 +395,7 @@ fun FoodDetailScreen(
                     HeaderTextAction(
                         stringResource(R.string.action_close),
                         { navController.popBackStack() },
-                        modifier = Modifier.padding(start = Dimens.ScreenPadding - 16.dp),
+                        modifier = Modifier.padding(start = Dimens.ScreenPadding - 8.dp),
                         dismiss = true,
                     )
                 },
@@ -460,11 +460,7 @@ fun FoodDetailScreen(
                                 )
                             }
                         }
-                        HeaderTextAction(
-                            stringResource(R.string.action_edit),
-                            { showEditSheet = true },
-                            modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
-                        )
+                        HeaderTextAction(stringResource(R.string.action_edit), { showEditSheet = true })
                     }
                 },
             )

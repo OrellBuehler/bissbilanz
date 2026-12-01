@@ -245,9 +245,10 @@ shoot() {
   return 1
 }
 
-# Scrolls the food detail down to its nutrient cards.
+# Scrolls the food detail down to its nutrient ledgers. Starts above the bottom bar with the
+# stepper and log button, which would swallow the drag.
 scroll_to_nutrients() {
-  adb shell input swipe 100 1750 100 300 1800
+  adb shell input swipe 540 1500 540 200 1800
 }
 
 prepare_device
@@ -270,7 +271,7 @@ for locale in en de; do
     favorites_ready="Favorites"
     recipes_ready="Recipes"
     sleep_ready="Sleep"
-    calendar_ready="Calendar"
+    calendar_ready="History"
   else
     breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
@@ -286,7 +287,7 @@ for locale in en de; do
     favorites_ready="Favoriten"
     recipes_ready="Rezepte"
     sleep_ready="Schlaf"
-    calendar_ready="Kalender"
+    calendar_ready="Verlauf"
   fi
 
   reset_app "$locale"

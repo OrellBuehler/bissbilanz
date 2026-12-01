@@ -53,16 +53,23 @@ class LedgerTab(
 )
 
 private val BarPadding = 12.dp
+private val MinBarPadding = 4.dp
 private val ContentHeight = 66.dp
 private val PlusSlot = 64.dp
+private val MinPlusSlot = 56.dp
+
+/** The least space between two neighbouring labels; half of it sits inside each item. */
+private val LabelGap = 12.dp
 
 /**
  * The app's bottom bar in the Ledger look: ground colour, hairline top border, text-only
  * items (13/500 secondary; the selected one 13/600 ink with a 2dp ink bar at the top edge of
  * the item) and a 52dp round ink "+" in the middle that opens Log food.
  *
- * Items get the width their label needs plus an equal share of what is left, so long German
- * labels fit at full size; only when they cannot all fit do they shrink, together.
+ * Items get the width their label needs plus [LabelGap] and an equal share of what is left, so
+ * long German labels fit at full size. When space runs short the room around the "+" and the
+ * side padding give way first; only then do the labels shrink, together, never closer than
+ * [LabelGap] to each other.
  */
 @Composable
 fun LedgerTabBar(
@@ -88,35 +95,48 @@ fun LedgerTabBar(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = BarPadding)
                     .height(ContentHeight),
         ) {
-            val available = maxWidth - PlusSlot
             val density = LocalDensity.current
-            val gapPx = with(density) { 4.dp.toPx() }
-            val widths: List<Dp> =
+            val layout =
                 with(density) {
-                    val totalNatural = naturalWidths.sum() + gapPx * 2 * tabs.size
-                    val availablePx = available.toPx()
-                    if (totalNatural <= availablePx) {
-                        val extra = (availablePx - totalNatural) / tabs.size.coerceAtLeast(1)
-                        naturalWidths.map { (it + gapPx * 2 + extra).toDp() }
-                    } else {
-                        val scale = availablePx / totalNatural
-                        naturalWidths.map { ((it + gapPx * 2) * scale).toDp() }
-                    }
+                    val needed = naturalWidths.sum().toDp() + LabelGap * tabs.size
+                    var spare = maxWidth - BarPadding * 2 - PlusSlot - needed
+                    val plusSlot = if (spare < 0.dp) maxOf(MinPlusSlot, PlusSlot + spare) else PlusSlot
+                    spare = maxWidth - BarPadding * 2 - plusSlot - needed
+                    val side = if (spare < 0.dp) maxOf(MinBarPadding, BarPadding + spare / 2) else BarPadding
+                    val available = maxWidth - side * 2 - plusSlot
+                    val widths =
+                        if (needed <= available) {
+                            val extra = (available - needed) / tabs.size.coerceAtLeast(1)
+                            naturalWidths.map { it.toDp() + LabelGap + extra }
+                        } else {
+                            val labels = (available - LabelGap * tabs.size).coerceAtLeast(0.dp)
+                            val scale = labels / naturalWidths.sum().toDp()
+                            naturalWidths.map { it.toDp() * scale + LabelGap }
+                        }
+                    TabBarLayout(side, plusSlot, widths)
                 }
-            Row(modifier = Modifier.fillMaxSize().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = layout.side).selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 tabs.forEachIndexed { index, tab ->
                     if (index == leftCount) {
-                        PlusButton(onPlus, plusDescription, Modifier.width(PlusSlot))
+                        PlusButton(onPlus, plusDescription, Modifier.width(layout.plusSlot))
                     }
-                    TabItem(tab, Modifier.width(widths[index]), ink)
+                    TabItem(tab, Modifier.width(layout.widths[index]), ink)
                 }
             }
         }
     }
 }
+
+private class TabBarLayout(
+    val side: Dp,
+    val plusSlot: Dp,
+    val widths: List<Dp>,
+)
 
 @Composable
 private fun TabItem(
@@ -144,7 +164,7 @@ private fun TabItem(
                 color = if (tab.selected) ink else Ledger.colors.secondary,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = Ledger.type.labelStrong.fontSize),
-                modifier = Modifier.padding(horizontal = 2.dp),
+                modifier = Modifier.padding(horizontal = LabelGap / 2),
             )
         }
         val decorate = tab.decorate

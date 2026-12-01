@@ -2,6 +2,7 @@ package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +82,16 @@ fun AppTopBar(
                 }
             }
         },
-        actions = actions,
+        actions = {
+            // Material leaves 4dp after the last action; the rest brings it to the screen
+            // padding line, and actions sit 4dp apart like the Ledger header's 44dp targets.
+            Row(
+                modifier = Modifier.padding(end = Dimens.ScreenPadding - 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        },
         colors = ledgerTopAppBarColors(),
         expandedHeight = if (eyebrow != null) 68.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
         scrollBehavior = scrollBehavior,

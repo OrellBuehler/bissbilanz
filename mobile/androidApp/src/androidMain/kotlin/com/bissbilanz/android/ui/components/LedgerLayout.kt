@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -28,9 +30,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -111,7 +115,10 @@ fun ScreenHeader(
     }
 }
 
-/** A 44dp icon action for a header. Disabled actions draw in the tertiary colour. */
+/**
+ * A 44dp icon action for a header; header actions sit 4dp apart. Disabled actions draw in
+ * the tertiary colour.
+ */
 @Composable
 fun HeaderIconAction(
     icon: ImageVector,
@@ -121,17 +128,20 @@ fun HeaderIconAction(
     enabled: Boolean = true,
     tint: Color = Ledger.colors.ink,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(Dimens.TouchTarget),
-        colors =
-            IconButtonDefaults.iconButtonColors(
-                contentColor = tint,
-                disabledContentColor = Ledger.colors.tertiary,
-            ),
-    ) {
-        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
+    // Ledger's touch target is 44dp; Material would pad every icon button out to 48.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dimens.TouchTarget) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.size(Dimens.TouchTarget),
+            colors =
+                IconButtonDefaults.iconButtonColors(
+                    contentColor = tint,
+                    disabledContentColor = Ledger.colors.tertiary,
+                ),
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
@@ -147,12 +157,14 @@ fun HeaderTextAction(
     enabled: Boolean = true,
     dismiss: Boolean = false,
 ) {
+    // At least 44dp both ways, but no wider than its text needs, so "Edit" ends 4dp inside
+    // the screen padding line rather than centred in Material's 58dp minimum.
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = Dimens.TouchTarget),
+        modifier = modifier.heightIn(min = Dimens.TouchTarget).widthIn(min = Dimens.TouchTarget),
         shape = RoundedCornerShape(Dimens.ControlRadius),
-        contentPadding = ButtonDefaults.TextButtonContentPadding,
+        contentPadding = PaddingValues(horizontal = 4.dp),
         colors =
             ButtonDefaults.textButtonColors(
                 contentColor = if (dismiss) Ledger.colors.secondary else Ledger.colors.ink,
