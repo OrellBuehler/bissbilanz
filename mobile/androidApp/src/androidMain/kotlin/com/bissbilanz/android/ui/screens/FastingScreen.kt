@@ -437,6 +437,7 @@ private fun StartSection(
                     onClick = { onSelectProtocol(option) },
                     index = index,
                     count = FastingProtocol.entries.size,
+                    numeric = option.hours != null,
                 ) {
                     Text(option.hours?.let { option.label } ?: customLabel, maxLines = 1)
                 }
@@ -670,11 +671,17 @@ private fun FastingInstantDialog(
                         .date
                 val yesterday = today.minus(1, DateTimeUnit.DAY)
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    LedgerSegmentedButton(selected = date == today, onClick = { date = today }, index = 0, count = 3) {
-                        Text(stringResource(R.string.fasting_today), style = Ledger.type.labelMedium, maxLines = 1)
+                    LedgerSegmentedButton(selected = date == today, onClick = { date = today }, index = 0, count = 3, numeric = false) {
+                        Text(stringResource(R.string.fasting_today), maxLines = 1)
                     }
-                    LedgerSegmentedButton(selected = date == yesterday, onClick = { date = yesterday }, index = 1, count = 3) {
-                        Text(stringResource(R.string.fasting_yesterday), style = Ledger.type.labelMedium, maxLines = 1)
+                    LedgerSegmentedButton(
+                        selected = date == yesterday,
+                        onClick = { date = yesterday },
+                        index = 1,
+                        count = 3,
+                        numeric = false,
+                    ) {
+                        Text(stringResource(R.string.fasting_yesterday), maxLines = 1)
                     }
                     LedgerSegmentedButton(
                         selected = date != today && date != yesterday,
