@@ -347,7 +347,7 @@
 	</section>
 
 	<!-- Closing call to action. -->
-	<section class="py-20" aria-labelledby="cta-title">
+	<section class="pt-6 pb-20" aria-labelledby="cta-title">
 		<div class="mx-auto max-w-5xl px-6">
 			<div class="flex flex-col gap-6 border-t-[1.5px] border-ink pt-12">
 				<h2
