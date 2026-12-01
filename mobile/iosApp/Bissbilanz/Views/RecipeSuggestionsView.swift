@@ -92,7 +92,7 @@ struct RecipeSuggestionsView: View {
                     }
                     content
                 }
-                .padding(.top, isPresented ? 12 : 16)
+                .padding(.top, isPresented ? 12 : 8)
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 24)
             }

@@ -249,10 +249,11 @@ struct ContentView: View {
         .sheet(item: $foodPackageInbox.pending, onDismiss: { foodPackageInbox.sheetDismissed() }) { pending in
             NavigationStack {
                 FoodPackageImportView(fileURL: pending.url, initialError: pending.error)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.close) { foodPackageInbox.pending = nil }
-                        }
+                    .ledgerToolbarItems {
+                        Button(L10n.close) { foodPackageInbox.pending = nil }
+                            .buttonStyle(.ledgerQuiet)
+                    } trailing: {
+                        EmptyView()
                     }
             }
             .ledgerSheet()

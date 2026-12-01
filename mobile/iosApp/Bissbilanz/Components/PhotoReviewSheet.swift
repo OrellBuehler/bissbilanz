@@ -49,16 +49,15 @@ struct PhotoReviewSheet: View {
             .ledgerCameraAppearance()
             .navigationTitle(L10n.reviewPhoto)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel, action: onCancel)
+            .ledgerToolbarItems {
+                Button(L10n.cancel, action: onCancel)
+                    .buttonStyle(.ledgerQuiet)
+            } trailing: {
+                Button(L10n.useThisPhoto) {
+                    onConfirm(removal.displayed, removal.isShowingCutout)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.useThisPhoto) {
-                        onConfirm(removal.displayed, removal.isShowingCutout)
-                    }
-                    .disabled(removal.isWorking)
-                }
+                .buttonStyle(.ledgerTertiary)
+                .disabled(removal.isWorking)
             }
         }
     }

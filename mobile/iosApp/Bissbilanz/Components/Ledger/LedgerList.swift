@@ -82,6 +82,49 @@ extension View {
         #endif
     }
 
+    /// Leading and trailing navigation bar actions (Cancel, Use photo), drawn
+    /// as the Ledger header draws them, without the glass capsules.
+    @ViewBuilder
+    func ledgerToolbarItems<Leading: View, Trailing: View>(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        let start = leading()
+        let end = trailing()
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 0) { start }
+                }
+                .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 0) { end }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 0) { start }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 0) { end }
+                }
+            }
+        }
+        #else
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                HStack(spacing: 0) { start }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 0) { end }
+            }
+        }
+        #endif
+    }
+
     /// The root of every sheet and full-screen cover. Styles set at the app
     /// root (toggle, progress, font, tint) do not reach a presentation, so
     /// each one sets them again, on the ground.

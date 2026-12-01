@@ -111,10 +111,11 @@ struct FoodPackageImportView: View {
                     dimension: ServingUnit(rawValue: item.servingUnit)?.dimension,
                     allowsOpenFoodFacts: false
                 )
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.cancel) { pickingItem = nil }
-                    }
+                .ledgerToolbarItems {
+                    Button(L10n.cancel) { pickingItem = nil }
+                        .buttonStyle(.ledgerQuiet)
+                } trailing: {
+                    EmptyView()
                 }
             }
             .ledgerSheet()

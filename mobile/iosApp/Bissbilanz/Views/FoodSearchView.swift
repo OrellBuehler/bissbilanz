@@ -131,7 +131,7 @@ struct FoodSearchView: View {
                 LedgerUnderlineTabs(selection: tabBinding, tabs: tabs) { title(for: $0) }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
-            .padding(.top, 16)
+            .padding(.top, isPushedCatalog ? 12 : (isLogMode ? 16 : 8))
 
             Group {
                 switch currentTab {

@@ -261,7 +261,7 @@ private struct ChatHomeScreen<Content: View>: View {
                     }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.top, 16)
+                .padding(.top, 8)
                 .padding(.bottom, 14)
             }
             VStack(alignment: .leading, spacing: 0) {

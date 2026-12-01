@@ -310,7 +310,7 @@ struct FoodEditForm: View {
 
     /// Renders a parsed value without a trailing ".0".
     private static func numberString(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(value)
+        MacroFormat.editable(value)
     }
 
     private func save() async {

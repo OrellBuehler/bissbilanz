@@ -35,7 +35,7 @@ struct FavoritesView: View {
                     LedgerUnderlineTabs(selection: $selectedTab, tabs: [Tab.foods, .recipes]) { tabTitle($0) }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.top, 16)
+                .padding(.top, isPresented ? 12 : 8)
 
                 Group {
                     if isLoading {

@@ -46,7 +46,7 @@ struct SettingsView: View {
                     SettingsAboutSection()
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.top, 16)
+                .padding(.top, 8)
                 .padding(.bottom, 32)
             }
             .defaultScrollAnchor(SettingsScreenshotRoute.requested?.scrollAnchor)
@@ -332,14 +332,13 @@ struct VisibleNutrientsView: View {
         .ledgerScreenBackground()
         .navigationTitle(L10n.visibleNutrients)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .ledgerToolbarActions {
             if isDirty {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.save) {
-                        Task { await saveNutrients() }
-                    }
-                    .disabled(isSaving)
+                Button(L10n.save) {
+                    Task { await saveNutrients() }
                 }
+                .buttonStyle(.ledgerTertiary)
+                .disabled(isSaving)
             }
         }
         .onAppear {

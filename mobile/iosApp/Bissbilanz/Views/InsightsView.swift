@@ -70,7 +70,7 @@ struct InsightsView: View {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                         InsightsHeader(range: $selectedRange, showsTitle: !isPresented)
                             .padding(.horizontal, Ledger.Metric.screenPadding)
-                            .padding(.top, 16)
+                            .padding(.top, 8)
                             .padding(.bottom, 14)
                         Section {
                             tabContent

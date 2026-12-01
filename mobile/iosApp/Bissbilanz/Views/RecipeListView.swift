@@ -62,7 +62,7 @@ struct RecipeListView: View {
                     showCreateSheet = true
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
-                .padding(.top, 16)
+                .padding(.top, isPresented ? 12 : 8)
                 .padding(.bottom, 4)
 
                 content

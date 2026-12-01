@@ -126,10 +126,11 @@ struct FoodDetailView: View {
         }) {
             NavigationStack {
                 FoodPicker(onPicked: { picked in mergeTarget = picked }, excludingIds: [food?.id ?? foodId])
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.cancel) { showMergePicker = false }
-                        }
+                    .ledgerToolbarItems {
+                        Button(L10n.cancel) { showMergePicker = false }
+                            .buttonStyle(.ledgerQuiet)
+                    } trailing: {
+                        EmptyView()
                     }
             }
             .ledgerSheet()

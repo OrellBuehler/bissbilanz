@@ -340,7 +340,7 @@ private struct SleepDurationChart: View {
             }
         }
         // Room for the last date label, which starts at the last bar.
-        .chartXScale(range: .plotDimension(endPadding: 28))
+        .chartXScale(range: .plotDimension(endPadding: 36))
     }
 }
 
@@ -385,7 +385,7 @@ private struct SleepQualityChart: View {
                     .foregroundStyle(Ledger.secondary)
             }
         }
-        .chartXScale(range: .plotDimension(endPadding: 28))
+        .chartXScale(range: .plotDimension(endPadding: 36))
     }
 }
 

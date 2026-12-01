@@ -37,6 +37,9 @@ struct LedgerScreenHeader<TitleContent: View, Trailing: View>: View {
                 trailing
             }
         }
+        // As tall as the icon buttons it may hold, so a title sits at the same
+        // height on every screen, with or without actions beside it.
+        .frame(minHeight: Ledger.Metric.touchTarget)
     }
 }
 

@@ -122,19 +122,18 @@ struct ImageCropSheet: View {
                     .padding(.horizontal, Ledger.Metric.screenPadding)
                     .padding(.bottom, 16)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.cancel, action: onCancel)
+                .ledgerToolbarItems {
+                    Button(L10n.cancel, action: onCancel)
+                        .buttonStyle(.ledgerQuiet)
+                } trailing: {
+                    Button(L10n.useThisPhoto) {
+                        onCropped(
+                            crop(window: window, baseScale: baseScale),
+                            removal.isShowingCutout
+                        )
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.useThisPhoto) {
-                            onCropped(
-                                crop(window: window, baseScale: baseScale),
-                                removal.isShowingCutout
-                            )
-                        }
-                        .disabled(removal.isWorking)
-                    }
+                    .buttonStyle(.ledgerTertiary)
+                    .disabled(removal.isWorking)
                 }
             }
             .background(Ledger.ground.ignoresSafeArea())

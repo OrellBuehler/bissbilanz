@@ -47,6 +47,13 @@ enum MacroFormat {
         decimal(String(format: "%.\(digits)f", value), locale: locale)
     }
 
+    /// A stored value for an input field: every digit it has, whole numbers
+    /// bare, with the decimal separator of the app's language (the fields read
+    /// either separator back).
+    static func editable(_ value: Double, locale: Locale = DateFormatting.numberLocale) -> String {
+        decimal(value == value.rounded() ? String(Int(value)) : String(value), locale: locale)
+    }
+
     /// `text`, formatted with a point, with the locale's decimal separator.
     private static func decimal(_ text: String, locale: Locale) -> String {
         let separator = locale.decimalSeparator ?? "."

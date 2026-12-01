@@ -119,7 +119,7 @@ struct AiTasksView: View {
                 LedgerUnderlineTabs(selection: filterBinding, tabs: Filter.allCases) { $0.label }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
-            .padding(.top, isPresented ? 4 : 16)
+            .padding(.top, isPresented ? 12 : 8)
 
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -193,10 +193,11 @@ struct AiTasksView: View {
                     store.markResolvedLocally(id: draft.taskId)
                     selectedDraftForReview = nil
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.cancel) { selectedDraftForReview = nil }
-                    }
+                .ledgerToolbarItems {
+                    Button(L10n.cancel) { selectedDraftForReview = nil }
+                        .buttonStyle(.ledgerQuiet)
+                } trailing: {
+                    EmptyView()
                 }
             }
             .ledgerSheet()

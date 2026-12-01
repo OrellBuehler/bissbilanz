@@ -187,7 +187,7 @@ review_set() {
   SETTINGS_PAGE=food capture "$locale" pushed-food light "foods,insights,weight" settings
   SETTINGS_PAGE=food capture "$locale" pushed-food-dark dark "foods,insights,weight" settings
   EXPAND=date capture_logging "$locale" log-form-date light log-form
-  EXPAND=time capture_logging "$locale" entry-edit-time dark entry-edit
+  EXPAND=time SETTINGS_PAGE=reminder-edit capture "$locale" reminder-time dark "foods,insights,weight" settings
   capture_logging "$locale" entry-edit-dark dark entry-edit
   capture_logging "$locale" quick-entry-dark dark quick-entry
 }

@@ -82,7 +82,7 @@ struct PendingChangeSheet: View {
         let parked = row.failedAt != nil
         List {
             LedgerScreenHeader(eyebrow: L10n.pendingChanges, title: L10n.pendingDetailsTitle) {
-                Button(L10n.done) { dismiss() }
+                Button(L10n.close) { dismiss() }
                     .buttonStyle(.ledgerQuiet)
             }
             .padding(.bottom, 10)

@@ -20,7 +20,7 @@ struct WhereUsedSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     LedgerScreenHeader(eyebrow: title, title: name) {
-                        Button(L10n.done) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     .padding(.top, 16)

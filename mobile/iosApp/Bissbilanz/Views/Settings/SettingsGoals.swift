@@ -138,7 +138,7 @@ struct SettingsGoalsEditor: View {
         _editCarbs = State(initialValue: "\(Int(current.carbGoal))")
         _editFat = State(initialValue: "\(Int(current.fatGoal))")
         _editFiber = State(initialValue: "\(Int(current.fiberGoal))")
-        _editTargetWeight = State(initialValue: current.targetWeightKg.map { String(format: "%.1f", $0) } ?? "")
+        _editTargetWeight = State(initialValue: current.targetWeightKg.map { MacroFormat.fixed($0, digits: 1) } ?? "")
         _hasTargetDate = State(initialValue: current.targetDate != nil)
         _editTargetDate = State(initialValue: current.targetDate.flatMap(DateFormatting.date(from:)) ?? Date())
         _editActivityGoalAdjustment = State(initialValue: currentPreferences.activityGoalAdjustment)

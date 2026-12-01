@@ -10,9 +10,9 @@ extension Double {
     /// A figure with an explicit sign and a true minus: "+0.42", "−0.42", "0.00".
     func ledgerSigned(decimals: Int) -> String {
         let value = isFinite ? self : 0
-        let magnitude = String(format: "%.\(decimals)f", abs(value))
-        let rounded = Double(magnitude) ?? 0
-        if rounded == 0 { return magnitude }
+        let digits = String(format: "%.\(decimals)f", abs(value))
+        let magnitude = MacroFormat.fixed(abs(value), digits: decimals)
+        if (Double(digits) ?? 0) == 0 { return magnitude }
         return (value < 0 ? "\u{2212}" : "+") + magnitude
     }
 }

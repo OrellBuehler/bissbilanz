@@ -998,7 +998,7 @@ struct AddWeightSheet: View {
 
     private func prefill() {
         guard let entry = existingEntry else { return }
-        weight = "\(entry.weightKg)"
+        weight = MacroFormat.editable(entry.weightKg)
         notes = entry.notes ?? ""
         if let d = DateFormatting.date(from: entry.entryDate) {
             date = d

@@ -140,7 +140,7 @@ struct ChatAboutSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 LedgerScreenHeader(eyebrow: L10n.chatListTitle, title: L10n.chatPrivacyTitle) {
-                    Button(L10n.done) { dismiss() }
+                    Button(L10n.close) { dismiss() }
                         .buttonStyle(.ledgerQuiet)
                 }
                 VStack(alignment: .leading, spacing: 12) {
