@@ -11,7 +11,7 @@
     android:configure="com.bissbilanz.android.widget.MacroWidgetConfigActivity"
     android:description="@string/widget_description"
     android:previewImage="@mipmap/ic_launcher"
-    android:initialLayout="@layout/macro_widget_preview"
+    android:initialLayout="@layout/widget_loading"
     android:previewLayout="@layout/macro_widget_preview"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable" />

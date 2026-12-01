@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Log food: the header menu's food-less entry, which opens a sheet of its own. -->
+    <string name="log_food_quick_entry">Schnelleintrag</string>
+</resources>

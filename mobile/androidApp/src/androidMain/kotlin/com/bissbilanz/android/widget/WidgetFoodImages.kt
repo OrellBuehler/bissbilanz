@@ -11,29 +11,23 @@ import com.bissbilanz.util.decodeOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.time.Clock
 
 /**
- * The pre-scaled thumbnails the home-screen widgets draw.
+ * The pre-scaled thumbnails the favorites widget draws.
  *
  * Glance can only hand the launcher a bitmap that is already on disk — a widget
  * cannot download or decode anything while it renders — so the workers prepare one
- * PNG per food here, at tile size, and the widgets only read them back.
- *
- * Both the favorites grid and the quick-add rows draw from this one directory, so
- * the whole set is prepared (and pruned) in one pass: a per-widget sweep would
- * delete the other widget's thumbnails on every run.
+ * PNG per food here, at tile size, and the widget only reads them back. The quick-add
+ * rows are text-only Ledger rows, so only favorites need one.
  */
 internal object WidgetFoodImages {
     private const val DIR_NAME = "widget_food_images"
     private const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
-    /** A little over the favorites grid's 52dp tile; the quick-add rows scale it down. */
+    /** A little over the favorites grid's 52dp tile. */
     private const val TILE_DP = 56
 
     fun directory(context: Context): File = File(context.cacheDir, DIR_NAME).apply { mkdirs() }
@@ -49,8 +43,8 @@ internal object WidgetFoodImages {
     }
 
     /**
-     * Refreshes the thumbnails of every food either widget can show, and drops the
-     * ones nothing references any more.
+     * Refreshes the thumbnails of every favorite, and drops the ones nothing
+     * references any more.
      */
     suspend fun sync(
         context: Context,
@@ -59,12 +53,7 @@ internal object WidgetFoodImages {
         json: Json,
     ) {
         val queries = db.userDataDatabaseQueries
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val ids =
-            buildSet {
-                queries.selectFavorites().executeAsList().mapTo(this) { it.id }
-                RecentFoods.load(db, json, today, QUICK_ADD_MAX_ROWS).mapTo(this) { it.id }
-            }
+        val ids = queries.selectFavorites().executeAsList().map { it.id }
         val images =
             ids.associateWith { id ->
                 queries

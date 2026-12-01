@@ -5,32 +5,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.components.AppCard
-import com.bissbilanz.android.ui.components.AppCardDefaults
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.NoticeTone
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SettingCaption
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.sync.ParkReason
 import com.bissbilanz.sync.QueuedRequest
 import com.bissbilanz.sync.SyncManager
@@ -73,12 +72,12 @@ fun PendingSyncScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
                 actions = {
                     if (waiting.isNotEmpty()) {
-                        IconButton(
+                        HeaderIconAction(
+                            icon = Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.pending_sync_retry_now),
                             onClick = { scope.launch { syncManager.syncPendingQueue() } },
                             enabled = !syncState.isSyncing,
-                        ) {
-                            Icon(Icons.Default.Refresh, stringResource(R.string.pending_sync_retry_now))
-                        }
+                        )
                     }
                 },
             )
@@ -98,135 +97,84 @@ fun PendingSyncScreen(navController: NavController) {
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding =
+                    PaddingValues(
+                        start = Dimens.ScreenPadding,
+                        end = Dimens.ScreenPadding,
+                        top = 8.dp,
+                        bottom = Dimens.ScreenPadding,
+                    ),
             ) {
                 syncState.errors.lastOrNull()?.let { error ->
-                    item {
-                        AppCard(
-                            colors = AppCardDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(Dimens.CardPadding),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                                Text(
-                                    error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                            }
-                        }
+                    item(key = "error") {
+                        LedgerNotice(
+                            text = error,
+                            icon = Icons.Default.Warning,
+                            tone = NoticeTone.Problem,
+                            modifier = Modifier.padding(bottom = Dimens.CardGap),
+                        )
                     }
                 }
 
                 if (parked.isNotEmpty()) {
                     item(key = "parked-header") {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                stringResource(R.string.pending_sync_parked_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
+                        Column {
+                            SectionHeader(stringResource(R.string.pending_sync_parked_title), value = parked.size.toString())
+                            SettingCaption(
                                 stringResource(R.string.pending_sync_parked_detail),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Modifier.padding(top = 10.dp, bottom = 4.dp),
                             )
                         }
                     }
                     items(parked, key = { "parked-${it.id}" }) { request ->
-                        AppCard(
-                            colors = AppCardDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(
-                                        iconFor(request.operation),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
-                                    Column {
-                                        Text(
-                                            stringResource(labelFor(request.operation)),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onErrorContainer,
-                                        )
-                                        request.failureReason?.let { reason ->
-                                            Text(
-                                                stringResource(R.string.pending_sync_parked_reason, parkedReasonText(reason)),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                            )
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    TextButton(onClick = {
-                                        scope.launch { syncManager.discardParked(request.id) }
-                                    }, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                                        )
-                                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(stringResource(R.string.pending_sync_discard))
-                                    }
-                                    TextButton(
-                                        onClick = { scope.launch { syncManager.retryParked(request.id) } },
-                                        enabled = !syncState.isSyncing,
-                                        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Refresh,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                                        )
-                                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(stringResource(R.string.pending_sync_retry))
-                                    }
-                                }
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                            Text(
+                                stringResource(labelFor(request.operation)),
+                                style = Ledger.type.bodyDense,
+                                color = Ledger.colors.ink,
+                            )
+                            request.failureReason?.let { reason ->
+                                Text(
+                                    stringResource(R.string.pending_sync_parked_reason, parkedReasonText(reason)),
+                                    style = Ledger.type.label,
+                                    color = Ledger.colors.destructive,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                LinkAction(
+                                    stringResource(R.string.pending_sync_retry),
+                                    { scope.launch { syncManager.retryParked(request.id) } },
+                                    enabled = !syncState.isSyncing,
+                                )
+                                LinkAction(
+                                    stringResource(R.string.pending_sync_discard),
+                                    { scope.launch { syncManager.discardParked(request.id) } },
+                                    color = Ledger.colors.destructive,
+                                )
+                            }
+                            HairlineRule()
                         }
                     }
+                    item(key = "parked-gap") { Spacer(modifier = Modifier.height(Dimens.CardGap + 8.dp)) }
                 }
 
-                items(waiting, key = { it.id }) { request ->
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = {
-                                Icon(
-                                    iconFor(request.operation),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            headlineContent = { Text(stringResource(labelFor(request.operation))) },
-                            supportingContent = {
+                if (waiting.isNotEmpty()) {
+                    item(key = "waiting-header") {
+                        SectionHeader(stringResource(R.string.pending_sync_waiting_title), value = waiting.size.toString())
+                    }
+                    items(waiting, key = { it.id }) { request ->
+                        LedgerRow(
+                            label = stringResource(labelFor(request.operation)),
+                            value =
                                 if (request.retryCount > 0) {
-                                    Text(
-                                        stringResource(R.string.pending_sync_retry_count, request.retryCount),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                            },
+                                    stringResource(R.string.pending_sync_retry_count, request.retryCount)
+                                } else {
+                                    null
+                                },
+                            valueStyle = Ledger.type.label,
+                            valueColor = Ledger.colors.warning,
+                            minHeight = Dimens.RowHeight + 4.dp,
                         )
                     }
                 }
@@ -234,25 +182,6 @@ fun PendingSyncScreen(navController: NavController) {
         }
     }
 }
-
-private fun iconFor(op: SyncOperation): ImageVector =
-    when (op) {
-        is SyncOperation.DeleteFood,
-        is SyncOperation.DeleteEntry,
-        is SyncOperation.DeleteRecipe,
-        is SyncOperation.DeleteSleep,
-        is SyncOperation.DeleteSupplement,
-        -> Icons.Default.Delete
-
-        is SyncOperation.UpdateFood,
-        is SyncOperation.UpdateEntry,
-        is SyncOperation.UpdateRecipe,
-        is SyncOperation.UpdateSleep,
-        is SyncOperation.UpdateSupplement,
-        -> Icons.Default.Edit
-
-        else -> Icons.Default.Sync
-    }
 
 @Composable
 private fun parkedReasonText(reason: String): String =

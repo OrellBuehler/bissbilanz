@@ -2,10 +2,10 @@
 <resources>
     <!-- Widget picker labels: without android:label on the receiver every widget
          shows up as "Bissbilanz", so they are indistinguishable in the list. -->
-    <string name="macro_widget_title">Macro Rings</string>
+    <string name="macro_widget_title">Macros</string>
     <string name="scan_widget_title">Scan Barcode</string>
     <string name="favorites_widget_title">Favorites</string>
-    <string name="widget_description">Daily macro progress rings showing calories, protein, carbs, fat, and fiber</string>
+    <string name="widget_description">Calories left and today\'s protein, carbs, fat and fiber against your goals</string>
     <string name="scan_widget_description">Tap to open the barcode scanner</string>
     <string name="scan_widget_content_desc">Scan barcode</string>
     <string name="weight_widget_description">View and log today\'s weight</string>
@@ -1775,4 +1775,47 @@
     <string name="chat_outcome_stopped">Stopped.</string>
     <string name="chat_outcome_expired">The confirmation expired.</string>
     <string name="chat_outcome_interrupted">The answer was interrupted.</string>
+    <!-- Ledger redesign -->
+    <string name="ledger_tab_today">Today</string>
+    <string name="ledger_tab_more">More</string>
+    <string name="ledger_tab_supplements">Supplements</string>
+    <string name="ledger_tab_suggestions">Suggestions</string>
+    <string name="ledger_log_food">Log food</string>
+    <string name="action_close">Close</string>
+    <string name="dashboard_kcal_left">kcal left</string>
+    <string name="dashboard_kcal_over">kcal over</string>
+    <string name="dashboard_kcal_eaten">%1$s eaten</string>
+    <string name="dashboard_kcal_goal">%1$s goal</string>
+    <string name="dashboard_add_to_meal">Add to %1$s</string>
+    <string name="log_food_log_to">Log to</string>
+    <string name="log_food_tab_all">All foods</string>
+    <string name="log_food_pick_meal">Choose meal</string>
+    <string name="log_food_pick_date">Choose day</string>
+    <string name="log_food_more_actions">More ways to log</string>
+    <string name="log_food_add_one">Add one serving of %1$s</string>
+    <string name="log_food_add_amount">Add %1$s</string>
+    <string name="log_food_leaves">leaves %1$s kcal today</string>
+    <string name="log_food_show_nutrients">Nutrients</string>
+    <string name="log_food_less">Less</string>
+    <string name="log_food_more">More</string>
+    <string name="log_food_scan">Scan barcode</string>
+    <string name="log_food_load_more">Show more</string>
+    <string name="log_food_eaten_at">At %1$s</string>
+    <string name="food_detail_per_amount">per %1$s</string>
+    <string name="food_detail_log_to">Log to %1$s</string>
+    <string name="food_detail_log_details">Log with details…</string>
+    <string name="food_detail_more_actions">More actions</string>
+    <string name="food_detail_split_description">Calories by macro: protein %1$d percent, carbs %2$d percent, fat %3$d percent</string>
+    <string name="food_detail_barcode">Barcode</string>
+    <string name="insights_nova_entries">%1$d entries, %2$d%% tagged</string>
+    <string name="insights_nova_unprocessed">Unprocessed</string>
+    <string name="insights_nova_processed">Processed</string>
+    <string name="insights_nova_split_description">%1$d percent unprocessed, %2$d percent processed</string>
+    <string name="insights_omega_limit_tick">4:1 ideal limit</string>
+    <string name="insights_omega_scale_description">Omega 6 to 3 ratio %1$s on a scale from 1:1 to 10:1, the good zone ending at 4:1</string>
+    <string name="insights_dii_scale_description">Inflammatory index %1$s on a scale from minus 5 to plus 5</string>
+    <string name="insights_score_scale_description">%1$s of 100</string>
+    <string name="insights_range_7_short">7d</string>
+    <string name="insights_range_30_short">30d</string>
+    <string name="insights_range_90_short">90d</string>
 </resources>

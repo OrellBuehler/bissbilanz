@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker's preview of the Day overview widget: a sample day in the widget's own
+     layout. Only classes RemoteViews accepts (no plain <View>). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/widget_ground"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <TextView
+        style="@style/WidgetText.Eyebrow"
+        android:text="@string/day_overview_today" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="bottom"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetText.Figure"
+            android:text="@string/widget_preview_kcal_left" />
+
+        <TextView
+            style="@style/WidgetText.Unit"
+            android:layout_marginStart="8dp"
+            android:paddingBottom="7dp"
+            android:text="@string/dashboard_kcal_left" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="10dp">
+
+        <ImageView style="@style/WidgetPreviewBar" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:weightSum="1">
+
+            <ImageView
+                style="@style/WidgetPreviewBar"
+                android:layout_width="0dp"
+                android:layout_weight="0.66"
+                android:backgroundTint="@color/widget_accent" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/widget_preview_eaten" />
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/widget_preview_goal" />
+    </LinearLayout>
+
+    <include
+        layout="@layout/widget_preview_macros"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp" />
+
+    <ImageView
+        style="@style/WidgetHairline"
+        android:layout_marginTop="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingVertical="6dp">
+
+        <TextView
+            style="@style/WidgetText.Body"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/meal_type_breakfast"
+            android:textSize="13sp" />
+
+        <TextView
+            style="@style/WidgetText.RowValue"
+            android:text="@string/widget_preview_breakfast" />
+    </LinearLayout>
+
+    <ImageView style="@style/WidgetHairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingVertical="6dp">
+
+        <TextView
+            style="@style/WidgetText.Body"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/meal_type_lunch"
+            android:textSize="13sp" />
+
+        <TextView
+            style="@style/WidgetText.RowValue"
+            android:text="@string/widget_preview_lunch" />
+    </LinearLayout>
+
+    <ImageView style="@style/WidgetHairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingVertical="6dp">
+
+        <TextView
+            style="@style/WidgetText.Body"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/meal_type_dinner"
+            android:textSize="13sp" />
+
+        <TextView
+            style="@style/WidgetText.RowValue"
+            android:text="@string/widget_preview_dinner" />
+    </LinearLayout>
+
+    <ImageView style="@style/WidgetHairline" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        style="@style/WidgetText.Button"
+        android:layout_width="match_parent"
+        android:text="@string/day_overview_log_food" />
+</LinearLayout>

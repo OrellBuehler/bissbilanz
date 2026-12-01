@@ -3,6 +3,16 @@
 		{
 			"filename": "app-logo.png",
 			"idiom": "universal"
+		},
+		{
+			"appearances": [
+				{
+					"appearance": "luminosity",
+					"value": "dark"
+				}
+			],
+			"filename": "app-logo-dark.png",
+			"idiom": "universal"
 		}
 	],
 	"info": {

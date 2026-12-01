@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Labels, verdicts and chart descriptions for the Ledger versions of the Insights overview,
+  weight and sleep tabs and of the assistant (chat, AI tasks).
+  Android merges every file in values/, so these resolve exactly like the ones in strings.xml.
+-->
+<resources>
+
+    <!-- Correlations -->
+    <string name="insights_correlation_strong">Strong</string>
+    <string name="insights_correlation_moderate">Moderate</string>
+    <string name="insights_correlation_weak">Weak</string>
+    <string name="insights_correlation_scale_description">Correlation %1$s on a scale from minus 1 to plus 1</string>
+    <string name="insights_correlation_with_weight">%1$s and weight</string>
+    <string name="insights_correlation_with_sleep">%1$s and sleep quality</string>
+
+    <!-- Overview -->
+    <string name="insights_trend_chart_description">%1$s over %2$d days, lowest %3$s, highest %4$s</string>
+    <string name="insights_grams_avg_value">%1$s g</string>
+    <string name="insights_meal_split_item">%1$s %2$d percent</string>
+    <string name="insights_of_goal">of goal</string>
+    <string name="insights_radar_axis_description">%1$s %2$d percent of goal</string>
+    <string name="insights_heatmap_description">%1$s: %2$d days on target, %3$d over, %4$d under</string>
+    <string name="insights_macro_sources_share_header">Share of total</string>
+
+    <!-- Weight -->
+    <string name="insights_plateau_cause_label">Likely cause</string>
+    <string name="insights_sodium_next_day_label">Next-day weight after high sodium</string>
+    <plurals name="insights_caloric_lag_unit">
+        <item quantity="one">day lag</item>
+        <item quantity="other">day lag</item>
+    </plurals>
+    <string name="insights_eating_window_figure_label">h avg eating window</string>
+    <string name="insights_meal_hours_description">Meals by hour of the day, most around %1$d:00</string>
+    <string name="insights_adequacy_figure_label" formatted="false">nutrients at 80% or more</string>
+    <string name="insights_of_days">share of days</string>
+
+    <!-- Sleep -->
+    <string name="insights_sleep_duration_figure_label">h avg sleep</string>
+    <string name="insights_sleep_row_value">%1$s h · %2$s/10</string>
+    <string name="insights_sleep_quality_scale_description">Sleep quality %1$s on a scale from 0 to 10</string>
+    <string name="insights_evening_delta_label">sleep quality, light vs. heavy evening</string>
+    <string name="insights_hours_value">%1$s h</string>
+    <string name="insights_caffeine_cutoff_label">caffeine cut-off</string>
+    <plurals name="insights_nights">
+        <item quantity="one">%1$d night</item>
+        <item quantity="other">%1$d nights</item>
+    </plurals>
+
+    <!-- Assistant -->
+    <string name="chat_suggestions_title">Try asking</string>
+    <string name="ai_task_photos_header">Photos</string>
+
+</resources>

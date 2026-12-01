@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_preview_eaten">1460 gegessen</string>
+    <string name="widget_preview_goal">Ziel 2200</string>
+    <string name="widget_preview_food_1">Griechischer Joghurt</string>
+    <string name="widget_preview_food_2">Banane</string>
+    <string name="widget_preview_food_3">Haferflocken</string>
+    <string name="widget_preview_weight">82,3</string>
+</resources>

@@ -11,4 +11,5 @@
     android:description="@string/quick_add_widget_description"
     android:previewImage="@mipmap/ic_launcher_round"
     android:initialLayout="@layout/widget_loading"
+    android:previewLayout="@layout/quick_add_widget_preview"
     android:widgetCategory="home_screen" />

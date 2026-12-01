@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="macro_widget_title">Makro-Ringe</string>
+    <string name="macro_widget_title">Makros</string>
     <string name="scan_widget_title">Barcode scannen</string>
     <string name="favorites_widget_title">Favoriten</string>
-    <string name="widget_description">Tägliche Makro-Fortschrittsringe für Kalorien, Protein, Kohlenhydrate, Fett und Ballaststoffe</string>
+    <string name="widget_description">Übrige Kalorien und heutiges Protein, Kohlenhydrate, Fett und Ballaststoffe gegenüber deinen Zielen</string>
     <string name="scan_widget_description">Tippen, um den Barcode-Scanner zu öffnen</string>
     <string name="scan_widget_content_desc">Barcode scannen</string>
     <string name="weight_widget_description">Gewicht heute anzeigen und erfassen</string>
@@ -1773,4 +1773,47 @@
     <string name="chat_outcome_stopped">Gestoppt.</string>
     <string name="chat_outcome_expired">Die Bestätigung ist abgelaufen.</string>
     <string name="chat_outcome_interrupted">Die Antwort wurde unterbrochen.</string>
+    <!-- Ledger redesign -->
+    <string name="ledger_tab_today">Heute</string>
+    <string name="ledger_tab_more">Mehr</string>
+    <string name="ledger_tab_supplements">Supplemente</string>
+    <string name="ledger_tab_suggestions">Vorschläge</string>
+    <string name="ledger_log_food">Essen erfassen</string>
+    <string name="action_close">Schließen</string>
+    <string name="dashboard_kcal_left">kcal übrig</string>
+    <string name="dashboard_kcal_over">kcal zu viel</string>
+    <string name="dashboard_kcal_eaten">%1$s gegessen</string>
+    <string name="dashboard_kcal_goal">Ziel %1$s</string>
+    <string name="dashboard_add_to_meal">Zu %1$s hinzufügen</string>
+    <string name="log_food_log_to">Erfassen für</string>
+    <string name="log_food_tab_all">Alle Lebensmittel</string>
+    <string name="log_food_pick_meal">Mahlzeit wählen</string>
+    <string name="log_food_pick_date">Tag wählen</string>
+    <string name="log_food_more_actions">Weitere Wege zum Erfassen</string>
+    <string name="log_food_add_one">Eine Portion %1$s hinzufügen</string>
+    <string name="log_food_add_amount">%1$s hinzufügen</string>
+    <string name="log_food_leaves">heute noch %1$s kcal</string>
+    <string name="log_food_show_nutrients">Nährwerte</string>
+    <string name="log_food_less">Weniger</string>
+    <string name="log_food_more">Mehr</string>
+    <string name="log_food_scan">Barcode scannen</string>
+    <string name="log_food_load_more">Mehr anzeigen</string>
+    <string name="log_food_eaten_at">Um %1$s</string>
+    <string name="food_detail_per_amount">pro %1$s</string>
+    <string name="food_detail_log_to">%1$s erfassen</string>
+    <string name="food_detail_log_details">Mit Details erfassen…</string>
+    <string name="food_detail_more_actions">Weitere Aktionen</string>
+    <string name="food_detail_split_description">Kalorien nach Makro: Protein %1$d Prozent, Kohlenhydrate %2$d Prozent, Fett %3$d Prozent</string>
+    <string name="food_detail_barcode">Barcode</string>
+    <string name="insights_nova_entries">%1$d Einträge, %2$d%% zugeordnet</string>
+    <string name="insights_nova_unprocessed">Unverarbeitet</string>
+    <string name="insights_nova_processed">Verarbeitet</string>
+    <string name="insights_nova_split_description">%1$d Prozent unverarbeitet, %2$d Prozent verarbeitet</string>
+    <string name="insights_omega_limit_tick">4:1 Grenze</string>
+    <string name="insights_omega_scale_description">Omega-6-zu-3-Verhältnis %1$s auf einer Skala von 1:1 bis 10:1, der gute Bereich endet bei 4:1</string>
+    <string name="insights_dii_scale_description">Entzündungsindex %1$s auf einer Skala von minus 5 bis plus 5</string>
+    <string name="insights_score_scale_description">%1$s von 100</string>
+    <string name="insights_range_7_short">7T</string>
+    <string name="insights_range_30_short">30T</string>
+    <string name="insights_range_90_short">90T</string>
 </resources>

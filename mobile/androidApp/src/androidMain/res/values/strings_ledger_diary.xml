@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Labels of the Ledger diary and body tracking screens: day log, entry sheet, weight, sleep,
+  fasting, supplements, calendar and recipe suggestions.
+  Android merges every file in values/, so these resolve exactly like the ones in strings.xml.
+-->
+<resources>
+
+    <!-- Shared -->
+    <string name="ledger_expanded">Expanded</string>
+    <string name="ledger_collapsed">Collapsed</string>
+
+    <!-- Entry sheet -->
+    <string name="ledger_entry_details_section">Details</string>
+    <string name="ledger_entry_nutrition_section">Nutrition</string>
+
+    <!-- Weight -->
+    <string name="ledger_weight_chart_description">Weight trend chart</string>
+    <string name="ledger_weight_trend">Trend</string>
+    <string name="ledger_weight_change">Change</string>
+    <string name="ledger_weight_projected">Projected</string>
+    <string name="ledger_weight_projection">Projection</string>
+    <string name="ledger_weight_entries">Entries</string>
+    <string name="ledger_weight_target">Target</string>
+    <string name="ledger_weight_target_date">Target date</string>
+    <string name="ledger_weight_to_go">To go</string>
+
+    <!-- Sleep -->
+    <string name="ledger_sleep_quality">Quality</string>
+    <string name="ledger_sleep_duration_chart_description">Hours slept per night</string>
+    <string name="ledger_sleep_quality_chart_description">Sleep quality per night, out of 10</string>
+
+    <!-- Fasting -->
+    <string name="ledger_fasting_this_fast">This fast</string>
+    <string name="ledger_fasting_to_go">%1$s to go</string>
+    <string name="ledger_fasting_duration">Duration</string>
+    <string name="ledger_hours_value">%1$d h</string>
+
+    <!-- Supplements -->
+    <string name="ledger_supplements_taken_today">taken today</string>
+    <string name="ledger_supplement_history_period">Period</string>
+    <string name="ledger_supplement_history_taken_share">taken, %1$d of %2$d</string>
+
+    <!-- Recipe suggestions -->
+    <string name="ledger_suggestions_section">Suggestions</string>
+
+</resources>

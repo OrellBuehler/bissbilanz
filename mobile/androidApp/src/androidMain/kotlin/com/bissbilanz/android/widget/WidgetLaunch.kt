@@ -4,22 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.padding
-import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
 import com.bissbilanz.android.MainActivity
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.AppLanguage
@@ -96,25 +82,5 @@ internal fun localizedContext(): Context {
 @Composable
 internal fun SignedOutWidgetContent() {
     val context = localizedContext()
-    Box(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .clickable(actionStartActivity<MainActivity>())
-                .padding(8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = context.getString(R.string.widget_signed_out),
-            style =
-                TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            maxLines = 3,
-        )
-    }
+    WidgetMessage(context.getString(R.string.widget_signed_out), actionStartActivity<MainActivity>())
 }

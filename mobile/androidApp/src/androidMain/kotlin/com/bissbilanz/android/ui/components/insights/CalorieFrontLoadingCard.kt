@@ -1,51 +1,60 @@
 package com.bissbilanz.android.ui.components.insights
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.FrontLoadingResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.MacroSplitBar
+import com.bissbilanz.android.ui.components.ShareCaption
+import com.bissbilanz.android.ui.components.SplitSegment
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlin.math.roundToInt
 
+/**
+ * Calorie front-loading: the share of calories eaten before 2pm as the figure and as a split
+ * bar with its legend, then on how many days that share passed half.
+ */
 @Composable
 fun CalorieFrontLoadingCard(result: FrontLoadingResult) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_front_loading_title), sectionId = "calorie_front") {
-            Text(
-                stringResource(R.string.insights_needs_timed_food_days_7),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_timed_food_days_7))
         }
         return
     }
+    val morning = result.avgMorningPct.roundToInt().coerceIn(0, 100)
+    val afternoon = 100 - morning
     CollapsibleCard(title = stringResource(R.string.insights_front_loading_title), sectionId = "calorie_front") {
-        Text(
-            "${result.avgMorningPct.roundToInt()}%",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = CaloriesBlue.macroTextTone(),
+        InsightFigure("$morning%", stringResource(R.string.insights_front_loading_before_2pm))
+        Spacer(Modifier.height(10.dp))
+        MacroSplitBar(
+            segments =
+                listOf(
+                    SplitSegment(morning.toFloat(), Ledger.colors.ink),
+                    SplitSegment(afternoon.toFloat(), Ledger.colors.tertiary),
+                ),
+            contentDescription = stringResource(R.string.insights_front_loading_split_description, morning, afternoon),
         )
-        Text(
-            stringResource(R.string.insights_front_loading_before_2pm),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.insights_front_loading_days, result.daysAbove50Pct, result.totalDays),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            ShareCaption(stringResource(R.string.insights_front_loading_before), "$morning%")
+            ShareCaption(stringResource(R.string.insights_front_loading_after), "$afternoon%")
+        }
+        Spacer(Modifier.height(6.dp))
+        LedgerRow(
+            label = stringResource(R.string.insights_front_loading_days_label),
+            value = "${result.daysAbove50Pct} / ${result.totalDays}",
+            minHeight = 36.dp,
         )
     }
 }

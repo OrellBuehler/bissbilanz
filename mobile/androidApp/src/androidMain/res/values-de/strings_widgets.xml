@@ -30,7 +30,7 @@
 
     <!-- Macro widget configuration -->
     <string name="macro_widget_config_title">Widget konfigurieren</string>
-    <string name="macro_widget_config_subtitle">Wähle die anzuzeigenden Makros:</string>
+    <string name="macro_widget_config_subtitle">Auf dem Widget angezeigt</string>
     <string name="macro_widget_config_save">Speichern</string>
 
     <string-array name="assistant_feature_log_food">
