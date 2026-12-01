@@ -75,6 +75,7 @@ import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
+import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatShortDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -672,7 +673,7 @@ private fun FastingInstantDialog(
                         index = 2,
                         count = 3,
                     ) {
-                        Text(formatShortDate(date), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(formatDayMonth(date), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 LedgerTimePicker(state = timeState)
