@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
 	import LabelScanModal from '$lib/components/label/LabelScanModal.svelte';
 	import NutriScoreSelector from '$lib/components/quality/NutriScoreSelector.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import ScanText from '@lucide/svelte/icons/scan-text';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Check from '@lucide/svelte/icons/check';
 	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
-	import NumberInput from '$lib/components/shared/NumberInput.svelte';
+	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import LedgerFormField from '$lib/components/foods/LedgerFormField.svelte';
+	import NumberFieldRow from '$lib/components/foods/NumberFieldRow.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { cn } from '$lib/utils';
 	import { servingUnitValues, type ServingUnit } from '$lib/units';
 	import { round2 } from '$lib/utils/number';
 	import { ALL_NUTRIENTS, DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
@@ -76,6 +78,12 @@
 		onImageRemove?: () => Promise<void>;
 		uploading?: boolean;
 		visibleNutrients?: string[];
+		/**
+		 * Whether Save can run now. Bound by a caller that puts the Save button in
+		 * its own bottom bar (and calls `save()`); without it the form shows its own.
+		 */
+		canSave?: boolean;
+		externalSave?: boolean;
 	};
 
 	let {
@@ -86,7 +94,9 @@
 		onImageUpload,
 		onImageRemove,
 		uploading = false,
-		visibleNutrients = DEFAULT_VISIBLE_NUTRIENTS
+		visibleNutrients = DEFAULT_VISIBLE_NUTRIENTS,
+		canSave = $bindable(false),
+		externalSave = false
 	}: Props = $props();
 
 	let showAdvanced = $state(false);
@@ -139,6 +149,10 @@
 
 	let isValid = $derived(form.name.trim().length > 0 && form.servingSize > 0);
 
+	$effect(() => {
+		canSave = isValid && !saving && !uploading;
+	});
+
 	let expectedCalories = $derived(
 		Math.round(form.protein * 4 + form.carbs * 4 + form.fat * 9 + form.fiber * 2)
 	);
@@ -151,6 +165,7 @@
 	});
 
 	async function handleSave() {
+		if (!isValid || saving) return;
 		saving = true;
 		try {
 			await onSave(form);
@@ -158,156 +173,195 @@
 			saving = false;
 		}
 	}
+
+	/** Saves the form; for a caller that renders Save in its own bottom bar. */
+	export function save() {
+		return handleSave();
+	}
+
+	const unitShort = (unit: string) => unit.replace('_', ' ');
 </script>
 
-{#if onImageUpload}
-	<div class="mb-4">
-		<ImageUploadField
-			name={form.name}
-			{imageUrl}
-			{uploading}
-			onUpload={onImageUpload}
-			onRemove={onImageRemove}
-		/>
-	</div>
-{/if}
+<!--
+	The food form as a ledger: text in outlined fields under their labels,
+	every number a label-left row with a compact mono field, grouped under
+	section headers. Save lives in the sheet's bottom bar.
+-->
+<div class="flex flex-col gap-7">
+	<div class="flex flex-col gap-5">
+		{#if onImageUpload}
+			<ImageUploadField
+				name={form.name}
+				{imageUrl}
+				{uploading}
+				onUpload={onImageUpload}
+				onRemove={onImageRemove}
+			/>
+		{/if}
 
-<div class="grid gap-3">
-	<div class="grid gap-1.5">
-		<Label for="name">{m.food_form_name()}</Label>
-		<Input id="name" bind:value={form.name} />
-	</div>
-	<div class="grid gap-1.5">
-		<Label for="brand">{m.food_form_brand()}</Label>
-		<Input id="brand" bind:value={form.brand} />
-	</div>
-	<div class="grid gap-1.5">
-		<Label for="barcode">{m.food_form_barcode()}</Label>
-		<div class="flex min-w-0 gap-2">
-			<Input id="barcode" bind:value={form.barcode} class="min-w-0 flex-1" />
-			<Button
-				type="button"
-				variant="outline"
-				size="icon"
-				aria-label={m.dashboard_scan()}
-				onclick={() => (scanOpen = true)}
-			>
-				<ScanBarcode class="size-4" />
-			</Button>
-		</div>
-	</div>
-	<Button
-		type="button"
-		variant="outline"
-		class="w-full justify-center sm:w-auto"
-		onclick={() => (labelScanOpen = true)}
-	>
-		<ScanText class="size-4" />
-		{m.label_scan_button()}
-	</Button>
-	<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-		<div class="grid gap-1.5">
-			<Label for="servingSize">{m.food_form_serving_size()}</Label>
-			<NumberInput
-				id="servingSize"
-				bind:value={() => form.servingSize, (v) => (form.servingSize = v ?? 0)}
-			/>
-		</div>
-		<div class="grid gap-1.5">
-			<Label for={`${formId}-field-1`}>{m.food_form_unit()}</Label>
-			<Select.Root type="single" bind:value={form.servingUnit}>
-				<Select.Trigger id={`${formId}-field-1`}>
-					{unitOptions.find((o) => o.value === form.servingUnit)?.label() ?? form.servingUnit}
-				</Select.Trigger>
-				<Select.Content>
-					{#each unitOptions as unit}
-						<Select.Item value={unit.value}>{unit.label()}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-	</div>
-	<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-		<div class="grid gap-1.5">
-			<Label for="calories">{m.food_form_calories()}</Label>
-			<NumberInput
-				id="calories"
-				bind:value={() => form.calories, (v) => (form.calories = v ?? 0)}
-			/>
-		</div>
-		<div class="grid gap-1.5">
-			<Label for="protein">{m.food_form_protein()}</Label>
-			<NumberInput id="protein" bind:value={() => form.protein, (v) => (form.protein = v ?? 0)} />
-		</div>
-		<div class="grid gap-1.5">
-			<Label for="carbs">{m.food_form_carbs()}</Label>
-			<NumberInput id="carbs" bind:value={() => form.carbs, (v) => (form.carbs = v ?? 0)} />
-		</div>
-		<div class="grid gap-1.5">
-			<Label for="fat">{m.food_form_fat()}</Label>
-			<NumberInput id="fat" bind:value={() => form.fat, (v) => (form.fat = v ?? 0)} />
-		</div>
-		<div class="grid gap-1.5">
-			<Label for="fiber">{m.food_form_fiber()}</Label>
-			<NumberInput id="fiber" bind:value={() => form.fiber, (v) => (form.fiber = v ?? 0)} />
-		</div>
+		<LedgerFormField id="name" label={m.food_form_name()}>
+			<Input id="name" bind:value={form.name} autocomplete="off" />
+		</LedgerFormField>
+		<LedgerFormField id="brand" label={m.food_form_brand()}>
+			<Input id="brand" bind:value={form.brand} autocomplete="off" />
+		</LedgerFormField>
+		<LedgerFormField id="barcode" label={m.food_form_barcode()}>
+			<div class="relative min-w-0">
+				<Input id="barcode" bind:value={form.barcode} autocomplete="off" class="num pr-12" />
+				<button
+					type="button"
+					class="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-[8px] text-ink hover:bg-raised"
+					aria-label={m.dashboard_scan()}
+					title={m.dashboard_scan()}
+					onclick={() => (scanOpen = true)}
+				>
+					<ScanBarcode class="size-5" />
+				</button>
+			</div>
+		</LedgerFormField>
+
+		{#if form.labels !== undefined}
+			<FoodLabelsInput labels={form.labels} onChange={(labels) => (form.labels = labels)} />
+		{/if}
+
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<Label for="{formId}-favorite" class="type-body font-normal text-ink">
+					{m.food_form_favorite()}
+				</Label>
+			{/snippet}
+			{#snippet valueContent()}
+				<Switch id="{formId}-favorite" bind:checked={form.isFavorite} />
+			{/snippet}
+		</LedgerRow>
 	</div>
 
-	<!-- Advanced Nutrients (organized by category) -->
-	<Collapsible.Root bind:open={showAdvanced}>
-		<Collapsible.Trigger
-			class="flex w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+	<section class="flex flex-col" aria-labelledby="{formId}-macros">
+		<SectionHeader id="{formId}-macros" title={m.ledger_foods_macros()}>
+			{#snippet trailing()}
+				<button
+					type="button"
+					class="type-label -mr-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 font-medium text-ledger-accent hover:bg-raised"
+					onclick={() => (labelScanOpen = true)}
+				>
+					<ScanText class="size-4" />
+					{m.label_scan_button()}
+				</button>
+			{/snippet}
+		</SectionHeader>
+		<NumberFieldRow
+			id="servingSize"
+			label={m.food_form_serving_size()}
+			bind:value={() => form.servingSize, (v) => (form.servingSize = v ?? 0)}
+			inputClass="w-24"
 		>
-			{#if showAdvanced}
-				<ChevronDown class="size-4" />
-			{:else}
-				<ChevronRight class="size-4" />
-			{/if}
-			{m.food_form_advanced()}
-		</Collapsible.Trigger>
-		<Collapsible.Content>
-			<div class="space-y-3">
+			{#snippet after()}
+				<Select.Root type="single" bind:value={form.servingUnit}>
+					<Select.Trigger
+						id="{formId}-unit"
+						class="h-10 w-[5.5rem] px-3 font-mono"
+						aria-label={m.food_form_unit()}
+					>
+						{unitShort(form.servingUnit)}
+					</Select.Trigger>
+					<Select.Content>
+						{#each unitOptions as unit (unit.value)}
+							<Select.Item value={unit.value} label={unit.label()}>{unit.label()}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</NumberFieldRow>
+		<NumberFieldRow
+			id="calories"
+			label={m.food_form_calories()}
+			unit="kcal"
+			bind:value={() => form.calories, (v) => (form.calories = v ?? 0)}
+		/>
+		<NumberFieldRow
+			id="protein"
+			label={m.food_form_protein()}
+			unit="g"
+			bind:value={() => form.protein, (v) => (form.protein = v ?? 0)}
+		/>
+		<NumberFieldRow
+			id="carbs"
+			label={m.food_form_carbs()}
+			unit="g"
+			bind:value={() => form.carbs, (v) => (form.carbs = v ?? 0)}
+		/>
+		<NumberFieldRow
+			id="fat"
+			label={m.food_form_fat()}
+			unit="g"
+			bind:value={() => form.fat, (v) => (form.fat = v ?? 0)}
+		/>
+		<NumberFieldRow
+			id="fiber"
+			label={m.food_form_fiber()}
+			unit="g"
+			bind:value={() => form.fiber, (v) => (form.fiber = v ?? 0)}
+		/>
+		{#if calorieMismatch}
+			<p class="type-label pt-2.5 text-warning" role="status">
+				<MonoText
+					text={m.food_form_calorie_hint({
+						expected: String(expectedCalories),
+						actual: String(form.calories)
+					})}
+				/>
+			</p>
+		{/if}
+	</section>
+
+	<section class="flex flex-col" aria-labelledby="{formId}-more">
+		<SectionHeader
+			id="{formId}-more"
+			title={m.food_form_advanced()}
+			onTitleClick={() => (showAdvanced = !showAdvanced)}
+			titleExpanded={showAdvanced}
+		>
+			{#snippet trailing()}
+				<button
+					type="button"
+					tabindex="-1"
+					aria-hidden="true"
+					class="flex size-9 items-center justify-center text-ink-secondary"
+					onclick={() => (showAdvanced = !showAdvanced)}
+				>
+					<ChevronDown class={cn('size-4 transition-transform', showAdvanced && 'rotate-180')} />
+				</button>
+			{/snippet}
+		</SectionHeader>
+		{#if showAdvanced}
+			<LedgerRow labelSize="dense" class="min-h-14">
+				{#snippet labelContent()}
+					<span class="type-body-dense text-ink" id="{formId}-nutriscore"
+						>{m.quality_nutriscore()}</span
+					>
+				{/snippet}
+				{#snippet valueContent()}
+					<NutriScoreSelector
+						value={form.nutriScore ?? null}
+						onchange={(v) => (form.nutriScore = v)}
+					/>
+				{/snippet}
+			</LedgerRow>
+			<div class="mt-6">
 				<NutrientCategoryInputs
 					values={form as Record<string, number | null | undefined>}
 					onChange={(key, v) => (form[key] = v)}
 					{visibleNutrients}
 				/>
-
-				<!-- Nutri-Score -->
-				<div class="rounded-md border p-3 space-y-2">
-					<Label>{m.quality_nutriscore()}</Label>
-					<NutriScoreSelector
-						value={form.nutriScore ?? null}
-						onchange={(v) => (form.nutriScore = v)}
-					/>
-				</div>
 			</div>
-		</Collapsible.Content>
-	</Collapsible.Root>
+		{/if}
+	</section>
 
-	{#if form.labels !== undefined}
-		<FoodLabelsInput labels={form.labels} onChange={(labels) => (form.labels = labels)} />
+	{#if !externalSave}
+		<Button size="lg" class="w-full" disabled={!canSave} onclick={handleSave}>
+			{m.food_form_save()}
+		</Button>
 	{/if}
-
-	{#if calorieMismatch}
-		<p
-			class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-		>
-			{m.food_form_calorie_hint({
-				expected: String(expectedCalories),
-				actual: String(form.calories)
-			})}
-		</p>
-	{/if}
-
-	<div class="flex items-center gap-2">
-		<Checkbox id="favorite" bind:checked={form.isFavorite} />
-		<Label for="favorite">{m.food_form_favorite()}</Label>
-	</div>
-	<Button class="w-full sm:w-auto" disabled={!isValid || saving || uploading} onclick={handleSave}>
-		<Check class="size-4" />
-		{m.food_form_save()}
-	</Button>
 </div>
 
 <BarcodeScanModal

@@ -8,7 +8,7 @@
 		count,
 		perPage,
 		page = $bindable(1),
-		class: className = 'mt-4'
+		class: className = 'mt-5'
 	}: { count: number; perPage: number; page?: number; class?: string } = $props();
 
 	const totalPages = $derived(Math.max(1, Math.ceil(count / perPage)));
@@ -18,12 +18,13 @@
 	});
 </script>
 
+<!-- Ledger pager: text buttons, mono page numbers, the current page outlined in ink. -->
 {#if count > perPage}
 	<Pagination.Root {count} {perPage} bind:page class={className}>
 		{#snippet children({ pages, currentPage })}
 			<Pagination.Content>
 				<Pagination.Item>
-					<Pagination.PrevButton>
+					<Pagination.PrevButton aria-label={m.pagination_previous()}>
 						<ChevronLeft class="size-4" />
 						<span class="hidden sm:block">{m.pagination_previous()}</span>
 					</Pagination.PrevButton>
@@ -42,7 +43,7 @@
 					{/if}
 				{/each}
 				<Pagination.Item>
-					<Pagination.NextButton>
+					<Pagination.NextButton aria-label={m.pagination_next()}>
 						<span class="hidden sm:block">{m.pagination_next()}</span>
 						<ChevronRight class="size-4" />
 					</Pagination.NextButton>

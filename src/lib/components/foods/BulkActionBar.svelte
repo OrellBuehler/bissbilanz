@@ -1,110 +1,99 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import Heart from '@lucide/svelte/icons/heart';
-	import HeartOff from '@lucide/svelte/icons/heart-off';
+	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import Star from '@lucide/svelte/icons/star';
+	import StarOff from '@lucide/svelte/icons/star-off';
 	import Tag from '@lucide/svelte/icons/tag';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import CheckCheck from '@lucide/svelte/icons/check-check';
-	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		count: number;
-		allSelected: boolean;
 		busy?: boolean;
-		onSelectAll: () => void;
-		onClear: () => void;
 		onFavorite: (favorite: boolean) => void;
 		onLabels: () => void;
 		onExport?: () => void;
 		onDelete: () => void;
+		class?: string;
 	};
 
 	let {
 		count,
-		allSelected,
 		busy = false,
-		onSelectAll,
-		onClear,
 		onFavorite,
 		onLabels,
 		onExport,
-		onDelete
+		onDelete,
+		class: className
 	}: Props = $props();
+
+	const disabled = $derived(busy || count === 0);
+	// Icon-only on a phone, icon and word from sm up.
+	const actionClass = 'w-11 px-0 sm:w-auto sm:px-3';
 </script>
 
-<div
-	class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t bg-background/95 px-3 py-2 backdrop-blur md:bottom-0"
->
-	<div class="mx-auto flex max-w-2xl flex-wrap items-center gap-2">
-		<span class="mr-auto text-sm font-medium tabular-nums">
-			{m.foods_selected_count({ count })}
-		</span>
+<!--
+	The selection's actions in a Ledger bottom bar: the count on the left, the
+	actions on the right. On a phone the tab bar steps aside while it is shown.
+-->
+<BottomActionBar class={className}>
+	<p class="type-label mr-auto min-w-0 text-ink" aria-live="polite">
+		<NumText format={(value) => m.foods_selected_count({ count: value })} value={count} />
+	</p>
+	<div class="-mr-2 flex shrink-0 items-center gap-1 sm:mr-0 sm:gap-2">
 		<Button
 			variant="ghost"
-			size="icon"
-			class="sm:w-auto sm:px-3"
-			onclick={allSelected ? onClear : onSelectAll}
-			aria-label={allSelected ? m.foods_select_none() : m.foods_select_all()}
-		>
-			{#if allSelected}
-				<X class="size-4 sm:mr-1" />
-			{:else}
-				<CheckCheck class="size-4 sm:mr-1" />
-			{/if}
-			<span class="hidden sm:inline">
-				{allSelected ? m.foods_select_none() : m.foods_select_all()}
-			</span>
-		</Button>
-		<Button
-			variant="outline"
-			size="icon"
-			disabled={busy || count === 0}
-			class="w-auto px-3"
+			class={actionClass}
+			{disabled}
 			aria-label={m.foods_bulk_favorite()}
+			title={m.foods_bulk_favorite()}
 			onclick={() => onFavorite(true)}
 		>
-			<Heart class="size-4" /><span>{m.foods_bulk_favorite()}</span>
+			<Star class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_favorite()}</span>
 		</Button>
 		<Button
-			variant="outline"
-			size="icon"
-			disabled={busy || count === 0}
-			class="w-auto px-3"
+			variant="ghost"
+			class={actionClass}
+			{disabled}
 			aria-label={m.foods_bulk_unfavorite()}
+			title={m.foods_bulk_unfavorite()}
 			onclick={() => onFavorite(false)}
 		>
-			<HeartOff class="size-4" /><span>{m.foods_bulk_unfavorite()}</span>
+			<StarOff class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_unfavorite()}</span>
 		</Button>
 		<Button
-			variant="outline"
-			size="icon"
-			disabled={busy || count === 0}
+			variant="ghost"
+			class={actionClass}
+			{disabled}
 			aria-label={m.foods_bulk_labels()}
+			title={m.foods_bulk_labels()}
 			onclick={onLabels}
 		>
-			<Tag class="size-4" />
+			<Tag class="size-5" /><span class="hidden sm:inline">{m.foods_bulk_labels()}</span>
 		</Button>
 		{#if onExport}
 			<Button
-				variant="outline"
-				size="icon"
-				disabled={busy || count === 0}
+				variant="ghost"
+				class={actionClass}
+				{disabled}
 				aria-label={m.food_package_share()}
+				title={m.food_package_share()}
 				onclick={onExport}
 			>
-				<Share2 class="size-4" />
+				<Share2 class="size-5" /><span class="hidden sm:inline">{m.food_package_share()}</span>
 			</Button>
 		{/if}
 		<Button
 			variant="destructive"
-			size="icon"
-			disabled={busy || count === 0}
+			class={actionClass}
+			{disabled}
 			aria-label={m.foods_delete()}
+			title={m.foods_delete()}
 			onclick={onDelete}
 		>
-			<Trash2 class="size-4" />
+			<Trash2 class="size-5" /><span class="hidden sm:inline">{m.foods_delete()}</span>
 		</Button>
 	</div>
-</div>
+</BottomActionBar>

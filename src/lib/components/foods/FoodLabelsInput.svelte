@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import LedgerFormField from '$lib/components/foods/LedgerFormField.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
@@ -31,33 +29,37 @@
 	}
 </script>
 
-<div class="grid gap-1.5">
-	<Label for="food-label-input">{m.food_form_labels()}</Label>
+<LedgerFormField
+	id="food-label-input"
+	label={m.food_form_labels()}
+	hint={hint ?? m.food_form_labels_hint()}
+>
 	{#if labels.length > 0}
-		<div class="flex flex-wrap gap-1.5">
+		<!-- Plain outlined tokens, no tinted pills. -->
+		<ul class="flex flex-wrap gap-1.5">
 			{#each labels as label (label)}
-				<Badge variant="secondary" class="gap-1 pr-1">
+				<li
+					class="type-label inline-flex h-8 items-center gap-0.5 rounded-[8px] border border-hairline pl-2.5 text-ink"
+				>
 					{label}
-					<Button
+					<button
 						type="button"
-						variant="ghost"
-						size="icon-sm"
-						class="size-5 rounded-full"
+						class="flex size-8 items-center justify-center rounded-[8px] text-ink-secondary hover:bg-raised hover:text-ink"
 						aria-label={m.food_form_label_remove({ label })}
 						onclick={() => remove(label)}
 					>
-						<X class="size-3" />
-					</Button>
-				</Badge>
+						<X class="size-3.5" />
+					</button>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	{/if}
-	<div class="flex min-w-0 gap-2">
+	<div class="relative min-w-0">
 		<Input
 			id="food-label-input"
 			bind:value={draft}
 			placeholder={m.food_form_label_placeholder()}
-			class="min-w-0 flex-1"
+			class="pr-12"
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
 					e.preventDefault();
@@ -65,16 +67,14 @@
 				}
 			}}
 		/>
-		<Button
+		<button
 			type="button"
-			variant="outline"
-			size="icon"
+			class="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-[8px] text-ledger-accent hover:bg-raised disabled:text-ink-tertiary disabled:hover:bg-transparent"
 			disabled={!draft.trim()}
 			aria-label={m.food_form_label_add()}
 			onclick={add}
 		>
-			<Plus class="size-4" />
-		</Button>
+			<Plus class="size-5" strokeWidth={2.2} />
+		</button>
 	</div>
-	<p class="text-xs text-muted-foreground">{hint ?? m.food_form_labels_hint()}</p>
-</div>
+</LedgerFormField>

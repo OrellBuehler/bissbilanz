@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { cn } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages';
+
 	type Grade = 'a' | 'b' | 'c' | 'd' | 'e';
 
 	type Props = {
@@ -10,28 +13,29 @@
 
 	const grades: Grade[] = ['a', 'b', 'c', 'd', 'e'];
 
-	const colors: Record<Grade, { active: string; inactive: string }> = {
-		a: { active: 'bg-green-600 text-white', inactive: 'bg-green-100 text-green-300' },
-		b: { active: 'bg-lime-500 text-white', inactive: 'bg-lime-100 text-lime-300' },
-		c: { active: 'bg-yellow-400 text-white', inactive: 'bg-yellow-100 text-yellow-300' },
-		d: { active: 'bg-orange-500 text-white', inactive: 'bg-orange-100 text-orange-300' },
-		e: { active: 'bg-red-600 text-white', inactive: 'bg-red-100 text-red-300' }
-	};
-
+	// Tapping the chosen grade again clears it.
 	function select(grade: Grade) {
 		onchange(value === grade ? null : grade);
 	}
 </script>
 
-<div class="flex gap-1">
-	{#each grades as grade}
-		{@const isActive = grade === value}
+<!-- A segmented control of the five grades: 1.5 ink outline, the chosen one solid ink. -->
+<div
+	role="group"
+	aria-label={m.quality_nutriscore()}
+	class="inline-flex h-9 shrink-0 overflow-hidden rounded-[10px] border-[1.5px] border-ink font-mono text-[0.8125rem]"
+>
+	{#each grades as grade (grade)}
+		{@const active = grade === value}
 		<button
 			type="button"
+			aria-pressed={active}
+			aria-label="{m.quality_nutriscore()} {grade.toUpperCase()}"
 			onclick={() => select(grade)}
-			class="flex items-center justify-center rounded text-xs font-bold uppercase transition-transform {isActive
-				? `${colors[grade].active} h-8 w-8 scale-110`
-				: `${colors[grade].inactive} h-6 w-6 hover:scale-105`}"
+			class={cn(
+				'flex w-11 items-center justify-center uppercase transition-colors focus-visible:-outline-offset-4',
+				active ? 'bg-ink font-semibold text-on-ink' : 'text-ink hover:bg-raised'
+			)}
 		>
 			{grade}
 		</button>

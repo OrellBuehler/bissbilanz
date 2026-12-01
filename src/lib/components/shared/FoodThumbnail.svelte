@@ -4,7 +4,7 @@
 
 <script lang="ts">
 	import { cn } from '$lib/utils.js';
-	import { thumbnailInitial, thumbnailPalette } from '$lib/utils/thumbnail';
+	import { thumbnailInitial } from '$lib/utils/thumbnail';
 
 	type Props = {
 		name: string;
@@ -20,12 +20,11 @@
 		xs: { box: 'size-8 rounded-md', text: 'text-xs' },
 		sm: { box: 'size-10 rounded-md', text: 'text-sm' },
 		md: { box: 'size-12 rounded-lg', text: 'text-base' },
-		lg: { box: 'size-16 rounded-xl', text: 'text-xl' },
+		lg: { box: 'size-16 rounded-[10px]', text: 'text-xl' },
 		fill: { box: 'h-full w-full', text: 'text-4xl sm:text-5xl' }
 	};
 
 	const variant = $derived(SIZES[size]);
-	const color = $derived(thumbnailPalette(name));
 	const initial = $derived(thumbnailInitial(name));
 
 	// Catalog and Open Food Facts URLs point at third-party hosts that can 404 or
@@ -49,15 +48,15 @@
 		class={cn('shrink-0 overflow-hidden object-cover', variant.box, className)}
 	/>
 {:else}
+	<!-- Ledger placeholder: the raised surface and the initial in the secondary ink, no tint. -->
 	<div
 		aria-hidden="true"
 		class={cn(
-			'flex shrink-0 items-center justify-center overflow-hidden',
+			'flex shrink-0 items-center justify-center overflow-hidden bg-raised',
 			variant.box,
-			color.bg,
 			className
 		)}
 	>
-		<span class={cn('font-bold leading-none', variant.text, color.text)}>{initial}</span>
+		<span class={cn('leading-none font-semibold text-ink-secondary', variant.text)}>{initial}</span>
 	</div>
 {/if}
