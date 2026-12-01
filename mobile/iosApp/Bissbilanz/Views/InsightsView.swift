@@ -99,10 +99,8 @@ struct InsightsView: View {
                     Task { await loadChartData() }
                 }
                 .sheet(item: $macroSources) { macro in
-                    Group {
-                        MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
-                    }
-                    .ledgerSheet()
+                    MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
+                        .ledgerSheet()
                 }
                 .onChange(of: analytics.bundle != nil) { _, loaded in
                     if loaded, let anchor = Self.screenshotAnchor {

@@ -167,49 +167,45 @@ struct AiTasksView: View {
             store.markRepliesRead(ids: ids)
         }
         .sheet(item: $selectedDraftForReview) { draft in
-            Group {
-                NavigationStack {
-                    AIMealReviewView(
-                        estimate: MealEstimate(items: draft.items, source: draft.source),
-                        date: draft.date,
-                        mealType: draft.mealType ?? MealTiming.mealForCurrentTime(),
-                        eatenAt: draft.eatenAt,
-                        taskContext: AiTaskReviewContext(
-                            taskId: draft.taskId,
-                            pendingFoods: draft.pendingFoods,
-                            source: draft.source,
-                            clientEditedAt: store.tasks.first(where: { $0.id == draft.taskId })?.updatedAt
-                        )
-                    ) { _ in
-                        AiTaskDraftDisk.remove(taskId: draft.taskId)
-                        readyForReviewDrafts.removeAll { $0.taskId == draft.taskId }
-                        // Not a `store.refresh()`: the queued `.completeAiTask` op
-                        // this just enqueued may not have uploaded yet, so the
-                        // server would still answer "pending" — which would make
-                        // `AiTaskProcessor` try to process this same task again.
-                        // Dropping it from the in-memory list directly avoids
-                        // that race; a later refresh picks up the real outcome.
-                        store.markResolvedLocally(id: draft.taskId)
-                        selectedDraftForReview = nil
-                    }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.cancel) { selectedDraftForReview = nil }
-                        }
+            NavigationStack {
+                AIMealReviewView(
+                    estimate: MealEstimate(items: draft.items, source: draft.source),
+                    date: draft.date,
+                    mealType: draft.mealType ?? MealTiming.mealForCurrentTime(),
+                    eatenAt: draft.eatenAt,
+                    taskContext: AiTaskReviewContext(
+                        taskId: draft.taskId,
+                        pendingFoods: draft.pendingFoods,
+                        source: draft.source,
+                        clientEditedAt: store.tasks.first(where: { $0.id == draft.taskId })?.updatedAt
+                    )
+                ) { _ in
+                    AiTaskDraftDisk.remove(taskId: draft.taskId)
+                    readyForReviewDrafts.removeAll { $0.taskId == draft.taskId }
+                    // Not a `store.refresh()`: the queued `.completeAiTask` op
+                    // this just enqueued may not have uploaded yet, so the
+                    // server would still answer "pending" — which would make
+                    // `AiTaskProcessor` try to process this same task again.
+                    // Dropping it from the in-memory list directly avoids
+                    // that race; a later refresh picks up the real outcome.
+                    store.markResolvedLocally(id: draft.taskId)
+                    selectedDraftForReview = nil
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.cancel) { selectedDraftForReview = nil }
                     }
                 }
             }
             .ledgerSheet()
         }
         .sheet(item: $editingTask) { task in
-            Group {
-                AiTaskEditSheet(task: task) { _ in
-                    // The edit changed the description/photos/date/meal/time a
-                    // review-first draft was built from — `AiTaskStore.update`
-                    // already dropped the stale draft from disk, so drop it here
-                    // too rather than waiting for the next `load()` to notice.
-                    readyForReviewDrafts.removeAll { $0.taskId == task.id }
-                }
+            AiTaskEditSheet(task: task) { _ in
+                // The edit changed the description/photos/date/meal/time a
+                // review-first draft was built from — `AiTaskStore.update`
+                // already dropped the stale draft from disk, so drop it here
+                // too rather than waiting for the next `load()` to notice.
+                readyForReviewDrafts.removeAll { $0.taskId == task.id }
             }
             .ledgerSheet()
         }
@@ -454,10 +450,8 @@ private struct AiTaskRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fullScreenCover(isPresented: $showGallery) {
-            Group {
-                AiTaskImageViewer(imageUrls: task.photoUrls, initialIndex: galleryIndex) {
-                    showGallery = false
-                }
+            AiTaskImageViewer(imageUrls: task.photoUrls, initialIndex: galleryIndex) {
+                showGallery = false
             }
             .ledgerSheet()
         }

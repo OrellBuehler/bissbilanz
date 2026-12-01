@@ -79,10 +79,8 @@ struct ChatConversationView: View {
                 }
             }
             .sheet(isPresented: $showAbout) {
-                Group {
-                    ChatAboutSheet()
-                }
-                .ledgerSheet()
+                ChatAboutSheet()
+                    .ledgerSheet()
             }
             .alert(L10n.chatRenameTitle, isPresented: $showRename) {
                 TextField(L10n.chatTitlePlaceholder, text: $renameText)

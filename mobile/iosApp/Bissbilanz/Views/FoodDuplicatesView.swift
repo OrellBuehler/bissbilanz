@@ -60,11 +60,9 @@ struct FoodDuplicatesView: View {
         .task { await loadDuplicates() }
         .toast(message: $toastMessage)
         .sheet(item: $mergeCandidates) { candidates in
-            Group {
-                FoodMergeSheet(candidates: candidates) { _ in
-                    toastMessage = L10n.foodsMergeSuccess
-                    Task { await loadDuplicates() }
-                }
+            FoodMergeSheet(candidates: candidates) { _ in
+                toastMessage = L10n.foodsMergeSuccess
+                Task { await loadDuplicates() }
             }
             .ledgerSheet()
         }

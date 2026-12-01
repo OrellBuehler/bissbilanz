@@ -244,7 +244,7 @@ private struct FoodMergeFormatter {
     /// Up to three decimals, so a rescaled value shows what will be saved
     /// rather than a rounded-off one.
     private func nutrientAmount(_ number: Double) -> String {
-        number.formatted(.number.precision(.fractionLength(0 ... 3)).grouping(.never))
+        number.formatted(.number.precision(.fractionLength(0 ... 3)).grouping(.never).locale(DateFormatting.numberLocale))
     }
 
     private func unit(for key: String) -> String? {

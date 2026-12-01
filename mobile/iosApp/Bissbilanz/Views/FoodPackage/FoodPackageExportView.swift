@@ -146,10 +146,8 @@ struct FoodPackageExportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $exported) { archive in
-                Group {
-                    ShareSheet(url: archive.url)
-                }
-                .ledgerSheet()
+                ShareSheet(url: archive.url)
+                    .ledgerSheet()
             }
             .task(id: mode) {
                 if mode == .filter { await loadFacets() }

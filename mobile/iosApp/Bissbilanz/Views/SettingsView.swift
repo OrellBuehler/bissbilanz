@@ -128,23 +128,17 @@ private struct SettingsPresentations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $showHelpCenter) {
-                Group {
-                    SafariView(url: HelpLink.url())
-                        .ignoresSafeArea()
-                }
+                SafariView(url: HelpLink.url())
+                    .ignoresSafeArea()
                 .ledgerSheet()
             }
             .sheet(isPresented: $isEditingGoals) {
-                Group {
-                    SettingsGoalsEditor(goals: $goals, preferences: $preferences, errorMessage: $errorMessage)
-                }
-                .ledgerSheet()
+                SettingsGoalsEditor(goals: $goals, preferences: $preferences, errorMessage: $errorMessage)
+                    .ledgerSheet()
             }
             .sheet(item: $signInPrompt) { prompt in
-                Group {
-                    SignInProviderSheet(prompt: prompt)
-                }
-                .ledgerSheet()
+                SignInProviderSheet(prompt: prompt)
+                    .ledgerSheet()
             }
             .alert(
                 L10n.error,

@@ -124,15 +124,13 @@ struct FoodDetailView: View {
             }
             mergeTarget = nil
         }) {
-            Group {
-                NavigationStack {
-                    FoodPicker(onPicked: { picked in mergeTarget = picked }, excludingIds: [food?.id ?? foodId])
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(L10n.cancel) { showMergePicker = false }
-                            }
+            NavigationStack {
+                FoodPicker(onPicked: { picked in mergeTarget = picked }, excludingIds: [food?.id ?? foodId])
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L10n.cancel) { showMergePicker = false }
                         }
-                }
+                    }
             }
             .ledgerSheet()
         }
@@ -143,25 +141,21 @@ struct FoodDetailView: View {
             Button(L10n.cancel, role: .cancel) {}
         }
         .sheet(item: $mergeCandidates) { candidates in
-            Group {
-                FoodMergeSheet(candidates: candidates) { merged in
-                    // Kept this food: stay and show the merged values. Merged it
-                    // away: it no longer exists, so go back to the list.
-                    if merged.id == (food?.id ?? foodId) {
-                        food = merged
-                        toastMessage = L10n.foodsMergeSuccess
-                    } else {
-                        dismiss()
-                    }
+            FoodMergeSheet(candidates: candidates) { merged in
+                // Kept this food: stay and show the merged values. Merged it
+                // away: it no longer exists, so go back to the list.
+                if merged.id == (food?.id ?? foodId) {
+                    food = merged
+                    toastMessage = L10n.foodsMergeSuccess
+                } else {
+                    dismiss()
                 }
             }
             .ledgerSheet()
         }
         .sheet(isPresented: $showTipHelp) {
-            Group {
-                SafariView(url: HelpLink.url(for: .logging))
-            }
-            .ledgerSheet()
+            SafariView(url: HelpLink.url(for: .logging))
+                .ledgerSheet()
         }
         .task { await loadFood() }
         .toast(message: $toastMessage)
@@ -194,10 +188,8 @@ struct FoodDetailView: View {
             }
         }
         .sheet(isPresented: $showUsage) {
-            Group {
-                WhereUsedSheet(title: L10n.whereItsUsed, name: food?.name ?? "") {
-                    try await foodRepository.whereUsed(id: foodId)
-                }
+            WhereUsedSheet(title: L10n.whereItsUsed, name: food?.name ?? "") {
+                try await foodRepository.whereUsed(id: foodId)
             }
             .ledgerSheet()
         }

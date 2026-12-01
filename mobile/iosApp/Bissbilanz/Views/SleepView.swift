@@ -123,26 +123,20 @@ struct SleepView: View {
                 SleepHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
-                Group {
-                    AddSleepSheet {
-                        Task { await loadEntries() }
-                    }
+                AddSleepSheet {
+                    Task { await loadEntries() }
                 }
                 .ledgerSheet()
             }
             .sheet(item: $editingEntry) { entry in
-                Group {
-                    AddSleepSheet(existingEntry: entry) {
-                        Task { await loadEntries() }
-                    }
+                AddSleepSheet(existingEntry: entry) {
+                    Task { await loadEntries() }
                 }
                 .ledgerSheet()
             }
             .sheet(isPresented: $showTipHelp) {
-                Group {
-                    SafariView(url: HelpLink.url(for: .mobileExtras))
-                }
-                .ledgerSheet()
+                SafariView(url: HelpLink.url(for: .mobileExtras))
+                    .ledgerSheet()
             }
             .refreshable { await loadEntries() }
             .task { await loadEntries(showSpinner: true) }
@@ -492,10 +486,8 @@ struct SleepHistoryView: View {
             if entries.isEmpty { loadNextPage() }
         }
         .sheet(item: $editingEntry) { entry in
-            Group {
-                AddSleepSheet(existingEntry: entry) {
-                    reloadLoadedWindow()
-                }
+            AddSleepSheet(existingEntry: entry) {
+                reloadLoadedWindow()
             }
             .ledgerSheet()
         }

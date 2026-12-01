@@ -161,10 +161,8 @@ struct LogFoodForm: View {
             }
         }
         .sheet(isPresented: $showShareSheet) {
-            Group {
-                FoodPackageExportView(foodIds: [food.id])
-            }
-            .ledgerSheet()
+            FoodPackageExportView(foodIds: [food.id])
+                .ledgerSheet()
         }
         .alert(
             L10n.error,

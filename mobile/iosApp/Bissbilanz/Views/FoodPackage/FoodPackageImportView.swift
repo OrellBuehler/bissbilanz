@@ -105,17 +105,15 @@ struct FoodPackageImportView: View {
             Task { await load(picked) }
         }
         .sheet(item: $pickingItem) { item in
-            Group {
-                NavigationStack {
-                    FoodPicker(
-                        onPicked: { food in foodMappings[item.ref] = food },
-                        dimension: ServingUnit(rawValue: item.servingUnit)?.dimension,
-                        allowsOpenFoodFacts: false
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.cancel) { pickingItem = nil }
-                        }
+            NavigationStack {
+                FoodPicker(
+                    onPicked: { food in foodMappings[item.ref] = food },
+                    dimension: ServingUnit(rawValue: item.servingUnit)?.dimension,
+                    allowsOpenFoodFacts: false
+                )
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.cancel) { pickingItem = nil }
                     }
                 }
             }

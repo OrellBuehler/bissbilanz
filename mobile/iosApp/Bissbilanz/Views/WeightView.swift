@@ -349,26 +349,20 @@ struct WeightView: View {
                 WeightHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
-                Group {
-                    AddWeightSheet {
-                        Task { await loadEntries() }
-                    }
+                AddWeightSheet {
+                    Task { await loadEntries() }
                 }
                 .ledgerSheet()
             }
             .sheet(item: $editingEntry) { entry in
-                Group {
-                    AddWeightSheet(existingEntry: entry) {
-                        Task { await loadEntries() }
-                    }
+                AddWeightSheet(existingEntry: entry) {
+                    Task { await loadEntries() }
                 }
                 .ledgerSheet()
             }
             .sheet(isPresented: $showTipHelp) {
-                Group {
-                    SafariView(url: HelpLink.url(for: .mobileExtras))
-                }
-                .ledgerSheet()
+                SafariView(url: HelpLink.url(for: .mobileExtras))
+                    .ledgerSheet()
             }
             .refreshable { await loadEntries() }
             .task {
@@ -898,10 +892,8 @@ struct WeightHistoryView: View {
             if entries.isEmpty { loadNextPage() }
         }
         .sheet(item: $editingEntry) { entry in
-            Group {
-                AddWeightSheet(existingEntry: entry) {
-                    reloadLoadedWindow()
-                }
+            AddWeightSheet(existingEntry: entry) {
+                reloadLoadedWindow()
             }
             .ledgerSheet()
         }

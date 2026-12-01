@@ -46,29 +46,25 @@ struct FoodImageField: View {
             Task { await loadFromLibrary(item) }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            Group {
-                CameraPicker(
-                    onImage: { image in
-                        showCamera = false
-                        cropCandidate = CropCandidate(image: image.uprightened())
-                    },
-                    onCancel: { showCamera = false }
-                )
-                .ignoresSafeArea()
-            }
+            CameraPicker(
+                onImage: { image in
+                    showCamera = false
+                    cropCandidate = CropCandidate(image: image.uprightened())
+                },
+                onCancel: { showCamera = false }
+            )
+            .ignoresSafeArea()
             .ledgerSheet()
         }
         .fullScreenCover(item: $cropCandidate) { candidate in
-            Group {
-                ImageCropSheet(
-                    image: candidate.image,
-                    onCancel: { cropCandidate = nil },
-                    onCropped: { cropped, transparent in
-                        cropCandidate = nil
-                        Task { await store(cropped, transparent: transparent) }
-                    }
-                )
-            }
+            ImageCropSheet(
+                image: candidate.image,
+                onCancel: { cropCandidate = nil },
+                onCropped: { cropped, transparent in
+                    cropCandidate = nil
+                    Task { await store(cropped, transparent: transparent) }
+                }
+            )
             .ledgerSheet()
         }
     }

@@ -183,10 +183,8 @@ struct FoodEditForm: View {
         .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
         .onAppear { prefill() }
         .sheet(isPresented: $showBarcodeScanner) {
-            Group {
-                BarcodeCaptureView { scanned in
-                    barcode = scanned
-                }
+            BarcodeCaptureView { scanned in
+                barcode = scanned
             }
             .ledgerSheet()
         }

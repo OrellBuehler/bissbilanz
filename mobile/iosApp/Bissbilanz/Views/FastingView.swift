@@ -118,10 +118,8 @@ struct FastingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .ledgerNavigationBar(isRoot: !isPresented)
         .sheet(isPresented: $showTipHelp) {
-            Group {
-                SafariView(url: HelpLink.url(for: .bodyTracking))
-            }
-            .ledgerSheet()
+            SafariView(url: HelpLink.url(for: .bodyTracking))
+                .ledgerSheet()
         }
         .task {
             fastingManager.refresh()
@@ -138,13 +136,11 @@ struct FastingView: View {
             .ledgerSheet()
         }
         .sheet(item: $editingSession) { session in
-            Group {
-                FastingEditSheet(
-                    session: session,
-                    onSave: { fastingManager.updateHistory($0) },
-                    onDelete: { fastingManager.deleteHistory(id: session.id) }
-                )
-            }
+            FastingEditSheet(
+                session: session,
+                onSave: { fastingManager.updateHistory($0) },
+                onDelete: { fastingManager.deleteHistory(id: session.id) }
+            )
             .ledgerSheet()
         }
         .confirmationDialog(

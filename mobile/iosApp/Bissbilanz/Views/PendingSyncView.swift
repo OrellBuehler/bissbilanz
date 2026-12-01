@@ -94,10 +94,8 @@ struct PendingSyncView: View {
             }
         }
         .sheet(item: $selected) { selection in
-            Group {
-                PendingChangeSheet(rowId: selection.id)
-            }
-            .ledgerSheet()
+            PendingChangeSheet(rowId: selection.id)
+                .ledgerSheet()
         }
         .confirmationDialog(
             L10n.pendingDiscardTitle,

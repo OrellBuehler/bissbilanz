@@ -118,19 +118,15 @@ struct RecipeCookingView: View {
         .sheet(isPresented: $showLogSheet, onDismiss: {
             if didLog { dismiss() }
         }) {
-            Group {
-                LogRecipeSheet(recipe: recipe) {
-                    didLog = true
-                    showLogSheet = false
-                }
+            LogRecipeSheet(recipe: recipe) {
+                didLog = true
+                showLogSheet = false
             }
             .ledgerSheet()
         }
         .fullScreenCover(item: $zoomedPhoto) { photo in
-            Group {
-                AiTaskImageViewer(imageUrls: [photo.url], initialIndex: 0) {
-                    zoomedPhoto = nil
-                }
+            AiTaskImageViewer(imageUrls: [photo.url], initialIndex: 0) {
+                zoomedPhoto = nil
             }
             .ledgerSheet()
         }
@@ -163,7 +159,7 @@ struct RecipeCookingView: View {
 
     /// Up to two decimals, locale-aware, without trailing zeros ("0.75", "2").
     static func formattedQuantity(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0 ... 2)))
+        value.formatted(.number.precision(.fractionLength(0 ... 2)).grouping(.never).locale(DateFormatting.numberLocale))
     }
 
     // MARK: - Accessibility

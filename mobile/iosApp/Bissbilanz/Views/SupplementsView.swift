@@ -103,18 +103,14 @@ struct SupplementsView: View {
                 SupplementHistoryView()
             }
             .sheet(isPresented: $showCreateSheet) {
-                Group {
-                    SupplementEditSheet { _ in
-                        Task { await loadData() }
-                    }
+                SupplementEditSheet { _ in
+                    Task { await loadData() }
                 }
                 .ledgerSheet()
             }
             .sheet(item: $editingSupplement) { supplement in
-                Group {
-                    SupplementEditSheet(supplement: supplement) { _ in
-                        Task { await loadData() }
-                    }
+                SupplementEditSheet(supplement: supplement) { _ in
+                    Task { await loadData() }
                 }
                 .ledgerSheet()
             }

@@ -61,14 +61,12 @@ struct StoreScreenshotLoggingHook: ViewModifier {
                 StoreScreenshotLoggingPushed(screen: screen)
             }
             .sheet(item: $sheet) { screen in
-                Group {
-                    StoreScreenshotLoggingSheet(
-                        screen: screen,
-                        yogurt: foodRepository.food(id: "demo-food-yogurt"),
-                        cottage: foodRepository.food(id: "demo-food-cottage"),
-                        entry: demoEntry
-                    )
-                }
+                StoreScreenshotLoggingSheet(
+                    screen: screen,
+                    yogurt: foodRepository.food(id: "demo-food-yogurt"),
+                    cottage: foodRepository.food(id: "demo-food-cottage"),
+                    entry: demoEntry
+                )
                 .ledgerSheet()
             }
             .task {

@@ -82,26 +82,20 @@ struct RecipeListView: View {
                 RecipeDetailView(recipeId: recipeId)
             }
             .sheet(isPresented: $showCreateSheet) {
-                Group {
-                    RecipeEditSheet { _ in
-                        Task { await loadRecipes() }
-                    }
+                RecipeEditSheet { _ in
+                    Task { await loadRecipes() }
                 }
                 .ledgerSheet()
             }
             .sheet(item: $loggingRecipe) { recipe in
-                Group {
-                    LogRecipeSheet(recipe: recipe) {
-                        loggingRecipe = nil
-                    }
+                LogRecipeSheet(recipe: recipe) {
+                    loggingRecipe = nil
                 }
                 .ledgerSheet()
             }
             .sheet(item: $duplicatedRecipe) { copy in
-                Group {
-                    RecipeEditSheet(recipe: copy) { _ in
-                        Task { await loadRecipes() }
-                    }
+                RecipeEditSheet(recipe: copy) { _ in
+                    Task { await loadRecipes() }
                 }
                 .ledgerSheet()
             }
@@ -129,10 +123,8 @@ struct RecipeListView: View {
                 }
             }
             .sheet(item: $usageRecipe) { recipe in
-                Group {
-                    WhereUsedSheet(title: L10n.whereItsLogged, name: recipe.name) {
-                        try await recipeRepository.whereUsed(id: recipe.id)
-                    }
+                WhereUsedSheet(title: L10n.whereItsLogged, name: recipe.name) {
+                    try await recipeRepository.whereUsed(id: recipe.id)
                 }
                 .ledgerSheet()
             }

@@ -87,10 +87,8 @@ struct RecipeDetailView: View {
             }
         }
         .sheet(isPresented: $showShareSheet) {
-            Group {
-                FoodPackageExportView(recipeIds: [recipeId])
-            }
-            .ledgerSheet()
+            FoodPackageExportView(recipeIds: [recipeId])
+                .ledgerSheet()
         }
         .sheet(isPresented: $showEditSheet) {
             Group {
@@ -113,10 +111,8 @@ struct RecipeDetailView: View {
             .ledgerSheet()
         }
         .sheet(item: $duplicatedRecipe) { copy in
-            Group {
-                RecipeEditSheet(recipe: copy) { _ in }
-            }
-            .ledgerSheet()
+            RecipeEditSheet(recipe: copy) { _ in }
+                .ledgerSheet()
         }
         .fullScreenCover(isPresented: $showCooking) {
             Group {
@@ -152,10 +148,8 @@ struct RecipeDetailView: View {
             if let deleteConflict { Text(L10n.recipeDeleteBlockedMessage(deleteConflict.entryCount)) }
         }
         .sheet(isPresented: $showUsage) {
-            Group {
-                WhereUsedSheet(title: L10n.whereItsLogged, name: recipe?.name ?? "") {
-                    try await recipeRepository.whereUsed(id: recipeId)
-                }
+            WhereUsedSheet(title: L10n.whereItsLogged, name: recipe?.name ?? "") {
+                try await recipeRepository.whereUsed(id: recipeId)
             }
             .ledgerSheet()
         }

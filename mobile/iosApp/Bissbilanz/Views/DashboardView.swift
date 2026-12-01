@@ -208,19 +208,15 @@ struct DashboardView: View {
             .refreshable { await Task { await loadData(paintFromStore: false) }.value }
             .toast(message: $toastMessage)
             .sheet(isPresented: $showTipHelp) {
-                Group {
-                    SafariView(url: HelpLink.url(for: tipHelpSlug))
-                }
-                .ledgerSheet()
+                SafariView(url: HelpLink.url(for: tipHelpSlug))
+                    .ledgerSheet()
             }
             .onAppear {
                 WatchAppTip.isEligible = PhoneWatchConnectivity.shared.isWatchAppInstallEligible
             }
             .sheet(item: $selectedFavorite) { food in
-                Group {
-                    LogFoodSheet(food: food, date: dateString)
-                        .onDisappear { Task { await loadData() } }
-                }
+                LogFoodSheet(food: food, date: dateString)
+                    .onDisappear { Task { await loadData() } }
                 .ledgerSheet()
             }
             .confirmationDialog(L10n.copyYesterday, isPresented: $showCopyConfirmation) {

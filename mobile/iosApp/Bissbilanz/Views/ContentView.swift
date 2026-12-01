@@ -236,15 +236,13 @@ struct ContentView: View {
         // waits in the inbox until this view exists, i.e. until sign-in or the
         // local-mode choice, and any data migration, are done.
         .sheet(item: $foodPackageInbox.pending, onDismiss: { foodPackageInbox.sheetDismissed() }) { pending in
-            Group {
-                NavigationStack {
-                    FoodPackageImportView(fileURL: pending.url, initialError: pending.error)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(L10n.close) { foodPackageInbox.pending = nil }
-                            }
+            NavigationStack {
+                FoodPackageImportView(fileURL: pending.url, initialError: pending.error)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L10n.close) { foodPackageInbox.pending = nil }
                         }
-                }
+                    }
             }
             .ledgerSheet()
         }
@@ -264,10 +262,8 @@ struct ContentView: View {
             Text(L10n.sessionExpiredMessage)
         }
         .sheet(item: $reauthPrompt) { prompt in
-            Group {
-                SignInProviderSheet(prompt: prompt)
-            }
-            .ledgerSheet()
+            SignInProviderSheet(prompt: prompt)
+                .ledgerSheet()
         }
         .environment(logLauncher)
     }

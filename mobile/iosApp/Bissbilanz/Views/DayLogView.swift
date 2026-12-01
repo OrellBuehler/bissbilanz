@@ -96,32 +96,26 @@ struct DayLogView: View {
         // in `loadEntries` re-render the view, which cancels a refreshable task.
         .refreshable { await Task { await loadEntries() }.value }
         .sheet(isPresented: $showFoodSearch) {
-            Group {
-                NavigationStack {
-                    FoodSearchView(date: date, initialMealType: searchMealType)
-                }
-                .onDisappear {
-                    Task { await loadEntries() }
-                }
+            NavigationStack {
+                FoodSearchView(date: date, initialMealType: searchMealType)
+            }
+            .onDisappear {
+                Task { await loadEntries() }
             }
             .ledgerSheet()
         }
         .sheet(isPresented: $showQuickEntry) {
-            Group {
-                QuickEntrySheet(date: date) {
-                    Task { await loadEntries() }
-                }
+            QuickEntrySheet(date: date) {
+                Task { await loadEntries() }
             }
             .ledgerSheet()
         }
         .sheet(isPresented: $showAIMeal) {
-            Group {
-                AIMealSheet(date: date, onLogged: { _ in
-                    Task { await loadEntries() }
-                }, onQueued: {
-                    toastMessage = L10n.aiTaskQueued
-                })
-            }
+            AIMealSheet(date: date, onLogged: { _ in
+                Task { await loadEntries() }
+            }, onQueued: {
+                toastMessage = L10n.aiTaskQueued
+            })
             .ledgerSheet()
         }
         .sheet(item: $editingEntry) { entry in

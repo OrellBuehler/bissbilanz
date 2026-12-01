@@ -96,21 +96,17 @@ struct SettingsAccountActionsSection: View {
             Text(L10n.deleteAccountConfirmation)
         }
         .sheet(item: $exportedArchive) { archive in
-            Group {
-                ShareSheet(url: archive.url)
-            }
-            .ledgerSheet()
+            ShareSheet(url: archive.url)
+                .ledgerSheet()
         }
         .sheet(isPresented: $showDowngradeSheet) {
-            Group {
-                SettingsDowngradeSheet(
-                    isFinished: downgradeFinished,
-                    phase: downgradePhase,
-                    error: downgradeError,
-                    onConfirm: { downgradeToLocal() },
-                    onClose: { showDowngradeSheet = false }
-                )
-            }
+            SettingsDowngradeSheet(
+                isFinished: downgradeFinished,
+                phase: downgradePhase,
+                error: downgradeError,
+                onConfirm: { downgradeToLocal() },
+                onClose: { showDowngradeSheet = false }
+            )
             .ledgerSheet()
         }
     }

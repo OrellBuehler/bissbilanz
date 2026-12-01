@@ -152,7 +152,7 @@ private struct MacroSourceRow: View {
             tint: macro.color,
             caption: L10n.ledgerInsightSourceAmount(
                 food.count,
-                amount.formatted(.number.precision(.fractionLength(0 ... 1)))
+                amount.formatted(.number.precision(.fractionLength(0 ... 1)).grouping(.never).locale(DateFormatting.numberLocale))
             ),
             rank: "\(rank)"
         )

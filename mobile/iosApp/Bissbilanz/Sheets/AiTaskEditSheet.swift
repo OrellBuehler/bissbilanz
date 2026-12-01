@@ -120,16 +120,14 @@ struct AiTaskEditSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
             .fullScreenCover(isPresented: $showCamera) {
-                Group {
-                    CameraPicker(
-                        onImage: { image in
-                            showCamera = false
-                            attachCaptured(image)
-                        },
-                        onCancel: { showCamera = false }
-                    )
-                    .ignoresSafeArea()
-                }
+                CameraPicker(
+                    onImage: { image in
+                        showCamera = false
+                        attachCaptured(image)
+                    },
+                    onCancel: { showCamera = false }
+                )
+                .ignoresSafeArea()
                 .ledgerSheet()
             }
             .onChange(of: selectedPhotoItems) { _, items in

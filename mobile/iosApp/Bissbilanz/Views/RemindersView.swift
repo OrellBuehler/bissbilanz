@@ -47,26 +47,20 @@ struct RemindersView: View {
             }
         }
         .sheet(isPresented: $showCreateSheet) {
-            Group {
-                ReminderEditSheet { saved in
-                    Task { await afterSave(isFirst: reminders.isEmpty, reminder: saved) }
-                }
+            ReminderEditSheet { saved in
+                Task { await afterSave(isFirst: reminders.isEmpty, reminder: saved) }
             }
             .ledgerSheet()
         }
         .sheet(item: $editingReminder) { reminder in
-            Group {
-                ReminderEditSheet(reminder: reminder) { saved in
-                    Task { await afterSave(isFirst: false, reminder: saved) }
-                }
+            ReminderEditSheet(reminder: reminder) { saved in
+                Task { await afterSave(isFirst: false, reminder: saved) }
             }
             .ledgerSheet()
         }
         .sheet(item: $editingSupplement) { supplement in
-            Group {
-                SupplementEditSheet(supplement: supplement) { _ in
-                    Task { await loadData() }
-                }
+            SupplementEditSheet(supplement: supplement) { _ in
+                Task { await loadData() }
             }
             .ledgerSheet()
         }

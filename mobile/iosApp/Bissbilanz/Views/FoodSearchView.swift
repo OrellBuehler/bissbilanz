@@ -185,17 +185,15 @@ struct FoodSearchView: View {
             onLogged: { refreshRemaining() }
         ))
         .sheet(item: $mergeCandidates) { candidates in
-            Group {
-                FoodMergeSheet(candidates: candidates) { merged in
-                    endSelection()
-                    toastMessage = L10n.foodsMergeSuccess
-                    foodUpdated(merged)
-                    Task {
-                        await loadAll()
-                        await loadRecent()
-                        await loadFavorites()
-                        await search(query)
-                    }
+            FoodMergeSheet(candidates: candidates) { merged in
+                endSelection()
+                toastMessage = L10n.foodsMergeSuccess
+                foodUpdated(merged)
+                Task {
+                    await loadAll()
+                    await loadRecent()
+                    await loadFavorites()
+                    await search(query)
                 }
             }
             .ledgerSheet()
@@ -1207,49 +1205,37 @@ private struct FoodPickerSheets: ViewModifier {
                 onSheetDismissed()
                 onLogged()
             }) { food in
-                Group {
-                    LogFoodSheet(food: food, date: logDate, showsDetailsLink: true)
-                }
-                .ledgerSheet()
+                LogFoodSheet(food: food, date: logDate, showsDetailsLink: true)
+                    .ledgerSheet()
             }
             .sheet(item: $selectedRecipe, onDismiss: {
                 onSheetDismissed()
                 onLogged()
             }) { recipe in
-                Group {
-                    LogRecipeSheet(recipe: recipe, date: logDate) {
-                        toastMessage = "\(recipe.name) \(L10n.logged)"
-                    }
+                LogRecipeSheet(recipe: recipe, date: logDate) {
+                    toastMessage = "\(recipe.name) \(L10n.logged)"
                 }
                 .ledgerSheet()
             }
             .sheet(item: $editingFood) { food in
-                Group {
-                    FoodEditSheet(food: food) { updated in
-                        onFoodUpdated(updated)
-                    }
+                FoodEditSheet(food: food) { updated in
+                    onFoodUpdated(updated)
                 }
                 .ledgerSheet()
             }
             .sheet(isPresented: $showCreateFood) {
-                Group {
-                    FoodEditSheet { _ in
-                        onFoodCreated()
-                    }
+                FoodEditSheet { _ in
+                    onFoodCreated()
                 }
                 .ledgerSheet()
             }
             .sheet(isPresented: $showShareFoods) {
-                Group {
-                    FoodPackageExportView()
-                }
-                .ledgerSheet()
+                FoodPackageExportView()
+                    .ledgerSheet()
             }
             .sheet(item: $shareSelection) { selection in
-                Group {
-                    FoodPackageExportView(foodIds: selection.foodIds)
-                }
-                .ledgerSheet()
+                FoodPackageExportView(foodIds: selection.foodIds)
+                    .ledgerSheet()
             }
             .navigationDestination(isPresented: $showImportPackage) {
                 FoodPackageImportView()
@@ -1258,10 +1244,8 @@ private struct FoodPickerSheets: ViewModifier {
                 FoodDuplicatesView()
             }
             .sheet(isPresented: $showCreateRecipe) {
-                Group {
-                    RecipeEditSheet()
-                }
-                .ledgerSheet()
+                RecipeEditSheet()
+                    .ledgerSheet()
             }
             .sheet(isPresented: $showScanner, onDismiss: onLogged) {
                 Group {
@@ -1272,22 +1256,18 @@ private struct FoodPickerSheets: ViewModifier {
                 .ledgerSheet()
             }
             .sheet(isPresented: $showQuickEntry) {
-                Group {
-                    QuickEntrySheet(date: logDate) {
-                        onLogged()
-                    }
+                QuickEntrySheet(date: logDate) {
+                    onLogged()
                 }
                 .ledgerSheet()
             }
             .sheet(isPresented: $showAIMeal) {
-                Group {
-                    AIMealSheet(date: logDate, onLogged: { count in
-                        toastMessage = L10n.aiMealItemsLogged(count)
-                        onLogged()
-                    }, onQueued: {
-                        toastMessage = L10n.aiTaskQueued
-                    })
-                }
+                AIMealSheet(date: logDate, onLogged: { count in
+                    toastMessage = L10n.aiMealItemsLogged(count)
+                    onLogged()
+                }, onQueued: {
+                    toastMessage = L10n.aiTaskQueued
+                })
                 .ledgerSheet()
             }
     }
