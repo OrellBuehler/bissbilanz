@@ -152,7 +152,6 @@ fun CalendarScreen(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         stringResource(R.string.calendar_next_month),
                         { monthIndex++ },
-                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
                     )
                 },
             )

@@ -67,12 +67,12 @@ import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LedgerSegmentedButton
 import com.bissbilanz.android.ui.components.LedgerSlider
 import com.bissbilanz.android.ui.components.LedgerTimePicker
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
-import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -463,7 +463,7 @@ private fun StartSection(
             icon = Icons.Default.Edit,
         )
         if (startOverride != null) {
-            TertiaryButton(stringResource(R.string.fasting_start_now), onResetStart, color = Ledger.colors.accent)
+            LinkAction(stringResource(R.string.fasting_start_now), onResetStart)
         }
     }
 }

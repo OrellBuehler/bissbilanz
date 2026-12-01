@@ -205,7 +205,7 @@ private fun CropContent(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .safeDrawingPadding()
-                    .padding(horizontal = Dimens.ScreenPadding - 12.dp, vertical = 12.dp),
+                    .padding(start = Dimens.ScreenPadding - 4.dp, end = Dimens.ScreenPadding, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -86,7 +86,6 @@ import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SecondaryButton
-import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.components.chatRows
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.message
@@ -448,7 +447,7 @@ private fun Banner(
                 detail?.let { Text(it, style = Ledger.type.label, color = Ledger.colors.secondary) }
             }
             if (actionLabel != null) {
-                TertiaryButton(actionLabel, onClick = onAction, color = Ledger.colors.accent)
+                LinkAction(actionLabel, onAction)
             }
         }
         HairlineRule()
@@ -463,7 +462,7 @@ private fun ChatOverflowMenu(
     onAbout: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.padding(end = Dimens.ScreenPadding - 15.dp)) {
+    Box {
         HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.chat_more_actions), { open = true })
         LedgerDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canEdit) {

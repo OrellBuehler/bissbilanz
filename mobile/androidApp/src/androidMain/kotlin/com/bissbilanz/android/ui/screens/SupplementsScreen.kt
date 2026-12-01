@@ -178,7 +178,6 @@ fun SupplementsScreen(
                         Icons.Default.DateRange,
                         stringResource(R.string.calendar_title),
                         { navController.navigate("supplement-history") },
-                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
                     )
                 },
             )

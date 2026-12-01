@@ -98,6 +98,20 @@ fun AppTopBar(
     )
 }
 
+/**
+ * The "Close" of a screen opened over another (a detail screen, cooking mode, the camera), for
+ * a top bar's navigation slot: secondary text that starts on the screen padding line, as the
+ * sheets' Close ends on it. Material insets the slot by 4dp and the text button its label by 4dp.
+ */
+@Composable
+fun TopBarCloseAction(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String = stringResource(R.string.action_close),
+) {
+    HeaderTextAction(text, onClose, modifier = modifier.padding(start = Dimens.ScreenPadding - 8.dp), dismiss = true)
+}
+
 /** Ground in both states (no tint once content scrolls under it), ink title and icons. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

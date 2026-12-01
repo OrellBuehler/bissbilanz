@@ -506,11 +506,7 @@ fun AiMealSheet(
                         style = Ledger.type.label,
                         color = Ledger.colors.destructive,
                     )
-                    TertiaryButton(
-                        stringResource(R.string.scan_barcode_open_settings),
-                        onClick = { context.openAppSettings() },
-                        color = Ledger.colors.accent,
-                    )
+                    LinkAction(stringResource(R.string.scan_barcode_open_settings), { context.openAppSettings() })
                 }
             }
 

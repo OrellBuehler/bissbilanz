@@ -543,11 +543,7 @@ private fun ReminderTimesSection(
                 color = Ledger.colors.destructive,
                 modifier = Modifier.padding(top = 10.dp),
             )
-            TertiaryButton(
-                stringResource(R.string.settings_reminders_permission_grant),
-                { openNotificationSettings(context) },
-                color = Ledger.colors.accent,
-            )
+            LinkAction(stringResource(R.string.settings_reminders_permission_grant), { openNotificationSettings(context) })
         }
 
         ExactAlarmPrompt()

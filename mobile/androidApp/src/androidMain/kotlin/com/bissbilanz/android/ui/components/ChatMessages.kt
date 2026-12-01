@@ -494,7 +494,7 @@ private fun OutcomeHint(
 
 @Composable
 private fun NewChatButton(onNewChat: () -> Unit) {
-    TertiaryButton(stringResource(R.string.chat_new), onClick = onNewChat, color = Ledger.colors.accent)
+    LinkAction(stringResource(R.string.chat_new), onNewChat)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

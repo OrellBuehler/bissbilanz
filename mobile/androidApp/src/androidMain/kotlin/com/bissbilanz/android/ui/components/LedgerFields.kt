@@ -1,6 +1,5 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,10 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -389,63 +384,6 @@ private fun TextAreaDecoration(
                 { Text(it, style = Ledger.type.body, maxLines = placeholderLines, overflow = TextOverflow.Ellipsis) }
             },
     )
-}
-
-/**
- * A read-only [LedgerTextField] with a floating [label] that opens a menu of [options]: a
- * choice inside a form of outlined fields (a serving unit next to the serving size). Rows of a
- * ledger use [ChoiceRow] instead.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun <T> LedgerSelectField(
-    label: String,
-    selectedLabel: String,
-    options: List<Pair<String, T>>,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    numeric: Boolean = false,
-    enabled: Boolean = true,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { if (enabled) expanded = it },
-        modifier = modifier,
-    ) {
-        LedgerTextField(
-            value = selectedLabel,
-            onValueChange = {},
-            label = label,
-            readOnly = true,
-            enabled = enabled,
-            numeric = numeric,
-            trailingIcon = {
-                Icon(Icons.Default.UnfoldMore, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(16.dp))
-            },
-            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = ControlShape,
-            containerColor = Ledger.colors.ground,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = BorderStroke(Dimens.StrongRule, Ledger.colors.ink),
-        ) {
-            options.forEach { (optionLabel, value) ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel, style = if (numeric) Ledger.type.rowValueLarge else Ledger.type.bodyDense) },
-                    onClick = {
-                        expanded = false
-                        onSelect(value)
-                    },
-                    colors = ledgerMenuItemColors(),
-                )
-            }
-        }
-    }
 }
 
 /**

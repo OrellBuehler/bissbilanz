@@ -57,11 +57,11 @@ fun ForceDeleteDialog(
             LinkAction(text = stringResource(R.string.where_used_title_used), icon = null, onClick = onShowUsage)
         },
         confirmButton = {
-            TertiaryButton(
+            DialogAction(
                 text = stringResource(R.string.action_delete_anyway),
                 onClick = onConfirm,
                 enabled = !outcome.forceUnavailable,
-                color = Ledger.colors.destructive,
+                tone = DialogActionTone.Destructive,
             )
         },
         dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onCancel, tone = DialogActionTone.Dismiss) },
@@ -82,7 +82,7 @@ fun RecipeDeleteBlockedDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.recipe_delete_blocked_title),
         body = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },
-        confirmButton = { TertiaryButton(text = stringResource(R.string.where_used_title_logged), onClick = onShowUsage) },
+        confirmButton = { DialogAction(text = stringResource(R.string.where_used_title_logged), onClick = onShowUsage) },
         dismissButton = { DialogAction(stringResource(R.string.dialog_ok), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }

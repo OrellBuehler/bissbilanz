@@ -91,12 +91,7 @@ fun CameraTopBar(
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            HeaderTextAction(
-                stringResource(R.string.scan_barcode_close),
-                onClose,
-                modifier = Modifier.padding(start = Dimens.ScreenPadding - 16.dp),
-                dismiss = true,
-            )
+            TopBarCloseAction(onClose, text = stringResource(R.string.scan_barcode_close))
         },
         actions = {
             if (hasFlash) {

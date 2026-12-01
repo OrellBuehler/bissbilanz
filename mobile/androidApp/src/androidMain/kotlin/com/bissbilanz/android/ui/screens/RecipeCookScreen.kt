@@ -68,11 +68,11 @@ import com.bissbilanz.android.ui.components.BottomActionBar
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.HairlineRule
-import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.unitLabel
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
@@ -200,14 +200,9 @@ fun RecipeCookScreen(
                     )
                 },
                 navigationIcon = {
-                    HeaderTextAction(
-                        stringResource(R.string.action_close),
+                    TopBarCloseAction(
                         { close() },
-                        modifier =
-                            Modifier
-                                .padding(start = Dimens.ScreenPadding - 16.dp)
-                                .semantics { contentDescription = closeDescription },
-                        dismiss = true,
+                        modifier = Modifier.semantics { contentDescription = closeDescription },
                     )
                 },
             )

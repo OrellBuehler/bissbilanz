@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,13 +36,13 @@ fun MergeConfirmDialog(
                     modifier = Modifier.heightIn(min = Dimens.ButtonHeight).padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Ledger.colors.destructive, strokeWidth = 2.dp)
+                    InlineSpinner(color = Ledger.colors.destructive, size = 18.dp)
                 }
             } else {
-                TertiaryButton(
+                DialogAction(
                     text = stringResource(R.string.food_merge_confirm),
                     onClick = onConfirm,
-                    color = Ledger.colors.destructive,
+                    tone = DialogActionTone.Destructive,
                 )
             }
         },

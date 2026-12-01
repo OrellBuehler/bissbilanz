@@ -68,6 +68,7 @@ import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SplitSegment
 import com.bissbilanz.android.ui.components.Stepper
+import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.WhereUsedSheet
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
@@ -397,12 +398,7 @@ fun FoodDetailScreen(
                 scrollBehavior = scrollBehavior,
                 title = {},
                 navigationIcon = {
-                    HeaderTextAction(
-                        stringResource(R.string.action_close),
-                        { navController.popBackStack() },
-                        modifier = Modifier.padding(start = Dimens.ScreenPadding - 8.dp),
-                        dismiss = true,
-                    )
+                    TopBarCloseAction({ navController.popBackStack() })
                 },
                 actions = {
                     val f = food

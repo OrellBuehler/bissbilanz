@@ -264,7 +264,6 @@ fun WeightScreen(
                             showAddDialog = true
                         },
                         tint = Ledger.colors.accent,
-                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
                     )
                 },
             )

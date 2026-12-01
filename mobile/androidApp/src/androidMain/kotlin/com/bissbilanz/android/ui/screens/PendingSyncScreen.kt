@@ -77,7 +77,6 @@ fun PendingSyncScreen(navController: NavController) {
                             contentDescription = stringResource(R.string.pending_sync_retry_now),
                             onClick = { scope.launch { syncManager.syncPendingQueue() } },
                             enabled = !syncState.isSyncing,
-                            modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
                         )
                     }
                 },

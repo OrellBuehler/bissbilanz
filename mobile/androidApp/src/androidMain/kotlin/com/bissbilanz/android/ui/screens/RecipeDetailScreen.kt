@@ -83,7 +83,7 @@ import com.bissbilanz.android.ui.components.RecipeEditSheet
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.Stepper
-import com.bissbilanz.android.ui.components.TertiaryButton
+import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.WhereUsedSheet
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
@@ -293,9 +293,9 @@ fun RecipeDetailScreen(
             title = stringResource(R.string.recipe_detail_delete_title),
             body = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
             confirmButton = {
-                TertiaryButton(
+                DialogAction(
                     text = stringResource(R.string.action_delete),
-                    color = Ledger.colors.destructive,
+                    tone = DialogActionTone.Destructive,
                     onClick = {
                         showDeleteDialog = false
                         scope.launch {
@@ -406,12 +406,7 @@ fun RecipeDetailScreen(
                 scrollBehavior = scrollBehavior,
                 title = {},
                 navigationIcon = {
-                    HeaderTextAction(
-                        stringResource(R.string.action_close),
-                        { navController.popBackStack() },
-                        modifier = Modifier.padding(start = Dimens.ScreenPadding - 16.dp),
-                        dismiss = true,
-                    )
+                    TopBarCloseAction({ navController.popBackStack() })
                 },
                 actions = {
                     val r = recipe
@@ -462,7 +457,6 @@ fun RecipeDetailScreen(
                         HeaderTextAction(
                             stringResource(R.string.action_edit),
                             { showEditSheet = true },
-                            modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
                         )
                     }
                 },

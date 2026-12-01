@@ -119,12 +119,12 @@ fun FoodPackageExportSheet(
                                 )
                         } to mode
                     }
-                LedgerSelectField(
+                ChoiceRow(
                     label = stringResource(R.string.ledger_foods_export_what),
                     selectedLabel = modeOptions.firstOrNull { it.second == state.mode }?.first ?: modeOptions.first().first,
                     options = modeOptions,
+                    selected = state.mode,
                     onSelect = { viewModel.setMode(it) },
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
