@@ -31,6 +31,8 @@ private struct LedgerToggleBody: View {
                 }
                 LedgerSwitch(isOn: configuration.isOn)
             }
+            // A borderless button centres a label that wraps.
+            .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
         }
         // Borderless keeps the tap inside a `List` in edit mode (the dashboard

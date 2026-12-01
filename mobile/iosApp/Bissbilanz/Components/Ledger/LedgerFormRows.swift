@@ -420,6 +420,8 @@ struct LedgerChoiceRow<Value: Hashable, Options: View>: View {
                         LedgerRowMark(systemImage: "chevron.up.chevron.down")
                     }
                 }
+                // A borderless button centres a label that wraps.
+                .multilineTextAlignment(.leading)
             }
         }
         .menuIndicator(.hidden)

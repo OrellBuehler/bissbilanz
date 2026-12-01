@@ -62,21 +62,21 @@ extension View {
         if #available(iOS 26.0, *) {
             toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) { content }
+                    HStack(spacing: 0) { content }.fixedSize()
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
         } else {
             toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) { content }
+                    HStack(spacing: 0) { content }.fixedSize()
                 }
             }
         }
         #else
         toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 0) { content }
+                HStack(spacing: 0) { content }.fixedSize()
             }
         }
         #endif
@@ -95,31 +95,31 @@ extension View {
         if #available(iOS 26.0, *) {
             toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 0) { start }
+                    HStack(spacing: 0) { start }.fixedSize()
                 }
                 .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) { end }
+                    HStack(spacing: 0) { end }.fixedSize()
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
         } else {
             toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 0) { start }
+                    HStack(spacing: 0) { start }.fixedSize()
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) { end }
+                    HStack(spacing: 0) { end }.fixedSize()
                 }
             }
         }
         #else
         toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: 0) { start }
+                HStack(spacing: 0) { start }.fixedSize()
             }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 0) { end }
+                HStack(spacing: 0) { end }.fixedSize()
             }
         }
         #endif
