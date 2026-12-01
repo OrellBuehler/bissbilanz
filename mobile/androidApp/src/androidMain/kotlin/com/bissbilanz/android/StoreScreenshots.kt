@@ -39,7 +39,8 @@ import kotlin.time.Clock
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
  * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`; for the design
  * review also `daylog`, `entry-edit`, `weight-log`, `sleep-log`, `fasting`, `supplements`,
- * `supplement-add`, `supplement-history` and `recipe-suggestions`.
+ * `supplement-add`, `supplement-history`, `recipe-suggestions`, `calendar-previous`,
+ * `fasting-start` (the start time dialog) and `history-from` (a date picker).
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -92,13 +93,17 @@ object StoreScreenshots {
                 "weight-log" -> "weight"
                 "sleep-log" -> "sleep"
                 "supplement-add" -> "supplements"
+                "calendar-previous" -> "calendar"
+                "fasting-start" -> "fasting"
+                "history-from" -> "supplement-history"
                 else -> "daylog/$today"
             }
         _reviewSheet.value = screen.takeIf { it != "daylog" }
         PendingNavigation.request(route)
     }
 
-    private val diaryReviewScreens = setOf("daylog", "entry-edit", "weight-log", "sleep-log", "supplement-add")
+    private val diaryReviewScreens =
+        setOf("daylog", "entry-edit", "weight-log", "sleep-log", "supplement-add", "calendar-previous", "fasting-start", "history-from")
 
     @Volatile
     private var insightsTab: Int? = null

@@ -61,6 +61,7 @@ import com.bissbilanz.android.ui.components.LedgerLinearProgress
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.StrongRule
 import com.bissbilanz.android.ui.theme.Dimens
@@ -106,6 +107,8 @@ fun CalendarScreen(
     var monthIndex by rememberSaveable { mutableIntStateOf(today.year * 12 + today.month.number - 1) }
     val currentYear = monthIndex / 12
     val currentMonth = Month(monthIndex % 12 + 1)
+    // Debug-only: the design review capture shows the previous, fully logged month.
+    ReviewSheetRequest("calendar-previous") { monthIndex-- }
 
     // Results are applied only while their month is still the one shown, so a slow
     // response for a month the user already left can't overwrite the newer one.

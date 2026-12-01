@@ -82,6 +82,7 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.model.WeightEntry
@@ -89,7 +90,6 @@ import com.bissbilanz.model.WeightTrendEntry
 import com.bissbilanz.model.WeightUpdate
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.util.WeightField
-import com.bissbilanz.util.formatDecimal1
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -360,7 +360,7 @@ fun WeightScreen(
                                 title = formatIsoDate(entry.entryDate),
                                 titleStyle = Ledger.type.rowValueLarge,
                                 subtitle = entry.notes,
-                                value = stringResource(R.string.weight_kg_value, entry.weightKg.formatDecimal1()),
+                                value = stringResource(R.string.weight_kg_value, decimal1(entry.weightKg)),
                                 onClick = { entryToEditId = entry.id },
                                 onClickLabel = stringResource(R.string.weight_edit_content_desc),
                                 modifier = Modifier.animateItem(),
@@ -397,7 +397,7 @@ private fun WeightHeadline(
             runCatching { LocalDate.parse(entry.entryDate.take(10)) }.getOrNull()?.let { Eyebrow(dayLabel(it)) }
             Spacer(Modifier.height(4.dp))
             HeroFigure(
-                value = entry.weightKg.formatDecimal1(),
+                value = decimal1(entry.weightKg),
                 unit = stringResource(R.string.weight_kg_unit),
                 style = Ledger.type.display,
                 color = Ledger.colors.ink,
@@ -430,7 +430,7 @@ private fun WeightHeadline(
             MacroColumns(
                 columns =
                     listOfNotNull(
-                        MacroColumn(stringResource(R.string.ledger_weight_trend), last.movingAvg.formatDecimal1(), kg, Ledger.colors.ink),
+                        MacroColumn(stringResource(R.string.ledger_weight_trend), decimal1(last.movingAvg), kg, Ledger.colors.ink),
                         MacroColumn(
                             stringResource(R.string.ledger_weight_change),
                             (
@@ -441,14 +441,14 @@ private fun WeightHeadline(
                                 } else {
                                     ""
                                 }
-                            ) + abs(delta).formatDecimal1(),
+                            ) + decimal1(abs(delta)),
                             kg,
                             Ledger.colors.ink,
                         ),
                         projected?.let {
                             MacroColumn(
                                 stringResource(R.string.ledger_weight_projected),
-                                it.toDouble().formatDecimal1(),
+                                decimal1(it.toDouble()),
                                 kg,
                                 Ledger.colors.ink,
                             )
@@ -538,7 +538,7 @@ private fun TargetRows(
     Column(modifier = Modifier.fillMaxWidth()) {
         LedgerRow(
             label = stringResource(R.string.ledger_weight_target),
-            value = stringResource(R.string.weight_kg_value, targetWeightKg.formatDecimal1()),
+            value = stringResource(R.string.weight_kg_value, decimal1(targetWeightKg)),
             valueColor = Ledger.colors.ink,
             valueStyle = Ledger.type.rowValueLarge,
             onClick = onEdit,
@@ -558,7 +558,7 @@ private fun TargetRows(
             } else {
                 LedgerRow(
                     label = stringResource(R.string.ledger_weight_to_go),
-                    value = stringResource(R.string.weight_kg_value, abs(remaining).formatDecimal1()),
+                    value = stringResource(R.string.weight_kg_value, decimal1(abs(remaining))),
                     valueStyle = Ledger.type.rowValueLarge,
                 )
             }
@@ -685,7 +685,8 @@ private fun WeightEntryDialog(
                     label = stringResource(R.string.weight_input_label),
                     value = weightText,
                     onValueChange = onWeightChange,
-                    placeholder = "0.0",
+                    placeholder = decimal1(0.0),
+                    divider = false,
                 )
                 OutlinedTextField(
                     value = notes,
@@ -706,3 +707,6 @@ private fun WeightEntryDialog(
         dismissButton = { DialogAction(stringResource(R.string.weight_cancel), onDismiss, dismiss = true) },
     )
 }
+
+/** One decimal in the UI locale ("76,8" in German), always shown. */
+private fun decimal1(value: Double): String = formatLocalizedNumber(value, 1, minDecimals = 1)

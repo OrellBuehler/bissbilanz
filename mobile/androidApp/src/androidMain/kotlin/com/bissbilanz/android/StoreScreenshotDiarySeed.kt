@@ -29,7 +29,7 @@ internal object StoreScreenshotDiarySeed {
     private const val PREFS = "store_screenshots"
     private const val KEY_SEEDED = "diary_seeded"
 
-    val SCREENS = setOf("supplements", "supplement-add", "supplement-history", "fasting")
+    val SCREENS = setOf("supplements", "supplement-add", "supplement-history", "history-from", "fasting", "fasting-start")
 
     suspend fun seedOnce(
         context: Context,

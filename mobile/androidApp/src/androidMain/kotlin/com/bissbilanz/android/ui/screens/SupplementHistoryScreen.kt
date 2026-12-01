@@ -61,6 +61,7 @@ import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SectionStatus
 import com.bissbilanz.android.ui.theme.Dimens
@@ -200,6 +201,8 @@ fun SupplementHistoryScreen(navController: NavController) {
     }
 
     LaunchedEffect(Unit) { loadData() }
+    // Debug-only: the design review capture of the date picker.
+    ReviewSheetRequest("history-from", ready = !isLoading) { showFromPicker = true }
 
     if (showFromPicker) {
         LedgerDatePickerDialog(
@@ -248,8 +251,10 @@ fun SupplementHistoryScreen(navController: NavController) {
                     ),
             ) {
                 val due = adherence.sumOf { it.taken.size + it.missed.size }
-                if (!isLoading && due > 0) {
-                    item(key = "headline") {
+                // Always the first item, even while empty: the list keeps its first visible item
+                // in place, so a headline inserted above "period" later would be scrolled away.
+                item(key = "headline") {
+                    if (!isLoading && due > 0) {
                         val taken = adherence.sumOf { it.taken.size }
                         val share = taken.toFloat() / due
                         Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.CardGap + 8.dp)) {

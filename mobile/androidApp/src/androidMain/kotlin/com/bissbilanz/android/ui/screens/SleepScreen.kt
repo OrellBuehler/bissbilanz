@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -71,6 +70,7 @@ import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerFormSheet
 import com.bissbilanz.android.ui.components.LedgerNumberInput
 import com.bissbilanz.android.ui.components.LedgerSeriesChart
+import com.bissbilanz.android.ui.components.LedgerSlider
 import com.bissbilanz.android.ui.components.LedgerTimePickerDialog
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroColumn
@@ -83,7 +83,6 @@ import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.ToggleRow
-import com.bissbilanz.android.ui.components.ledgerSliderColors
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -92,13 +91,13 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.SleepTimes
 import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.resolveSleepTimes
 import com.bissbilanz.android.util.sameMinute
 import com.bissbilanz.api.generated.model.SleepCreate
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.SleepUpdate
 import com.bissbilanz.util.SleepField
-import com.bissbilanz.util.formatDecimal1
 import com.bissbilanz.util.formatNutrient
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -328,7 +327,7 @@ fun SleepScreen(
                                 title = formatIsoDate(entry.entryDate),
                                 titleStyle = Ledger.type.rowValueLarge,
                                 subtitle = sleepDetail(entry),
-                                value = "${(entry.durationMinutes / 60.0).formatDecimal1()} h",
+                                value = "${decimal1(entry.durationMinutes / 60.0)} h",
                                 onClick = { entryToEditId = entry.id },
                                 onClickLabel = stringResource(R.string.sleep_edit_content_desc),
                                 modifier = Modifier.animateItem(),
@@ -361,7 +360,7 @@ private fun SleepHeadline(entries: List<SleepEntry>) {
         Eyebrow(stringResource(R.string.sleep_last_night) + " · " + formatIsoDate(latest.entryDate))
         Spacer(Modifier.height(4.dp))
         HeroFigure(
-            value = (latest.durationMinutes / 60.0).formatDecimal1(),
+            value = decimal1(latest.durationMinutes / 60.0),
             unit = stringResource(R.string.insights_hours_unit),
             style = Ledger.type.display,
             color = Ledger.colors.ink,
@@ -374,13 +373,13 @@ private fun SleepHeadline(entries: List<SleepEntry>) {
                 listOf(
                     MacroColumn(
                         stringResource(R.string.sleep_seven_day_average),
-                        (recent.map { it.durationMinutes }.average() / 60.0).formatDecimal1(),
+                        decimal1(recent.map { it.durationMinutes }.average() / 60.0),
                         " " + stringResource(R.string.insights_hours_unit),
                         Ledger.colors.ink,
                     ),
                     MacroColumn(
                         stringResource(R.string.sleep_avg_quality),
-                        recent.map { it.quality }.average().formatDecimal1(),
+                        decimal1(recent.map { it.quality }.average()),
                         "/10",
                         Ledger.colors.ink,
                     ),
@@ -609,12 +608,11 @@ private fun SleepEditSheet(
                 )
                 Text("${quality.roundToInt()}/10", style = Ledger.type.rowValueLarge, color = Ledger.colors.ink)
             }
-            Slider(
+            LedgerSlider(
                 value = quality,
                 onValueChange = { quality = it },
                 valueRange = 1f..10f,
                 steps = 8,
-                colors = ledgerSliderColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row {
@@ -655,6 +653,7 @@ private fun SleepEditSheet(
             value = wakeUpsText,
             onValueChange = { wakeUpsText = it.filter { c -> c.isDigit() } },
             keyboardType = KeyboardType.Number,
+            placeholder = "0",
             inputWidth = 88.dp,
         )
 
@@ -676,3 +675,6 @@ private fun localTimeOrNull(
     iso: String,
     zone: TimeZone,
 ): LocalTime? = runCatching { Instant.parse(iso).toLocalDateTime(zone).time }.getOrNull()
+
+/** One decimal in the UI locale ("76,8" in German), always shown. */
+private fun decimal1(value: Double): String = formatLocalizedNumber(value, 1, minDecimals = 1)

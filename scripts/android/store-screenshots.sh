@@ -323,6 +323,8 @@ for locale in en de; do
       g2_supplement_history="PERIOD"
       g2_suggestions="WHAT FITS TODAY"
       g2_calendar="HISTORY"
+      g2_fasting_start="Adjust start"
+      g2_dialog="Cancel"
     else
       g2_daylog="Schnell hinzufügen"
       g2_entry="EINTRAG BEARBEITEN"
@@ -335,6 +337,8 @@ for locale in en de; do
       g2_supplement_history="ZEITRAUM"
       g2_suggestions="WAS HEUTE NOCH PASST"
       g2_calendar="VERLAUF"
+      g2_fasting_start="Start anpassen"
+      g2_dialog="Abbrechen"
     fi
     shoot "$locale" review/daylog daylog "" "$g2_daylog" || failed=1
     shoot "$locale" review/entry-edit entry-edit "" "$g2_entry" || failed=1
@@ -342,11 +346,13 @@ for locale in en de; do
     shoot "$locale" review/sleep sleep "" "$g2_sleep" || failed=1
     shoot "$locale" review/sleep-log sleep-log "" "$g2_sleep_log" || failed=1
     shoot "$locale" review/fasting fasting "" "$g2_fasting" || failed=1
+    shoot "$locale" review/fasting-start fasting-start "" "$g2_fasting_start" || failed=1
     shoot "$locale" review/supplements supplements "" "$g2_supplements" || failed=1
     shoot "$locale" review/supplement-add supplement-add "" "$g2_supplement_add" || failed=1
     shoot "$locale" review/supplement-history supplement-history "" "$g2_supplement_history" || failed=1
+    shoot "$locale" review/date-picker history-from "" "$g2_dialog" || failed=1
     shoot "$locale" review/recipe-suggestions recipe-suggestions "" "$g2_suggestions" || failed=1
-    shoot "$locale" review/calendar calendar "" "$g2_calendar" || failed=1
+    shoot "$locale" review/calendar calendar-previous "" "$g2_calendar" || failed=1
   fi
 
   adb shell cmd uimode night yes
@@ -363,6 +369,7 @@ for locale in en de; do
     shoot "$locale" review/weight-dark weight "" "$weight_ready" || failed=1
     shoot "$locale" review/sleep-dark sleep "" "$g2_sleep" || failed=1
     shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
+    shoot "$locale" review/fasting-start-dark fasting-start "" "$g2_fasting_start" || failed=1
   fi
 done
 

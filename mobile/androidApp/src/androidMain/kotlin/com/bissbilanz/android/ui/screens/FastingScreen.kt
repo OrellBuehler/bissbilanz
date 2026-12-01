@@ -26,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
@@ -65,13 +64,14 @@ import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.LedgerSlider
 import com.bissbilanz.android.ui.components.LedgerTimePicker
 import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.TertiaryButton
-import com.bissbilanz.android.ui.components.ledgerSliderColors
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -86,6 +86,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -136,6 +137,8 @@ fun FastingScreen(
     // The notification's End Fast action can clear the session from outside the
     // UI, so reconcile whenever this screen comes back into view.
     LaunchedEffect(Unit) { fastingManager.refresh() }
+    // Debug-only: the design review capture of the start time dialog.
+    ReviewSheetRequest("fasting-start", ready = session != null) { showActiveStartPicker = true }
 
     // The ongoing notification is the only way to end a fast without opening the
     // app, and POST_NOTIFICATIONS is runtime-granted from API 33 — without asking,
@@ -431,12 +434,11 @@ private fun StartSection(
         }
         if (selectedProtocol == FastingProtocol.CUSTOM) {
             Spacer(Modifier.height(8.dp))
-            Slider(
+            LedgerSlider(
                 value = customHours.toFloat(),
-                onValueChange = { onCustomHoursChange(it.toInt()) },
+                onValueChange = { onCustomHoursChange(it.roundToInt()) },
                 valueRange = 1f..48f,
                 steps = 46,
-                colors = ledgerSliderColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

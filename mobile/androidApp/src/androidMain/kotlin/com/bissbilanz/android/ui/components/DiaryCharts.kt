@@ -212,7 +212,7 @@ fun LedgerSeriesChart(
             clipRect(right = geometry.left + (size.width - geometry.left) * reveal.value) {
                 when (style) {
                     LedgerChartStyle.Bars -> {
-                        val barWidth = (slot(size.width) * 0.56f).coerceIn(2.dp.toPx(), 14.dp.toPx())
+                        val barWidth = (slot(size.width) * 0.45f).coerceIn(2.dp.toPx(), 10.dp.toPx())
                         val base = yOf(axisMin, size.height)
                         values.forEachIndexed { i, v ->
                             val top = yOf(v, size.height)

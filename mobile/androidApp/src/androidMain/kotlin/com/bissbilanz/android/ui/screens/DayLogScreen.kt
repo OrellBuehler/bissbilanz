@@ -318,7 +318,12 @@ fun DayLogScreen(
                         showCopyDialog =
                             true
                     })
-                    HeaderIconAction(Icons.Default.EditNote, stringResource(R.string.daylog_quick_add), { showQuickAddSheet = true })
+                    HeaderIconAction(
+                        Icons.Default.EditNote,
+                        stringResource(R.string.daylog_quick_add),
+                        { showQuickAddSheet = true },
+                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
+                    )
                 },
             )
         },

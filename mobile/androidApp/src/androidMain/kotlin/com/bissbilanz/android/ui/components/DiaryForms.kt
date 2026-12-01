@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -40,8 +41,10 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerColors
@@ -51,6 +54,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -483,6 +487,43 @@ fun ledgerSliderColors(): SliderColors =
         disabledActiveTrackColor = Ledger.colors.tertiary,
         disabledInactiveTrackColor = Ledger.colors.hairline,
     )
+
+/**
+ * Material's slider with a Ledger track: a 6dp hairline track with an ink fill under the ink
+ * handle, like the bars elsewhere, without the stop dot and tick marks.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LedgerSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ledgerSliderColors()
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    LaunchedEffect(value) { if (state.value != value) state.value = value }
+    Slider(
+        state = state,
+        onValueChange = { picked ->
+            state.value = picked
+            onValueChange(state.value)
+        },
+        modifier = modifier,
+        colors = colors,
+        track = { sliderState ->
+            SliderDefaults.Track(
+                sliderState = sliderState,
+                modifier = Modifier.height(Dimens.HeroBarHeight),
+                colors = colors,
+                drawStopIndicator = null,
+                thumbTrackGapSize = 4.dp,
+                trackInsideCornerSize = Dimens.BarRadius,
+            )
+        },
+    )
+}
 
 /** An indeterminate 2dp ink line on a hairline track, for "saving" and "loading" states. */
 @Composable
