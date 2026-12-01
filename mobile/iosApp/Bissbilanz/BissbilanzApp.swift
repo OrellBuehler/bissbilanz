@@ -109,6 +109,11 @@ struct BissbilanzApp: App {
         // Start crash reporting before anything else can fail.
         ErrorReporter.start()
 
+        // Ledger chrome for the UIKit bars and controls, before any is built.
+        MainActor.assumeIsolated {
+            LedgerAppearance.install()
+        }
+
         if UserDefaults.standard.bool(forKey: Self.resetTipsOnLaunchKey) {
             try? Tips.resetDatastore()
             UserDefaults.standard.removeObject(forKey: Self.resetTipsOnLaunchKey)
@@ -538,7 +543,7 @@ struct BissbilanzApp: App {
             }
             // Light/dark override from Settings, on the whole window.
             .appTheme()
-            .tint(Brand.accent)
+            .ledgerTheme()
             .environment(updateGate)
             .environment(authManager)
             .environment(api)

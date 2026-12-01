@@ -24,7 +24,7 @@ struct PhotoReviewSheet: View {
                 if removal.isShowingCutout {
                     CutoutCheckerboard()
                 } else {
-                    Color.black
+                    Ledger.ground
                 }
                 Image(uiImage: removal.displayed)
                     .resizable()
@@ -32,11 +32,7 @@ struct PhotoReviewSheet: View {
                     .padding(16)
                     .accessibilityHidden(true)
                 if removal.isWorking {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(.white)
-                        .padding(20)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    BackgroundRemovalProgress()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,21 +42,22 @@ struct PhotoReviewSheet: View {
                     BackgroundRemovalMessage(removal: removal)
                     BackgroundRemovalToggle(removal: removal)
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 16)
             }
-            .background(Color.black)
+            .background(Ledger.ground.ignoresSafeArea())
+            .ledgerCameraAppearance()
             .navigationTitle(L10n.reviewPhoto)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel, action: onCancel)
+            .ledgerToolbarItems {
+                Button(L10n.cancel, action: onCancel)
+                    .buttonStyle(.ledgerQuiet)
+            } trailing: {
+                Button(L10n.useThisPhoto) {
+                    onConfirm(removal.displayed, removal.isShowingCutout)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.useThisPhoto) {
-                        onConfirm(removal.displayed, removal.isShowingCutout)
-                    }
-                    .disabled(removal.isWorking)
-                }
+                .buttonStyle(.ledgerTertiary)
+                .disabled(removal.isWorking)
             }
         }
     }

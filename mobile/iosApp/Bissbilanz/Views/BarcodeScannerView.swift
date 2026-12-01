@@ -71,6 +71,10 @@ struct BarcodeScannerView: View {
         }
     }
 
+    /// The camera full-bleed and dark whatever the appearance, under a
+    /// Ledger header (title, torch, Close); lookups report in a panel at the
+    /// bottom. The navigation bar stays hidden here and comes back on the
+    /// pushed steps.
     private var scannerRoot: some View {
         ZStack {
             if cameraPermission == .authorized {
@@ -85,118 +89,33 @@ struct BarcodeScannerView: View {
                     CameraPreviewView(onBarcodeScanned: handleBarcode, isTorchOn: isTorchOn)
                         .ignoresSafeArea()
 
-                    viewfinder
+                    ScannerViewfinder()
                 }
             } else if cameraPermission == .denied || cameraPermission == .restricted {
-                permissionDenied
+                ScannerPermissionDenied()
             } else {
-                Color.black.ignoresSafeArea()
+                Ledger.ground.ignoresSafeArea()
             }
 
-            if isSearching {
-                VStack {
-                    Spacer()
-                    HStack {
-                        ProgressView()
-                        Text(L10n.lookingUp)
-                            .foregroundStyle(.white)
-                    }
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
-                    .padding(.bottom, 40)
-                }
+            VStack {
+                Spacer()
+                scannerStatus
             }
-
-            if lookupFailed {
-                VStack {
-                    Spacer()
-                    VStack(spacing: 12) {
-                        Text(L10n.barcodeLookupFailed)
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                        Text(L10n.barcodeLookupFailedHint)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .multilineTextAlignment(.center)
-
-                        HStack(spacing: 12) {
-                            Button(L10n.scanAgain) {
-                                resetScanner()
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.white)
-
-                            Button(L10n.retry) {
-                                if let scannedBarcode {
-                                    lookUp(scannedBarcode)
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.white)
-                        }
-                    }
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
-                }
-            }
-
-            if notFound {
-                VStack {
-                    Spacer()
-                    VStack(spacing: 12) {
-                        Text(L10n.notFound)
-                            .foregroundStyle(.white)
-
-                        HStack(spacing: 12) {
-                            Button {
-                                resetScanner()
-                            } label: {
-                                Label(L10n.retry, systemImage: "arrow.counterclockwise")
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.white)
-
-                            Button {
-                                notFound = false
-                                path.append(.create(barcode: scannedBarcode))
-                            } label: {
-                                Label(L10n.createFoodForBarcode, systemImage: "plus.circle")
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.white)
-                        }
-                    }
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
-                }
-            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.bottom, 24)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ScannerHeader(
+                showsTorch: cameraPermission == .authorized && ScannerTorch.isAvailable,
+                isTorchOn: $isTorchOn,
+                onClose: { dismiss() }
+            )
+        }
+        .background(Ledger.ground.ignoresSafeArea())
+        .ledgerCameraAppearance()
         .navigationTitle(L10n.scanBarcode)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(L10n.close) { dismiss() }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                if cameraPermission == .authorized, ScannerTorch.isAvailable {
-                    Button {
-                        isTorchOn.toggle()
-                    } label: {
-                        Image(systemName: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                            .foregroundStyle(isTorchOn ? .yellow : .white)
-                    }
-                    .accessibilityLabel(isTorchOn ? L10n.torchOff : L10n.torchOn)
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .task {
             cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
             if cameraPermission == .notDetermined {
@@ -206,33 +125,46 @@ struct BarcodeScannerView: View {
         }
     }
 
-    private var viewfinder: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .strokeBorder(.white.opacity(0.8), lineWidth: 2)
-            .frame(width: 280, height: 160)
-            .background(.clear)
-    }
-
-    private var permissionDenied: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "camera.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(L10n.cameraRequired)
-                .font(.headline)
-            Text(L10n.enableCameraHint)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(L10n.openSettings) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+    @ViewBuilder
+    private var scannerStatus: some View {
+        if isSearching {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text(L10n.lookingUp)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
             }
-            .buttonStyle(.bordered)
+            .ledgerCameraPanel()
+        } else if lookupFailed {
+            ScannerResultPanel(
+                title: L10n.barcodeLookupFailed,
+                message: L10n.barcodeLookupFailedHint,
+                secondaryTitle: L10n.scanAgain,
+                secondaryImage: nil,
+                onSecondary: { resetScanner() },
+                primaryTitle: L10n.retry,
+                primaryImage: nil,
+                onPrimary: {
+                    if let scannedBarcode {
+                        lookUp(scannedBarcode)
+                    }
+                }
+            )
+        } else if notFound {
+            ScannerResultPanel(
+                title: L10n.notFound,
+                message: nil,
+                secondaryTitle: L10n.retry,
+                secondaryImage: "arrow.counterclockwise",
+                onSecondary: { resetScanner() },
+                primaryTitle: L10n.createFoodForBarcode,
+                primaryImage: "plus",
+                onPrimary: {
+                    notFound = false
+                    path.append(.create(barcode: scannedBarcode))
+                }
+            )
         }
-        .padding()
     }
 
     private func handleBarcode(_ barcode: String) {
@@ -297,6 +229,135 @@ struct BarcodeScannerView: View {
         scannedBarcode = nil
         notFound = false
         lookupFailed = false
+    }
+}
+
+// MARK: - Camera screen pieces
+
+// Shared by the scanner and `BarcodeCaptureView`; both draw them under
+// `ledgerCameraAppearance()`, so the tokens resolve to their dark values over
+// the picture.
+
+/// The header of a camera screen on the dark ground: the title, the torch
+/// when the device has one, and Close.
+struct ScannerHeader: View {
+    let showsTorch: Bool
+    @Binding var isTorchOn: Bool
+    let onClose: () -> Void
+    var title: String = L10n.scanBarcode
+
+    var body: some View {
+        LedgerScreenHeader(title: title) {
+            if showsTorch {
+                LedgerIconButton(
+                    systemImage: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill",
+                    accessibilityLabel: isTorchOn ? L10n.torchOff : L10n.torchOn
+                ) {
+                    isTorchOn.toggle()
+                }
+            }
+            Button(L10n.close, action: onClose)
+                .buttonStyle(.ledgerQuiet)
+        }
+        .padding(.horizontal, Ledger.Metric.screenPadding)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(Ledger.ground.opacity(0.9).ignoresSafeArea(edges: .top))
+    }
+}
+
+/// The frame drawn over the AVFoundation preview, where VisionKit's own
+/// guidance is not available.
+struct ScannerViewfinder: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+            .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+            .frame(width: 280, height: 160)
+            .accessibilityHidden(true)
+    }
+}
+
+/// No camera access: what is missing, and the way to Settings.
+struct ScannerPermissionDenied: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var glyph: CGFloat = 40
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: "camera")
+                .font(.system(size: glyph, weight: .light))
+                .foregroundStyle(Ledger.ink)
+                .accessibilityHidden(true)
+            LedgerEmptyState(title: L10n.cameraRequired, message: L10n.enableCameraHint) {
+                Button(L10n.openSettings) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .buttonStyle(.ledgerPrimary)
+            }
+        }
+        .padding(.horizontal, Ledger.Metric.screenPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// A lookup result over the camera: what happened, then an outlined and a
+/// solid button of equal height.
+struct ScannerResultPanel: View {
+    let title: String
+    let message: String?
+    let secondaryTitle: String
+    let secondaryImage: String?
+    let onSecondary: () -> Void
+    let primaryTitle: String
+    let primaryImage: String?
+    let onPrimary: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .ledgerType(.bodyStrong)
+                    .foregroundStyle(Ledger.ink)
+                if let message {
+                    Text(message)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 10) {
+                Button(action: onSecondary) {
+                    ScannerButtonLabel(title: secondaryTitle, systemImage: secondaryImage)
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+                Button(action: onPrimary) {
+                    ScannerButtonLabel(title: primaryTitle, systemImage: primaryImage)
+                }
+                .buttonStyle(.ledgerPrimaryWide)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ledgerCameraPanel()
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A panel button's label, as tall as its neighbour.
+private struct ScannerButtonLabel: View {
+    let title: String
+    let systemImage: String?
+
+    var body: some View {
+        Group {
+            if let systemImage {
+                Label(title, systemImage: systemImage)
+            } else {
+                Text(title)
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 

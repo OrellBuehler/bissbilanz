@@ -1,23 +1,17 @@
 import SwiftUI
-import TipKit
 
 extension DashboardView {
     // MARK: - Empty State
 
     var emptyState: some View {
-        ContentUnavailableView {
-            Label(L10n.noEntriesYet, systemImage: "fork.knife.circle")
-        } description: {
-            Text(L10n.tapToAdd)
-        } actions: {
+        LedgerEmptyState(title: L10n.noEntriesYet, message: L10n.tapToAdd) {
             if !selectedDate.isToday {
                 Button(L10n.copyYesterday) {
                     showCopyConfirmation = true
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
             }
         }
-        .padding(.vertical, 24)
     }
 
     /// Shown when the live entries refresh failed and the local store is empty,
@@ -25,70 +19,16 @@ extension DashboardView {
     /// Retry button re-runs `loadData` directly — a reliable refresh path that
     /// doesn't depend on the pull-to-refresh gesture.
     var refreshErrorState: some View {
-        ContentUnavailableView {
-            Label(L10n.somethingWentWrong, systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(L10n.couldNotRefresh)
-        } actions: {
+        LedgerEmptyState(title: L10n.somethingWentWrong, message: L10n.couldNotRefresh) {
             Button(L10n.retry) {
                 Task { await loadData() }
             }
-            .buttonStyle(.bordered)
-        }
-        .padding(.vertical, 24)
-    }
-
-    // MARK: - FAB
-
-    /// One glass button that opens a system menu with the four ways to log.
-    /// Items are declared most-common-first; the menu flips them so the first
-    /// sits nearest the thumb when anchored at the bottom of the screen.
-    var fab: some View {
-        FloatingControlGroup {
-            Menu {
-                Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    showFoodSearch = true
-                } label: {
-                    Label(L10n.searchFood, systemImage: "magnifyingglass")
-                }
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showQuickEntry = true
-                } label: {
-                    Label(L10n.quickEntry, systemImage: "bolt")
-                }
-                Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    scanningTip.invalidate(reason: .actionPerformed)
-                    showScanner = true
-                } label: {
-                    Label(L10n.scanBarcode, systemImage: "barcode.viewfinder")
-                }
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showAIMeal = true
-                } label: {
-                    Label(L10n.aiMealEstimate, systemImage: "sparkles")
-                }
-            } label: {
-                Image(systemName: "plus")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Brand.onAccent)
-                    .frame(width: 56, height: 56)
-            }
-            .buttonStyle(.plain)
-            .circularGlassBackground(tint: Brand.accent)
-            .accessibilityLabel(L10n.addFood)
-            .popoverTip(scanningTip) { action in
-                guard action.id == "learn_more" else { return }
-                scanningTip.invalidate(reason: .actionPerformed)
-                showHelp(for: .scanning)
-            }
-            .padding()
+            .buttonStyle(.ledgerSecondary)
         }
     }
+
+    // Logging starts from the tab bar's "+" (`ContentView`), which replaced the
+    // dashboard's floating button.
 
     func showHelp(for slug: HelpSlug) {
         tipHelpSlug = slug

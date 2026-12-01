@@ -1,14 +1,22 @@
 import SwiftUI
 
+/// A recipe on its own page, laid out like Food detail: the calorie figure and
+/// macro split for the amount on the stepper, "Start cooking", then the
+/// ingredients, the numbered steps and the whole batch as ledgers. The
+/// servings stepper sits beside "Log to <meal>" in the bottom bar, which logs
+/// straight to the meal the clock suggests; "Log with details" in the
+/// overflow menu opens the full form (meal, date, time, notes).
 struct RecipeDetailView: View {
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(FoodRepository.self) private var foodRepository
+    @Environment(EntryRepository.self) private var entryRepository
     @Environment(FoodImageLoader.self) private var imageLoader
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     let recipeId: String
+    /// The detail is the root of a sheet (a deep link): it draws its own
+    /// header with Close instead of the navigation bar.
+    var showsCloseButton = false
 
     @State private var recipe: Recipe?
     @State private var isLoading = true
@@ -19,101 +27,100 @@ struct RecipeDetailView: View {
     @State private var showLogSheet = false
     @State private var showCooking = false
     @State private var errorMessage: String?
+    @State private var toastMessage: String?
     @State private var deleteConflict: DeleteConflict?
     @State private var showUsage = false
     @State private var duplicatedRecipe: Recipe?
     @State private var isDuplicating = false
+    @State private var servings: Double = 1
+    @State private var isLogging = false
+    /// The page cooking mode opens on (the ingredients unless a screenshot
+    /// run asks for a step).
+    @State private var cookingStartPage = 0
     // The server's recipe response has no embedded `food` on ingredients — resolved
     // separately (cache first, then API) so the list shows real names instead of
     // the raw food id.
     @State private var foodNames: [String: String] = [:]
 
+    /// The half-serving nudge of the stepper and its bounds.
+    private static let servingStep = 0.5
+    private static let servingRange = 0.5 ... 50.0
+
+    /// The meal "Log to …" files under: the one the clock suggests.
+    private var logMeal: String {
+        MealTiming.mealForCurrentTime()
+    }
+
     var body: some View {
-        VStack {
+        Group {
             if isLoading {
                 LoadingView()
             } else if let error {
                 ErrorView(error: error) { Task { await loadRecipe() } }
             } else if let recipe {
-                ZStack(alignment: .bottomTrailing) {
-                    recipeContent(recipe)
-
-                    Button {
-                        showLogSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
-                    }
-                    .circularGlassBackground(tint: Color.accentColor)
-                    .accessibilityLabel(L10n.logRecipe)
-                    .padding(20)
-                }
+                RecipeDetailContent(
+                    recipe: recipe,
+                    servings: servings,
+                    foodNames: foodNames,
+                    showsHeader: showsCloseButton,
+                    header: { headerRow(recipe) },
+                    onCook: { showCooking = true }
+                )
             }
         }
-        .navigationTitle(recipe?.name ?? L10n.recipes)
+        .ledgerScreenBackground()
+        // The stepper takes a typed amount; its decimal pad needs a Done.
+        .keyboardDismissable()
+        .safeAreaInset(edge: .bottom) {
+            if let recipe, !isLoading, error == nil {
+                logBar(recipe)
+            }
+        }
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if recipe != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button {
-                            showEditSheet = true
-                        } label: {
-                            Label(L10n.edit, systemImage: "pencil")
-                        }
-
-                        Button {
-                            Task { await duplicateRecipe() }
-                        } label: {
-                            Label(L10n.duplicateRecipe, systemImage: "doc.on.doc")
-                        }
-                        .disabled(isDuplicating)
-
-                        Button {
-                            showShareSheet = true
-                        } label: {
-                            Label(L10n.foodPackageShareRecipe, systemImage: "square.and.arrow.up")
-                        }
-
-                        Button(role: .destructive) {
-                            showDeleteConfirmation = true
-                        } label: {
-                            Label(L10n.delete, systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel(L10n.more)
-                }
+        .toolbar(showsCloseButton ? .hidden : .automatic, for: .navigationBar)
+        // Pushed: the system back button stays, the actions sit in the bar
+        // without the glass capsule.
+        .ledgerToolbarActions {
+            if !showsCloseButton, let recipe {
+                actions(recipe)
             }
         }
         .sheet(isPresented: $showShareSheet) {
             FoodPackageExportView(recipeIds: [recipeId])
+                .ledgerSheet()
         }
         .sheet(isPresented: $showEditSheet) {
-            if let recipe {
-                RecipeEditSheet(recipe: recipe) { updatedRecipe in
-                    self.recipe = updatedRecipe
+            Group {
+                if let recipe {
+                    RecipeEditSheet(recipe: recipe) { updatedRecipe in
+                        self.recipe = updatedRecipe
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showLogSheet) {
-            if let recipe {
-                LogRecipeSheet(recipe: recipe) {
-                    showLogSheet = false
+            Group {
+                if let recipe {
+                    LogRecipeSheet(recipe: recipe, initialServings: servings) {
+                        showLogSheet = false
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .sheet(item: $duplicatedRecipe) { copy in
             RecipeEditSheet(recipe: copy) { _ in }
+                .ledgerSheet()
         }
         .fullScreenCover(isPresented: $showCooking) {
-            if let recipe {
-                RecipeCookingView(recipe: recipe, foodNames: foodNames)
+            Group {
+                if let recipe {
+                    RecipeCookingView(recipe: recipe, foodNames: foodNames, initialPage: cookingStartPage)
+                }
             }
+            .ledgerSheet()
         }
         .confirmationDialog(L10n.delete, isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {
@@ -122,6 +129,7 @@ struct RecipeDetailView: View {
             Button(L10n.cancel, role: .cancel) {}
         }
         .task { await loadRecipe() }
+        .toast(message: $toastMessage)
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}
         } message: {
@@ -143,193 +151,80 @@ struct RecipeDetailView: View {
             WhereUsedSheet(title: L10n.whereItsLogged, name: recipe?.name ?? "") {
                 try await recipeRepository.whereUsed(id: recipeId)
             }
+            .ledgerSheet()
         }
     }
 
-    private func recipeContent(_ recipe: Recipe) -> some View {
-        List {
-            if recipe.imageUrl != nil {
-                Section {
-                    FoodImageView(imageUrl: recipe.imageUrl)
-                        .frame(width: 200, height: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .frame(maxWidth: .infinity)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityHidden(true)
-                }
-            }
+    // MARK: - Header and actions
 
-            // Cooking mode is about following steps — the ingredient list is
-            // already on this screen — so it is only offered once there are some.
-            if !recipe.orderedSteps.isEmpty {
-                Section {
-                    Button {
-                        showCooking = true
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "flame").accessibilityHidden(true)
-                            Text(L10n.startCooking)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowBackground(Color.clear)
-                }
-            }
-
-            Section {
-                HStack {
-                    Text(L10n.totalServings)
-                    Spacer()
-                    Text(MacroFormat.servings(recipe.totalServings))
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                if recipe.isFavorite {
-                    HStack {
-                        Text(L10n.favorites)
-                        Spacer()
-                        Image(systemName: "star.fill")
-                            .foregroundStyle(.yellow)
-                            .accessibilityHidden(true)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(L10n.favorites)
-                    .accessibilityValue(L10n.favorite)
-                }
-                if let cookedWeight = recipe.cookedWeight {
-                    HStack {
-                        Text(L10n.cookedWeight)
-                        Spacer()
-                        if let perHundredG = recipe.caloriesPerHundredGrams {
-                            Text(L10n.recipeCookedWeightSummary(grams: Int(cookedWeight), kcalPer100g: Int(perHundredG)))
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text(L10n.recipeCookedWeightSummaryNoCalories(grams: Int(cookedWeight)))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-
-            Section(L10n.perServing) {
-                if let cal = recipe.caloriesPerServing {
-                    NutrientRow(
-                        label: L10n.calories,
-                        value: cal,
-                        unit: "kcal",
-                        color: accessibleColor(.calories)
-                    )
-                }
-                if let p = recipe.proteinPerServing {
-                    NutrientRow(
-                        label: L10n.protein,
-                        value: p,
-                        unit: "g",
-                        color: accessibleColor(.protein)
-                    )
-                }
-                if let c = recipe.carbsPerServing {
-                    NutrientRow(label: L10n.carbs, value: c, unit: "g", color: accessibleColor(.carbs))
-                }
-                if let f = recipe.fatPerServing {
-                    NutrientRow(label: L10n.fat, value: f, unit: "g", color: accessibleColor(.fat))
-                }
-                if let fb = recipe.fiberPerServing {
-                    NutrientRow(
-                        label: L10n.fiber,
-                        value: fb,
-                        unit: "g",
-                        color: accessibleColor(.fiber)
-                    )
-                }
-            }
-
-            if let ingredients = recipe.ingredients, !ingredients.isEmpty {
-                Section(L10n.ingredients) {
-                    ForEach(ingredients) { ingredient in
-                        // Only a resolved food can be opened; an unknown ingredient stays a plain row.
-                        if let name = ingredient.food?.name ?? foodNames[ingredient.foodId] {
-                            NavigationLink {
-                                FoodDetailView(foodId: ingredient.foodId)
-                            } label: {
-                                ingredientRow(name: name, ingredient: ingredient)
-                            }
-                            .accessibilityHint(L10n.ingredientOpenFoodHint)
-                        } else {
-                            ingredientRow(name: L10n.unknownIngredient, ingredient: ingredient)
-                        }
-                    }
-                }
-            }
-
-            if !recipe.orderedSteps.isEmpty {
-                Section(L10n.recipeSteps) {
-                    ForEach(Array(recipe.orderedSteps.enumerated()), id: \.element.id) { index, step in
-                        stepRow(step, number: index + 1)
-                    }
-                }
-            }
-
-            Section(L10n.totals) {
-                if let cal = recipe.calories {
-                    NutrientRow(label: L10n.calories, value: cal, unit: "kcal", color: accessibleColor(.calories))
-                }
-                if let p = recipe.protein {
-                    NutrientRow(label: L10n.protein, value: p, unit: "g", color: accessibleColor(.protein))
-                }
-                if let c = recipe.carbs {
-                    NutrientRow(label: L10n.carbs, value: c, unit: "g", color: accessibleColor(.carbs))
-                }
-                if let f = recipe.fat {
-                    NutrientRow(label: L10n.fat, value: f, unit: "g", color: accessibleColor(.fat))
-                }
-                if let fb = recipe.fiber {
-                    NutrientRow(label: L10n.fiber, value: fb, unit: "g", color: accessibleColor(.fiber))
-                }
-            }
+    /// Close on the left, the recipe's actions on the right — the sheet-root
+    /// header that stands in for the navigation bar.
+    private func headerRow(_ recipe: Recipe) -> some View {
+        LedgerSheetTopBar(onClose: { dismiss() }) {
+            actions(recipe)
         }
-        .brandForm()
-        .listStyle(.insetGrouped)
     }
 
-    private func ingredientRow(name: String, ingredient: RecipeIngredient) -> some View {
-        HStack {
-            Text(name)
-                .lineLimit(1)
-            Spacer()
-            Text("\(ingredient.quantity, specifier: "%.1f") \(ingredient.servingUnit.displayName)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
+    private func actions(_: Recipe) -> some View {
+        RecipeDetailActions(
+            isDuplicating: isDuplicating,
+            onEdit: { showEditSheet = true },
+            onLogWithDetails: { showLogSheet = true },
+            onDuplicate: { Task { await duplicateRecipe() } },
+            onShare: { showShareSheet = true },
+            onDelete: { showDeleteConfirmation = true }
+        )
     }
 
-    private func stepRow(_ step: RecipeStep, number: Int) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(number)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 24, alignment: .trailing)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(step.text)
-                if let imageUrl = step.imageUrl, !imageUrl.isEmpty {
-                    FoodImageView(imageUrl: imageUrl, contentMode: .fit)
-                        .frame(maxWidth: 280, minHeight: 96, maxHeight: 200, alignment: .leading)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+    // MARK: - Bottom bar
+
+    private func logBar(_ recipe: Recipe) -> some View {
+        LedgerBottomBar {
+            LedgerStepper(
+                value: "\(MacroFormat.servings(servings)) \u{00D7}",
+                accessibilityLabel: L10n.servings,
+                accessibilityValue: MacroFormat.servings(servings),
+                canDecrement: servings > Self.servingRange.lowerBound,
+                canIncrement: servings < Self.servingRange.upperBound,
+                height: Ledger.Metric.largeControlHeight,
+                onDecrement: { stepServings(by: -Self.servingStep) },
+                onIncrement: { stepServings(by: Self.servingStep) },
+                entry: LedgerStepperEntry(number: MacroFormat.servings(servings), suffix: "\u{00D7}") { amount in
+                    servings = min(max(amount, 0.01), Self.servingRange.upperBound)
                 }
+            )
+            Button(L10n.ledgerLogToMeal(L10n.mealName(logMeal))) {
+                Task { await logNow(recipe) }
             }
+            .buttonStyle(.ledgerPrimaryWide)
+            .controlSize(.large)
+            .disabled(isLogging)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(L10n.recipeStepNumber(number)): \(step.text)")
     }
 
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+    private func stepServings(by delta: Double) {
+        let next = ((servings + delta) / Self.servingStep).rounded() * Self.servingStep
+        servings = min(max(next, Self.servingRange.lowerBound), Self.servingRange.upperBound)
+    }
+
+    private func logNow(_ recipe: Recipe) async {
+        guard !isLogging else { return }
+        isLogging = true
+        defer { isLogging = false }
+        let entry = EntryCreate(
+            recipeId: recipe.id,
+            mealType: logMeal,
+            servings: servings,
+            date: DateFormatting.today
+        )
+        do {
+            try await entryRepository.createEntry(entry, recipe: recipe)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toastMessage = "\(recipe.name) \(L10n.logged)"
+        } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            errorMessage = error.localizedDescription
+        }
     }
 
     // MARK: - Actions
@@ -345,6 +240,9 @@ struct RecipeDetailView: View {
             if recipe == nil { self.error = error }
         }
         isLoading = false
+        #if DEBUG
+        openStoreScreenshotSheet()
+        #endif
         if let recipe {
             await resolveFoodNames(for: recipe)
             // Cooking mode is used at the stove, often with a weak connection:
@@ -352,6 +250,31 @@ struct RecipeDetailView: View {
             _ = await imageLoader.warmCache(for: recipe.orderedSteps.compactMap(\.imageUrl))
         }
     }
+
+    #if DEBUG
+    /// Store screenshots: a `sheet` query on the launch link
+    /// (`bissbilanz://recipe/<id>?sheet=cook`) opens cooking mode (`cook`, or
+    /// `cook-step` on the first step), the editor (`edit`), the log form
+    /// (`log`), the share sheet (`share`) or where it is logged (`usage`)
+    /// over the recipe.
+    private func openStoreScreenshotSheet() {
+        guard StoreScreenshotSeed.isRequested, recipe != nil,
+              let raw = UserDefaults.standard.string(forKey: StoreScreenshotSeed.launchLinkKey),
+              let sheet = URLComponents(string: raw)?.queryItems?.first(where: { $0.name == "sheet" })?.value
+        else { return }
+        switch sheet {
+        case "cook": showCooking = true
+        case "cook-step":
+            cookingStartPage = 1
+            showCooking = true
+        case "edit": showEditSheet = true
+        case "log": showLogSheet = true
+        case "share": showShareSheet = true
+        case "usage": showUsage = true
+        default: break
+        }
+    }
+    #endif
 
     private func resolveFoodNames(for recipe: Recipe) async {
         var names: [String: String] = [:]
@@ -397,5 +320,287 @@ struct RecipeDetailView: View {
             ErrorReporter.captureWarning("Recipe duplicate failed", context: ["reason": ErrorReporter.reason(for: error)])
             errorMessage = L10n.duplicateRecipeFailed
         }
+    }
+}
+
+/// "Edit", and the overflow menu (log with details, duplicate, share, delete).
+private struct RecipeDetailActions: View {
+    let isDuplicating: Bool
+    let onEdit: () -> Void
+    let onLogWithDetails: () -> Void
+    let onDuplicate: () -> Void
+    let onShare: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Menu {
+                Button(action: onLogWithDetails) {
+                    Label(L10n.ledgerLogWithDetails, systemImage: "square.and.pencil")
+                }
+                Button(action: onDuplicate) {
+                    Label(L10n.duplicateRecipe, systemImage: "doc.on.doc")
+                }
+                .disabled(isDuplicating)
+                Button(action: onShare) {
+                    Label(L10n.foodPackageShareRecipe, systemImage: "square.and.arrow.up")
+                }
+                Divider()
+                Button(role: .destructive, action: onDelete) {
+                    Label(L10n.delete, systemImage: "trash")
+                }
+            } label: {
+                LedgerIconGlyph(systemImage: "ellipsis")
+            }
+            .accessibilityLabel(L10n.more)
+
+            // More, then Edit, as on Android.
+            Button(L10n.edit, action: onEdit)
+                .buttonStyle(.ledgerTertiary)
+        }
+    }
+}
+
+/// The scrolling page: the headline, "Start cooking" when there are steps,
+/// then the ledgers.
+private struct RecipeDetailContent<Header: View>: View {
+    let recipe: Recipe
+    let servings: Double
+    let foodNames: [String: String]
+    let showsHeader: Bool
+    @ViewBuilder let header: () -> Header
+    let onCook: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if showsHeader {
+                    header()
+                        .padding(.top, 8)
+                }
+                RecipeDetailHeadline(recipe: recipe, servings: servings)
+                // Cooking mode is about following steps — the ingredient list
+                // is already on this screen — so it is only offered once there
+                // are some.
+                if !recipe.orderedSteps.isEmpty {
+                    Button(action: onCook) {
+                        Label(L10n.startCooking, systemImage: "flame")
+                    }
+                    .buttonStyle(.ledgerSecondaryWide)
+                }
+                VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap + 4) {
+                    RecipeIngredientLedger(recipe: recipe, foodNames: foodNames)
+                    RecipeStepLedger(steps: recipe.orderedSteps)
+                    RecipeWholeLedger(recipe: recipe)
+                }
+            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, showsHeader ? 0 : 8)
+            .padding(.bottom, 24)
+        }
+    }
+}
+
+/// Eyebrow (the amount the figures are for) over the name, the calorie
+/// figure, then the macro split and columns.
+private struct RecipeDetailHeadline: View {
+    let recipe: Recipe
+    let servings: Double
+
+    @ScaledMetric(relativeTo: .title) private var imageSize: CGFloat = 64
+
+    private var protein: Double { (recipe.proteinPerServing ?? 0) * servings }
+    private var carbs: Double { (recipe.carbsPerServing ?? 0) * servings }
+    private var fat: Double { (recipe.fatPerServing ?? 0) * servings }
+    private var fiber: Double { (recipe.fiberPerServing ?? 0) * servings }
+
+    private var split: (Int, Int, Int) {
+        LedgerSplitBar.macroPercents(protein: protein, carbs: carbs, fat: fat)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.ledgerRecipesPerServings(servings))
+                        .ledgerType(.eyebrow)
+                        .foregroundStyle(Ledger.secondary)
+                        .lineLimit(2)
+                    RecipeDetailTitle(name: recipe.name, isFavorite: recipe.isFavorite)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if recipe.imageUrl != nil {
+                    FoodImageView(imageUrl: recipe.imageUrl)
+                        .frame(width: imageSize, height: imageSize)
+                        .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                        .accessibilityHidden(true)
+                }
+            }
+            LedgerHeroNumber(
+                value: MacroFormat.kcal((recipe.caloriesPerServing ?? 0) * servings),
+                unit: "kcal",
+                type: .display
+            )
+            VStack(alignment: .leading, spacing: 10) {
+                LedgerSplitBar(
+                    segments: LedgerSplitBar.macros(protein: protein, carbs: carbs, fat: fat),
+                    accessibilityLabel: L10n.ledgerCalorieSplit(protein: split.0, carbs: split.1, fat: split.2)
+                )
+                LedgerMacroColumns(columns: [
+                    LedgerMacroColumn(id: "protein", label: L10n.protein, value: MacroFormat.nutrient(protein), suffix: " g"),
+                    LedgerMacroColumn(id: "carbs", label: L10n.carbs, value: MacroFormat.nutrient(carbs), suffix: " g"),
+                    LedgerMacroColumn(id: "fat", label: L10n.fat, value: MacroFormat.nutrient(fat), suffix: " g"),
+                    LedgerMacroColumn(id: "fiber", label: L10n.fiber, value: MacroFormat.nutrient(fiber), suffix: " g"),
+                ], spacing: 2)
+            }
+        }
+    }
+}
+
+/// The name in the detail title style, with a quiet star for a favourite.
+private struct RecipeDetailTitle: View {
+    let name: String
+    let isFavorite: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            LedgerTitle(name, type: .titleLarge)
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.ledger(.subheadline))
+                    .foregroundStyle(Ledger.tertiary)
+                    .accessibilityLabel(L10n.favorite)
+            }
+        }
+    }
+}
+
+/// The ingredients with their mono amounts. A resolved food opens its page
+/// (a label-based link, so no destination has to be registered).
+private struct RecipeIngredientLedger: View {
+    let recipe: Recipe
+    let foodNames: [String: String]
+
+    private var ingredients: [RecipeIngredient] {
+        (recipe.ingredients ?? []).sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    var body: some View {
+        if !ingredients.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.ingredients) {
+                    LedgerSectionTotal("\(ingredients.count)")
+                }
+                ForEach(Array(ingredients.enumerated()), id: \.offset) { _, ingredient in
+                    row(ingredient)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ ingredient: RecipeIngredient) -> some View {
+        let amount = "\(MacroFormat.nutrient(ingredient.quantity)) \(ingredient.servingUnit.displayName)"
+        // Only a resolved food can be opened; an unknown ingredient stays a plain row.
+        if let name = ingredient.food?.name ?? foodNames[ingredient.foodId] {
+            NavigationLink {
+                FoodDetailView(foodId: ingredient.foodId)
+            } label: {
+                LedgerRow(label: name, value: amount, minHeight: Ledger.Metric.detailRowHeight)
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityHint(L10n.ingredientOpenFoodHint)
+        } else {
+            LedgerRow(
+                label: L10n.unknownIngredient,
+                value: amount,
+                labelColor: Ledger.secondary,
+                minHeight: Ledger.Metric.detailRowHeight
+            )
+        }
+    }
+}
+
+/// The numbered steps: a mono number, the text, and the photo when there is one.
+private struct RecipeStepLedger: View {
+    let steps: [RecipeStep]
+
+    var body: some View {
+        if !steps.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.recipeSteps) {
+                    LedgerSectionTotal("\(steps.count)")
+                }
+                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                    RecipeStepRow(step: step, number: index + 1)
+                }
+            }
+        }
+    }
+}
+
+private struct RecipeStepRow: View {
+    let step: RecipeStep
+    let number: Int
+
+    @ScaledMetric(relativeTo: .body) private var numberWidth: CGFloat = 22
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(verbatim: "\(number)")
+                .ledgerType(.rowValueStrong)
+                .foregroundStyle(Ledger.ink)
+                .frame(minWidth: numberWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(step.text)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let imageUrl = step.imageUrl, !imageUrl.isEmpty {
+                    FoodImageView(imageUrl: imageUrl, contentMode: .fit)
+                        .frame(maxWidth: 280, minHeight: 96, maxHeight: 200, alignment: .leading)
+                        .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 12)
+        .ledgerDivider()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(L10n.recipeStepNumber(number)): \(step.text)")
+    }
+}
+
+/// The whole batch: how many servings it makes, its totals and, when weighed,
+/// the cooked weight and calories per 100 g.
+private struct RecipeWholeLedger: View {
+    let recipe: Recipe
+
+    private func grams(_ value: Double?) -> String? {
+        value.map { "\(MacroFormat.nutrient($0)) g" }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.ledgerRecipesWholeRecipe)
+            row(L10n.totalServings, MacroFormat.servings(recipe.totalServings))
+            if let calories = recipe.calories {
+                row(L10n.calories, "\(MacroFormat.kcal(calories)) kcal")
+            }
+            if let value = grams(recipe.protein) { row(L10n.protein, value) }
+            if let value = grams(recipe.carbs) { row(L10n.carbs, value) }
+            if let value = grams(recipe.fat) { row(L10n.fat, value) }
+            if let value = grams(recipe.fiber) { row(L10n.fiber, value) }
+            if let cookedWeight = recipe.cookedWeight, cookedWeight > 0 {
+                row(L10n.cookedWeight, "\(MacroFormat.nutrient(cookedWeight)) g")
+                if let perHundred = recipe.caloriesPerHundredGrams {
+                    row(L10n.ledgerRecipesPer100g, "\(MacroFormat.kcal(perHundred)) kcal")
+                }
+            }
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        LedgerRow(label: label, value: value, minHeight: Ledger.Metric.detailRowHeight)
     }
 }

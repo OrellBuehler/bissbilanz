@@ -131,86 +131,86 @@ struct EntryEditSheet: View {
         )
     }
 
+    /// What the figure at the top shows: the entry's macros for the picked
+    /// servings — typed per-serving values for a quick entry, the resolved
+    /// food or recipe values otherwise. `nil` when the entry carries none.
+    private var totals: DashboardTotals? {
+        if isQuickEntry {
+            return DashboardTotals(
+                calories: quickTotal(calories),
+                protein: quickTotal(protein),
+                carbs: quickTotal(carbs),
+                fat: quickTotal(fat),
+                fiber: quickTotal(fiber)
+            )
+        }
+        guard let macros = perServingMacros else { return nil }
+        return DashboardTotals(
+            calories: macros.calories * servings,
+            protein: macros.protein * servings,
+            carbs: macros.carbs * servings,
+            fat: macros.fat * servings,
+            fiber: macros.fiber * servings
+        )
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    // Shorter than on the log sheet: this one opens on the
-                    // medium detent, where the full-size square would push the
-                    // servings field off screen.
-                    FoodHeaderImage(imageUrl: imageUrl, size: 120)
-                        .accessibilityHidden(true)
-                    Text(entry.displayName)
-                        .font(.headline)
-                }
-
-                Section {
-                    ServingsField(servings: $servings)
-                    if let servingSizeText {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(L10n.servingSize)
-                                Spacer()
-                                Text(servingSizeText)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-                            if recipeServingAmount?.isEstimated == true {
-                                Text(L10n.servingSizeEstimated)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                    Picker(L10n.meal, selection: $mealType) {
-                        ForEach(mealTypes, id: \.self) { meal in
-                            Text(L10n.mealName(meal)).tag(meal)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    DatePicker(
-                        L10n.date,
-                        selection: $entryDate,
-                        in: DateFormatting.entryDateRange,
-                        displayedComponents: .date
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LedgerSheetTopBar(onClose: { dismiss() })
+                        .padding(.top, 8)
+                    LedgerFigureHeadline(
+                        eyebrow: LedgerDateFormat.weekdayDayMonth(entryDate),
+                        title: entry.displayName,
+                        imageUrl: imageUrl,
+                        totals: totals,
+                        caption: servings == 1 ? nil : L10n.nutritionTotal(MacroFormat.servings(servings))
                     )
-                    TimePickerRow(L10n.time, selection: $eatenTime)
-                }
-
-                if isQuickEntry {
-                    quickNutritionSections
-                } else if let macros = perServingMacros {
-                    Section(servings == 1 ? L10n.nutrition : L10n.nutritionTotal(MacroFormat.servings(servings))) {
-                        NutrientRow(label: L10n.calories, value: macros.calories * servings, unit: "kcal")
-                        NutrientRow(label: L10n.protein, value: macros.protein * servings, unit: "g")
-                        NutrientRow(label: L10n.carbs, value: macros.carbs * servings, unit: "g")
-                        NutrientRow(label: L10n.fat, value: macros.fat * servings, unit: "g")
-                        NutrientRow(label: L10n.fiber, value: macros.fiber * servings, unit: "g")
+                    EntryEditInputs(
+                        servings: $servings,
+                        mealType: $mealType,
+                        mealTypes: mealTypes,
+                        entryDate: $entryDate,
+                        eatenTime: $eatenTime,
+                        servingSizeText: servingSizeText,
+                        isEstimated: recipeServingAmount?.isEstimated == true
+                    )
+                    if isQuickEntry {
+                        // The fields are per serving; the figure above shows what
+                        // the picked serving count adds up to.
+                        MacroInputSection(
+                            title: L10n.nutritionPerServing,
+                            // Says why Save is disabled rather than leaving it inert.
+                            footer: canSave ? nil : L10n.caloriesRequired,
+                            calories: $calories,
+                            protein: $protein,
+                            carbs: $carbs,
+                            fat: $fat,
+                            fiber: $fiber
+                        )
+                        AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
                     }
+                    LedgerTextAreaSection(L10n.notes, text: $notes)
                 }
-
-                Section(L10n.notes) {
-                    TextField(L10n.notes, text: $notes, axis: .vertical)
-                        .lineLimit(2 ... 4)
-                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
-            .brandForm()
             .keyboardDismissable()
-            .navigationTitle(L10n.editEntry)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
+                    ServingsField(servings: $servings)
                     Button(L10n.save) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(isSaving || !canSave)
-                    .fontWeight(.semibold)
                 }
             }
+            .navigationTitle(L10n.editEntry)
+            .toolbar(.hidden, for: .navigationBar)
             .alert(
                 L10n.error,
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -226,65 +226,8 @@ struct EntryEditSheet: View {
         .task { await loadRecipe() }
     }
 
-    @ViewBuilder
-    private var quickNutritionSections: some View {
-        Section {
-            NutrientInputField(label: L10n.calories, text: $calories, unit: "kcal")
-            NutrientInputField(label: L10n.protein, text: $protein, unit: "g")
-            NutrientInputField(label: L10n.carbs, text: $carbs, unit: "g")
-            NutrientInputField(label: L10n.fat, text: $fat, unit: "g")
-            NutrientInputField(label: L10n.fiber, text: $fiber, unit: "g")
-        } header: {
-            Text(L10n.nutritionPerServing)
-        } footer: {
-            // Says why Save is disabled rather than leaving it inert.
-            if !canSave {
-                Text(L10n.caloriesRequired)
-            }
-        }
-
-        // The fields above are per serving; this shows what the picked
-        // serving count actually adds up to (TestFlight feedback, 1.50.0).
-        if servings != 1, let calories = Double.parseUserInput(calories) {
-            Section(L10n.nutritionTotal(MacroFormat.servings(servings))) {
-                NutrientRow(label: L10n.calories, value: calories * servings, unit: "kcal")
-                NutrientRow(label: L10n.protein, value: quickTotal(protein), unit: "g")
-                NutrientRow(label: L10n.carbs, value: quickTotal(carbs), unit: "g")
-                NutrientRow(label: L10n.fat, value: quickTotal(fat), unit: "g")
-                NutrientRow(label: L10n.fiber, value: quickTotal(fiber), unit: "g")
-            }
-        }
-
-        Section(L10n.additionalNutrients) {
-            ForEach(NutrientCatalog.added(from: additionalValues)) { spec in
-                NutrientInputField(
-                    label: spec.label,
-                    text: binding(for: spec.key),
-                    unit: spec.unit
-                )
-            }
-            .onDelete(perform: removeAdditionalNutrients)
-
-            AddNutrientMenu(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
-        }
-    }
-
     private func quickTotal(_ text: String) -> Double {
         (Double.parseUserInput(text) ?? 0) * servings
-    }
-
-    private func binding(for key: String) -> Binding<String> {
-        Binding(
-            get: { additionalValues[key] ?? "" },
-            set: { additionalValues[key] = $0 }
-        )
-    }
-
-    private func removeAdditionalNutrients(at offsets: IndexSet) {
-        let specs = NutrientCatalog.added(from: additionalValues)
-        for index in offsets {
-            additionalValues[specs[index].key] = nil
-        }
     }
 
     /// The list endpoint caches recipes without their ingredients, so a recipe with
@@ -346,5 +289,32 @@ struct EntryEditSheet: View {
     /// components can't be combined.
     private func eatenAtString() -> String? {
         DateFormatting.eatenAtString(time: eatenTime, on: entryDate)
+    }
+}
+
+/// Meal, the amount the servings make (the stepper is in the bottom bar),
+/// date and time of the edited entry.
+private struct EntryEditInputs: View {
+    @Binding var servings: Double
+    @Binding var mealType: String
+    let mealTypes: [String]
+    @Binding var entryDate: Date
+    @Binding var eatenTime: Date
+    let servingSizeText: String?
+    let isEstimated: Bool
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerEntryGroup) {
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            if let servingSizeText {
+                LedgerValueRow(
+                    label: L10n.servingSize,
+                    value: servingSizeText,
+                    supportingText: isEstimated ? L10n.servingSizeEstimated : nil
+                )
+            }
+            LedgerDateRow(L10n.date, selection: $entryDate, in: DateFormatting.entryDateRange)
+            LedgerTimeRow(L10n.time, selection: $eatenTime)
+        }
     }
 }

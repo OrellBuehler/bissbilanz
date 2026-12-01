@@ -71,6 +71,17 @@ targets:
         NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep and workout data to track trends'
         NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, weight and sleep data to Health'
         SentryDSN: $(SENTRY_DSN)
+        # Geist and Geist Mono (SIL OFL 1.1, licence in Resources/Fonts/OFL.txt),
+        # the Ledger design's typefaces. The files are bundle resources picked up
+        # from the Bissbilanz source folder; these names register them.
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - GeistMono-SemiBold.ttf
         # remote-notification: CloudKit delivers sync changes via silent
         # remote notifications. fetch: BGAppRefreshTask background pulls
         # (BackgroundRefresher) keep widgets fresh with server-side changes.

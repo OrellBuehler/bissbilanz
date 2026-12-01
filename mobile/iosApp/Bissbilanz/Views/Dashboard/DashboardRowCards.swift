@@ -1,5 +1,9 @@
 import SwiftUI
 
+// The dashboard's small sections as Ledger groups: a section header with an
+// ink rule, then rows with hairlines. Each section keeps its own toggle and
+// position in the dashboard layout (`DashboardSection`).
+
 struct DashboardFastingCard: View {
     @Environment(FastingTimerManager.self) private var fastingManager
 
@@ -9,7 +13,7 @@ struct DashboardFastingCard: View {
         } label: {
             DashboardFastingCardLabel(session: fastingManager.session)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .combine)
     }
 }
@@ -18,39 +22,38 @@ private struct DashboardFastingCardLabel: View {
     let session: FastingSession?
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconTile(systemImage: "timer", tint: MacroColors.fasting)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.fasting)
-                    .font(.brand(.caption, weight: .semibold))
-                    .foregroundStyle(Brand.textSecondary)
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.fasting) {
+                if let session {
+                    Text(L10n.fastingTargetHours(session.targetHours))
+                        .ledgerType(.metaLarge)
+                        .foregroundStyle(Ledger.secondary)
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let session {
                     Text(timerInterval: session.elapsedRange, countsDown: false)
-                        .font(.brand(.headline, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Brand.text)
-                        // Date-relative Text is greedy about width — cap it
-                        // so the trailing target label isn't squeezed out.
-                        .frame(maxWidth: 100, alignment: .leading)
+                        .ledgerType(.value)
+                        .foregroundStyle(Ledger.ink)
+                        // Date-relative Text is greedy about width.
+                        .frame(maxWidth: 140, alignment: .leading)
                 } else {
                     Text(L10n.startFast)
-                        .font(.brand(.headline, weight: .semibold))
-                        .foregroundStyle(Brand.text)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
                 }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.ledger(.footnote, weight: .semibold))
+                    .foregroundStyle(Ledger.tertiary)
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 8)
-            if let session {
-                MacroTinted(macro: .fasting) { tint in
-                    Chip(L10n.fastingTargetHours(session.targetHours), tint: tint)
-                }
-            }
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Brand.textSecondary)
-                .accessibilityHidden(true)
+            .padding(.vertical, 10)
+            .frame(minHeight: Ledger.Metric.rowHeight)
+            .ledgerDivider()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
+        .contentShape(Rectangle())
     }
 }
 
@@ -59,24 +62,62 @@ struct DashboardFastingDayCard: View {
     let onToggle: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconTile(systemImage: "fork.knife", tint: Brand.textSecondary)
+        Toggle(isOn: Binding(get: { isOn }, set: { _ in onToggle() })) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.fastingDay)
-                    .font(.brand(.subheadline, weight: .semibold))
-                    .foregroundStyle(Brand.text)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
                 Text(L10n.fastingDayDescription)
-                    .font(.caption)
-                    .foregroundStyle(Brand.textSecondary)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
-            Toggle("", isOn: Binding(get: { isOn }, set: { _ in onToggle() }))
-                .labelsHidden()
-                .accessibilityLabel(L10n.fastingDay)
-                .accessibilityHint(L10n.fastingDayDescription)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
+        .padding(.vertical, 10)
+        .frame(minHeight: Ledger.Metric.rowHeight)
+        .ledgerDivider()
+        .accessibilityHint(L10n.fastingDayDescription)
+    }
+}
+
+/// One body metric as a small ledger group: header, mono value, caption.
+private struct DashboardMetricBlock: View {
+    let title: String
+    let value: String?
+    let placeholder: String
+    let caption: String
+    let fillHeight: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LedgerSectionHeader(title) {
+                Image(systemName: "chevron.right")
+                    .font(.ledger(.caption, weight: .semibold))
+                    .foregroundStyle(Ledger.tertiary)
+                    .accessibilityHidden(true)
+            }
+            if let value {
+                Text(value)
+                    .ledgerType(.value)
+                    .foregroundStyle(Ledger.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            } else {
+                Text(placeholder)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            if !caption.isEmpty {
+                Text(caption)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -86,26 +127,13 @@ struct DashboardWeightCard: View {
     let fillHeight: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                IconTile(systemImage: "scalemass", tint: Brand.accent, size: 28)
-                Text(L10n.weight)
-                    .font(.brand(.caption, weight: .semibold))
-                    .foregroundStyle(Brand.textSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            Text("\(entry.weightKg, specifier: "%.1f") kg")
-                .font(.brand(.title3, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(Brand.text)
-            Text(caption)
-                .font(.caption2)
-                .foregroundStyle(Brand.textSecondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .combine)
+        DashboardMetricBlock(
+            title: L10n.weight,
+            value: MacroFormat.kg(entry.weightKg),
+            placeholder: "",
+            caption: caption,
+            fillHeight: fillHeight
+        )
     }
 }
 
@@ -115,32 +143,13 @@ struct DashboardSleepCard: View {
     let fillHeight: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                IconTile(systemImage: "bed.double", tint: .indigo, size: 28)
-                Text(L10n.sleep)
-                    .font(.brand(.caption, weight: .semibold))
-                    .foregroundStyle(Brand.textSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            if let sleep {
-                Text(formatSleepDuration(sleep.durationMinutes))
-                    .font(.brand(.title3, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(Brand.text)
-                Text("\(formatSleepQuality(sleep.quality))/10 · \(caption)")
-                    .font(.caption2)
-                    .foregroundStyle(Brand.textSecondary)
-            } else {
-                Text(L10n.logSleep)
-                    .font(.brand(.headline, weight: .semibold))
-                    .foregroundStyle(Brand.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .combine)
+        DashboardMetricBlock(
+            title: L10n.sleep,
+            value: sleep.map { formatSleepDuration($0.durationMinutes) },
+            placeholder: L10n.logSleep,
+            caption: sleep.map { "\(formatSleepQuality($0.quality))/10 \u{00B7} \(caption)" } ?? "",
+            fillHeight: fillHeight
+        )
     }
 }
 
@@ -153,22 +162,17 @@ struct DashboardSupplementsCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardHeader(L10n.supplements, systemImage: "pills", tint: .purple) {
-                Chip(
-                    "\(takenCount)/\(items.count)",
-                    tint: takenCount == items.count ? Brand.success : Brand.textSecondary
-                )
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.supplements) {
+                Text(verbatim: "\(takenCount)/\(items.count)")
+                    .ledgerType(.rowValueStrong)
+                    .foregroundStyle(takenCount == items.count ? Ledger.positive : Ledger.ink)
             }
-
-            VStack(spacing: 0) {
-                ForEach(items) { item in
-                    DashboardSupplementRow(item: item) { onToggle(item) }
-                }
+            ForEach(items) { item in
+                DashboardSupplementRow(item: item) { onToggle(item) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 }
 
@@ -179,19 +183,18 @@ private struct DashboardSupplementRow: View {
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: 10) {
-                Image(systemName: item.taken ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(item.taken ? Brand.success : Brand.textSecondary)
-                    .accessibilityHidden(true)
                 Text(item.supplement.name)
-                    .font(.subheadline)
-                    .foregroundStyle(item.taken ? Brand.textSecondary : Brand.text)
-                Spacer()
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(item.taken ? Ledger.secondary : Ledger.ink)
+                    .strikethrough(item.taken, color: Ledger.tertiary)
+                Spacer(minLength: 8)
+                LedgerCheckbox(isOn: item.taken)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Ledger.Metric.touchTarget)
+            .ledgerDivider()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.supplement.name)
         .accessibilityValue(item.taken ? L10n.markTaken : L10n.notTakenYet)

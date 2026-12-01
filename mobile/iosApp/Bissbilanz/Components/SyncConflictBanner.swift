@@ -18,29 +18,33 @@ struct SyncConflictBanner: View {
         if let first = syncManager.conflictNotices.first {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "info.circle.fill")
-                    .font(.title3)
+                    .font(.ledger(.title3))
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.syncConflictBanner(syncManager.conflictNoticeCount))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ledger(.subheadline, weight: .semibold))
                     Text(first)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.ledger(.footnote))
+                        .foregroundStyle(Ledger.secondary)
                         .lineLimit(3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button(L10n.dismiss) {
                     syncManager.clearConflictNotices()
                 }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .font(.ledger(.subheadline, weight: .medium))
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.small)
             }
-            .card(padding: Brand.Spacing.compact)
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            // Sits right above the tab bar: ground, with a hairline on top.
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .background(Ledger.ground)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Ledger.hairline)
+                    .frame(height: Ledger.Metric.hairline)
+            }
         }
     }
 }

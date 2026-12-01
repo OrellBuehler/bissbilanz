@@ -1,196 +1,154 @@
 import SwiftUI
 
+/// Today's headline: calories left (goal minus eaten) as the hero number, the
+/// day's progress bar, eaten and goal captions, then the four macro columns.
+/// Over the goal the number turns into the overage, in the destructive colour.
 struct DashboardHeroCard: View {
     let totals: DashboardTotals
     let goals: Goals
     let activityBonus: Int
     let activityCalories: Int?
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title) private var ringSize: CGFloat = 124
-
-    private var layout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .center, spacing: 16))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            layout {
-                MacroRingView(
-                    label: nil,
-                    accessibilityName: L10n.calories,
-                    current: totals.calories,
-                    goal: goals.calorieGoal,
-                    macro: .calories,
-                    showGoal: true,
-                    size: min(ringSize, 168)
-                )
-                DashboardMacroBars(totals: totals, goals: goals)
-            }
-            DashboardHeroChips(activityBonus: activityBonus, activityCalories: activityCalories)
+        VStack(alignment: .leading, spacing: 22) {
+            DashboardCaloriesLeft(eaten: totals.calories, goal: goals.calorieGoal)
+            DashboardActivityLine(activityBonus: activityBonus, activityCalories: activityCalories)
+            LedgerMacroColumns(columns: DashboardMacroColumns.columns(totals: totals, goals: goals))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Brand.Spacing.card)
-        .background(
-            Brand.accent.opacity(0.05),
-            in: RoundedRectangle(cornerRadius: Brand.Radius.card, style: .continuous)
-        )
-        .cardSurface()
     }
 }
 
-private struct DashboardMacroBars: View {
-    let totals: DashboardTotals
-    let goals: Goals
-
-    var body: some View {
-        VStack(spacing: 10) {
-            DashboardMacroBar(name: L10n.protein, current: totals.protein, goal: goals.proteinGoal, macro: .protein)
-            DashboardMacroBar(name: L10n.carbs, current: totals.carbs, goal: goals.carbGoal, macro: .carbs)
-            DashboardMacroBar(name: L10n.fat, current: totals.fat, goal: goals.fatGoal, macro: .fat)
-            DashboardMacroBar(name: L10n.fiber, current: totals.fiber, goal: goals.fiberGoal, macro: .fiber)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-private struct DashboardMacroBar: View {
-    let name: String
-    let current: Double
+private struct DashboardCaloriesLeft: View {
+    let eaten: Double
     let goal: Double
-    let macro: AccessibleMacroColor.Macro
 
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
-    private var progress: Double {
-        goal > 0 ? current / goal : 0
+    private var left: Double {
+        goal - eaten
     }
 
     private var isOver: Bool {
-        goal > 0 && current > goal
+        left < 0
     }
 
-    private var barColor: Color {
-        isOver ? .red : AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+    var body: some View {
+        LedgerHeroNumber(
+            value: MacroFormat.kcal(abs(left)),
+            unit: isOver ? L10n.ledgerKcalOver : L10n.ledgerKcalLeft,
+            valueColor: isOver ? Ledger.destructive : Ledger.accent,
+            progress: goal > 0 ? eaten / goal : 0,
+            barTint: isOver ? Ledger.destructive : Ledger.accent,
+            leadingCaption: L10n.ledgerEaten(MacroFormat.kcal(eaten)),
+            trailingCaption: L10n.ledgerGoal(MacroFormat.kcal(goal))
+        )
+    }
+}
+
+/// "Activity +320 kcal · +160 kcal goal" under the hero when workouts count.
+private struct DashboardActivityLine: View {
+    let activityBonus: Int
+    let activityCalories: Int?
+
+    private var parts: [String] {
+        var parts: [String] = []
+        if let activityCalories, activityCalories > 0 {
+            parts.append(L10n.daySummaryActivity(activityCalories))
+        }
+        if activityBonus > 0 {
+            parts.append(L10n.daySummaryActivityBonus(activityBonus))
+        }
+        return parts
     }
 
-    private var valueText: String {
-        "\(MacroFormat.kcal(current)) / \(MacroFormat.kcal(goal)) g"
+    var body: some View {
+        if !parts.isEmpty {
+            Text(parts.joined(separator: " \u{00B7} "))
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .padding(.top, -10)
+        }
+    }
+}
+
+enum DashboardMacroColumns {
+    @MainActor
+    static func columns(totals: DashboardTotals, goals: Goals) -> [LedgerMacroColumn] {
+        [
+            column("protein", L10n.protein, totals.protein, goals.proteinGoal, Ledger.protein),
+            column("carbs", L10n.carbs, totals.carbs, goals.carbGoal, Ledger.carbs),
+            column("fat", L10n.fat, totals.fat, goals.fatGoal, Ledger.fat),
+            column("fiber", L10n.fiber, totals.fiber, goals.fiberGoal, Ledger.fiber),
+        ]
     }
 
-    private var accessibilityValueText: String {
-        let value = L10n.progressOfGoal(
+    @MainActor
+    private static func column(
+        _ id: String,
+        _ name: String,
+        _ current: Double,
+        _ goal: Double,
+        _ tint: Color
+    ) -> LedgerMacroColumn {
+        var spoken = L10n.progressOfGoal(
             current: MacroFormat.kcal(current),
             goal: MacroFormat.kcal(goal),
             unit: L10n.gramsUnit
         )
-        return isOver ? "\(value), \(L10n.overGoal)" : value
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(name)
-                    .font(.brand(.caption, weight: .semibold))
-                    .foregroundStyle(Brand.text)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if isOver, differentiateWithoutColor {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.red)
-                        .accessibilityHidden(true)
-                }
-                Text(valueText)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(Brand.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            BrandProgressBar(value: progress, tint: barColor, height: 6)
+        if goal > 0, current > goal {
+            spoken += ", \(L10n.overGoal)"
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
-        .accessibilityValue(accessibilityValueText)
+        return LedgerMacroColumn(
+            id: id,
+            label: name,
+            value: MacroFormat.kcal(current),
+            suffix: "/\(MacroFormat.kcal(goal))",
+            progress: goal > 0 ? current / goal : 0,
+            tint: tint,
+            accessibilityValue: spoken
+        )
     }
 }
 
-private struct DashboardHeroChips: View {
-    let activityBonus: Int
-    let activityCalories: Int?
-
-    private var showsActivity: Bool {
-        (activityCalories ?? 0) > 0
-    }
-
-    var body: some View {
-        if showsActivity || activityBonus > 0 {
-            MacroTinted(macro: .activity) { tint in
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        chips(tint: tint)
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        chips(tint: tint)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func chips(tint: Color) -> some View {
-        if let activityCalories, activityCalories > 0 {
-            Chip(L10n.daySummaryActivity(activityCalories), systemImage: "figure.run", tint: tint)
-        }
-        if activityBonus > 0 {
-            Chip(L10n.daySummaryActivityBonus(activityBonus), systemImage: "plus.circle.fill", tint: tint)
-        }
-    }
-}
-
-struct DashboardDateNavigator: View {
+/// The screen header of Today: the full date as eyebrow, the day ("Today",
+/// "Yesterday" or the date) as title, and the day's actions on the right.
+/// On another day, tapping the title goes back to today.
+struct DashboardHeader<Actions: View>: View {
     let date: Date
     let onPrevious: () -> Void
     let onNext: () -> Void
     let onToday: () -> Void
+    @ViewBuilder let actions: Actions
 
     var body: some View {
-        HStack {
-            Button(action: onPrevious) {
-                Image(systemName: "chevron.left")
-                    .font(.brand(.headline, weight: .semibold))
-                    .frame(width: 44, height: 44)
+        LedgerScreenHeader(eyebrow: LedgerDateFormat.weekdayDayMonth(date)) {
+            DashboardHeaderTitle(date: date, onToday: onToday)
+        } trailing: {
+            // Previous day, next day, then the layout action, as on Android;
+            // "back to today" leads them while another day is shown.
+            if !date.isToday {
+                LedgerIconButton(systemImage: "calendar", accessibilityLabel: L10n.goToToday, action: onToday)
             }
-            .accessibilityLabel(L10n.previousDay)
+            LedgerIconButton(systemImage: "chevron.left", accessibilityLabel: L10n.previousDay, action: onPrevious)
+            LedgerIconButton(systemImage: "chevron.right", accessibilityLabel: L10n.nextDay, action: onNext)
+                .disabled(date.isToday)
+            actions
+        }
+    }
+}
 
-            Spacer()
+private struct DashboardHeaderTitle: View {
+    let date: Date
+    let onToday: () -> Void
 
-            VStack(spacing: 2) {
-                Text(L10n.dayLabel(date))
-                    .font(.brand(.title3, weight: .bold))
-                    .foregroundStyle(Brand.text)
-                    .accessibilityAddTraits(.isHeader)
-                if !date.isToday {
-                    Button(L10n.goToToday, action: onToday)
-                        .font(.brand(.caption, weight: .semibold))
-                }
+    var body: some View {
+        if date.isToday {
+            LedgerTitle(L10n.dayLabel(date))
+        } else {
+            Button(action: onToday) {
+                LedgerTitle(L10n.dayLabel(date))
             }
-
-            Spacer()
-
-            Button(action: onNext) {
-                Image(systemName: "chevron.right")
-                    .font(.brand(.headline, weight: .semibold))
-                    .frame(width: 44, height: 44)
-            }
-            .disabled(date.isToday)
-            .accessibilityLabel(L10n.nextDay)
+            .buttonStyle(.ledgerPress)
+            .accessibilityHint(L10n.goToToday)
         }
     }
 }

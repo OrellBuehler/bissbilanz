@@ -6,7 +6,7 @@ import FoundationModels
 /// On-device meal estimation from free-text ("2 eggs and a slice of toast"),
 /// gated behind Apple's FoundationModels (Apple Intelligence, iOS 26+). Mirrors
 /// the `#if compiler(>=6.2)` / `#available(iOS 26.0, *)` pattern in
-/// `LiquidGlass.swift` / `NutritionLabelScanner.swift`: the FoundationModels
+/// `ledgerToolbarActions` / `NutritionLabelScanner.swift`: the FoundationModels
 /// types only exist behind `#if canImport(FoundationModels)`, so everything
 /// public stays visible on older SDKs/OS versions and simply reports
 /// `.osUnsupported`.

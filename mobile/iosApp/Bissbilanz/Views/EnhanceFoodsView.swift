@@ -16,32 +16,38 @@ struct EnhanceFoodsView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Text(L10n.enhanceFoodsExplanation)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            if !connectivity.isOnline {
-                Section {
-                    Label(L10n.enhanceFoodsOffline, systemImage: "wifi.slash")
-                        .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                // Title in the content, like the label sweep beside it.
+                VStack(alignment: .leading, spacing: 8) {
+                    LedgerTitle(L10n.enhanceFoods)
+                    Text(L10n.enhanceFoodsExplanation)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !connectivity.isOnline {
+                    LedgerFormNote(L10n.enhanceFoodsOffline, systemImage: "wifi.slash")
+                }
+                if appMode.isLocal {
+                    localContent
+                } else {
+                    serverContent
+                }
+                if let notice = controller.notice {
+                    LedgerFormNote(
+                        L10n.enhanceFoodsNotice(notice),
+                        tint: Ledger.warning,
+                        systemImage: "exclamationmark.triangle"
+                    )
                 }
             }
-            if appMode.isLocal {
-                localContent
-            } else {
-                serverContent
-            }
-            if let notice = controller.notice {
-                Section {
-                    Label(L10n.enhanceFoodsNotice(notice), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                }
-            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
-        .brandForm()
-        .navigationTitle(L10n.enhanceFoods)
+        .ledgerScreenBackground()
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ScreenTrigger(online: connectivity.isOnline, active: isActiveScene)) {
             if isActiveScene {
@@ -55,155 +61,80 @@ struct EnhanceFoodsView: View {
         }
     }
 
-    private var loadFailedSection: some View {
-        Section {
-            Text(L10n.enhanceFoodsLoadFailed)
-                .foregroundStyle(.red)
-            Button(L10n.retry) {
-                Task { await controller.refreshForScreen() }
-            }
-            .disabled(!connectivity.isOnline)
-        }
-    }
-
-    private var loadingRow: some View {
-        HStack(spacing: 12) {
-            ProgressView()
-            Text(L10n.loading)
-                .foregroundStyle(.secondary)
-        }
+    private var startDisabled: Bool {
+        controller.isSubmitting || controller.isSweepRunning || !connectivity.isOnline
     }
 
     @ViewBuilder
     private var serverContent: some View {
         if let status = controller.status {
             if let job = status.job, job.phase.isActive {
-                activeJobSection(job)
-                stopSection {
+                EnhanceRunningSection(
+                    title: L10n.enhanceFoodsJobProgress(job),
+                    detail: nil,
+                    fraction: Self.fraction(job.processed, of: job.total),
+                    counts: L10n.enhanceFoodsCounts(updated: job.updated, notFound: job.notFound, failed: job.failed),
+                    note: L10n.enhanceFoodsServerNote
+                )
+                EnhanceStopButton(isDisabled: controller.isSubmitting) {
                     Task { await controller.cancelJob() }
                 }
             } else {
-                idleJobSection(status)
-                startSection(disabled: status.candidates == 0) {
+                EnhanceIdleSection(
+                    candidates: status.candidates > 0 ? L10n.enhanceFoodsCandidates(status.candidates) : L10n.enhanceFoodsNone,
+                    summary: status.job.map { Self.lastRunText($0) },
+                    counts: status.job.map {
+                        L10n.enhanceFoodsCounts(updated: $0.updated, notFound: $0.notFound, failed: $0.failed)
+                    }
+                )
+                EnhanceStartButton(systemImage: "wand.and.stars", isDisabled: status.candidates == 0 || startDisabled) {
                     Task { await controller.startJob() }
                 }
             }
         } else if connectivity.isOnline, !controller.loadFailed {
-            Section {
-                loadingRow
-            }
+            EnhanceLoadingRow()
         }
         if controller.loadFailed {
-            loadFailedSection
-        }
-    }
-
-    private func activeJobSection(_ job: FoodEnrichmentJob) -> some View {
-        Section {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text(L10n.enhanceFoodsJobProgress(job))
-                    .font(.subheadline)
-            }
-            ProgressView(value: Self.fraction(job.processed, of: job.total))
-            countsText(updated: job.updated, notFound: job.notFound, failed: job.failed)
-        } footer: {
-            Text(L10n.enhanceFoodsServerNote)
-        }
-    }
-
-    private func idleJobSection(_ status: FoodEnrichmentStatus) -> some View {
-        Section {
-            Text(status.candidates > 0 ? L10n.enhanceFoodsCandidates(status.candidates) : L10n.enhanceFoodsNone)
-            if let job = status.job {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Self.lastRunText(job))
-                        .font(.subheadline)
-                    countsText(updated: job.updated, notFound: job.notFound, failed: job.failed)
-                }
+            EnhanceLoadFailed(isOnline: connectivity.isOnline) {
+                Task { await controller.refreshForScreen() }
             }
         }
     }
 
     @ViewBuilder
     private var localContent: some View {
-        if controller.sweep.state == .running {
-            runningSweepSection(controller.sweep)
-            stopSection {
+        let sweep = controller.sweep
+        if sweep.state == .running {
+            EnhanceRunningSection(
+                title: L10n.enhanceFoodsProgress(sweep.done, sweep.total),
+                detail: Self.sweepDetail(sweep),
+                fraction: Self.fraction(sweep.done, of: sweep.total),
+                counts: L10n.enhanceFoodsCounts(updated: sweep.updated, notFound: sweep.notFound, failed: sweep.failed),
+                note: L10n.enhanceFoodsDeviceNote
+            )
+            EnhanceStopButton(isDisabled: controller.isSubmitting) {
                 controller.stopLocalSweep()
             }
         } else {
-            idleSweepSection(controller.sweep)
-            startSection(disabled: (controller.localCandidateCount ?? 0) == 0) {
+            EnhanceIdleSection(
+                candidates: controller.localCandidateCount.map {
+                    $0 > 0 ? L10n.enhanceFoodsCandidates($0) : L10n.enhanceFoodsNone
+                },
+                isLoading: controller.localCandidateCount == nil && !controller.loadFailed,
+                summary: Self.sweepSummary(sweep),
+                counts: L10n.enhanceFoodsCounts(updated: sweep.updated, notFound: sweep.notFound, failed: sweep.failed)
+            )
+            EnhanceStartButton(
+                systemImage: "wand.and.stars",
+                isDisabled: (controller.localCandidateCount ?? 0) == 0 || startDisabled
+            ) {
                 controller.startLocalSweep()
             }
         }
         if controller.loadFailed {
-            loadFailedSection
-        }
-    }
-
-    private func runningSweepSection(_ sweep: LocalSweepProgress) -> some View {
-        Section {
-            HStack(spacing: 12) {
-                ProgressView()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.enhanceFoodsProgress(sweep.done, sweep.total))
-                        .font(.subheadline)
-                    if let detail = Self.sweepDetail(sweep) {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
+            EnhanceLoadFailed(isOnline: connectivity.isOnline) {
+                Task { await controller.refreshForScreen() }
             }
-            ProgressView(value: Self.fraction(sweep.done, of: sweep.total))
-            countsText(updated: sweep.updated, notFound: sweep.notFound, failed: sweep.failed)
-        } footer: {
-            Text(L10n.enhanceFoodsDeviceNote)
-        }
-    }
-
-    private func idleSweepSection(_ sweep: LocalSweepProgress) -> some View {
-        Section {
-            if let count = controller.localCandidateCount {
-                Text(count > 0 ? L10n.enhanceFoodsCandidates(count) : L10n.enhanceFoodsNone)
-            } else if !controller.loadFailed {
-                loadingRow
-            }
-            if let summary = Self.sweepSummary(sweep) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(summary)
-                        .font(.subheadline)
-                    countsText(updated: sweep.updated, notFound: sweep.notFound, failed: sweep.failed)
-                }
-            }
-        }
-    }
-
-    private func countsText(updated: Int, notFound: Int, failed: Int) -> some View {
-        Text(L10n.enhanceFoodsCounts(updated: updated, notFound: notFound, failed: failed))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-    }
-
-    private func startSection(disabled: Bool, action: @escaping () -> Void) -> some View {
-        Section {
-            Button(action: action) {
-                Label(L10n.enhanceFoodsStart, systemImage: "wand.and.stars")
-            }
-            .disabled(disabled || controller.isSubmitting || controller.isSweepRunning || !connectivity.isOnline)
-        }
-    }
-
-    private func stopSection(action: @escaping () -> Void) -> some View {
-        Section {
-            Button(role: .destructive, action: action) {
-                Label(L10n.enhanceFoodsStop, systemImage: "stop.circle")
-            }
-            .disabled(controller.isSubmitting)
         }
     }
 
@@ -244,5 +175,149 @@ struct EnhanceFoodsView: View {
         case .offline:
             return sweep.total > 0 ? L10n.enhanceFoodsLastOffline(processed: sweep.done, total: sweep.total) : nil
         }
+    }
+}
+
+// MARK: - Sweep pieces
+
+// The status ledgers of the bulk food sweeps, shared by Enhance Foods and the
+// label sweep (`LabelUnlabeledFoodsView`).
+
+/// A sweep in progress: a spinner beside what it is doing, the thin progress
+/// bar, the mono counts, and where the work happens.
+struct EnhanceRunningSection: View {
+    let title: String
+    var detail: String?
+    let fraction: Double
+    var counts: String?
+    let note: String
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerStatusGroup, footer: note) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    ProgressView()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .ledgerType(.bodyDense)
+                            .foregroundStyle(Ledger.ink)
+                        if let detail {
+                            Text(detail)
+                                .ledgerType(.label)
+                                .foregroundStyle(Ledger.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                ProgressView(value: fraction)
+                if let counts {
+                    Text(counts)
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.secondary)
+                }
+            }
+            .padding(.vertical, 14)
+            .ledgerDivider()
+        }
+    }
+}
+
+/// A sweep at rest: how many items are waiting, and how the last run went.
+/// The counts appear only with a summary of a past run.
+struct EnhanceIdleSection: View {
+    let candidates: String?
+    var isLoading = false
+    var summary: String?
+    var counts: String?
+    var summaryTint: Color = Ledger.secondary
+    var summaryImage: String?
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerStatusGroup) {
+            if let candidates {
+                Text(candidates)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: Ledger.Metric.rowHeight, alignment: .leading)
+                    .ledgerDivider()
+            } else if isLoading {
+                EnhanceLoadingRow()
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .ledgerDivider()
+            }
+            if let summary {
+                VStack(alignment: .leading, spacing: 4) {
+                    LedgerFormNote(summary, tint: summaryTint, systemImage: summaryImage)
+                    if let counts {
+                        Text(counts)
+                            .ledgerType(.meta)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+                .padding(.vertical, 12)
+                .ledgerDivider()
+            }
+        }
+    }
+}
+
+/// "Loading…" with the spinner, while the status has not arrived.
+struct EnhanceLoadingRow: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            Text(L10n.loading)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.secondary)
+        }
+        .frame(minHeight: Ledger.Metric.rowHeight)
+    }
+}
+
+/// The status failed to load: said in the destructive colour, with Retry.
+struct EnhanceLoadFailed: View {
+    let isOnline: Bool
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LedgerFormNote(L10n.enhanceFoodsLoadFailed, tint: Ledger.destructive, systemImage: "exclamationmark.circle")
+            Button(L10n.retry, action: onRetry)
+                .buttonStyle(.ledgerSecondary)
+                .disabled(!isOnline)
+        }
+    }
+}
+
+/// Starts a sweep: the wide primary button.
+struct EnhanceStartButton: View {
+    let systemImage: String
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L10n.enhanceFoodsStart, systemImage: systemImage)
+        }
+        .buttonStyle(.ledgerPrimaryWide)
+        .controlSize(.large)
+        .disabled(isDisabled)
+    }
+}
+
+/// Stops a sweep: the wide outline in the destructive colour.
+struct EnhanceStopButton: View {
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            Label(L10n.enhanceFoodsStop, systemImage: "stop.circle")
+        }
+        .buttonStyle(.ledgerSecondaryWide)
+        .controlSize(.large)
+        .disabled(isDisabled)
     }
 }

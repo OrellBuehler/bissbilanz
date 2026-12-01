@@ -2,22 +2,15 @@ import shared
 import SwiftUI
 
 // The Nutrition tab's ten cards. Each mirrors its Android counterpart in
-// `ui/components/insights/`: same section id, same strings, same thresholds and
-// colours. The numbers all come from the shared `InsightsBundle`, so nothing here
-// computes anything — these views only decide how a result is shown.
+// `ui/components/insights/`: same section id, same strings, same thresholds.
+// The numbers all come from the shared `InsightsBundle`, so nothing here
+// computes anything — these views only decide how a result is shown. Scores
+// are drawn on a scale (Ledger), not shown as bare numbers.
 
 struct NOVAScoreCard: View {
     let result: NOVAResult
 
-    private var headlineTint: Color {
-        switch result.ultraProcessedPct {
-        case ..<30: MacroColors.fiber
-        case ..<50: MacroColors.carbs
-        default: MacroColors.protein
-        }
-    }
-
-    /// NOVA 1–4, each with the colour Android gives it.
+    /// NOVA 1–4, from whole foods (ink) to ultra-processed (destructive).
     private struct Group: Identifiable {
         let id: Int
         let label: String
@@ -26,44 +19,107 @@ struct NOVAScoreCard: View {
 
     private var groups: [Group] {
         [
-            Group(id: 1, label: L10n.insightsNovaGroup1, tint: MacroColors.fiber),
-            Group(id: 2, label: L10n.foodDetailNova2, tint: MacroColors.calories),
-            Group(id: 3, label: L10n.foodDetailNova3, tint: MacroColors.carbs),
-            Group(id: 4, label: L10n.insightsNovaGroup4, tint: MacroColors.protein),
+            Group(id: 1, label: L10n.insightsNovaGroup1, tint: Ledger.ink),
+            Group(id: 2, label: L10n.foodDetailNova2, tint: Ledger.secondary),
+            Group(id: 3, label: L10n.foodDetailNova3, tint: Ledger.tertiary),
+            Group(id: 4, label: L10n.insightsNovaGroup4, tint: Ledger.destructive),
         ]
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsNovaScoreTitle, sectionId: "nova_score") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsNovaScoreTitle,
+            sectionId: "nova_score",
+            status: isInsufficient
+                ? nil
+                : L10n.ledgerNovaEntries(Int(result.sampleSize), tagged: result.coveragePct.rounded0)
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodEntries7)
             } else {
-                HStack(alignment: .top) {
-                    InsightHeadline(
-                        value: "\(result.ultraProcessedPct.rounded0)%",
-                        caption: L10n.insightsNovaUltraProcessedLabel,
-                        tint: headlineTint
-                    )
-                    Text(L10n.insightsNovaTaggedPct(result.coveragePct.rounded0))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                InsightFootnote(
-                    text: L10n.insightsNovaBasedOn(Int(result.sampleSize), result.coveragePct.rounded0)
-                )
-                let distribution = result.groupDistribution.swiftDoubles
-                let totalKcal = distribution.values.reduce(0, +)
-                ForEach(groups) { group in
-                    if let kcal = distribution[group.id] {
-                        let pct = totalKcal > 0 ? kcal / totalKcal * 100 : 0
-                        InsightRow(
-                            label: L10n.insightsNovaRowFormat(group.id, group.label),
-                            value: "\(pct.rounded0)%",
-                            tint: group.tint
-                        )
-                    }
+                NOVAScoreBody(result: result, groups: groups.map { ($0.id, $0.label, $0.tint) })
+            }
+        }
+    }
+}
+
+private struct NOVAScoreBody: View {
+    let result: NOVAResult
+    let groups: [(Int, String, Color)]
+
+    /// Each logged group with its share of the calories, in percent.
+    private var shares: [(Int, String, Color, Double)] {
+        let distribution = result.groupDistribution.swiftDoubles
+        let totalKcal = distribution.values.reduce(0, +)
+        var shares: [(Int, String, Color, Double)] = []
+        for group in groups {
+            guard let kcal = distribution[group.0] else { continue }
+            shares.append((group.0, group.1, group.2, totalKcal > 0 ? kcal / totalKcal * 100 : 0))
+        }
+        return shares
+    }
+
+    /// NOVA 1 against everything processed (2–4), as the design splits it.
+    private func unprocessedPct(_ rows: [(Int, String, Color, Double)]) -> Double {
+        rows.first { $0.0 == 1 }?.3 ?? 0
+    }
+
+    var body: some View {
+        let rows = shares
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(
+                value: "\(result.ultraProcessedPct.rounded0)%",
+                caption: L10n.insightsNovaUltraProcessedLabel
+            )
+            NOVASplit(unprocessed: unprocessedPct(rows), processed: 100 - unprocessedPct(rows))
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows, id: \.0) { id, label, _, pct in
+                    InsightRow(label: L10n.insightsNovaRowFormat(id, label), value: "\(pct.rounded0)%")
                 }
             }
+            InsightFootnote(
+                text: L10n.insightsNovaBasedOn(Int(result.sampleSize), result.coveragePct.rounded0)
+            )
+        }
+    }
+}
+
+/// Unprocessed (ink) against processed (tertiary), with the two shares under it.
+private struct NOVASplit: View {
+    let unprocessed: Double
+    let processed: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LedgerSplitBar(
+                segments: [
+                    LedgerSplitBar.Segment(id: "unprocessed", share: unprocessed, tint: Ledger.ink),
+                    LedgerSplitBar.Segment(id: "processed", share: processed, tint: Ledger.tertiary),
+                ],
+                accessibilityLabel: "\(L10n.ledgerNovaUnprocessed) \(unprocessed.rounded0)%, "
+                    + "\(L10n.ledgerNovaProcessed) \(processed.rounded0)%"
+            )
+            HStack(alignment: .firstTextBaseline) {
+                legend(L10n.ledgerNovaUnprocessed, unprocessed)
+                Spacer(minLength: 8)
+                legend(L10n.ledgerNovaProcessed, processed)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func legend(_ label: String, _ pct: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+            Text(verbatim: "\(pct.rounded0)%")
+                .ledgerType(.metaLarge)
+                .foregroundStyle(Ledger.ink)
         }
     }
 }
@@ -73,10 +129,9 @@ struct OmegaRatioCard: View {
 
     private var statusTint: Color {
         switch result.status {
-        case "optimal": MacroColors.fiber
-        case "elevated": MacroColors.calories
-        case "high": MacroColors.carbs
-        default: MacroColors.protein
+        case "optimal": Ledger.positive
+        case "elevated", "high": Ledger.warning
+        default: Ledger.destructive
         }
     }
 
@@ -89,41 +144,70 @@ struct OmegaRatioCard: View {
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsOmegaRatioTitle, sectionId: "omega_ratio") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsOmegaRatioTitle,
+            sectionId: "omega_ratio",
+            status: isInsufficient ? nil : statusLabel,
+            statusTint: statusTint
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsOmegaDays7)
             } else {
-                HStack(alignment: .top) {
-                    InsightHeadline(
-                        value: result.ratio.map { "\($0.doubleValue.rounded1):1" } ?? "—",
-                        caption: L10n.insightsOmegaRatioLabel,
-                        tint: statusTint
-                    )
-                    Text(statusLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(statusTint)
-                }
-                HStack {
-                    omegaStat(result.avgOmega3, name: L10n.nutrientOmega3, tint: MacroColors.fiber)
-                    omegaStat(result.avgOmega6, name: L10n.nutrientOmega6, tint: MacroColors.carbs)
-                }
-                InsightFootnote(text: L10n.insightsOmegaIdealRatio)
+                OmegaRatioBody(result: result)
             }
         }
     }
+}
 
-    private func omegaStat(_ grams: Double, name: String, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(L10n.insightsGramsPerDay(grams.rounded1))
-                .font(.headline)
-                .monospacedDigit()
-                .foregroundStyle(tint)
-            Text(name)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+private struct OmegaRatioBody: View {
+    let result: OmegaResult
+
+    /// 1:1 to 10:1, with the ideal zone up to 4:1.
+    private static let scale = 1.0 ... 10.0
+    private static let ideal = 1.0 ... 4.0
+
+    var body: some View {
+        let ratio = result.ratio?.doubleValue
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(ratio.map { "\($0.rounded1):1" } ?? "\u{2014}")
+                    .ledgerType(.figure)
+                    .foregroundStyle(Ledger.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityLabel(L10n.insightsOmegaRatioLabel)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\u{03C9}-3 \(L10n.insightsGramsPerDay(result.avgOmega3.rounded1))")
+                        .accessibilityLabel("\(L10n.nutrientOmega3) \(L10n.insightsGramsPerDay(result.avgOmega3.rounded1))")
+                    Text("\u{03C9}-6 \(L10n.insightsGramsPerDay(result.avgOmega6.rounded1))")
+                        .accessibilityLabel("\(L10n.nutrientOmega6) \(L10n.insightsGramsPerDay(result.avgOmega6.rounded1))")
+                }
+                .ledgerType(.metaLarge)
+                .foregroundStyle(Ledger.secondary)
+                .multilineTextAlignment(.trailing)
+            }
+            if let ratio {
+                LedgerScaleBar(
+                    value: ratio,
+                    range: Self.scale,
+                    goodBand: Self.ideal,
+                    ticks: [
+                        LedgerScaleBar.Tick(value: 1, label: "1:1"),
+                        LedgerScaleBar.Tick(value: 4, label: L10n.ledgerOmegaIdealLimit),
+                        LedgerScaleBar.Tick(value: 10, label: "10:1"),
+                    ],
+                    accessibilityLabel: L10n.insightsOmegaRatioTitle,
+                    accessibilityValue: "\(ratio.rounded1):1, \(L10n.insightsOmegaIdealRatio)"
+                )
+            }
+            InsightFootnote(text: L10n.insightsOmegaIdealRatio)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -141,37 +225,72 @@ struct DIIScoreCard: View {
 
     private var classificationTint: Color {
         switch result.classification {
-        case "anti-inflammatory", "anti_inflammatory": MacroColors.fiber
-        case "mildly_pro_inflammatory": MacroColors.carbs
-        case "pro-inflammatory", "pro_inflammatory": MacroColors.protein
-        default: .secondary
+        case "anti-inflammatory", "anti_inflammatory": Ledger.positive
+        case "mildly_pro_inflammatory": Ledger.warning
+        case "pro-inflammatory", "pro_inflammatory": Ledger.destructive
+        default: Ledger.secondary
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsDiiTitle, sectionId: "dii_score") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsDiiTitle,
+            sectionId: "dii_score",
+            status: isInsufficient ? nil : classificationLabel,
+            statusTint: classificationTint
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
             } else {
-                HStack(alignment: .top) {
-                    InsightHeadline(
-                        value: result.score.rounded1,
-                        caption: L10n.insightsDiiScoreLabel,
-                        tint: result.score < 0 ? MacroColors.fiber : MacroColors.protein
-                    )
-                    Text(classificationLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(classificationTint)
-                }
-                if !result.contributors.isEmpty {
-                    Text(L10n.insightsDiiTopContributors)
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                DIIScoreBody(result: result)
+            }
+        }
+    }
+}
+
+private struct DIIScoreBody: View {
+    let result: DIIResult
+
+    /// The index runs from strongly anti- to strongly pro-inflammatory; below
+    /// zero is the good side.
+    private static let scale = -5.0 ... 5.0
+    private static let good = -5.0 ... 0.0
+
+    private var score: String {
+        result.score < 0 ? "\u{2212}\((-result.score).rounded1)" : result.score.rounded1
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: score, caption: L10n.insightsDiiScoreLabel)
+            LedgerScaleBar(
+                value: result.score,
+                range: Self.scale,
+                goodBand: Self.good,
+                ticks: [
+                    LedgerScaleBar.Tick(value: -5, label: "\u{2212}5"),
+                    LedgerScaleBar.Tick(value: 0, label: "0"),
+                    LedgerScaleBar.Tick(value: 5, label: "+5"),
+                ],
+                accessibilityLabel: L10n.insightsDiiTitle,
+                accessibilityValue: result.score.rounded1
+            )
+            if !result.contributors.isEmpty {
+                Text(L10n.insightsDiiTopContributors)
+                    .ledgerType(.captionStrong)
+                    .foregroundStyle(Ledger.secondary)
+                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(result.contributors.prefix(3), id: \.nutrient) { contributor in
                         InsightRow(
                             label: nutrientDisplayName(contributor.nutrient),
-                            value: contributor.impact.signedRounded2,
-                            tint: contributor.impact < 0 ? MacroColors.fiber : MacroColors.protein
+                            value: contributor.impact < 0
+                                ? "\u{2212}\((-contributor.impact).rounded2)"
+                                : contributor.impact.signedRounded2
                         )
                     }
                 }
@@ -188,13 +307,37 @@ struct TEFCard: View {
             if result.confidence == .insufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
             } else {
-                InsightHeadline(
-                    value: L10n.insightsKcalPerDay(Int(result.avgTEF.rounded())),
-                    caption: L10n.insightsTefPct(Int(result.avgTEFPct.rounded())),
-                    tint: MacroColors.calories
-                )
-                InsightFootnote(text: L10n.insightsTefExplanation)
+                TEFBody(result: result)
             }
+        }
+        .insightScrollAnchor("tef")
+    }
+}
+
+/// The kcal burned in digestion per day as the figure, their share of the
+/// calories eaten as a row, then what TEF is.
+private struct TEFBody: View {
+    let result: TEFResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(result.avgTEF.rounded0)", caption: L10n.ledgerInsightKcalPerDayUnit)
+            InsightRow(label: L10n.ledgerInsightTefShare, value: "\(result.avgTEFPct.rounded0)%")
+            InsightFootnote(text: L10n.insightsTefExplanation)
+        }
+    }
+}
+
+/// 70 and up is an even spread of protein over the meals, 40 and up mixed.
+private enum InsightScoreBand {
+    static let good = 70.0
+    static let fair = 40.0
+
+    static func tint(_ score: Double) -> Color {
+        switch score {
+        case good...: Ledger.positive
+        case fair...: Ledger.warning
+        default: Ledger.destructive
         }
     }
 }
@@ -202,37 +345,51 @@ struct TEFCard: View {
 struct ProteinDistributionCard: View {
     let result: ProteinDistributionResult
 
-    private var scoreTint: Color {
+    private var statusLabel: String {
         switch result.score {
-        case 70...: MacroColors.fiber
-        case 40...: MacroColors.carbs
-        default: MacroColors.protein
+        case InsightScoreBand.good...: L10n.ledgerInsightDistributionEven
+        case InsightScoreBand.fair...: L10n.ledgerInsightDistributionMixed
+        default: L10n.ledgerInsightDistributionUneven
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsProteinDistributionTitle, sectionId: "protein_dist") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsProteinDistributionTitle,
+            sectionId: "protein_dist",
+            status: isInsufficient ? nil : statusLabel,
+            statusTint: InsightScoreBand.tint(result.score)
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
             } else {
-                InsightHeadline(
-                    value: "\(result.score.rounded0)/100",
-                    caption: L10n.insightsDistributionScore,
-                    tint: scoreTint
-                )
-                HStack(alignment: .top) {
-                    InsightStat(
-                        value: "\(result.avgPerMeal.rounded1) g",
-                        caption: L10n.insightsAvgPerMeal,
-                        tint: MacroColors.protein
-                    )
-                    InsightStat(
-                        value: "\(result.mealsBelowThreshold) / \(result.totalMeals)",
-                        caption: L10n.insightsMealsBelowThreshold,
-                        tint: MacroColors.carbs
-                    )
-                }
+                ProteinDistributionBody(result: result)
             }
+        }
+    }
+}
+
+/// The 0–100 evenness score on its scale, then the protein per meal and how
+/// many meals fell short.
+private struct ProteinDistributionBody: View {
+    let result: ProteinDistributionResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(result.score.rounded0)", caption: L10n.insightsDistributionScore)
+            InsightScoreScale(score: result.score, label: L10n.insightsDistributionScore)
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(label: L10n.ledgerInsightAvgPerMeal, value: "\(result.avgPerMeal.rounded1) g")
+                InsightRow(
+                    label: L10n.ledgerInsightMealsBelowThreshold,
+                    value: "\(result.mealsBelowThreshold) / \(result.totalMeals)"
+                )
+            }
+            .padding(.top, 4)
         }
     }
 }
@@ -245,15 +402,41 @@ struct CalorieFrontLoadingCard: View {
             if result.confidence == .insufficient {
                 InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays7)
             } else {
-                InsightHeadline(
-                    value: "\(result.avgMorningPct.rounded0)%",
-                    caption: L10n.insightsFrontLoadingBefore2pm,
-                    tint: MacroColors.calories
-                )
-                InsightFootnote(
-                    text: L10n.insightsFrontLoadingDays(Int(result.daysAbove50Pct), Int(result.totalDays))
-                )
+                CalorieFrontLoadingBody(result: result)
             }
+        }
+    }
+}
+
+/// The share of calories before 2pm as the figure and as a split bar, then
+/// on how many days that share passed half.
+private struct CalorieFrontLoadingBody: View {
+    let result: FrontLoadingResult
+
+    private var morningPct: Int {
+        min(max(result.avgMorningPct.rounded0, 0), 100)
+    }
+
+    var body: some View {
+        let morning = morningPct
+        let afternoon = 100 - morning
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(morning)%", caption: L10n.insightsFrontLoadingBefore2pm)
+            LedgerSplitBar(
+                segments: [
+                    LedgerSplitBar.Segment(id: "before", share: Double(morning), tint: Ledger.ink),
+                    LedgerSplitBar.Segment(id: "after", share: Double(afternoon), tint: Ledger.tertiary),
+                ],
+                accessibilityLabel: L10n.ledgerInsightFrontLoadingSplit(morning, afternoon)
+            )
+            InsightShareLegend(
+                leading: (L10n.ledgerInsightBefore2pm, morning),
+                trailing: (L10n.ledgerInsightAfter2pm, afternoon)
+            )
+            InsightRow(
+                label: L10n.ledgerInsightFrontLoadedDays,
+                value: "\(result.daysAbove50Pct) / \(result.totalDays)"
+            )
         }
     }
 }
@@ -263,9 +446,9 @@ struct CalorieCyclingCard: View {
 
     private var patternTint: Color {
         switch result.pattern {
-        case "consistent": MacroColors.fiber
-        case "moderate", "moderate_cycling": MacroColors.calories
-        default: MacroColors.carbs
+        case "consistent": Ledger.positive
+        case "moderate", "moderate_cycling": Ledger.secondary
+        default: Ledger.warning
         }
     }
 
@@ -278,34 +461,41 @@ struct CalorieCyclingCard: View {
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsCalorieCyclingTitle, sectionId: "calorie_cycle") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsCalorieCyclingTitle,
+            sectionId: "calorie_cycle",
+            status: isInsufficient ? nil : patternLabel,
+            statusTint: patternTint
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
             } else {
-                Text(patternLabel)
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                    .foregroundStyle(patternTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(alignment: .top) {
-                    InsightStat(
-                        value: L10n.formatKcal("\(result.mean.rounded0)"),
-                        caption: L10n.insightsAvgDaily,
-                        tint: MacroColors.calories
-                    )
-                    InsightStat(
-                        value: "±" + L10n.formatKcal("\(result.stddev.rounded0)"),
-                        caption: L10n.insightsStdDeviation,
-                        tint: .primary
-                    )
-                }
-                HStack {
-                    Text(L10n.insightsHighDays(Int(result.highDays)))
-                    Spacer()
-                    Text(L10n.insightsLowDays(Int(result.lowDays)))
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                CalorieCyclingBody(result: result)
+            }
+        }
+    }
+}
+
+/// The average daily kcal as the figure, then the spread and the high and
+/// low days.
+private struct CalorieCyclingBody: View {
+    let result: CalorieCyclingResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(result.mean.rounded0)", caption: L10n.ledgerInsightKcalAvgDaily)
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(
+                    label: L10n.ledgerInsightStdDeviation,
+                    value: "\u{00B1}" + L10n.formatKcal("\(result.stddev.rounded0)")
+                )
+                InsightRow(label: L10n.ledgerInsightHighDays, value: "\(result.highDays)")
+                InsightRow(label: L10n.ledgerInsightLowDays, value: "\(result.lowDays)")
             }
         }
     }
@@ -319,81 +509,169 @@ struct WeekdayWeekendCard: View {
             if result.confidence == .insufficient {
                 InsightEmptyState(message: L10n.insightsNeedsWeekdayWeekend)
             } else {
-                HStack(alignment: .top, spacing: 16) {
-                    dayColumn(L10n.insightsWeekday, result.weekday)
-                    dayColumn(L10n.insightsWeekend, result.weekend)
-                }
-                let sign = result.calorieDelta > 0 ? "+" : ""
-                InsightFootnote(
-                    text: L10n.insightsWeekendDelta(
-                        sign,
-                        "\(result.calorieDelta.rounded0)",
-                        sign,
-                        "\(result.calorieDeltaPct.rounded0)"
-                    )
+                WeekdayWeekendBody(result: result)
+            }
+        }
+        .insightScrollAnchor("weekday_weekend")
+    }
+}
+
+/// The weekend's kcal difference as the figure with its percentage beside it,
+/// then the weekday and weekend averages side by side.
+private struct WeekdayWeekendBody: View {
+    let result: WeekdayWeekendResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadlineAside(
+                value: Double(result.calorieDelta.rounded0).ledgerSigned(decimals: 0),
+                caption: L10n.ledgerInsightKcalOnWeekends,
+                aside: "\(Double(result.calorieDeltaPct.rounded0).ledgerSigned(decimals: 0))%"
+            )
+            VStack(alignment: .leading, spacing: 0) {
+                InsightComparisonHeader(columns: [L10n.insightsWeekday, L10n.insightsWeekend])
+                InsightComparisonRow(
+                    label: L10n.macroCalories,
+                    values: [
+                        L10n.formatKcal("\(result.weekday.avgCalories.rounded0)"),
+                        L10n.formatKcal("\(result.weekend.avgCalories.rounded0)"),
+                    ]
+                )
+                InsightComparisonRow(
+                    label: L10n.macroProtein,
+                    values: ["\(result.weekday.avgProtein.rounded0) g", "\(result.weekend.avgProtein.rounded0) g"]
+                )
+                InsightComparisonRow(
+                    label: L10n.macroCarbs,
+                    values: ["\(result.weekday.avgCarbs.rounded0) g", "\(result.weekend.avgCarbs.rounded0) g"]
+                )
+                InsightComparisonRow(
+                    label: L10n.macroFat,
+                    values: ["\(result.weekday.avgFat.rounded0) g", "\(result.weekend.avgFat.rounded0) g"]
                 )
             }
         }
     }
+}
 
-    private func dayColumn(_ label: String, _ stats: DayStats) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-            macroStat(stats.avgCalories, unit: L10n.insightsKcalUnit, tint: MacroColors.calories)
-            macroStat(stats.avgProtein, unit: L10n.insightsGProtein, tint: MacroColors.protein)
-            macroStat(stats.avgCarbs, unit: L10n.insightsGCarbs, tint: MacroColors.carbs)
-            macroStat(stats.avgFat, unit: L10n.insightsGFat, tint: MacroColors.fat)
+/// Column captions over a comparison table, right-aligned over their values.
+struct InsightComparisonHeader: View {
+    let columns: [String]
+    var columnWidth: CGFloat = 88
+
+    @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Spacer(minLength: 0)
+            ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                Text(column)
+                    .ledgerType(.caption)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: columnWidth * scale, alignment: .trailing)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 20)
+        .accessibilityHidden(true)
     }
+}
 
-    private func macroStat(_ value: Double, unit: String, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            Text("\(value.rounded0)")
-                .font(.subheadline.weight(.bold))
-                .monospacedDigit()
-                .foregroundStyle(tint)
-            Text(unit)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+/// One line of a comparison table: label, then a mono value per column, the
+/// columns as wide as the header's.
+struct InsightComparisonRow: View {
+    let label: String
+    let values: [String]
+    var valueColors: [Color] = []
+    var columnWidth: CGFloat = 88
+
+    @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(label)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                Text(value)
+                    .ledgerType(.rowValue)
+                    .foregroundStyle(index < valueColors.count ? valueColors[index] : Ledger.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: columnWidth * scale, alignment: .trailing)
+            }
         }
+        .padding(.vertical, 6)
+        .frame(minHeight: Ledger.Metric.compactRowHeight)
+        .ledgerDivider()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(values.joined(separator: ", "))
     }
 }
 
 struct MealRegularityCard: View {
     let result: MealRegularityResult
 
-    private var scoreTint: Color {
+    private var statusLabel: String {
         switch result.overallScore {
-        case 70...: MacroColors.fiber
-        case 40...: MacroColors.carbs
-        default: MacroColors.protein
+        case InsightScoreBand.good...: L10n.insightsRegularityHigh
+        case InsightScoreBand.fair...: L10n.insightsRegularityMedium
+        default: L10n.insightsRegularityLow
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsMealRegularityTitle, sectionId: "meal_regularity") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsMealRegularityTitle,
+            sectionId: "meal_regularity",
+            status: isInsufficient ? nil : statusLabel,
+            statusTint: InsightScoreBand.tint(result.overallScore)
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays7)
             } else {
-                InsightHeadline(
-                    value: "\(result.overallScore.rounded0)/100",
-                    caption: L10n.insightsOverallRegularityScore,
-                    tint: scoreTint
-                )
-                ForEach(result.meals, id: \.mealType) { meal in
-                    InsightRow(
-                        label: meal.mealType.capitalizedFirst,
-                        value: regularityLabel(meal.regularity),
-                        tint: regularityTint(meal.regularity)
-                    )
+                MealRegularityBody(result: result)
+            }
+        }
+    }
+}
+
+/// The overall 0–100 score on its scale, then each meal type's regularity as
+/// a coloured verdict.
+private struct MealRegularityBody: View {
+    let result: MealRegularityResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(result.overallScore.rounded0)", caption: L10n.insightsOverallRegularityScore)
+            InsightScoreScale(score: result.overallScore, label: L10n.insightsOverallRegularityScore)
+            if !result.meals.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(result.meals, id: \.mealType) { meal in
+                        LedgerRow(
+                            label: L10n.mealName(meal.mealType),
+                            value: Self.regularityLabel(meal.regularity),
+                            valueColor: Self.regularityTint(meal.regularity),
+                            minHeight: Ledger.Metric.compactRowHeight,
+                            valueType: .labelMedium
+                        )
+                    }
                 }
+                .padding(.top, 4)
             }
         }
     }
 
-    private func regularityLabel(_ regularity: String) -> String {
+    private static func regularityLabel(_ regularity: String) -> String {
         switch regularity {
         case "high": L10n.insightsRegularityHigh
         case "medium": L10n.insightsRegularityMedium
@@ -402,11 +680,11 @@ struct MealRegularityCard: View {
         }
     }
 
-    private func regularityTint(_ regularity: String) -> Color {
+    private static func regularityTint(_ regularity: String) -> Color {
         switch regularity {
-        case "high": MacroColors.fiber
-        case "medium": MacroColors.carbs
-        default: MacroColors.protein
+        case "high": Ledger.positive
+        case "medium": Ledger.warning
+        default: Ledger.destructive
         }
     }
 }
@@ -425,29 +703,56 @@ struct FoodDiversityCard: View {
 
     private var trendTint: Color {
         switch result.trend {
-        case "increasing": MacroColors.fiber
-        case "stable": MacroColors.calories
-        default: MacroColors.carbs
+        case "increasing": Ledger.positive
+        case "stable": Ledger.secondary
+        default: Ledger.warning
         }
     }
 
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsFoodDiversityTitle, sectionId: "food_diversity") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsFoodDiversityTitle,
+            sectionId: "food_diversity",
+            status: isInsufficient ? nil : trendLabel,
+            statusTint: trendTint
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsFoodWeeks7)
             } else {
-                HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 10) {
                     InsightHeadline(
                         value: "\(result.avgUniquePerWeek.rounded0)",
-                        caption: L10n.insightsUniqueFoodsPerWeek,
-                        tint: MacroColors.calories
+                        caption: L10n.insightsUniqueFoodsPerWeek
                     )
-                    Text(trendLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(trendTint)
+                    InsightFootnote(text: L10n.insightsDiversityBasedOn(Int(result.sampleSize)))
                 }
-                InsightFootnote(text: L10n.insightsDiversityBasedOn(Int(result.sampleSize)))
             }
         }
+    }
+}
+
+/// A 0–100 score on the Ledger scale, the band from 70 up marking a good score
+/// (the same threshold the cards colour by).
+struct InsightScoreScale: View {
+    let score: Double
+    let label: String
+
+    var body: some View {
+        LedgerScaleBar(
+            value: score,
+            range: 0 ... 100,
+            goodBand: 70 ... 100,
+            ticks: [
+                LedgerScaleBar.Tick(value: 0, label: "0"),
+                LedgerScaleBar.Tick(value: 70, label: "70"),
+                LedgerScaleBar.Tick(value: 100, label: "100"),
+            ],
+            accessibilityLabel: label,
+            accessibilityValue: L10n.ledgerScoreOf100(score.rounded0)
+        )
     }
 }

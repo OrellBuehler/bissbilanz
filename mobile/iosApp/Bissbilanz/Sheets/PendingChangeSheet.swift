@@ -62,17 +62,12 @@ struct PendingChangeSheet: View {
                     Color.clear
                 }
             }
-            .navigationTitle(L10n.pendingDetailsTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.done) { dismiss() }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .onChange(of: row == nil) { _, gone in
                 if gone { dismiss() }
             }
         }
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -86,52 +81,55 @@ struct PendingChangeSheet: View {
         )
         let parked = row.failedAt != nil
         List {
-            Section {
-                header(details.summary, type: row.type, parked: parked)
+            LedgerScreenHeader(eyebrow: L10n.pendingChanges, title: L10n.pendingDetailsTitle) {
+                Button(L10n.close) { dismiss() }
+                    .buttonStyle(.ledgerQuiet)
             }
-            Section {
-                statusRows(for: row, parked: parked)
-            }
+            .padding(.bottom, 10)
+            .ledgerBlockRow(top: 16)
+            PendingChangeHeader(summary: details.summary, type: row.type, parked: parked)
+                .ledgerBlockRow(top: 18)
+            PendingChangeStatusRows(row: row, parked: parked)
             ForEach(details.sections) { section in
-                Section {
-                    ForEach(Array(section.fields.enumerated()), id: \.offset) { _, field in
-                        PendingChangeFieldRow(field: field)
-                    }
-                } header: {
-                    if let title = section.title { Text(title) }
-                }
+                PendingChangeSectionRows(section: section)
             }
             if !details.notes.isEmpty {
-                Section {
-                    ForEach(details.notes, id: \.self) { note in
-                        Text(note)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+                ForEach(details.notes, id: \.self) { note in
+                    Text(note)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .ledgerBlockRow(top: 10)
                 }
             }
-            Section {
-                Button {
+            Color.clear
+                .frame(height: 16)
+                .ledgerBlockRow(top: 0)
+        }
+        .ledgerList()
+        .environment(\.defaultMinListRowHeight, 0)
+        .safeAreaInset(edge: .bottom) {
+            LedgerBottomBar {
+                if parked {
+                    Button(L10n.discard, role: .destructive) {
+                        confirmingDiscard = true
+                    }
+                    .buttonStyle(.ledgerSecondaryWide)
+                    .controlSize(.large)
+                }
+                Button(parked ? L10n.retry : L10n.retryNow) {
                     if parked {
                         syncManager.retryParked(row)
                     } else {
                         syncManager.retryNow()
                     }
                     dismiss()
-                } label: {
-                    Label(parked ? L10n.retry : L10n.retryNow, systemImage: "arrow.clockwise")
                 }
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
                 .disabled(!parked && syncManager.isSyncing)
-                if parked {
-                    Button(role: .destructive) {
-                        confirmingDiscard = true
-                    } label: {
-                        Label(L10n.discard, systemImage: "trash")
-                    }
-                }
             }
         }
-        .brandForm()
         .confirmationDialog(
             L10n.pendingDiscardTitle,
             isPresented: $confirmingDiscard,
@@ -146,70 +144,117 @@ struct PendingChangeSheet: View {
             Text(details.discardMessage(dependents: syncManager.dependentCount(of: row)))
         }
     }
+}
 
-    private func header(_ summary: PendingChangeSummary, type: String, parked: Bool) -> some View {
+/// What the change is about, its kind's glyph in the destructive tone when
+/// the server rejected it.
+private struct PendingChangeHeader: View {
+    let summary: PendingChangeSummary
+    let type: String
+    let parked: Bool
+
+    var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: PendingChangeDescriber.icon(forType: type))
-                .font(.title3)
-                .foregroundStyle(parked ? Color.red : Color.accentColor)
+                .font(.ledger(.title3))
+                .foregroundStyle(parked ? Ledger.destructive : Ledger.ink)
                 .frame(width: 28)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary.primary)
-                    .font(.headline)
+                    .ledgerType(.bodyStrong)
+                    .foregroundStyle(Ledger.ink)
                 if let secondary = summary.secondary {
                     Text(secondary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
                 }
             }
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
+}
 
-    @ViewBuilder
-    private func statusRows(for row: PendingSyncOperation, parked: Bool) -> some View {
-        LabeledContent(L10n.pendingDetailStatus) {
-            Text(statusText(for: row, parked: parked))
-                .foregroundStyle(parked ? Color.red : Color.secondary)
+/// Where the change stands: status, when it was made and edited, retries,
+/// rejection or next attempt, and the server's reason.
+private struct PendingChangeStatusRows: View {
+    let row: PendingSyncOperation
+    let parked: Bool
+
+    private var statusText: String {
+        if parked { return L10n.pendingDetailRejected }
+        return row.retryCount > 0 ? L10n.pendingDetailRetrying : L10n.syncWaiting
+    }
+
+    private static func stamp(_ date: Date) -> String {
+        date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    var body: some View {
+        LedgerSectionHeader(L10n.pendingDetailStatus) {
+            LedgerSectionStatus(text: statusText, tint: parked ? Ledger.destructive : Ledger.secondary)
         }
-        LabeledContent(L10n.pendingDetailCreated) {
-            Text(row.createdAt.formatted(date: .abbreviated, time: .shortened))
-        }
+        .ledgerBlockRow(top: 24)
+        LedgerRow(label: L10n.pendingDetailCreated, value: Self.stamp(row.createdAt))
+            .ledgerBlockRow(top: 0)
         if let edited = DateFormatting.isoDateTime(from: row.clientEditedAt),
            abs(edited.timeIntervalSince(row.createdAt)) > 1
         {
-            LabeledContent(L10n.pendingDetailEdited) {
-                Text(edited.formatted(date: .abbreviated, time: .shortened))
-            }
+            LedgerRow(label: L10n.pendingDetailEdited, value: Self.stamp(edited))
+                .ledgerBlockRow(top: 0)
         }
         if row.retryCount > 0 {
-            LabeledContent(L10n.pendingDetailRetries) {
-                Text("\(row.retryCount)")
-            }
+            LedgerRow(label: L10n.pendingDetailRetries, value: "\(row.retryCount)")
+                .ledgerBlockRow(top: 0)
         }
         if let failedAt = row.failedAt {
-            LabeledContent(L10n.pendingDetailRejectedOn) {
-                Text(failedAt.formatted(date: .abbreviated, time: .shortened))
-            }
+            LedgerRow(
+                label: L10n.pendingDetailRejectedOn,
+                value: Self.stamp(failedAt),
+                valueColor: Ledger.destructive
+            )
+            .ledgerBlockRow(top: 0)
         } else if row.nextAttemptAt > Date() {
-            LabeledContent(L10n.pendingDetailNextAttempt) {
-                Text(row.nextAttemptAt.formatted(date: .abbreviated, time: .shortened))
-            }
+            LedgerRow(label: L10n.pendingDetailNextAttempt, value: Self.stamp(row.nextAttemptAt))
+                .ledgerBlockRow(top: 0)
         }
         if let reason = row.failureReason {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.pendingDetailReason)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
                 Text(reason)
-                    .font(.subheadline)
-                    .foregroundStyle(.red)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .ledgerDivider()
+            .ledgerBlockRow(top: 0)
         }
     }
+}
 
-    private func statusText(for row: PendingSyncOperation, parked: Bool) -> String {
-        if parked { return L10n.pendingDetailRejected }
-        return row.retryCount > 0 ? L10n.pendingDetailRetrying : L10n.syncWaiting
+/// One section of the change's values: a header when it has a title, then a
+/// row per field.
+private struct PendingChangeSectionRows: View {
+    let section: PendingChangeSection
+
+    var body: some View {
+        if let title = section.title {
+            LedgerSectionHeader(title)
+                .ledgerBlockRow(top: 24)
+        } else {
+            Rectangle()
+                .fill(Ledger.ink)
+                .frame(height: Ledger.Metric.rule)
+                .ledgerBlockRow(top: 24)
+        }
+        ForEach(Array(section.fields.enumerated()), id: \.offset) { _, field in
+            PendingChangeFieldRow(field: field)
+                .ledgerBlockRow(top: 0)
+        }
     }
 }
 
@@ -218,37 +263,57 @@ private struct PendingChangeFieldRow: View {
     let field: PendingChangeField
 
     var body: some View {
-        if let oldValue = field.oldValue, oldValue != field.value {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(field.label)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(oldValue)
-                        .strikethrough()
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "arrow.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    Text(field.value)
+        Group {
+            if let oldValue = field.oldValue, oldValue != field.value {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(field.label)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(oldValue)
+                            .strikethrough(color: Ledger.secondary)
+                            .foregroundStyle(Ledger.secondary)
+                        Image(systemName: "arrow.right")
+                            .font(.ledger(.caption))
+                            .foregroundStyle(Ledger.secondary)
+                            .accessibilityHidden(true)
+                        Text(field.value)
+                            .foregroundStyle(Ledger.ink)
+                    }
+                    .ledgerType(.bodyDense)
                 }
-                .font(.subheadline)
-            }
-            .accessibilityElement(children: .combine)
-        } else if field.value.contains("\n") {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(field.label)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(field.value)
-                    .font(.subheadline)
-            }
-            .accessibilityElement(children: .combine)
-        } else {
-            LabeledContent(field.label) {
-                Text(field.value)
-                    .multilineTextAlignment(.trailing)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ledgerDivider()
+                .accessibilityElement(children: .combine)
+            } else if field.value.contains("\n") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(field.label)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                    Text(field.value)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ledgerDivider()
+                .accessibilityElement(children: .combine)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(field.label)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                    Spacer(minLength: 12)
+                    Text(field.value)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+                .padding(.vertical, 8)
+                .frame(minHeight: Ledger.Metric.rowHeight)
+                .ledgerDivider()
+                .accessibilityElement(children: .combine)
             }
         }
     }

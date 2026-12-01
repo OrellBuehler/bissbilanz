@@ -3,52 +3,31 @@ import SwiftUI
 /// Root-level replacement for the whole app when the on-device database cannot be
 /// opened in Local (anonymous) mode. The device holds the only copy of that data,
 /// so the app must not carry on against an empty stand-in store: it says what
-/// happened and leaves the original files untouched. Same plain centered layout
-/// as `UpdateRequiredView`.
+/// happened and leaves the original files untouched. Same full-screen state as
+/// `UpdateRequiredView`.
 struct StoreUnavailableView: View {
     let hasBackup: Bool
 
     private static let supportURL = URL(string: "https://bissbilanz.orellbuehler.ch/support")
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(MacroColors.calories)
-                    .accessibilityHidden(true)
-
-                Text(L10n.storeUnavailableTitle)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .multilineTextAlignment(.center)
-
-                Text(L10n.storeUnavailableMessage)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                if hasBackup {
-                    Text(L10n.storeUnavailableBackupNote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+        LedgerFullScreenState(
+            title: L10n.storeUnavailableTitle,
+            message: L10n.storeUnavailableMessage
+        ) {
+            LedgerAppMark()
+        } extra: {
+            if hasBackup {
+                LedgerFormNote(L10n.storeUnavailableBackupNote)
             }
-
+        } actions: {
             if let url = Self.supportURL {
                 Link(destination: url) {
                     Text(L10n.storeUnavailableSupport)
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.ledgerPrimaryWide)
                 .controlSize(.large)
             }
-
-            Spacer()
         }
-        .padding(32)
     }
 }

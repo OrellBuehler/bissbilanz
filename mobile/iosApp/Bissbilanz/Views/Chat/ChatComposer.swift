@@ -71,12 +71,14 @@ struct ChatComposer: View {
             }
             if isTooLong {
                 Text(L10n.chatTextTooLong(ChatLimits.maxTextLength))
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
+                    .padding(.leading, 56)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, Ledger.Metric.screenPadding)
+        .padding(.top, 10)
         .padding(.bottom, 14)
         .onAppear {
             text = store.draft(for: conversationId)
@@ -116,24 +118,32 @@ struct ChatComposer: View {
                 onCancel: { showCamera = false }
             )
             .ignoresSafeArea()
+            .ledgerSheet()
         }
     }
 
     private var field: some View {
         VStack(alignment: .trailing, spacing: 2) {
             TextField(L10n.chatComposerPlaceholder, text: $text, axis: .vertical)
+                .ledgerType(.body)
+                .foregroundStyle(Ledger.ink)
                 .lineLimit(1 ... 6)
                 .focused($isFocused)
                 .disabled(!isEnabled)
             if length > ChatLimits.maxTextLength - 500 {
                 Text(verbatim: "\(length)/\(ChatLimits.maxTextLength)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(isTooLong ? Color.red : Color.secondary)
+                    .ledgerType(.meta)
+                    .foregroundStyle(isTooLong ? Ledger.destructive : Ledger.secondary)
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .cardSurface(radius: 20)
+        .padding(.vertical, 11)
+        .frame(minHeight: Ledger.Metric.touchTarget)
+        .background(Ledger.ground, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+        }
     }
 
     private var attachButton: some View {
@@ -151,11 +161,9 @@ struct ChatComposer: View {
                 Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
             }
         } label: {
-            Image(systemName: "photo.badge.plus")
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            LedgerIconGlyph(systemImage: "photo.badge.plus")
         }
+        .buttonStyle(.ledgerPress)
         .disabled(!isEnabled || photoRoom == 0)
         .accessibilityLabel(L10n.chatAttachPhoto)
         .accessibilityHint(photoRoom == 0 ? L10n.chatConversationPhotosFull : L10n.chatPhotoLimit(ChatLimits.maxPhotosPerMessage))
@@ -165,20 +173,16 @@ struct ChatComposer: View {
     private var trailingButton: some View {
         if showsStop {
             Button(action: onStop) {
-                Image(systemName: isStopping ? "hourglass" : "stop.circle.fill")
-                    .font(.title)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                ChatComposerActionGlyph(systemImage: isStopping ? "hourglass" : "stop.fill")
             }
+            .buttonStyle(.ledgerPress)
             .disabled(isStopping)
             .accessibilityLabel(isStopping ? L10n.chatStopping : L10n.chatStop)
         } else {
             Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                ChatComposerActionGlyph(systemImage: "arrow.up")
             }
+            .buttonStyle(.ledgerPress)
             .disabled(!canSend)
             .accessibilityLabel(L10n.chatSend)
         }
@@ -193,17 +197,21 @@ struct ChatComposer: View {
                             .resizable()
                             .scaledToFill()
                             .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
                             .accessibilityLabel(L10n.chatPhoto(index + 1))
                         Button {
                             guard images.indices.contains(index) else { return }
                             images.remove(at: index)
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.white, .black.opacity(0.55))
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Ledger.onInk)
+                                .frame(width: 20, height: 20)
+                                .background(Ledger.ink, in: Circle())
+                                .padding(4)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .padding(3)
+                        .buttonStyle(.ledgerPress)
                         .accessibilityLabel(L10n.removePhoto)
                     }
                 }
@@ -241,5 +249,24 @@ struct ChatComposer: View {
             // be picked again after a removal.
             pickerItems = []
         }
+    }
+}
+
+/// The composer's Send and Stop: a solid ink square, radius 10, the glyph in
+/// the on-ink colour; dimmed while it cannot be used.
+private struct ChatComposerActionGlyph: View {
+    let systemImage: String
+
+    @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 17
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: glyph, weight: .semibold))
+            .foregroundStyle(Ledger.onInk)
+            .frame(width: Ledger.Metric.touchTarget, height: Ledger.Metric.touchTarget)
+            .background(Ledger.ink, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+            .opacity(isEnabled ? 1 : 0.3)
+            .contentShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
     }
 }

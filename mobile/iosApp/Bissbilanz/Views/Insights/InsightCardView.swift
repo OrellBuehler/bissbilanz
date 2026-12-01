@@ -1,56 +1,61 @@
 import SwiftUI
 
-/// Collapsible container for one insight card — the counterpart of Android's
-/// `CollapsibleCard`, down to the `insights.<sectionId>.collapsed` preference key,
-/// so a section the user folded away stays folded on both platforms.
+/// One insight as a collapsible Ledger section: eyebrow title with an optional
+/// status on the right, the ink rule, then the content. The counterpart of
+/// Android's `CollapsibleCard`, down to the `insights.<sectionId>.collapsed`
+/// preference key, so a section the user folded away stays folded on both
+/// platforms.
 struct InsightCardView<Content: View>: View {
     let title: String
     let sectionId: String
+    let status: String?
+    let statusTint: Color
     private let content: Content
 
     @AppStorage private var collapsed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: String, sectionId: String, @ViewBuilder content: () -> Content) {
+    init(
+        title: String,
+        sectionId: String,
+        status: String? = nil,
+        statusTint: Color = Ledger.secondary,
+        @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.sectionId = sectionId
+        self.status = status
+        self.statusTint = statusTint
         self.content = content()
         _collapsed = AppStorage(wrappedValue: false, "insights.\(sectionId).collapsed")
     }
 
     var body: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: 12) {
-                Button {
-                    if reduceMotion {
-                        collapsed.toggle()
-                    } else {
-                        withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() }
-                    }
-                } label: {
-                    HStack {
-                        Text(title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(collapsed ? -90 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(.rect)
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                if reduceMotion {
+                    collapsed.toggle()
+                } else {
+                    withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityHint(collapsed ? L10n.foodDetailExpand : L10n.foodDetailCollapse)
-                .accessibilityAddTraits(.isHeader)
-
-                if !collapsed {
-                    content
+            } label: {
+                LedgerCollapsibleHeader(title, isExpanded: !collapsed) {
+                    if let status {
+                        LedgerSectionStatus(text: status, tint: statusTint)
+                    }
                 }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(status ?? "")
+            .accessibilityHint(collapsed ? L10n.foodDetailExpand : L10n.foodDetailCollapse)
+            .accessibilityAddTraits(.isHeader)
+
+            if !collapsed {
+                content
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -64,30 +69,32 @@ struct InsightEmptyState: View {
 
     var body: some View {
         Text(message)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .ledgerType(.bodyDense)
+            .foregroundStyle(Ledger.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Hero number every card leads with: one large value plus its caption.
+/// The headline figure every card leads with: mono 44 with its caption on the
+/// baseline. The figure stays in ink; judgement lives in the section status
+/// and the scale under it. `tint` is kept for the call sites.
 struct InsightHeadline: View {
     let value: String
     let caption: String
     var tint: Color = .primary
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(value)
-                .font(.system(.title, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
+                .ledgerType(.figure)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .layoutPriority(1)
             Text(caption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -96,29 +103,14 @@ struct InsightHeadline: View {
     }
 }
 
-/// Label/value line — the detail rows under a card's headline.
+/// Label/value line — the detail rows under a card's headline, as a ledger row.
 struct InsightRow: View {
     let label: String
     let value: String
     var tint: Color = .primary
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
     var body: some View {
-        HStack {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(value)
+        LedgerRow(label: label, value: value, minHeight: Ledger.Metric.compactRowHeight)
     }
 }
 
@@ -127,10 +119,7 @@ struct InsightFootnote: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        LedgerFormNote(text)
     }
 }
 
@@ -141,18 +130,16 @@ struct InsightStat: View {
     let caption: String
     var tint: Color = .primary
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.headline)
-                .monospacedDigit()
-                .foregroundStyle(tint.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
+                .ledgerType(.value)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(caption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)

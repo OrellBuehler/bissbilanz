@@ -18,28 +18,38 @@ struct ChatHomeView: View {
     @State private var renameText = ""
     @State private var deleting: ChatConversationListItem?
     @State private var errorMessage: String?
+    @Environment(\.isPresented) private var isPresented
+
+    /// Pushed from Settings or Today rather than shown as the chat tab's root.
+    private var isPushed: Bool {
+        isPresented
+    }
 
     var body: some View {
         Group {
             if appModeManager.isLocal {
-                ContentUnavailableView(
-                    L10n.chatTabLabel,
-                    systemImage: ChatSymbols.chat,
-                    description: Text(L10n.chatSignInRequired)
-                )
+                ChatHomeScreen(showsHeader: !isPushed, onNewChat: nil) {
+                    LedgerEmptyState(title: L10n.chatTabLabel, message: L10n.chatSignInRequired)
+                        .padding(.horizontal, Ledger.Metric.screenPadding)
+                    Spacer(minLength: 0)
+                }
             } else {
-                content
+                ChatHomeScreen(showsHeader: !isPushed, onNewChat: { openChat = store.startNewChat() }) {
+                    content
+                }
             }
         }
+        .ledgerScreenBackground()
+        .ledgerStatusBarBackground()
         .navigationTitle(L10n.chatListTitle)
-        .toolbar {
-            if !appModeManager.isLocal {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        openChat = store.startNewChat()
-                    } label: {
-                        Label(L10n.chatNewChat, systemImage: ChatSymbols.newChat)
-                    }
+        .navigationBarTitleDisplayMode(.inline)
+        // A tab root draws its own header; pushed (from Settings or Today) the
+        // native bar stays for the back button and carries New chat.
+        .toolbar(isPushed ? .automatic : .hidden, for: .navigationBar)
+        .ledgerToolbarActions {
+            if isPushed, !appModeManager.isLocal {
+                LedgerIconButton(systemImage: ChatSymbols.newChat, accessibilityLabel: L10n.chatNewChat) {
+                    openChat = store.startNewChat()
                 }
             }
         }
@@ -118,32 +128,37 @@ struct ChatHomeView: View {
     }
 
     private var emptyList: some View {
-        ContentUnavailableView {
-            Label(L10n.chatEmptyListTitle, systemImage: ChatSymbols.chat)
-        } description: {
-            Text(L10n.chatEmptyListMessage)
-        } actions: {
-            Button(L10n.chatStartChat) {
-                openChat = store.startNewChat()
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerEmptyState(title: L10n.chatEmptyListTitle, message: L10n.chatEmptyListMessage) {
+                Button(L10n.chatStartChat) {
+                    openChat = store.startNewChat()
+                }
+                .buttonStyle(.ledgerPrimary)
             }
-            .buttonStyle(.borderedProminent)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            Spacer(minLength: 0)
         }
     }
 
     private var list: some View {
         List {
             if let unavailable = store.unavailableNotice {
-                Section {
-                    ChatUnavailableBanner(notice: unavailable)
-                }
+                ChatUnavailableBanner(notice: unavailable, bleeds: false)
+                    .padding(.vertical, 10)
+                    .listRowInsets(EdgeInsets(
+                        top: 0,
+                        leading: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed,
+                        bottom: 0,
+                        trailing: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed
+                    ))
+                    .listRowBackground(Ledger.ground)
+                    .listRowSeparator(.hidden)
             }
-            Section {
-                ForEach(store.conversations) { item in
-                    row(item)
-                }
+            ForEach(store.conversations) { item in
+                row(item)
             }
         }
-        .brandForm()
+        .ledgerList()
         .refreshable {
             await store.loadConversations()
         }
@@ -155,19 +170,21 @@ struct ChatHomeView: View {
         } label: {
             ChatConversationRow(item: item)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
+        .ledgerListRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 deleting = item
             } label: {
                 Label(L10n.delete, systemImage: "trash")
             }
+            .tint(LedgerSwipe.destructive)
             Button {
                 beginRename(item)
             } label: {
                 Label(L10n.chatRename, systemImage: "pencil")
             }
-            .tint(Brand.accent)
+            .tint(LedgerSwipe.neutral)
         }
         .contextMenu {
             Button {
@@ -224,6 +241,39 @@ struct ChatHomeView: View {
     }
 }
 
+/// The chat list's frame: the Ledger screen header (title and New chat) when
+/// the list is a tab root, then the content filling the rest.
+private struct ChatHomeScreen<Content: View>: View {
+    let showsHeader: Bool
+    let onNewChat: (() -> Void)?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if showsHeader {
+                LedgerScreenHeader(title: L10n.chatListTitle) {
+                    if let onNewChat {
+                        LedgerIconButton(
+                            systemImage: ChatSymbols.newChat,
+                            accessibilityLabel: L10n.chatNewChat,
+                            action: onNewChat
+                        )
+                    }
+                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                content
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// A conversation as a two-line ledger row: its title, then when it was last
+/// active, or that it is working or waiting for you.
 private struct ChatConversationRow: View {
     let item: ChatConversationListItem
 
@@ -237,24 +287,26 @@ private struct ChatConversationRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.title ?? L10n.chatNewChat)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                    .ledgerType(.body)
+                    .foregroundStyle(Ledger.ink)
                     .lineLimit(2)
                 subtitle
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if isWorking, !isWaiting {
                 ProgressView()
                     .controlSize(.small)
             } else if isWaiting {
-                Image(systemName: "hand.raised.fill")
-                    .foregroundStyle(.orange)
+                Image(systemName: "hand.raised")
+                    .font(.ledger(.footnote, weight: .semibold))
+                    .foregroundStyle(Ledger.warning)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 10)
+        .frame(minHeight: Ledger.Metric.pickerRowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -263,16 +315,16 @@ private struct ChatConversationRow: View {
     private var subtitle: some View {
         if isWaiting {
             Text(L10n.chatWaitingForYou)
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .ledgerType(.labelMedium)
+                .foregroundStyle(Ledger.warning)
         } else if isWorking {
             Text(L10n.chatWorking)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         } else if let when = ChatFormatting.relative(item.lastMessageAt ?? item.updatedAt) {
             Text(when)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
     }
 }

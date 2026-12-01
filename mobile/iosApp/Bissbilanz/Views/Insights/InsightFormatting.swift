@@ -12,10 +12,10 @@ extension Double {
     var rounded0: Int { Int((isFinite ? self : 0).rounded()) }
 
     /// One decimal place, e.g. `4.2`.
-    var rounded1: String { String(format: "%.1f", isFinite ? self : 0) }
+    var rounded1: String { MacroFormat.fixed(isFinite ? self : 0, digits: 1) }
 
     /// Two decimal places, e.g. `0.42`.
-    var rounded2: String { String(format: "%.2f", isFinite ? self : 0) }
+    var rounded2: String { MacroFormat.fixed(isFinite ? self : 0, digits: 2) }
 
     /// Two decimals with an explicit sign, e.g. `+0.42` / `-0.42`.
     var signedRounded2: String { String(format: "%@%.2f", self > 0 ? "+" : "", isFinite ? self : 0) }

@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Generic card container — shared by `InsightsView` and `MaintenanceView`.
+/// A group of content. In the Ledger language there are no cards: a group is
+/// flat on the ground, set apart by whitespace and a hairline under it.
+/// Shared by `InsightsView` and `MaintenanceView`.
 struct CardView<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -11,42 +13,42 @@ struct CardView<Content: View>: View {
     }
 }
 
+/// Formerly a filled, bordered, shadowed surface; now only the hairline that
+/// closes a flat Ledger group. `radius` and `fill` are accepted for the call
+/// sites that still pass them and ignored, except that a fill other than the
+/// ground (a deliberate highlight) is kept, as a raised block.
 struct CardSurface: ViewModifier {
     var radius: CGFloat
     var fill: Color
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
-    private var hairlineOpacity: Double {
-        if colorSchemeContrast == .increased { return 1 }
-        return colorScheme == .dark ? 1 : 0.6
-    }
 
     func body(content: Content) -> some View {
         content
-            .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Brand.hairline.opacity(hairlineOpacity), lineWidth: 1)
+            .background {
+                if fill != Brand.surface {
+                    RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+                        .fill(fill)
+                }
             }
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0 : 0.05), radius: 14, x: 0, y: 6)
-            .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .ledgerDivider()
+            .contentShape(Rectangle())
     }
 }
 
 extension View {
-    /// The brand surface without padding, for content that manages its own insets.
+    /// The group chrome without padding, for content that manages its own insets.
     func cardSurface(radius: CGFloat = Brand.Radius.card, fill: Color = Brand.surface) -> some View {
         modifier(CardSurface(radius: radius, fill: fill))
     }
 
-    /// Padding plus the brand surface: solid fill, hairline border, soft shadow in light mode.
+    /// Vertical breathing room plus the closing hairline of a flat group.
+    /// Horizontal padding is gone: groups align with the screen's 24 margin.
     func card(
         padding: CGFloat = Brand.Spacing.card,
         radius: CGFloat = Brand.Radius.card,
         fill: Color = Brand.surface
     ) -> some View {
-        self.padding(padding)
+        self.padding(.vertical, min(padding, Brand.Spacing.card))
+            .padding(.horizontal, fill != Brand.surface ? min(padding, Brand.Spacing.card) : 0)
             .cardSurface(radius: radius, fill: fill)
     }
 }

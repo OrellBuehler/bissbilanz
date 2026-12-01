@@ -8,7 +8,7 @@ import SwiftUI
 // of being sprinkled through the entities, the queries and the views.
 //
 // The gating follows the pattern already used for Liquid Glass
-// (Views/LiquidGlass.swift): `#if compiler(>=N)` keeps the project building
+// (`ledgerToolbarActions` in Components/Ledger/LedgerList.swift): `#if compiler(>=N)` keeps the project building
 // against older SDKs (every job uses latest-stable Xcode, 26+) and
 // `#available` keeps older systems on the pre-existing path at runtime. The
 // deployment target stays iOS 18, i.e. the three most recent iOS releases.

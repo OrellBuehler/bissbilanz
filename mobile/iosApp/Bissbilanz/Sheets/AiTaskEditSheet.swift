@@ -69,65 +69,48 @@ struct AiTaskEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    DatePicker(
-                        L10n.date, selection: $taskDate,
-                        in: DateFormatting.entryDateRange, displayedComponents: .date
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    LedgerScreenHeader(title: L10n.aiTaskEditTitle) {
+                        Button(L10n.close) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
+                    }
+                    .padding(.top, 16)
+                    AiTaskEditWhenGroup(
+                        taskDate: $taskDate,
+                        mealType: $mealType,
+                        mealTypeOptions: mealTypeOptions,
+                        setsTime: $setsTime,
+                        eatenTime: $eatenTime,
+                        dayLabel: dayLabel
                     )
-                    Picker(L10n.meal, selection: $mealType) {
-                        Text(L10n.aiTaskMealNone).tag(nil as String?)
-                        ForEach(mealTypeOptions, id: \.self) { meal in
-                            Text(L10n.mealName(meal)).tag(meal as String?)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    Toggle(L10n.aiTaskSetTime, isOn: $setsTime)
-                    if setsTime {
-                        TimePickerRow(L10n.time, selection: $eatenTime, caption: dayLabel)
-                    }
-                } footer: {
-                    if setsTime {
-                        Text(L10n.aiTaskTimeOnDayHint(dayLabel))
-                    }
+                    AiTaskEditDescriptionGroup(description: $description)
+                    AiTaskEditPhotosGroup(
+                        existingPhotoUrls: $existingPhotoUrls,
+                        newImages: $newImages,
+                        selectedPhotoItems: $selectedPhotoItems,
+                        showCamera: $showCamera,
+                        canSave: canSave
+                    )
                 }
-
-                Section(L10n.aiMealWhatDidYouEat) {
-                    TextField(L10n.aiMealDescriptionPlaceholder, text: $description, axis: .vertical)
-                        .lineLimit(4 ... 8)
-                        .onChange(of: description) { _, newValue in
-                            if newValue.count > maxAiTaskDescriptionLength {
-                                description = String(newValue.prefix(maxAiTaskDescriptionLength))
-                            }
-                        }
-                }
-
-                Section {
-                    photoAttachmentRow
-                } header: {
-                    Text(L10n.aiTaskPhotoSectionTitle)
-                } footer: {
-                    if !canSave {
-                        Text(L10n.aiTaskDescriptionOrPhotoRequired)
-                    }
-                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
-            .brandForm()
             .keyboardDismissable()
-            .navigationTitle(L10n.aiTaskEditTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.save) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(isSaving || !canSave)
-                    .fontWeight(.semibold)
                 }
             }
+            .navigationTitle(L10n.aiTaskEditTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .alert(
                 L10n.error,
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -145,6 +128,7 @@ struct AiTaskEditSheet: View {
                     onCancel: { showCamera = false }
                 )
                 .ignoresSafeArea()
+                .ledgerSheet()
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -153,77 +137,7 @@ struct AiTaskEditSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-    }
-
-    @ViewBuilder
-    private var photoAttachmentRow: some View {
-        if !existingPhotoUrls.isEmpty || !newImages.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(existingPhotoUrls.enumerated()), id: \.offset) { index, url in
-                        ZStack(alignment: .topTrailing) {
-                            FoodImageView(imageUrl: url)
-                                .frame(width: 80, height: 80)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .accessibilityHidden(true)
-                            Button {
-                                existingPhotoUrls.remove(at: index)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.white, .black.opacity(0.5))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(4)
-                            .accessibilityLabel(L10n.removePhoto)
-                        }
-                    }
-                    ForEach(Array(newImages.enumerated()), id: \.offset) { index, image in
-                        ZStack(alignment: .topTrailing) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 80, height: 80)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .clipped()
-                                .accessibilityHidden(true)
-                            Button {
-                                newImages.remove(at: index)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.white, .black.opacity(0.5))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(4)
-                            .accessibilityLabel(L10n.removePhoto)
-                        }
-                    }
-                }
-            }
-        }
-
-        if totalPhotoCount < AiTaskLimits.maxPhotos {
-            HStack(spacing: 12) {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button {
-                        showCamera = true
-                    } label: {
-                        Label(L10n.takePhoto, systemImage: "camera")
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                PhotosPicker(
-                    selection: $selectedPhotoItems,
-                    maxSelectionCount: AiTaskLimits.maxPhotos - totalPhotoCount,
-                    matching: .images
-                ) {
-                    Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-
-        AiTaskPhotoNote(count: totalPhotoCount)
+        .presentationBackground(Ledger.ground)
     }
 
     private func attachCaptured(_ image: UIImage) {
@@ -292,5 +206,145 @@ struct AiTaskEditSheet: View {
         guard setsTime else { return .some(nil) }
         guard let value = DateFormatting.eatenAtString(time: eatenTime, on: taskDate) else { return nil }
         return .some(value)
+    }
+}
+
+/// Day, meal and (optionally) the time the meal was eaten.
+private struct AiTaskEditWhenGroup: View {
+    @Binding var taskDate: Date
+    @Binding var mealType: String?
+    let mealTypeOptions: [String]
+    @Binding var setsTime: Bool
+    @Binding var eatenTime: Date
+    let dayLabel: String
+
+    private var mealChoices: [String?] {
+        [nil] + mealTypeOptions.map { Optional($0) }
+    }
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerRecipesWhen) {
+            LedgerDateRow(L10n.date, selection: $taskDate, in: DateFormatting.entryDateRange)
+            LedgerChoiceRow(
+                L10n.meal,
+                selection: $mealType,
+                options: mealChoices,
+                title: { $0.map { L10n.mealName($0) } ?? L10n.aiTaskMealNone }
+            )
+            LedgerToggleRow(L10n.aiTaskSetTime, isOn: $setsTime)
+            if setsTime {
+                LedgerTimeRow(L10n.time, selection: $eatenTime, supportingText: dayLabel)
+                LedgerFormNote(L10n.aiTaskTimeOnDayHint(dayLabel))
+                    .padding(.top, 8)
+            }
+        }
+    }
+}
+
+/// What was eaten, in an outlined multi-line field, cut at the server's limit.
+private struct AiTaskEditDescriptionGroup: View {
+    @Binding var description: String
+
+    var body: some View {
+        LedgerTextAreaSection(
+            L10n.aiMealWhatDidYouEat,
+            text: $description,
+            prompt: L10n.aiMealDescriptionPlaceholder,
+            lines: 4 ... 8
+        )
+        .onChange(of: description) { _, newValue in
+            if newValue.count > maxAiTaskDescriptionLength {
+                description = String(newValue.prefix(maxAiTaskDescriptionLength))
+            }
+        }
+    }
+}
+
+/// The attached photos with their remove badges, the camera and library
+/// buttons while there is room, and the note on how many fit.
+private struct AiTaskEditPhotosGroup: View {
+    @Binding var existingPhotoUrls: [String]
+    @Binding var newImages: [UIImage]
+    @Binding var selectedPhotoItems: [PhotosPickerItem]
+    @Binding var showCamera: Bool
+    let canSave: Bool
+
+    private var totalPhotoCount: Int {
+        existingPhotoUrls.count + newImages.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LedgerSectionHeader(L10n.aiTaskPhotoSectionTitle)
+            if !existingPhotoUrls.isEmpty || !newImages.isEmpty {
+                AiTaskEditPhotoStrip(existingPhotoUrls: $existingPhotoUrls, newImages: $newImages)
+            }
+            if totalPhotoCount < AiTaskLimits.maxPhotos {
+                HStack(spacing: 10) {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button {
+                            showCamera = true
+                        } label: {
+                            Label(L10n.takePhoto, systemImage: "camera")
+                                .frame(maxHeight: .infinity)
+                        }
+                        .buttonStyle(.ledgerSecondaryWide)
+                    }
+                    PhotosPicker(
+                        selection: $selectedPhotoItems,
+                        maxSelectionCount: AiTaskLimits.maxPhotos - totalPhotoCount,
+                        matching: .images
+                    ) {
+                        Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
+                            .frame(maxHeight: .infinity)
+                    }
+                    .buttonStyle(.ledgerSecondaryWide)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            AiTaskPhotoNote(count: totalPhotoCount)
+            if !canSave {
+                LedgerFormNote(L10n.aiTaskDescriptionOrPhotoRequired, tint: Ledger.warning)
+            }
+        }
+    }
+}
+
+private struct AiTaskEditPhotoStrip: View {
+    @Binding var existingPhotoUrls: [String]
+    @Binding var newImages: [UIImage]
+
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 80
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(existingPhotoUrls.enumerated()), id: \.offset) { index, url in
+                    ZStack(alignment: .topTrailing) {
+                        FoodImageView(imageUrl: url)
+                            .frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                            .accessibilityHidden(true)
+                        LedgerPhotoRemoveButton(accessibilityLabel: L10n.removePhoto) {
+                            existingPhotoUrls.remove(at: index)
+                        }
+                    }
+                }
+                ForEach(Array(newImages.enumerated()), id: \.offset) { index, image in
+                    ZStack(alignment: .topTrailing) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                            .clipped()
+                            .accessibilityHidden(true)
+                        LedgerPhotoRemoveButton(accessibilityLabel: L10n.removePhoto) {
+                            newImages.remove(at: index)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

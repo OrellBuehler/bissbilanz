@@ -4,7 +4,8 @@ import VisionKit
 
 /// Scan-only counterpart of `BarcodeScannerView`: hands the first detected
 /// code to `onScanned` and dismisses, with no lookup or logging. The food
-/// form uses it to fill its barcode field.
+/// form uses it to fill its barcode field. The same dark camera screen with
+/// the Ledger header.
 struct BarcodeCaptureView: View {
     let onScanned: (String) -> Void
 
@@ -26,34 +27,26 @@ struct BarcodeCaptureView: View {
                     } else {
                         CameraPreviewView(onBarcodeScanned: handleBarcode, isTorchOn: isTorchOn)
                             .ignoresSafeArea()
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(.white.opacity(0.8), lineWidth: 2)
-                            .frame(width: 280, height: 160)
+                        ScannerViewfinder()
                     }
                 } else if cameraPermission == .denied || cameraPermission == .restricted {
-                    permissionDenied
+                    ScannerPermissionDenied()
                 } else {
-                    Color.black.ignoresSafeArea()
+                    Ledger.ground.ignoresSafeArea()
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                ScannerHeader(
+                    showsTorch: cameraPermission == .authorized && ScannerTorch.isAvailable,
+                    isTorchOn: $isTorchOn,
+                    onClose: { dismiss() }
+                )
+            }
+            .background(Ledger.ground.ignoresSafeArea())
+            .ledgerCameraAppearance()
             .navigationTitle(L10n.scanBarcode)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.close) { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if cameraPermission == .authorized, ScannerTorch.isAvailable {
-                        Button {
-                            isTorchOn.toggle()
-                        } label: {
-                            Image(systemName: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                                .foregroundStyle(isTorchOn ? .yellow : .white)
-                        }
-                        .accessibilityLabel(isTorchOn ? L10n.torchOff : L10n.torchOn)
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
                 if cameraPermission == .notDetermined {
@@ -62,28 +55,6 @@ struct BarcodeCaptureView: View {
                 }
             }
         }
-    }
-
-    private var permissionDenied: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "camera.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(L10n.cameraRequired)
-                .font(.headline)
-            Text(L10n.enableCameraHint)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(L10n.openSettings) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
-            }
-            .buttonStyle(.bordered)
-        }
-        .padding()
     }
 
     private func handleBarcode(_ barcode: String) {

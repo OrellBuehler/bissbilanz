@@ -83,55 +83,30 @@ enum AppleSignInFailure: Equatable {
     }
 }
 
+/// The first screen: the mark and name, the sign-in providers, and the way
+/// into the app without an account.
 struct LoginView: View {
     @Environment(AppModeManager.self) private var appModeManager
-    @ScaledMetric(relativeTo: .largeTitle) private var brandIconSize = 72.0
 
     var body: some View {
-        VStack(spacing: 48) {
-            Spacer()
-
-            VStack(spacing: 12) {
-                Image("AppLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: brandIconSize, height: brandIconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: brandIconSize * 0.22, style: .continuous))
-                    .accessibilityHidden(true)
-
-                Text(L10n.appName)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundStyle(MacroColors.calories)
-
-                Text(L10n.trackNutrition)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            }
-
-            VStack(spacing: 16) {
-                SignInProviderButtons()
-
-                VStack(spacing: 8) {
-                    Button {
-                        appModeManager.setMode(.local)
-                    } label: {
-                        Text(L10n.continueWithoutAccount)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-
-                    Text(L10n.localModeExplainer)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+        LedgerFullScreenState(title: L10n.appName, message: L10n.trackNutrition) {
+            LedgerAppMark()
+        } actions: {
+            SignInProviderButtons()
+            VStack(alignment: .leading, spacing: 2) {
+                Button(L10n.continueWithoutAccount) {
+                    appModeManager.setMode(.local)
                 }
+                .buttonStyle(.ledgerTertiary)
+                .padding(.leading, -4)
+                Text(L10n.localModeExplainer)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
         }
-        .padding(32)
     }
 }
 

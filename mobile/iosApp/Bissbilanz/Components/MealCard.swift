@@ -1,94 +1,83 @@
 import SwiftUI
 
+/// One meal of a day as a Ledger group: the meal name as eyebrow with its mono
+/// calorie total (and an accent "+" that logs to this meal), an ink rule, then
+/// one 40-high row per entry (name, an "1.5×" suffix when the portion is not
+/// one serving, mono calories).
+///
+/// Plain content (not a Button) so the caller can wrap it in a NavigationLink —
+/// a nested Button would swallow the tap and the link would never fire. With
+/// `onAdd`, put only `MealLedgerRows` in the link and the header above it.
 struct MealCard: View {
     let mealType: String
     let entries: [Entry]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            MealLedgerHeader(mealType: mealType, entries: entries)
+            MealLedgerRows(entries: entries)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The head of a meal ledger: name, mono total, optional accent "+".
+struct MealLedgerHeader: View {
+    let mealType: String
+    let entries: [Entry]
+    var onAdd: (() -> Void)?
 
     private var mealCalories: Double {
         entries.reduce(0) { $0 + $1.totalCalories }
     }
 
-    private var mealColor: Color {
-        switch mealType.lowercased() {
-        case "breakfast": .orange
-        case "lunch": .blue
-        case "dinner": .purple
-        case "snacks", "snack": .green
-        default: .gray
+    var body: some View {
+        LedgerSectionHeader(L10n.mealName(mealType)) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                LedgerSectionTotal(MacroFormat.kcal(mealCalories))
+                    .contentTransition(.numericText(value: mealCalories))
+                if let onAdd {
+                    LedgerAddButton(
+                        accessibilityLabel: L10n.ledgerAddToMeal(L10n.mealName(mealType)),
+                        action: onAdd
+                    )
+                    .padding(.vertical, -14)
+                    .padding(.trailing, -12)
+                }
+            }
         }
     }
+}
 
-    /// Plain content (not a Button) so the caller can wrap it in a
-    /// NavigationLink — a nested Button would swallow the tap and the link
-    /// would never fire.
+/// The entry rows of a meal ledger.
+struct MealLedgerRows: View {
+    let entries: [Entry]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            MealCardHeader(mealType: mealType, icon: mealIcon, tint: mealColor, calories: mealCalories)
-
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(entries) { entry in
                 MealCardRow(entry: entry)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    private var mealIcon: String {
-        switch mealType.lowercased() {
-        case "breakfast": "sunrise"
-        case "lunch": "sun.max"
-        case "dinner": "moon.stars"
-        case "snacks", "snack": "carrot"
-        default: "fork.knife"
-        }
-    }
-}
-
-private struct MealCardHeader: View {
-    let mealType: String
-    let icon: String
-    let tint: Color
-    let calories: Double
-
-    var body: some View {
-        HStack(spacing: 10) {
-            IconTile(systemImage: icon, tint: tint, size: 32)
-            Text(L10n.mealName(mealType))
-                .font(.brand(.headline, weight: .semibold))
-                .foregroundStyle(Brand.text)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            Chip("\(Int(calories)) cal")
-                .contentTransition(.numericText(value: calories))
-        }
+        .contentShape(Rectangle())
     }
 }
 
 private struct MealCardRow: View {
     let entry: Entry
 
+    /// "1.5×" next to the name; nothing for a single serving.
+    private var portion: String? {
+        abs(entry.servings - 1) < 0.001 ? nil : "\(MacroFormat.servings(entry.servings))\u{00D7}"
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(entry.displayName)
-                    .font(.subheadline)
-                    .foregroundStyle(Brand.text)
-                    .lineLimit(1)
-                if let time = entry.loggedTimeString {
-                    Text(time)
-                        .font(.caption2)
-                        .foregroundStyle(Brand.textSecondary)
-                }
-            }
-            Spacer(minLength: 8)
-            Text("\(entry.servings, specifier: "%.1g")x")
-                .font(.caption)
-                .foregroundStyle(Brand.textSecondary)
-            Text("\(Int(entry.totalCalories))")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(Brand.textSecondary)
-        }
+        LedgerRow(
+            label: entry.displayName,
+            suffix: portion,
+            value: MacroFormat.kcal(entry.totalCalories)
+        )
     }
 }

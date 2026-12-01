@@ -29,6 +29,7 @@ struct FoodImageField: View {
     @State private var cropCandidate: CropCandidate?
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @ScaledMetric(relativeTo: .title) private var placeholderGlyph: CGFloat = 28
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -36,9 +37,7 @@ struct FoodImageField: View {
             actionRow
 
             if let errorMessage {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                LedgerFormNote(errorMessage, tint: Ledger.destructive, systemImage: "exclamationmark.circle")
             }
         }
         .padding(.vertical, 4)
@@ -55,6 +54,7 @@ struct FoodImageField: View {
                 onCancel: { showCamera = false }
             )
             .ignoresSafeArea()
+            .ledgerSheet()
         }
         .fullScreenCover(item: $cropCandidate) { candidate in
             ImageCropSheet(
@@ -65,40 +65,46 @@ struct FoodImageField: View {
                     Task { await store(cropped, transparent: transparent) }
                 }
             )
+            .ledgerSheet()
         }
     }
 
     /// The photo, or — while there is none — a placeholder square, so the row
     /// reads as a photo slot rather than as empty space with two controls
-    /// adrift in it. Removal sits on the corner of the picture it removes:
-    /// as a text link below it was read as a caption, not as an action.
+    /// adrift in it: the raised fill a field gets, with a hairline edge.
+    /// Removal sits on the corner of the picture it removes: as a text link
+    /// below it was read as a caption, not as an action.
     private var preview: some View {
         ZStack(alignment: .topTrailing) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.tertiarySystemFill))
+                RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+                    .fill(Ledger.raised)
 
                 if isSaving {
                     ProgressView()
                 } else if imageUrl == nil {
                     Image(systemName: "photo")
-                        .font(.system(size: 30))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: placeholderGlyph, weight: .regular))
+                        .foregroundStyle(Ledger.tertiary)
                         .accessibilityHidden(true)
                 } else {
                     FoodImageView(imageUrl: imageUrl)
                 }
             }
             .frame(width: previewSize, height: previewSize)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+                    .strokeBorder(Ledger.hairline, lineWidth: Ledger.Metric.hairline)
+            }
 
             if imageUrl != nil, !isSaving {
                 Button(role: .destructive) {
                     imageUrl = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white, .black.opacity(0.5))
+                        .font(.ledger(.title2))
+                        .foregroundStyle(Ledger.onInk, Ledger.ink)
                         // The glyph on its own is a ~22pt target, half of what
                         // a finger needs. The box behind it grows inwards from
                         // the corner, so the icon stays where it is drawn and
@@ -128,7 +134,7 @@ struct FoodImageField: View {
                     Label(L10n.takePhoto, systemImage: "camera")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .disabled(isSaving)
             }
 
@@ -142,7 +148,7 @@ struct FoodImageField: View {
                 Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.ledgerSecondary)
             .disabled(isSaving)
         }
         .fixedSize(horizontal: false, vertical: true)

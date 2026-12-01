@@ -1,6 +1,12 @@
 import SwiftData
 import SwiftUI
 
+/// The food picker. With a `date` it is Log food: a "Log to <meal>" header,
+/// the search field with the scanner beside it, Recent / Favorites / All foods
+/// / Recipes, and rows that expand in place into a stepper and an add button
+/// (the row's "+" adds one serving directly). Without a date it is the Foods
+/// tab: the same list as a catalog, where a row opens the log form and the
+/// header holds the create, share, import and merge actions.
 struct FoodSearchView: View {
     /// Presented with `sheet(item:)` so the export sheet is built with the
     /// picked ids; an `isPresented` sheet captured the empty list and its
@@ -10,17 +16,33 @@ struct FoodSearchView: View {
         let foodIds: [String]
     }
 
+    enum PickerTab: Hashable {
+        case recent
+        case favorites
+        case all
+        case recipes
+    }
+
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(RecipeRepository.self) private var recipeRepository
+    @Environment(GoalsRepository.self) private var goalsRepository
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(AppModeManager.self) private var appMode
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Pushed (from Settings) rather than a tab root or the Log food sheet:
+    /// the native bar stays then, with its back button.
+    @Environment(\.isPresented) private var isPresented
 
     var date: String?
     /// Prefills the search field — the Visual Intelligence "more results"
     /// hand-off (`FoodVisualIntelligenceSearchIntent`) opens this screen with
     /// its best-guess label already typed in.
     var initialQuery: String?
+    /// The meal Log food opens on (a dashboard meal's "+"); the clock's otherwise.
+    var initialMealType: String?
 
     @State private var query = ""
     @State private var searchResults: [Food] = []
@@ -34,19 +56,22 @@ struct FoodSearchView: View {
     @State private var allFoodsTask: Task<Void, Never>?
     @State private var recentFoods: [Food] = []
     @State private var favoriteFoods: [Food] = []
-    @State private var selectedTab = 0
+    /// Nil until the user picks a tab: Log food opens on Recent, Foods on All.
+    @State private var pickedTab: PickerTab?
     @State private var isSearching = false
     @State private var selectedFood: Food?
     @State private var allRecipes: [Recipe] = []
     @State private var selectedRecipe: Recipe?
     @State private var editingFood: Food?
-    @State private var showLogSheet = false
     @State private var showCreateFood = false
     @State private var showCreateRecipe = false
     @State private var showShareFoods = false
     @State private var shareSelection: ShareSelection?
     @State private var showImportPackage = false
     @State private var showDuplicates = false
+    @State private var showScanner = false
+    @State private var showQuickEntry = false
+    @State private var showAIMeal = false
     @State private var searchTask: Task<Void, Never>?
     @State private var errorMessage: String?
     @State private var toastMessage: String?
@@ -55,60 +80,110 @@ struct FoodSearchView: View {
     @State private var isSelecting = false
     @State private var selectedIds: Set<String> = []
     @State private var mergeCandidates: FoodMergeCandidates?
+    /// The meal Log food files under; the header's menu changes it.
+    @State private var mealType = MealTiming.mealForCurrentTime()
+    /// The same list the log form offers, learned from the log.
+    @State private var mealTypes = WidgetSnapshotWriter.standardMealTypes
+    /// The row opened in place, with its serving count.
+    @State private var expandedFoodId: String?
+    @State private var expandedServings: Double = 1
+    /// The day's calories left before the expanded entry, for its "leaves …" line.
+    @State private var remainingCalories: Double?
+    @State private var isAdding = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    private var isLogMode: Bool {
+        date != nil
+    }
 
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+    /// The catalog pushed onto another stack: the native bar with its back
+    /// button replaces the Ledger header.
+    private var isPushedCatalog: Bool {
+        !isLogMode && isPresented
+    }
+
+    private var tabs: [PickerTab] {
+        isLogMode ? [.recent, .favorites, .all, .recipes] : [.all, .recent, .favorites]
+    }
+
+    private var currentTab: PickerTab {
+        pickedTab ?? (isLogMode ? .recent : .all)
+    }
+
+    private var tabBinding: Binding<PickerTab> {
+        Binding(
+            get: { currentTab },
+            set: { tab in
+                pickedTab = tab
+                expandedFoodId = nil
+            }
+        )
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("", selection: $selectedTab.animation(reduceMotion ? nil : .default)) {
-                Text(L10n.all).tag(0)
-                Text(L10n.recent).tag(1)
-                Text(L10n.favorites).tag(2)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 18) {
+                if !isPushedCatalog {
+                    header
+                }
+                FoodPickerSearchRow(query: $query, showsScanner: isLogMode) {
+                    showScanner = true
+                }
+                LedgerUnderlineTabs(selection: tabBinding, tabs: tabs) { title(for: $0) }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.top, 8)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, isPushedCatalog ? 12 : (isLogMode ? 16 : 8))
 
-            // A paged TabView wrapped the lists in a horizontal scroll view whose
-            // pan competed with row taps; the segmented picker switches tabs.
             Group {
-                switch selectedTab {
-                case 1: recentTab
-                case 2: favoritesTab
-                default: allTab
+                switch currentTab {
+                case .recent: recentTab
+                case .favorites: favoritesTab
+                case .recipes: recipesTab
+                case .all: allTab
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .scrollDismissesKeyboard(.immediately)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         }
+        .ledgerScreenBackground()
+        .ledgerStatusBarBackground()
         .safeAreaInset(edge: .bottom) {
             if isSelecting {
                 selectionActions
             }
         }
         .navigationTitle(L10n.foods)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                if isSelecting {
-                    Button(L10n.cancel) { endSelection() }
-                } else if date != nil {
-                    Button(L10n.close) { dismiss() }
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                if !isSelecting {
-                    toolbarActions
-                }
+        .ledgerNavigationBar(isRoot: !isPushedCatalog)
+        .ledgerToolbarActions {
+            if isPushedCatalog {
+                catalogHeaderActions
             }
         }
+        .modifier(FoodPickerSheets(
+            date: date,
+            selectedFood: $selectedFood,
+            selectedRecipe: $selectedRecipe,
+            editingFood: $editingFood,
+            showCreateFood: $showCreateFood,
+            showCreateRecipe: $showCreateRecipe,
+            showShareFoods: $showShareFoods,
+            shareSelection: $shareSelection,
+            showImportPackage: $showImportPackage,
+            showDuplicates: $showDuplicates,
+            showScanner: $showScanner,
+            showQuickEntry: $showQuickEntry,
+            showAIMeal: $showAIMeal,
+            toastMessage: $toastMessage,
+            onSheetDismissed: { resignSearchKeyboard() },
+            onFoodUpdated: { foodUpdated($0) },
+            onFoodCreated: {
+                Task {
+                    await loadAll()
+                    await loadRecent()
+                }
+            },
+            onLogged: { refreshRemaining() }
+        ))
         .sheet(item: $mergeCandidates) { candidates in
             FoodMergeSheet(candidates: candidates) { merged in
                 endSelection()
@@ -121,9 +196,15 @@ struct FoodSearchView: View {
                     await search(query)
                 }
             }
+            .ledgerSheet()
         }
-        .searchable(text: $query, prompt: L10n.searchFoods)
-        .onChange(of: query) { _, newValue in
+        .onChange(of: query) { previous, newValue in
+            // Typing in Log food searches everything, as the All tab did when
+            // it was the first one.
+            if isLogMode, previous.isEmpty, !newValue.isEmpty, currentTab == .recent || currentTab == .favorites {
+                pickedTab = .all
+            }
+            expandedFoodId = nil
             searchTask?.cancel()
             searchTask = Task {
                 try? await Task.sleep(nanoseconds: 300_000_000)
@@ -137,46 +218,15 @@ struct FoodSearchView: View {
             if let errorMessage { Text(errorMessage) }
         }
         .toast(message: $toastMessage)
-        .sheet(item: $selectedFood, onDismiss: resignSearchKeyboard) { food in
-            LogFoodSheet(food: food, date: date ?? DateFormatting.today, showsDetailsLink: true)
-        }
-        .sheet(item: $selectedRecipe, onDismiss: resignSearchKeyboard) { recipe in
-            LogRecipeSheet(recipe: recipe, date: date ?? DateFormatting.today) {
-                toastMessage = "\(recipe.name) \(L10n.logged)"
-            }
-        }
-        .sheet(item: $editingFood) { food in
-            FoodEditSheet(food: food) { updated in
-                foodUpdated(updated)
-            }
-        }
-        .sheet(isPresented: $showCreateFood) {
-            FoodEditSheet { _ in
-                Task {
-                    await loadAll()
-                    await loadRecent()
-                }
-            }
-        }
-        .sheet(isPresented: $showShareFoods) {
-            FoodPackageExportView()
-        }
-        .sheet(item: $shareSelection) { selection in
-            FoodPackageExportView(foodIds: selection.foodIds)
-        }
-        .navigationDestination(isPresented: $showImportPackage) {
-            FoodPackageImportView()
-        }
-        .navigationDestination(isPresented: $showDuplicates) {
-            FoodDuplicatesView()
-        }
-        .sheet(isPresented: $showCreateRecipe) {
-            RecipeEditSheet()
-        }
         .task {
             if let initialQuery, !initialQuery.isEmpty {
                 query = initialQuery
             }
+            if let initialMealType {
+                mealType = initialMealType
+            }
+            loadMealTypes()
+            refreshRemaining()
             allRecipes = recipeRepository.recipes()
             await loadRecent()
             await loadFavorites()
@@ -184,142 +234,82 @@ struct FoodSearchView: View {
         }
     }
 
-    /// The search field's keyboard survives a sheet's presentation and pops
-    /// back up over the results when it closes — drop first responder so the
-    /// list (and the field itself) stays readable. Deferred a tick: resigning
-    /// inside onDismiss forces a layout pass while SwiftUI is still updating
-    /// the presentation, which trips the exclusivity check (BISSBILANZ-47).
-    private func resignSearchKeyboard() {
-        DispatchQueue.main.async {
-            UIApplication.shared.sendAction(
-                #selector(UIResponder.resignFirstResponder),
-                to: nil,
-                from: nil,
-                for: nil
-            )
-        }
-    }
+    // MARK: - Header
 
-    /// Recipes only join the quick-add search (opened with a day to log to);
-    /// the Foods tab stays foods-only.
-    private var matchingRecipes: [Recipe] {
-        date == nil ? [] : RecipeSearch.matching(allRecipes, query: query)
+    @ViewBuilder
+    private var header: some View {
+        if isLogMode {
+            FoodPickerLogHeader(
+                mealType: $mealType,
+                mealTypes: mealTypes,
+                onQuickEntry: { showQuickEntry = true },
+                onAIMeal: { showAIMeal = true },
+                onClose: { dismiss() }
+            )
+        } else {
+            LedgerScreenHeader(title: L10n.foods) {
+                catalogHeaderActions
+            }
+        }
     }
 
     @ViewBuilder
-    private var recipeResults: some View {
-        let recipes = matchingRecipes
-        if !isSelecting, !recipes.isEmpty {
-            Section(L10n.recipes) {
-                ForEach(recipes) { recipe in
-                    recipeRow(recipe)
-                }
-            }
+    private var catalogHeaderActions: some View {
+        if isSelecting {
+            Button(L10n.cancel) { endSelection() }
+                .buttonStyle(.ledgerQuiet)
+        } else {
+            catalogActions
         }
     }
 
-    private func recipeRow(_ recipe: Recipe) -> some View {
-        Button {
-            selectedRecipe = recipe
-        } label: {
-            HStack {
-                if recipe.imageUrl != nil {
-                    FoodImageView(imageUrl: recipe.imageUrl)
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(recipe.name)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                    if let calories = recipe.caloriesPerServing {
-                        Text("\(Int(calories)) cal")
-                            .font(.caption)
-                            .foregroundStyle(accessibleColor(.calories))
-                    }
-                }
-                Spacer()
-                Label(L10n.recipe, systemImage: "book")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if recipe.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.caption)
-                        .foregroundStyle(.yellow)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
+    private func title(for tab: PickerTab) -> String {
+        switch tab {
+        case .recent: L10n.recent
+        case .favorites: L10n.favorites
+        case .all: isLogMode ? L10n.ledgerAllFoods : L10n.all
+        case .recipes: L10n.recipes
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(recipeAccessibilityLabel(recipe))
-    }
-
-    private func recipeAccessibilityLabel(_ recipe: Recipe) -> String {
-        var parts = [L10n.recipe, recipe.name]
-        if let calories = recipe.caloriesPerServing { parts.append("\(Int(calories)) cal") }
-        if recipe.isFavorite { parts.append(L10n.favorite) }
-        return parts.joined(separator: ", ")
-    }
-
-    /// Rows are logging buttons outside select mode, so the lists only get a
-    /// selection binding while it is on; otherwise a long press would leave a
-    /// cell selected that the view never knew about.
-    private var selection: Binding<Set<String>>? {
-        isSelecting ? $selectedIds : nil
     }
 
     private var canMerge: Bool {
         date == nil && !appMode.isLocal
     }
 
-    private var toolbarActions: some View {
-        HStack(spacing: 12) {
-            // Duplicate detection and merging are server-side — no account, no
-            // server to scan or merge with (mirrors AIMealSheet's
-            // `!appMode.isLocal` gating on other account-only actions).
-            // Food packages work in both modes: the server builds them when
-            // signed in, the device itself in local mode. All of it shares one
-            // overflow menu instead of crowding the toolbar with four icons.
-            if date == nil {
-                Menu {
-                    if canMerge {
-                        Button {
-                            isSelecting = true
-                        } label: {
-                            Label(L10n.foodsSelect, systemImage: "checkmark.circle")
-                        }
-
-                        Button {
-                            showDuplicates = true
-                        } label: {
-                            Label(L10n.foodsDuplicatesViewAll, systemImage: "doc.on.doc")
-                        }
-
-                        Divider()
-                    }
-
+    /// Duplicate detection and merging are server-side; food packages work in
+    /// both modes. All of it shares one overflow menu, and a single "+" creates
+    /// foods and recipes.
+    private var catalogActions: some View {
+        Group {
+            Menu {
+                if canMerge {
                     Button {
-                        showShareFoods = true
+                        isSelecting = true
                     } label: {
-                        Label(L10n.foodPackageShareFoods, systemImage: "square.and.arrow.up")
+                        Label(L10n.foodsSelect, systemImage: "checkmark.circle")
                     }
                     Button {
-                        showImportPackage = true
+                        showDuplicates = true
                     } label: {
-                        Label(L10n.foodPackageImport, systemImage: "square.and.arrow.down")
+                        Label(L10n.foodsDuplicatesViewAll, systemImage: "doc.on.doc")
                     }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Divider()
                 }
-                .accessibilityLabel(L10n.more)
+                Button {
+                    showShareFoods = true
+                } label: {
+                    Label(L10n.foodPackageShareFoods, systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    showImportPackage = true
+                } label: {
+                    Label(L10n.foodPackageImport, systemImage: "square.and.arrow.down")
+                }
+            } label: {
+                LedgerIconGlyph(systemImage: "ellipsis")
             }
+            .accessibilityLabel(L10n.more)
 
-            // A single + presents a menu: foods and recipes are both
-            // created from here, so the Settings "quick actions" duplicates
-            // are gone and the Foods tab is the one place to add either.
             Menu {
                 Button {
                     showCreateFood = true
@@ -332,51 +322,50 @@ struct FoodSearchView: View {
                     Label(L10n.createRecipe, systemImage: "book")
                 }
             } label: {
-                Image(systemName: "plus")
+                LedgerIconGlyph(systemImage: "plus", tint: Ledger.accent)
             }
             .accessibilityLabel(L10n.create)
         }
     }
+
+    // MARK: - Selection
 
     /// The server merges up to 20 sources into one keeper.
     private static let maxMergeSelection = 21
 
     private var selectionActions: some View {
         let count = selectedIds.count
-        return VStack(spacing: 8) {
-            if count < 2 {
-                Text(L10n.foodsSelectHint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            HStack(spacing: 12) {
-                Button {
-                    shareSelection = ShareSelection(foodIds: selectedIds.sorted())
-                } label: {
-                    Label(L10n.foodPackageShare, systemImage: "square.and.arrow.up")
+        return LedgerBottomBar {
+            VStack(spacing: 8) {
+                if count < 2 {
+                    Text(L10n.foodsSelectHint)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .buttonStyle(.bordered)
-                .disabled(count < 1)
+                HStack(spacing: 10) {
+                    Button {
+                        shareSelection = ShareSelection(foodIds: selectedIds.sorted())
+                    } label: {
+                        Label(L10n.foodPackageShare, systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.ledgerSecondary)
+                    .disabled(count < 1)
 
-                Button {
-                    openMergeForSelection()
-                } label: {
-                    Label(
-                        count >= 2 ? L10n.foodsMergeSelected(count) : L10n.foodsMergeConfirm,
-                        systemImage: "arrow.triangle.merge"
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
+                    Button {
+                        openMergeForSelection()
+                    } label: {
+                        Label(
+                            count >= 2 ? L10n.foodsMergeSelected(count) : L10n.foodsMergeConfirm,
+                            systemImage: "arrow.triangle.merge"
+                        )
+                    }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .disabled(count < 2 || count > Self.maxMergeSelection)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(count < 2 || count > Self.maxMergeSelection)
+                .controlSize(.large)
             }
-            .controlSize(.large)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
     }
 
     private func endSelection() {
@@ -396,85 +385,222 @@ struct FoodSearchView: View {
         mergeCandidates = FoodMergeCandidates(foods: foods)
     }
 
+    /// Rows are logging buttons outside select mode, so the lists only get a
+    /// selection binding while it is on; otherwise a long press would leave a
+    /// cell selected that the view never knew about.
+    private var selection: Binding<Set<String>>? {
+        isSelecting ? $selectedIds : nil
+    }
+
+    // MARK: - Lists
+
     /// The catalog, alphabetical and paged in as the user scrolls, until two
     /// characters are typed — then the server search (with its Open Food
     /// Facts fallback) takes over, so this one tab covers both browsing and
     /// searching. `List` only materialises visible rows, and pages keep the
     /// backing array bounded for users with thousands of foods.
+    @ViewBuilder
     private var allTab: some View {
-        Group {
-            if query.count < 2 {
-                let items = allFoods.filter { matches($0) }
-                if items.isEmpty, matchingRecipes.isEmpty {
-                    if isLoadingMoreAll {
-                        LoadingView(message: L10n.loading)
-                    } else if query.isEmpty {
-                        ContentUnavailableView(L10n.all, systemImage: "fork.knife", description: Text(L10n.noFoodsYet))
-                    } else {
-                        ContentUnavailableView(
-                            L10n.noResults,
-                            systemImage: "magnifyingglass",
-                            description: Text("\(L10n.noResults): \"\(query)\"")
-                        )
-                    }
+        if query.count < 2 {
+            let items = allFoods.filter { matches($0) }
+            if items.isEmpty, matchingRecipes.isEmpty {
+                if isLoadingMoreAll {
+                    LoadingView(message: L10n.loading)
+                } else if query.isEmpty {
+                    emptyState(L10n.all, message: L10n.noFoodsYet)
                 } else {
-                    List(selection: selection) {
-                        ForEach(items) { food in
-                            foodRow(food)
-                                .onAppear {
-                                    if food.id == allFoods.last?.id { loadMoreAll() }
-                                }
-                        }
-                        recipeResults
-                        if isLoadingMoreAll {
-                            HStack {
-                                Spacer()
-                                ProgressView()
-                                Spacer()
-                            }
-                        }
-                    }
-                    .brandForm()
-                    .listStyle(.plain)
+                    noResultsState
                 }
-            } else if isSearching, searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty {
-                // Results for the previous query stay up while the next one
-                // loads, so the list isn't torn down under a finger mid-typing.
-                LoadingView(message: L10n.loading)
-            } else if searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty, !isSearchingOff {
-                ContentUnavailableView(
-                    L10n.noResults,
-                    systemImage: "magnifyingglass",
-                    description: Text("\(L10n.noResults): \"\(query)\"")
-                )
             } else {
                 List(selection: selection) {
-                    ForEach(searchResults) { food in
+                    ForEach(items) { food in
                         foodRow(food)
+                            .onAppear {
+                                if food.id == allFoods.last?.id { loadMoreAll() }
+                            }
                     }
                     recipeResults
-                    // Open Food Facts hits aren't in the user's database yet,
-                    // so there is nothing to merge them with.
-                    if !isSelecting, isSearchingOff || !offResults.isEmpty {
-                        Section(L10n.openFoodFacts) {
-                            if isSearchingOff {
-                                HStack {
-                                    Spacer()
-                                    ProgressView()
-                                    Spacer()
-                                }
-                            } else {
-                                ForEach(offResults) { hit in
-                                    openFoodFactsRow(hit)
-                                }
-                            }
-                        }
+                    if isLoadingMoreAll {
+                        spinnerRow
                     }
                 }
-                .brandForm()
-                .listStyle(.plain)
+                .ledgerList()
+            }
+        } else if isSearching, searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty {
+            // Results for the previous query stay up while the next one
+            // loads, so the list isn't torn down under a finger mid-typing.
+            LoadingView(message: L10n.loading)
+        } else if searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty, !isSearchingOff {
+            noResultsState
+        } else {
+            List(selection: selection) {
+                ForEach(searchResults) { food in
+                    foodRow(food)
+                }
+                recipeResults
+                // Open Food Facts hits aren't in the user's database yet,
+                // so there is nothing to merge them with.
+                if !isSelecting, isSearchingOff || !offResults.isEmpty {
+                    Section {
+                        if isSearchingOff {
+                            spinnerRow
+                        } else {
+                            ForEach(offResults) { hit in
+                                openFoodFactsRow(hit)
+                            }
+                        }
+                    } header: {
+                        listHeader(L10n.openFoodFacts)
+                    }
+                }
+            }
+            .ledgerList()
+        }
+    }
+
+    @ViewBuilder
+    private var recentTab: some View {
+        let items = recentFoods.filter { matches($0) }
+        if items.isEmpty {
+            if query.isEmpty {
+                emptyState(L10n.recent, message: L10n.noRecentFoods)
+            } else {
+                noResultsState
+            }
+        } else {
+            List(selection: selection) {
+                ForEach(items) { food in
+                    foodRow(food)
+                }
+            }
+            .ledgerList()
+        }
+    }
+
+    @ViewBuilder
+    private var favoritesTab: some View {
+        let items = favoriteFoods.filter { matches($0) }
+        if items.isEmpty {
+            if query.isEmpty {
+                emptyState(L10n.favorites, message: L10n.markFavoritesHint)
+            } else {
+                noResultsState
+            }
+        } else {
+            List(selection: selection) {
+                ForEach(items) { food in
+                    foodRow(food)
+                }
+            }
+            .ledgerList()
+        }
+    }
+
+    /// Log food's own recipe list; the search field filters it by name and label.
+    @ViewBuilder
+    private var recipesTab: some View {
+        let recipes = RecipeSearch.matching(allRecipes, query: query)
+        if recipes.isEmpty {
+            if query.isEmpty {
+                emptyState(L10n.recipes, message: L10n.recipeSuggestionsNoRecipesTitle)
+            } else {
+                noResultsState
+            }
+        } else {
+            List {
+                ForEach(recipes) { recipe in
+                    recipeRow(recipe)
+                }
+            }
+            .ledgerList()
+        }
+    }
+
+    private var spinnerRow: some View {
+        HStack {
+            Spacer()
+            ProgressView()
+            Spacer()
+        }
+        .ledgerListRow()
+        .listRowSeparator(.hidden)
+    }
+
+    private func listHeader(_ title: String) -> some View {
+        LedgerSectionHeader(title)
+            .padding(.top, 18)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ledger.ground)
+            .listRowInsets(EdgeInsets())
+    }
+
+    private func emptyState(_ title: String, message: String) -> some View {
+        LedgerEmptyState(title: title, message: message)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 12)
+    }
+
+    private var noResultsState: some View {
+        emptyState(L10n.noResults, message: "\(L10n.noResults): \"\(query)\"")
+    }
+
+    // MARK: - Rows
+
+    /// Recipes only join the quick-add search (opened with a day to log to);
+    /// the Foods tab stays foods-only.
+    private var matchingRecipes: [Recipe] {
+        date == nil ? [] : RecipeSearch.matching(allRecipes, query: query)
+    }
+
+    @ViewBuilder
+    private var recipeResults: some View {
+        let recipes = matchingRecipes
+        if !isSelecting, !recipes.isEmpty {
+            Section {
+                ForEach(recipes) { recipe in
+                    recipeRow(recipe)
+                }
+            } header: {
+                listHeader(L10n.recipes)
             }
         }
+    }
+
+    private func recipeRow(_ recipe: Recipe) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                selectedRecipe = recipe
+            } label: {
+                LedgerFoodRowContent(
+                    name: recipe.name,
+                    calories: recipe.caloriesPerServing ?? 0,
+                    protein: recipe.proteinPerServing ?? 0,
+                    carbs: recipe.carbsPerServing ?? 0,
+                    fat: recipe.fatPerServing ?? 0,
+                    imageUrl: recipe.imageUrl,
+                    isFavorite: recipe.isFavorite
+                )
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(recipeAccessibilityLabel(recipe))
+            .accessibilityAddTraits(.isButton)
+            if isLogMode {
+                LedgerAddButton(accessibilityLabel: "\(L10n.log) \(recipe.name)") {
+                    selectedRecipe = recipe
+                }
+                .padding(.trailing, -10)
+            }
+        }
+        .ledgerListRow()
+    }
+
+    private func recipeAccessibilityLabel(_ recipe: Recipe) -> String {
+        var parts = [L10n.recipe, recipe.name]
+        if let calories = recipe.caloriesPerServing { parts.append("\(Int(calories)) cal") }
+        if recipe.isFavorite { parts.append(L10n.favorite) }
+        return parts.joined(separator: ", ")
     }
 
     /// An Open Food Facts hit is copied into the user's database on tap and
@@ -483,42 +609,22 @@ struct FoodSearchView: View {
         Button {
             Task { await addFromOpenFoodFacts(hit) }
         } label: {
-            HStack {
-                if hit.imageUrl != nil {
-                    FoodImageView(imageUrl: hit.imageUrl)
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(hit.name)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                    HStack(spacing: 4) {
-                        Text("\(Int(hit.calories)) cal")
-                            .foregroundStyle(accessibleColor(.calories))
-                        Text("\u{00B7}")
-                            .foregroundStyle(.secondary)
-                        Text("P\(Int(hit.protein))")
-                            .foregroundStyle(accessibleColor(.protein))
-                        Text("C\(Int(hit.carbs))")
-                            .foregroundStyle(accessibleColor(.carbs))
-                        Text("F\(Int(hit.fat))")
-                            .foregroundStyle(accessibleColor(.fat))
-                    }
-                    .font(.caption)
-                }
-                Spacer()
-                if let brand = hit.brand, !brand.isEmpty {
-                    Text(brand)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
-            }
+            LedgerFoodRowContent(
+                name: hit.name,
+                brand: hit.brand,
+                calories: hit.calories,
+                protein: hit.protein,
+                carbs: hit.carbs,
+                fat: hit.fat,
+                imageUrl: hit.imageUrl
+            )
         }
+        .buttonStyle(.ledgerPress)
         .disabled(isResolvingOff)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(openFoodFactsAccessibilityLabel(hit))
+        .accessibilityAddTraits(.isButton)
+        .ledgerListRow()
     }
 
     private func openFoodFactsAccessibilityLabel(_ hit: BissbilanzAPI.OpenFoodFactsSearchHit) -> String {
@@ -528,181 +634,95 @@ struct FoodSearchView: View {
         return parts.joined(separator: ", ")
     }
 
-    private func addFromOpenFoodFacts(_ hit: BissbilanzAPI.OpenFoodFactsSearchHit) async {
-        guard !isResolvingOff else { return }
-        isResolvingOff = true
-        defer { isResolvingOff = false }
-        do {
-            guard let food = try await foodRepository.findOrCreateFromOpenFoodFacts(barcode: hit.barcode) else {
-                errorMessage = L10n.openFoodFactsAddFailed
-                return
-            }
-            selectedFood = food
-        } catch {
-            ErrorReporter.captureWarning("Open Food Facts food resolution failed", context: ["reason": ErrorReporter.reason(for: error)])
-            errorMessage = L10n.openFoodFactsAddFailed
-        }
-    }
-
-    /// The shared search field filters the Recent/Favorites lists too — typing
-    /// here narrows whichever tab is showing, not just the Search tab.
-    private func matches(_ food: Food) -> Bool {
-        if query.isEmpty || food.name.localizedCaseInsensitiveContains(query) { return true }
-        if let label = LabelNormalizer.normalize(query), food.labels?.contains(label) == true { return true }
-        return food.brand?.localizedCaseInsensitiveContains(query) ?? false
-    }
-
-    private var recentTab: some View {
-        let items = recentFoods.filter { matches($0) }
-        return Group {
-            if items.isEmpty {
-                if query.isEmpty {
-                    ContentUnavailableView(L10n.recent, systemImage: "clock", description: Text(L10n.noRecentFoods))
-                } else {
-                    ContentUnavailableView(
-                        L10n.noResults,
-                        systemImage: "magnifyingglass",
-                        description: Text("\(L10n.noResults): \"\(query)\"")
-                    )
-                }
-            } else {
-                List(selection: selection) {
-                    ForEach(items) { food in
-                        foodRow(food)
-                    }
-                }
-                .brandForm()
-                .listStyle(.plain)
-            }
-        }
-    }
-
-    private var favoritesTab: some View {
-        let items = favoriteFoods.filter { matches($0) }
-        return Group {
-            if items.isEmpty {
-                if query.isEmpty {
-                    ContentUnavailableView(
-                        L10n.favorites,
-                        systemImage: "star",
-                        description: Text(L10n.markFavoritesHint)
-                    )
-                } else {
-                    ContentUnavailableView(
-                        L10n.noResults,
-                        systemImage: "magnifyingglass",
-                        description: Text("\(L10n.noResults): \"\(query)\"")
-                    )
-                }
-            } else {
-                List(selection: selection) {
-                    ForEach(items) { food in
-                        foodRow(food)
-                    }
-                }
-                .brandForm()
-                .listStyle(.plain)
-            }
-        }
-    }
-
     /// While selecting, a row is just its content: the list's own selection
     /// handles taps, and the log button and context menu would compete with it.
     @ViewBuilder
     private func foodRow(_ food: Food) -> some View {
         if isSelecting {
-            foodRowContent(food)
+            rowContent(food)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(foodAccessibilityLabel(food))
+                .ledgerListRow()
+        } else if isLogMode, expandedFoodId == food.id {
+            FoodPickerExpandedRow(
+                food: food,
+                servings: $expandedServings,
+                remainingCalories: remainingCalories,
+                isToday: date == DateFormatting.today,
+                isAdding: isAdding,
+                onCollapse: { toggleExpansion(food) },
+                onAdd: { Task { await addExpanded(food) } }
+            )
+            .contextMenu { foodContextMenu(food) }
+            .listRowInsets(EdgeInsets(
+                top: 4,
+                leading: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed,
+                bottom: 4,
+                trailing: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed
+            ))
+            .listRowBackground(Ledger.ground)
+            .listRowSeparator(.hidden)
         } else {
             actionableFoodRow(food)
         }
     }
 
-    private func foodRowContent(_ food: Food) -> some View {
-        HStack {
-            if food.imageUrl != nil {
-                FoodImageView(imageUrl: food.imageUrl)
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(food.name)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                HStack(spacing: 4) {
-                    Text("\(Int(food.calories)) cal")
-                        .foregroundStyle(accessibleColor(.calories))
-                    Text("\u{00B7}")
-                        .foregroundStyle(.secondary)
-                    Text("P\(Int(food.protein))")
-                        .foregroundStyle(accessibleColor(.protein))
-                    Text("C\(Int(food.carbs))")
-                        .foregroundStyle(accessibleColor(.carbs))
-                    Text("F\(Int(food.fat))")
-                        .foregroundStyle(accessibleColor(.fat))
-                }
-                .font(.caption)
-            }
-            Spacer()
-            if let brand = food.brand {
-                Text(brand)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
-            if food.isFavorite {
-                Image(systemName: "star.fill")
-                    .font(.caption)
-                    .foregroundStyle(.yellow)
-                    .accessibilityHidden(true)
-            }
-        }
+    private func rowContent(_ food: Food) -> some View {
+        LedgerFoodRowContent(
+            name: food.name,
+            brand: food.brand,
+            calories: food.calories,
+            protein: food.protein,
+            carbs: food.carbs,
+            fat: food.fat,
+            imageUrl: food.imageUrl,
+            isFavorite: food.isFavorite
+        )
     }
 
-    /// The log button and its context menu are one view with a full-width hit
-    /// shape: a plain-style label only hit-tests its drawn pixels, so taps on
-    /// the gap left by the Spacer went nowhere, and a menu on the enclosing
-    /// HStack competed with the button inside it for the same touch.
+    /// The row and its context menu are one button with a full-width hit
+    /// shape; in Log food a tap opens the row in place and the accent "+"
+    /// adds one serving. In the catalog a tap opens the log form.
     private func actionableFoodRow(_ food: Food) -> some View {
-        HStack {
+        HStack(spacing: 4) {
             Button {
-                selectedFood = food
+                if isLogMode {
+                    toggleExpansion(food)
+                } else {
+                    selectedFood = food
+                }
             } label: {
-                foodRowContent(food)
+                rowContent(food)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.ledgerPress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(foodAccessibilityLabel(food))
+            .accessibilityAddTraits(.isButton)
             .contextMenu { foodContextMenu(food) }
 
-            if date != nil {
-                Button {
+            if isLogMode {
+                LedgerAddButton(accessibilityLabel: L10n.quickLogFoodAccessibility(food.name)) {
                     Task { await quickLogFood(food) }
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(Color.accentColor)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(L10n.quickLogFoodAccessibility(food.name))
+                .padding(.trailing, -10)
             }
         }
+        .ledgerListRow()
     }
 
     /// A bare long-press used to jump straight into editing, which gave no
     /// hint that tap and long-press did different things. A context menu
-    /// names both actions instead, leaving tap as the fast path to logging.
-    /// Sheets open on the next main-actor turn: the action runs while the menu
-    /// is still animating away, and a presentation started then can be dropped.
+    /// names both actions instead. Sheets open on the next main-actor turn:
+    /// the action runs while the menu is still animating away, and a
+    /// presentation started then can be dropped.
     @ViewBuilder
     private func foodContextMenu(_ food: Food) -> some View {
         Button {
             Task { selectedFood = food }
         } label: {
-            Label(L10n.logFood, systemImage: "plus.circle")
+            Label(isLogMode ? L10n.ledgerLogWithDetails : L10n.logFood, systemImage: "plus.circle")
         }
         Button {
             Task { editingFood = food }
@@ -733,6 +753,122 @@ struct FoodSearchView: View {
         parts.append(MacroSpokenSummary.macros(calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat))
         if food.isFavorite { parts.append(L10n.favorite) }
         return parts.joined(separator: ", ")
+    }
+
+    // MARK: - In-place logging
+
+    private func toggleExpansion(_ food: Food) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+            if expandedFoodId == food.id {
+                expandedFoodId = nil
+            } else {
+                expandedServings = 1
+                expandedFoodId = food.id
+            }
+        }
+        refreshRemaining()
+    }
+
+    private func addExpanded(_ food: Food) async {
+        guard let date, !isAdding else { return }
+        isAdding = true
+        defer { isAdding = false }
+        let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: expandedServings, date: date)
+        do {
+            try await entryRepository.createEntry(entry, food: food)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toastMessage = "\(food.name) \(L10n.logged)"
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+                expandedFoodId = nil
+            }
+            refreshRemaining()
+        } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            toastMessage = L10n.failedToLog
+        }
+    }
+
+    private func quickLogFood(_ food: Food) async {
+        guard let date else { return }
+        let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: 1, date: date)
+        do {
+            try await entryRepository.createEntry(entry, food: food)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toastMessage = "\(food.name) \(L10n.logged)"
+            refreshRemaining()
+        } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            toastMessage = L10n.failedToLog
+        }
+    }
+
+    /// The day's (activity-adjusted) calorie goal minus what is logged, the
+    /// same budget the dashboard headline shows.
+    private func refreshRemaining() {
+        guard let date else { return }
+        let goals = goalsRepository.goals() ?? .defaults
+        let preferences = preferencesRepository.preferences() ?? .defaults
+        let adjusted = adjustGoalsForActivity(
+            goals: goals,
+            activityCalories: entryRepository.dayProperties(date: date)?.activityCalories,
+            enabled: preferences.activityGoalAdjustment,
+            creditPercent: preferences.activityCreditPercent
+        )
+        let eaten = entryRepository.entries(date: date).reduce(0) { $0 + $1.totalCalories }
+        remainingCalories = adjusted.goals.calorieGoal - eaten
+    }
+
+    /// Learned from the log like the log form's picker; the current choice is
+    /// kept even when it predates the window the list is learned from.
+    private func loadMealTypes() {
+        guard isLogMode else { return }
+        var types = WidgetSnapshotWriter.mealTypes(context: modelContext)
+        if !types.contains(mealType) {
+            types.append(mealType)
+        }
+        mealTypes = types
+    }
+
+    // MARK: - Data
+
+    /// The search field's keyboard survives a sheet's presentation and pops
+    /// back up over the results when it closes — drop first responder so the
+    /// list (and the field itself) stays readable. Deferred a tick: resigning
+    /// inside onDismiss forces a layout pass while SwiftUI is still updating
+    /// the presentation, which trips the exclusivity check (BISSBILANZ-47).
+    private func resignSearchKeyboard() {
+        DispatchQueue.main.async {
+            UIApplication.shared.sendAction(
+                #selector(UIResponder.resignFirstResponder),
+                to: nil,
+                from: nil,
+                for: nil
+            )
+        }
+    }
+
+    private func addFromOpenFoodFacts(_ hit: BissbilanzAPI.OpenFoodFactsSearchHit) async {
+        guard !isResolvingOff else { return }
+        isResolvingOff = true
+        defer { isResolvingOff = false }
+        do {
+            guard let food = try await foodRepository.findOrCreateFromOpenFoodFacts(barcode: hit.barcode) else {
+                errorMessage = L10n.openFoodFactsAddFailed
+                return
+            }
+            selectedFood = food
+        } catch {
+            ErrorReporter.captureWarning("Open Food Facts food resolution failed", context: ["reason": ErrorReporter.reason(for: error)])
+            errorMessage = L10n.openFoodFactsAddFailed
+        }
+    }
+
+    /// The shared search field filters the Recent/Favorites lists too — typing
+    /// here narrows whichever tab is showing, not just the Search tab.
+    private func matches(_ food: Food) -> Bool {
+        if query.isEmpty || food.name.localizedCaseInsensitiveContains(query) { return true }
+        if let label = LabelNormalizer.normalize(query), food.labels?.contains(label) == true { return true }
+        return food.brand?.localizedCaseInsensitiveContains(query) ?? false
     }
 
     private func toggleFavorite(_ food: Food) async {
@@ -847,276 +983,292 @@ struct FoodSearchView: View {
             }
         }
     }
-
-    private func mealForCurrentTime() -> String {
-        MealTiming.mealForCurrentTime()
-    }
-
-    private func quickLogFood(_ food: Food) async {
-        guard let date else { return }
-        let entry = EntryCreate(
-            foodId: food.id,
-            mealType: mealForCurrentTime(),
-            servings: 1,
-            date: date
-        )
-        do {
-            try await entryRepository.createEntry(entry, food: food)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            toastMessage = "\(food.name) \(L10n.logged)"
-        } catch {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-            toastMessage = L10n.failedToLog
-        }
-    }
 }
 
-/// Presentation wrapper for `LogFoodForm`: supplies the `NavigationStack` and
-/// Cancel button a flat sheet needs. Flows that push the form into their own
-/// stack (the barcode scanner) use `LogFoodForm` directly.
-struct LogFoodSheet: View {
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Pieces
 
-    let food: Food
-    let date: String
-    /// Fired after a successful log, once this sheet has dismissed itself —
-    /// lets a presenting flow (e.g. the barcode scanner) collapse its own
-    /// sheet stack instead of leaving the user on an intermediate screen.
-    var onLogged: (() -> Void)?
-    var showsDetailsLink = false
-
-    init(food: Food, date: String, showsDetailsLink: Bool = false, onLogged: (() -> Void)? = nil) {
-        self.food = food
-        self.date = date
-        self.showsDetailsLink = showsDetailsLink
-        self.onLogged = onLogged
-    }
+/// "LOG TO" over the meal as a menu title; quick entry and the AI estimate in
+/// the overflow; Close.
+private struct FoodPickerLogHeader: View {
+    @Binding var mealType: String
+    let mealTypes: [String]
+    let onQuickEntry: () -> Void
+    let onAIMeal: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
-            LogFoodForm(food: food, date: date, showsDetailsLink: showsDetailsLink) {
-                dismiss()
-                onLogged?()
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-            }
-        }
-    }
-}
-
-/// Bare log form: no `NavigationStack`, no Cancel item, and it never dismisses
-/// itself — `@Environment(\.dismiss)` pops when pushed and dismisses when
-/// presented, so the enclosing container decides what happens after `onLogged`
-/// and one body stays correct in both modes.
-struct LogFoodForm: View {
-    @Environment(EntryRepository.self) private var entryRepository
-    @Environment(AppModeManager.self) private var appMode
-    @Environment(\.modelContext) private var modelContext
-
-    let food: Food
-    /// Fired after a successful log; the enclosing flow dismisses (or pops)
-    /// from here.
-    var onLogged: () -> Void
-    /// Offers a link through to the food's detail page. Only for flows that
-    /// reach this form without passing the detail page on the way in — the
-    /// detail page presents this form itself, so linking back from there
-    /// would let the two stack on each other indefinitely.
-    var showsDetailsLink = false
-
-    @State private var logDate: Date
-    @State private var servings: Double = 1.0
-    @State private var mealType: String
-    /// The same list the watch offers, learned from the log rather than
-    /// hardcoded. A custom meal type created on the web was visible on the
-    /// phone (entries carry it, `MealGrouping` renders it) and pickable on the
-    /// watch, but could not be chosen when logging here. Seeded with the
-    /// standard set so the picker is never momentarily empty.
-    @State private var mealTypes = WidgetSnapshotWriter.standardMealTypes
-    @State private var eatenTime = Date()
-    @State private var notes = ""
-    @State private var isLogging = false
-    @State private var showShareSheet = false
-    @State private var errorMessage: String?
-
-    init(food: Food, date: String, showsDetailsLink: Bool = false, onLogged: @escaping () -> Void = {}) {
-        self.food = food
-        self.onLogged = onLogged
-        self.showsDetailsLink = showsDetailsLink
-        _logDate = State(initialValue: DateFormatting.date(from: date) ?? Date())
-        // The quick-log path picks the meal from the clock; this form defaulted
-        // to "Lunch" regardless, so the two disagreed about the meal at 8 a.m.
-        _mealType = State(initialValue: MealTiming.mealForCurrentTime())
-    }
-
-    /// A food that hasn't synced yet has a `temp_` id the server can't export;
-    /// on-device export works off the local store whatever the id looks like.
-    private var canShare: Bool { appMode.isLocal || !LocalStore.isTempId(food.id) }
-
-    /// "2 × 100 g = 200 g" — without the total there is no way to tell what a
-    /// multiplier actually amounts to.
-    private var servingSizeText: String {
-        let count = MacroFormat.servings(servings)
-        let unit = food.servingUnit.displayName
-        let perServing = "\(MacroFormat.nutrient(food.servingSize)) \(unit)"
-        let total = "\(MacroFormat.nutrient(food.servingSize * servings)) \(unit)"
-        return "\(count) × \(perServing) = \(total)"
-    }
-
-    /// Loaded once in `.task` rather than computed in `body`: it reads the
-    /// store, and `body` re-evaluates on every servings tick.
-    private func loadMealTypes() {
-        var types = WidgetSnapshotWriter.mealTypes(context: modelContext)
-        // The current selection may predate the window the list is learned
-        // from; a Picker whose selection isn't among its options renders blank.
-        if !types.contains(mealType) {
-            types.append(mealType)
-        }
-        mealTypes = types
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                FoodHeaderImage(imageUrl: food.imageUrl)
-                    .accessibilityHidden(true)
-                HStack {
-                    Text(food.name)
-                        .font(.headline)
-                    Spacer()
-                    if let brand = food.brand {
-                        Text(brand)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-
-            Section(L10n.servings) {
-                ServingsField(servings: $servings)
-                HStack {
-                    Text(L10n.servingSize)
-                    Spacer()
-                    Text(servingSizeText)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-            }
-
-            Section {
+        LedgerScreenHeader(eyebrow: L10n.ledgerLogTo) {
+            Menu {
                 Picker(L10n.meal, selection: $mealType) {
                     ForEach(mealTypes, id: \.self) { meal in
                         Text(L10n.mealName(meal)).tag(meal)
                     }
                 }
-                .pickerStyle(.menu)
-                DatePicker(L10n.date, selection: $logDate, displayedComponents: .date)
-                TimePickerRow(L10n.time, selection: $eatenTime)
-            }
-
-            Section(L10n.notes) {
-                TextField(L10n.notes, text: $notes, axis: .vertical)
-                    .lineLimit(2 ... 4)
-            }
-
-            Section(L10n.nutrition) {
-                NutrientRow(label: L10n.calories, value: food.calories * servings, unit: "kcal")
-                NutrientRow(label: L10n.protein, value: food.protein * servings, unit: "g")
-                NutrientRow(label: L10n.carbs, value: food.carbs * servings, unit: "g")
-                NutrientRow(label: L10n.fat, value: food.fat * servings, unit: "g")
-                NutrientRow(label: L10n.fiber, value: food.fiber * servings, unit: "g")
-            }
-
-            NutrientSection(title: L10n.fatBreakdown, nutrients: scaled(food.fatBreakdownNutrients))
-            NutrientSection(title: L10n.sugarsCarbs, nutrients: scaled(food.sugarCarbNutrients))
-            NutrientSection(title: L10n.minerals, nutrients: scaled(food.mineralNutrients))
-            NutrientSection(title: L10n.vitamins, nutrients: scaled(food.vitaminNutrients))
-            NutrientSection(title: L10n.other, nutrients: scaled(food.otherNutrients))
-
-            FoodQualitySection(food: food)
-        }
-        .brandForm()
-        .task { loadMealTypes() }
-        .navigationTitle(L10n.logFood)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.log) {
-                    Task { await logFood() }
+            } label: {
+                HStack(spacing: 6) {
+                    LedgerTitle(L10n.mealName(mealType))
+                    Image(systemName: "chevron.down")
+                        .font(.ledger(.subheadline, weight: .semibold))
+                        .foregroundStyle(Ledger.ink)
+                        .accessibilityHidden(true)
                 }
-                .disabled(isLogging)
-                .fontWeight(.semibold)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
             }
-            // Logging is the fast path, but the full detail — and the edit
-            // action on it — stays one tap away. Logging from the detail page
-            // completes this flow the same way logging here does. Share sits
-            // last in the group so it lands directly beside Log.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if showsDetailsLink {
-                    NavigationLink {
-                        FoodDetailView(foodId: food.id, onLogged: onLogged, initialFood: food)
-                    } label: {
-                        Image(systemName: "info.circle")
-                    }
-                    .accessibilityLabel(L10n.details)
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.meal)
+            .accessibilityValue(L10n.mealName(mealType))
+        } trailing: {
+            Menu {
+                Button(action: onQuickEntry) {
+                    Label(L10n.quickEntry, systemImage: "bolt")
                 }
-                if canShare {
-                    Button {
-                        showShareSheet = true
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel(L10n.foodPackageShare)
+                Button(action: onAIMeal) {
+                    Label(L10n.aiMealEstimate, systemImage: "sparkles")
                 }
+            } label: {
+                LedgerIconGlyph(systemImage: "ellipsis")
             }
-        }
-        .sheet(isPresented: $showShareSheet) {
-            FoodPackageExportView(foodIds: [food.id])
-        }
-        .alert(
-            L10n.error,
-            isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-        ) {
-            Button(L10n.ok, role: .cancel) {}
-        } message: {
-            if let errorMessage { Text(errorMessage) }
+            .accessibilityLabel(L10n.more)
+            Button(L10n.close, action: onClose)
+                .buttonStyle(.ledgerQuiet)
         }
     }
+}
 
-    private func logFood() async {
-        isLogging = true
-        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let entry = EntryCreate(
-            foodId: food.id,
-            mealType: mealType,
-            servings: servings,
-            date: logDate.isoDateString,
-            notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
-            eatenAt: eatenAtString()
+/// The outlined search field, with the solid ink scanner button beside it in
+/// Log food.
+private struct FoodPickerSearchRow: View {
+    @Binding var query: String
+    let showsScanner: Bool
+    let onScan: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var scannerSize: CGFloat = Ledger.Metric.fieldHeight
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 10) {
+            LedgerFieldChrome(systemImage: "magnifyingglass") {
+                HStack(spacing: 6) {
+                    TextField(L10n.searchFoods, text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Ledger.tertiary)
+                                .frame(minWidth: 32, minHeight: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.ledgerPress)
+                        .accessibilityLabel(L10n.ledgerClearSearch)
+                    }
+                }
+            }
+            if showsScanner {
+                Button(action: onScan) {
+                    Image(systemName: "barcode")
+                        .font(.system(size: glyph, weight: .medium))
+                        .foregroundStyle(Ledger.onInk)
+                        .frame(width: scannerSize, height: scannerSize)
+                        .background(Ledger.ink, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.ledgerPress)
+                .accessibilityLabel(L10n.scanBarcode)
+            }
+        }
+    }
+}
+
+/// The tapped Log food row, opened in place: name and brand · serving, the
+/// calories in accent, the stepper beside "Add 225 g", and a mono line with the
+/// macros and what the entry leaves of the day's calories.
+private struct FoodPickerExpandedRow: View {
+    let food: Food
+    @Binding var servings: Double
+    let remainingCalories: Double?
+    let isToday: Bool
+    let isAdding: Bool
+    let onCollapse: () -> Void
+    let onAdd: () -> Void
+
+    private static let step = 0.25
+    private static let range = 0.25 ... 100.0
+
+    private var amount: String {
+        "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
+    }
+
+    private var servingLine: String {
+        let serving = "\(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)"
+        return [food.brand, serving].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+    }
+
+    private var metaLine: String {
+        var line = LedgerMacroLine.macros(
+            protein: food.protein * servings,
+            carbs: food.carbs * servings,
+            fat: food.fat * servings
         )
-        do {
-            try await entryRepository.createEntry(entry, food: food)
-            onLogged()
-        } catch {
-            errorMessage = error.localizedDescription
+        if let remainingCalories {
+            let after = remainingCalories - food.calories * servings
+            let figure = after < 0 ? "\u{2212}\(MacroFormat.kcal(-after))" : MacroFormat.kcal(after)
+            line += " \u{00B7} " + (isToday ? L10n.ledgerLeavesToday(figure) : L10n.ledgerLeavesThatDay(figure))
         }
-        isLogging = false
+        return line
     }
 
-    /// Extended nutrients scaled to the picked serving count, matching the
-    /// per-serving macro rows above.
-    private func scaled(_ nutrients: [(String, Double, String)]) -> [(String, Double, String)] {
-        nutrients.map { ($0.0, $0.1 * servings, $0.2) }
+    var body: some View {
+        LedgerExpandedRow(bleeds: false) {
+            Button(action: onCollapse) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(food.name)
+                            .ledgerType(.bodyStrong)
+                            .foregroundStyle(Ledger.ink)
+                        Text(servingLine)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(MacroFormat.kcal(food.calories * servings))
+                        .ledgerType(.valueLarge)
+                        .foregroundStyle(Ledger.accent)
+                        .contentTransition(.numericText())
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(L10n.collapse)
+
+            HStack(spacing: 10) {
+                LedgerStepper(
+                    value: "\(MacroFormat.servings(servings)) \u{00D7}",
+                    accessibilityLabel: L10n.servings,
+                    accessibilityValue: MacroFormat.servings(servings),
+                    canDecrement: servings > Self.range.lowerBound,
+                    canIncrement: servings < Self.range.upperBound,
+                    onDecrement: { step(by: -Self.step) },
+                    onIncrement: { step(by: Self.step) }
+                )
+                Button(L10n.ledgerAddAmount(amount), action: onAdd)
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .disabled(isAdding)
+            }
+
+            Text(metaLine)
+                .ledgerType(.meta)
+                .foregroundStyle(Ledger.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
-    /// The picked time-of-day on the picked log date, as the UTC ISO-8601
-    /// `eatenAt` wire value. `nil` (log time falls back to `createdAt`) only if
-    /// the components can't be combined.
-    private func eatenAtString() -> String? {
-        DateFormatting.eatenAtString(time: eatenTime, on: logDate)
+    private func step(by delta: Double) {
+        let next = ((servings + delta) / Self.step).rounded() * Self.step
+        servings = min(max(next, Self.range.lowerBound), Self.range.upperBound)
+    }
+}
+
+/// The picker's sheets and pushes, kept out of the view's own body.
+private struct FoodPickerSheets: ViewModifier {
+    let date: String?
+    @Binding var selectedFood: Food?
+    @Binding var selectedRecipe: Recipe?
+    @Binding var editingFood: Food?
+    @Binding var showCreateFood: Bool
+    @Binding var showCreateRecipe: Bool
+    @Binding var showShareFoods: Bool
+    @Binding var shareSelection: FoodSearchView.ShareSelection?
+    @Binding var showImportPackage: Bool
+    @Binding var showDuplicates: Bool
+    @Binding var showScanner: Bool
+    @Binding var showQuickEntry: Bool
+    @Binding var showAIMeal: Bool
+    @Binding var toastMessage: String?
+    let onSheetDismissed: () -> Void
+    let onFoodUpdated: (Food) -> Void
+    let onFoodCreated: () -> Void
+    let onLogged: () -> Void
+
+    private var logDate: String {
+        date ?? DateFormatting.today
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $selectedFood, onDismiss: {
+                onSheetDismissed()
+                onLogged()
+            }) { food in
+                LogFoodSheet(food: food, date: logDate, showsDetailsLink: true)
+                    .ledgerSheet()
+            }
+            .sheet(item: $selectedRecipe, onDismiss: {
+                onSheetDismissed()
+                onLogged()
+            }) { recipe in
+                LogRecipeSheet(recipe: recipe, date: logDate) {
+                    toastMessage = "\(recipe.name) \(L10n.logged)"
+                }
+                .ledgerSheet()
+            }
+            .sheet(item: $editingFood) { food in
+                FoodEditSheet(food: food) { updated in
+                    onFoodUpdated(updated)
+                }
+                .ledgerSheet()
+            }
+            .sheet(isPresented: $showCreateFood) {
+                FoodEditSheet { _ in
+                    onFoodCreated()
+                }
+                .ledgerSheet()
+            }
+            .sheet(isPresented: $showShareFoods) {
+                FoodPackageExportView()
+                    .ledgerSheet()
+            }
+            .sheet(item: $shareSelection) { selection in
+                FoodPackageExportView(foodIds: selection.foodIds)
+                    .ledgerSheet()
+            }
+            .navigationDestination(isPresented: $showImportPackage) {
+                FoodPackageImportView()
+            }
+            .navigationDestination(isPresented: $showDuplicates) {
+                FoodDuplicatesView()
+            }
+            .sheet(isPresented: $showCreateRecipe) {
+                RecipeEditSheet()
+                    .ledgerSheet()
+            }
+            .sheet(isPresented: $showScanner, onDismiss: onLogged) {
+                Group {
+                    // The scanner brings its own NavigationStack; its post-scan
+                    // steps are pushed inside it.
+                    BarcodeScannerView()
+                }
+                .ledgerSheet()
+            }
+            .sheet(isPresented: $showQuickEntry) {
+                QuickEntrySheet(date: logDate) {
+                    onLogged()
+                }
+                .ledgerSheet()
+            }
+            .sheet(isPresented: $showAIMeal) {
+                AIMealSheet(date: logDate, onLogged: { count in
+                    toastMessage = L10n.aiMealItemsLogged(count)
+                    onLogged()
+                }, onQueued: {
+                    toastMessage = L10n.aiTaskQueued
+                })
+                .ledgerSheet()
+            }
     }
 }
