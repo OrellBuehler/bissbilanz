@@ -49,7 +49,7 @@ struct SupplementEditSheet: View {
 
                 TextField(L10n.name, text: $name)
                     .ledgerOutlinedField()
-                    .ledgerBlockRow(top: 4)
+                    .ledgerBlockRow(top: 4, bottom: 8)
                 LedgerToggleRow(L10n.active, isOn: $isActive)
                     .ledgerListRow()
 

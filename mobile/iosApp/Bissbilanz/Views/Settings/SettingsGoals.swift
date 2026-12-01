@@ -150,7 +150,7 @@ struct SettingsGoalsEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
                     LedgerScreenHeader(eyebrow: L10n.settings, title: L10n.editGoals) {
-                        Button(L10n.cancel) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     SettingsDailyGoalFields(

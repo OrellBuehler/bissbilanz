@@ -60,7 +60,7 @@ struct ReminderEditSheet: View {
                         eyebrow: L10n.reminders,
                         title: existingReminder == nil ? L10n.remindersAdd : L10n.remindersEdit
                     ) {
-                        Button(L10n.cancel) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     LedgerFormSection(L10n.ledgerSettingsReminder) {

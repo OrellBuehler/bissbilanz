@@ -112,7 +112,7 @@ struct FoodPackageImportView: View {
                     allowsOpenFoodFacts: false
                 )
                 .ledgerToolbarItems {
-                    Button(L10n.cancel) { pickingItem = nil }
+                    Button(L10n.close) { pickingItem = nil }
                         .buttonStyle(.ledgerQuiet)
                 } trailing: {
                     EmptyView()

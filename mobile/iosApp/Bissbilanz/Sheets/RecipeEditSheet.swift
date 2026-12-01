@@ -63,7 +63,7 @@ struct RecipeEditSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 LedgerScreenHeader(title: existingRecipe != nil ? L10n.editRecipe : L10n.ledgerRecipesNewRecipe) {
-                    Button(L10n.cancel) { dismiss() }
+                    Button(L10n.close) { dismiss() }
                         .buttonStyle(.ledgerQuiet)
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)

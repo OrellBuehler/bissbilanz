@@ -194,7 +194,7 @@ struct AiTasksView: View {
                     selectedDraftForReview = nil
                 }
                 .ledgerToolbarItems {
-                    Button(L10n.cancel) { selectedDraftForReview = nil }
+                    Button(L10n.close) { selectedDraftForReview = nil }
                         .buttonStyle(.ledgerQuiet)
                 } trailing: {
                     EmptyView()

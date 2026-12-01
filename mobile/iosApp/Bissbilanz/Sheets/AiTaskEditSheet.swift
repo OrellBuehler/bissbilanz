@@ -72,7 +72,7 @@ struct AiTaskEditSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     LedgerScreenHeader(title: L10n.aiTaskEditTitle) {
-                        Button(L10n.cancel) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     .padding(.top, 16)
