@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ledger tokens for the parts of the home-screen widgets drawn from XML (picker previews,
+         loading layouts, button shapes, the eyebrow), mirrored from ui/theme/Ledger.kt and
+         checked against it by WidgetColorResourcesTest. values-night holds the dark tokens. -->
+    <color name="widget_ground">#FFFFFF</color>
+    <color name="widget_ink">#0E1116</color>
+    <color name="widget_on_ink">#FFFFFF</color>
+    <color name="widget_secondary">#5B6470</color>
+    <color name="widget_hairline">#E6E9ED</color>
+    <color name="widget_raised">#F3F5F7</color>
+    <color name="widget_accent">#1D4ED8</color>
+    <color name="widget_protein">#DC2626</color>
+    <color name="widget_carbs">#EA580C</color>
+    <color name="widget_fat">#EAB308</color>
+    <color name="widget_fiber">#16A34A</color>
+</resources>

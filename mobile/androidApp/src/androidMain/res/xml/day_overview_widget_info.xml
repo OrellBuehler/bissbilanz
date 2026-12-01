@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No previewLayout: the host then falls back to previewImage, which is honest
-     about the widget rather than showing another widget's skeleton in the picker. -->
+<!-- previewLayout shows a sample day in the widget's own layout (Android 12+ pickers);
+     older pickers fall back to previewImage. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="180dp"
@@ -13,4 +13,5 @@
     android:description="@string/day_overview_widget_description"
     android:previewImage="@mipmap/ic_launcher"
     android:initialLayout="@layout/widget_loading"
+    android:previewLayout="@layout/day_overview_widget_preview"
     android:widgetCategory="home_screen" />

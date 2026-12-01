@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.ledgerTone
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -73,7 +72,7 @@ fun MacroRadarChart(
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var selectedOffset by remember { mutableStateOf(Offset.Zero) }
-    val dotColors = axes.map { it.color.ledgerTone() }
+    val dotColors = axes.map { it.color }
 
     Box(
         modifier =

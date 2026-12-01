@@ -74,6 +74,13 @@ android {
         compose = true
         buildConfig = true
     }
+
+    testOptions {
+        unitTests {
+            // The screen renders (WearRenderTest) need the fonts and strings.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -99,7 +106,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.sentry.android)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
 }

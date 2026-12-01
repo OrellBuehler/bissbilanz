@@ -2,42 +2,26 @@ package com.bissbilanz.android.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
-import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.android.MainActivity
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
 import com.bissbilanz.model.MacroTotals
@@ -50,6 +34,7 @@ import com.bissbilanz.util.normalizeMealType
 import com.bissbilanz.util.resolvedCalories
 import com.bissbilanz.util.totalMacros
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -60,30 +45,19 @@ internal data class MealCalories(
 )
 
 /**
- * The large counterpart to [MacroWidget]: the whole day at a glance — calories per
- * meal, every macro total and a one-tap route into logging — matching the iOS
- * `DayOverviewWidget`.
+ * The large counterpart to [MacroWidget]: Today on the home screen — calories left with
+ * their bar, the macro columns, calories per meal and a one-tap route into logging —
+ * matching the iOS `DayOverviewWidget`. Sized exactly, so the bars can be drawn to scale.
  */
 class DayOverviewWidget : GlanceAppWidget() {
-    override val sizeMode =
-        SizeMode.Responsive(
-            setOf(
-                DpSize(250.dp, 150.dp),
-                DpSize(250.dp, 180.dp),
-                DpSize(250.dp, 220.dp),
-                DpSize(250.dp, 250.dp),
-                DpSize(250.dp, 300.dp),
-            ),
-        )
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
     ) {
         provideWidgetData(context, id, { loadDayOverview() }) { data ->
-            GlanceTheme {
-                if (data == null) SignedOutWidgetContent() else DayOverviewContent(data.meals, data.totals, data.goals)
-            }
+            if (data == null) SignedOutWidgetContent() else DayOverviewContent(data)
         }
     }
 
@@ -92,7 +66,8 @@ class DayOverviewWidget : GlanceAppWidget() {
     }
 }
 
-private data class DayOverviewData(
+internal data class DayOverviewData(
+    val date: LocalDate,
     val meals: List<MealCalories>,
     val totals: MacroTotals,
     val goals: Goals?,
@@ -108,7 +83,8 @@ private suspend fun loadDayOverview(): DayOverviewData? {
     val goalsRepo = koin.get<GoalsRepository>()
     val prefsRepo = koin.get<PreferencesRepository>()
 
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+    val date = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val today = date.toString()
     val entries = entryRepo.entriesByDateOnce(today)
     val rawGoals = goalsRepo.goalsOnce()
     val dayProperties = entryRepo.localDayProperties(today)
@@ -120,19 +96,52 @@ private suspend fun loadDayOverview(): DayOverviewData? {
             enabled = prefs?.activityGoalAdjustment ?: false,
             creditPercent = prefs?.activityCreditPercent ?: 100,
         )?.goals ?: rawGoals
-    return DayOverviewData(mealBreakdown(entries), entries.totalMacros(), goals)
+    return DayOverviewData(date, mealBreakdown(entries), entries.totalMacros(), goals)
 }
 
-/** The three section gaps, tightened below 180dp so the smallest size still fits a meal. */
-internal fun sectionGapDp(heightDp: Float): Float = if (heightDp < 180f) 4f else 8f
+/** What fits a Day overview of a given height, most important first. */
+internal data class DayOverviewPlan(
+    val heroSp: Int,
+    val macros: Boolean,
+    val button: Boolean,
+    val mealRows: Int,
+)
+
+// Heights in dp at the default font size; the text-driven parts grow with the font scale.
+// Measured on a rendered widget (API 35): padding 28 and the bar with its gaps 22; the
+// eyebrow, a figure line and the caption line follow the text size.
+private const val FIXED_DP = 52f
+private const val EYEBROW_DP = 15f
+private const val FIGURE_LINE = 1.33f
+private const val CAPTION_DP = 16f
+private const val MACROS_FIXED_DP = 26f
+private const val MACROS_TEXT_DP = 36f
+private const val BUTTON_DP = 52f
+private const val MEALS_GAP_DP = 12f
+private const val MEAL_ROW_FIXED_DP = 13f
+private const val MEAL_ROW_TEXT_DP = 17f
 
 /**
- * How many meal rows fit above the macro totals and the "Log food" button. Padding
- * (24dp), header (19), divider (1), macro totals (33) and button (34) take ~112dp plus
- * the three section gaps; a meal row takes ~22dp. A fixed four rows pushed the button
- * out of a widget at its 150-180dp minimum height.
+ * The headline always shows; then the macro columns, the "Log food" button and as many
+ * meal rows as the rest of the height holds. A smaller figure buys the macros room on a
+ * short widget.
  */
-internal fun visibleMealRows(heightDp: Float): Int = ((heightDp - 112f - 3 * sectionGapDp(heightDp)) / 22f).toInt().coerceIn(0, 7)
+internal fun planDayOverview(
+    heightDp: Float,
+    fontScale: Float,
+    mealCount: Int,
+): DayOverviewPlan {
+    val heroSp = if (heightDp < 220f) 32 else 40
+    var left = heightDp - FIXED_DP - (EYEBROW_DP + heroSp * FIGURE_LINE + CAPTION_DP) * fontScale
+    val macrosDp = MACROS_FIXED_DP + MACROS_TEXT_DP * fontScale
+    val macros = left >= macrosDp
+    if (macros) left -= macrosDp
+    val button = macros && left >= BUTTON_DP
+    if (button) left -= BUTTON_DP
+    val rowDp = MEAL_ROW_FIXED_DP + MEAL_ROW_TEXT_DP * fontScale
+    val rows = if (macros) ((left - MEALS_GAP_DP) / rowDp).toInt().coerceIn(0, mealCount) else 0
+    return DayOverviewPlan(heroSp, macros, button, rows)
+}
 
 /**
  * The four default meals always show, at zero when nothing was logged, so the layout
@@ -154,212 +163,90 @@ internal fun mealBreakdown(entries: List<Entry>): List<MealCalories> {
 }
 
 @Composable
-private fun DayOverviewContent(
-    meals: List<MealCalories>,
-    totals: MacroTotals,
-    goals: Goals?,
-) {
+internal fun DayOverviewContent(data: DayOverviewData) {
     val context = localizedContext()
-    val height = LocalSize.current.height.value
-    val visibleMeals = meals.take(visibleMealRows(height))
-    val gap = sectionGapDp(height).dp
+    val size = LocalSize.current
+    val fontScale = context.resources.configuration.fontScale
+    val plan = planDayOverview(size.height.value, fontScale, data.meals.size)
+    val inner = size.width - WidgetDimens.PaddingH * 2
+    val calories = CaloriesLeft.of(data.totals, data.goals)
+    val locale = context.resources.configuration.locales[0]
 
-    Column(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .clickable(actionStartActivity<MainActivity>())
-                .padding(12.dp),
+    // Grouped into blocks: Glance keeps at most ten children per row or column and silently
+    // drops the rest.
+    WidgetSurface(
+        onClick = actionStartActivity<MainActivity>(),
+        modifier = GlanceModifier.padding(horizontal = WidgetDimens.PaddingH, vertical = WidgetDimens.PaddingV),
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = context.getString(R.string.day_overview_today),
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onBackground,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                maxLines = 1,
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = calorieSummary(context, totals, goals),
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    ),
-                maxLines = 1,
-            )
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+            WidgetEyebrow(context, formatHeaderDay(data.date, data.date, locale))
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            WidgetHeroFigure(context, calories.figure, calories.unit(context), plan.heroSp.sp, calories.color())
+            Spacer(modifier = GlanceModifier.height(10.dp))
+            WidgetBar(progress = calories.progress, width = inner, color = calories.color(), height = WidgetDimens.HeroBar)
+            Spacer(modifier = GlanceModifier.height(6.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                Text(
+                    text = context.getString(R.string.dashboard_kcal_eaten, calories.eaten.formatAsInt()),
+                    style = WidgetType.label(),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+                Text(
+                    text = context.getString(R.string.dashboard_kcal_goal, calories.goal.formatAsInt()),
+                    style = WidgetType.label(),
+                    maxLines = 1,
+                )
+            }
         }
 
-        Spacer(modifier = GlanceModifier.height(gap))
-
-        visibleMeals.forEach { meal ->
-            MealRow(meal, context)
+        if (plan.macros) {
+            Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 14.dp)) {
+                WidgetMacroColumns(context, macroColumns(context, data.totals, data.goals), inner, fontScale)
+            }
         }
 
-        Spacer(modifier = GlanceModifier.height(gap))
-        Spacer(
-            modifier =
-                GlanceModifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(GlanceTheme.colors.outline),
-        )
-        Spacer(modifier = GlanceModifier.height(gap))
-
-        Row(modifier = GlanceModifier.fillMaxWidth()) {
-            MacroValue(
-                value = totals.calories.formatAsInt(),
-                label = context.getString(R.string.widget_macro_calories),
-                color = CaloriesBlue,
-                modifier = GlanceModifier.defaultWeight(),
-            )
-            MacroValue(
-                value = context.getString(R.string.widget_grams_format, totals.protein.formatAsInt()),
-                label = context.getString(R.string.widget_macro_protein),
-                color = ProteinRed,
-                modifier = GlanceModifier.defaultWeight(),
-            )
-            MacroValue(
-                value = context.getString(R.string.widget_grams_format, totals.carbs.formatAsInt()),
-                label = context.getString(R.string.widget_macro_carbs),
-                color = CarbsOrange,
-                modifier = GlanceModifier.defaultWeight(),
-            )
-            MacroValue(
-                value = context.getString(R.string.widget_grams_format, totals.fat.formatAsInt()),
-                label = context.getString(R.string.widget_macro_fat),
-                color = FatYellow,
-                modifier = GlanceModifier.defaultWeight(),
-            )
-            MacroValue(
-                value = context.getString(R.string.widget_grams_format, totals.fiber.formatAsInt()),
-                label = context.getString(R.string.widget_macro_fiber),
-                color = FiberGreen,
-                modifier = GlanceModifier.defaultWeight(),
-            )
+        if (plan.mealRows > 0) {
+            Column(modifier = GlanceModifier.fillMaxWidth().padding(top = MEALS_GAP_DP.dp)) {
+                WidgetHairline()
+                data.meals.take(plan.mealRows).forEach { meal -> MealRow(meal, context) }
+            }
         }
 
         Spacer(modifier = GlanceModifier.defaultWeight())
 
-        Row(
-            modifier =
-                GlanceModifier
-                    .fillMaxWidth()
-                    .cornerRadius(12.dp)
-                    .background(GlanceTheme.colors.primaryContainer)
-                    .clickable(actionStartActivity(openAppIntent(context, WidgetRoutes.FOODS)))
-                    .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
+        if (plan.button) {
+            WidgetButton(
                 text = context.getString(R.string.day_overview_log_food),
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onPrimaryContainer,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                maxLines = 1,
+                onClick = actionStartActivity(openAppIntent(context, WidgetRoutes.FOODS)),
+                modifier = GlanceModifier.fillMaxWidth(),
             )
         }
     }
 }
 
+/** A ledger row: the meal on the left, its calories in mono on the right, a hairline below. */
 @Composable
 private fun MealRow(
     meal: MealCalories,
     context: Context,
 ) {
     val logged = meal.calories > 0
-    Row(
-        modifier =
-            GlanceModifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = mealLabel(context, meal.mealType),
-            style =
-                TextStyle(
-                    color = if (logged) GlanceTheme.colors.onBackground else GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 13.sp,
-                ),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight(),
-        )
-        Text(
-            text =
-                if (logged) {
-                    context.getString(R.string.format_kcal, meal.calories.formatAsInt())
-                } else {
-                    context.getString(R.string.day_overview_meal_empty)
-                },
-            style =
-                TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 13.sp,
-                ),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun MacroValue(
-    value: String,
-    label: String,
-    color: Color,
-    modifier: GlanceModifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style =
-                TextStyle(
-                    color = ColorProvider(color),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                ),
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style =
-                TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            maxLines = 1,
-        )
-    }
-}
-
-private fun calorieSummary(
-    context: Context,
-    totals: MacroTotals,
-    goals: Goals?,
-): String {
-    val goal = goals?.calorieGoal ?: 0.0
-    return if (goal > 0) {
-        context.getString(R.string.day_overview_calorie_summary, totals.calories.formatAsInt(), goal.formatAsInt())
-    } else {
-        context.getString(R.string.format_kcal, totals.calories.formatAsInt())
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text(
+                text = mealLabel(context, meal.mealType),
+                style = WidgetType.body(if (logged) WidgetColors.ink else WidgetColors.secondary).copy(fontSize = 13.sp),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            Text(
+                text = if (logged) meal.calories.formatAsInt() else context.getString(R.string.day_overview_meal_empty),
+                style = WidgetType.rowValue(),
+                maxLines = 1,
+            )
+        }
+        WidgetHairline()
     }
 }
 

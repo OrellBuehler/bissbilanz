@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Ledger type of the widgets' XML parts (picker previews, loading layouts, the
+         eyebrow), matching WidgetType in widget/LedgerWidget.kt: platform monospace for
+         figures and the platform sans for text, since a launcher cannot load the bundled
+         Geist faces. Glyphs in these layouts are tinted with android:tint (hence
+         tools:ignore="UseAppTint"): a launcher inflates them without AppCompat, so app:tint
+         would be ignored. -->
+    <style name="WidgetText" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/widget_ink</item>
+    </style>
+
+    <style name="WidgetText.Eyebrow">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="WidgetText.Figure">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">@color/widget_accent</item>
+        <item name="android:textSize">40sp</item>
+    </style>
+
+    <style name="WidgetText.Unit">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="WidgetText.Value">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="WidgetText.Suffix">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <style name="WidgetText.Label">
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="WidgetText.Body">
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="WidgetText.RowValue">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="WidgetText.Button">
+        <item name="android:layout_height">40dp</item>
+        <item name="android:background">@drawable/widget_button_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/widget_on_ink</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- A preview bar: the track, or a fill tinted in a macro colour. -->
+    <style name="WidgetPreviewBar" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/widget_preview_bar</item>
+        <item name="android:backgroundTint">@color/widget_hairline</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="WidgetHairline" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:background">@color/widget_hairline</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>

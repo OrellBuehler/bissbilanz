@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The widgets' corner radius: the launcher's own on Android 12+ (values-v31), where it
+         also clips the widget; earlier launchers draw widgets square, so this is unused there. -->
+    <dimen name="widget_corner_radius">16dp</dimen>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the Ledger home-screen widgets and the sample day their picker previews show. -->
+<resources>
+    <string name="widget_unit_kg" translatable="false">kg</string>
+
+    <!-- Picker previews: a sample day of 1460 of 2200 kcal. -->
+    <string name="widget_preview_kcal_left" translatable="false">740</string>
+    <string name="widget_preview_eaten">1460 eaten</string>
+    <string name="widget_preview_goal">2200 goal</string>
+    <string name="widget_preview_protein" translatable="false">98</string>
+    <string name="widget_preview_protein_goal" translatable="false">/150</string>
+    <string name="widget_preview_carbs" translatable="false">182</string>
+    <string name="widget_preview_carbs_goal" translatable="false">/250</string>
+    <string name="widget_preview_fat" translatable="false">51</string>
+    <string name="widget_preview_fat_goal" translatable="false">/70</string>
+    <string name="widget_preview_fiber" translatable="false">21</string>
+    <string name="widget_preview_fiber_goal" translatable="false">/30</string>
+    <string name="widget_preview_breakfast" translatable="false">520</string>
+    <string name="widget_preview_lunch" translatable="false">640</string>
+    <string name="widget_preview_dinner" translatable="false">300</string>
+    <string name="widget_preview_food_1">Greek yogurt</string>
+    <string name="widget_preview_food_1_kcal" translatable="false">146 kcal</string>
+    <string name="widget_preview_food_2">Banana</string>
+    <string name="widget_preview_food_2_kcal" translatable="false">107 kcal</string>
+    <string name="widget_preview_food_3">Rolled oats</string>
+    <string name="widget_preview_food_3_kcal" translatable="false">187 kcal</string>
+    <string name="widget_preview_weight">82.3</string>
+</resources>

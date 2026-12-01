@@ -4,22 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.size
 import com.bissbilanz.android.R
 
 class QuickScanWidget : GlanceAppWidget() {
@@ -28,30 +16,27 @@ class QuickScanWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         provideContent {
-            GlanceTheme {
-                QuickScanContent()
-            }
+            QuickScanContent()
         }
     }
 }
 
+/** The scan button of Log food on the ground: solid ink, radius 12, the plain barcode glyph. */
 @Composable
-private fun QuickScanContent() {
+internal fun QuickScanContent() {
     val context = localizedContext()
-    Box(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .clickable(actionStartActivity(openAppIntent(context, WidgetRoutes.SCANNER))),
-        contentAlignment = Alignment.Center,
+    WidgetSurface(
+        onClick = actionStartActivity(openAppIntent(context, WidgetRoutes.SCANNER)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_barcode_scan),
+        WidgetIconButton(
+            icon = R.drawable.ic_barcode,
             contentDescription = context.getString(R.string.scan_widget_content_desc),
-            contentScale = ContentScale.Fit,
-            modifier = GlanceModifier.size(40.dp),
+            size = 48.dp,
+            primary = true,
+            radius = 12.dp,
+            glyph = 24.dp,
         )
     }
 }

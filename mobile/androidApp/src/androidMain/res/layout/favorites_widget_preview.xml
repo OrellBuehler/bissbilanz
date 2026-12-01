@@ -1,108 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Also used as android:initialLayout, so every element here must be a class
-     RemoteViews accepts (@RemoteView-annotated). A plain <View> is not one, and
-     the host silently falls back to its "Problem loading widget" error view. -->
+<!-- The picker's preview of the Favorites grid, also its initialLayout: favorite tiles on the
+     raised fill and free slots as hairline outlines with the accent "+", no numbers. Every
+     element here must be a class RemoteViews accepts (@RemoteView-annotated). A plain <View>
+     is not one, and the host silently falls back to its "Problem loading widget" error view. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
+    tools:ignore="UseAppTint"
+    android:background="@color/widget_ground"
+    android:gravity="center"
     android:orientation="vertical"
     android:padding="8dp">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
-
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_raised"
             android:importantForAccessibility="no" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
-            android:importantForAccessibility="no" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_empty"
+            android:importantForAccessibility="no"
+            android:padding="15dp"
+            android:src="@drawable/ic_widget_add"
+            android:tint="@color/widget_accent" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
-            android:importantForAccessibility="no" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_empty"
+            android:importantForAccessibility="no"
+            android:padding="15dp"
+            android:src="@drawable/ic_widget_add"
+            android:tint="@color/widget_accent" />
 
         <ImageView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="4dp"
-            android:background="?android:attr/colorControlNormal"
-            android:importantForAccessibility="no" />
-
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_tile_empty"
+            android:importantForAccessibility="no"
+            android:padding="15dp"
+            android:src="@drawable/ic_widget_add"
+            android:tint="@color/widget_accent" />
     </LinearLayout>
-
 </LinearLayout>

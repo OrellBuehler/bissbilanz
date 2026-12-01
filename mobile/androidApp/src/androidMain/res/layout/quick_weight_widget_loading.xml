@@ -1,28 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Shown by the host until the first Glance update lands. Separate from
-     quick_weight_widget_preview because that one carries a placeholder weight,
+     quick_weight_widget_preview because that one carries a sample weight,
      which would read as a real reading on a widget the user just placed. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
+    tools:ignore="UseAppTint"
+    android:background="@color/widget_ground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/WidgetText.Eyebrow"
+            android:text="@string/weight_widget_title" />
+
+        <TextView
+            style="@style/WidgetText.Body"
+            android:layout_marginTop="2dp"
+            android:maxLines="2"
+            android:text="@string/weight_widget_tap_to_log"
+            android:textColor="@color/widget_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <ImageView
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:src="@drawable/ic_widget_scale"
-        android:contentDescription="@string/weight_widget_title" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:layout_marginStart="8dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/weight_widget_tap_to_log"
-        android:textSize="12sp" />
-
+        android:background="@drawable/widget_button_secondary"
+        android:contentDescription="@string/weight_log_title"
+        android:padding="8dp"
+        android:src="@drawable/ic_widget_add"
+        android:tint="@color/widget_ink" />
 </LinearLayout>

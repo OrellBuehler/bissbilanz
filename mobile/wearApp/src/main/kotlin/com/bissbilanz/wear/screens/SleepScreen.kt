@@ -1,27 +1,35 @@
 package com.bissbilanz.wear.screens
 
 import android.content.Context
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.hierarchicalFocusGroup
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.CompactChip
-import androidx.wear.compose.material.ListHeader
-import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.bissbilanz.wear.R
 import com.bissbilanz.wear.WearSendResult
 import com.bissbilanz.wear.WearSleepLogRequest
 import com.bissbilanz.wear.WearState
 import com.bissbilanz.wear.WearStateRepository
+import com.bissbilanz.wear.ui.WearEyebrow
+import com.bissbilanz.wear.ui.WearLedger
+import com.bissbilanz.wear.ui.WearPrimaryChip
+import com.bissbilanz.wear.ui.WearStatusLine
+import com.bissbilanz.wear.ui.WearStepper
+import com.bissbilanz.wear.ui.WearType
 import com.bissbilanz.wear.wearString
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -46,7 +54,7 @@ fun SleepScreen(
     val listState = rememberScalingLazyListState()
     // The crown steps a value, as on the Apple Watch, so the list leaves it alone.
     ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize(), rotaryScrollableBehavior = null) {
-        item { ListHeader { Text(wearString(R.string.tab_sleep)) } }
+        item { WearEyebrow(wearString(R.string.tab_sleep)) }
 
         item {
             val sleep = state.sleep
@@ -60,16 +68,17 @@ fun SleepScreen(
                         sleep.quality.roundToInt().toString(),
                     )
                 },
-                style = MaterialTheme.typography.body2,
+                style = WearType.body,
+                color = if (sleep == null) WearLedger.secondary else WearLedger.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        item { StepperLabel(wearString(R.string.hours)) }
+        item { WearEyebrow(wearString(R.string.hours), modifier = Modifier.padding(top = 6.dp)) }
 
         item {
-            SleepStepperRow(
+            SleepStepper(
                 value = "${formatHours(hours)}h",
                 crownActive = crownField == SleepField.HOURS,
                 onSelect = { crownField = SleepField.HOURS },
@@ -77,10 +86,10 @@ fun SleepScreen(
             )
         }
 
-        item { StepperLabel(wearString(R.string.quality)) }
+        item { WearEyebrow(wearString(R.string.quality), modifier = Modifier.padding(top = 6.dp)) }
 
         item {
-            SleepStepperRow(
+            SleepStepper(
                 value = "$quality/10",
                 crownActive = crownField == SleepField.QUALITY,
                 onSelect = { crownField = SleepField.QUALITY },
@@ -89,7 +98,8 @@ fun SleepScreen(
         }
 
         item {
-            Chip(
+            WearPrimaryChip(
+                label = wearString(if (sending) R.string.sending else R.string.log_sleep),
                 onClick = {
                     // Held for the whole send: a second tap makes a second entry
                     // under its own request id, which nothing can deduplicate.
@@ -114,14 +124,12 @@ fun SleepScreen(
                     }
                 },
                 enabled = !sending,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ChipDefaults.primaryChipColors(),
-                label = { Text(wearString(if (sending) R.string.sending else R.string.log_sleep)) },
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
 
         outcome?.let { result ->
-            item { StatusLine(outcomeMessage(result)) }
+            item { WearStatusLine(outcomeMessage(result), outcomeColor(result)) }
         }
     }
 }
@@ -129,46 +137,36 @@ fun SleepScreen(
 private enum class SleepField { HOURS, QUALITY }
 
 /**
- * A −/+ stepper whose value the crown also steps while [crownActive]. Only the
- * active row's focus group is live, so the crown drives exactly one value.
+ * The Ledger stepper whose value the crown also steps while [crownActive], its outline ink
+ * then. Only the active row's focus group is live, so the crown drives exactly one value;
+ * tapping the other value, or its minus or plus, moves the crown there.
  */
 @Composable
-private fun SleepStepperRow(
+private fun SleepStepper(
     value: String,
     crownActive: Boolean,
     onSelect: () -> Unit,
     onStep: (Int) -> Unit,
 ) {
-    Row(
+    WearStepper(
+        value = value,
+        onDecrement = {
+            onSelect()
+            onStep(-1)
+        },
+        onIncrement = {
+            onSelect()
+            onStep(1)
+        },
+        decrementDescription = wearString(R.string.decrease),
+        incrementDescription = wearString(R.string.increase),
+        active = crownActive,
+        onValueClick = onSelect,
         modifier =
             Modifier
-                .fillMaxWidth()
                 .hierarchicalFocusGroup(active = crownActive)
                 .rotaryStepper(onStep),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompactChip(
-            onClick = {
-                onSelect()
-                onStep(-1)
-            },
-            label = { Text("−") },
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.title3,
-            color = if (crownActive) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
-            modifier = Modifier.clickable(onClick = onSelect),
-        )
-        CompactChip(
-            onClick = {
-                onSelect()
-                onStep(1)
-            },
-            label = { Text("+") },
-        )
-    }
+    )
 }
 
 /** [value] moved by [steps] half hours, kept within 0.5–24 h (the server caps a night at 1440 minutes). */
@@ -176,16 +174,6 @@ internal fun stepHours(
     value: Double,
     steps: Int,
 ): Double = (value + steps * 0.5).coerceIn(0.5, 24.0)
-
-@Composable
-private fun StepperLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.caption2,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
 
 internal fun formatHours(value: Double): String {
     val rounded = (value * 10).roundToInt() / 10.0

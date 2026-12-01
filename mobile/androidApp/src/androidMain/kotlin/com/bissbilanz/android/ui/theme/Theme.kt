@@ -16,28 +16,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-// The app's fixed graphic colours, kept as constants because many call sites pass them
-// around as data (a macro's colour, a chart series) and the home-screen widgets draw with
-// them. In the app, [ledgerTone] resolves the Ledger tone of the active theme for drawing
-// and [macroTextTone] a text-safe one; new code reads Ledger.colors directly.
-val CaloriesBlue = Color(0xFF3B82F6)
-val ProteinRed = Color(0xFFEF4444)
-val CarbsOrange = Color(0xFFF97316)
-val FatYellow = Color(0xFFEAB308)
-val FiberGreen = Color(0xFF22C55E)
-val WeightBlue = Color(0xFF2563EB)
-val TrendGreen = Color(0xFF059669)
-val ProjectionPurple = Color(0xFF8B5CF6)
-
-// Not a macro, but part of the same fixed colour language: fasting surfaces.
-val FastingIndigo = Color(0xFF6366F1)
-
-// The day-properties metrics. Deliberately outside the five macro hues so a
-// water or activity figure is never mistaken for calories or carbs, and the
-// same two tones are used on web and iOS.
-val WaterCyan = Color(0xFF06B6D4)
-val ActivityViolet = Color(0xFF8B5CF6)
-
 /** The official Nutri-Score letter colours, A to E. */
 val NutriScoreColors =
     listOf(Color(0xFF038141), Color(0xFF85BB2F), Color(0xFFFECB02), Color(0xFFEE8100), Color(0xFFE63E11))
@@ -49,72 +27,23 @@ val NovaColors = listOf(Color(0xFF038141), Color(0xFFFECB02), Color(0xFFEE8100),
 fun onScaleColor(background: Color): Color = if (background.luminance() > 0.3f) LightLedgerColors.ink else Color.White
 
 /**
- * Text-safe equivalents of the macro colours, resolved per theme.
- *
- * Ledger keeps macro colours to bars, but screens not yet converted still colour some text
- * with them. Every tone here clears 4.5:1 against the ground of its own scheme.
+ * Text-safe tones outside the Ledger tokens, resolved per theme. Water sits deliberately
+ * outside the macro hues, so a water figure is never mistaken for calories or carbs; the
+ * tone clears 4.5:1 against the ground of its own scheme.
  */
 @Immutable
 data class MacroPalette(
-    val calories: Color,
-    val protein: Color,
-    val carbs: Color,
-    val fat: Color,
-    val fiber: Color,
-    val fasting: Color,
     val water: Color,
-    val activity: Color,
 )
 
-private val LightMacroPalette =
-    MacroPalette(
-        calories = LightLedgerColors.accent,
-        protein = LightLedgerColors.protein,
-        carbs = Color(0xFFC2410C),
-        fat = Color(0xFFA16207),
-        fiber = LightLedgerColors.positive,
-        fasting = Color(0xFF4F46E5),
-        water = Color(0xFF0E7490),
-        activity = Color(0xFF7C3AED),
-    )
+private val LightMacroPalette = MacroPalette(water = Color(0xFF0E7490))
 
-private val DarkMacroPalette =
-    MacroPalette(
-        calories = DarkLedgerColors.accent,
-        protein = DarkLedgerColors.protein,
-        carbs = DarkLedgerColors.carbs,
-        fat = DarkLedgerColors.fat,
-        fiber = DarkLedgerColors.fiber,
-        fasting = Color(0xFFA5B4FC),
-        water = Color(0xFF22D3EE),
-        activity = Color(0xFFA78BFA),
-    )
+private val DarkMacroPalette = MacroPalette(water = Color(0xFF22D3EE))
 
 val LocalMacroPalette = staticCompositionLocalOf { LightMacroPalette }
 
 /** True when the app is rendering its dark scheme, for call sites that must branch. */
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
-
-/**
- * The readable counterpart of a macro tone, for use as text or icon colour. Any colour that
- * isn't part of the macro language is returned unchanged.
- */
-@Composable
-@ReadOnlyComposable
-fun Color.macroTextTone(): Color {
-    val palette = LocalMacroPalette.current
-    return when (this) {
-        CaloriesBlue, WeightBlue -> palette.calories
-        ProteinRed -> palette.protein
-        CarbsOrange -> palette.carbs
-        FatYellow -> palette.fat
-        FiberGreen, TrendGreen -> palette.fiber
-        FastingIndigo -> palette.fasting
-        WaterCyan -> palette.water
-        ActivityViolet, ProjectionPurple -> palette.activity
-        else -> this
-    }
-}
 
 object MacroColors {
     val current: MacroPalette

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the widget gallery the design review shots capture. Exported so the
+     screenshot script can start it with adb. The manifest merger reads AGP's src/debug here,
+     while the Kotlin source of the debug variant lives in src/androidDebug/kotlin. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
+        <activity
+            android:name=".widget.WidgetGalleryActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Bissbilanz" />
+    </application>
+</manifest>

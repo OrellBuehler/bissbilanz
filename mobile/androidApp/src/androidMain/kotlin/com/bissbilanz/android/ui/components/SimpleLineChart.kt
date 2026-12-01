@@ -26,7 +26,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.ledgerTone
 import com.bissbilanz.android.util.formatLocalizedNumber
 
 /**
@@ -51,7 +50,7 @@ fun SimpleLineChart(
     if (data.isEmpty()) return
     val maxVal = data.max()
     val minVal = data.min()
-    val line = color.ledgerTone()
+    val line = color
     val hairline = Ledger.colors.hairline
     val secondary = Ledger.colors.secondary
     val ground = Ledger.colors.ground
