@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The picker's preview of the Macros widget at its 4x1 size: calories left as the first
-     column, then the four macros. Only classes RemoteViews accepts (no plain <View>). -->
+     column, then the four macros, values at 13sp as the widget sets them in columns this
+     narrow. Only classes RemoteViews accepts (no plain <View>). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -24,7 +25,8 @@
             style="@style/WidgetText.Value"
             android:layout_marginTop="2dp"
             android:text="@string/widget_preview_kcal_left"
-            android:textColor="@color/widget_accent" />
+            android:textColor="@color/widget_accent"
+            android:textSize="13sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -47,10 +49,199 @@
         </FrameLayout>
     </LinearLayout>
 
-    <include
-        layout="@layout/widget_preview_macros"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_weight="4.3" />
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/widget_macro_protein" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="bottom">
+
+            <TextView
+                style="@style/WidgetText.Value"
+                android:text="@string/widget_preview_protein"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/WidgetText.Suffix"
+                android:paddingBottom="1dp"
+                android:text="@string/widget_preview_protein_goal" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp">
+
+            <ImageView style="@style/WidgetPreviewBar" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:weightSum="1">
+
+                <ImageView
+                    style="@style/WidgetPreviewBar"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.65"
+                    android:backgroundTint="@color/widget_protein" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/widget_macro_carbs" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="bottom">
+
+            <TextView
+                style="@style/WidgetText.Value"
+                android:text="@string/widget_preview_carbs"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/WidgetText.Suffix"
+                android:paddingBottom="1dp"
+                android:text="@string/widget_preview_carbs_goal" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp">
+
+            <ImageView style="@style/WidgetPreviewBar" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:weightSum="1">
+
+                <ImageView
+                    style="@style/WidgetPreviewBar"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.73"
+                    android:backgroundTint="@color/widget_carbs" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/widget_macro_fat" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="bottom">
+
+            <TextView
+                style="@style/WidgetText.Value"
+                android:text="@string/widget_preview_fat"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/WidgetText.Suffix"
+                android:paddingBottom="1dp"
+                android:text="@string/widget_preview_fat_goal" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp">
+
+            <ImageView style="@style/WidgetPreviewBar" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:weightSum="1">
+
+                <ImageView
+                    style="@style/WidgetPreviewBar"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.73"
+                    android:backgroundTint="@color/widget_fat" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/widget_macro_fiber" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="bottom">
+
+            <TextView
+                style="@style/WidgetText.Value"
+                android:text="@string/widget_preview_fiber"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/WidgetText.Suffix"
+                android:paddingBottom="1dp"
+                android:text="@string/widget_preview_fiber_goal" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp">
+
+            <ImageView style="@style/WidgetPreviewBar" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:weightSum="1">
+
+                <ImageView
+                    style="@style/WidgetPreviewBar"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.7"
+                    android:backgroundTint="@color/widget_fiber" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
 </LinearLayout>
