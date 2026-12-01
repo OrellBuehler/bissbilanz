@@ -11,6 +11,7 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import type { DexieFood } from '$lib/db/types';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 
 	const unitLabels: Record<string, () => string> = {
@@ -29,10 +30,12 @@
 
 	type Props = {
 		ingredient: { foodId: string; quantity: number; servingUnit: string };
+		/** 1-based position, for the accessible names of the row's controls. */
+		index?: number;
 		onRemove?: () => void;
 	};
 
-	let { ingredient, onRemove = () => {} }: Props = $props();
+	let { ingredient = $bindable(), index = 1, onRemove = () => {} }: Props = $props();
 
 	let foodPickerOpen = $state(false);
 	let foodQuery = $state('');
@@ -72,25 +75,38 @@
 				)
 			: servingUnitValues
 	);
+
+	const label = $derived(selectedFood?.name || m.ledger_day_ingredient_n({ n: index }));
 </script>
 
-<div class="flex items-center gap-2">
+<!-- A ledger row: the food on the left (opens the picker), amount and unit fields, remove. -->
+<div class="flex min-h-15 min-w-0 items-center gap-2 border-b border-hairline py-2">
 	<Popover.Root bind:open={foodPickerOpen}>
-		<Popover.Trigger class="flex-1">
+		<Popover.Trigger>
 			{#snippet child({ props })}
-				<Button
+				<button
 					{...props}
-					variant="outline"
+					type="button"
 					role="combobox"
 					aria-expanded={foodPickerOpen}
-					class="w-full min-w-0 flex-1 justify-between font-normal"
+					aria-label={selectedFood?.name
+						? `${m.recipe_form_select_food()}: ${selectedFood.name}`
+						: m.recipe_form_select_food()}
+					class="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left transition-colors hover:bg-raised"
 				>
-					<span class="truncate">{selectedFood?.name || m.recipe_form_select_food()}</span>
-					<ChevronsUpDown class="size-4 shrink-0 opacity-50" />
-				</Button>
+					<span
+						class={cn(
+							'type-body-dense min-w-0 flex-1 break-words',
+							selectedFood?.name ? 'text-ink' : 'text-ink-secondary'
+						)}
+					>
+						{selectedFood?.name || m.recipe_form_select_food()}
+					</span>
+					<ChevronsUpDown class="size-4 shrink-0 text-ink-tertiary" />
+				</button>
 			{/snippet}
 		</Popover.Trigger>
-		<Popover.Content class="w-[--bits-popover-anchor-width] p-0">
+		<Popover.Content class="w-[min(22rem,calc(100vw-2rem))] p-0" align="start">
 			<Command.Root shouldFilter={false}>
 				<Command.Input placeholder={m.add_food_search_placeholder()} bind:value={foodQuery} />
 				<Command.List>
@@ -107,8 +123,9 @@
 		</Popover.Content>
 	</Popover.Root>
 	<NumberInput
-		class="w-20"
+		class="h-10 w-[4.5rem] shrink-0 text-right font-mono"
 		placeholder={m.recipe_form_qty()}
+		aria-label="{m.recipe_form_qty()} · {label}"
 		bind:value={() => ingredient.quantity, (v) => (ingredient.quantity = v ?? 0.1)}
 	/>
 	<Select.Root
@@ -116,8 +133,11 @@
 		value={ingredient.servingUnit}
 		onValueChange={(v) => (ingredient.servingUnit = v)}
 	>
-		<Select.Trigger class="w-24">
-			{unitLabels[ingredient.servingUnit]?.() ?? ingredient.servingUnit}
+		<Select.Trigger
+			class="h-10 w-[4.75rem] shrink-0 font-mono"
+			aria-label="{m.recipe_form_unit()} · {label}"
+		>
+			{ingredient.servingUnit === 'fl_oz' ? 'fl oz' : ingredient.servingUnit}
 		</Select.Trigger>
 		<Select.Content>
 			{#each compatibleUnits as unit}
@@ -125,7 +145,14 @@
 			{/each}
 		</Select.Content>
 	</Select.Root>
-	<Button variant="ghost" size="icon" onclick={onRemove}>
-		<X class="size-4 text-destructive" />
+	<Button
+		type="button"
+		variant="ghost"
+		size="icon"
+		class="-mr-2.5 text-destructive hover:text-destructive"
+		aria-label={m.ledger_day_ingredient_remove({ name: label })}
+		onclick={onRemove}
+	>
+		<X class="size-5" />
 	</Button>
 </div>

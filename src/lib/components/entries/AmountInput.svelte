@@ -1,8 +1,7 @@
 <script lang="ts">
-	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import { round2 } from '$lib/utils/number';
+	import { formatGrams } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	const inputId = $props.id();
@@ -11,134 +10,75 @@
 		servings: number;
 		servingSize?: number | null;
 		servingUnit?: string | null;
-		caloriesPerServing?: number | null;
 		estimated?: boolean;
 		onServingsChange: (servings: number) => void;
 	};
 
-	let {
-		servings,
-		servingSize,
-		servingUnit,
-		caloriesPerServing,
-		estimated = false,
-		onServingsChange
-	}: Props = $props();
-
-	let mode: 'servings' | 'unit' = $state('servings');
-	let unitAmount = $state<number | null>(0);
-
-	// Local mirror of the `servings` prop for the NumberInput binding: keeps
-	// whatever the user is currently typing (including transient invalid
-	// values) without forcing it back to the last valid value, and only
-	// propagates upward via onServingsChange once the entry is valid (>0) —
-	// matching the previous manual-oninput validation behavior.
-	// svelte-ignore state_referenced_locally
-	let servingsValue = $state<number | null>(servings);
-
-	$effect(() => {
-		servingsValue = servings;
-	});
+	let { servings, servingSize, servingUnit, estimated = false, onServingsChange }: Props = $props();
 
 	const hasServingSize = $derived(!!servingSize && !!servingUnit);
 	// An estimate only previews the amount: typing grams against it would log the wrong servings.
-	const hasServingInfo = $derived(hasServingSize && !estimated);
+	const editable = $derived(hasServingSize && !estimated);
 
+	const round1 = (v: number) => Math.round(v * 10) / 10;
+	const amount = $derived(
+		servingSize
+			? estimated
+				? Math.round(servings * servingSize)
+				: round1(servings * servingSize)
+			: 0
+	);
+
+	// Local mirror of the amount so a half-typed value is not forced back while typing;
+	// only a valid amount (> 0) goes up as servings.
+	let draft = $state<number | null>(null);
 	$effect(() => {
-		if (mode === 'servings' && hasServingInfo && servingSize) {
-			unitAmount = Math.round(servings * servingSize * 10) / 10;
-		}
+		draft = amount;
 	});
 
-	const previewAmount = $derived.by(() => {
-		if (!hasServingSize || !servingSize || !servingUnit) return null;
-		const amount = estimated
-			? Math.round(servings * servingSize)
-			: Math.round(servings * servingSize * 10) / 10;
-		return m.amount_preview_equals({ amount: String(amount), unit: servingUnit });
-	});
-
-	const previewKcal = $derived.by(() => {
-		if (caloriesPerServing == null) return null;
-		const kcal = Math.round(servings * caloriesPerServing);
-		return m.amount_preview_kcal({ kcal: String(kcal) });
-	});
-
-	const handleServingsChange = (val: number | null) => {
-		servingsValue = val;
-		if (val != null && val > 0) {
-			onServingsChange(val);
-		}
-	};
-
-	const handleUnitChange = (val: number | null) => {
-		unitAmount = val;
+	const handleAmountChange = (val: number | null) => {
+		draft = val;
 		if (val != null && val > 0 && servingSize) {
 			onServingsChange(Math.round((val / servingSize) * 1000) / 1000);
 		}
 	};
 
-	const handleModeChange = (value: string | undefined) => {
-		if (value === 'servings' || value === 'unit') {
-			mode = value;
-		}
-	};
+	const servingsText = $derived(String(Math.round(servings * 100) / 100));
 </script>
 
-<div class="grid gap-2">
-	{#if hasServingInfo}
-		<div class="flex items-center gap-2">
-			<Label for={inputId} class="shrink-0"
-				>{mode === 'servings' ? m.amount_mode_servings() : m.amount_mode_unit()}</Label
-			>
-			<ToggleGroup.Root type="single" value={mode} onValueChange={handleModeChange} class="ml-auto">
-				<ToggleGroup.Item value="servings" class="h-7 px-2 text-xs"
-					>{m.amount_mode_servings()}</ToggleGroup.Item
+<!-- The entry's amount as a ledger row: "1.2 × 50 g" and the amount itself, editable in its unit. -->
+{#if hasServingSize && servingSize && servingUnit}
+	<div class="flex min-h-14 min-w-0 items-center gap-3 border-b border-hairline py-2">
+		<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+			{#if editable}
+				<Label for={inputId} class="type-body text-base leading-[1.4] font-normal text-ink"
+					>{m.amount_mode_unit()}</Label
 				>
-				<ToggleGroup.Item value="unit" class="h-7 px-2 text-xs"
-					>{m.amount_mode_unit()}</ToggleGroup.Item
-				>
-			</ToggleGroup.Root>
-		</div>
-	{:else}
-		<Label for={inputId}>{m.amount_mode_servings()}</Label>
-	{/if}
-
-	{#if mode === 'servings' || !hasServingInfo}
-		<div class="flex items-center gap-2">
-			<NumberInput
-				id={inputId}
-				bind:value={() => servingsValue, handleServingsChange}
-				class="min-w-0 flex-1"
-			/>
-			{#if previewAmount || previewKcal}
-				<span class="shrink-0 text-xs text-muted-foreground">
-					{#if previewAmount}{previewAmount}{/if}
-					{#if previewAmount && previewKcal}{' '}{/if}
-					{#if previewKcal}({previewKcal}){/if}
-				</span>
+			{:else}
+				<span class="type-body text-ink">{m.amount_mode_unit()}</span>
 			{/if}
-		</div>
-		{#if estimated && previewAmount}
-			<span class="text-xs text-muted-foreground">{m.amount_estimated_hint()}</span>
-		{/if}
-	{:else}
-		<div class="flex items-center gap-2">
-			<NumberInput
-				id={inputId}
-				bind:value={() => unitAmount, handleUnitChange}
-				class="min-w-0 flex-1"
-			/>
-			<span class="shrink-0 text-sm text-muted-foreground">{servingUnit}</span>
-		</div>
-		{#if previewKcal}
-			<span class="text-xs text-muted-foreground">
-				{m.amount_preview_equals({
-					amount: String(round2(servings)),
-					unit: ` ${m.amount_mode_servings().toLowerCase()}`
-				})}
-				({previewKcal})
+			<span class="type-meta text-ink-secondary">
+				{servingsText} × {formatGrams(servingSize)}
+				{servingUnit}
 			</span>
+			{#if estimated}
+				<span class="type-label text-ink-secondary">{m.amount_estimated_hint()}</span>
+			{/if}
+		</span>
+		{#if editable}
+			<div class="relative w-32 shrink-0">
+				<NumberInput
+					id={inputId}
+					bind:value={() => draft, handleAmountChange}
+					class="h-10 pr-10 text-right font-mono"
+				/>
+				<span
+					class="type-label pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-secondary"
+					aria-hidden="true">{servingUnit}</span
+				>
+			</div>
+		{:else}
+			<span class="type-row-value shrink-0 text-ink-secondary">≈ {amount} {servingUnit}</span>
 		{/if}
-	{/if}
-</div>
+	</div>
+{/if}

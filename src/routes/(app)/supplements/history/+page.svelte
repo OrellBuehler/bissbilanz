@@ -1,14 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { today, shiftDate, daysAgo } from '$lib/utils/dates';
-	import * as Card from '$lib/components/ui/card/index.js';
+	import { today, daysAgo } from '$lib/utils/dates';
+	import { rangeLabel, shortDayLabel } from '$lib/utils/ledger-dates';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import { cn } from '$lib/utils';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { isSupplementDue } from '$lib/utils/supplements';
 	import type { ScheduleType } from '$lib/supplement-units';
 	import { api } from '$lib/api/client';
@@ -43,7 +49,7 @@
 	};
 
 	let from = $state(daysAgo(30));
-	let to = $state(shiftDate(today(), 1));
+	let to = $state(today());
 	let history: HistoryEntry[] = $state([]);
 	let expandedItems = $state(new Set<string>());
 
@@ -88,10 +94,11 @@
 		}
 
 		const days: DayAdherence[] = [];
-		const fromDate = new Date(from + 'T00:00:00');
-		const toDate = new Date(to + 'T00:00:00');
+		// Walk the days in UTC so no time zone turns a date into the day before.
+		const fromDate = new Date(from + 'T00:00:00Z');
+		const toDate = new Date(to + 'T00:00:00Z');
 
-		for (let d = new Date(toDate); d >= fromDate; d.setDate(d.getDate() - 1)) {
+		for (let d = new Date(toDate); d >= fromDate; d.setUTCDate(d.getUTCDate() - 1)) {
 			const dateStr = d.toISOString().slice(0, 10);
 			const due = activeSupplements.filter((s: DexieSupplement) =>
 				isSupplementDue(
@@ -121,131 +128,181 @@
 		return days;
 	});
 
+	const totals = $derived.by(() => {
+		let taken = 0;
+		let total = 0;
+		for (const day of adherenceByDay) {
+			taken += day.taken.length;
+			total += day.taken.length + day.missed.length;
+		}
+		return { taken, total, share: total > 0 ? Math.round((taken / total) * 100) : 0 };
+	});
+
 	onMount(() => {
 		supplementService.refresh();
 		loadHistory();
 	});
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4 pb-4">
-	<div class="rounded-lg border bg-card p-3 sm:p-4">
-		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-			<div class="space-y-1">
-				<Label for="from">{m.supplements_history_from()}</Label>
-				<Input id="from" type="date" bind:value={from} class="w-full min-w-0" />
+<svelte:head>
+	<title>{m.supplements_history_title()} — {m.app_title()}</title>
+</svelte:head>
+
+{#snippet dayItem(day: DayAdherence, item: DayItem, taken: boolean)}
+	{@const itemKey = `${day.date}-${taken ? 'taken' : 'missed'}-${item.name}`}
+	{@const expandable = item.ingredients.length > 1}
+	{@const expanded = expandedItems.has(itemKey)}
+	<li class="border-b border-hairline">
+		<LedgerRow
+			divider={false}
+			labelSize="body"
+			ariaLabel="{item.name}, {taken ? m.supplements_taken() : m.supplements_history_missed()}"
+			onclick={expandable ? () => toggleExpand(itemKey) : undefined}
+		>
+			{#snippet leading()}
+				{#if taken}
+					<Check class="size-[18px] shrink-0 text-positive" strokeWidth={2.2} aria-hidden="true" />
+				{:else}
+					<X class="size-[18px] shrink-0 text-destructive" strokeWidth={2.2} aria-hidden="true" />
+				{/if}
+			{/snippet}
+			{#snippet labelContent()}
+				<span
+					class={cn('type-body min-w-0 break-words', taken ? 'text-ink' : 'text-ink-secondary')}
+				>
+					{item.name}{#if item.ingredients.length === 1 && item.ingredients[0].detail}<span
+							class="type-label num ml-1.5 text-ink-secondary">{item.ingredients[0].detail}</span
+						>{:else if expandable}<span class="type-label ml-1.5 text-ink-secondary"
+							>{m.supplements_ingredient_count({ count: String(item.ingredients.length) })}</span
+						>{/if}
+				</span>
+			{/snippet}
+			{#snippet valueContent()}
+				{#if expandable}
+					<ChevronDown
+						class={cn('size-4 text-ink-tertiary transition-transform', expanded && 'rotate-180')}
+						aria-hidden="true"
+					/>
+				{/if}
+			{/snippet}
+		</LedgerRow>
+		{#if expandable && expanded}
+			<ul class="flex flex-col gap-1 pb-3 pl-[30px]">
+				{#each item.ingredients as ing, i (i)}
+					<li class="type-label break-words text-ink-secondary">
+						{ing.name}{#if ing.detail}<span class="num ml-1.5">{ing.detail}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</li>
+{/snippet}
+
+<div class="flex flex-col gap-[22px]">
+	<ScreenHeader
+		title={m.supplements_history_title()}
+		backHref="/supplements"
+		backLabel={m.supplements_title()}
+	/>
+
+	<div class="grid gap-x-14 gap-y-[22px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+		<section class="flex min-w-0 flex-col gap-2" aria-label={m.supplements_history_title()}>
+			{#if from && to && from <= to}
+				<p class="type-eyebrow num text-ink-secondary">{rangeLabel(from, to)}</p>
+			{/if}
+			<HeroNumber
+				value="{totals.share}%"
+				size="figure"
+				tone="ink"
+				progress={totals.total > 0 ? totals.taken / totals.total : 0}
+				barClass="bg-positive"
+				progressLabel={m.supplements_history_title()}
+				progressText={m.ledger_day_taken_of({ taken: totals.taken, total: totals.total })}
+			>
+				{#snippet aside()}
+					<span class="type-unit text-ink">
+						{m.ledger_day_taken()}<span class="num">{`, ${totals.taken}/${totals.total}`}</span>
+					</span>
+				{/snippet}
+			</HeroNumber>
+		</section>
+
+		<section class="flex min-w-0 flex-col" aria-labelledby="supplement-history-period">
+			<SectionHeader id="supplement-history-period" title={m.ledger_day_period()} />
+			<LedgerRow labelSize="body" class="min-h-14">
+				{#snippet labelContent()}
+					<Label
+						for="supplement-history-from"
+						class="type-body text-base leading-[1.4] font-normal text-ink"
+					>
+						{m.supplements_history_from()}
+					</Label>
+				{/snippet}
+				{#snippet valueContent()}
+					<Input
+						id="supplement-history-from"
+						type="date"
+						bind:value={from}
+						class="h-10 w-44 font-mono"
+					/>
+				{/snippet}
+			</LedgerRow>
+			<LedgerRow labelSize="body" class="min-h-14">
+				{#snippet labelContent()}
+					<Label
+						for="supplement-history-to"
+						class="type-body text-base leading-[1.4] font-normal text-ink"
+					>
+						{m.supplements_history_to()}
+					</Label>
+				{/snippet}
+				{#snippet valueContent()}
+					<Input
+						id="supplement-history-to"
+						type="date"
+						bind:value={to}
+						class="h-10 w-44 font-mono"
+					/>
+				{/snippet}
+			</LedgerRow>
+			<div class="pt-4">
+				<Button class="w-full" onclick={loadHistory}>{m.supplements_history_filter()}</Button>
 			</div>
-			<div class="space-y-1">
-				<Label for="to">{m.supplements_history_to()}</Label>
-				<Input id="to" type="date" bind:value={to} class="w-full min-w-0" />
-			</div>
-		</div>
-		<div class="mt-3 flex">
-			<Button class="w-full sm:w-auto" onclick={loadHistory}>
-				{m.supplements_history_filter()}
-			</Button>
-		</div>
+		</section>
 	</div>
 
 	{#if adherenceByDay.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">
-			{m.supplements_history_empty()}
-		</p>
+		<EmptyState title={m.supplements_history_empty()} />
 	{:else}
-		<div class="space-y-3">
+		<div class="grid gap-x-14 gap-y-[22px] xl:grid-cols-2">
 			{#each adherenceByDay as day (day.date)}
-				<Card.Root>
-					<Card.Header
-						class="flex flex-col items-start justify-between gap-1 pb-2 sm:flex-row sm:items-center"
-					>
-						<Card.Title class="text-sm font-medium">{day.date}</Card.Title>
-						<span class="text-xs text-muted-foreground">
-							{m.supplements_history_adherence({
-								taken: String(day.taken.length),
-								total: String(day.taken.length + day.missed.length)
-							})}
-						</span>
-					</Card.Header>
-					<Card.Content>
-						<div class="space-y-1">
-							{#each day.taken as item}
-								{@const itemKey = `${day.date}-taken-${item.name}`}
-								<div>
-									<button
-										type="button"
-										class="flex w-full min-w-0 items-start gap-2 rounded px-1 py-1 text-left text-sm hover:bg-muted/50 {item
-											.ingredients.length > 0
-											? 'cursor-pointer'
-											: 'cursor-default'}"
-										aria-expanded={expandedItems.has(itemKey)}
-										onclick={() => item.ingredients.length > 0 && toggleExpand(itemKey)}
-									>
-										<Check class="size-4 text-green-500 shrink-0" />
-										{#if item.ingredients.length > 0}
-											{#if expandedItems.has(itemKey)}
-												<ChevronDown class="size-3 shrink-0" />
-											{:else}
-												<ChevronRight class="size-3 shrink-0" />
-											{/if}
-										{/if}
-										<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-											<span class="min-w-0 wrap-break-word">{item.name}</span>
-											{#if item.ingredients.length === 1}
-												<span class="text-muted-foreground">{item.ingredients[0].detail}</span>
-											{/if}
-										</span>
-									</button>
-									{#if item.ingredients.length > 0 && expandedItems.has(itemKey)}
-										<div class="ml-10 mt-1 mb-1 space-y-0.5">
-											{#each item.ingredients as ing}
-												<div class="wrap-break-word text-xs text-muted-foreground">
-													{ing.name}{ing.detail ? ` — ${ing.detail}` : ''}
-												</div>
-											{/each}
-										</div>
-									{/if}
-								</div>
-							{/each}
-							{#each day.missed as item}
-								{@const itemKey = `${day.date}-missed-${item.name}`}
-								<div>
-									<button
-										type="button"
-										class="flex w-full min-w-0 items-start gap-2 rounded px-1 py-1 text-left text-sm hover:bg-muted/50 {item
-											.ingredients.length > 0
-											? 'cursor-pointer'
-											: 'cursor-default'}"
-										aria-expanded={expandedItems.has(itemKey)}
-										onclick={() => item.ingredients.length > 0 && toggleExpand(itemKey)}
-									>
-										<X class="size-4 text-red-500 shrink-0" />
-										{#if item.ingredients.length > 0}
-											{#if expandedItems.has(itemKey)}
-												<ChevronDown class="size-3 shrink-0" />
-											{:else}
-												<ChevronRight class="size-3 shrink-0" />
-											{/if}
-										{/if}
-										<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-											<span class="min-w-0 wrap-break-word text-muted-foreground">{item.name}</span>
-											{#if item.ingredients.length === 1}
-												<span class="text-muted-foreground">{item.ingredients[0].detail}</span>
-											{/if}
-										</span>
-									</button>
-									{#if item.ingredients.length > 0 && expandedItems.has(itemKey)}
-										<div class="ml-10 mt-1 mb-1 space-y-0.5">
-											{#each item.ingredients as ing}
-												<div class="wrap-break-word text-xs text-muted-foreground">
-													{ing.name}{ing.detail ? ` — ${ing.detail}` : ''}
-												</div>
-											{/each}
-										</div>
-									{/if}
-								</div>
-							{/each}
-						</div>
-					</Card.Content>
-				</Card.Root>
+				<section class="flex min-w-0 flex-col" aria-labelledby="supplement-day-{day.date}">
+					<SectionHeader id="supplement-day-{day.date}" title={shortDayLabel(day.date)}>
+						{#snippet trailing()}
+							<span
+								class={cn(
+									'type-label flex h-9 items-center',
+									day.missed.length === 0 ? 'font-semibold text-positive' : 'text-ink-secondary'
+								)}
+							>
+								<span
+									><NumText
+										format={(v) => m.ledger_day_taken_count({ count: v })}
+										value="{day.taken.length}/{day.taken.length + day.missed.length}"
+									/></span
+								>
+							</span>
+						{/snippet}
+					</SectionHeader>
+					<ul class="flex flex-col">
+						{#each day.taken as item (item.name)}
+							{@render dayItem(day, item, true)}
+						{/each}
+						{#each day.missed as item (item.name)}
+							{@render dayItem(day, item, false)}
+						{/each}
+					</ul>
+				</section>
 			{/each}
 		</div>
 	{/if}

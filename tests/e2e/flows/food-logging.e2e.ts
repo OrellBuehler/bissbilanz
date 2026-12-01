@@ -54,7 +54,8 @@ test('edit an entry changes its servings and totals', async ({ page }) => {
 	await entryRow(page, /^Chicken Breast\s*150\s*g/).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
-	await dialog.locator('input').first().fill('2');
+	// The servings stepper sits beside Save in the sheet's bottom bar.
+	await dialog.getByRole('group', { name: 'Servings' }).getByRole('textbox').fill('2');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(entryRow(page, /^Chicken Breast\s*200\s*g/)).toBeVisible();
 	await expect(page.getByText('610').first()).toBeVisible();

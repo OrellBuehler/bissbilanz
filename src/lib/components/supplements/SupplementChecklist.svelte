@@ -1,8 +1,8 @@
 <script lang="ts">
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import Pill from '@lucide/svelte/icons/pill';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import SupplementCheckRow from './SupplementCheckRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type ChecklistItem = {
@@ -10,18 +10,12 @@
 			id: string;
 			name: string;
 			timeOfDay: string | null;
+			scheduleType?: string;
+			scheduleDays?: number[] | null;
 			ingredients?: { foodId: string; food: { name: string; ingredientsText?: string | null } }[];
 		};
 		taken: boolean;
 		takenAt: string | null;
-	};
-
-	const dosageSummary = (
-		ings: { food: { ingredientsText?: string | null } }[] | undefined
-	): string => {
-		if (!ings || ings.length === 0) return '';
-		if (ings.length === 1) return ings[0].food.ingredientsText ?? '';
-		return '';
 	};
 
 	let {
@@ -34,96 +28,55 @@
 
 	const takenCount = $derived(checklist.filter((c) => c.taken).length);
 
-	const timeLabels: Record<string, () => string> = {
-		morning: () => m.supplements_time_morning(),
-		noon: () => m.supplements_time_noon(),
-		evening: () => m.supplements_time_evening(),
-		anytime: () => m.supplements_time_anytime()
-	};
+	// Morning first, anytime last, as on the Supplements page.
+	const timeOrder = ['morning', 'noon', 'evening'];
+	const ordered = $derived(
+		[...checklist].sort((a, b) => {
+			const ai = timeOrder.indexOf(a.supplement.timeOfDay ?? '');
+			const bi = timeOrder.indexOf(b.supplement.timeOfDay ?? '');
+			return (ai < 0 ? timeOrder.length : ai) - (bi < 0 ? timeOrder.length : bi);
+		})
+	);
 
-	const timeOrder: (string | null)[] = ['morning', 'noon', 'evening', null];
-
-	const grouped = $derived.by(() => {
-		const groups = new Map<string | null, ChecklistItem[]>();
-		for (const item of checklist) {
-			const key = item.supplement.timeOfDay ?? null;
-			if (!groups.has(key)) groups.set(key, []);
-			groups.get(key)!.push(item);
-		}
-		return timeOrder
-			.filter((t) => groups.has(t))
-			.map((t) => ({ timeOfDay: t, items: groups.get(t)! }));
-	});
+	const allTaken = $derived(checklist.length > 0 && takenCount === checklist.length);
 </script>
 
-<DashboardCard title={m.dashboard_supplements()} Icon={Pill} tone="primary">
+<!-- Today's supplements as a check list; the header says how many are taken. -->
+<DashboardCard title={m.dashboard_supplements()} contentClass="pt-0">
 	{#snippet headerRight()}
 		{#if checklist.length > 0}
-			<span class="text-muted-foreground max-w-[11rem] text-right text-xs sm:text-sm">
-				{#if takenCount === checklist.length}
+			<span
+				class="type-label flex h-9 items-center {allTaken
+					? 'font-semibold text-positive'
+					: 'text-ink-secondary'}"
+			>
+				{#if allTaken}
 					{m.dashboard_supplements_all_taken()}
 				{:else}
-					{m.dashboard_supplements_progress({
-						taken: String(takenCount),
-						total: String(checklist.length)
-					})}
+					<span
+						><NumText
+							format={(v) => m.ledger_day_taken_count({ count: v })}
+							value="{takenCount}/{checklist.length}"
+						/></span
+					>
 				{/if}
 			</span>
 		{/if}
+		<SectionAction label={m.supplements_title()} href="/supplements">
+			{m.insights_see_more()}
+		</SectionAction>
 	{/snippet}
 	{#if checklist.length === 0}
-		<p class="text-muted-foreground text-sm">{m.supplements_empty()}</p>
+		<p class="type-label flex min-h-10 items-center border-b border-hairline text-ink-secondary">
+			{m.supplements_empty()}
+		</p>
 	{:else}
-		<div class="space-y-2">
-			{#each grouped as group}
-				{#if grouped.length > 1}
-					<p class="text-xs text-muted-foreground px-1 pt-2 font-medium first:pt-0">
-						{timeLabels[group.timeOfDay ?? 'anytime']()}
-					</p>
-				{/if}
-				{#each group.items as item (item.supplement.id)}
-					<label
-						class="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-background/60 p-2.5 transition-colors hover:border-primary/20 hover:bg-background dark:hover:border-primary/15"
-					>
-						<Checkbox
-							checked={item.taken}
-							onCheckedChange={(checked) => onToggle(item.supplement.id, !!checked)}
-						/>
-						<div class="min-w-0 flex-1">
-							<div
-								class={item.taken
-									? 'text-muted-foreground line-through break-words'
-									: 'break-words'}
-							>
-								{item.supplement.name}
-							</div>
-							<span class="text-muted-foreground mt-0.5 block text-xs sm:hidden">
-								{dosageSummary(item.supplement.ingredients)}
-								{#if item.supplement.ingredients && item.supplement.ingredients.length > 1}
-									<span class="text-xs"
-										>{m.supplements_ingredient_count({
-											count: String(item.supplement.ingredients.length)
-										})}</span
-									>
-								{/if}
-							</span>
-						</div>
-						<span class="text-muted-foreground ml-auto hidden text-sm sm:block">
-							{dosageSummary(item.supplement.ingredients)}
-							{#if item.supplement.ingredients && item.supplement.ingredients.length > 1}
-								<span class="text-xs"
-									>{m.supplements_ingredient_count({
-										count: String(item.supplement.ingredients.length)
-									})}</span
-								>
-							{/if}
-						</span>
-					</label>
-				{/each}
-			{/each}
-		</div>
+		{#each ordered as item (item.supplement.id)}
+			<SupplementCheckRow
+				supplement={item.supplement}
+				taken={item.taken}
+				onToggle={(taken) => onToggle(item.supplement.id, taken)}
+			/>
+		{/each}
 	{/if}
-	<Button variant="outline" size="sm" href="/supplements" class="mt-3 w-full">
-		{m.supplements_title()}
-	</Button>
 </DashboardCard>

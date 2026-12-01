@@ -1,10 +1,9 @@
 <script lang="ts">
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
-	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import * as m from '$lib/paraglide/messages';
 
 	let { date }: { date: string } = $props();
@@ -53,15 +52,19 @@
 	});
 </script>
 
-<DashboardCard title={m.day_notes_title()} Icon={NotebookPen} tone="neutral">
-	<Label class="sr-only" for="day-notes-input">{m.day_notes_title()}</Label>
-	<Textarea
-		id="day-notes-input"
-		rows={3}
-		maxlength={2000}
-		placeholder={m.day_notes_placeholder()}
-		bind:value={notesDraft}
-		oninput={onNotesInput}
-		onblur={() => commitNotes()}
-	/>
-</DashboardCard>
+<!-- Notes: a free-text field for the day, saved as you type. -->
+<section class="flex flex-col" aria-labelledby="day-notes-heading-{date}">
+	<SectionHeader id="day-notes-heading-{date}" title={m.day_notes_title()} />
+	<div class="pt-3">
+		<Label class="sr-only" for="day-notes-input-{date}">{m.day_notes_title()}</Label>
+		<Textarea
+			id="day-notes-input-{date}"
+			rows={3}
+			maxlength={2000}
+			placeholder={m.day_notes_placeholder()}
+			bind:value={notesDraft}
+			oninput={onNotesInput}
+			onblur={() => commitNotes()}
+		/>
+	</div>
+</section>
