@@ -71,6 +71,7 @@ struct TabSelectionView: View {
             }
         }
         .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .environment(\.editMode, .constant(.active))
         .navigationTitle(L10n.navigationTabs)
         .navigationBarTitleDisplayMode(.inline)
@@ -102,6 +103,7 @@ struct TabSelectionView: View {
                 .foregroundStyle(Ledger.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .ledgerListRow()
     }
 
@@ -129,6 +131,7 @@ struct TabSelectionView: View {
         .disabled(!canAdd)
         .accessibilityLabel(L10n.tabBarAdd(tab.label))
         .accessibilityHint(addHint(needsAccount: needsAccount, canAdd: canAdd))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .ledgerListRow()
     }
 

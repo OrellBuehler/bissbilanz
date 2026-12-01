@@ -41,6 +41,7 @@ struct RemindersView: View {
             supplementRemindersSection
         }
         .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(L10n.remindersTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -73,6 +74,8 @@ struct RemindersView: View {
             await loadData()
             notificationsAuthorized = await SupplementReminderScheduler.authorizationStatus() == .authorized
             if opensEditorOnAppear {
+                // After the push has settled: a sheet asked for mid-transition is dropped.
+                try? await Task.sleep(for: .milliseconds(800))
                 if let first = reminders.first {
                     editingReminder = first
                 } else {

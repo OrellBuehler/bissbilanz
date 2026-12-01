@@ -31,6 +31,7 @@ struct DashboardLayoutView: View {
             }
         }
         .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .environment(\.editMode, .constant(.active))
         .navigationTitle(L10n.dashboardLayout)
         .navigationBarTitleDisplayMode(.inline)

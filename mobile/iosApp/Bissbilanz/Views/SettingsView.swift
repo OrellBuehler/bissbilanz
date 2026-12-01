@@ -178,6 +178,7 @@ struct MealTypesView: View {
             }
         }
         .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(L10n.customMealTypes)
         .navigationBarTitleDisplayMode(.inline)
         .keyboardDismissable()
@@ -313,6 +314,7 @@ struct VisibleNutrientsView: View {
                 }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 8)
             .padding(.bottom, 32)
         }
         .ledgerScreenBackground()

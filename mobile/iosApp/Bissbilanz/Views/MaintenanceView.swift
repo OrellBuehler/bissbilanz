@@ -43,7 +43,7 @@ struct MaintenanceView: View {
                 }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
-            .padding(.top, 8)
+            .padding(.top, 20)
             .padding(.bottom, 32)
         }
         .ledgerScreenBackground()
@@ -146,6 +146,7 @@ private struct MaintenanceResult: View {
                 type: .display
             )
             .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.maintenanceCalories)
             .accessibilityValue("\(MacroFormat.kcal(result.maintenanceCalories)) \(L10n.kcalPerDay)")

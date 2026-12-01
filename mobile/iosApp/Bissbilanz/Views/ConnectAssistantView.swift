@@ -87,7 +87,7 @@ struct ConnectAssistantView: View {
                 moreSection
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
-            .padding(.top, 8)
+            .padding(.top, 20)
             .padding(.bottom, 32)
         }
         .ledgerScreenBackground()
