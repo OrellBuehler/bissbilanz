@@ -30,7 +30,7 @@ struct SettingsAccountActionsSection: View {
 
     var body: some View {
         if !appModeManager.isLocal {
-            Section(L10n.account) {
+            SettingsSection(L10n.account) {
                 exportButton
                 signOutButton
                 deleteAccountButton
@@ -39,18 +39,9 @@ struct SettingsAccountActionsSection: View {
     }
 
     private var exportButton: some View {
-        Button {
+        SettingActionRow(L10n.exportData, systemImage: "square.and.arrow.up", isBusy: isExportingData) {
             exportData()
-        } label: {
-            HStack {
-                Label(L10n.exportData, systemImage: "square.and.arrow.up")
-                if isExportingData {
-                    Spacer()
-                    ProgressView()
-                }
-            }
         }
-        .disabled(isExportingData)
     }
 
     /// What signing out costs: the local data, and imported foods that never reached the server.
@@ -61,14 +52,12 @@ struct SettingsAccountActionsSection: View {
     }
 
     private var signOutButton: some View {
-        Button(role: .destructive) {
+        SettingActionRow(L10n.signOut, role: .destructive) {
             showLogoutConfirmation = true
-        } label: {
-            Label(L10n.signOut, systemImage: "rectangle.portrait.and.arrow.right")
         }
-        // Anchor the confirmation to the sign-out button itself —
-        // attached to the enclosing List it presents as a popover
-        // pointing at an unrelated row.
+        // Anchor the confirmation to the sign-out row itself — attached to
+        // the enclosing screen it presents as a popover pointing at an
+        // unrelated row.
         .confirmationDialog(
             L10n.signOut + "?",
             isPresented: $showLogoutConfirmation,
@@ -84,10 +73,8 @@ struct SettingsAccountActionsSection: View {
     }
 
     private var deleteAccountButton: some View {
-        Button(role: .destructive) {
+        SettingActionRow(L10n.deleteAccount, role: .destructive) {
             showDeleteAccountConfirmation = true
-        } label: {
-            Label(L10n.deleteAccount, systemImage: "trash")
         }
         .disabled(isDeletingAccount)
         .confirmationDialog(
@@ -223,44 +210,69 @@ private struct SettingsDowngradeSheet: View {
     let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                if isFinished {
-                    Label(L10n.downgradeDone, systemImage: "checkmark.circle")
-                    Button(L10n.close) {
-                        onClose()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                LedgerScreenHeader(eyebrow: L10n.account, title: L10n.downgradeTitle) {
+                    if phase == nil, !isFinished {
+                        Button(L10n.cancel, action: onClose)
+                            .buttonStyle(.ledgerQuiet)
                     }
-                    .buttonStyle(.ledgerPrimary)
-                    .frame(maxWidth: .infinity)
-                } else if let phase {
-                    HStack(spacing: 12) {
-                        ProgressView()
-                        Text(phaseLabel(phase))
-                    }
-                } else {
-                    Text(L10n.downgradeMessage)
-                    if let error {
-                        Text(error)
-                            .foregroundStyle(.red)
-                    }
-                    Button(L10n.downgradeConfirm) {
-                        onConfirm()
-                    }
-                    .buttonStyle(.ledgerPrimary)
-                    .frame(maxWidth: .infinity)
-                    Button(L10n.cancel) {
-                        onClose()
-                    }
-                    .frame(maxWidth: .infinity)
                 }
-                Spacer()
+                SettingsDowngradeContent(
+                    isFinished: isFinished,
+                    phase: phase,
+                    error: error,
+                    onConfirm: onConfirm,
+                    onClose: onClose
+                )
             }
-            .padding()
-            .navigationTitle(L10n.downgradeTitle)
-            .navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
+        .ledgerScreenBackground()
         .interactiveDismissDisabled(phase != nil)
         .presentationDetents([.medium])
+        .presentationBackground(Ledger.ground)
+    }
+}
+
+private struct SettingsDowngradeContent: View {
+    let isFinished: Bool
+    let phase: AccountDowngrader.Phase?
+    let error: String?
+    let onConfirm: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        if isFinished {
+            Text(L10n.downgradeDone)
+                .ledgerType(.body)
+                .foregroundStyle(Ledger.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(L10n.close, action: onClose)
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
+        } else if let phase {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text(phaseLabel(phase))
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(L10n.downgradeMessage)
+                .ledgerType(.body)
+                .foregroundStyle(Ledger.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error {
+                SettingCaption(error, color: Ledger.destructive)
+            }
+            Button(L10n.downgradeConfirm, action: onConfirm)
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
+        }
     }
 
     private func phaseLabel(_ phase: AccountDowngrader.Phase) -> String {

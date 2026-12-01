@@ -11,6 +11,7 @@ struct SignInProviderButtons: View {
     let prompt: SignInPrompt
 
     @Environment(AuthManager.self) private var authManager
+    @Environment(\.colorScheme) private var colorScheme
     @State private var authSession: ASWebAuthenticationSession?
     @State private var appleRawNonce = ""
     @State private var appleErrorMessage: String?
@@ -21,7 +22,7 @@ struct SignInProviderButtons: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             ForEach(prompt.webProviders(enabled: enabledProviders)) { provider in
                 providerButton(provider)
             }
@@ -38,14 +39,19 @@ struct SignInProviderButtons: View {
                 } onCompletion: { result in
                     handleAppleCompletion(result)
                 }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 50)
+                // Apple's own button, as Apple requires, sized and cornered to sit
+                // with the Ledger buttons: solid ink-black on light, white on dark.
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .id(colorScheme)
+                .frame(height: Ledger.Metric.largeControlHeight)
+                .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
 
                 if let appleErrorMessage {
                     Text(appleErrorMessage)
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.destructive)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -59,18 +65,15 @@ struct SignInProviderButtons: View {
 
     @ViewBuilder
     private func providerButton(_ provider: SignInProvider) -> some View {
-        let button = Button {
+        let button = Button(provider.label) {
             authSession = SignInFlow.start(authManager: authManager, provider: provider)
-        } label: {
-            Label(provider.label, systemImage: provider.systemImage)
-                .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
 
         if provider == .infomaniak {
-            button.buttonStyle(.ledgerPrimary)
+            button.buttonStyle(.ledgerPrimaryWide)
         } else {
-            button.buttonStyle(.ledgerSecondary)
+            button.buttonStyle(.ledgerSecondaryWide)
         }
     }
 
@@ -165,25 +168,24 @@ struct SignInProviderSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    Text(message)
-                        .font(.ledger(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    SignInProviderButtons(prompt: prompt)
-                }
-                .padding(24)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                LedgerScreenHeader(eyebrow: L10n.appName, title: title) {
                     Button(L10n.cancel) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
+                Text(message)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                SignInProviderButtons(prompt: prompt)
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
+        .ledgerScreenBackground()
+        .presentationBackground(Ledger.ground)
         .presentationDetents([.medium, .large])
         .onChange(of: authManager.authState) { _, state in
             if state == .authenticated { dismiss() }

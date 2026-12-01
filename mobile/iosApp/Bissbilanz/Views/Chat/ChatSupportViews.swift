@@ -36,25 +36,23 @@ struct ChatSuggestion: Identifiable {
     }
 }
 
+/// An empty chat: what the assistant can do, then a few questions to start
+/// with as ledger rows (an accent arrow says the row sends).
 struct ChatEmptyState: View {
     let isEnabled: Bool
     let onSelect: (ChatSuggestion) -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 8) {
-                Image(systemName: ChatSymbols.chat)
-                    .font(.ledger(.largeTitle))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(L10n.chatEmptyTitle)
-                    .font(.ledger(.title3, weight: .semibold))
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 6) {
+                LedgerTitle(L10n.chatEmptyTitle)
                 Text(L10n.chatEmptyMessage)
-                    .font(.ledger(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.ledgerChatSuggestions)
                 ForEach(ChatSuggestion.all) { suggestion in
                     ChatSuggestionButton(suggestion: suggestion) {
                         onSelect(suggestion)
@@ -63,8 +61,8 @@ struct ChatEmptyState: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 12)
     }
 }
 
@@ -74,23 +72,22 @@ private struct ChatSuggestionButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: suggestion.systemImage)
-                    .foregroundStyle(.tint)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                Text(suggestion.title)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+            SettingRowFrame {
+                HStack(spacing: 12) {
+                    Text(suggestion.title)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: suggestion.sendsImmediately ? "arrow.up" : "square.and.pencil")
+                        .font(.ledger(.footnote, weight: .semibold))
+                        .foregroundStyle(Ledger.accent)
+                        .accessibilityHidden(true)
+                }
             }
-            .font(.ledger(.subheadline))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .cardSurface(radius: Brand.Radius.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
     }
 }
 
@@ -102,22 +99,16 @@ struct ChatPrivacyCard: View {
     @Environment(BissbilanzAPI.self) private var api
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(L10n.chatPrivacyTitle, systemImage: "hand.raised")
-                .font(.ledger(.subheadline, weight: .semibold))
-            Text(L10n.chatPrivacyBody)
-                .font(.ledger(.footnote))
-                .foregroundStyle(.secondary)
-            Text(L10n.chatPrivacyChanges)
-                .font(.ledger(.footnote))
-                .foregroundStyle(.secondary)
+        LedgerNotice(
+            L10n.chatPrivacyBody + "\n\n" + L10n.chatPrivacyChanges,
+            title: L10n.chatPrivacyTitle,
+            systemImage: "hand.raised"
+        ) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { actions }
+                HStack(spacing: 16) { actions }
                 VStack(alignment: .leading, spacing: 8) { actions }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     @ViewBuilder
@@ -127,7 +118,8 @@ struct ChatPrivacyCard: View {
             .controlSize(.small)
         if let url = ChatPrivacyLink.url(baseURL: api.baseURL) {
             Link(L10n.privacyPolicy, destination: url)
-                .font(.ledger(.footnote))
+                .ledgerType(.labelStrong)
+                .foregroundStyle(Ledger.accent)
         }
     }
 }
@@ -145,57 +137,55 @@ struct ChatAboutSheet: View {
     @Environment(ChatStore.self) private var store
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                LedgerScreenHeader(eyebrow: L10n.chatListTitle, title: L10n.chatPrivacyTitle) {
+                    Button(L10n.done) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
+                }
+                VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.chatPrivacyBody)
                     Text(L10n.chatPrivacyChanges)
                 }
-                if let remaining = store.capability?.remainingBudgetUsd {
-                    Section {
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let remaining = store.capability?.remainingBudgetUsd {
                         Text(L10n.aiTaskProcessorClaudeRemaining(remaining))
+                            .ledgerType(.rowValueLarge)
+                            .foregroundStyle(Ledger.secondary)
+                            .frame(maxWidth: .infinity, minHeight: SettingsMetric.rowHeight, alignment: .leading)
+                            .ledgerDivider()
                     }
-                }
-                if let url = ChatPrivacyLink.url(baseURL: api.baseURL) {
-                    Section {
-                        Link(destination: url) {
-                            Label(L10n.privacyPolicy, systemImage: "hand.raised")
-                        }
+                    if let url = ChatPrivacyLink.url(baseURL: api.baseURL) {
+                        SettingLinkRow(L10n.privacyPolicy, destination: url)
                     }
                 }
             }
-            .brandForm()
-            .navigationTitle(L10n.chatPrivacyTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.done) { dismiss() }
-                }
-            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
+        .ledgerScreenBackground()
         .presentationDetents([.medium, .large])
+        .presentationBackground(Ledger.ground)
     }
 }
 
 /// Why the composer is off, while the conversations stay readable.
 struct ChatUnavailableBanner: View {
     let notice: ChatNotice
+    var bleeds = true
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.circle")
-                .foregroundStyle(.orange)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(notice.message)
-                    .font(.ledger(.footnote, weight: .medium))
-                Text(L10n.chatComposerDisabled)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
+        LedgerNotice(
+            L10n.chatComposerDisabled,
+            title: notice.message,
+            systemImage: "exclamationmark.circle",
+            tone: .warning,
+            bleeds: bleeds
+        )
     }
 }
 
@@ -205,16 +195,21 @@ struct ChatNoticeRow: View {
     var onNewChat: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(notice.message, systemImage: "info.circle")
-                .font(.ledger(.footnote))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "info.circle")
+                    .font(.ledger(.footnote, weight: .medium))
+                    .foregroundStyle(Ledger.tertiary)
+                    .accessibilityHidden(true)
+                Text(notice.message)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if notice.offersNewChat, let onNewChat {
-                Button(action: onNewChat) {
-                    Label(L10n.chatNewChat, systemImage: ChatSymbols.newChat)
-                }
-                .buttonStyle(.ledgerSecondary)
-                .controlSize(.small)
+                Button(L10n.chatNewChat, action: onNewChat)
+                    .buttonStyle(.ledgerSecondary)
+                    .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

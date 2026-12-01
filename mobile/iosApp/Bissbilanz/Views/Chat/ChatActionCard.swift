@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A call that waits for the user: the server's preview (one summary line and
-/// every field the call sets), Approve and Reject while it is open, and its
-/// outcome once decided. An open card past `expiresAt` shows as expired; the
+/// A call that waits for the user, as a ledger group: what it does as the
+/// header (with the expiry, or the outcome once decided), the server's preview
+/// (one summary line and every field the call sets) as rows, Reject and
+/// Approve while it is open. An open card past `expiresAt` shows as expired; the
 /// server ends the run on its own.
 struct ChatActionCard: View {
     let part: ChatMessagePart
@@ -40,35 +41,32 @@ struct ChatActionCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(part.label ?? L10n.chatActionNeedsConfirmation) {
+                if isOpen, let expiresAt {
+                    LedgerSectionStatus(
+                        text: L10n.chatActionExpires(DateFormatting.timeString(from: expiresAt)),
+                        tint: Ledger.warning
+                    )
+                } else if !isOpen {
+                    ChatActionOutcome(status: isServerPending ? ChatActionStatus.expired : part.status)
+                }
+            }
             ChatActionPreviewText(preview: part.preview)
             if isOpen {
                 buttons
-                if let expiresAt {
-                    Text(L10n.chatActionExpires(DateFormatting.timeString(from: expiresAt)))
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                ChatActionOutcome(status: isServerPending ? ChatActionStatus.expired : part.status)
+                    .padding(.top, 14)
             }
             if let notice {
                 Text(notice.message)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.orange)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            Brand.surface,
-            in: RoundedRectangle(cornerRadius: Brand.Radius.control, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Brand.Radius.control, style: .continuous)
-                .strokeBorder(isOpen ? Color.orange.opacity(0.45) : Brand.hairline, lineWidth: 1)
-        }
+        .padding(.top, 6)
         .accessibilityElement(children: .contain)
         .task(id: part.expiresAt) {
             guard isServerPending, let expiresAt else { return }
@@ -82,12 +80,6 @@ struct ChatActionCard: View {
         }
     }
 
-    private var header: some View {
-        Label(part.label ?? L10n.chatActionNeedsConfirmation, systemImage: "hand.raised")
-            .font(.ledger(.caption, weight: .semibold))
-            .foregroundStyle(isOpen ? Color.orange : Color.secondary)
-    }
-
     private var buttons: some View {
         HStack(spacing: 10) {
             Button {
@@ -95,9 +87,8 @@ struct ChatActionCard: View {
             } label: {
                 Text(L10n.chatReject)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.ledgerSecondary)
+            .buttonStyle(.ledgerSecondaryWide)
 
             Button {
                 decide(approve: true)
@@ -111,9 +102,8 @@ struct ChatActionCard: View {
                             .controlSize(.small)
                     }
                 }
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.ledgerPrimary)
+            .buttonStyle(.ledgerPrimaryWide)
         }
         .disabled(isDeciding || actionId == nil)
     }
@@ -139,11 +129,15 @@ private struct ChatActionPreviewText: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             if let summary = preview?.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.ledger(.subheadline, weight: .semibold))
+                    .ledgerType(.bodyStrong)
+                    .foregroundStyle(Ledger.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+                    .ledgerDivider()
             }
             if isLong {
                 ScrollView {
@@ -158,13 +152,14 @@ private struct ChatActionPreviewText: View {
     }
 
     private var detailLines: some View {
-        LazyVStack(alignment: .leading, spacing: 4) {
+        LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(details.enumerated()), id: \.offset) { _, line in
-                Text(line)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.secondary)
+                Text(ChatNumberStyle.styled(line, type: .bodyDense))
+                    .foregroundStyle(Ledger.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 9)
+                    .ledgerDivider()
             }
         }
     }
@@ -183,17 +178,10 @@ private struct ChatActionOutcome: View {
         }
     }
 
-    private var symbol: String {
-        switch status ?? "" {
-        case ChatActionStatus.approved: "checkmark.circle.fill"
-        case ChatActionStatus.rejected: "xmark.circle"
-        default: "clock.badge.xmark"
-        }
-    }
-
     var body: some View {
-        Label(label, systemImage: symbol)
-            .font(.ledger(.caption, weight: .medium))
-            .foregroundStyle(status == ChatActionStatus.approved ? Color.green : Color.secondary)
+        LedgerSectionStatus(
+            text: label,
+            tint: status == ChatActionStatus.approved ? Ledger.positive : Ledger.secondary
+        )
     }
 }

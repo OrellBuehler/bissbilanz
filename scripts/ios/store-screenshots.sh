@@ -6,25 +6,40 @@
 # and a link handed over at launch, so nothing has to be tapped.
 #
 # Usage: store-screenshots.sh <simulator udid> <output dir>
+#
+# By default only the store set is captured. REVIEW=1 captures the
+# design-review screens instead (every screen the store set does not show);
+# LOCALES limits the run to some languages (default "en de").
 set -euo pipefail
 
 DEVICE_ID="$1"
 OUT_DIR="$2"
 BUNDLE_ID="com.bissbilanz.ios"
 SETTLE_SECONDS="${SETTLE_SECONDS:-8}"
+LOCALES="${LOCALES:-en de}"
+REVIEW="${REVIEW:-}"
 
 xcrun simctl status_bar "$DEVICE_ID" override \
   --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
 # capture <locale> <name> <appearance> <tabs> <landing tab> [deep link] [insights tab] [sheet to present]
+#
+# These may be set per call:
+# APP_MODE      default local; "none" shows the sign-in screen
+# SETTINGS_PAGE a SettingsScreenshotRoute (a settings page, the goals or
+#               reminder editor, the chat preview, the sign-in sheet or a
+#               blocking screen); with landing tab "settings"
+# LOGGING       a StoreScreenshotLoggingHook screen (the day log, the log and
+#               entry forms, the food editor and the other logging screens no
+#               link reaches); Favorites opens it over itself
 capture() {
   local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
   xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
   local args=(
     -store_screenshots YES
-    -app_mode local
+    -app_mode "${APP_MODE:-local}"
     -app_locale "$locale"
     -AppleLanguages "($locale)"
     -AppleLocale "${locale}_CH"
@@ -40,6 +55,12 @@ capture() {
   if [ -n "$present" ]; then
     args+=(-store_screenshot_present "$present")
   fi
+  if [ -n "${SETTINGS_PAGE:-}" ]; then
+    args+=(-store_screenshot_settings "$SETTINGS_PAGE")
+  fi
+  if [ -n "${LOGGING:-}" ]; then
+    args+=(-store_screenshot_g1 "$LOGGING")
+  fi
   xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null
   sleep "$SETTLE_SECONDS"
   mkdir -p "$OUT_DIR/$locale"
@@ -53,12 +74,13 @@ capture() {
   fi
 }
 
-# The first launch after an install is slow enough to be captured blank, so
-# start the app once and throw that launch away.
-xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES -app_mode local >/dev/null
-sleep 20
+# capture_logging <locale> <name> <appearance> <screen>
+capture_logging() {
+  LOGGING="$4" capture "$1" "$2" "$3" "foods,favorites,insights" favorites
+}
 
-for locale in en de; do
+store_set() {
+  local locale="$1"
   capture "$locale" dashboard light "foods,insights,weight" home
   capture "$locale" dashboard-dark dark "foods,insights,weight" home
   capture "$locale" log-food light "foods,insights,weight" home "bissbilanz://log"
@@ -75,6 +97,10 @@ for locale in en de; do
   capture "$locale" calendar light "foods,calendar,insights" calendar
   capture "$locale" sleep light "foods,sleep,insights" sleep
   capture "$locale" favorites light "foods,favorites,insights" favorites
+}
+
+review_set() {
+  local locale="$1"
   # Recipes, cooking mode, the recipe sheets and suggestions. A `sheet` query
   # on the recipe link opens that sheet over the recipe (RecipeDetailView).
   capture "$locale" recipes-dark dark "foods,recipes,insights" recipes
@@ -87,29 +113,8 @@ for locale in en de; do
   capture "$locale" recipe-share light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=share"
   capture "$locale" recipe-usage light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=usage"
   capture "$locale" recipe-suggestions light "foods,recipe-suggestions,insights" recipe-suggestions
-done
 
-# --- Logging and food screens ------------------------------------------------
-# No link reaches the day log, the log and entry forms, quick entry, the AI
-# meal sheet and review, the food editor, the merge review, Enhance Foods, the
-# label sweep, the label scan or the photo screens, so Favorites opens them
-# over itself (StoreScreenshotLoggingHook) when the app is launched with
-# -store_screenshot_g1 <screen>.
-capture_logging() {
-  local locale="$1" name="$2" appearance="$3" screen="$4"
-  xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
-  xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" \
-    -store_screenshots YES -app_mode local -app_locale "$locale" \
-    -AppleLanguages "($locale)" -AppleLocale "${locale}_CH" \
-    -selected_tabs "foods,favorites,insights" -landing_tab favorites \
-    -store_screenshot_g1 "$screen" >/dev/null
-  sleep "$SETTLE_SECONDS"
-  mkdir -p "$OUT_DIR/$locale"
-  xcrun simctl io "$DEVICE_ID" screenshot "$OUT_DIR/$locale/$name.png"
-}
-
-for locale in en de; do
+  # Logging and food screens no link reaches.
   capture_logging "$locale" day-log light day-log
   capture_logging "$locale" day-log-dark dark day-log
   capture_logging "$locale" log-form light log-form
@@ -134,7 +139,8 @@ for locale in en de; do
   capture "$locale" scanner light "foods,insights,weight" home "bissbilanz://scan"
   xcrun simctl privacy "$DEVICE_ID" revoke camera "$BUNDLE_ID" || true
   capture "$locale" scanner-denied light "foods,insights,weight" home "bissbilanz://scan"
-  # Ledger review captures: body tracking and the insights sections (dark variants of the main ones).
+
+  # Body tracking and the insights sections (dark variants of the main ones).
   capture "$locale" weight-dark dark "foods,insights,weight" weight
   capture "$locale" sleep-dark dark "foods,sleep,insights" sleep
   capture "$locale" calendar-dark dark "foods,calendar,insights" calendar
@@ -153,6 +159,32 @@ for locale in en de; do
   capture "$locale" sleep-add-dark dark "foods,sleep,insights" sleep "" "" sleep-add
   capture "$locale" supplement-add light "foods,supplements,insights" supplements "" "" supplement-add
   capture "$locale" supplement-history light "foods,supplements,insights" supplements "" "" supplement-history
+
+  # Settings, the chat and the sign-in screen.
+  capture "$locale" settings light "foods,insights,weight" settings
+  capture "$locale" settings-dark dark "foods,insights,weight" settings
+  SETTINGS_PAGE=scroll-bottom capture "$locale" settings-bottom light "foods,insights,weight" settings
+  SETTINGS_PAGE=goals capture "$locale" settings-goals light "foods,insights,weight" settings
+  SETTINGS_PAGE=reminders capture "$locale" settings-reminders light "foods,insights,weight" settings
+  SETTINGS_PAGE=reminder-edit capture "$locale" settings-reminder-edit dark "foods,insights,weight" settings
+  SETTINGS_PAGE=tabs capture "$locale" settings-tabs light "foods,insights,weight" settings
+  SETTINGS_PAGE=chat-preview capture "$locale" chat-preview light "foods,insights,weight" settings
+  SETTINGS_PAGE=chat-preview capture "$locale" chat-preview-dark dark "foods,insights,weight" settings
+  APP_MODE=none capture "$locale" login light "foods,insights,weight" home
+  APP_MODE=none capture "$locale" login-dark dark "foods,insights,weight" home
+}
+
+# The first launch after an install is slow enough to be captured blank, so
+# start the app once and throw that launch away.
+xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES -app_mode local >/dev/null
+sleep 20
+
+for locale in $LOCALES; do
+  if [ -n "$REVIEW" ]; then
+    review_set "$locale"
+  else
+    store_set "$locale"
+  fi
 done
 
 xcrun simctl ui "$DEVICE_ID" appearance light

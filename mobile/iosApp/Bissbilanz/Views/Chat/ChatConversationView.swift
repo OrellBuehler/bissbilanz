@@ -53,6 +53,8 @@ struct ChatConversationView: View {
 
     var body: some View {
         content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ledgerScreenBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composerArea
             }
@@ -110,10 +112,10 @@ struct ChatConversationView: View {
     @ViewBuilder
     private var content: some View {
         if isCurrent, store.detailState == .missing {
-            ContentUnavailableView(
-                L10n.chatNotice(.conversationMissing),
-                systemImage: ChatSymbols.chat
-            )
+            LedgerEmptyState(title: L10n.chatNotice(.conversationMissing))
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ledgerScreenBackground()
         } else if isCurrent, case let .failed(notice) = store.detailState, messages.isEmpty {
             ChatLoadFailedView(notice: notice) {
                 Task { await store.retryLoad() }
@@ -128,16 +130,16 @@ struct ChatConversationView: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     transcriptRows
                     Color.clear
                         .frame(height: 1)
                         .id(Self.bottomId)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.vertical, 16)
             }
-            .brandScreen()
+            .ledgerScreenBackground()
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -231,11 +233,10 @@ struct ChatConversationView: View {
     @ViewBuilder
     private var composerArea: some View {
         VStack(spacing: 0) {
-            Divider()
             if let unavailable = store.unavailableNotice {
                 ChatUnavailableBanner(notice: unavailable)
-                    .padding(.horizontal)
-                    .padding(.top, 10)
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .padding(.top, 12)
             }
             ChatComposer(
                 conversationId: route.id,
@@ -250,7 +251,12 @@ struct ChatConversationView: View {
             )
             .id(route.id)
         }
-        .background(.bar)
+        .background(Ledger.ground.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Ledger.hairline)
+                .frame(height: Ledger.Metric.hairline)
+        }
     }
 
     /// Only once the chat is on screen: a send into a chat still loading, or
@@ -291,7 +297,7 @@ struct ChatConversationView: View {
                 Label(L10n.delete, systemImage: "trash")
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis")
                 .accessibilityLabel(L10n.chatMoreActions)
         }
     }
@@ -362,13 +368,11 @@ struct ChatLoadFailedView: View {
     let retry: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label(L10n.somethingWentWrong, systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(notice.message)
-        } actions: {
+        LedgerEmptyState(title: L10n.somethingWentWrong, message: notice.message) {
             Button(L10n.retry, action: retry)
                 .buttonStyle(.ledgerSecondary)
         }
+        .padding(.horizontal, Ledger.Metric.screenPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

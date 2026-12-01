@@ -66,8 +66,9 @@ struct ContentView: View {
     @Environment(AiTaskStore.self) private var aiTaskStore
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
-    /// Nil until the user switches tabs, so the app opens on the landing tab.
-    @State private var selectedTab: String?
+    /// Nil until the user switches tabs, so the app opens on the landing tab
+    /// (Settings in a store screenshot run that asks for it).
+    @State private var selectedTab: String? = StoreScreenshotLaunch.initialTab
     @State private var showSessionExpiredPrompt = false
     /// The tab bar's "+": Log food, quick entry or the AI meal estimate, for
     /// the day the dashboard shows (today from every other tab).
