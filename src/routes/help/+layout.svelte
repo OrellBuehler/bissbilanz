@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { setContext } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import AppShell from '$lib/components/navigation/AppShell.svelte';
 	import CommandPalette from '$lib/components/command/CommandPalette.svelte';
+	import PublicShell from '$lib/components/public/PublicShell.svelte';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -15,6 +17,9 @@
 		if (fromRoute.startsWith('/(app)')) inApp = true;
 		else if (!fromRoute.startsWith('/help')) inApp = false;
 	});
+
+	// The pages pick their header from this: the app's screen header or a public title.
+	setContext('help-in-app', () => inApp);
 </script>
 
 {#if inApp}
@@ -23,5 +28,9 @@
 	</AppShell>
 	<CommandPalette />
 {:else}
-	{@render children()}
+	<PublicShell>
+		<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
+			{@render children()}
+		</div>
+	</PublicShell>
 {/if}
