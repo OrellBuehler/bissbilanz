@@ -13,7 +13,6 @@ import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.repository.SleepRepository
-import com.bissbilanz.util.formatDecimal1
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -51,7 +50,7 @@ fun SleepWidget(
             LedgerRow(
                 label = formatIsoDate(latest.entryDate),
                 suffix = stringResource(R.string.sleep_quality_value, formatLocalizedNumber(latest.quality, 1)),
-                value = "${(latest.durationMinutes / 60.0).formatDecimal1()} h",
+                value = "${formatLocalizedNumber((latest.durationMinutes / 60.0), 1, minDecimals = 1)} h",
                 valueStyle = Ledger.type.rowValueLarge,
                 valueColor = Ledger.colors.ink,
             )

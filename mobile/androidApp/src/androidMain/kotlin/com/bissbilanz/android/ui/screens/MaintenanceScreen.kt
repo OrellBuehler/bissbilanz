@@ -32,10 +32,10 @@ import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.MaintenanceResponse
 import com.bissbilanz.repository.AnalyticsRepository
 import com.bissbilanz.util.formatAsInt
-import com.bissbilanz.util.formatDecimal1
 import kotlinx.coroutines.launch
 import kotlinx.datetime.*
 import org.koin.compose.koinInject
@@ -176,9 +176,18 @@ fun MaintenanceScreen(navController: NavController) {
                         stringResource(R.string.maintenance_daily_deficit_surplus),
                         value = "${if (r.dailyDeficit >= 0) "+" else ""}${r.dailyDeficit.formatAsInt()} $kcal",
                     )
-                    LedgerRow(stringResource(R.string.maintenance_weight_change), value = "${r.weightChangeKg.formatDecimal1()} kg")
-                    LedgerRow(stringResource(R.string.maintenance_fat_mass_change), value = "${r.fatMassKg.formatDecimal1()} kg")
-                    LedgerRow(stringResource(R.string.maintenance_muscle_mass_change), value = "${r.muscleMassKg.formatDecimal1()} kg")
+                    LedgerRow(
+                        stringResource(R.string.maintenance_weight_change),
+                        value = "${formatLocalizedNumber(r.weightChangeKg, 1, minDecimals = 1)} kg",
+                    )
+                    LedgerRow(
+                        stringResource(R.string.maintenance_fat_mass_change),
+                        value = "${formatLocalizedNumber(r.fatMassKg, 1, minDecimals = 1)} kg",
+                    )
+                    LedgerRow(
+                        stringResource(R.string.maintenance_muscle_mass_change),
+                        value = "${formatLocalizedNumber(r.muscleMassKg, 1, minDecimals = 1)} kg",
+                    )
                 }
 
                 SettingsSection(stringResource(R.string.maintenance_data_coverage)) {
@@ -194,8 +203,14 @@ fun MaintenanceScreen(navController: NavController) {
                         value = "${(m.coverage * 100).toInt()}%",
                         valueColor = if (m.coverage < 0.7) Ledger.colors.warning else Ledger.colors.secondary,
                     )
-                    LedgerRow(stringResource(R.string.maintenance_start_weight), value = "${m.firstWeight.formatDecimal1()} kg")
-                    LedgerRow(stringResource(R.string.maintenance_end_weight), value = "${m.lastWeight.formatDecimal1()} kg")
+                    LedgerRow(
+                        stringResource(R.string.maintenance_start_weight),
+                        value = "${formatLocalizedNumber(m.firstWeight, 1, minDecimals = 1)} kg",
+                    )
+                    LedgerRow(
+                        stringResource(R.string.maintenance_end_weight),
+                        value = "${formatLocalizedNumber(m.lastWeight, 1, minDecimals = 1)} kg",
+                    )
 
                     if (m.coverage < 0.7) {
                         Spacer(modifier = Modifier.height(16.dp))

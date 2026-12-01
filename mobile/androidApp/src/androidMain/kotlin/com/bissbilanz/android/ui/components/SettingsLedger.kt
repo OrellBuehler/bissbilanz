@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -41,11 +40,8 @@ import com.bissbilanz.android.ui.theme.Ledger
 // (switches come from ToggleRow, menus from LedgerDropdownMenu, sliders, fields, dialogs and
 // the time picker from here).
 
-/** A tappable settings row is at least the platform's 48dp touch target. */
-private val SettingRowMinHeight = 48.dp
-
-private val ControlShape = RoundedCornerShape(Dimens.ControlRadius)
-private val LargeShape = RoundedCornerShape(Dimens.LargeRadius)
+/** A tappable settings row is as tall as a picker row. */
+private val SettingRowMinHeight = Dimens.FieldHeight
 
 /**
  * A group of settings: the eyebrow [title] on the ink rule (with an optional [trailing] action
@@ -126,7 +122,7 @@ fun SettingNavRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingLabel(label, supportingText, Modifier.weight(1f))
-            value?.let { Text(it, style = Ledger.type.rowValue, color = Ledger.colors.secondary, maxLines = 1) }
+            value?.let { Text(it, style = Ledger.type.rowValueLarge, color = Ledger.colors.secondary, maxLines = 1) }
             Icon(trailingIcon, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(18.dp))
         }
         if (divider) HairlineRule()

@@ -55,7 +55,6 @@ import kotlin.math.roundToInt
 // and Ledger.type, so light and dark follow the tokens.
 
 private val ControlShape = RoundedCornerShape(Dimens.ControlRadius)
-private val LargeShape = RoundedCornerShape(Dimens.LargeRadius)
 
 /** A 44dp square icon button in the Ledger outline (1.5dp ink, radius 10): camera, library. */
 @Composable
