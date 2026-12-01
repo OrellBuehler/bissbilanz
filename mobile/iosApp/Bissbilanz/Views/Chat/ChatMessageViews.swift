@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One message of the transcript: the user's on the right in a tinted bubble,
-/// the assistant's full width, its parts top to bottom.
+/// One message of the transcript: the user's on the right as a raised block,
+/// the assistant's as plain text on the ground, full width, its parts top to
+/// bottom.
 struct ChatMessageView: View {
     let message: ChatMessage
     /// The answer that is still streaming: its text is parsed on every delta,
@@ -39,9 +40,9 @@ private struct ChatUserMessage: View {
                     } label: {
                         FoodImageView(imageUrl: imageUrls[index])
                             .frame(width: 88, height: 88)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.ledgerPress)
                     .accessibilityLabel(L10n.chatPhoto(index + 1))
                 }
             }
@@ -62,18 +63,19 @@ private struct ChatUserMessage: View {
     }
 }
 
+/// The user's words as the one raised block of the transcript: raised fill,
+/// radius 12, ink text.
 struct ChatUserBubble: View {
     let text: String
 
     var body: some View {
         Text(text)
+            .ledgerType(.body)
+            .foregroundStyle(Ledger.ink)
             .textSelection(.enabled)
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.16))
-            )
+            .padding(.vertical, 11)
+            .background(Ledger.raised, in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
             .accessibilityLabel(L10n.chatYou + ": " + text)
     }
 }
@@ -136,7 +138,7 @@ private struct ChatPartView: View {
             if let url = part.url {
                 FoodImageView(imageUrl: url)
                     .frame(width: 120, height: 120)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
             }
         default:
             EmptyView()
@@ -188,13 +190,13 @@ struct ChatToolRow: View {
                 icon
                     .frame(width: 16, height: 16)
                 Text(label)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.secondary)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
             }
             if phase == .failed, let summary = part.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
                     .padding(.leading, 24)
             }
         }
@@ -211,12 +213,12 @@ struct ChatToolRow: View {
                 .controlSize(.mini)
         case .done:
             Image(systemName: doneSymbol)
-                .font(.ledger(.footnote))
-                .foregroundStyle(.secondary)
+                .font(.ledger(.footnote, weight: .medium))
+                .foregroundStyle(Ledger.tertiary)
         case .failed:
             Image(systemName: "exclamationmark.triangle")
-                .font(.ledger(.footnote))
-                .foregroundStyle(.orange)
+                .font(.ledger(.footnote, weight: .medium))
+                .foregroundStyle(Ledger.warning)
         }
     }
 }
@@ -238,7 +240,7 @@ struct ChatPendingMessageView: View {
                         .resizable()
                         .scaledToFill()
                         .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
                         .accessibilityLabel(L10n.chatPhoto(index + 1))
                 }
             }
@@ -262,9 +264,9 @@ struct ChatPendingMessageView: View {
                 ProgressView()
                     .controlSize(.mini)
                 Text(L10n.chatSending)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
             }
-            .font(.ledger(.caption))
-            .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
         case let .failed(notice):
             ChatPendingFailure(
@@ -283,21 +285,18 @@ private struct ChatPendingFailure: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            Label(L10n.chatNotSent + ": " + notice.message, systemImage: "exclamationmark.circle")
-                .font(.ledger(.caption))
-                .foregroundStyle(.orange)
+            Text(L10n.chatNotSent + ": " + notice.message)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.warning)
                 .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 if notice.returnsToComposer {
-                    Button(action: onEdit) {
-                        Label(L10n.edit, systemImage: "pencil")
-                    }
+                    Button(L10n.edit, action: onEdit)
                 } else {
                     Button(L10n.delete, role: .destructive, action: onDiscard)
                     if notice.offersNewChat {
-                        Button(action: onNewChat) {
-                            Label(L10n.chatNewChat, systemImage: ChatSymbols.newChat)
-                        }
+                        Button(L10n.chatNewChat, action: onNewChat)
                     } else {
                         Button(L10n.retry, action: onRetry)
                     }
@@ -320,8 +319,8 @@ struct ChatThinkingRow: View {
             ProgressView()
                 .controlSize(.small)
             Text(text)
-                .font(.ledger(.footnote))
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

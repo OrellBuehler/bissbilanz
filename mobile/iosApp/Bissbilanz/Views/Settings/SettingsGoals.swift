@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// The daily goals as Settings shows them: the calorie goal as a figure, the
+/// macro split as the thin coloured bar under it, the macro goals in mono
+/// columns, then the water goal typed in place. "Edit" opens the editor.
 struct SettingsGoalsSection: View {
     @Environment(PreferencesRepository.self) private var preferencesRepository
     let goals: Goals
@@ -10,20 +13,13 @@ struct SettingsGoalsSection: View {
     @FocusState private var waterGoalFocused: Bool
 
     var body: some View {
-        Section {
-            SettingsGoalRow(label: L10n.calories, value: goals.calorieGoal, unit: "kcal", color: MacroColors.calories)
-            SettingsGoalRow(label: L10n.protein, value: goals.proteinGoal, unit: "g", color: MacroColors.protein)
-            SettingsGoalRow(label: L10n.carbs, value: goals.carbGoal, unit: "g", color: MacroColors.carbs)
-            SettingsGoalRow(label: L10n.fat, value: goals.fatGoal, unit: "g", color: MacroColors.fat)
-            SettingsGoalRow(label: L10n.fiber, value: goals.fiberGoal, unit: "g", color: MacroColors.fiber)
-            waterGoalRow
-            Button(L10n.editGoals) {
+        SettingsSection(L10n.goals) {
+            SettingHeaderAction(title: L10n.edit, accessibilityLabel: L10n.editGoals) {
                 isEditingGoals = true
             }
-        } header: {
-            Text(L10n.goals)
-        } footer: {
-            Text(L10n.settingsWaterGoalDesc)
+        } content: {
+            SettingsGoalSummary(goals: goals)
+            waterGoalRow
         }
     }
 
@@ -31,17 +27,16 @@ struct SettingsGoalsSection: View {
     /// pad has no return key, so the keyboard toolbar's Done (which resigns
     /// focus) is what commits it.
     private var waterGoalRow: some View {
-        HStack {
-            Text(L10n.settingsWaterGoalLabel)
-            Spacer()
+        SettingFieldRow(
+            L10n.dayWaterTitle,
+            supportingText: L10n.settingsWaterGoalDesc,
+            suffix: L10n.dayUnitMl,
+            fieldWidth: 112
+        ) {
             TextField("", text: $waterGoalDraft)
                 .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 80)
                 .focused($waterGoalFocused)
                 .onSubmit { Task { await saveWaterGoal() } }
-            Text(L10n.dayUnitMl)
-                .foregroundStyle(.secondary)
         }
         .onChange(of: preferences.waterGoalMl, initial: true) { _, waterGoalMl in
             waterGoalDraft = String(waterGoalMl ?? 2000)
@@ -66,24 +61,50 @@ struct SettingsGoalsSection: View {
     }
 }
 
-struct SettingsGoalRow: View {
-    let label: String
-    let value: Double
-    let unit: String
-    let color: Color
+/// The calorie goal in accent mono, the protein/carbs/fat split of it as a
+/// split bar, and the four macro goals in mono columns, as on Food detail.
+struct SettingsGoalSummary: View {
+    let goals: Goals
+
+    private var split: (Int, Int, Int) {
+        LedgerSplitBar.macroPercents(protein: goals.proteinGoal, carbs: goals.carbGoal, fat: goals.fatGoal)
+    }
 
     var body: some View {
-        HStack {
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            Text(label)
-            Spacer()
-            Text("\(Int(value)) \(unit)")
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            LedgerHeroNumber(
+                value: MacroFormat.kcal(goals.calorieGoal),
+                unit: L10n.kcalPerDay,
+                type: .figure
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.calories)
+            .accessibilityValue("\(MacroFormat.kcal(goals.calorieGoal)) \(L10n.kcalPerDay)")
+            VStack(alignment: .leading, spacing: 10) {
+                LedgerSplitBar(
+                    segments: LedgerSplitBar.macros(protein: goals.proteinGoal, carbs: goals.carbGoal, fat: goals.fatGoal),
+                    accessibilityLabel: L10n.ledgerCalorieSplit(protein: split.0, carbs: split.1, fat: split.2)
+                )
+                LedgerMacroColumns(columns: columns, spacing: 2)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .padding(.top, 16)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ledgerDivider()
+    }
+
+    private var columns: [LedgerMacroColumn] {
+        [
+            column("protein", L10n.protein, goals.proteinGoal),
+            column("carbs", L10n.carbs, goals.carbGoal),
+            column("fat", L10n.fat, goals.fatGoal),
+            column("fiber", L10n.fiber, goals.fiberGoal),
+        ]
+    }
+
+    private func column(_ id: String, _ name: String, _ grams: Double) -> LedgerMacroColumn {
+        LedgerMacroColumn(id: id, label: name, value: "\(Int(grams))", suffix: " g")
     }
 }
 
@@ -126,133 +147,45 @@ struct SettingsGoalsEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                dailyGoalsSection
-                weightTargetSection
-                activitySection
-            }
-            .brandForm()
-            .keyboardDismissable()
-            .navigationTitle(L10n.editGoals)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
+                    LedgerScreenHeader(eyebrow: L10n.settings, title: L10n.editGoals) {
+                        Button(L10n.cancel) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
+                    }
+                    SettingsDailyGoalFields(
+                        calories: $editCalories,
+                        protein: $editProtein,
+                        carbs: $editCarbs,
+                        fat: $editFat,
+                        fiber: $editFiber
+                    )
+                    SettingsWeightTargetFields(
+                        targetWeight: $editTargetWeight,
+                        hasTargetDate: $hasTargetDate,
+                        targetDate: $editTargetDate,
+                        canClear: goals.targetWeightKg != nil || goals.targetDate != nil
+                    )
+                    SettingsActivityGoalFields(
+                        isOn: $editActivityGoalAdjustment,
+                        creditPercent: $editActivityCreditPercent
+                    )
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 20)
+                .padding(.bottom, 24)
+            }
+            .ledgerScreenBackground()
+            .keyboardDismissable()
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.save) {
                         Task { await saveGoals() }
                     }
-                    .fontWeight(.semibold)
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                 }
-            }
-        }
-    }
-
-    private var dailyGoalsSection: some View {
-        Section {
-            SettingsGoalField(label: L10n.calories + " (kcal)", text: $editCalories)
-            SettingsGoalField(
-                label: L10n.protein + " (g)",
-                text: $editProtein,
-                share: macroShare(editProtein, kcalPerGram: 4)
-            )
-            SettingsGoalField(
-                label: L10n.carbs + " (g)",
-                text: $editCarbs,
-                share: macroShare(editCarbs, kcalPerGram: 4)
-            )
-            SettingsGoalField(
-                label: L10n.fat + " (g)",
-                text: $editFat,
-                share: macroShare(editFat, kcalPerGram: 9)
-            )
-            SettingsGoalField(label: L10n.fiber + " (g)", text: $editFiber)
-        } header: {
-            Text(L10n.dailyGoals)
-        } footer: {
-            macroBalanceFooter
-        }
-    }
-
-    private var weightTargetSection: some View {
-        Section(L10n.weightTarget) {
-            SettingsGoalField(label: L10n.goalsTargetWeightLabel, text: $editTargetWeight)
-            Toggle(L10n.goalsTargetDateLabel, isOn: $hasTargetDate)
-            if hasTargetDate {
-                DatePicker("", selection: $editTargetDate, displayedComponents: .date)
-                    .labelsHidden()
-                    .accessibilityLabel(L10n.goalsTargetDateLabel)
-            }
-            if goals.targetWeightKg != nil || goals.targetDate != nil {
-                Button(L10n.goalsTargetClear, role: .destructive) {
-                    editTargetWeight = ""
-                    hasTargetDate = false
-                }
-            }
-        }
-    }
-
-    private var activitySection: some View {
-        Section {
-            Toggle(L10n.goalsActivityAdjustmentToggle, isOn: $editActivityGoalAdjustment)
-            if editActivityGoalAdjustment {
-                Stepper(
-                    L10n.goalsActivityCreditPercent(editActivityCreditPercent),
-                    value: $editActivityCreditPercent,
-                    in: 0 ... 100,
-                    step: 5
-                )
-            }
-        } footer: {
-            Text(L10n.goalsActivityAdjustmentFooter)
-        }
-    }
-
-    /// Calories a macro's grams contribute, as a share of the calorie goal.
-    private func macroShare(_ grams: String, kcalPerGram: Double) -> Int? {
-        guard let grams = Double.parseUserInput(grams),
-              let calories = Double.parseUserInput(editCalories), calories > 0
-        else { return nil }
-        return Int((grams * kcalPerGram / calories * 100).rounded())
-    }
-
-    /// Calories implied by the protein, carb and fat goals. Fiber is left out:
-    /// it is counted within carbs, and its own energy value depends on how
-    /// much of it is soluble.
-    private var macroCalories: Double? {
-        guard let protein = Double.parseUserInput(editProtein),
-              let carbs = Double.parseUserInput(editCarbs),
-              let fat = Double.parseUserInput(editFat)
-        else { return nil }
-        return protein * 4 + carbs * 4 + fat * 9
-    }
-
-    /// A hint, never a gate: goals that don't add up still save, the user
-    /// just gets to see by how much they are off.
-    @ViewBuilder
-    private var macroBalanceFooter: some View {
-        if let macroCalories, let calories = Double.parseUserInput(editCalories), calories > 0 {
-            let sum = Int(macroCalories.rounded())
-            let goal = Int(calories.rounded())
-            let diff = sum - goal
-            VStack(alignment: .leading, spacing: 4) {
-                // Whole grams move the sum in steps of 4 and 9 kcal, so a few
-                // kcal either way is as close as the fields allow.
-                if abs(diff) < 10 {
-                    Text(L10n.goalsMacroSum(sum))
-                } else {
-                    let detail = diff < 0
-                        ? L10n.goalsMacroShort(-diff, goal: goal)
-                        : L10n.goalsMacroOver(diff, goal: goal)
-                    Label {
-                        Text(L10n.goalsMacroSum(sum) + " " + detail)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                    }
-                    .foregroundStyle(.orange)
-                }
-                Text(L10n.goalsMacroFactors)
             }
         }
     }
@@ -287,24 +220,160 @@ struct SettingsGoalsEditor: View {
     }
 }
 
-struct SettingsGoalField: View {
-    let label: String
-    @Binding var text: String
-    var share: Int?
+/// Calories and the four macro goals, with the live split of the typed values
+/// and how far the macros are from the calorie goal.
+private struct SettingsDailyGoalFields: View {
+    @Binding var calories: String
+    @Binding var protein: String
+    @Binding var carbs: String
+    @Binding var fat: String
+    @Binding var fiber: String
 
     var body: some View {
-        HStack {
-            Text(label)
-            Spacer()
-            if let share {
-                Text("\(share)%")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+        SettingsSection(L10n.dailyGoals) {
+            SettingFieldRow(L10n.calories, suffix: "kcal") {
+                TextField("", text: $calories)
+                    .keyboardType(.numberPad)
             }
-            TextField("", text: $text)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 80)
+            splitBar
+            SettingFieldRow(L10n.protein, detail: shareText(protein, kcalPerGram: 4), suffix: "g") {
+                TextField("", text: $protein)
+                    .keyboardType(.numberPad)
+            }
+            SettingFieldRow(L10n.carbs, detail: shareText(carbs, kcalPerGram: 4), suffix: "g") {
+                TextField("", text: $carbs)
+                    .keyboardType(.numberPad)
+            }
+            SettingFieldRow(L10n.fat, detail: shareText(fat, kcalPerGram: 9), suffix: "g") {
+                TextField("", text: $fat)
+                    .keyboardType(.numberPad)
+            }
+            SettingFieldRow(L10n.fiber, suffix: "g") {
+                TextField("", text: $fiber)
+                    .keyboardType(.numberPad)
+            }
+            SettingsMacroBalanceNote(calories: calories, protein: protein, carbs: carbs, fat: fat)
+                .padding(.top, 10)
+        }
+    }
+
+    /// The typed split of calories by macro, under the calorie row.
+    private var splitBar: some View {
+        let grams = (
+            Double.parseUserInput(protein) ?? 0,
+            Double.parseUserInput(carbs) ?? 0,
+            Double.parseUserInput(fat) ?? 0
+        )
+        let split = LedgerSplitBar.macroPercents(protein: grams.0, carbs: grams.1, fat: grams.2)
+        return LedgerSplitBar(
+            segments: LedgerSplitBar.macros(protein: grams.0, carbs: grams.1, fat: grams.2),
+            height: 6,
+            accessibilityLabel: L10n.ledgerCalorieSplit(protein: split.0, carbs: split.1, fat: split.2)
+        )
+        .padding(.vertical, 12)
+    }
+
+    /// Calories a macro's grams contribute, as a share of the calorie goal.
+    private func shareText(_ grams: String, kcalPerGram: Double) -> String? {
+        guard let grams = Double.parseUserInput(grams),
+              let total = Double.parseUserInput(calories), total > 0
+        else { return nil }
+        return "\(Int((grams * kcalPerGram / total * 100).rounded())) %"
+    }
+}
+
+/// A hint, never a gate: goals that don't add up still save, the user just
+/// gets to see by how much they are off. Fiber is left out of the sum: it is
+/// counted within carbs, and its own energy value depends on how much of it
+/// is soluble.
+private struct SettingsMacroBalanceNote: View {
+    let calories: String
+    let protein: String
+    let carbs: String
+    let fat: String
+
+    private var macroCalories: Double? {
+        guard let protein = Double.parseUserInput(protein),
+              let carbs = Double.parseUserInput(carbs),
+              let fat = Double.parseUserInput(fat)
+        else { return nil }
+        return protein * 4 + carbs * 4 + fat * 9
+    }
+
+    var body: some View {
+        if let macroCalories, let total = Double.parseUserInput(calories), total > 0 {
+            let sum = Int(macroCalories.rounded())
+            let goal = Int(total.rounded())
+            let diff = sum - goal
+            VStack(alignment: .leading, spacing: 6) {
+                // Whole grams move the sum in steps of 4 and 9 kcal, so a few
+                // kcal either way is as close as the fields allow.
+                if abs(diff) < 10 {
+                    SettingCaption(L10n.goalsMacroSum(sum))
+                } else {
+                    let detail = diff < 0
+                        ? L10n.goalsMacroShort(-diff, goal: goal)
+                        : L10n.goalsMacroOver(diff, goal: goal)
+                    LedgerNotice(
+                        L10n.goalsMacroSum(sum) + " " + detail,
+                        systemImage: "exclamationmark.triangle",
+                        tone: .warning
+                    )
+                }
+                SettingCaption(L10n.goalsMacroFactors)
+            }
+        }
+    }
+}
+
+private struct SettingsWeightTargetFields: View {
+    @Binding var targetWeight: String
+    @Binding var hasTargetDate: Bool
+    @Binding var targetDate: Date
+    let canClear: Bool
+
+    var body: some View {
+        SettingsSection(L10n.weightTarget) {
+            SettingFieldRow(L10n.goalsTargetWeightLabel) {
+                TextField("", text: $targetWeight)
+                    .keyboardType(.decimalPad)
+            }
+            SettingToggleRow(L10n.goalsTargetDateLabel, isOn: $hasTargetDate)
+            if hasTargetDate {
+                SettingDateRow(L10n.goalsTargetDateLabel, selection: $targetDate)
+            }
+            if canClear {
+                SettingActionRow(L10n.goalsTargetClear, role: .destructive) {
+                    targetWeight = ""
+                    hasTargetDate = false
+                }
+            }
+        }
+    }
+}
+
+private struct SettingsActivityGoalFields: View {
+    @Binding var isOn: Bool
+    @Binding var creditPercent: Int
+
+    var body: some View {
+        SettingsSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter) {
+            SettingToggleRow(L10n.goalsActivityAdjustmentToggle, isOn: $isOn)
+            if isOn {
+                SettingRowFrame {
+                    HStack(spacing: 12) {
+                        SettingLabel(label: L10n.ledgerSettingsActivityCredit)
+                        LedgerStepper(
+                            value: "\(creditPercent) %",
+                            accessibilityLabel: L10n.ledgerSettingsActivityCredit,
+                            canDecrement: creditPercent > 0,
+                            canIncrement: creditPercent < 100,
+                            onDecrement: { creditPercent = max(creditPercent - 5, 0) },
+                            onIncrement: { creditPercent = min(creditPercent + 5, 100) }
+                        )
+                    }
+                }
+            }
         }
     }
 }

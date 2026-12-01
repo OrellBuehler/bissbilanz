@@ -10,6 +10,7 @@ struct TabSelectionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 18
 
     private var layout: TabBarLayout {
         TabBarLayout(raw: selectedTabsRaw)
@@ -39,37 +40,37 @@ struct TabSelectionView: View {
                     chosenRow(tab)
                 }
                 .onMove(perform: move)
+                SettingsListCaption(L10n.tabBarChosenFooter)
             } header: {
-                HStack {
-                    Text(L10n.tabBarChosenHeader)
-                    Spacer()
+                SettingsListHeader(L10n.tabBarChosenHeader) {
                     Text(verbatim: "\(chosenTabs.count)/\(TabBarLayout.maxTabs)")
-                        .monospacedDigit()
+                        .ledgerType(.rowValueStrong)
+                        .foregroundStyle(Ledger.ink)
                         .accessibilityLabel(L10n.tabBarCount(chosenTabs.count, of: TabBarLayout.maxTabs))
                 }
-            } footer: {
-                Text(L10n.tabBarChosenFooter)
             }
 
             Section {
                 ForEach(otherTabs) { tab in
                     availableRow(tab)
                 }
-            } header: {
-                Text(L10n.tabBarAvailableHeader)
-            } footer: {
                 if isFull {
-                    Text(L10n.tabBarFullHint(TabBarLayout.maxTabs))
+                    SettingsListCaption(L10n.tabBarFullHint(TabBarLayout.maxTabs))
                 }
+            } header: {
+                SettingsListHeader(L10n.tabBarAvailableHeader)
             }
 
             Section {
                 landingPicker
-            } footer: {
-                Text(L10n.openAppOnFooter)
+                    .ledgerListRow()
+                    .listRowSeparator(.hidden)
+                SettingsListCaption(L10n.openAppOnFooter)
+            } header: {
+                SettingsListHeader(L10n.ledgerSettingsStartScreen)
             }
         }
-        .brandForm()
+        .ledgerList()
         .environment(\.editMode, .constant(.active))
         .navigationTitle(L10n.navigationTabs)
         .navigationBarTitleDisplayMode(.inline)
@@ -79,14 +80,14 @@ struct TabSelectionView: View {
 
     private func chosenRow(_ tab: NavigableTab) -> some View {
         let canRemove = layout.canRemove(tab, signedIn: isSignedIn)
-        return HStack(spacing: 12) {
+        return HStack(spacing: 8) {
             Button {
                 remove(tab)
             } label: {
-                Image(systemName: "minus.circle.fill")
-                    .font(.ledger(.title3))
-                    .foregroundStyle(canRemove ? Color.red : Color.secondary)
-                    .frame(minWidth: 44, minHeight: 44)
+                Image(systemName: "minus.circle")
+                    .font(.system(size: glyphSize, weight: .medium))
+                    .foregroundStyle(canRemove ? Ledger.destructive : Ledger.tertiary)
+                    .frame(minWidth: Ledger.Metric.touchTarget, minHeight: Ledger.Metric.touchTarget)
                     .contentShape(Rectangle())
             }
             // Borderless so the button keeps its own tap while the list is
@@ -94,13 +95,14 @@ struct TabSelectionView: View {
             .buttonStyle(.borderless)
             .disabled(!canRemove)
             .accessibilityLabel(L10n.tabBarRemove(tab.label))
+            .padding(.leading, -12)
 
-            Image(systemName: tab.icon)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 28)
-                .accessibilityHidden(true)
             Text(tab.label)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ledgerListRow()
     }
 
     private func availableRow(_ tab: NavigableTab) -> some View {
@@ -109,24 +111,17 @@ struct TabSelectionView: View {
         return Button {
             update(layout.adding(tab, signedIn: isSignedIn))
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.ledger(.title3))
-                    .foregroundStyle(canAdd ? Color.accentColor : Color.secondary)
-                    .frame(minWidth: 32, minHeight: 32)
-                Image(systemName: tab.icon)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tab.label)
-                        .foregroundStyle(canAdd ? Color.primary : Color.secondary)
-                    if needsAccount {
-                        Text(L10n.tabBarRequiresAccount)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.system(size: glyphSize, weight: .semibold))
+                    .foregroundStyle(canAdd ? Ledger.accent : Ledger.tertiary)
+                    .frame(minWidth: Ledger.Metric.touchTarget, minHeight: Ledger.Metric.touchTarget)
+                    .padding(.leading, -12)
+                SettingLabel(
+                    label: tab.label,
+                    supportingText: needsAccount ? L10n.tabBarRequiresAccount : nil,
+                    color: canAdd ? Ledger.ink : Ledger.tertiary
+                )
             }
             .contentShape(Rectangle())
         }
@@ -134,6 +129,7 @@ struct TabSelectionView: View {
         .disabled(!canAdd)
         .accessibilityLabel(L10n.tabBarAdd(tab.label))
         .accessibilityHint(addHint(needsAccount: needsAccount, canAdd: canAdd))
+        .ledgerListRow()
     }
 
     private func addHint(needsAccount: Bool, canAdd: Bool) -> String {
@@ -143,19 +139,21 @@ struct TabSelectionView: View {
         return canAdd ? "" : L10n.tabBarFullHint(TabBarLayout.maxTabs)
     }
 
+    private var landingLabel: String {
+        let landing = layout.landingTab(landingTabRaw, signedIn: isSignedIn)
+        return chosenTabs.first { $0.rawValue == landing }?.label ?? L10n.home
+    }
+
     private var landingPicker: some View {
-        Picker(selection: Binding(
+        SettingChoiceRow(L10n.openAppOn, selection: Binding(
             get: { layout.landingTab(landingTabRaw, signedIn: isSignedIn) },
             set: { landingTabRaw = $0 }
-        )) {
+        ), valueLabel: landingLabel, divider: false) {
             Text(L10n.home).tag(TabBarLayout.homeId)
             ForEach(chosenTabs) { tab in
                 Text(tab.label).tag(tab.rawValue)
             }
-        } label: {
-            Label(L10n.openAppOn, systemImage: "arrow.up.forward.app")
         }
-        .pickerStyle(.menu)
     }
 
     // MARK: - Changes

@@ -17,8 +17,6 @@ struct ReminderEditSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-
     private var weekdayLabels: [String] {
         L10n.supplementWeekdays
     }
@@ -46,89 +44,69 @@ struct ReminderEditSheet: View {
         !weekdays.isEmpty && (kind != .meal || !mealType.isEmpty)
     }
 
+    private var kindLabel: String {
+        switch kind {
+        case .weight: L10n.remindersKindWeight
+        case .meal: L10n.remindersKindMeal
+        case .sleep: L10n.remindersKindSleep
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker(L10n.remindersKind, selection: $kind) {
-                        Text(L10n.remindersKindWeight).tag(ReminderKind.weight)
-                        Text(L10n.remindersKindMeal).tag(ReminderKind.meal)
-                        Text(L10n.remindersKindSleep).tag(ReminderKind.sleep)
+            ScrollView {
+                VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
+                    LedgerScreenHeader(
+                        eyebrow: L10n.reminders,
+                        title: existingReminder == nil ? L10n.remindersAdd : L10n.remindersEdit
+                    ) {
+                        Button(L10n.cancel) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
                     }
-
-                    if kind == .meal {
-                        Picker(L10n.remindersMealType, selection: $mealType) {
-                            ForEach(mealTypes, id: \.self) { name in
-                                Text(name).tag(name)
-                            }
+                    SettingsSection(L10n.ledgerSettingsReminder) {
+                        SettingChoiceRow(L10n.remindersKind, selection: $kind, valueLabel: kindLabel) {
+                            Text(L10n.remindersKindWeight).tag(ReminderKind.weight)
+                            Text(L10n.remindersKindMeal).tag(ReminderKind.meal)
+                            Text(L10n.remindersKindSleep).tag(ReminderKind.sleep)
                         }
-                    }
-
-                    TimePickerRow(L10n.remindersTime, selection: $time)
-                }
-
-                Section(L10n.remindersWeekdays) {
-                    HStack {
-                        ForEach(0 ..< 7, id: \.self) { day in
-                            Button {
-                                if weekdays.contains(day) {
-                                    weekdays.remove(day)
-                                } else {
-                                    weekdays.insert(day)
+                        if kind == .meal {
+                            SettingChoiceRow(
+                                L10n.remindersMealType,
+                                selection: $mealType,
+                                valueLabel: L10n.mealName(mealType)
+                            ) {
+                                ForEach(mealTypes, id: \.self) { name in
+                                    Text(L10n.mealName(name)).tag(name)
                                 }
-                            } label: {
-                                Text(weekdayLabels[day])
-                                    .font(.ledger(.caption2))
-                                    .frame(maxWidth: .infinity, minHeight: 36)
-                                    .background(weekdays.contains(day) ? Color.accentColor : Color.clear)
-                                    .foregroundStyle(weekdays.contains(day) ? .white : .primary)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                    .overlay {
-                                        // Selection is otherwise shown by fill color alone.
-                                        if differentiateWithoutColor, weekdays.contains(day) {
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .strokeBorder(.primary, lineWidth: 2)
-                                        }
-                                    }
-                                    .contentShape(RoundedRectangle(cornerRadius: 6))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(weekdays.contains(day) ? .isSelected : [])
                         }
+                        LedgerTimeRow(L10n.remindersTime, selection: $time)
+                        SettingToggleRow(L10n.remindersEnabled, isOn: $enabled)
+                    }
+                    if showsHealthKitHint {
+                        LedgerNotice(L10n.remindersHealthKitHint, systemImage: "heart.text.square")
+                    }
+                    SettingsSection(L10n.remindersWeekdays) {
+                        LedgerWeekdayPicker(selection: $weekdays, labels: weekdayLabels)
+                            .padding(.top, 14)
+                    }
+                    if let errorMessage {
+                        SettingCaption(errorMessage, color: Ledger.destructive)
                     }
                 }
-
-                if showsHealthKitHint {
-                    Section {
-                        Label(L10n.remindersHealthKitHint, systemImage: "heart.text.square")
-                            .font(.ledger(.footnote))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section {
-                    Toggle(L10n.remindersEnabled, isOn: $enabled)
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
-                            .font(.ledger(.footnote))
-                    }
-                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 20)
+                .padding(.bottom, 24)
             }
-            .brandForm()
-            .navigationTitle(existingReminder == nil ? L10n.remindersAdd : L10n.remindersEdit)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerScreenBackground()
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.remindersSave) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(!isValid || isSaving)
                 }
             }

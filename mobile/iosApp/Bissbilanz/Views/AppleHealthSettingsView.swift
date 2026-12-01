@@ -29,26 +29,18 @@ struct AppleHealthSettingsView: View {
     }
 
     var body: some View {
-        List {
-            statusSection
-            readingSection
-            writingSection
-            nutrientHeaderSection
-            ForEach(HealthNutrient.categories, id: \.name) { category in
-                Section(category.name) {
-                    ForEach(category.nutrients) { nutrient in
-                        syncRow(
-                            name: nutrient.name,
-                            identifier: nutrient.identifier.rawValue,
-                            direction: .write,
-                            lastSyncKind: HealthKitService.nutrientWriteSyncKind(nutrient.key),
-                            isOn: nutrientBinding(nutrient)
-                        )
-                    }
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
+                statusSection
+                readingSection
+                writingSection
+                nutrientSection
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
-        .brandForm()
+        .ledgerScreenBackground()
         .navigationTitle(L10n.appleHealth)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
@@ -86,175 +78,107 @@ struct AppleHealthSettingsView: View {
     // MARK: - Status
 
     private var statusSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                Image(systemName: "heart.fill")
-                    .font(.ledger(.title2))
-                    .foregroundStyle(.red)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.appleHealth)
-                        .font(.ledger(.headline))
-                    Text(isConnected ? L10n.healthConnected : L10n.healthNotConnected)
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: isConnected ? "checkmark.circle.fill" : "circle.dashed")
-                    .foregroundStyle(isConnected ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
-            }
+        SettingsSection(
+            L10n.appleHealth,
+            footer: isConnected ? L10n.healthDisconnectFooter : L10n.healthConnectFooter
+        ) {
+            LedgerSectionStatus(
+                text: isConnected ? L10n.healthConnected : L10n.healthNotConnected,
+                tint: isConnected ? Ledger.positive : Ledger.secondary
+            )
+        } content: {
             if isConnected {
-                Button(role: .destructive) {
+                SettingActionRow(L10n.healthDisconnect, role: .destructive) {
                     disconnect()
-                } label: {
-                    Label(L10n.healthDisconnect, systemImage: "heart.slash")
                 }
             } else {
-                Button {
+                SettingActionRow(L10n.healthConnect, systemImage: "chevron.right") {
                     connect()
-                } label: {
-                    Label(L10n.healthConnect, systemImage: "heart.circle")
                 }
             }
-        } footer: {
-            Text(isConnected ? L10n.healthDisconnectFooter : L10n.healthConnectFooter)
         }
     }
 
     // MARK: - Reading from Health
 
     private var readingSection: some View {
-        Section {
-            syncRow(
+        SettingsSection(L10n.healthReadingSection, footer: L10n.healthReadingFooter) {
+            HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
-                direction: .read,
                 lastSyncKind: HealthKitService.weightReadSyncKind,
                 isOn: toggleBinding($weightRead, key: HealthKitService.syncEnabledKey) {
                     await healthKit.requestReadAuthorization()
                 }
             )
-            syncRow(
+            HealthSyncRow(
                 name: L10n.sleep,
                 identifier: HKCategoryTypeIdentifier.sleepAnalysis.rawValue,
-                direction: .read,
                 lastSyncKind: HealthKitService.sleepReadSyncKind,
                 isOn: toggleBinding($sleepRead, key: HealthKitService.readSleepEnabledKey) {
                     await healthKit.requestSleepReadAuthorization()
                 }
             )
             if sleepRead {
-                Button {
+                SettingActionRow(L10n.healthReimportSleep, systemImage: "arrow.clockwise", isBusy: isReimporting) {
                     isConfirmingReimport = true
-                } label: {
-                    HStack {
-                        Label(L10n.healthReimportSleep, systemImage: "arrow.clockwise")
-                        Spacer()
-                        if isReimporting {
-                            ProgressView()
-                        }
-                    }
                 }
-                .disabled(isReimporting)
             }
-            syncRow(
+            HealthSyncRow(
                 name: L10n.healthWorkoutCalories,
                 identifier: HKQuantityTypeIdentifier.activeEnergyBurned.rawValue,
-                direction: .read,
                 lastSyncKind: HealthKitService.activityReadSyncKind,
                 isOn: toggleBinding($activityRead, key: HealthKitService.readActivityEnabledKey) {
                     await healthKit.requestActivityReadAuthorization()
                 }
             )
-        } header: {
-            Text(L10n.healthReadingSection)
-        } footer: {
-            Text(L10n.healthReadingFooter)
         }
     }
 
     // MARK: - Writing to Health
 
     private var writingSection: some View {
-        Section {
-            syncRow(
+        SettingsSection(L10n.healthWritingSection, footer: L10n.healthWritingFooter) {
+            HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
-                direction: .write,
                 lastSyncKind: HealthKitService.weightWriteSyncKind,
                 isOn: toggleBinding($weightWrite, key: HealthKitService.writeWeightEnabledKey) {
                     await healthKit.requestWriteAuthorization()
                 }
             )
-            syncRow(
+            HealthSyncRow(
                 name: L10n.sleep,
                 identifier: HKCategoryTypeIdentifier.sleepAnalysis.rawValue,
-                direction: .write,
                 lastSyncKind: HealthKitService.sleepWriteSyncKind,
                 isOn: toggleBinding($sleepWrite, key: HealthKitService.writeSleepEnabledKey) {
                     await healthKit.requestSleepWriteAuthorization()
                 }
             )
-        } header: {
-            Text(L10n.healthWritingSection)
-        } footer: {
-            Text(L10n.healthWritingFooter)
         }
     }
 
     // MARK: - Nutrients
 
-    private var nutrientHeaderSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                Button(L10n.selectAll) {
-                    setAllNutrients(true)
-                }
-                .buttonStyle(.ledgerSecondary)
-                .frame(maxWidth: .infinity)
-
-                Button(L10n.deselectAll) {
-                    setAllNutrients(false)
-                }
-                .buttonStyle(.ledgerSecondary)
-                .frame(maxWidth: .infinity)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-        } header: {
-            Text(L10n.healthNutrientsSection)
-        } footer: {
-            Text(L10n.healthNutrientsFooter)
-        }
-    }
-
-    // MARK: - Rows
-
-    /// One data type: name, direction icon, raw HealthKit identifier, last
-    /// synced timestamp and the enable toggle.
-    private func syncRow(
-        name: String,
-        identifier: String,
-        direction: HealthSyncDirection,
-        lastSyncKind: String,
-        isOn: Binding<Bool>
-    ) -> some View {
-        Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Image(systemName: direction.icon)
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
-                    Text(name)
-                }
-                Text(identifier)
-                    .font(.ledgerMono(.caption2))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let lastSync = HealthKitService.lastSync(lastSyncKind) {
-                    Text(L10n.healthLastSynced(lastSync.formatted(.relative(presentation: .named))))
-                        .font(.ledger(.caption2))
-                        .foregroundStyle(.tertiary)
+    private var nutrientSection: some View {
+        SettingsSection(L10n.healthNutrientsSection) {
+            SettingCaption(L10n.healthNutrientsFooter)
+                .padding(.top, 10)
+            SettingButtonPair(
+                leading: L10n.selectAll,
+                trailing: L10n.deselectAll,
+                onLeading: { setAllNutrients(true) },
+                onTrailing: { setAllNutrients(false) }
+            )
+            ForEach(HealthNutrient.categories, id: \.name) { category in
+                SettingSubheader(category.name)
+                ForEach(category.nutrients) { nutrient in
+                    HealthSyncRow(
+                        name: nutrient.name,
+                        identifier: nutrient.identifier.rawValue,
+                        lastSyncKind: HealthKitService.nutrientWriteSyncKind(nutrient.key),
+                        isOn: nutrientBinding(nutrient)
+                    )
                 }
             }
         }
@@ -331,6 +255,38 @@ struct AppleHealthSettingsView: View {
         }
         if enabled {
             Task { _ = await healthKit.requestNutritionWriteAuthorization(HealthNutrient.all) }
+        }
+    }
+}
+
+/// One data type: name, the raw HealthKit identifier in mono, when it last
+/// synced, and its switch.
+private struct HealthSyncRow: View {
+    let name: String
+    let identifier: String
+    let lastSyncKind: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        SettingRowFrame {
+            Toggle(isOn: $isOn) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                    Text(identifier)
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let lastSync = HealthKitService.lastSync(lastSyncKind) {
+                        Text(L10n.healthLastSynced(lastSync.formatted(.relative(presentation: .named))))
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

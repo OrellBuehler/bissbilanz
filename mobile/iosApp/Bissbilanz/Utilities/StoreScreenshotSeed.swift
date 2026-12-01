@@ -181,7 +181,30 @@ enum StoreScreenshotSeed {
             try seedEntries(offset: offset, day: day, date: date, byKey: byKey, context: context)
             try seedBody(offset: offset, date: date, context: context)
         }
+        seedSettingsDemo(context: context)
         try context.save()
+    }
+
+    /// Settings captures: a few logging reminders for the reminders page.
+    private static func seedSettingsDemo(context: ModelContext) {
+        let reminders: [(String, ReminderKind, String?, String, [Int], Bool)] = [
+            ("weight", .weight, nil, "07:15", [1, 2, 3, 4, 5], true),
+            ("lunch", .meal, "Lunch", "12:30", [0, 1, 2, 3, 4, 5, 6], true),
+            ("sleep", .sleep, nil, "22:45", [0, 6], false),
+        ]
+        for (key, kind, mealType, time, weekdays, enabled) in reminders {
+            context.insert(LocalReminder(reminder: Reminder(
+                id: "demo-reminder-\(key)",
+                userId: "demo",
+                kind: kind,
+                mealType: mealType,
+                time: time,
+                weekdays: weekdays,
+                enabled: enabled,
+                createdAt: nil,
+                updatedAt: nil
+            )))
+        }
     }
 
     private static func seedEntries(
