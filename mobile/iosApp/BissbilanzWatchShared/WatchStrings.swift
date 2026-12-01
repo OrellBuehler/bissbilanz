@@ -40,6 +40,58 @@ struct WatchStrings {
         "kcal"
     }
 
+    var kcalLeft: String {
+        isGerman ? "kcal übrig" : "kcal left"
+    }
+
+    var kcalOver: String {
+        isGerman ? "kcal zu viel" : "kcal over"
+    }
+
+    /// The word under the complication gauge's figure.
+    var left: String {
+        isGerman ? "übrig" : "left"
+    }
+
+    var over: String {
+        isGerman ? "zu viel" : "over"
+    }
+
+    /// Column labels over the macro bars, as on Wear OS.
+    var proteinShort: String {
+        "P"
+    }
+
+    var carbsShort: String {
+        isGerman ? "K" : "C"
+    }
+
+    var fatShort: String {
+        "F"
+    }
+
+    var fiberShort: String {
+        isGerman ? "Ba" : "Fb"
+    }
+
+    var decrease: String {
+        isGerman ? "Weniger" : "Decrease"
+    }
+
+    var increase: String {
+        isGerman ? "Mehr" : "Increase"
+    }
+
+    /// "1640 / 2200 kcal".
+    func calorieProgress(_ eaten: Double, _ goal: Double) -> String {
+        "\(integer(eaten)) / \(integer(goal)) kcal"
+    }
+
+    /// "P 118 · C 168 · F 54" / "P 118 · K 168 · F 54".
+    func macroLine(protein: Double, carbs: Double, fat: Double) -> String {
+        "\(proteinShort) \(integer(protein)) · \(carbsShort) \(integer(carbs)) · \(fatShort) \(integer(fat))"
+    }
+
     var today: String {
         isGerman ? "Heute" : "Today"
     }
@@ -155,10 +207,17 @@ struct WatchStrings {
         return "\(score)/10"
     }
 
-    /// Signed kilogram delta, e.g. "−0.3 kg" / "+0.4 kg".
+    /// Signed kilogram delta, e.g. "−0.3 kg" / "+0,4 kg".
     func signedKg(_ value: Double) -> String {
         let sign = value > 0 ? "+" : (value < 0 ? "−" : "")
-        return "\(sign)\(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), abs(value))) kg"
+        return "\(sign)\(kg(abs(value))) kg"
+    }
+
+    /// A weight to one decimal with the separator of the watch's language:
+    /// "76.9" / "76,9".
+    func kg(_ value: Double) -> String {
+        let text = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
+        return isGerman ? text.replacingOccurrences(of: ".", with: ",") : text
     }
 
     func mealName(_ key: String) -> String {
@@ -171,12 +230,10 @@ struct WatchStrings {
         }
     }
 
+    /// Whole numbers, never grouped ("1640"), as the phone prints them.
     func integer(_ value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        formatter.locale = locale
-        return formatter.string(from: NSNumber(value: value.rounded())) ?? "0"
+        guard value.isFinite else { return "0" }
+        return "\(Int(value.rounded()))"
     }
 
     /// Trims trailing zeros so 1.0 → "1" and 1.25 → "1.25".

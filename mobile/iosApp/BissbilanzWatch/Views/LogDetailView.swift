@@ -1,9 +1,9 @@
 import SwiftUI
 import WatchKit
 
-/// Serving adjuster for a selected food: a Digital Crown stepper with haptic
-/// detents, a meal picker driven by the synced (server-driven) meal types, and
-/// a toolbar checkmark that relays the entry to the phone.
+/// Serving adjuster for a selected food: the servings in an outlined stepper
+/// the Digital Crown drives (with haptic detents), the meal it goes to, and a
+/// solid ink checkmark in the toolbar that relays the entry to the phone.
 struct LogDetailView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
     @Environment(\.dismiss) private var dismiss
@@ -37,33 +37,38 @@ struct LogDetailView: View {
         ScrollView {
             VStack(spacing: 8) {
                 Text(food.name)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .ledgerType(WatchType.title)
+                    .foregroundStyle(Ledger.ink)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .frame(maxWidth: .infinity)
 
-                CrownValue(
-                    value: strings.servingsValue(servings),
-                    caption: "\(strings.servings) · \(strings.integer(totalCalories)) \(strings.kcal)"
-                )
-                .focusable()
-                .focused($crownFocused)
-                .digitalCrownRotation(
-                    $servings,
-                    from: 0.25,
-                    through: 20,
-                    by: 0.25,
-                    sensitivity: .medium,
-                    isContinuous: false,
-                    isHapticFeedbackEnabled: true
-                )
-
-                Picker(strings.meal, selection: $mealType) {
-                    ForEach(mealTypes, id: \.self) { meal in
-                        Text(strings.mealName(meal)).tag(meal)
-                    }
+                WatchStepper(
+                    isActive: crownFocused,
+                    strings: strings,
+                    onDecrement: { servings = max(servings - 0.25, 0.25) },
+                    onIncrement: { servings = min(servings + 0.25, 20) }
+                ) {
+                    WatchStepperValue(text: strings.servingsValue(servings))
+                        .focusable()
+                        .focused($crownFocused)
+                        .digitalCrownRotation(
+                            $servings,
+                            from: 0.25,
+                            through: 20,
+                            by: 0.25,
+                            sensitivity: .medium,
+                            isContinuous: false,
+                            isHapticFeedbackEnabled: true
+                        )
                 }
-                .pickerStyle(.navigationLink)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(strings.servings)
+
+                WatchCaption(label: strings.servings, figure: "\(strings.integer(totalCalories)) \(strings.kcal)")
+
+                WatchMealPickerLink(selection: $mealType, mealTypes: mealTypes, strings: strings)
+                    .padding(.top, 4)
 
                 if didFail {
                     LogFailedText(strings: strings)
@@ -122,32 +127,31 @@ struct LogDetailView: View {
     }
 }
 
-/// Large rounded value the Digital Crown drives, with a small caption under it.
-struct CrownValue: View {
-    let value: String
-    let caption: String
-    var size: CGFloat = 44
+/// A caption under a stepper: a word in Geist, the figure in Geist Mono
+/// ("Servings · 187 kcal").
+struct WatchCaption: View {
+    let label: String
+    let figure: String
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(value)
-                .font(.system(size: size, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            Text(caption)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label)
+                .ledgerType(WatchType.label)
+            Text(verbatim: "·")
+                .ledgerType(WatchType.label)
+            Text(figure)
+                .ledgerType(WatchType.meta)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
+        .foregroundStyle(Ledger.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Toolbar checkmark that commits a log, swapping to a spinner while the
-/// phone round-trip is in flight.
+/// The toolbar checkmark that commits a log: Ledger's primary action, solid ink
+/// with an on-ink glyph (watchOS fills a tinted toolbar button with its tint),
+/// swapping to a spinner while the phone round-trip is in flight.
 struct ConfirmButton: View {
     let isLogging: Bool
     let label: String
@@ -157,11 +161,14 @@ struct ConfirmButton: View {
         Button(action: action) {
             if isLogging {
                 ProgressView()
+                    .tint(Ledger.onInk)
             } else {
                 Image(systemName: "checkmark")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Ledger.onInk)
             }
         }
-        .tint(.green)
+        .tint(Ledger.ink)
         .disabled(isLogging)
         .accessibilityLabel(label)
     }
@@ -184,10 +191,11 @@ struct LogFailedText: View {
     let strings: WatchStrings
 
     var body: some View {
-        Label(strings.logFailed, systemImage: "exclamationmark.triangle")
-            .font(.footnote)
-            .foregroundStyle(.red)
+        Text(strings.logFailed)
+            .ledgerType(WatchType.label)
+            .foregroundStyle(Ledger.destructive)
             .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -205,21 +213,23 @@ struct PendingLogsLabel: View {
     var body: some View {
         VStack(spacing: 2) {
             if connectivity.pendingLogs > 0 {
-                Label(strings.pendingLogs(connectivity.pendingLogs), systemImage: "clock.arrow.circlepath")
-                    .foregroundStyle(.secondary)
+                Text(strings.pendingLogs(connectivity.pendingLogs))
+                    .foregroundStyle(Ledger.secondary)
             }
             if connectivity.failedLogs > 0 {
                 Button {
                     connectivity.dismissFailedLogs()
                 } label: {
-                    Label(strings.failedLogs(connectivity.failedLogs), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                    Text(strings.failedLogs(connectivity.failedLogs))
+                        .foregroundStyle(Ledger.destructive)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .font(.caption2)
+        .ledgerType(WatchType.label)
+        .multilineTextAlignment(.center)
         .lineLimit(2)
         .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
     }
 }

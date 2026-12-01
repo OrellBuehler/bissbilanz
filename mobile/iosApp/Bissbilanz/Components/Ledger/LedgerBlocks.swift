@@ -279,35 +279,6 @@ extension View {
 
 // MARK: - Bars
 
-/// A thin progress bar: hairline track, tinted fill, fully rounded ends.
-/// 6 high under a hero number, 4 under macro columns.
-struct LedgerBar: View {
-    let value: Double
-    var tint: Color = Ledger.accent
-    var height: CGFloat = 4
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var clamped: Double {
-        value.isFinite ? min(max(value, 0), 1) : 0
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-                    .fill(Ledger.hairline)
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-                    .fill(tint)
-                    .frame(width: proxy.size.width * clamped)
-            }
-        }
-        .frame(height: height)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: clamped)
-        .accessibilityHidden(true)
-    }
-}
-
 /// 10 high, segments with a 3 gap and radius 2, widths by share. Used for the
 /// calorie split by macro and for any composition (NOVA groups).
 struct LedgerSplitBar: View {

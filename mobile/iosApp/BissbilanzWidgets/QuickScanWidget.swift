@@ -20,32 +20,12 @@ struct QuickScanWidgetView: View {
     let entry: SnapshotTimelineEntry
 
     @Environment(\.widgetFamily) private var family
-
-    private var strings: WidgetStrings {
-        entry.snapshot.strings
-    }
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        Group {
-            if family == .accessoryCircular {
-                ZStack {
-                    AccessoryWidgetBackground()
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.title2)
-                }
-            } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 36, weight: .light))
-                        .foregroundStyle(MacroColors.calories)
-                    Text(strings.scan)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .widgetURL(WidgetDeepLink.scanner)
-        .bissbilanzWidgetBackground()
+        QuickScanContent(family: family, strings: entry.snapshot.strings, tone: WidgetTone(renderingMode))
+            .widgetTypeLimit()
+            .widgetURL(WidgetDeepLink.scanner)
+            .bissbilanzWidgetBackground()
     }
 }

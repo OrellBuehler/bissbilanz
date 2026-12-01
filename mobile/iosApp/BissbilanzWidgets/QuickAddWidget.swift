@@ -83,74 +83,21 @@ struct QuickAddWidget: Widget {
 }
 
 struct QuickAddWidgetView: View {
-    @Environment(\.widgetFamily) private var family
     let entry: FoodListSnapshotEntry
 
-    private var strings: WidgetStrings {
-        entry.snapshot.strings
-    }
-
-    private var rowLimit: Int {
-        family == .systemSmall ? 3 : 6
-    }
-
-    private var foods: [WidgetSnapshot.FavoriteFood] {
-        Array(entry.foods.prefix(rowLimit))
-    }
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        Group {
-            if foods.isEmpty {
-                emptyState
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(foods) { food in
-                        row(for: food)
-                    }
-                }
-            }
-        }
+        QuickAddContent(
+            foods: entry.foods,
+            mealType: entry.mealType,
+            family: family,
+            strings: entry.snapshot.strings,
+            tone: WidgetTone(renderingMode)
+        )
+        .widgetTypeLimit()
         .widgetURL(WidgetDeepLink.today)
         .bissbilanzWidgetBackground()
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "plus.circle")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            Text(strings.noFavorites)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func row(for food: WidgetSnapshot.FavoriteFood) -> some View {
-        Button(intent: QuickAddFoodIntent(foodId: food.id, foodName: food.name, meal: entry.mealType)) {
-            HStack(spacing: 8) {
-                Image(systemName: "plus.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, MacroColors.calories)
-                if let thumbnail = WidgetFoodThumbnail(imageUrl: food.imageUrl, size: 24) {
-                    thumbnail
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(food.name)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                        .foregroundStyle(.primary)
-                    Text("\(strings.integer(food.calories)) kcal")
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
     }
 }

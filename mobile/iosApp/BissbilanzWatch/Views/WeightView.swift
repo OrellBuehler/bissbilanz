@@ -6,7 +6,7 @@ import WatchKit
 struct WeightView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
 
-    @State private var isLogging = false
+    @State private var isLogging = Self.seededLogger
 
     private var strings: WatchStrings {
         connectivity.state.strings
@@ -16,9 +16,17 @@ struct WeightView: View {
         connectivity.state.weight ?? .empty
     }
 
+    private static var seededLogger: Bool {
+        #if DEBUG
+        WatchScreenshotSeed.isRequested && WatchScreenshotSeed.screen == .weightLog
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
-        VStack(spacing: 4) {
-            glance
+        VStack(spacing: 6) {
+            WeightGlance(weight: weight, strings: strings)
             PendingLogsLabel()
         }
         .navigationTitle(strings.weight)
@@ -28,6 +36,7 @@ struct WeightView: View {
                     isLogging = true
                 } label: {
                     Image(systemName: "plus")
+                        .foregroundStyle(Ledger.ink)
                 }
                 .accessibilityLabel(strings.log)
             }
@@ -35,50 +44,50 @@ struct WeightView: View {
         .sheet(isPresented: $isLogging) {
             NavigationStack {
                 WeightLoggerView(startKg: weight.latestKg)
+                    .watchLedgerSheetBackground()
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var glance: some View {
+/// The latest weight in Geist Mono with its unit on the baseline, and the
+/// 7-day change under it.
+private struct WeightGlance: View {
+    let weight: WatchWeightInfo
+    let strings: WatchStrings
+
+    var body: some View {
         if let latest = weight.latestKg {
             VStack(spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(Self.format(latest))
-                        .font(.system(size: 48, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(strings.kg(latest))
+                        .ledgerType(WatchType.figure)
+                        .foregroundStyle(Ledger.ink)
                         .lineLimit(1)
-                    Text("kg")
-                        .font(.system(.title3, design: .rounded))
-                        .foregroundStyle(.secondary)
+                        .minimumScaleFactor(0.6)
+                    Text(verbatim: "kg")
+                        .ledgerType(WatchType.unit)
+                        .foregroundStyle(Ledger.secondary)
                 }
+                .accessibilityElement(children: .combine)
 
                 if let delta = weight.delta7dKg {
-                    VStack(spacing: 1) {
-                        Label(strings.signedKg(delta), systemImage: Self.trendIcon(delta))
-                            .font(.system(.body, design: .rounded))
-                            .fontWeight(.medium)
-                            .monospacedDigit()
-                            .foregroundStyle(delta < 0 ? MacroColors.fiber : .secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(strings.signedKg(delta))
+                            .ledgerType(WatchType.meta)
                         Text(strings.sevenDayTrend)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .ledgerType(WatchType.label)
                     }
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ContentUnavailableView(strings.noWeight, systemImage: "scalemass")
+            WatchEmptyMessage(text: strings.noWeight)
         }
-    }
-
-    fileprivate static func format(_ kg: Double) -> String {
-        String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), kg)
-    }
-
-    private static func trendIcon(_ delta: Double) -> String {
-        delta < 0 ? "arrow.down.right" : (delta > 0 ? "arrow.up.right" : "arrow.right")
     }
 }
 
@@ -103,19 +112,32 @@ private struct WeightLoggerView: View {
     }
 
     var body: some View {
-        VStack(spacing: 4) {
-            CrownValue(value: WeightView.format(kg), caption: "kg", size: 52)
-                .focusable()
-                .focused($crownFocused)
-                .digitalCrownRotation(
-                    $kg,
-                    from: 30,
-                    through: 250,
-                    by: 0.1,
-                    sensitivity: .low,
-                    isContinuous: false,
-                    isHapticFeedbackEnabled: true
-                )
+        VStack(spacing: 8) {
+            WatchStepper(
+                isActive: crownFocused,
+                strings: strings,
+                onDecrement: { kg = max(((kg - 0.1) * 10).rounded() / 10, 30) },
+                onIncrement: { kg = min(((kg + 0.1) * 10).rounded() / 10, 250) }
+            ) {
+                WatchStepperValue(text: strings.kg(kg))
+                    .focusable()
+                    .focused($crownFocused)
+                    .digitalCrownRotation(
+                        $kg,
+                        from: 30,
+                        through: 250,
+                        by: 0.1,
+                        sensitivity: .low,
+                        isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(strings.weight)
+
+            Text(verbatim: "kg")
+                .ledgerType(WatchType.label)
+                .foregroundStyle(Ledger.secondary)
 
             if didFail {
                 LogFailedText(strings: strings)

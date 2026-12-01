@@ -2,7 +2,8 @@ import Foundation
 
 /// Minimal widget-side localization keyed off the snapshot's locale code, so
 /// widgets follow the in-app language setting (the extension cannot read the
-/// app's `UserDefaults.standard`).
+/// app's `UserDefaults.standard`). The Today wording ("kcal left", "2001
+/// eaten", "Ziel 2200") matches the app's `L10n.ledger*` strings.
 struct WidgetStrings {
     let localeCode: String
 
@@ -10,19 +11,14 @@ struct WidgetStrings {
         localeCode == "de"
     }
 
+    /// The widget's language with the device's region, as the app formats
+    /// dates and times ("Tuesday, 1 Dec", 24-hour clock in Switzerland).
     var locale: Locale {
-        Locale(identifier: localeCode)
+        let region = Locale.current.region?.identifier ?? "CH"
+        return Locale(identifier: "\(localeCode)_\(region)")
     }
 
     // MARK: - Labels
-
-    var kcalToday: String {
-        isGerman ? "kcal heute" : "kcal today"
-    }
-
-    var gProtein: String {
-        isGerman ? "g Eiweiß" : "g protein"
-    }
 
     var calories: String {
         isGerman ? "Kalorien" : "Calories"
@@ -64,12 +60,25 @@ struct WidgetStrings {
         isGerman ? "Tippen zum Erfassen" : "Tap to log"
     }
 
+    var loggedToday: String {
+        isGerman ? "Heute erfasst" : "Logged today"
+    }
+
+    var logWeight: String {
+        isGerman ? "Gewicht erfassen" : "Log weight"
+    }
+
     var noFavorites: String {
         isGerman ? "Noch keine Favoriten" : "No favorites yet"
     }
 
     var noEntriesYet: String {
         isGerman ? "Noch keine Einträge" : "No entries yet"
+    }
+
+    /// Spoken label of a row's "+" (quick add).
+    func addFood(_ name: String) -> String {
+        isGerman ? "\(name) eintragen" : "Log \(name)"
     }
 
     func mealName(_ key: String) -> String {
@@ -82,12 +91,39 @@ struct WidgetStrings {
         }
     }
 
+    // MARK: - Today (the app's hero wording)
+
+    var kcalLeft: String {
+        isGerman ? "kcal übrig" : "kcal left"
+    }
+
+    var kcalOver: String {
+        isGerman ? "kcal zu viel" : "kcal over"
+    }
+
+    /// The word under the Lock Screen gauge's figure.
+    var left: String {
+        isGerman ? "übrig" : "left"
+    }
+
+    var over: String {
+        isGerman ? "zu viel" : "over"
+    }
+
+    func eaten(_ kcal: String) -> String {
+        isGerman ? "\(kcal) gegessen" : "\(kcal) eaten"
+    }
+
+    func goal(_ kcal: String) -> String {
+        isGerman ? "Ziel \(kcal)" : "\(kcal) goal"
+    }
+
     // MARK: - Widget Gallery
 
     var caloriesWidgetDescription: String {
         isGerman
-            ? "Heutige Kalorien im Vergleich zum Tagesziel."
-            : "Today's calories against your daily goal."
+            ? "Heute übrige Kalorien und das Tagesziel."
+            : "Calories left today against your daily goal."
     }
 
     var proteinWidgetDescription: String {
@@ -113,7 +149,7 @@ struct WidgetStrings {
     }
 
     var dayOverviewWidgetDescription: String {
-        isGerman ? "Mahlzeiten, Makros und schnelles Eintragen." : "Meals, macros and quick logging."
+        isGerman ? "Übrige Kalorien, Makros, Mahlzeiten und schnelles Eintragen." : "Calories left, macros, meals and quick logging."
     }
 
     var macroSummaryWidgetDisplayName: String {
@@ -122,8 +158,8 @@ struct WidgetStrings {
 
     var macroSummaryWidgetDescription: String {
         isGerman
-            ? "Tägliche Fortschrittsringe für Kalorien, Eiweiß, Kohlenhydrate und Fett."
-            : "Daily progress rings for calories, protein, carbs and fat."
+            ? "Übrige Kalorien und Eiweiß, Kohlenhydrate, Fett und Ballaststoffe gegen ihre Ziele."
+            : "Calories left, and protein, carbs, fat and fiber against their goals."
     }
 
     var favoritesWidgetDisplayName: String {
@@ -214,16 +250,16 @@ struct WidgetStrings {
 
     // MARK: - Formatting
 
+    /// Whole numbers, never grouped ("2001"), as the app prints them.
     func integer(_ value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        formatter.locale = locale
-        return formatter.string(from: NSNumber(value: value.rounded())) ?? "0"
+        guard value.isFinite else { return "0" }
+        return "\(Int(value.rounded()))"
     }
 
-    func weightKg(_ value: Double) -> String {
-        String(format: "%.1f kg", locale: Locale(identifier: "en_US_POSIX"), value)
+    /// "76.9" / "76,9": one decimal with the separator of the widget's language.
+    func weightValue(_ value: Double) -> String {
+        let text = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
+        return isGerman ? text.replacingOccurrences(of: ".", with: ",") : text
     }
 
     func time(from date: Date) -> String {
@@ -234,15 +270,14 @@ struct WidgetStrings {
         return formatter.string(from: date)
     }
 
-    func shortDate(fromIso isoDate: String) -> String? {
+    /// "Tuesday, 1 Dec" / "Dienstag, 1. Dez." for a "yyyy-MM-dd" day, the
+    /// eyebrow above Today's headline.
+    func headerDay(fromIso isoDate: String) -> String? {
         let parser = DateFormatter()
         parser.dateFormat = "yyyy-MM-dd"
         parser.locale = Locale(identifier: "en_US_POSIX")
         guard let date = parser.date(from: isoDate) else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
-        return formatter.string(from: date)
+        return date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(locale))
     }
 }
 
