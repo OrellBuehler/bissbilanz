@@ -70,32 +70,28 @@ fun FoodPackageExportSheet(
     val summary = state.summary
 
     LedgerBottomSheet(onDismissRequest = close, sheetState = sheetState) {
-        LedgerSheetLayout(
-            header = {
-                ScreenHeader(title = stringResource(R.string.food_package_export_title)) {
-                    HeaderTextAction(stringResource(R.string.action_close), close, dismiss = true)
-                }
-            },
+        LedgerSheetContent(
+            title = stringResource(R.string.food_package_export_title),
+            onClose = close,
+            contentSpacing = 12.dp,
             bottomBar = {
-                BottomActionBar {
-                    PrimaryButton(
-                        onClick = { viewModel.exportPackage(context.cacheDir) },
-                        enabled =
-                            !state.exporting &&
-                                summary != null &&
-                                summary.foods + summary.recipes > 0 &&
-                                !summary.overLimit,
-                        large = true,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        if (state.exporting) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Ledger.colors.tertiary, strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.food_package_export_button), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PrimaryButton(
+                    onClick = { viewModel.exportPackage(context.cacheDir) },
+                    enabled =
+                        !state.exporting &&
+                            summary != null &&
+                            summary.foods + summary.recipes > 0 &&
+                            !summary.overLimit,
+                    large = true,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (state.exporting) {
+                        InlineSpinner()
+                    } else {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.food_package_export_button), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
         ) {

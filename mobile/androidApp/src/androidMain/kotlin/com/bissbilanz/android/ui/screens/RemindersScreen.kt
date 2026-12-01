@@ -29,6 +29,7 @@ import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.reminders.SupplementReminderPreferences
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.ExactAlarmPrompt
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
@@ -38,7 +39,6 @@ import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ReminderEditSheet
 import com.bissbilanz.android.ui.components.SettingCaption
-import com.bissbilanz.android.ui.components.SettingChoiceRow
 import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
@@ -219,7 +219,7 @@ fun RemindersScreen(navController: NavController) {
                 // Snooze duration + notification-permission nudge, moved here from Settings
                 // since they now apply to every reminder kind, not just supplements.
                 SettingsSection(stringResource(R.string.settings_reminders_title)) {
-                    SettingChoiceRow(
+                    ChoiceRow(
                         label = stringResource(R.string.settings_snooze_duration),
                         selectedLabel = snoozeLabel(snoozeMinutes),
                         valueMono = true,

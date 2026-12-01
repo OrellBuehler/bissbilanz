@@ -1,7 +1,6 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,13 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -95,27 +91,21 @@ fun MacroSourcesSheet(
             .toString()
     val periodTotal = dailyStats.filter { it.date >= cutoff }.sumOf { macro.of(it) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = null,
-        containerColor = Ledger.colors.ground,
-    ) {
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Dimens.ScreenPadding)
-                    .padding(top = 20.dp, bottom = Dimens.SheetBottomPadding)
+                    .padding(top = Dimens.SheetTopPadding, bottom = Dimens.SheetBottomPadding)
                     .navigationBarsPadding(),
         ) {
-            ScreenHeader(
+            LedgerSheetHeader(
                 title = stringResource(macro.label),
+                onClose = onDismiss,
                 eyebrow = stringResource(R.string.insights_macro_sources_title),
-            ) {
-                HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
-            }
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.insights_macro_sources_subtitle, days),
@@ -126,9 +116,7 @@ fun MacroSourcesSheet(
 
             when (state) {
                 MacroSourcesState.Loading ->
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, color = Ledger.colors.ink)
-                    }
+                    LedgerLoadingRow()
 
                 MacroSourcesState.Failed ->
                     Text(

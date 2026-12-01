@@ -51,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.theme.Dimens
@@ -237,7 +238,7 @@ fun SectionHeader(
 
 /**
  * A small icon action inside a [SectionHeader] (add to a meal, clear a value). Drawn at 20dp
- * so the header keeps its height; the touch target still extends to the platform minimum.
+ * in a 24dp box so the header keeps its height; the touch target around it is 44dp.
  */
 @Composable
 fun SectionIconAction(
@@ -245,34 +246,70 @@ fun SectionIconAction(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     tint: Color = Ledger.colors.secondary,
 ) {
     Box(
         modifier =
             modifier
-                .size(24.dp)
-                .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+                .compactTouchTarget()
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) tint else Ledger.colors.tertiary,
+            modifier = Modifier.padding(2.dp).size(20.dp),
+        )
     }
 }
 
-/** A link inside a [SectionHeader] ("View all"): 13sp in the accent colour. */
+/** A link inside a [SectionHeader] ("View all"): 13sp in the accent colour, with a 44dp touch target. */
 @Composable
 fun SectionTextAction(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-    Text(
-        text,
-        style = Ledger.type.labelMedium,
-        color = Ledger.colors.accent,
-        maxLines = 1,
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
-    )
+    Box(
+        modifier =
+            modifier
+                .compactTouchTarget()
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = Ledger.type.labelMedium,
+            color = if (enabled) Ledger.colors.accent else Ledger.colors.tertiary,
+            maxLines = 1,
+        )
+    }
 }
+
+/**
+ * Lays a small action out at the size of its content, so a header keeps its height, while the
+ * element itself (and with it the touch target and what TalkBack outlines) is at least
+ * [Dimens.TouchTarget] both ways, centred on the content and overhanging its neighbours.
+ */
+fun Modifier.compactTouchTarget(): Modifier =
+    layout { measurable, constraints ->
+        val target = Dimens.TouchTarget.roundToPx()
+        val width = measurable.maxIntrinsicWidth(constraints.maxHeight).coerceAtMost(constraints.maxWidth)
+        val height = measurable.maxIntrinsicHeight(width).coerceAtMost(constraints.maxHeight)
+        val placeable =
+            measurable.measure(
+                Constraints(
+                    minWidth = maxOf(width, target),
+                    maxWidth = maxOf(width, target),
+                    minHeight = maxOf(height, target),
+                    maxHeight = maxOf(height, target),
+                ),
+            )
+        layout(width, height) { placeable.place((width - placeable.width) / 2, (height - placeable.height) / 2) }
+    }
 
 /** A section header status ("Optimal", "94 entries"): 12sp, [color] for a verdict. */
 @Composable

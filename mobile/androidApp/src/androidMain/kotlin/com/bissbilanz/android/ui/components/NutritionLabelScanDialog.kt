@@ -110,10 +110,10 @@ fun NutritionLabelScanDialog(
             if (success && uri != null) process { requireUprightBitmap(context, uri) }
         }
 
-    FoodsLedgerDialog(
+    LedgerAlertDialog(
         onDismissRequest = { if (!isProcessing) onDismiss() },
         title = stringResource(R.string.scan_label_title),
-        text = {
+        body = {
             Text(stringResource(R.string.scan_label_hint), color = Ledger.colors.secondary)
             Spacer(modifier = Modifier.height(4.dp))
             if (isProcessing) {
@@ -156,7 +156,7 @@ fun NutritionLabelScanDialog(
             errorMessage?.let { FormNote(it, isError = true) }
         },
         confirmButton = {
-            DialogDismissButton(stringResource(R.string.scan_label_cancel), onDismiss, enabled = !isProcessing)
+            DialogAction(stringResource(R.string.scan_label_cancel), onDismiss, enabled = !isProcessing, tone = DialogActionTone.Dismiss)
         },
     )
 }

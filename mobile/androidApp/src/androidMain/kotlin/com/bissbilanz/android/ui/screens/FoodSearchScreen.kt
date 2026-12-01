@@ -63,7 +63,7 @@ import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
 import com.bissbilanz.android.ui.components.LedgerLoadingRow
 import com.bissbilanz.android.ui.components.LedgerPickRow
-import com.bissbilanz.android.ui.components.LedgerProgressLine
+import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
@@ -335,7 +335,7 @@ fun FoodSearchScreen(
                         PullableEmptyState(stringResource(R.string.food_search_no_results, query))
                     } else {
                         Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
-                            if (isSearching) LedgerProgressLine()
+                            if (isSearching) LedgerProgressBar(progress = null)
                         }
                         LazyColumn(state = searchListState, contentPadding = listPadding) {
                             foodRows(searchResults)
@@ -444,7 +444,7 @@ fun FoodListItem(
         LedgerPickRow(
             name = food.name,
             meta = macroLine(food.protein, food.carbs, food.fat),
-            metaPrefix = food.brand,
+            brand = food.brand,
             calories = food.calories.formatAsInt(),
             onClick = onClick,
             onLongClick = if (onEdit != null || onToggleFavorite != null) ({ showMenu = true }) else null,

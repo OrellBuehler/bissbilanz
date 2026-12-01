@@ -122,9 +122,7 @@ fun FoodPickerSheet(
                         .padding(top = 20.dp)
                         .imePadding(),
             ) {
-                ScreenHeader(title = title) {
-                    HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
-                }
+                LedgerSheetHeader(title = title, onClose = onDismiss)
                 Spacer(modifier = Modifier.height(Dimens.HeaderGap))
                 LedgerSearchField(
                     value = query,

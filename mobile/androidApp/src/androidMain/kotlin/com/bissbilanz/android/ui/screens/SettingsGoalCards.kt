@@ -16,12 +16,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.LedgerBar
 import com.bissbilanz.android.ui.components.MonoValue
+import com.bissbilanz.android.ui.components.NumberFieldRow
 import com.bissbilanz.android.ui.components.PrimaryButton
-import com.bissbilanz.android.ui.components.SettingChoiceRow
-import com.bissbilanz.android.ui.components.SettingFieldRow
 import com.bissbilanz.android.ui.components.SettingSliderRow
 import com.bissbilanz.android.ui.components.SettingToggleRow
 import com.bissbilanz.android.ui.components.SettingsSection
@@ -85,12 +85,13 @@ internal fun DailyGoalRows(
     val fatG = calcGrams(fatPct, cals, 9)
     val maxFiberG = carbsG.coerceAtLeast(1)
 
-    SettingFieldRow(
+    NumberFieldRow(
         label = stringResource(R.string.macro_calories),
         value = editCalories,
         onValueChange = { editCalories = it },
         suffix = stringResource(R.string.unit_kcal),
-        error = if (caloriesInvalid) stringResource(R.string.settings_calorie_goal_invalid) else null,
+        isError = caloriesInvalid,
+        note = if (caloriesInvalid) stringResource(R.string.settings_calorie_goal_invalid) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
     SettingSliderRow(
@@ -212,7 +213,7 @@ internal fun BiologicalSexRow(
             stringResource(R.string.settings_biological_sex_male) to GenPreferencesUpdate.BiologicalSex.male,
             stringResource(R.string.settings_biological_sex_female) to GenPreferencesUpdate.BiologicalSex.female,
         )
-    SettingChoiceRow(
+    ChoiceRow(
         label = stringResource(R.string.settings_biological_sex),
         supportingText = stringResource(R.string.settings_biological_sex_desc),
         selectedLabel = (sexOptions.firstOrNull { it.second?.value == prefs?.biologicalSex?.value } ?: sexOptions.first()).first,
@@ -269,9 +270,9 @@ internal fun WaterGoalRow(
     // onFocusChanged also fires once, unfocused, when the field is first laid out;
     // only a real focused -> unfocused transition commits the draft.
     var wasFocused by remember { mutableStateOf(false) }
-    SettingFieldRow(
+    NumberFieldRow(
         label = stringResource(R.string.settings_water_goal),
-        supportingText = stringResource(R.string.settings_water_goal_desc),
+        description = stringResource(R.string.settings_water_goal_desc),
         value = waterGoalDraft,
         onValueChange = { waterGoalDraft = it },
         suffix = "ml",

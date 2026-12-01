@@ -80,7 +80,7 @@ fun RecipeStepsEditor(
                             tint = Ledger.colors.destructive,
                         )
                     }
-                    LedgerLabeledField(
+                    LedgerTextArea(
                         value = step.text,
                         onValueChange = { text ->
                             if (text.length <= MAX_RECIPE_STEP_TEXT) {
@@ -88,7 +88,6 @@ fun RecipeStepsEditor(
                             }
                         },
                         label = stringResource(R.string.recipe_edit_step_hint),
-                        singleLine = false,
                         minLines = 3,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),

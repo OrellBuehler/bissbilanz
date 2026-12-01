@@ -66,6 +66,7 @@ import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.DayLedgerSkeleton
 import com.bissbilanz.android.ui.components.DayTotals
 import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EntryEditSheet
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
@@ -271,7 +272,7 @@ fun DayLogScreen(
         LedgerAlertDialog(
             onDismissRequest = { showCopyDialog = false },
             title = stringResource(R.string.dashboard_copy_from_yesterday),
-            text = {
+            body = {
                 Text(stringResource(R.string.daylog_copy_dialog_text, formatShortDate(previousDay), formatShortDate(day)))
             },
             confirmButton = {
@@ -290,7 +291,13 @@ fun DayLogScreen(
                     }
                 })
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { showCopyDialog = false }, dismiss = true) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showCopyDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 

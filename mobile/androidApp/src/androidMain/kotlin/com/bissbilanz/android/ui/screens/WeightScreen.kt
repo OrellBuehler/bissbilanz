@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.HeaderIconAction
@@ -63,6 +63,7 @@ import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.LedgerTextField
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
@@ -219,9 +220,9 @@ fun WeightScreen(
         LedgerAlertDialog(
             onDismissRequest = { entryToDeleteId = null },
             title = stringResource(R.string.weight_delete_title),
-            text = { Text(stringResource(R.string.weight_delete_text, formatIsoDate(entry.entryDate))) },
+            body = { Text(stringResource(R.string.weight_delete_text, formatIsoDate(entry.entryDate))) },
             confirmButton = {
-                DialogAction(stringResource(R.string.action_delete), destructive = true, onClick = {
+                DialogAction(stringResource(R.string.action_delete), tone = DialogActionTone.Destructive, onClick = {
                     scope.launch {
                         try {
                             weightRepo.deleteEntry(entry.id)
@@ -235,7 +236,13 @@ fun WeightScreen(
                     entryToDeleteId = null
                 })
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { entryToDeleteId = null }, dismiss = true) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { entryToDeleteId = null },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 
@@ -590,14 +597,14 @@ private fun WeightTargetDialog(
     LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.weight_target_dialog_title),
-        text = {
+        body = {
             Column {
                 NumberFieldRow(
                     label = stringResource(R.string.weight_target_kg_label),
                     value = kgDraft,
                     onValueChange = { kgDraft = it },
                     isError = kgInvalid,
-                    supportingText = if (kgInvalid) stringResource(R.string.weight_target_invalid) else null,
+                    note = if (kgInvalid) stringResource(R.string.weight_target_invalid) else null,
                 )
                 PickerRow(
                     label = stringResource(R.string.weight_target_date_label),
@@ -619,9 +626,9 @@ private fun WeightTargetDialog(
         dismissButton = {
             Row {
                 if (initialTargetKg != null) {
-                    DialogAction(stringResource(R.string.weight_target_clear), { onSave(null, null) }, destructive = true)
+                    DialogAction(stringResource(R.string.weight_target_clear), { onSave(null, null) }, tone = DialogActionTone.Destructive)
                 }
-                DialogAction(stringResource(R.string.weight_cancel), onDismiss, dismiss = true)
+                DialogAction(stringResource(R.string.weight_cancel), onDismiss, tone = DialogActionTone.Dismiss)
             }
         },
     )
@@ -679,7 +686,7 @@ private fun WeightEntryDialog(
     LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = title,
-        text = {
+        body = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 NumberFieldRow(
                     label = stringResource(R.string.weight_input_label),
@@ -688,12 +695,11 @@ private fun WeightEntryDialog(
                     placeholder = decimal1(0.0),
                     divider = false,
                 )
-                OutlinedTextField(
+                LedgerTextField(
                     value = notes,
                     onValueChange = onNotesChange,
-                    label = { Text(stringResource(R.string.weight_notes_label)) },
+                    label = stringResource(R.string.weight_notes_label),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
             }
         },
@@ -704,7 +710,7 @@ private fun WeightEntryDialog(
                 enabled = weight != null,
             )
         },
-        dismissButton = { DialogAction(stringResource(R.string.weight_cancel), onDismiss, dismiss = true) },
+        dismissButton = { DialogAction(stringResource(R.string.weight_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }
 

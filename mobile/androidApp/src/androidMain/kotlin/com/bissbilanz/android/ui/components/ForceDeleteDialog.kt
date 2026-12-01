@@ -46,15 +46,15 @@ fun ForceDeleteDialog(
             supplementCount > 0 -> pluralStringResource(R.plurals.delete_conflict_supplements, supplementCount, supplementCount)
             else -> null
         }
-    FoodsLedgerDialog(
+    LedgerAlertDialog(
         onDismissRequest = onCancel,
         title = stringResource(R.string.delete_conflict_title),
-        text = {
+        body = {
             Text(message)
             if (reason != null) {
                 Text(reason, color = Ledger.colors.destructive)
             }
-            SectionLinkButton(text = stringResource(R.string.where_used_title_used), icon = null, onClick = onShowUsage)
+            LinkAction(text = stringResource(R.string.where_used_title_used), icon = null, onClick = onShowUsage)
         },
         confirmButton = {
             TertiaryButton(
@@ -64,7 +64,7 @@ fun ForceDeleteDialog(
                 color = Ledger.colors.destructive,
             )
         },
-        dismissButton = { DialogDismissButton(stringResource(R.string.dialog_cancel), onCancel) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onCancel, tone = DialogActionTone.Dismiss) },
     )
 }
 
@@ -78,11 +78,11 @@ fun RecipeDeleteBlockedDialog(
     onShowUsage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    FoodsLedgerDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.recipe_delete_blocked_title),
-        text = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },
+        body = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },
         confirmButton = { TertiaryButton(text = stringResource(R.string.where_used_title_logged), onClick = onShowUsage) },
-        dismissButton = { DialogDismissButton(stringResource(R.string.dialog_ok), onDismiss) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_ok), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }

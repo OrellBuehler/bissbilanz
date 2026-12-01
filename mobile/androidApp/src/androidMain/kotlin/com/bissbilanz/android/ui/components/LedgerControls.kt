@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,12 +35,14 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingActionButtonElevation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
@@ -47,6 +50,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SingleChoiceSegmentedButtonRowScope
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -429,6 +436,7 @@ fun SegmentedRange(
     modifier: Modifier = Modifier,
     segmentWidth: Dp? = 48.dp,
     descriptions: List<String>? = null,
+    numeric: Boolean = true,
 ) {
     SingleChoiceSegmentedButtonRow(modifier = modifier.height(Dimens.SegmentHeight)) {
         options.forEachIndexed { index, label ->
@@ -437,6 +445,7 @@ fun SegmentedRange(
                 onClick = { onSelect(index) },
                 index = index,
                 count = options.size,
+                numeric = numeric,
                 modifier =
                     (if (segmentWidth != null) Modifier.width(segmentWidth) else Modifier.weight(1f))
                         .then(
@@ -453,9 +462,10 @@ fun SegmentedRange(
 
 /**
  * One segment of a Material segmented button row in the Ledger look: no check mark, 1.5dp ink
- * border, radius 10 at the row's ends, solid ink when selected, mono 13 label. A call site
- * replaces `SegmentedButton(selected, onClick, shape = itemShape(i, n))` by this with `index =
- * i, count = n`.
+ * border, radius 10 at the row's ends, solid ink when selected. The label is set in mono 13
+ * for figures (7d, 16:8) and in the 13sp Geist label style for words ([numeric] false), 600
+ * when selected. A call site replaces `SegmentedButton(selected, onClick, shape =
+ * itemShape(i, n))` by this with `index = i, count = n`.
  */
 @Composable
 fun SingleChoiceSegmentedButtonRowScope.LedgerSegmentedButton(
@@ -465,6 +475,7 @@ fun SingleChoiceSegmentedButtonRowScope.LedgerSegmentedButton(
     count: Int,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    numeric: Boolean = true,
     label: @Composable () -> Unit,
 ) {
     val ink = Ledger.colors.ink
@@ -493,7 +504,7 @@ fun SingleChoiceSegmentedButtonRowScope.LedgerSegmentedButton(
         contentPadding = PaddingValues(horizontal = 8.dp),
         icon = {},
     ) {
-        val base = Ledger.type.segment
+        val base = if (numeric) Ledger.type.segment else Ledger.type.labelMedium
         ProvideTextStyle(if (selected) base.copy(fontWeight = FontWeight.SemiBold) else base) { label() }
     }
 }
@@ -631,5 +642,152 @@ private fun LedgerSnackbar(data: SnackbarData) {
                 Spacer(Modifier.width(12.dp))
             }
         }
+    }
+}
+
+/**
+ * Material's slider in the Ledger look: a 4dp hairline track filled in [color] (a macro colour
+ * on goal settings, ink otherwise), no tick dots, and a 4dp-wide ink marker for a thumb, the
+ * same mark the insight scales use.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LedgerSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    color: Color = Ledger.colors.ink,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val ink = if (enabled) Ledger.colors.ink else Ledger.colors.tertiary
+    val fill = if (enabled) color else Ledger.colors.tertiary
+    val track = Ledger.colors.hairline
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    // The caller owns the value; the state only mirrors it for the thumb and track.
+    if (state.value != value) state.value = value
+    Slider(
+        state = state,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        colors =
+            SliderDefaults.colors(
+                thumbColor = ink,
+                activeTrackColor = fill,
+                inactiveTrackColor = track,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+        interactionSource = interactionSource,
+        thumb = {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 24.dp)
+                    .background(ink, RoundedCornerShape(Dimens.BarRadius)),
+            )
+        },
+        track = { sliderState ->
+            val fraction = sliderState.coercedValueAsFraction
+            val shape = RoundedCornerShape(Dimens.MacroBarHeight / 2)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(Dimens.MacroBarHeight)
+                    .clip(shape)
+                    .background(track),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .clip(shape)
+                        .background(fill),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Several of a few options picked at once (a reminder's or a supplement's weekdays): one
+ * outlined row of segments, radius 10 at its ends, a picked option solid ink with on-ink text
+ * and a ground-coloured edge between neighbouring picked ones, so a run of them reads as
+ * separate days rather than one solid bar. Labels are words, set in Geist. Material's
+ * multi-choice segmented row.
+ */
+@Composable
+fun LedgerWeekdayPicker(
+    labels: List<String>,
+    selected: Collection<Int>,
+    onToggle: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    descriptions: List<String>? = null,
+) {
+    val ink = Ledger.colors.ink
+    MultiChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        labels.forEachIndexed { index, label ->
+            val checked = index in selected
+            SegmentedButton(
+                checked = checked,
+                onCheckedChange = { onToggle(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size, baseShape = ControlShape),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = Dimens.TouchTarget)
+                        .then(
+                            descriptions?.getOrNull(index)?.let { description ->
+                                Modifier.semantics { contentDescription = description }
+                            } ?: Modifier,
+                        ),
+                colors =
+                    SegmentedButtonDefaults.colors(
+                        activeContainerColor = ink,
+                        activeContentColor = Ledger.colors.onInk,
+                        activeBorderColor = Ledger.colors.ground,
+                        inactiveContainerColor = Ledger.colors.ground,
+                        inactiveContentColor = ink,
+                        inactiveBorderColor = ink,
+                    ),
+                border = SegmentedButtonDefaults.borderStroke(if (checked) Ledger.colors.ground else ink, Dimens.StrongRule),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+                icon = {},
+            ) {
+                Text(label, style = if (checked) Ledger.type.labelStrong else Ledger.type.labelMedium, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * A link-style action: 13sp/500 in the accent colour with an optional leading [icon], at least
+ * the 44dp touch target high. For actions inside a section or under a notice.
+ */
+@Composable
+fun LinkAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    color: Color = Ledger.colors.accent,
+) {
+    val tint = if (enabled) color else Ledger.colors.tertiary
+    Row(
+        modifier =
+            modifier
+                .heightIn(min = Dimens.TouchTarget)
+                .clip(ControlShape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(text, style = Ledger.type.labelMedium, color = tint, maxLines = 2)
     }
 }

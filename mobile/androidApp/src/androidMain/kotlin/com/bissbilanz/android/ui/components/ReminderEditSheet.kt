@@ -5,16 +5,14 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -26,7 +24,6 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.reminders.ReminderNotifier
 import com.bissbilanz.android.ui.openNotificationSettings
-import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.api.generated.model.Reminder
 import com.bissbilanz.api.generated.model.ReminderCreate
@@ -146,6 +143,8 @@ fun ReminderEditSheet(
         LedgerTimePickerDialog(
             initialHour = parsedTime?.hour ?: 8,
             initialMinute = parsedTime?.minute ?: 0,
+            title = stringResource(R.string.reminders_time),
+            is24Hour = true,
             onConfirm = { hour, minute ->
                 time = "%02d:%02d".format(hour, minute)
                 showTimePicker = false
@@ -204,18 +203,12 @@ fun ReminderEditSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = null,
-        containerColor = Ledger.colors.ground,
-    ) {
-        Column(modifier = Modifier.sheetTopEdge(Ledger.colors.hairline).padding(top = 20.dp)) {
-            ScreenHeader(
-                title = stringResource(if (isEditing) R.string.reminders_edit else R.string.reminders_add),
-                eyebrow = stringResource(R.string.reminders_title),
-                modifier = Modifier.padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding - 12.dp),
-            ) {
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = stringResource(if (isEditing) R.string.reminders_edit else R.string.reminders_add),
+            onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+            eyebrow = stringResource(R.string.reminders_title),
+            actions = {
                 if (isEditing) {
                     HeaderIconAction(
                         icon = Icons.Default.Delete,
@@ -224,121 +217,107 @@ fun ReminderEditSheet(
                         tint = Ledger.colors.destructive,
                     )
                 }
-                HeaderTextAction(
-                    stringResource(R.string.action_close),
-                    { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-                    dismiss = true,
-                )
-            }
-            if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
-                }
-            } else {
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = Dimens.ScreenPadding)
-                            .padding(top = Dimens.HeaderGap, bottom = 16.dp),
-                ) {
-                    HairlineRule()
-                    val kindOptions =
-                        listOf(
-                            stringResource(R.string.reminders_kind_weight) to Reminder.Kind.weight,
-                            stringResource(R.string.reminders_kind_meal) to Reminder.Kind.meal,
-                            stringResource(R.string.reminders_kind_sleep) to Reminder.Kind.sleep,
-                        )
-                    val healthHint =
-                        when {
-                            kind == Reminder.Kind.weight && healthPrefs.readWeight -> stringResource(R.string.reminders_health_hint_weight)
-                            kind == Reminder.Kind.sleep && healthPrefs.readSleep -> stringResource(R.string.reminders_health_hint_sleep)
-                            else -> null
-                        }
-                    SettingChoiceRow(
-                        label = stringResource(R.string.reminders_kind),
-                        supportingText = healthHint,
-                        selectedLabel = kindOptions.first { it.second == kind }.first,
-                        options = kindOptions,
-                        onSelect = { kind = it },
-                    )
-
-                    if (kind == Reminder.Kind.meal) {
-                        SettingChoiceRow(
-                            label = stringResource(R.string.reminders_meal_type),
-                            selectedLabel = mealTypeDisplayName(mealType),
-                            options = mealTypeOptions.map { mealTypeDisplayName(it) to it },
-                            onSelect = { mealType = it },
-                        )
-                    }
-
-                    SettingNavRow(
-                        label = stringResource(R.string.reminders_time),
-                        value = time,
-                        onClick = { showTimePicker = true },
-                        trailingIcon = Icons.Outlined.Schedule,
-                    )
-
-                    SettingSubheader(stringResource(R.string.reminders_weekdays))
-                    LedgerWeekdayPicker(
-                        labels = weekdayLabels(),
-                        selected = weekdays,
-                        onToggle = { day ->
-                            weekdays = if (day in weekdays) weekdays - day else (weekdays + day).sorted()
-                        },
-                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                    )
-                    if (weekdays.isEmpty()) {
-                        SettingCaption(
-                            stringResource(R.string.reminders_days_required),
-                            Modifier.padding(bottom = 10.dp),
-                            color = Ledger.colors.destructive,
-                        )
-                    }
-                    HairlineRule()
-
-                    SettingToggleRow(
-                        label = stringResource(R.string.reminders_enabled),
-                        checked = enabled,
-                        onCheckedChange = { enabled = it },
-                    )
-
-                    if (!notificationsEnabled) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LedgerNotice(
-                            text = stringResource(R.string.settings_reminders_permission_missing),
-                            icon = Icons.Outlined.NotificationsOff,
-                            tone = NoticeTone.Warning,
+            },
+            bottomBar =
+                if (isLoading) {
+                    null
+                } else {
+                    {
+                        PrimaryButton(
+                            onClick = { save() },
+                            enabled = !isSaving && isValid,
+                            large = true,
+                            modifier = Modifier.weight(1f),
                         ) {
-                            LinkAction(stringResource(R.string.settings_reminders_permission_grant), { openNotificationSettings(context) })
+                            if (isSaving) {
+                                InlineSpinner()
+                            } else {
+                                Text(stringResource(R.string.reminders_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ExactAlarmPrompt()
-
-                    errorMessage?.let {
-                        SettingCaption(it, Modifier.padding(top = 12.dp), color = Ledger.colors.destructive)
+                },
+        ) {
+            if (isLoading) {
+                LedgerLoadingRow(Modifier.padding(vertical = 24.dp))
+            } else {
+                HairlineRule()
+                val kindOptions =
+                    listOf(
+                        stringResource(R.string.reminders_kind_weight) to Reminder.Kind.weight,
+                        stringResource(R.string.reminders_kind_meal) to Reminder.Kind.meal,
+                        stringResource(R.string.reminders_kind_sleep) to Reminder.Kind.sleep,
+                    )
+                val healthHint =
+                    when {
+                        kind == Reminder.Kind.weight && healthPrefs.readWeight -> stringResource(R.string.reminders_health_hint_weight)
+                        kind == Reminder.Kind.sleep && healthPrefs.readSleep -> stringResource(R.string.reminders_health_hint_sleep)
+                        else -> null
                     }
+                ChoiceRow(
+                    label = stringResource(R.string.reminders_kind),
+                    supportingText = healthHint,
+                    selectedLabel = kindOptions.first { it.second == kind }.first,
+                    options = kindOptions,
+                    onSelect = { kind = it },
+                )
+
+                if (kind == Reminder.Kind.meal) {
+                    ChoiceRow(
+                        label = stringResource(R.string.reminders_meal_type),
+                        selectedLabel = mealTypeDisplayName(mealType),
+                        options = mealTypeOptions.map { mealTypeDisplayName(it) to it },
+                        onSelect = { mealType = it },
+                    )
+                }
+
+                PickerRow(
+                    label = stringResource(R.string.reminders_time),
+                    value = time,
+                    onClick = { showTimePicker = true },
+                    icon = Icons.Default.Schedule,
+                )
+
+                SettingSubheader(stringResource(R.string.reminders_weekdays))
+                LedgerWeekdayPicker(
+                    labels = weekdayLabels(),
+                    selected = weekdays,
+                    onToggle = { day ->
+                        weekdays = if (day in weekdays) weekdays - day else (weekdays + day).sorted()
+                    },
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+                if (weekdays.isEmpty()) {
+                    SettingCaption(
+                        stringResource(R.string.reminders_days_required),
+                        Modifier.padding(bottom = 10.dp),
+                        color = Ledger.colors.destructive,
+                    )
                 }
                 HairlineRule()
-                Box(modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 14.dp)) {
-                    PrimaryButton(
-                        onClick = { save() },
-                        enabled = !isSaving && isValid,
-                        large = true,
-                        modifier = Modifier.fillMaxWidth(),
+
+                SettingToggleRow(
+                    label = stringResource(R.string.reminders_enabled),
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                )
+
+                if (!notificationsEnabled) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LedgerNotice(
+                        text = stringResource(R.string.settings_reminders_permission_missing),
+                        icon = Icons.Outlined.NotificationsOff,
+                        tone = NoticeTone.Warning,
                     ) {
-                        if (isSaving) {
-                            InlineSpinner()
-                        } else {
-                            Text(stringResource(R.string.reminders_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        LinkAction(stringResource(R.string.settings_reminders_permission_grant), { openNotificationSettings(context) })
                     }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                ExactAlarmPrompt()
+
+                errorMessage?.let {
+                    SettingCaption(it, Modifier.padding(top = 12.dp), color = Ledger.colors.destructive)
                 }
             }
         }

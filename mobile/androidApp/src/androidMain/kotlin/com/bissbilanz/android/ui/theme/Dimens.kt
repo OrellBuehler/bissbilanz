@@ -21,6 +21,9 @@ object Dimens {
     /** Gap between a screen header and the first block. */
     val HeaderGap = 18.dp
 
+    /** Space between a bottom sheet's top edge and its header. */
+    val SheetTopPadding = 20.dp
+
     /** Dense ledger rows (a day's entries, nutrient groups). */
     val RowHeight = 40.dp
     val RowHeightCompact = 36.dp

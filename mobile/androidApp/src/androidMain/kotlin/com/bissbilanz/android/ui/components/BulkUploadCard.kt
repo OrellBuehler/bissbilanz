@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
 import com.bissbilanz.android.bulk.BulkUploadController
 import com.bissbilanz.android.bulk.formatCount
-import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.foodpackage.BulkUploadCounts
 import kotlinx.coroutines.launch
@@ -56,7 +55,7 @@ fun BulkUploadCard(modifier: Modifier = Modifier) {
             style = Ledger.type.bodyDense,
             color = Ledger.colors.ink,
         )
-        LedgerProgressLine(progress = { progress }, height = Dimens.MacroBarHeight)
+        LedgerProgressBar(progress = progress)
         if (counts.failed > 0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FormNote(

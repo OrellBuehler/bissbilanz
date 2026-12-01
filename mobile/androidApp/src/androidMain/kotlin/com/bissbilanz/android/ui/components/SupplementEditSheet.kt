@@ -5,9 +5,6 @@ import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,18 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -43,9 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.bissbilanz.ErrorReporter
@@ -263,180 +249,153 @@ fun SupplementEditSheet(
         }
     }
 
-    LedgerFormSheet(
-        onDismiss = onDismiss,
-        title = stringResource(if (isEditing) R.string.supplement_edit_edit_title else R.string.supplement_edit_add_title),
-        sheetState = sheetState,
-        titleMaxLines = 2,
-        footer =
-            if (isLoading) {
-                null
-            } else {
-                {
-                    PrimaryButton(
-                        text = stringResource(R.string.action_save),
-                        onClick = save,
-                        large = true,
-                        enabled = !isSaving && isValid,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            },
-    ) {
-        if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
-            }
-            return@LedgerFormSheet
-        }
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(stringResource(R.string.food_form_name)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Spacer(Modifier.height(4.dp))
-        ToggleRow(
-            label = stringResource(R.string.supplement_edit_active),
-            checked = isActive,
-            onCheckedChange = { isActive = it },
-        )
-        HairlineRule()
-
-        // Schedule
-        Spacer(Modifier.height(Dimens.CardGap))
-        SectionHeader(stringResource(R.string.supplement_edit_schedule))
-        // A dropdown rather than a segmented row: four options with translated
-        // labels don't fit side by side, and it matches the iOS frequency picker.
-        val frequencyOptions =
-            listOf(
-                stringResource(R.string.supplement_edit_daily) to ScheduleType.daily,
-                stringResource(R.string.supplement_edit_every_2_days) to ScheduleType.every_other_day,
-                stringResource(R.string.supplement_edit_weekly) to ScheduleType.weekly,
-                stringResource(R.string.supplement_edit_specific_days) to ScheduleType.specific_days,
-            )
-        ChoiceRow(
-            label = stringResource(R.string.supplement_edit_frequency),
-            selectedLabel = frequencyOptions.first { it.second == scheduleType }.first,
-            options = frequencyOptions,
-            selected = scheduleType,
-            onSelect = { scheduleType = it },
-        )
-
-        if (needsScheduleDays) {
-            Text(
-                stringResource(R.string.supplement_edit_days),
-                style = Ledger.type.bodyDense,
-                color = Ledger.colors.ink,
-                modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
-            )
-            val dayLabels = weekdayLabels()
-            MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                dayLabels.forEachIndexed { day, label ->
-                    LedgerToggleSegment(
-                        checked = day in scheduleDays,
-                        onCheckedChange = { checked ->
-                            scheduleDays = if (checked) scheduleDays + day else scheduleDays - day
-                        },
-                        index = day,
-                        count = dayLabels.size,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Clip)
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = stringResource(if (isEditing) R.string.supplement_edit_edit_title else R.string.supplement_edit_add_title),
+            onClose = onDismiss,
+            titleMaxLines = 2,
+            bottomBar =
+                if (isLoading) {
+                    null
+                } else {
+                    {
+                        PrimaryButton(
+                            text = stringResource(R.string.action_save),
+                            onClick = save,
+                            large = true,
+                            enabled = !isSaving && isValid,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                }
-            }
-            if (scheduleDays.isEmpty()) {
-                Text(
-                    stringResource(R.string.supplement_edit_days_required),
-                    style = Ledger.type.label,
-                    color = Ledger.colors.destructive,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            HairlineRule()
-        }
-
-        ChoiceRow(
-            label = stringResource(R.string.supplement_edit_time_of_day),
-            selectedLabel = timeOfDayDisplayName(timeOfDay),
-            options = timeOptions.map { timeOfDayDisplayName(it) to it },
-            selected = timeOfDay,
-            onSelect = { timeOfDay = it },
-        )
-
-        Spacer(Modifier.height(Dimens.CardGap))
-        ReminderTimesSection(
-            times = reminderTimes,
-            timeOfDay = timeOfDay,
-            onTimesChanged = { reminderTimes = it },
-        )
-
-        // Ingredients — every supplement must have at least one.
-        Spacer(Modifier.height(Dimens.CardGap))
-        SectionHeader(stringResource(R.string.recipe_edit_ingredients_count, ingredients.size)) {
-            SectionIconAction(
-                Icons.Default.Add,
-                stringResource(R.string.action_add),
-                { ingredients = ingredients + SupplementIngredientRow() },
-                tint = Ledger.colors.accent,
-            )
-        }
-
-        ingredients.forEachIndexed { index, ingredient ->
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Eyebrow(
-                        stringResource(R.string.supplement_edit_ingredient_number, index + 1),
-                        modifier = Modifier.weight(1f),
-                    )
-                    HeaderIconAction(
-                        Icons.Default.Close,
-                        stringResource(R.string.recipe_edit_remove),
-                        {
-                            if (ingredients.size > 1) {
-                                ingredients = ingredients.toMutableList().apply { removeAt(index) }
-                            }
-                        },
-                        enabled = ingredients.size > 1,
-                        tint = Ledger.colors.secondary,
-                    )
-                }
-                OutlinedTextField(
-                    value = ingredient.name,
-                    onValueChange = { newName ->
-                        ingredients =
-                            ingredients.toMutableList().apply {
-                                set(index, ingredient.copy(name = newName))
-                            }
-                    },
-                    label = { Text(stringResource(R.string.supplement_edit_ingredient_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .padding(vertical = 6.dp)
-                            .semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                },
+        ) {
+            if (isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    LedgerLoadingRow()
+                }
+                return@LedgerSheetContent
+            }
+
+            LedgerTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.food_form_name),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            ToggleRow(
+                label = stringResource(R.string.supplement_edit_active),
+                checked = isActive,
+                onCheckedChange = { isActive = it },
+            )
+            HairlineRule()
+
+            // Schedule
+            Spacer(Modifier.height(Dimens.CardGap))
+            SectionHeader(stringResource(R.string.supplement_edit_schedule))
+            // A dropdown rather than a segmented row: four options with translated
+            // labels don't fit side by side, and it matches the iOS frequency picker.
+            val frequencyOptions =
+                listOf(
+                    stringResource(R.string.supplement_edit_daily) to ScheduleType.daily,
+                    stringResource(R.string.supplement_edit_every_2_days) to ScheduleType.every_other_day,
+                    stringResource(R.string.supplement_edit_weekly) to ScheduleType.weekly,
+                    stringResource(R.string.supplement_edit_specific_days) to ScheduleType.specific_days,
+                )
+            ChoiceRow(
+                label = stringResource(R.string.supplement_edit_frequency),
+                selectedLabel = frequencyOptions.first { it.second == scheduleType }.first,
+                options = frequencyOptions,
+                selected = scheduleType,
+                onSelect = { scheduleType = it },
+            )
+
+            if (needsScheduleDays) {
+                Text(
+                    stringResource(R.string.supplement_edit_days),
+                    style = Ledger.type.bodyDense,
+                    color = Ledger.colors.ink,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                )
+                val dayLabels = weekdayLabels()
+                LedgerWeekdayPicker(
+                    labels = dayLabels,
+                    selected = scheduleDays,
+                    onToggle = { day -> scheduleDays = if (day in scheduleDays) scheduleDays - day else scheduleDays + day },
+                )
+                if (scheduleDays.isEmpty()) {
                     Text(
-                        stringResource(R.string.supplement_edit_dosage),
-                        style = Ledger.type.bodyDense,
-                        color = Ledger.colors.ink,
-                        modifier = Modifier.weight(1f),
+                        stringResource(R.string.supplement_edit_days_required),
+                        style = Ledger.type.label,
+                        color = Ledger.colors.destructive,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
-                    LedgerNumberInput(
+                }
+                Spacer(Modifier.height(12.dp))
+                HairlineRule()
+            }
+
+            ChoiceRow(
+                label = stringResource(R.string.supplement_edit_time_of_day),
+                selectedLabel = timeOfDayDisplayName(timeOfDay),
+                options = timeOptions.map { timeOfDayDisplayName(it) to it },
+                selected = timeOfDay,
+                onSelect = { timeOfDay = it },
+            )
+
+            Spacer(Modifier.height(Dimens.CardGap))
+            ReminderTimesSection(
+                times = reminderTimes,
+                timeOfDay = timeOfDay,
+                onTimesChanged = { reminderTimes = it },
+            )
+
+            // Ingredients — every supplement must have at least one.
+            Spacer(Modifier.height(Dimens.CardGap))
+            SectionHeader(stringResource(R.string.recipe_edit_ingredients_count, ingredients.size)) {
+                SectionIconAction(
+                    Icons.Default.Add,
+                    stringResource(R.string.action_add),
+                    { ingredients = ingredients + SupplementIngredientRow() },
+                    tint = Ledger.colors.accent,
+                )
+            }
+
+            ingredients.forEachIndexed { index, ingredient ->
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Eyebrow(
+                            stringResource(R.string.supplement_edit_ingredient_number, index + 1),
+                            modifier = Modifier.weight(1f),
+                        )
+                        HeaderIconAction(
+                            Icons.Default.Close,
+                            stringResource(R.string.recipe_edit_remove),
+                            {
+                                if (ingredients.size > 1) {
+                                    ingredients = ingredients.toMutableList().apply { removeAt(index) }
+                                }
+                            },
+                            enabled = ingredients.size > 1,
+                            tint = Ledger.colors.secondary,
+                        )
+                    }
+                    LedgerTextField(
+                        value = ingredient.name,
+                        onValueChange = { newName ->
+                            ingredients =
+                                ingredients.toMutableList().apply {
+                                    set(index, ingredient.copy(name = newName))
+                                }
+                        },
+                        label = stringResource(R.string.supplement_edit_ingredient_name),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    NumberFieldRow(
+                        label = stringResource(R.string.supplement_edit_dosage),
                         value = ingredient.dosage,
                         onValueChange = { newDosage ->
                             ingredients =
@@ -444,75 +403,31 @@ fun SupplementEditSheet(
                                     set(index, ingredient.copy(dosage = newDosage))
                                 }
                         },
-                        modifier = Modifier.width(96.dp),
-                    )
-                    UnitMenuField(
-                        selectedLabel = dosageUnitDisplayName(ingredient.dosageUnit),
-                        options = unitOptions.map { dosageUnitDisplayName(it) to it },
-                        contentDescription = stringResource(R.string.food_form_unit),
-                        onSelect = { unit ->
-                            ingredients =
-                                ingredients.toMutableList().apply {
-                                    set(index, ingredient.copy(dosageUnit = unit))
-                                }
+                        fieldWidth = 96.dp,
+                        trailing = {
+                            LedgerCompactSelect(
+                                selectedLabel = dosageUnitDisplayName(ingredient.dosageUnit),
+                                options = unitOptions.map { dosageUnitDisplayName(it) to it },
+                                contentDescription = stringResource(R.string.food_form_unit),
+                                onSelect = { unit ->
+                                    ingredients =
+                                        ingredients.toMutableList().apply {
+                                            set(index, ingredient.copy(dosageUnit = unit))
+                                        }
+                                },
+                            )
                         },
                     )
                 }
-                HairlineRule()
             }
-        }
 
-        errorMessage?.let {
-            Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
-        }
+            errorMessage?.let {
+                Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
+            }
 
-        if (isSaving) {
-            Spacer(Modifier.height(12.dp))
-            LedgerLinearProgress()
-        }
-    }
-}
-
-/** A dosage unit picked from a compact outlined menu field (44dp, 1.5dp ink, radius 10). */
-@Composable
-private fun UnitMenuField(
-    selectedLabel: String,
-    options: List<Pair<String, String>>,
-    contentDescription: String,
-    onSelect: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier =
-                Modifier
-                    .width(112.dp)
-                    .heightIn(min = Dimens.ButtonHeight)
-                    .border(Dimens.StrongRule, Ledger.colors.ink, RoundedCornerShape(Dimens.ControlRadius))
-                    .clickable(role = Role.DropdownList, onClickLabel = contentDescription) { expanded = true }
-                    .padding(start = 12.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                selectedLabel,
-                style = Ledger.type.bodyDense,
-                color = Ledger.colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(Icons.Default.ExpandMore, contentDescription = null, tint = Ledger.colors.secondary, modifier = Modifier.size(18.dp))
-        }
-        LedgerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (label, value) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    onClick = {
-                        expanded = false
-                        onSelect(value)
-                    },
-                    colors = ledgerMenuItemColors(),
-                )
+            if (isSaving) {
+                Spacer(Modifier.height(12.dp))
+                LedgerProgressBar(progress = null)
             }
         }
     }

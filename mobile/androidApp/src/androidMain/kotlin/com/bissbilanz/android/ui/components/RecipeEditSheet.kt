@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
@@ -370,36 +370,22 @@ fun RecipeEditSheet(
                     ingredients.size <= MAX_RECIPE_INGREDIENTS &&
                     ingredientQuantities.all { it != null && it > 0.0 } &&
                     (servingsValue ?: 0.0) > 0.0
-            LedgerSheetLayout(
-                header = {
-                    ScreenHeader(
-                        title =
-                            if (isEditing) {
-                                stringResource(R.string.recipe_edit_edit_title)
-                            } else {
-                                stringResource(R.string.recipe_edit_create_title)
-                            },
-                    ) {
-                        HeaderTextAction(
-                            stringResource(R.string.action_close),
-                            { scope.launch { sheetState.hide() }.invokeOnCompletion { close() } },
-                            enabled = !isBusy,
-                            dismiss = true,
-                        )
-                    }
-                },
+            LedgerSheetContent(
+                title =
+                    if (isEditing) {
+                        stringResource(R.string.recipe_edit_edit_title)
+                    } else {
+                        stringResource(R.string.recipe_edit_create_title)
+                    },
+                onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { close() } },
+                closeEnabled = !isBusy,
+                contentSpacing = 12.dp,
                 bottomBar = {
-                    BottomActionBar {
-                        PrimaryButton(onClick = { save() }, enabled = canSave, large = true, modifier = Modifier.weight(1f)) {
-                            if (isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = Ledger.colors.tertiary,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                    PrimaryButton(onClick = { save() }, enabled = canSave, large = true, modifier = Modifier.weight(1f)) {
+                        if (isSaving) {
+                            InlineSpinner()
+                        } else {
+                            Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
@@ -412,7 +398,7 @@ fun RecipeEditSheet(
                     onUploadingChange = { isCoverUploading = it },
                 )
 
-                LedgerLabeledField(
+                LedgerTextField(
                     value = name,
                     onValueChange = { if (it.length <= MAX_RECIPE_NAME) name = it },
                     label = stringResource(R.string.recipe_edit_name),
@@ -439,13 +425,13 @@ fun RecipeEditSheet(
                         caloriesPerHundredGrams(cals, cookedWeightVal, servingsValue?.takeIf { it > 0.0 } ?: 1.0)
                     }
                 Column {
-                    LedgerAmountRow(
+                    NumberFieldRow(
                         label = stringResource(R.string.recipe_edit_total_servings),
                         value = totalServings,
                         onValueChange = { totalServings = it },
                         isError = servingsValue == null || servingsValue <= 0.0,
                     )
-                    LedgerAmountRow(
+                    NumberFieldRow(
                         label = stringResource(R.string.recipe_edit_cooked_weight),
                         value = cookedWeightText,
                         onValueChange = { cookedWeightText = it },
@@ -501,7 +487,7 @@ fun RecipeEditSheet(
                     if (ingredients.isEmpty()) {
                         FormNote(stringResource(R.string.recipe_edit_no_ingredients), modifier = Modifier.padding(vertical = 12.dp))
                     }
-                    SectionLinkButton(
+                    LinkAction(
                         text = stringResource(R.string.recipe_edit_add_from_recipe),
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                         onClick = { showRecipeSource = true },
@@ -560,12 +546,12 @@ private fun IngredientRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(vertical = 6.dp),
             )
-            LedgerCompactField(
+            LedgerNumberField(
                 value = quantity,
                 onValueChange = onQuantityChange,
                 contentDescription = "$amountLabel, $name",
                 isError = quantityError,
-                width = 72.dp,
+                modifier = Modifier.width(72.dp),
             )
             LedgerCompactSelect(
                 selectedLabel = unitLabel(unit.value),

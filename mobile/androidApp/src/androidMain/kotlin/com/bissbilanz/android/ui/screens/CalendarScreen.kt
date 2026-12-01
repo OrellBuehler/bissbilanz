@@ -57,7 +57,7 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
-import com.bissbilanz.android.ui.components.LedgerLinearProgress
+import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
@@ -179,7 +179,7 @@ fun CalendarScreen(
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
-                        if (isLoading) LedgerLinearProgress()
+                        if (isLoading) LedgerProgressBar(progress = null)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
 

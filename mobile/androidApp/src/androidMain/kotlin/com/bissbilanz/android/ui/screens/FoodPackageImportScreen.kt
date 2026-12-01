@@ -69,6 +69,7 @@ import com.bissbilanz.android.navigation.PendingPackageImport
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPickerSheet
@@ -80,7 +81,6 @@ import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SettingCaption
-import com.bissbilanz.android.ui.components.SettingChoiceRow
 import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
@@ -613,7 +613,7 @@ private fun ResolutionRow(
             } to action
         }
     // Mixed choices (apply-all over differing items) show no value, only the label.
-    SettingChoiceRow(
+    ChoiceRow(
         label = label,
         selectedLabel = options.firstOrNull { it.second == value }?.first.orEmpty(),
         options = options,

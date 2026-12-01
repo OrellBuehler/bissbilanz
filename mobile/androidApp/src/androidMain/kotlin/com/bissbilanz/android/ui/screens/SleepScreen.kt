@@ -1,7 +1,6 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +19,6 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -41,7 +38,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,19 +55,22 @@ import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeroFigure
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerBottomSheet
 import com.bissbilanz.android.ui.components.LedgerChartStyle
 import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.LedgerDetailRow
-import com.bissbilanz.android.ui.components.LedgerFormSheet
-import com.bissbilanz.android.ui.components.LedgerNumberInput
+import com.bissbilanz.android.ui.components.LedgerNumberField
 import com.bissbilanz.android.ui.components.LedgerSeriesChart
+import com.bissbilanz.android.ui.components.LedgerSheetContent
 import com.bissbilanz.android.ui.components.LedgerSlider
+import com.bissbilanz.android.ui.components.LedgerTextArea
 import com.bissbilanz.android.ui.components.LedgerTimePickerDialog
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroColumn
@@ -196,14 +196,20 @@ fun SleepScreen(
         LedgerAlertDialog(
             onDismissRequest = { entryToDeleteId = null },
             title = stringResource(R.string.sleep_delete_dialog_title),
-            text = { Text(stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate))) },
+            body = { Text(stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate))) },
             confirmButton = {
-                DialogAction(stringResource(R.string.action_delete), destructive = true, onClick = {
+                DialogAction(stringResource(R.string.action_delete), tone = DialogActionTone.Destructive, onClick = {
                     viewModel.deleteEntry(entry.id)
                     entryToDeleteId = null
                 })
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { entryToDeleteId = null }, dismiss = true) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { entryToDeleteId = null },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 
@@ -518,154 +524,132 @@ private fun SleepEditSheet(
         )
     }
 
-    LedgerFormSheet(
-        onDismiss = onDismiss,
-        title = stringResource(if (existing == null) R.string.sleep_log_dialog_title else R.string.sleep_edit_title),
-        eyebrow = stringResource(R.string.sleep_section_title),
-        sheetState = sheetState,
-        footer = {
-            PrimaryButton(
-                text = stringResource(R.string.action_save),
-                enabled = !durationError,
-                large = true,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    val times = if (timesEnabled) currentTimes() else null
-                    onSave(
-                        SleepCreate(
-                            durationMinutes = totalMinutes,
-                            quality = quality.roundToInt().toDouble(),
-                            entryDate = date,
-                            bedtime = times?.bedtime?.toString(),
-                            wakeTime = times?.wakeTime?.toString(),
-                            wakeUps = wakeUpsText.toIntOrNull(),
-                            notes = notes.trim().ifBlank { null },
-                        ),
-                    )
-                },
-            )
-        },
-    ) {
-        PickerRow(
-            label = stringResource(R.string.insights_sleep_date_label),
-            value = formatIsoDate(date),
-            onClick = { showDatePicker = true },
-            icon = Icons.Default.CalendarToday,
-        )
-
-        // Hours and minutes side by side on one ledger line.
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(vertical = 6.dp)
-                    .semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = stringResource(if (existing == null) R.string.sleep_log_dialog_title else R.string.sleep_edit_title),
+            onClose = onDismiss,
+            eyebrow = stringResource(R.string.sleep_section_title),
+            bottomBar = {
+                PrimaryButton(
+                    text = stringResource(R.string.action_save),
+                    enabled = !durationError,
+                    large = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val times = if (timesEnabled) currentTimes() else null
+                        onSave(
+                            SleepCreate(
+                                durationMinutes = totalMinutes,
+                                quality = quality.roundToInt().toDouble(),
+                                entryDate = date,
+                                bedtime = times?.bedtime?.toString(),
+                                wakeTime = times?.wakeTime?.toString(),
+                                wakeUps = wakeUpsText.toIntOrNull(),
+                                notes = notes.trim().ifBlank { null },
+                            ),
+                        )
+                    },
+                )
+            },
         ) {
-            Text(
-                stringResource(R.string.insights_sleep_duration_label),
-                style = Ledger.type.bodyDense,
-                color = Ledger.colors.ink,
-                modifier = Modifier.weight(1f),
+            PickerRow(
+                label = stringResource(R.string.insights_sleep_date_label),
+                value = formatIsoDate(date),
+                onClick = { showDatePicker = true },
+                icon = Icons.Default.CalendarToday,
             )
-            LedgerNumberInput(
+
+            // Hours and minutes side by side on one ledger line.
+            NumberFieldRow(
+                label = stringResource(R.string.insights_sleep_duration_label),
                 value = hours,
                 onValueChange = { hours = it.filter { c -> c.isDigit() } },
                 suffix = stringResource(R.string.insights_hours_unit),
                 isError = durationError,
-                keyboardType = KeyboardType.Number,
-                modifier = Modifier.width(76.dp),
+                note = if (durationError) stringResource(R.string.insights_sleep_duration_error) else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                fieldWidth = 76.dp,
+                trailing = {
+                    LedgerNumberField(
+                        value = minutes,
+                        onValueChange = { minutes = it.filter { c -> c.isDigit() } },
+                        suffix = stringResource(R.string.insights_minutes_unit),
+                        isError = durationError,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        modifier = Modifier.width(88.dp),
+                    )
+                },
             )
-            LedgerNumberInput(
-                value = minutes,
-                onValueChange = { minutes = it.filter { c -> c.isDigit() } },
-                suffix = stringResource(R.string.insights_minutes_unit),
-                isError = durationError,
-                keyboardType = KeyboardType.Number,
-                modifier = Modifier.width(88.dp),
-            )
-        }
-        if (durationError) {
-            Text(
-                stringResource(R.string.insights_sleep_duration_error),
-                style = Ledger.type.label,
-                color = Ledger.colors.destructive,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        HairlineRule()
 
-        // Quality: the value in mono, the slider under it, its two ends named.
-        Column(modifier = Modifier.padding(top = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.ledger_sleep_quality),
-                    style = Ledger.type.bodyDense,
-                    color = Ledger.colors.ink,
-                    modifier = Modifier.weight(1f),
+            // Quality: the value in mono, the slider under it, its two ends named.
+            Column(modifier = Modifier.padding(top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.ledger_sleep_quality),
+                        style = Ledger.type.bodyDense,
+                        color = Ledger.colors.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("${quality.roundToInt()}/10", style = Ledger.type.rowValueLarge, color = Ledger.colors.ink)
+                }
+                LedgerSlider(
+                    value = quality,
+                    onValueChange = { quality = it },
+                    valueRange = 1f..10f,
+                    steps = 8,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text("${quality.roundToInt()}/10", style = Ledger.type.rowValueLarge, color = Ledger.colors.ink)
+                Row {
+                    Text(stringResource(R.string.sleep_quality_poor), style = Ledger.type.caption, color = Ledger.colors.secondary)
+                    Spacer(Modifier.weight(1f))
+                    Text(stringResource(R.string.sleep_quality_great), style = Ledger.type.caption, color = Ledger.colors.secondary)
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            LedgerSlider(
-                value = quality,
-                onValueChange = { quality = it },
-                valueRange = 1f..10f,
-                steps = 8,
+            HairlineRule()
+
+            ToggleRow(
+                label = stringResource(R.string.sleep_bed_and_wake_times),
+                checked = timesEnabled,
+                onCheckedChange = {
+                    timesEnabled = it
+                    if (it) syncDurationFromTimes()
+                },
+            )
+            HairlineRule()
+            if (timesEnabled) {
+                PickerRow(
+                    label = stringResource(R.string.sleep_bedtime_label),
+                    value = formatLocalTime(bedtime),
+                    onClick = { showBedtimePicker = true },
+                    icon = Icons.Default.Schedule,
+                )
+                PickerRow(
+                    label = stringResource(R.string.sleep_wake_time_label),
+                    value = formatLocalTime(wakeTime),
+                    onClick = { showWakePicker = true },
+                    icon = Icons.Default.Schedule,
+                )
+            }
+
+            NumberFieldRow(
+                label = stringResource(R.string.sleep_wake_ups_label),
+                value = wakeUpsText,
+                onValueChange = { wakeUpsText = it.filter { c -> c.isDigit() } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                placeholder = "0",
+                fieldWidth = 88.dp,
+            )
+
+            Spacer(Modifier.height(Dimens.CardGap))
+            LedgerTextArea(
+                value = notes,
+                onValueChange = { notes = it },
+                label = stringResource(R.string.weight_notes_label),
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Row {
-                Text(stringResource(R.string.sleep_quality_poor), style = Ledger.type.caption, color = Ledger.colors.secondary)
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.sleep_quality_great), style = Ledger.type.caption, color = Ledger.colors.secondary)
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        HairlineRule()
-
-        ToggleRow(
-            label = stringResource(R.string.sleep_bed_and_wake_times),
-            checked = timesEnabled,
-            onCheckedChange = {
-                timesEnabled = it
-                if (it) syncDurationFromTimes()
-            },
-        )
-        HairlineRule()
-        if (timesEnabled) {
-            PickerRow(
-                label = stringResource(R.string.sleep_bedtime_label),
-                value = formatLocalTime(bedtime),
-                onClick = { showBedtimePicker = true },
-                icon = Icons.Default.Schedule,
-            )
-            PickerRow(
-                label = stringResource(R.string.sleep_wake_time_label),
-                value = formatLocalTime(wakeTime),
-                onClick = { showWakePicker = true },
-                icon = Icons.Default.Schedule,
+                maxLines = 3,
             )
         }
-
-        NumberFieldRow(
-            label = stringResource(R.string.sleep_wake_ups_label),
-            value = wakeUpsText,
-            onValueChange = { wakeUpsText = it.filter { c -> c.isDigit() } },
-            keyboardType = KeyboardType.Number,
-            placeholder = "0",
-            inputWidth = 88.dp,
-        )
-
-        Spacer(Modifier.height(Dimens.CardGap))
-        OutlinedTextField(
-            value = notes,
-            onValueChange = { notes = it },
-            label = { Text(stringResource(R.string.weight_notes_label)) },
-            modifier = Modifier.fillMaxWidth(),
-            maxLines = 3,
-            keyboardOptions = KeyboardOptions.Default,
-        )
     }
 }
 

@@ -11,9 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
@@ -222,95 +220,128 @@ fun AiMealSheet(
     val canSend = (description.isNotBlank() || totalPhotoCount > 0) && (isEditing || canProcess)
 
     if (showDatePicker) {
-        val initialMillis =
-            runCatching { LocalDate.parse(selectedDate).toEpochDays().toLong() * 86_400_000L }
-                .getOrDefault(
-                    Clock.System
-                        .todayIn(TimeZone.currentSystemDefault())
-                        .toEpochDays()
-                        .toLong() * 86_400_000L,
-                )
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis, yearRange = 1900..2100)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dateState.selectedDateMillis?.let { millis ->
-                            selectedDate =
-                                Instant
-                                    .fromEpochMilliseconds(millis)
-                                    .toLocalDateTime(TimeZone.UTC)
-                                    .date
-                                    .toString()
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = dateState) }
+        LedgerDatePickerDialog(
+            initialDate =
+                runCatching { LocalDate.parse(selectedDate) }.getOrNull()
+                    ?: Clock.System.todayIn(TimeZone.currentSystemDefault()),
+            onDismiss = { showDatePicker = false },
+            onConfirm = { selectedDate = it.toString() },
+            yearRange = 1900..2100,
+        )
     }
 
     if (showTimePicker) {
         val nowLocal = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        val timeState =
-            rememberTimePickerState(
-                initialHour = eatenHour ?: nowLocal.hour,
-                initialMinute = eatenMinute ?: nowLocal.minute,
-            )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        eatenHour = timeState.hour
-                        eatenMinute = timeState.minute
-                        showTimePicker = false
-                    },
-                ) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-            text = {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TimePicker(state = timeState)
-                }
+        LedgerTimePickerDialog(
+            initialHour = eatenHour ?: nowLocal.hour,
+            initialMinute = eatenMinute ?: nowLocal.minute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                eatenHour = hour
+                eatenMinute = minute
             },
         )
     }
 
     // Swiping the sheet away mid-send would cancel the upload with it, since the
     // send runs in this composable's scope — hold it open until the task is queued.
-    ModalBottomSheet(
+    LedgerBottomSheet(
         onDismissRequest = { if (!isSending) onDismiss() },
         sheetState = sheetState,
-        dragHandle = null,
-        containerColor = Ledger.colors.ground,
     ) {
         // The picker only shows a clock, and the sheet can be open for
         // yesterday's day card after midnight — name the day the time lands on.
         val parsedDate = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrNull() }
         val dayName = parsedDate?.let { dayLabel(it) } ?: selectedDate
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.SheetHorizontalPadding)
-                    .padding(top = 20.dp, bottom = Dimens.SheetBottomPadding)
-                    .imePadding(),
+        LedgerSheetContent(
+            title = stringResource(if (isEditing) R.string.ai_task_edit_title else R.string.ai_task_title),
+            onClose = onDismiss,
+            eyebrow = dayName,
+            closeEnabled = !isSending,
+            bottomBar = {
+                PrimaryButton(
+                    onClick = {
+                        isSending = true
+                        errorMessage = null
+                        scope.launch {
+                            try {
+                                if (isEditing) {
+                                    val currentTask = requireNotNull(task)
+                                    // Uploaded first, same as a new task's photos — the PATCH
+                                    // that follows carries only the final URLs.
+                                    val newPhotos =
+                                        withContext(Dispatchers.IO) {
+                                            attached.mapIndexed { index, bitmap -> "meal_$index.jpg" to bitmap.toJpegBytes() }
+                                        }
+                                    val uploadedUrls =
+                                        if (newPhotos.isNotEmpty()) aiTaskRepo.uploadPhotos(newPhotos) else emptyList()
+                                    val diff =
+                                        buildAiTaskUpdate(
+                                            original = currentTask,
+                                            description = description.trim().ifBlank { null },
+                                            mealType = mealType,
+                                            date = selectedDate,
+                                            eatenAt = buildEatenAt(selectedDate, eatenHour, eatenMinute),
+                                            photoUrls = existingPhotoUrls.toList() + uploadedUrls,
+                                        )
+                                    aiTaskRepo.update(currentTask.id, diff.update, diff.clearedKeys.jsonKeys())
+                                    isSending = false
+                                    onSaved()
+                                } else {
+                                    // Only the encoding happens here; the upload itself is
+                                    // WorkManager's, so closing the sheet or the app does
+                                    // not lose the meal.
+                                    withContext(Dispatchers.IO) {
+                                        val bytes = attached.map { it.toJpegBytes() }
+                                        AiTaskUploadWorker.enqueue(
+                                            context = context,
+                                            date = date,
+                                            description = description.trim().ifBlank { null },
+                                            mealType = mealType,
+                                            eatenAt = buildEatenAt(date, eatenHour, eatenMinute),
+                                            photos = bytes,
+                                        )
+                                    }
+                                    isSending = false
+                                    onQueued()
+                                }
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                errorReporter.captureException(e)
+                                isSending = false
+                                errorMessage = if (isEditing) saveFailed else sendFailed
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    large = true,
+                    enabled = canSend && !isSending,
+                ) {
+                    if (isSending) {
+                        InlineSpinner()
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            stringResource(if (isEditing) R.string.ai_task_saving else R.string.ai_task_sending),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Text(
+                            stringResource(
+                                when {
+                                    isEditing -> R.string.action_save
+                                    claudeEnabled -> R.string.ai_task_send_to_claude
+                                    processorIsDevice -> R.string.ai_task_send_device
+                                    else -> R.string.ai_task_send
+                                },
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            },
         ) {
-            ScreenHeader(
-                title = stringResource(if (isEditing) R.string.ai_task_edit_title else R.string.ai_task_title),
-                eyebrow = dayName,
-            ) {
-                HeaderTextAction(stringResource(R.string.action_close), onDismiss, enabled = !isSending, dismiss = true)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 when {
                     claudeEnabled && prefs?.aiTaskAutoLog == true -> stringResource(R.string.ai_tasks_capture_hint_claude)
@@ -343,7 +374,8 @@ fun AiMealSheet(
             Spacer(modifier = Modifier.height(Dimens.CardGap))
 
             val noSpecificMeal = stringResource(R.string.ai_task_meal_none)
-            ChoiceDropdown(
+            ChoiceRow(
+                label = stringResource(R.string.meal_picker_meal_label),
                 selectedLabel = mealType?.let { mealTypeDisplayName(it) } ?: noSpecificMeal,
                 // Only an existing task can be edited into having no meal type; a new
                 // task always gets one of the four defaults, same as before.
@@ -351,55 +383,36 @@ fun AiMealSheet(
                     (if (isEditing) listOf<Pair<String, String?>>(noSpecificMeal to null) else emptyList()) +
                         mealTypes.map { mealTypeDisplayName(it) to it },
                 onSelect = { mealType = it },
-                label = stringResource(R.string.meal_picker_meal_label),
             )
-            Spacer(modifier = Modifier.height(8.dp))
 
             if (isEditing) {
-                LedgerRow(
+                PickerRow(
                     label = stringResource(R.string.ai_task_date_label),
                     value = dayName,
-                    valueStyle = Ledger.type.rowValueLarge,
-                    valueColor = Ledger.colors.ink,
-                    minHeight = Dimens.TouchTarget,
                     onClick = { showDatePicker = true },
-                    trailing = {
-                        Icon(
-                            Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = Ledger.colors.secondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
+                    icon = Icons.Default.CalendarToday,
                 )
             }
-            LedgerRow(
+            PickerRow(
                 label = stringResource(R.string.ai_task_time_day_label, stringResource(R.string.ai_task_time_label), dayName),
                 value = formatTimeOfDay(eatenHour, eatenMinute),
-                valueStyle = Ledger.type.rowValueLarge,
-                valueColor = if (eatenHour != null) Ledger.colors.ink else Ledger.colors.secondary,
-                minHeight = Dimens.TouchTarget,
                 onClick = { showTimePicker = true },
-                trailing = {
+                icon = if (eatenHour == null) Icons.Default.Schedule else null,
+                trailing =
                     if (eatenHour != null) {
-                        HeaderIconAction(
-                            Icons.Default.Close,
-                            stringResource(R.string.ai_task_clear_time),
-                            {
-                                eatenHour = null
-                                eatenMinute = null
-                            },
-                            tint = Ledger.colors.secondary,
-                        )
+                        {
+                            SectionIconAction(
+                                Icons.Default.Close,
+                                stringResource(R.string.ai_task_clear_time),
+                                {
+                                    eatenHour = null
+                                    eatenMinute = null
+                                },
+                            )
+                        }
                     } else {
-                        Icon(
-                            Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Ledger.colors.secondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                },
+                        null
+                    },
             )
             Text(
                 if (eatenHour != null) {
@@ -514,89 +527,6 @@ fun AiMealSheet(
 
             errorMessage?.let {
                 Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
-            }
-
-            Spacer(modifier = Modifier.height(Dimens.CardGap))
-            PrimaryButton(
-                onClick = {
-                    isSending = true
-                    errorMessage = null
-                    scope.launch {
-                        try {
-                            if (isEditing) {
-                                val currentTask = requireNotNull(task)
-                                // Uploaded first, same as a new task's photos — the PATCH
-                                // that follows carries only the final URLs.
-                                val newPhotos =
-                                    withContext(Dispatchers.IO) {
-                                        attached.mapIndexed { index, bitmap -> "meal_$index.jpg" to bitmap.toJpegBytes() }
-                                    }
-                                val uploadedUrls =
-                                    if (newPhotos.isNotEmpty()) aiTaskRepo.uploadPhotos(newPhotos) else emptyList()
-                                val diff =
-                                    buildAiTaskUpdate(
-                                        original = currentTask,
-                                        description = description.trim().ifBlank { null },
-                                        mealType = mealType,
-                                        date = selectedDate,
-                                        eatenAt = buildEatenAt(selectedDate, eatenHour, eatenMinute),
-                                        photoUrls = existingPhotoUrls.toList() + uploadedUrls,
-                                    )
-                                aiTaskRepo.update(currentTask.id, diff.update, diff.clearedKeys.jsonKeys())
-                                isSending = false
-                                onSaved()
-                            } else {
-                                // Only the encoding happens here; the upload itself is
-                                // WorkManager's, so closing the sheet or the app does
-                                // not lose the meal.
-                                withContext(Dispatchers.IO) {
-                                    val bytes = attached.map { it.toJpegBytes() }
-                                    AiTaskUploadWorker.enqueue(
-                                        context = context,
-                                        date = date,
-                                        description = description.trim().ifBlank { null },
-                                        mealType = mealType,
-                                        eatenAt = buildEatenAt(date, eatenHour, eatenMinute),
-                                        photos = bytes,
-                                    )
-                                }
-                                isSending = false
-                                onQueued()
-                            }
-                        } catch (e: Exception) {
-                            if (e is CancellationException) throw e
-                            errorReporter.captureException(e)
-                            isSending = false
-                            errorMessage = if (isEditing) saveFailed else sendFailed
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                large = true,
-                enabled = canSend && !isSending,
-            ) {
-                if (isSending) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        stringResource(if (isEditing) R.string.ai_task_saving else R.string.ai_task_sending),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Text(
-                        stringResource(
-                            when {
-                                isEditing -> R.string.action_save
-                                claudeEnabled -> R.string.ai_task_send_to_claude
-                                processorIsDevice -> R.string.ai_task_send_device
-                                else -> R.string.ai_task_send
-                            },
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
         }
     }

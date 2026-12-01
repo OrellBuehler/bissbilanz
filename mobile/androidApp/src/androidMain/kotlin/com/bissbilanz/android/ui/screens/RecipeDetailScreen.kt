@@ -59,18 +59,19 @@ import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BottomActionBar
 import com.bissbilanz.android.ui.components.CalorieSplitBar
 import com.bissbilanz.android.ui.components.DetailHeading
-import com.bissbilanz.android.ui.components.DialogDismissButton
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
-import com.bissbilanz.android.ui.components.FoodsLedgerDialog
 import com.bissbilanz.android.ui.components.GramsMacroColumns
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
-import com.bissbilanz.android.ui.components.LedgerProgressLine
+import com.bissbilanz.android.ui.components.LedgerProgressBar
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MealPickerMacros
@@ -287,10 +288,10 @@ fun RecipeDetailScreen(
     }
 
     if (showDeleteDialog) {
-        FoodsLedgerDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = stringResource(R.string.recipe_detail_delete_title),
-            text = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
+            body = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
             confirmButton = {
                 TertiaryButton(
                     text = stringResource(R.string.action_delete),
@@ -312,7 +313,13 @@ fun RecipeDetailScreen(
                     },
                 )
             },
-            dismissButton = { DialogDismissButton(stringResource(R.string.dialog_cancel), { showDeleteDialog = false }) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showDeleteDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 
@@ -517,7 +524,7 @@ fun RecipeDetailScreen(
                                 .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
                     ) {
                         if (isDuplicating) {
-                            LedgerProgressLine()
+                            LedgerProgressBar(progress = null)
                             Spacer(modifier = Modifier.height(12.dp))
                         }
                         DetailHeading(

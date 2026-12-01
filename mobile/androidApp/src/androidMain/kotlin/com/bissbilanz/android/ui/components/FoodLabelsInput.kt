@@ -34,7 +34,7 @@ fun FoodLabelsInput(
     hint: String = stringResource(R.string.food_form_labels_hint),
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LedgerLabeledField(
+        LedgerTextField(
             value = input,
             onValueChange = onInputChange,
             label = stringResource(R.string.food_form_labels),

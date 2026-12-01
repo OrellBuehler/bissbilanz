@@ -11,13 +11,13 @@ import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.components.CheckboxRow
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SectionIconAction
 import com.bissbilanz.android.ui.components.SettingCaption
-import com.bissbilanz.android.ui.components.SettingChoiceRow
 import com.bissbilanz.android.ui.components.SettingSubheader
 import com.bissbilanz.android.ui.components.SettingToggleRow
 import com.bissbilanz.android.ui.components.SettingsSection
@@ -92,7 +92,7 @@ internal fun AiTaskProcessorCard(
                     }
                 }
             }
-        SettingChoiceRow(
+        ChoiceRow(
             label = stringResource(R.string.settings_ai_task_processor_label),
             selectedLabel =
                 when {
@@ -166,7 +166,7 @@ internal fun FavoriteLoggingRow(
             stringResource(R.string.settings_auto_assign_by_time) to GenPreferencesUpdate.FavoriteMealAssignmentMode.time_based,
             stringResource(R.string.settings_always_ask) to GenPreferencesUpdate.FavoriteMealAssignmentMode.ask_meal,
         )
-    SettingChoiceRow(
+    ChoiceRow(
         label = stringResource(R.string.settings_favorite_logging),
         selectedLabel = (options.firstOrNull { it.second.value == mode } ?: options.first()).first,
         options = options,
@@ -234,7 +234,7 @@ internal fun LanguageRow() {
             stringResource(R.string.settings_language_english) to "en",
             stringResource(R.string.settings_language_german) to "de",
         )
-    SettingChoiceRow(
+    ChoiceRow(
         label = stringResource(R.string.settings_language),
         selectedLabel = (options.firstOrNull { it.second == selected } ?: options.first()).first,
         options = options,
@@ -259,7 +259,7 @@ internal fun AppearanceRow() {
             stringResource(R.string.settings_theme_light) to ThemeMode.LIGHT,
             stringResource(R.string.settings_theme_dark) to ThemeMode.DARK,
         )
-    SettingChoiceRow(
+    ChoiceRow(
         label = stringResource(R.string.settings_appearance),
         selectedLabel = options.first { it.second == mode }.first,
         options = options,

@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,9 +119,7 @@ fun RecipeSourceSheet(
                             .padding(top = 20.dp)
                             .imePadding(),
                 ) {
-                    ScreenHeader(title = stringResource(R.string.recipe_edit_add_from_recipe)) {
-                        HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
-                    }
+                    LedgerSheetHeader(title = stringResource(R.string.recipe_edit_add_from_recipe), onClose = onDismiss)
                     Spacer(modifier = Modifier.height(Dimens.HeaderGap))
                     LedgerSearchField(
                         value = query,
@@ -211,39 +208,32 @@ fun RecipeSourceSheet(
                 }
             }
 
-            LedgerSheetLayout(
-                header = {
-                    ScreenHeader(title = source.name, eyebrow = stringResource(R.string.recipe_edit_add_from_recipe)) {
-                        HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
-                    }
-                },
+            LedgerSheetContent(
+                title = source.name,
+                onClose = onDismiss,
+                eyebrow = stringResource(R.string.recipe_edit_add_from_recipe),
+                contentSpacing = 12.dp,
                 bottomBar = {
-                    BottomActionBar {
-                        SecondaryButton(
-                            onClick = {
-                                selected = null
-                                errorMessage = null
-                            },
-                            large = true,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.action_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        PrimaryButton(
-                            onClick = { add() },
-                            enabled = factor != null && !isAdding,
-                            large = true,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            if (isAdding) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = Ledger.colors.tertiary,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Text(stringResource(R.string.action_add), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                    SecondaryButton(
+                        onClick = {
+                            selected = null
+                            errorMessage = null
+                        },
+                        large = true,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    PrimaryButton(
+                        onClick = { add() },
+                        enabled = factor != null && !isAdding,
+                        large = true,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (isAdding) {
+                            InlineSpinner()
+                        } else {
+                            Text(stringResource(R.string.action_add), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
@@ -271,12 +261,13 @@ fun RecipeSourceSheet(
                                     },
                                     index = index,
                                     count = 2,
+                                    numeric = false,
                                     modifier = Modifier.weight(1f),
-                                ) { SegmentWord(label, selected = mode == option) }
+                                ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                     }
                 }
-                LedgerAmountRow(
+                NumberFieldRow(
                     label =
                         if (mode == RecipeScaleMode.Servings) {
                             stringResource(R.string.meal_picker_servings_label)

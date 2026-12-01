@@ -24,10 +24,10 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.navigation.tabScreen
+import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.SettingCaption
-import com.bissbilanz.android.ui.components.SettingChoiceRow
 import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingSubheader
 import com.bissbilanz.android.ui.components.SettingsSection
@@ -208,7 +208,7 @@ internal fun NavigationTabsSection(
             listOf(stringResource(R.string.nav_home) to NavTabs.HOME) +
                 visible.map { stringResource(tabScreen(it).titleRes) to it }
         val selectedLanding = NavTabs.landingTab(landing, visible)
-        SettingChoiceRow(
+        ChoiceRow(
             label = stringResource(R.string.settings_landing_tab),
             selectedLabel = landingOptions.first { it.second == selectedLanding }.first,
             options = landingOptions,

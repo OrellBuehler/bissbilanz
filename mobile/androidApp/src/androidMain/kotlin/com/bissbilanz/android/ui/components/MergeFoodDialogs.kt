@@ -27,10 +27,10 @@ fun MergeConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    FoodsLedgerDialog(
+    LedgerAlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         title = stringResource(R.string.food_merge_confirm_title),
-        text = { Text(message) },
+        body = { Text(message) },
         confirmButton = {
             if (isSubmitting) {
                 Box(
@@ -48,7 +48,7 @@ fun MergeConfirmDialog(
             }
         },
         dismissButton = {
-            DialogDismissButton(stringResource(R.string.dialog_cancel), onDismiss, enabled = !isSubmitting)
+            DialogAction(stringResource(R.string.dialog_cancel), onDismiss, enabled = !isSubmitting, tone = DialogActionTone.Dismiss)
         },
     )
 }

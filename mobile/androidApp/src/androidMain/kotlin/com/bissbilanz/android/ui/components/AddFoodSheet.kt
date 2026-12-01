@@ -24,30 +24,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,13 +65,8 @@ import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.screens.ExtendedNutrientSections
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.ui.theme.ProteinRed
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.dayLabel
@@ -100,9 +84,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 private const val TAB_RECENT = 0
 private const val TAB_FAVORITES = 1
@@ -198,24 +180,23 @@ fun AddFoodSheet(
         )
 
     if (showDatePicker) {
-        LogDatePicker(logDate, onPicked = { logDate = it }, onDismiss = { showDatePicker = false })
+        LedgerDatePickerDialog(
+            initialDate = runCatching { LocalDate.parse(logDate) }.getOrNull(),
+            onConfirm = { logDate = it.toString() },
+            onDismiss = { showDatePicker = false },
+        )
     }
 
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = null,
-        containerColor = Ledger.colors.ground,
-    ) {
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box(modifier = Modifier.height(screenHeight * 0.92f)) {
             Column(
                 modifier =
                     Modifier
                         .fillMaxHeight()
                         .padding(horizontal = Dimens.ScreenPadding)
-                        .padding(top = 20.dp)
+                        .padding(top = Dimens.SheetTopPadding)
                         .imePadding(),
             ) {
                 LogFoodHeader(
@@ -485,7 +466,7 @@ private fun AllFoodsList(
     val foods = allFoods
     when {
         foods == null -> {
-            LoadingRow()
+            LedgerLoadingRow()
         }
 
         foods.isEmpty() -> {
@@ -504,7 +485,7 @@ private fun AllFoodsList(
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxHeight()) {
                 foodRows(foods, picker, keyPrefix = "all")
-                if (canLoadMore) item(key = "more") { LoadingRow() }
+                if (canLoadMore) item(key = "more") { LedgerLoadingRow() }
             }
         }
     }
@@ -530,7 +511,7 @@ private fun SearchResults(
     val hasResults = searchResults.isNotEmpty() || recipeResults.isNotEmpty() || offResults.isNotEmpty()
     when {
         isSearching && !hasResults -> {
-            LoadingRow()
+            LedgerLoadingRow()
         }
 
         !isSearching && !hasResults && !isSearchingOff -> {
@@ -539,8 +520,8 @@ private fun SearchResults(
 
         else -> {
             Column {
-                Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
-                    if (isSearching) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Box(modifier = Modifier.fillMaxWidth().height(Dimens.MacroBarHeight)) {
+                    if (isSearching) LedgerProgressBar(progress = null)
                 }
                 LazyColumn(state = listState, modifier = Modifier.fillMaxHeight()) {
                     foodRows(searchResults, picker, keyPrefix = "search")
@@ -588,13 +569,6 @@ private fun RecipesList(
     }
 }
 
-@Composable
-private fun LoadingRow() {
-    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-    }
-}
-
 private fun LazyListScope.foodRows(
     foods: List<Food>,
     picker: PickerState,
@@ -616,6 +590,7 @@ private fun LazyListScope.foodRows(
         } else {
             PickRow(
                 name = food.name,
+                brand = food.brand,
                 macros = PickMacros(food.calories, food.protein, food.carbs, food.fat),
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.food(food, 1.0) },
@@ -649,6 +624,7 @@ private fun LazyListScope.recipeRows(
         } else {
             PickRow(
                 name = recipe.name,
+                brand = null,
                 macros = PickMacros(recipe.calories, recipe.protein, recipe.carbs, recipe.fat),
                 onClick = { picker.onExpand(key) },
                 onAddOne = { picker.log.recipe(recipe, 1.0) },
@@ -669,50 +645,29 @@ private data class PickMacros(
 
 /** "P 34 · C 0 · F 2" with the localised macro letters. */
 @Composable
-private fun macroMeta(macros: PickMacros): String {
-    val p = stringResource(R.string.macro_chip_protein)
-    val c = stringResource(R.string.macro_chip_carbs)
-    val f = stringResource(R.string.macro_chip_fat)
-    return "$p ${macros.protein.roundToInt()} · $c ${macros.carbs.roundToInt()} · $f ${macros.fat.roundToInt()}"
-}
+private fun macroMeta(macros: PickMacros): String = macroLine(macros.protein, macros.carbs, macros.fat)
 
 /** A whole number with a real minus sign, as Ledger sets negative figures. */
 internal fun Double.signedKcal(): String = formatAsInt().replace("-", "−")
 
-/** A picker row: name over the macro line, mono calories, an accent "+" that adds one serving. */
+/** A picker row: name over the brand and macro line, mono calories, an accent "+" that adds one serving. */
 @Composable
 private fun PickRow(
     name: String,
+    brand: String?,
     macros: PickMacros,
     onClick: () -> Unit,
     onAddOne: () -> Unit,
 ) {
-    Column {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Dimens.PickerRowHeight)
-                    .clickable(onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, style = Ledger.type.body, color = Ledger.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(macroMeta(macros), style = Ledger.type.meta, color = Ledger.colors.secondary, maxLines = 1)
-            }
-            Text(macros.calories.formatAsInt(), style = Ledger.type.rowValueLarge, color = Ledger.colors.ink, maxLines = 1)
-            IconButton(onClick = onAddOne, modifier = Modifier.size(Dimens.TouchTarget)) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = stringResource(R.string.log_food_add_one, name),
-                    tint = Ledger.colors.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        HairlineRule()
-    }
+    LedgerPickRow(
+        name = name,
+        brand = brand,
+        meta = macroMeta(macros),
+        calories = macros.calories.formatAsInt(),
+        onClick = onClick,
+        onAdd = onAddOne,
+        addDescription = stringResource(R.string.log_food_add_one, name),
+    )
 }
 
 /**
@@ -736,7 +691,12 @@ private fun ExpandedPick(
     val total = perServing.times(servings ?: 1.0)
 
     if (showTimePicker) {
-        EatenTimeDialog(picker.eatenHour, picker.eatenMinute, onPicked = picker.onEatenTime, onDismiss = { showTimePicker = false })
+        LedgerTimePickerDialog(
+            initialHour = picker.eatenHour,
+            initialMinute = picker.eatenMinute,
+            onConfirm = picker.onEatenTime,
+            onDismiss = { showTimePicker = false },
+        )
     }
 
     Column(modifier = Modifier.padding(vertical = 6.dp)) {
@@ -807,63 +767,6 @@ private fun QuietAction(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EatenTimeDialog(
-    hour: Int,
-    minute: Int,
-    onPicked: (Int, Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val timeState = rememberTimePickerState(initialHour = hour, initialMinute = minute)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                onPicked(timeState.hour, timeState.minute)
-                onDismiss()
-            }) { Text(stringResource(R.string.dialog_ok)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
-        text = {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = timeState) }
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LogDatePicker(
-    logDate: String,
-    onPicked: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val initialMillis =
-        runCatching { LocalDate.parse(logDate).toEpochDays().toLong() * 86_400_000L }
-            .getOrDefault(0L)
-    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                pickerState.selectedDateMillis?.let { millis ->
-                    onPicked(
-                        Instant
-                            .fromEpochMilliseconds(millis)
-                            .toLocalDateTime(TimeZone.UTC)
-                            .date
-                            .toString(),
-                    )
-                }
-                onDismiss()
-            }) { Text(stringResource(R.string.dialog_ok)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
-        },
-    ) { DatePicker(state = pickerState) }
-}
-
 /** A quick entry without a food: name, calories, macros, extra nutrients and a note. */
 @Composable
 private fun QuickEntry(
@@ -887,27 +790,28 @@ private fun QuickEntry(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedTextField(
+        LedgerTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text(stringResource(R.string.food_form_name)) },
+            label = stringResource(R.string.food_form_name),
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
         )
-        NutrientTextField(stringResource(R.string.add_food_quick_calories), calories, CaloriesBlue) { calories = it }
-        NutrientTextField(stringResource(R.string.add_food_quick_protein), protein, ProteinRed) { protein = it }
-        NutrientTextField(stringResource(R.string.add_food_quick_carbs), carbs, CarbsOrange) { carbs = it }
-        NutrientTextField(stringResource(R.string.add_food_quick_fat), fat, FatYellow) { fat = it }
-        NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber, FiberGreen) { fiber = it }
+        Column {
+            NutrientTextField(stringResource(R.string.add_food_quick_calories), calories) { calories = it }
+            NutrientTextField(stringResource(R.string.add_food_quick_protein), protein) { protein = it }
+            NutrientTextField(stringResource(R.string.add_food_quick_carbs), carbs) { carbs = it }
+            NutrientTextField(stringResource(R.string.add_food_quick_fat), fat) { fat = it }
+            NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber) { fiber = it }
+        }
         QuickNutrientInputs(
             nutrients = nutrients,
             onNutrientsChange = { nutrients = it },
             visibleNutrientKeys = visibleNutrients,
         )
-        OutlinedTextField(
+        LedgerTextArea(
             value = notes,
             onValueChange = { notes = it },
-            label = { Text(stringResource(R.string.weight_notes_label)) },
+            label = stringResource(R.string.weight_notes_label),
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4,
@@ -920,7 +824,7 @@ private fun QuickEntry(
             )
         }
         if (isSaving) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LedgerProgressBar(progress = null)
         }
         PrimaryButton(
             text = stringResource(R.string.action_save),

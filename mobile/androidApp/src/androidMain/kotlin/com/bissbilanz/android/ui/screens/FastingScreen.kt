@@ -55,6 +55,7 @@ import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.BottomActionBar
 import com.bissbilanz.android.ui.components.ChoiceRow
 import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.HeroFigure
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
@@ -161,7 +162,13 @@ fun FastingScreen(
                     scope.launch { fastingManager.stop() }
                 })
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { showEndConfirmation = false }, dismiss = true) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showEndConfirmation = false },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 
@@ -169,15 +176,17 @@ fun FastingScreen(
         LedgerAlertDialog(
             onDismissRequest = { showDiscardConfirmation = false },
             title = stringResource(R.string.fasting_discard_confirmation),
-            text = { Text(stringResource(R.string.fasting_discard_description)) },
+            body = { Text(stringResource(R.string.fasting_discard_description)) },
             confirmButton = {
-                DialogAction(stringResource(R.string.fasting_discard), destructive = true, onClick = {
+                DialogAction(stringResource(R.string.fasting_discard), tone = DialogActionTone.Destructive, onClick = {
                     showDiscardConfirmation = false
                     haptic(HapticFeedbackType.LongPress)
                     fastingManager.discard()
                 })
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { showDiscardConfirmation = false }, dismiss = true) },
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), { showDiscardConfirmation = false }, tone = DialogActionTone.Dismiss)
+            },
         )
     }
 
@@ -374,7 +383,7 @@ private fun ActiveFastSection(
             options = TARGET_OPTIONS.map { stringResource(R.string.ledger_hours_value, it) to it },
             selected = session.targetHours,
             onSelect = onChangeTarget,
-            valueStyle = Ledger.type.rowValueLarge,
+            valueMono = true,
         )
         LedgerRow(
             label = stringResource(R.string.fasting_ends),
@@ -557,7 +566,7 @@ private fun FastingHistoryEditDialog(
     LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.fasting_edit_fast),
-        text = {
+        body = {
             Column {
                 PickerRow(
                     label = stringResource(R.string.fasting_started),
@@ -583,7 +592,7 @@ private fun FastingHistoryEditDialog(
                         },
                     selected = targetHours,
                     onSelect = { targetHours = it },
-                    valueStyle = Ledger.type.rowValueLarge,
+                    valueMono = true,
                 )
                 LedgerRow(
                     label = stringResource(R.string.ledger_fasting_duration),
@@ -592,7 +601,7 @@ private fun FastingHistoryEditDialog(
                     valueColor = if (valid) Ledger.colors.ink else Ledger.colors.destructive,
                     divider = false,
                 )
-                DialogAction(stringResource(R.string.action_delete), onDelete, destructive = true)
+                DialogAction(stringResource(R.string.action_delete), onDelete, tone = DialogActionTone.Destructive)
             }
         },
         confirmButton = {
@@ -610,7 +619,7 @@ private fun FastingHistoryEditDialog(
                 },
             )
         },
-        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, dismiss = true) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }
 
@@ -649,7 +658,7 @@ private fun FastingInstantDialog(
     LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = title,
-        text = {
+        body = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -687,7 +696,7 @@ private fun FastingInstantDialog(
                 onConfirm(minOf(picked, Clock.System.now()))
             })
         },
-        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, dismiss = true) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }
 

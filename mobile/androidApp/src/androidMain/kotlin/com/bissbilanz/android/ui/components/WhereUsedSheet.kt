@@ -78,14 +78,13 @@ fun WhereUsedSheet(
 
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.85f
     LedgerBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(top = 20.dp)) {
-            ScreenHeader(
+        Column(modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(top = Dimens.SheetTopPadding)) {
+            LedgerSheetHeader(
                 title = title,
+                onClose = onDismiss,
                 eyebrow = name.takeIf { it.isNotBlank() },
                 modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
-            ) {
-                HeaderTextAction(stringResource(R.string.action_close), onDismiss, dismiss = true)
-            }
+            )
             Spacer(Modifier.height(Dimens.HeaderGap))
             when (val current = state) {
                 WhereUsedState.Loading -> LedgerLoadingRow()

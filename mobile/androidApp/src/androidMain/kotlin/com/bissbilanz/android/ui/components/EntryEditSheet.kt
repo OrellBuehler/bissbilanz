@@ -11,9 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -108,16 +106,17 @@ fun EntryEditSheet(
     }
 
     if (isEditing && entry == null) {
-        LedgerFormSheet(
-            onDismiss = onDismiss,
-            title = stringResource(R.string.entry_edit_title),
-            sheetState = sheetState,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
-                contentAlignment = Alignment.Center,
+        LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+            LedgerSheetContent(
+                title = stringResource(R.string.entry_edit_title),
+                onClose = onDismiss,
             ) {
-                CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
+                Box(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LedgerLoadingRow()
+                }
             }
         }
     } else {
@@ -220,11 +219,11 @@ private fun EntryEditForm(
         LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = stringResource(R.string.entry_edit_delete_title),
-            text = { Text(stringResource(R.string.entry_edit_delete_text, name)) },
+            body = { Text(stringResource(R.string.entry_edit_delete_text, name)) },
             confirmButton = {
                 DialogAction(
                     stringResource(R.string.action_delete),
-                    destructive = true,
+                    tone = DialogActionTone.Destructive,
                     onClick = {
                         val id = entry.id
                         scope.launch {
@@ -244,7 +243,13 @@ private fun EntryEditForm(
                     },
                 )
             },
-            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { showDeleteDialog = false }, dismiss = true) },
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showDeleteDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
         )
     }
 
@@ -373,150 +378,150 @@ private fun EntryEditForm(
             dayLabel(LocalDate.parse(eatenDate ?: date ?: today))
         }
 
-    LedgerFormSheet(
-        onDismiss = onDismiss,
-        title = title,
-        eyebrow = eyebrow,
-        sheetState = sheetState,
-        titleMaxLines = 2,
-        actions = {
-            if (isEditing && entry != null) {
-                HeaderIconAction(
-                    Icons.Default.Delete,
-                    stringResource(R.string.action_delete),
-                    { showDeleteDialog = true },
-                    tint = Ledger.colors.destructive,
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = title,
+            onClose = onDismiss,
+            eyebrow = eyebrow,
+            titleMaxLines = 2,
+            actions = {
+                if (isEditing && entry != null) {
+                    HeaderIconAction(
+                        Icons.Default.Delete,
+                        stringResource(R.string.action_delete),
+                        { showDeleteDialog = true },
+                        tint = Ledger.colors.destructive,
+                    )
+                }
+            },
+            bottomBar = {
+                if (isEditing) {
+                    Stepper(
+                        value = servings,
+                        onValueChange = { servings = it },
+                        suffix = " ×",
+                        onDecrement = {
+                            val next = ((servingsValue ?: 1.0) - SERVINGS_STEP).coerceAtLeast(SERVINGS_STEP)
+                            servings = formatLocalizedNumber(next, 2)
+                        },
+                        onIncrement = { servings = formatLocalizedNumber((servingsValue ?: 0.0) + SERVINGS_STEP, 2) },
+                        decrementEnabled = (servingsValue ?: 0.0) > SERVINGS_STEP,
+                        decrementDescription = stringResource(R.string.log_food_less),
+                        incrementDescription = stringResource(R.string.log_food_more),
+                        height = Dimens.BarButtonHeight,
+                        valueMinWidth = 70.dp,
+                    )
+                }
+                PrimaryButton(
+                    text = stringResource(R.string.action_save),
+                    onClick = save,
+                    large = true,
+                    enabled = !isSaving && canSave,
+                    modifier = Modifier.weight(1f),
                 )
+            },
+        ) {
+            entry?.food?.brand?.takeIf { isEditing && !isQuickEntry && it.isNotBlank() }?.let { brand ->
+                Text(brand, style = Ledger.type.label, color = Ledger.colors.secondary, modifier = Modifier.padding(bottom = 12.dp))
             }
-        },
-        footer = {
+
+            SectionHeader(stringResource(R.string.ledger_entry_details_section))
+            ChoiceRow(
+                label = stringResource(R.string.entry_edit_meal_type_label),
+                selectedLabel = mealTypeDisplayName(mealType),
+                options = mealTypes.map { mealTypeDisplayName(it) to it },
+                selected = mealType,
+                onSelect = { mealType = it },
+            )
+
+            // Date (edit mode) — lets a wrong-day AI log get moved to the right day.
             if (isEditing) {
-                Stepper(
-                    value = servings,
-                    onValueChange = { servings = it },
-                    suffix = " ×",
-                    onDecrement = {
-                        val next = ((servingsValue ?: 1.0) - SERVINGS_STEP).coerceAtLeast(SERVINGS_STEP)
-                        servings = formatLocalizedNumber(next, 2)
-                    },
-                    onIncrement = { servings = formatLocalizedNumber((servingsValue ?: 0.0) + SERVINGS_STEP, 2) },
-                    decrementEnabled = (servingsValue ?: 0.0) > SERVINGS_STEP,
-                    decrementDescription = stringResource(R.string.log_food_less),
-                    incrementDescription = stringResource(R.string.log_food_more),
-                    height = Dimens.BarButtonHeight,
-                    valueMinWidth = 70.dp,
+                PickerRow(
+                    label = stringResource(R.string.entry_edit_date_label),
+                    value = selectedDayLabel,
+                    onClick = { showDatePicker = true },
+                    icon = Icons.Default.CalendarToday,
+                )
+                PickerRow(
+                    label = stringResource(R.string.entry_edit_time_label),
+                    value = formatTimeOfDay(eatenHour, eatenMinute),
+                    onClick = { showTimePicker = true },
+                    icon = Icons.Default.Schedule,
+                )
+                val servingAmount = if (entry != null && !isQuickEntry) entryServingAmount(entry, recipe) else null
+                if (servingAmount != null) {
+                    ServingAmountRow(
+                        text = servingAmountText(servingAmount, servingsValue),
+                        isEstimated = servingAmount.isEstimated,
+                    )
+                }
+                if (!servingsValid) {
+                    Text(
+                        stringResource(R.string.entry_edit_servings_invalid),
+                        style = Ledger.type.label,
+                        color = Ledger.colors.destructive,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+
+            // Quick add fields
+            if (showQuickFields) {
+                Spacer(Modifier.height(Dimens.CardGap))
+                SectionHeader(stringResource(R.string.ledger_entry_nutrition_section))
+                Spacer(Modifier.height(12.dp))
+                LedgerTextField(
+                    value = quickName,
+                    onValueChange = { quickName = it },
+                    label = stringResource(R.string.food_form_name),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                NumberFieldRow(
+                    label = stringResource(R.string.add_food_quick_calories),
+                    value = quickCalories,
+                    onValueChange = { quickCalories = it },
+                    isError = !caloriesValid && quickName.isNotBlank(),
+                )
+                NutrientTextField(stringResource(R.string.add_food_quick_protein), quickProtein) { quickProtein = it }
+                NutrientTextField(stringResource(R.string.add_food_quick_carbs), quickCarbs) { quickCarbs = it }
+                NutrientTextField(stringResource(R.string.add_food_quick_fat), quickFat) { quickFat = it }
+                NutrientTextField(stringResource(R.string.food_form_fiber_optional), quickFiber) { quickFiber = it }
+                QuickNutrientInputs(
+                    nutrients = quickNutrients,
+                    onNutrientsChange = { quickNutrients = it },
+                    visibleNutrientKeys = visibleNutrientKeys,
                 )
             }
-            PrimaryButton(
-                text = stringResource(R.string.action_save),
-                onClick = save,
-                large = true,
-                enabled = !isSaving && canSave,
-                modifier = Modifier.weight(1f),
-            )
-        },
-    ) {
-        entry?.food?.brand?.takeIf { isEditing && !isQuickEntry && it.isNotBlank() }?.let { brand ->
-            Text(brand, style = Ledger.type.label, color = Ledger.colors.secondary, modifier = Modifier.padding(bottom = 12.dp))
-        }
 
-        SectionHeader(stringResource(R.string.ledger_entry_details_section))
-        ChoiceRow(
-            label = stringResource(R.string.entry_edit_meal_type_label),
-            selectedLabel = mealTypeDisplayName(mealType),
-            options = mealTypes.map { mealTypeDisplayName(it) to it },
-            selected = mealType,
-            onSelect = { mealType = it },
-        )
-
-        // Date (edit mode) — lets a wrong-day AI log get moved to the right day.
-        if (isEditing) {
-            PickerRow(
-                label = stringResource(R.string.entry_edit_date_label),
-                value = selectedDayLabel,
-                onClick = { showDatePicker = true },
-                icon = Icons.Default.CalendarToday,
-            )
-            PickerRow(
-                label = stringResource(R.string.entry_edit_time_label),
-                value = formatTimeOfDay(eatenHour, eatenMinute),
-                onClick = { showTimePicker = true },
-                icon = Icons.Default.Schedule,
-            )
-            val servingAmount = if (entry != null && !isQuickEntry) entryServingAmount(entry, recipe) else null
-            if (servingAmount != null) {
-                ServingAmountRow(
-                    text = servingAmountText(servingAmount, servingsValue),
-                    isEstimated = servingAmount.isEstimated,
-                )
-            }
-            if (!servingsValid) {
-                Text(
-                    stringResource(R.string.entry_edit_servings_invalid),
-                    style = Ledger.type.label,
-                    color = Ledger.colors.destructive,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
-
-        // Quick add fields
-        if (showQuickFields) {
+            // Notes
             Spacer(Modifier.height(Dimens.CardGap))
-            SectionHeader(stringResource(R.string.ledger_entry_nutrition_section))
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = quickName,
-                onValueChange = { quickName = it },
-                label = { Text(stringResource(R.string.food_form_name)) },
+            LedgerTextArea(
+                value = notes,
+                onValueChange = { notes = it },
+                label = stringResource(R.string.weight_notes_label),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+                minLines = 2,
+                maxLines = 4,
             )
-            Spacer(Modifier.height(4.dp))
-            NumberFieldRow(
-                label = stringResource(R.string.add_food_quick_calories),
-                value = quickCalories,
-                onValueChange = { quickCalories = it },
-                isError = !caloriesValid && quickName.isNotBlank(),
-            )
-            NutrientTextField(stringResource(R.string.add_food_quick_protein), quickProtein) { quickProtein = it }
-            NutrientTextField(stringResource(R.string.add_food_quick_carbs), quickCarbs) { quickCarbs = it }
-            NutrientTextField(stringResource(R.string.add_food_quick_fat), quickFat) { quickFat = it }
-            NutrientTextField(stringResource(R.string.food_form_fiber_optional), quickFiber) { quickFiber = it }
-            QuickNutrientInputs(
-                nutrients = quickNutrients,
-                onNutrientsChange = { quickNutrients = it },
-                visibleNutrientKeys = visibleNutrientKeys,
-            )
-        }
 
-        // Notes
-        Spacer(Modifier.height(Dimens.CardGap))
-        OutlinedTextField(
-            value = notes,
-            onValueChange = { notes = it },
-            label = { Text(stringResource(R.string.weight_notes_label)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
-        )
+            errorMessage?.let {
+                Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
+            }
 
-        errorMessage?.let {
-            Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
-        }
+            if (!caloriesValid) {
+                Text(
+                    stringResource(R.string.entry_edit_calories_required),
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
 
-        if (!caloriesValid) {
-            Text(
-                stringResource(R.string.entry_edit_calories_required),
-                style = Ledger.type.label,
-                color = Ledger.colors.secondary,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-
-        if (isSaving) {
-            Spacer(Modifier.height(12.dp))
-            LedgerLinearProgress()
+            if (isSaving) {
+                Spacer(Modifier.height(12.dp))
+                LedgerProgressBar(progress = null)
+            }
         }
     }
 }
