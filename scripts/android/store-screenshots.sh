@@ -315,7 +315,22 @@ g3_review_light() {
   shoot "$locale" review/login login "" "$g3_login" || failed=1
 }
 
-g3_review_dark() {
+g3_# Screens the groups did not capture: the assistant, AI tasks and the food tools.
+review_extra() {
+  local chat tasks pending dupes enhance
+  if [ "$locale" = "en" ]; then
+    chat="Assistant"; tasks="AI Tasks"; pending="Pending changes"; dupes="Duplicate foods"; enhance="Enhance foods"
+  else
+    chat="Assistent"; tasks="KI-Aufgaben"; pending="Ausstehende Änderungen"; dupes="Doppelte Lebensmittel"; enhance="Lebensmittel anreichern"
+  fi
+  shoot "$locale" review/chat chat "" "$chat" || failed=1
+  shoot "$locale" review/ai-tasks ai-tasks "" "$tasks" || failed=1
+  shoot "$locale" review/pending-sync pending-sync "" "$pending" || failed=1
+  shoot "$locale" review/food-duplicates food-duplicates "" "$dupes" || failed=1
+  shoot "$locale" review/enhance-foods enhance-foods "" "$enhance" || failed=1
+}
+
+review_dark() {
   local locale="$1"
   g3_texts "$locale"
   shoot "$locale" review/settings-dark settings "" "$settings_ready" || failed=1
@@ -445,6 +460,21 @@ review_g1_light() {
   shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
   shoot "$locale" review/log-date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
   shoot "$locale" review/log-time-picker recipe-log "" "$details_ready" tap_log_time 'text="OK"' || failed=1
+}
+
+# Screens the groups did not capture: the assistant, AI tasks and the food tools.
+review_extra() {
+  local chat tasks pending dupes enhance
+  if [ "$locale" = "en" ]; then
+    chat="Assistant"; tasks="AI Tasks"; pending="Pending changes"; dupes="Duplicate foods"; enhance="Enhance foods"
+  else
+    chat="Assistent"; tasks="KI-Aufgaben"; pending="Ausstehende Änderungen"; dupes="Doppelte Lebensmittel"; enhance="Lebensmittel anreichern"
+  fi
+  shoot "$locale" review/chat chat "" "$chat" || failed=1
+  shoot "$locale" review/ai-tasks ai-tasks "" "$tasks" || failed=1
+  shoot "$locale" review/pending-sync pending-sync "" "$pending" || failed=1
+  shoot "$locale" review/food-duplicates food-duplicates "" "$dupes" || failed=1
+  shoot "$locale" review/enhance-foods enhance-foods "" "$enhance" || failed=1
 }
 
 review_dark() {
@@ -617,6 +647,7 @@ for locale in ${LOCALES:-en de}; do
   fi
   if review_part b; then
     review_g1_light
+    review_extra
   fi
 
   adb shell cmd uimode night yes
