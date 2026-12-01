@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
 	const options = {
 		body: payload.body || '',
 		icon: '/icon-192.png',
-		badge: '/icon-192.png',
+		badge: '/badge-96.png',
 		// Collapses successive reminders into a single notification.
 		tag: payload.tag || 'bissbilanz',
 		renotify: Boolean(payload.tag),
@@ -86,7 +86,7 @@ self.addEventListener('notificationclick', (event) => {
 					return data.loggedTitle
 						? self.registration.showNotification(data.loggedTitle, {
 								icon: '/icon-192.png',
-								badge: '/icon-192.png',
+								badge: '/badge-96.png',
 								tag: 'bissbilanz-logged'
 							})
 						: undefined;

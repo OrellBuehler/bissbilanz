@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Thermic effect of food -->
+    <string name="insights_kcal_per_day_unit">kcal/Tag</string>
+    <string name="insights_tef_share_label">Anteil der Kalorien, die bei der Verdauung verbrannt werden</string>
+
+    <!-- Protein distribution -->
+    <string name="insights_distribution_even">Gleichmäßig</string>
+    <string name="insights_distribution_mixed">Gemischt</string>
+    <string name="insights_distribution_uneven">Ungleichmäßig</string>
+    <string name="insights_protein_distribution_scale_description">Proteinverteilung %1$s von 100</string>
+    <string name="insights_avg_per_meal_label">Ø pro Mahlzeit</string>
+    <string name="insights_meals_below_threshold_label">Mahlzeiten unter Schwellenwert</string>
+
+    <!-- Calorie front-loading -->
+    <string name="insights_front_loading_before">Vor 14 Uhr</string>
+    <string name="insights_front_loading_after">Nach 14 Uhr</string>
+    <string name="insights_front_loading_split_description">%1$d Prozent der Kalorien vor 14 Uhr, %2$d Prozent danach</string>
+    <string name="insights_front_loading_days_label">Vorverlagerte Tage</string>
+
+    <!-- Calorie cycling -->
+    <string name="insights_kcal_avg_daily">kcal Ø täglich</string>
+    <string name="insights_std_deviation_label">Standardabweichung</string>
+    <string name="insights_high_days_label">Hohe Tage</string>
+    <string name="insights_low_days_label">Niedrige Tage</string>
+
+    <!-- Weekday vs weekend -->
+    <string name="insights_kcal_on_weekends">kcal am Wochenende</string>
+
+    <!-- Meal regularity -->
+    <string name="insights_meal_regularity_scale_description">Mahlzeitenregelmäßigkeit %1$s von 100</string>
+
+</resources>

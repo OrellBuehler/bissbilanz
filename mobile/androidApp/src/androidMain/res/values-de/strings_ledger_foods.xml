@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <plurals name="ledger_foods_recipe_count">
+        <item quantity="one">%1$d Rezept</item>
+        <item quantity="other">%1$d Rezepte</item>
+    </plurals>
+
+    <string name="ledger_foods_per_serving">pro Portion</string>
+    <string name="ledger_foods_per_servings">pro %1$s Portionen</string>
+
+    <string name="ledger_foods_whole_recipe">Ganzes Rezept</string>
+    <string name="ledger_foods_cooked_weight">Fertiggewicht</string>
+    <string name="ledger_foods_per_100_g">Pro 100 g</string>
+
+    <string name="ledger_foods_details">Details</string>
+
+    <string name="ledger_foods_export_what">Was geteilt wird</string>
+
+</resources>

@@ -1,25 +1,15 @@
 package com.bissbilanz.android.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +19,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.FullScreenState
+import com.bissbilanz.android.ui.components.InlineSpinner
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerProgressBar
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.TertiaryButton
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.MigrationUiState
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
 import com.bissbilanz.migration.LocalDataMigrator
@@ -57,161 +54,111 @@ fun MigrationScreen() {
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showDiscardDialog) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text(stringResource(R.string.migration_discard_title)) },
-            text = {
-                Text(stringResource(R.string.migration_discard_text))
+            title = stringResource(R.string.migration_discard_title),
+            text = stringResource(R.string.migration_discard_text),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), { showDiscardDialog = false }, tone = DialogActionTone.Dismiss)
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogAction(
+                    stringResource(R.string.action_discard),
+                    {
                         showDiscardDialog = false
                         viewModel.startFresh()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
         )
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (val state = uiState) {
-                is MigrationUiState.Loading -> {
-                    CircularProgressIndicator()
+    Surface(modifier = Modifier.fillMaxSize(), color = Ledger.colors.ground) {
+        val insets = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        when (val state = uiState) {
+            is MigrationUiState.Loading ->
+                Box(modifier = insets, contentAlignment = Alignment.Center) {
+                    InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                 }
 
-                is MigrationUiState.Choice -> {
-                    ChoiceCard(
-                        localItemCount = state.localItemCount,
-                        onUpload = viewModel::startUpload,
-                        onStartFresh = { showDiscardDialog = true },
-                    )
-                }
+            is MigrationUiState.Choice ->
+                FullScreenState(
+                    title = stringResource(R.string.migration_account_has_data),
+                    body = stringResource(R.string.migration_upload_or_discard),
+                    mark = { AppMark() },
+                    modifier = insets,
+                    actions = {
+                        PrimaryButton(
+                            text = pluralStringResource(R.plurals.migration_upload_button, state.localItemCount, state.localItemCount),
+                            onClick = viewModel::startUpload,
+                            large = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // Discarding is confirmed in a dialog, so the button only says what it leads to.
+                        SecondaryButton(
+                            text = stringResource(R.string.migration_start_fresh),
+                            onClick = { showDiscardDialog = true },
+                            large = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                )
 
-                is MigrationUiState.InProgress -> {
-                    ProgressCard(done = state.done, total = state.total, step = state.step)
-                }
+            is MigrationUiState.InProgress ->
+                FullScreenState(
+                    title = stringResource(R.string.migration_uploading_title),
+                    mark = { AppMark() },
+                    modifier = insets,
+                    extra = {
+                        LedgerProgressBar(
+                            progress = if (state.total > 0) state.done.toFloat() / state.total else 0f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                stepLabel(state.step),
+                                style = Ledger.type.label,
+                                color = Ledger.colors.secondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "${state.done} / ${state.total}",
+                                style = Ledger.type.meta,
+                                color = Ledger.colors.secondary,
+                                maxLines = 1,
+                            )
+                        }
+                    },
+                )
 
-                is MigrationUiState.Failed -> {
-                    FailureCard(
-                        message = state.message,
-                        onRetry = viewModel::retry,
-                        onContinueWithoutAccount = viewModel::cancelToLocal,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChoiceCard(
-    localItemCount: Int,
-    onUpload: () -> Unit,
-    onStartFresh: () -> Unit,
-) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-            Text(
-                stringResource(R.string.migration_account_has_data),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.migration_upload_or_discard),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onUpload, modifier = Modifier.fillMaxWidth()) {
-                Text(pluralStringResource(R.plurals.migration_upload_button, localItemCount, localItemCount))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onStartFresh, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.migration_start_fresh))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProgressCard(
-    done: Int,
-    total: Int,
-    step: String,
-) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                stringResource(R.string.migration_uploading_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            LinearProgressIndicator(
-                progress = { if (total > 0) done.toFloat() / total else 0f },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                stringResource(R.string.migration_progress_label, stepLabel(step), done, total),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FailureCard(
-    message: String?,
-    onRetry: () -> Unit,
-    onContinueWithoutAccount: () -> Unit,
-) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-            Text(
-                stringResource(R.string.migration_upload_failed_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.migration_upload_failed_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                message ?: stringResource(R.string.migration_server_unreachable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.action_retry))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = onContinueWithoutAccount, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.login_continue_without_account))
-            }
+            is MigrationUiState.Failed ->
+                FullScreenState(
+                    title = stringResource(R.string.migration_upload_failed_title),
+                    body = stringResource(R.string.migration_upload_failed_body),
+                    mark = { AppMark() },
+                    modifier = insets,
+                    extra = {
+                        Text(
+                            state.message ?: stringResource(R.string.migration_server_unreachable),
+                            style = Ledger.type.label,
+                            color = Ledger.colors.destructive,
+                        )
+                    },
+                    actions = {
+                        PrimaryButton(
+                            text = stringResource(R.string.action_retry),
+                            onClick = viewModel::retry,
+                            large = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TertiaryButton(
+                            text = stringResource(R.string.login_continue_without_account),
+                            onClick = viewModel::cancelToLocal,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                )
         }
     }
 }
