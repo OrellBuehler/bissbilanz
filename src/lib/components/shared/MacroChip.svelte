@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { MACRO_BADGE_CLASS, type MacroKey } from '$lib/utils/colors';
 	import { formatKcal, formatGrams } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
@@ -16,7 +15,7 @@
 	type Props = {
 		macro: MacroKey;
 		value: number;
-		/** Short label after the value, e.g. "P" for protein. Defaults per macro. */
+		/** Short label before the value, e.g. "P" for protein. Defaults per macro. */
 		label?: string;
 		class?: string;
 	};
@@ -27,13 +26,9 @@
 	const text = $derived(
 		macro === 'calories'
 			? `${formatKcal(value)} ${m.foods_kcal()}`
-			: `${formatGrams(value)}g${resolvedLabel ? ` ${resolvedLabel}` : ''}`
+			: `${resolvedLabel ? `${resolvedLabel} ` : ''}${formatGrams(value)}`
 	);
 </script>
 
-<Badge
-	variant="secondary"
-	class={cn('px-1.5 py-0 text-[10px]', MACRO_BADGE_CLASS[macro], className)}
->
-	{text}
-</Badge>
+<!-- A compact macro figure: mono, secondary, no fill. -->
+<span class={cn('type-meta whitespace-nowrap', MACRO_BADGE_CLASS[macro], className)}>{text}</span>

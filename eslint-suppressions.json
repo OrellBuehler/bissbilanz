@@ -130,24 +130,9 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/foods/FoodForm.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/foods/FoodList.svelte": {
-		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		}
-	},
 	"src/lib/components/foods/MergeFoodDialog.svelte": {
 		"svelte/prefer-svelte-reactivity": {
 			"count": 1
-		}
-	},
-	"src/lib/components/foods/NutrientCategoryInputs.svelte": {
-		"svelte/require-each-key": {
-			"count": 2
 		}
 	},
 	"src/lib/components/history/Calendar.svelte": {
@@ -203,24 +188,6 @@
 	},
 	"src/lib/components/label/LabelScanModal.svelte": {
 		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/AdditivesList.svelte": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/NutriScoreBadge.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/NutriScoreSelector.svelte": {
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},

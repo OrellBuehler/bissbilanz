@@ -6,12 +6,13 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Separator } from '$lib/components/ui/separator/index.js';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import { api } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
@@ -19,7 +20,7 @@
 	import { ALL_NUTRIENT_KEYS, NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientLabel } from '$lib/nutrients-i18n';
 	import { foodService } from '$lib/services/food-service.svelte';
-	import { formatKcal, formatGrams } from '$lib/utils/number';
+	import { formatKcal } from '$lib/utils/number';
 	import * as Sentry from '@sentry/sveltekit';
 
 	type Food = components['schemas']['Food'];
@@ -114,8 +115,8 @@
 
 	// Virtualization for the keeper picker — handles arbitrary food counts
 	// without rendering thousands of DOM nodes.
-	const ROW_HEIGHT = 48;
-	const VIEWPORT_HEIGHT = 256; // matches max-h-64 below
+	const ROW_HEIGHT = 60;
+	const VIEWPORT_HEIGHT = 320; // matches max-h-80 below
 	const OVERSCAN = 4;
 
 	let pickerScrollEl = $state<HTMLDivElement | null>(null);
@@ -166,6 +167,8 @@
 		if (Array.isArray(value) && value.length === 0) return true;
 		return false;
 	}
+
+	const isNumber = (value: unknown) => typeof value === 'number';
 
 	function fmt(value: unknown): string {
 		if (value === null || value === undefined) return '—';
@@ -349,166 +352,179 @@
 		if (!isOpen) onClose();
 	}}
 >
-	{#if candidates.length === 1}
-		<!-- Keeper picker mode -->
-		<div class="space-y-3">
-			<Label class="text-sm font-medium">{m.foods_merge_pick_keeper()}</Label>
-			<div class="relative">
-				<Search
-					class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-				/>
-				<Input
-					class="pl-9"
+	<div class="flex flex-col gap-7 pt-2">
+		{#if candidates.length === 1}
+			<!-- Keeper picker: search the food database, pick the food to keep. -->
+			<section class="flex flex-col gap-3" aria-labelledby="merge-keeper-heading">
+				<SectionHeader id="merge-keeper-heading" title={m.foods_merge_pick_keeper()} />
+				<OutlinedField
+					icon={Search}
+					type="search"
+					inputClass="[&::-webkit-search-cancel-button]:appearance-none"
 					placeholder={m.foods_merge_search_placeholder()}
+					label={m.foods_merge_search_placeholder()}
 					bind:value={keeperSearch}
 				/>
-			</div>
-			{#if keeperPickerResults.length === 0}
-				<p class="py-6 text-center text-sm text-muted-foreground">
-					{m.foods_merge_no_keeper_results()}
-				</p>
-			{:else}
-				<div
-					bind:this={pickerScrollEl}
-					onscroll={onPickerScroll}
-					class="max-h-64 overflow-y-auto rounded-md border"
-				>
-					<div style="height: {pickerWindow.totalHeight}px; position: relative;">
-						<div
-							style="position: absolute; top: 0; left: 0; right: 0; transform: translateY({pickerWindow.offsetY}px);"
-						>
-							{#each pickerWindow.items as food, i (food.id)}
-								<button
-									type="button"
-									style="height: {ROW_HEIGHT}px;"
-									class="flex w-full items-center justify-between gap-3 px-3 text-left transition-colors {keeperId ===
-									food.id
-										? 'bg-accent'
-										: 'hover:bg-accent/50'}"
-									onclick={() => {
-										keeperId = food.id;
-										pickedKeeper = food;
-									}}
-									data-index={pickerWindow.startIndex + i}
-								>
-									<span class="min-w-0 flex-1 truncate">
-										<span class="font-medium">{food.name}</span>
-										{#if food.brand}
-											<span class="ml-2 text-xs text-muted-foreground">{food.brand}</span>
-										{/if}
-									</span>
-									<span class="shrink-0 text-xs tabular-nums text-muted-foreground">
-										{formatKcal(food.calories)} kcal
-									</span>
-								</button>
-							{/each}
+				{#if keeperPickerResults.length === 0}
+					<p class="type-label py-6 text-ink-secondary">{m.foods_merge_no_keeper_results()}</p>
+				{:else}
+					<div
+						bind:this={pickerScrollEl}
+						onscroll={onPickerScroll}
+						class="max-h-80 overflow-y-auto"
+						role="listbox"
+						aria-label={m.foods_merge_pick_keeper()}
+					>
+						<div style="height: {pickerWindow.totalHeight}px; position: relative;">
+							<div
+								style="position: absolute; top: 0; left: 0; right: 0; transform: translateY({pickerWindow.offsetY}px);"
+							>
+								{#each pickerWindow.items as food, i (food.id)}
+									{@const picked = keeperId === food.id}
+									<button
+										type="button"
+										role="option"
+										aria-selected={picked}
+										style="height: {ROW_HEIGHT}px;"
+										class="flex w-full items-center gap-3 border-b border-hairline px-1 text-left transition-colors hover:bg-raised"
+										onclick={() => {
+											keeperId = food.id;
+											pickedKeeper = food;
+										}}
+										data-index={pickerWindow.startIndex + i}
+									>
+										<span
+											aria-hidden="true"
+											class="flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink"
+										>
+											{#if picked}<span class="size-2.5 rounded-full bg-ink"></span>{/if}
+										</span>
+										<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+											<span class={cn('type-body truncate text-ink', picked && 'font-semibold')}
+												>{food.name}</span
+											>
+											<span class="truncate text-ink-secondary">
+												{#if food.brand}<span class="type-label">{food.brand}</span>{/if}<span
+													class="type-meta">{food.brand ? ' · ' : ''}{macroLine(food)}</span
+												>
+											</span>
+										</span>
+										<span class="type-row-value-large shrink-0 text-ink"
+											>{formatKcal(food.calories)}</span
+										>
+									</button>
+								{/each}
+							</div>
 						</div>
 					</div>
-				</div>
-			{/if}
-		</div>
-	{:else}
-		<!-- Group mode: pick keeper from the candidates -->
-		<div class="space-y-3">
-			<Label class="text-sm font-medium">{m.foods_merge_pick_keeper()}</Label>
-			<RadioGroup.Root bind:value={keeperId as string} class="space-y-2">
-				{#each candidates as food (food.id)}
-					<label
-						class="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-accent/50 has-[[data-state=checked]]:bg-accent"
-					>
-						<RadioGroup.Item value={food.id} class="mt-1" />
-						<div class="min-w-0 flex-1">
-							<div class="flex items-center gap-2">
-								<span class="truncate font-medium">{food.name}</span>
-								{#if food.barcode}
-									<Badge variant="outline" class="font-mono text-[10px]">{food.barcode}</Badge>
-								{/if}
-							</div>
-							{#if food.brand}
-								<p class="truncate text-xs text-muted-foreground">{food.brand}</p>
-							{/if}
-							<p class="text-xs text-muted-foreground">
-								{formatKcal(food.calories)} kcal · {formatGrams(food.protein)}P {formatGrams(
-									food.carbs
-								)}C {formatGrams(food.fat)}F
-							</p>
-						</div>
-					</label>
-				{/each}
-			</RadioGroup.Root>
-		</div>
-	{/if}
-
-	{#if keeper && sources.length > 0}
-		<Separator class="my-4" />
-		<div class="space-y-3">
-			<div>
-				<h3 class="text-sm font-medium">{m.foods_merge_preview_title()}</h3>
-				{#if diffRows.length > 0}
-					<p class="text-xs text-muted-foreground">{m.foods_merge_preview_hint()}</p>
 				{/if}
-			</div>
+			</section>
+		{:else}
+			<!-- Group mode: pick the keeper among the duplicates. -->
+			<section class="flex flex-col" aria-labelledby="merge-keeper-heading">
+				<SectionHeader id="merge-keeper-heading" title={m.foods_merge_pick_keeper()} />
+				<RadioGroup.Root
+					bind:value={keeperId as string}
+					class="gap-0"
+					aria-labelledby="merge-keeper-heading"
+				>
+					{#each candidates as food (food.id)}
+						<label
+							class="flex min-h-15 cursor-pointer items-center gap-3 border-b border-hairline py-2 transition-colors hover:bg-raised"
+						>
+							<RadioGroup.Item value={food.id} />
+							<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+								<span class="type-body truncate text-ink">{food.name}</span>
+								<span class="truncate text-ink-secondary">
+									{#if food.brand}<span class="type-label">{food.brand}</span>{/if}<span
+										class="type-meta">{food.brand ? ' · ' : ''}{macroLine(food)}</span
+									>
+								</span>
+								{#if food.barcode}
+									<span class="type-meta truncate text-ink-secondary">{food.barcode}</span>
+								{/if}
+							</span>
+							<span class="type-row-value-large shrink-0 text-ink">{formatKcal(food.calories)}</span
+							>
+						</label>
+					{/each}
+				</RadioGroup.Root>
+			</section>
+		{/if}
 
-			{#if diffRows.length === 0}
-				<p class="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">
-					{m.foods_merge_no_differences()}
-				</p>
-			{:else}
-				<div class="space-y-3">
+		{#if keeper && sources.length > 0}
+			<section class="flex flex-col" aria-labelledby="merge-preview-heading">
+				<SectionHeader id="merge-preview-heading" title={m.foods_merge_preview_title()} />
+				{#if diffRows.length === 0}
+					<p class="type-label py-3 text-ink-secondary">{m.foods_merge_no_differences()}</p>
+				{:else}
+					<p class="type-label pt-3 pb-1 text-ink-secondary">{m.foods_merge_preview_hint()}</p>
 					{#each diffRows as row (row.field)}
-						<div class="rounded-md border p-3">
-							<div class="mb-2 text-sm font-medium">{row.label}</div>
+						<div class="flex flex-col gap-1 border-b border-hairline py-3">
+							<p class="type-body-dense font-semibold text-ink" id="merge-field-{row.field}">
+								{row.label}
+							</p>
 							<RadioGroup.Root
 								value={selectionKey(row)}
 								onValueChange={(v) => chooseValue(row, v)}
-								class="space-y-1.5"
+								class="gap-0"
+								aria-labelledby="merge-field-{row.field}"
 							>
 								{#each row.choices as choice (choice.key)}
-									<label class="flex cursor-pointer items-start gap-2 text-sm">
-										<RadioGroup.Item value={choice.key} class="mt-0.5" />
-										<span class="min-w-0 flex-1">
-											<span class="text-muted-foreground">{choice.label}:</span>
-											<span class="ml-1 inline-flex items-center break-words align-middle">
-												{#if typeof choice.value === 'boolean'}
-													{#if choice.value}
-														<Check class="size-3.5 text-green-600" />
-													{:else}
-														<X class="size-3.5 text-muted-foreground" />
-													{/if}
+									<label class="flex min-h-10 cursor-pointer items-center gap-3">
+										<RadioGroup.Item value={choice.key} />
+										<span class="type-label w-16 shrink-0 text-ink-secondary">{choice.label}</span>
+										<span
+											class={cn(
+												'min-w-0 flex-1 break-words text-ink',
+												isNumber(choice.value) ? 'type-row-value' : 'type-body-dense'
+											)}
+										>
+											{#if typeof choice.value === 'boolean'}
+												{#if choice.value}
+													<Check class="size-4 text-ink" aria-label="✓" />
 												{:else}
-													{fmt(choice.value)}
+													<X class="size-4 text-ink-secondary" aria-label="✗" />
 												{/if}
-											</span>
+											{:else}
+												{fmt(choice.value)}
+											{/if}
 										</span>
 									</label>
 								{/each}
-								<label class="flex cursor-pointer items-start gap-2 text-sm">
-									<RadioGroup.Item value="__custom__" class="mt-0.5" />
-									<span class="min-w-0 flex-1">
-										<span class="text-muted-foreground">{m.foods_merge_field_custom()}:</span>
-										<Input
-											class="mt-1 h-8 text-sm"
-											value={selectionKey(row) === '__custom__' ? customDisplayValue(row) : ''}
-											oninput={(e) =>
-												setCustomValue(row, (e.currentTarget as HTMLInputElement).value)}
-											onfocus={() => chooseValue(row, '__custom__')}
-										/>
-									</span>
+								<label class="flex min-h-12 cursor-pointer items-center gap-3">
+									<RadioGroup.Item value="__custom__" />
+									<span class="type-label w-16 shrink-0 text-ink-secondary"
+										>{m.foods_merge_field_custom()}</span
+									>
+									<Input
+										class="h-10 min-w-0 flex-1 text-[0.9375rem]"
+										aria-label="{row.label}: {m.foods_merge_field_custom()}"
+										value={selectionKey(row) === '__custom__' ? customDisplayValue(row) : ''}
+										oninput={(e) =>
+											setCustomValue(row, (e.currentTarget as HTMLInputElement).value)}
+										onfocus={() => chooseValue(row, '__custom__')}
+									/>
 								</label>
 							</RadioGroup.Root>
 						</div>
 					{/each}
-				</div>
-			{/if}
-		</div>
-	{/if}
+				{/if}
+			</section>
+		{/if}
+	</div>
 
-	<div class="mt-6 flex justify-end gap-2">
-		<Button variant="outline" onclick={() => onClose()} disabled={merging}>
+	{#snippet footer()}
+		<Button variant="outline" size="lg" onclick={() => onClose()} disabled={merging}>
 			{m.foods_merge_cancel()}
 		</Button>
-		<Button onclick={performMerge} disabled={merging || !keeper || sources.length === 0}>
+		<Button
+			size="lg"
+			class="min-w-0 flex-1"
+			onclick={performMerge}
+			disabled={merging || !keeper || sources.length === 0}
+		>
 			{m.foods_merge_confirm()}
 		</Button>
-	</div>
+	{/snippet}
 </ResponsiveModal>

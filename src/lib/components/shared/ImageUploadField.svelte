@@ -2,6 +2,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
+	import ImageIcon from '@lucide/svelte/icons/image';
+	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -18,46 +20,69 @@
 	let { name, imageUrl, uploading = false, onUpload, onRemove }: Props = $props();
 
 	const inputId = $props.id();
+	let input = $state<HTMLInputElement | null>(null);
 </script>
 
-<div class="space-y-2">
-	<div class="relative aspect-square w-full max-w-48 overflow-hidden rounded-xl border">
-		<FoodThumbnail {name} {imageUrl} size="fill" />
+<!-- A photo row: an 80px preview on the left, its label and outlined actions beside it. -->
+<div class="flex min-w-0 items-center gap-4">
+	<div class="relative size-20 shrink-0 overflow-hidden rounded-[10px] border border-hairline">
+		{#if imageUrl}
+			<FoodThumbnail {name} {imageUrl} size="fill" />
+		{:else}
+			<div class="flex h-full w-full items-center justify-center bg-raised" aria-hidden="true">
+				<ImageIcon class="size-7 text-ink-tertiary" strokeWidth={1.6} />
+			</div>
+		{/if}
 		{#if uploading}
-			<div class="absolute inset-0 flex items-center justify-center bg-background/60">
-				<Spinner class="size-8" />
+			<div class="absolute inset-0 flex items-center justify-center bg-ground/70">
+				<Spinner class="size-6" />
 			</div>
 		{/if}
 	</div>
-	<Label for={inputId}>{m.image_upload_label()}</Label>
-	<div class="mt-1 flex items-center gap-2">
+	<div class="flex min-w-0 flex-col gap-2.5">
+		<Label for={inputId} class="type-body-dense font-normal text-ink"
+			>{m.image_upload_label()}</Label
+		>
 		<input
+			bind:this={input}
 			id={inputId}
 			type="file"
 			accept="image/*"
+			class="sr-only"
+			tabindex="-1"
 			disabled={uploading}
 			onchange={async (e) => {
-				const input = e.currentTarget;
-				const file = input.files?.[0];
+				const target = e.currentTarget;
+				const file = target.files?.[0];
 				if (!file) return;
 				await onUpload(file);
-				input.value = '';
+				target.value = '';
 			}}
-			class="block min-w-0 flex-1 text-sm file:mr-4 file:rounded file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50"
 		/>
-		{#if imageUrl && onRemove}
+		<div class="flex flex-wrap items-center gap-2">
 			<Button
 				type="button"
 				variant="outline"
 				size="sm"
-				class="shrink-0"
 				disabled={uploading}
-				aria-label={m.image_remove()}
-				onclick={() => onRemove?.()}
+				onclick={() => input?.click()}
 			>
-				<Trash2 class="size-4 sm:mr-1" />
-				<span class="hidden sm:inline">{m.image_remove()}</span>
+				<ImagePlus />
+				{m.ledger_foods_choose_image()}
 			</Button>
-		{/if}
+			{#if imageUrl && onRemove}
+				<Button
+					type="button"
+					variant="destructive"
+					size="sm"
+					disabled={uploading}
+					aria-label={m.image_remove()}
+					onclick={() => onRemove?.()}
+				>
+					<Trash2 />
+					<span class="hidden sm:inline">{m.image_remove()}</span>
+				</Button>
+			{/if}
+		</div>
 	</div>
 </div>

@@ -7,21 +7,22 @@
 
 	let { group }: Props = $props();
 
-	const config: Record<number, { color: string; label: () => string }> = {
-		1: { color: 'bg-green-600 text-white', label: () => m.quality_nova_1() },
-		2: { color: 'bg-yellow-500 text-white', label: () => m.quality_nova_2() },
-		3: { color: 'bg-orange-500 text-white', label: () => m.quality_nova_3() },
-		4: { color: 'bg-red-600 text-white', label: () => m.quality_nova_4() }
+	const labels: Record<number, () => string> = {
+		1: () => m.quality_nova_1(),
+		2: () => m.quality_nova_2(),
+		3: () => m.quality_nova_3(),
+		4: () => m.quality_nova_4()
 	};
 
-	const current = $derived(config[group]);
+	const label = $derived(labels[group]());
 </script>
 
-<div class="flex items-center gap-2">
+<!-- A typographic mark: the group's description, then its number in a 1.5 ink box. -->
+<span class="inline-flex items-center gap-2.5">
+	<span class="type-label text-ink-secondary">{label}</span>
 	<span
-		class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold {current.color}"
+		class="flex size-[22px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px] border-ink font-mono text-xs font-semibold text-ink"
+		aria-label="{m.quality_nova()} {group}"
+		role="img">{group}</span
 	>
-		{group}
-	</span>
-	<span class="text-sm text-muted-foreground">{current.label()}</span>
-</div>
+</span>

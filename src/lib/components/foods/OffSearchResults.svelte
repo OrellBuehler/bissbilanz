@@ -1,7 +1,6 @@
 <script lang="ts">
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import Plus from '@lucide/svelte/icons/plus';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import FoodPickRow from '$lib/components/foods/FoodPickRow.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 
@@ -14,31 +13,28 @@
 	let { loading, results, onPick }: Props = $props();
 </script>
 
-<div class="space-y-2">
-	<p class="text-muted-foreground text-xs font-medium">{m.add_food_off_section()}</p>
+<!-- Open Food Facts hits as picker rows; picking one opens the new-food form prefilled. -->
+<section class="flex flex-col" aria-labelledby="foods-off-heading">
+	<SectionHeader id="foods-off-heading" title={m.add_food_off_section()} />
 	{#if loading}
-		<p class="text-muted-foreground text-sm">{m.add_food_off_searching()}</p>
+		<p class="type-label py-4 text-ink-secondary" aria-live="polite">
+			{m.add_food_off_searching()}
+		</p>
 	{:else}
-		<ul class="space-y-2">
+		<ul class="flex flex-col">
 			{#each results as product (product.barcode)}
-				<li class="flex min-w-0 items-center justify-between gap-2 rounded-md border p-2">
-					<FoodThumbnail name={product.name} imageUrl={product.imageUrl} size="sm" />
-					<span class="min-w-0 flex-1 truncate text-sm">
-						{product.name}
-						{#if product.brand}<span class="text-muted-foreground"> · {product.brand}</span>{/if}
-					</span>
-					<Button
-						variant="outline"
-						size="sm"
-						class="shrink-0"
-						aria-label={m.add_food_add()}
+				<li>
+					<FoodPickRow
+						name={product.name}
+						brand={product.brand}
+						macros={product}
+						calories={product.calories}
 						onclick={() => onPick(product)}
-					>
-						<Plus class="size-4 sm:mr-1" />
-						<span class="hidden sm:inline">{m.add_food_add()}</span>
-					</Button>
+						onAdd={() => onPick(product)}
+						addLabel="{m.add_food_add()}: {product.name}"
+					/>
 				</li>
 			{/each}
 		</ul>
 	{/if}
-</div>
+</section>

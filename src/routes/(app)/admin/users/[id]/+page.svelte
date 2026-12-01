@@ -4,11 +4,14 @@
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import LoadFailed from '$lib/components/admin/LoadFailed.svelte';
 	import AccessDialog from '$lib/components/admin/AccessDialog.svelte';
 	import ModelSelect from '$lib/components/admin/ModelSelect.svelte';
 	import AccessHistory from '$lib/components/admin/AccessHistory.svelte';
@@ -32,11 +35,6 @@
 		modelLabels,
 		providerLabel
 	} from '$lib/components/admin/format';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import ShieldOff from '@lucide/svelte/icons/shield-off';
 	import * as m from '$lib/paraglide/messages';
 
 	const RANGES = [7, 30, 90];
@@ -172,31 +170,35 @@
 		);
 	}
 
-	const rangeLabel = (range: number) => m.admin_user_usage_range({ days: range });
+	// 7d / 30d / 90d, as on Insights; the spoken label keeps "Last 30 days".
+	const rangeShort: Record<number, () => string> = {
+		7: () => m.ledger_range_7_short(),
+		30: () => m.ledger_range_30_short(),
+		90: () => m.ledger_range_90_short()
+	};
+	const rangeOptions = $derived(
+		RANGES.map((range) => ({
+			value: String(range),
+			label: rangeShort[range](),
+			description: m.admin_user_usage_range({ days: range })
+		}))
+	);
 </script>
 
-<div class="mx-auto max-w-5xl space-y-6">
-	<Button variant="ghost" size="sm" href="/admin" class="-ml-2">
-		<ArrowLeft class="size-4" />
-		{m.admin_title()}
-	</Button>
-
+<!--
+	One user as Ledger groups: the account and Claude access side by side from
+	lg up, then daily usage with a range control, recent calls and the history.
+-->
+<div class="flex flex-col gap-[22px]">
 	{#if failed}
-		<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-			<CircleAlert class="size-4 text-destructive" />
-			<span>{m.admin_load_failed()}</span>
-			<Button variant="outline" size="sm" onclick={() => load(id, days)}>
-				<RefreshCw class="size-4" />
-				{m.admin_retry()}
-			</Button>
-		</div>
+		<ScreenHeader title={m.admin_users_title()} backHref="/admin" backLabel={m.admin_title()} />
+		<LoadFailed onRetry={() => load(id, days)} />
 	{:else if notFound}
-		<p class="text-muted-foreground py-8 text-center text-sm">{m.admin_users_empty()}</p>
+		<ScreenHeader title={m.admin_users_title()} backHref="/admin" backLabel={m.admin_title()} />
+		<p class="type-label py-6 text-ink-secondary">{m.admin_users_empty()}</p>
 	{:else if !detail}
-		<div class="space-y-3">
-			<Skeleton class="h-16 w-full" />
-			<Skeleton class="h-56 w-full" />
-		</div>
+		<ScreenHeader title={m.admin_users_title()} backHref="/admin" backLabel={m.admin_title()} />
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
 	{:else}
 		{@const user = detail.user}
 		{@const { models, defaultModel } = detail}
@@ -213,160 +215,157 @@
 		{@const sameAsChatText = m.admin_user_task_model_same({
 			model: modelLabel(labels, user.claude.effectiveModel)
 		})}
-		<Card.Root data-testid="admin-user-header">
-			<Card.Content class="space-y-4">
-				<div class="flex items-center gap-3">
-					<Avatar.Root class="size-12 shrink-0">
-						{#if user.avatarUrl}
-							<Avatar.Image src={user.avatarUrl} alt={user.name ?? user.email ?? ''} />
-						{/if}
-						<Avatar.Fallback>{initialOf(user)}</Avatar.Fallback>
-					</Avatar.Root>
-					<div class="min-w-0 flex-1">
-						<h1 class="truncate text-lg font-semibold">{user.name || user.email || user.id}</h1>
-						{#if user.name && user.email}
-							<div class="text-muted-foreground truncate text-sm">{user.email}</div>
-						{/if}
-					</div>
+		<ScreenHeader
+			backHref="/admin"
+			backLabel={m.admin_title()}
+			eyebrow={m.admin_users_title()}
+			title={user.name || user.email || user.id}
+		>
+			{#snippet actions()}
+				<Avatar.Root class="mr-3 size-10">
+					{#if user.avatarUrl}
+						<Avatar.Image src={user.avatarUrl} alt="" />
+					{/if}
+					<Avatar.Fallback>{initialOf(user)}</Avatar.Fallback>
+				</Avatar.Root>
+			{/snippet}
+			{#if user.name && user.email}
+				<p class="type-label -mt-2 truncate pl-9 text-ink-secondary">{user.email}</p>
+			{/if}
+		</ScreenHeader>
+
+		<div class="grid items-start gap-x-14 gap-y-[22px] lg:grid-cols-2">
+			<LedgerSection id="admin-user-account" title={m.ledger_account()}>
+				<div data-testid="admin-user-header" class="contents">
+					<LedgerRow
+						label={m.admin_users_col_created()}
+						value={user.createdAt ? formatDate(user.createdAt) : m.admin_users_never()}
+					/>
+					<LedgerRow
+						label={m.admin_users_col_last_active()}
+						value={user.lastActiveAt ? formatDate(user.lastActiveAt) : m.admin_users_never()}
+					/>
+					<LedgerRow label={m.admin_users_col_entries()} value={user.entryCount} />
+					<LedgerRow label={m.admin_users_col_open_tasks()} value={user.openAiTaskCount} />
+					{#if user.providers.length > 0}
+						<LedgerRow label={m.ledger_foods_admin_sign_in()}>
+							{#snippet valueContent()}
+								<span class="type-label text-right text-ink-secondary">
+									{user.providers.map(providerLabel).join(' · ')}
+								</span>
+							{/snippet}
+						</LedgerRow>
+					{/if}
 					{#if user.isAdmin}
-						<Badge variant="outline">{m.nav_admin()}</Badge>
+						<LedgerRow label={m.ledger_foods_admin_role()} value={m.nav_admin()} valueTone="ink" />
 					{/if}
 				</div>
+			</LedgerSection>
 
-				<div class="flex flex-wrap gap-1">
-					{#each user.providers as provider (provider)}
-						<Badge variant="secondary">{providerLabel(provider)}</Badge>
-					{/each}
-				</div>
-
-				<dl class="grid grid-cols-2 gap-x-3 gap-y-3 text-sm sm:grid-cols-4">
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_created()}</dt>
-						<dd>{user.createdAt ? formatDate(user.createdAt) : m.admin_users_never()}</dd>
-					</div>
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_last_active()}</dt>
-						<dd>{user.lastActiveAt ? formatDate(user.lastActiveAt) : m.admin_users_never()}</dd>
-					</div>
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_entries()}</dt>
-						<dd class="tabular-nums">{user.entryCount}</dd>
-					</div>
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_open_tasks()}</dt>
-						<dd class="tabular-nums">{user.openAiTaskCount}</dd>
-					</div>
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_spend()}</dt>
-						<dd class="tabular-nums">
-							{formatUsd(user.claude.monthSpendUsd)}
-							<span class="text-muted-foreground text-xs">
-								· {m.admin_users_calls({ count: user.claude.monthCalls })}
+			<LedgerSection id="admin-user-claude" title={m.admin_claude_title()}>
+				<LedgerRow label={m.admin_users_col_access()} class="min-h-14">
+					{#snippet valueContent()}
+						<span class="flex items-center gap-3">
+							<span
+								class="type-label {user.claude.enabled
+									? 'font-medium text-positive'
+									: 'text-ink-secondary'}"
+							>
+								{user.claude.enabled
+									? m.admin_users_filter_enabled()
+									: m.admin_users_filter_disabled()}
 							</span>
-						</dd>
-					</div>
-					<div>
-						<dt class="text-muted-foreground text-xs">{m.admin_users_col_budget()}</dt>
-						<dd>
-							<BudgetInput
-								value={user.claude.monthlyBudgetUsd}
-								{defaultBudget}
+							<Button
+								variant={user.claude.enabled ? 'destructive' : 'default'}
+								size="sm"
 								disabled={saving}
-								class="h-8 w-40 text-sm tabular-nums"
-								onSave={saveBudget}
-							/>
-						</dd>
-					</div>
-					<div class="col-span-2">
-						<dt class="text-muted-foreground text-xs">{m.admin_user_model()}</dt>
-						<dd>
-							<ModelSelect
-								value={selectedModel}
-								fallbackValue={DEFAULT_MODEL}
-								fallbackText={defaultModelText}
-								fallbackModel={defaultOption}
-								{models}
-								{labels}
-								label={m.admin_user_model()}
-								disabled={saving}
-								testid="admin-user-model"
-								onValueChange={saveModel}
-							/>
-						</dd>
-					</div>
-					<div class="col-span-2">
-						<dt class="text-muted-foreground text-xs">{m.admin_user_task_model()}</dt>
-						<dd>
-							<ModelSelect
-								value={selectedTaskModel}
-								fallbackValue={SAME_AS_CHAT}
-								fallbackText={sameAsChatText}
-								fallbackModel={chatModel}
-								{models}
-								{labels}
-								label={m.admin_user_task_model()}
-								disabled={saving}
-								testid="admin-user-task-model"
-								onValueChange={saveTaskModel}
-							/>
-						</dd>
-					</div>
-					<div class="col-span-2">
-						<dt class="text-muted-foreground text-xs">{m.admin_user_note()}</dt>
-						<dd class="break-words">{user.claude.note || '—'}</dd>
-					</div>
-				</dl>
-
-				<div class="flex items-center justify-between gap-3 border-t pt-4">
-					<div class="flex items-center gap-2 text-sm font-medium">
-						{#if user.claude.enabled}
-							<ShieldCheck class="size-4 text-green-600" />
-						{:else}
-							<ShieldOff class="text-muted-foreground size-4" />
-						{/if}
-						{m.admin_users_col_access()}
-					</div>
-					<Button
-						variant={user.claude.enabled ? 'outline' : 'default'}
+								onclick={() => (dialogOpen = true)}
+							>
+								{user.claude.enabled ? m.admin_user_revoke() : m.admin_user_grant()}
+							</Button>
+						</span>
+					{/snippet}
+				</LedgerRow>
+				<LedgerRow label={m.admin_users_col_spend()}>
+					{#snippet valueContent()}
+						<span class="type-row-value text-right text-ink">
+							{formatUsd(user.claude.monthSpendUsd)}
+							<span class="text-ink-secondary"
+								>· <MonoText text={m.admin_users_calls({ count: user.claude.monthCalls })} /></span
+							>
+						</span>
+					{/snippet}
+				</LedgerRow>
+				<LedgerRow label={m.admin_users_col_budget()} class="min-h-14">
+					{#snippet valueContent()}
+						<BudgetInput
+							value={user.claude.monthlyBudgetUsd}
+							{defaultBudget}
+							disabled={saving}
+							class="h-10 w-44 px-3 text-right text-sm"
+							onSave={saveBudget}
+						/>
+					{/snippet}
+				</LedgerRow>
+				<div class="flex flex-col gap-2 border-b border-hairline py-3">
+					<p class="type-body-dense text-ink">{m.admin_user_model()}</p>
+					<ModelSelect
+						value={selectedModel}
+						fallbackValue={DEFAULT_MODEL}
+						fallbackText={defaultModelText}
+						fallbackModel={defaultOption}
+						{models}
+						{labels}
+						label={m.admin_user_model()}
 						disabled={saving}
-						onclick={() => (dialogOpen = true)}
-					>
-						{user.claude.enabled ? m.admin_user_revoke() : m.admin_user_grant()}
-					</Button>
+						testid="admin-user-model"
+						onValueChange={saveModel}
+					/>
 				</div>
-			</Card.Content>
-		</Card.Root>
+				<div class="flex flex-col gap-2 border-b border-hairline py-3">
+					<p class="type-body-dense text-ink">{m.admin_user_task_model()}</p>
+					<ModelSelect
+						value={selectedTaskModel}
+						fallbackValue={SAME_AS_CHAT}
+						fallbackText={sameAsChatText}
+						fallbackModel={chatModel}
+						{models}
+						{labels}
+						label={m.admin_user_task_model()}
+						disabled={saving}
+						testid="admin-user-task-model"
+						onValueChange={saveTaskModel}
+					/>
+				</div>
+				<div class="flex flex-col gap-1 border-b border-hairline py-3">
+					<p class="type-body-dense text-ink">{m.admin_user_note()}</p>
+					<p class="type-label break-words text-ink-secondary">{user.claude.note || '—'}</p>
+				</div>
+			</LedgerSection>
+		</div>
 
-		<section class="space-y-3">
-			<div class="flex items-center justify-between gap-3">
-				<h2 class="text-base font-semibold">{m.admin_user_usage_title()}</h2>
-				<Select.Root type="single" value={String(days)} onValueChange={changeRange}>
-					<Select.Trigger class="w-44" aria-label={m.admin_user_usage_title()}>
-						<span>{rangeLabel(days)}</span>
-					</Select.Trigger>
-					<Select.Content>
-						{#each RANGES as range (range)}
-							<Select.Item value={String(range)}>{rangeLabel(range)}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
-			</div>
-			<Card.Root>
-				<Card.Content>
-					<UserUsageChart usage={detail.dailyUsage} />
-				</Card.Content>
-			</Card.Root>
+		<section class="mt-2 flex flex-col gap-4" aria-labelledby="admin-user-usage-heading">
+			<SectionHeader id="admin-user-usage-heading" title={m.admin_user_usage_title()}>
+				{#snippet trailing()}
+					<SegmentedRange
+						options={rangeOptions}
+						value={String(days)}
+						onChange={changeRange}
+						label={m.admin_user_usage_title()}
+						class="mb-1.5"
+					/>
+				{/snippet}
+			</SectionHeader>
+			<UserUsageChart usage={detail.dailyUsage} />
 		</section>
 
-		<section class="space-y-3">
-			<h2 class="text-base font-semibold">{m.admin_user_calls_title()}</h2>
+		<LedgerSection id="admin-user-calls" title={m.admin_user_calls_title()} class="mt-2">
 			<RecentCallsTable calls={detail.recentCalls} />
-		</section>
+		</LedgerSection>
 
-		<section class="space-y-3">
-			<h2 class="text-base font-semibold">{m.admin_user_history_title()}</h2>
+		<LedgerSection id="admin-user-history" title={m.admin_user_history_title()} class="mt-2">
 			<AccessHistory entries={detail.auditLog} {defaultBudget} models={labels} {defaultModel} />
-		</section>
+		</LedgerSection>
 
 		<AccessDialog
 			bind:open={dialogOpen}
