@@ -254,38 +254,41 @@ fun FoodPackageImportScreen(navController: NavController) {
                         )
                     }
                 preview == null ->
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = Dimens.ScreenPadding)
-                                .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
-                    ) {
-                        Text(
-                            stringResource(R.string.food_package_import_description),
-                            style = Ledger.type.body,
-                            color = Ledger.colors.secondary,
-                        )
-                        val error = state.error ?: state.errorRes?.let { stringResource(it) }
-                        if (error != null) {
-                            LedgerNotice(
-                                text = error,
-                                title = state.fileName,
-                                icon = Icons.Outlined.ErrorOutline,
-                                tone = NoticeTone.Problem,
-                            ) {
-                                if (state.retryable && state.path != null) {
-                                    LinkAction(stringResource(R.string.action_retry), viewModel::retryPreview)
+                    // The pick action sits in a bar like every other screen's main action.
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = Dimens.ScreenPadding)
+                                    .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
+                        ) {
+                            Text(
+                                stringResource(R.string.food_package_import_description),
+                                style = Ledger.type.body,
+                                color = Ledger.colors.secondary,
+                            )
+                            val error = state.error ?: state.errorRes?.let { stringResource(it) }
+                            if (error != null) {
+                                LedgerNotice(
+                                    text = error,
+                                    title = state.fileName,
+                                    icon = Icons.Outlined.ErrorOutline,
+                                    tone = NoticeTone.Problem,
+                                ) {
+                                    if (state.retryable && state.path != null) {
+                                        LinkAction(stringResource(R.string.action_retry), viewModel::retryPreview)
+                                    }
                                 }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
+                        HairlineRule()
                         PrimaryButton(
                             text = stringResource(R.string.food_package_choose_file),
                             onClick = { picker.launch(mimeTypes) },
                             large = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding, vertical = 14.dp),
                         )
                     }
                 else -> ReviewList(viewModel, state, onPickAnother = { picker.launch(mimeTypes) })

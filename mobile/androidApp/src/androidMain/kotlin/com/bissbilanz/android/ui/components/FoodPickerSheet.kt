@@ -32,12 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.screens.FoodListItem
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.model.Food
+import com.bissbilanz.util.formatAsInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
@@ -173,7 +173,15 @@ fun FoodPickerSheet(
                             contentPadding = PaddingValues(bottom = Dimens.ScreenPadding),
                         ) {
                             items(shown, key = { it.id }) { food ->
-                                FoodListItem(food = food, onClick = { onFoodSelected(food) })
+                                // The whole row adds the food, so the "+" is a mark rather than a button.
+                                LedgerPickRow(
+                                    name = food.name,
+                                    brand = food.brand,
+                                    meta = macroLine(food.protein, food.carbs, food.fat),
+                                    calories = food.calories.formatAsInt(),
+                                    onClick = { onFoodSelected(food) },
+                                    trailing = { PickRowAddMark() },
+                                )
                             }
                             if (showOpenFoodFacts) {
                                 openFoodFactsSection(

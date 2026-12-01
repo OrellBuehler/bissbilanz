@@ -27,7 +27,7 @@ import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
-import com.bissbilanz.android.ui.components.LedgerTextField
+import com.bissbilanz.android.ui.components.LedgerTextArea
 import com.bissbilanz.android.ui.components.NumberFieldRow
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.theme.Ledger
@@ -169,11 +169,13 @@ private fun WeightDialog(
                     note = if (invalid) stringResource(R.string.weight_input_invalid) else null,
                     divider = false,
                 )
-                LedgerTextField(
+                LedgerTextArea(
                     value = notes,
                     onValueChange = { notes = it },
                     label = stringResource(R.string.weight_notes_label),
                     modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
                 )
                 if (saveError != null) {
                     Text(stringResource(saveError), color = Ledger.colors.destructive, style = Ledger.type.label)

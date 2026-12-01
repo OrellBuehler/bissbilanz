@@ -533,7 +533,6 @@ private fun ServingAmountRow(
     LedgerRow(
         label = stringResource(R.string.food_form_serving_size),
         value = text,
-        valueColor = Ledger.colors.ink,
         valueStyle = Ledger.type.rowValueLarge,
         minHeight = Dimens.FieldHeight,
     )

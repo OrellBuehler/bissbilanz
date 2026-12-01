@@ -254,6 +254,7 @@ fun FoodSearchScreen(
                             haptic(HapticFeedbackType.LongPress)
                             showCreateMenu = true
                         },
+                        tint = Ledger.colors.accent,
                     )
                     LedgerDropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
                         DropdownMenuItem(

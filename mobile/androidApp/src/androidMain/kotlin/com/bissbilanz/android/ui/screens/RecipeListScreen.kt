@@ -203,7 +203,12 @@ fun RecipeListScreen(
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             ) {
                 // A header action, not a floating button: the tab bar's round "+" means "log food".
-                HeaderIconAction(Icons.Default.Add, stringResource(R.string.recipe_list_create), { showCreateSheet = true })
+                HeaderIconAction(
+                    Icons.Default.Add,
+                    stringResource(R.string.recipe_list_create),
+                    { showCreateSheet = true },
+                    tint = Ledger.colors.accent,
+                )
             }
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },

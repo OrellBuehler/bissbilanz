@@ -389,7 +389,6 @@ private fun ActiveFastSection(
             label = stringResource(R.string.fasting_ends),
             value = formatTime(session.targetEnd),
             valueStyle = Ledger.type.rowValueLarge,
-            valueColor = Ledger.colors.ink,
             minHeight = Dimens.FieldHeight,
         )
     }
@@ -599,7 +598,7 @@ private fun FastingHistoryEditDialog(
                     label = stringResource(R.string.ledger_fasting_duration),
                     value = formatElapsed(endedAt - startedAt),
                     valueStyle = Ledger.type.rowValueLarge,
-                    valueColor = if (valid) Ledger.colors.ink else Ledger.colors.destructive,
+                    valueColor = if (valid) Ledger.colors.secondary else Ledger.colors.destructive,
                     divider = false,
                 )
                 DialogAction(stringResource(R.string.action_delete), onDelete, tone = DialogActionTone.Destructive)

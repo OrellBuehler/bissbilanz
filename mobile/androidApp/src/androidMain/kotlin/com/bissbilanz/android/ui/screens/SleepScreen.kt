@@ -645,7 +645,8 @@ private fun SleepEditSheet(
                 onValueChange = { notes = it },
                 label = stringResource(R.string.weight_notes_label),
                 modifier = Modifier.fillMaxWidth(),
-                maxLines = 3,
+                minLines = 2,
+                maxLines = 4,
             )
         }
     }

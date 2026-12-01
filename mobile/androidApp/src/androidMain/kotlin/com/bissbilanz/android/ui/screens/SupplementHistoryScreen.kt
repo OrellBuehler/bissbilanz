@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
@@ -279,13 +279,13 @@ fun SupplementHistoryScreen(navController: NavController) {
                             label = stringResource(R.string.supplement_history_from),
                             value = formatShortDate(fromDate),
                             onClick = { showFromPicker = true },
-                            icon = Icons.Default.CalendarMonth,
+                            icon = Icons.Default.CalendarToday,
                         )
                         PickerRow(
                             label = stringResource(R.string.supplement_history_to),
                             value = formatShortDate(toDate),
                             onClick = { showToPicker = true },
-                            icon = Icons.Default.CalendarMonth,
+                            icon = Icons.Default.CalendarToday,
                         )
                         Spacer(Modifier.height(14.dp))
                         PrimaryButton(

@@ -314,17 +314,13 @@ fun SupplementEditSheet(
             )
 
             if (needsScheduleDays) {
-                Text(
-                    stringResource(R.string.supplement_edit_days),
-                    style = Ledger.type.bodyDense,
-                    color = Ledger.colors.ink,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
-                )
+                SettingSubheader(stringResource(R.string.supplement_edit_days))
                 val dayLabels = weekdayLabels()
                 LedgerWeekdayPicker(
                     labels = dayLabels,
                     selected = scheduleDays,
                     onToggle = { day -> scheduleDays = if (day in scheduleDays) scheduleDays - day else scheduleDays + day },
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                 )
                 if (scheduleDays.isEmpty()) {
                     Text(
@@ -380,7 +376,7 @@ fun SupplementEditSheet(
                                 }
                             },
                             enabled = ingredients.size > 1,
-                            tint = Ledger.colors.secondary,
+                            tint = Ledger.colors.destructive,
                         )
                     }
                     LedgerTextField(

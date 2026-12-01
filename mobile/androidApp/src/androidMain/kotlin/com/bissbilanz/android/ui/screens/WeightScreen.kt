@@ -63,7 +63,7 @@ import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LedgerRow
-import com.bissbilanz.android.ui.components.LedgerTextField
+import com.bissbilanz.android.ui.components.LedgerTextArea
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
@@ -694,11 +694,13 @@ private fun WeightEntryDialog(
                     placeholder = decimal1(0.0),
                     divider = false,
                 )
-                LedgerTextField(
+                LedgerTextArea(
                     value = notes,
                     onValueChange = onNotesChange,
                     label = stringResource(R.string.weight_notes_label),
                     modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
                 )
             }
         },

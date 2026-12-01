@@ -162,6 +162,7 @@ fun RecipeSourceSheet(
                                     name = recipe.name,
                                     meta = macroLine(recipe.protein, recipe.carbs, recipe.fat),
                                     calories = recipe.calories.formatAsInt(),
+                                    trailing = { PickRowAddMark() },
                                     onClick = {
                                         selected = recipe
                                         amountText = recipe.totalServings.toEditableString()
