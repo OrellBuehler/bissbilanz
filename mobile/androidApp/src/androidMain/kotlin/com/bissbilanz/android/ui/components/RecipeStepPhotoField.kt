@@ -5,22 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,9 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -137,50 +119,27 @@ fun RecipeStepPhotoField(
             cameraUri?.takeIf { success }?.let { load(it) }
         }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isUploading) {
-                Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                }
-            } else if (imageUrl != null) {
-                Box(modifier = Modifier.size(64.dp)) {
-                    FoodImage(
-                        imageUrl = imageUrl,
-                        contentDescription = stringResource(R.string.recipe_detail_step_photo, stepNumber),
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
-                    )
-                }
-                IconButton(onClick = { onImageUrlChange(null) }) {
-                    Icon(Icons.Default.Close, stringResource(R.string.recipe_edit_step_photo_remove))
-                }
-            }
-            OutlinedIconButton(
-                onClick = {
-                    val uri = createImageUri(context, "step-photo")
-                    cameraUri = uri
-                    takePicture.launch(uri)
-                },
-                enabled = !isUploading,
-            ) {
-                Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.recipe_edit_step_photo_camera, stepNumber))
-            }
-            OutlinedIconButton(
-                onClick = {
-                    pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                enabled = !isUploading,
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.recipe_edit_step_photo_library, stepNumber))
-            }
-        }
-        errorMessage?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-    }
+    LedgerPhotoRow(
+        label = stringResource(R.string.recipe_detail_step_photo, stepNumber),
+        imageUrl = imageUrl,
+        imageDescription = stringResource(R.string.recipe_detail_step_photo, stepNumber),
+        isUploading = isUploading,
+        errorMessage = errorMessage,
+        cameraDescription = stringResource(R.string.recipe_edit_step_photo_camera, stepNumber),
+        libraryDescription = stringResource(R.string.recipe_edit_step_photo_library, stepNumber),
+        onCamera = {
+            val uri = createImageUri(context, "step-photo")
+            cameraUri = uri
+            takePicture.launch(uri)
+        },
+        onLibrary = {
+            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        removeLabel = stringResource(R.string.recipe_edit_step_photo_remove),
+        onRemove = { onImageUrlChange(null) },
+        modifier = modifier,
+        thumbSize = 56.dp,
+    )
     reviewCandidate?.let { photo ->
         PhotoReviewDialog(
             bitmap = photo,

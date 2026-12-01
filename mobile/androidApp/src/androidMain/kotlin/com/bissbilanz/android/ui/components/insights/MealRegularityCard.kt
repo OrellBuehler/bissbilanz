@@ -1,87 +1,86 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.MealRegularityResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.ScaleBar
+import com.bissbilanz.android.ui.components.ScaleTick
+import com.bissbilanz.android.ui.components.SectionStatus
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlin.math.roundToInt
 
+private const val REGULARITY_HIGH_SCORE = 70.0
+private const val REGULARITY_MEDIUM_SCORE = 40.0
+
+/**
+ * Meal regularity: the 0 to 100 overall score as the figure, drawn on a scale whose good zone
+ * starts at 70, then each meal type's regularity as a coloured verdict row.
+ */
 @Composable
 fun MealRegularityCard(result: MealRegularityResult) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_meal_regularity_title), sectionId = "meal_regularity") {
-            Text(
-                stringResource(R.string.insights_needs_timed_food_days_7),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_timed_food_days_7))
         }
         return
     }
-    CollapsibleCard(title = stringResource(R.string.insights_meal_regularity_title), sectionId = "meal_regularity") {
-        Text(
-            "${result.overallScore.roundToInt()}/100",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color =
-                when {
-                    result.overallScore >= 70 -> FiberGreen
-                    result.overallScore >= 40 -> CarbsOrange
-                    else -> ProteinRed
-                },
+    val statusLabel =
+        when {
+            result.overallScore >= REGULARITY_HIGH_SCORE -> stringResource(R.string.insights_regularity_high)
+            result.overallScore >= REGULARITY_MEDIUM_SCORE -> stringResource(R.string.insights_regularity_medium)
+            else -> stringResource(R.string.insights_regularity_low)
+        }
+    val statusColor =
+        when {
+            result.overallScore >= REGULARITY_HIGH_SCORE -> Ledger.colors.positive
+            result.overallScore >= REGULARITY_MEDIUM_SCORE -> Ledger.colors.warning
+            else -> Ledger.colors.destructive
+        }
+    val scoreText = result.overallScore.roundToInt().toString()
+    CollapsibleCard(
+        title = stringResource(R.string.insights_meal_regularity_title),
+        sectionId = "meal_regularity",
+        status = { SectionStatus(statusLabel, color = statusColor) },
+    ) {
+        InsightFigure(scoreText, stringResource(R.string.insights_overall_regularity_score))
+        Spacer(Modifier.height(10.dp))
+        ScaleBar(
+            marker = (result.overallScore / 100.0).toFloat(),
+            bandStart = (REGULARITY_HIGH_SCORE / 100.0).toFloat(),
+            bandEnd = 1f,
+            ticks = listOf(ScaleTick(0f, "0"), ScaleTick(0.5f, "50"), ScaleTick(1f, "100")),
+            contentDescription = stringResource(R.string.insights_meal_regularity_scale_description, scoreText),
         )
-        Text(
-            stringResource(R.string.insights_overall_regularity_score),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        result.meals.forEach { meal ->
-            val regularityColor =
-                when (meal.regularity) {
-                    "high" -> FiberGreen
-                    "medium" -> CarbsOrange
-                    else -> ProteinRed
-                }
-            val regularityLabel =
-                when (meal.regularity) {
-                    "high" -> stringResource(R.string.insights_regularity_high)
-                    "medium" -> stringResource(R.string.insights_regularity_medium)
-                    "low" -> stringResource(R.string.insights_regularity_low)
-                    else -> meal.regularity.replaceFirstChar { it.uppercase() }
-                }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    meal.mealType.replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    regularityLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = regularityColor,
+        if (result.meals.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            result.meals.forEach { meal ->
+                val regularityColor =
+                    when (meal.regularity) {
+                        "high" -> Ledger.colors.positive
+                        "medium" -> Ledger.colors.warning
+                        else -> Ledger.colors.destructive
+                    }
+                val regularityLabel =
+                    when (meal.regularity) {
+                        "high" -> stringResource(R.string.insights_regularity_high)
+                        "medium" -> stringResource(R.string.insights_regularity_medium)
+                        "low" -> stringResource(R.string.insights_regularity_low)
+                        else -> meal.regularity.replaceFirstChar { it.uppercase() }
+                    }
+                LedgerRow(
+                    label = meal.mealType.replaceFirstChar { it.uppercase() },
+                    value = regularityLabel,
+                    valueStyle = Ledger.type.labelMedium,
+                    valueColor = regularityColor,
+                    minHeight = 36.dp,
                 )
             }
         }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain barcode: vertical bars of varying width, the scan action's glyph in the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3.5,5.5h1.6v13h-1.6z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.6,5.5h0.9v13h-0.9z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M9,5.5h2.4v13h-2.4z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.9,5.5h0.9v13h-0.9z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M15.3,5.5h1.6v13h-1.6z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M18.4,5.5h0.9v13h-0.9z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M20.3,5.5h0.9v13h-0.9z" />
+</vector>

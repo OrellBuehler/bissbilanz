@@ -9,12 +9,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
@@ -22,7 +19,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,7 +29,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,11 +37,13 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.AiTaskUploadWorker
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.AI_TASK_PHOTO_MAX_DIMENSION
 import com.bissbilanz.android.util.createImageUri
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.downscaled
 import com.bissbilanz.android.util.hasPermission
+import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.android.util.isPermanentlyDenied
 import com.bissbilanz.android.util.openAppSettings
 import com.bissbilanz.android.util.rememberCameraCaptureLauncher
@@ -224,331 +221,46 @@ fun AiMealSheet(
     val canSend = (description.isNotBlank() || totalPhotoCount > 0) && (isEditing || canProcess)
 
     if (showDatePicker) {
-        val initialMillis =
-            runCatching { LocalDate.parse(selectedDate).toEpochDays().toLong() * 86_400_000L }
-                .getOrDefault(
-                    Clock.System
-                        .todayIn(TimeZone.currentSystemDefault())
-                        .toEpochDays()
-                        .toLong() * 86_400_000L,
-                )
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis, yearRange = 1900..2100)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dateState.selectedDateMillis?.let { millis ->
-                            selectedDate =
-                                Instant
-                                    .fromEpochMilliseconds(millis)
-                                    .toLocalDateTime(TimeZone.UTC)
-                                    .date
-                                    .toString()
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = dateState) }
+        LedgerDatePickerDialog(
+            initialDate =
+                runCatching { LocalDate.parse(selectedDate) }.getOrNull()
+                    ?: Clock.System.todayIn(TimeZone.currentSystemDefault()),
+            onDismiss = { showDatePicker = false },
+            onConfirm = { selectedDate = it.toString() },
+            yearRange = 1900..2100,
+        )
     }
 
     if (showTimePicker) {
         val nowLocal = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        val timeState =
-            rememberTimePickerState(
-                initialHour = eatenHour ?: nowLocal.hour,
-                initialMinute = eatenMinute ?: nowLocal.minute,
-            )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        eatenHour = timeState.hour
-                        eatenMinute = timeState.minute
-                        showTimePicker = false
-                    },
-                ) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-            text = {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TimePicker(state = timeState)
-                }
+        LedgerTimePickerDialog(
+            initialHour = eatenHour ?: nowLocal.hour,
+            initialMinute = eatenMinute ?: nowLocal.minute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                eatenHour = hour
+                eatenMinute = minute
             },
         )
     }
 
     // Swiping the sheet away mid-send would cancel the upload with it, since the
     // send runs in this composable's scope — hold it open until the task is queued.
-    ModalBottomSheet(
+    LedgerBottomSheet(
         onDismissRequest = { if (!isSending) onDismiss() },
         sheetState = sheetState,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.SheetHorizontalPadding)
-                    .padding(bottom = Dimens.SheetBottomPadding)
-                    .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                if (isEditing) stringResource(R.string.ai_task_edit_title) else stringResource(R.string.ai_task_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                when {
-                    claudeEnabled && prefs?.aiTaskAutoLog == true -> stringResource(R.string.ai_tasks_capture_hint_claude)
-                    claudeEnabled -> stringResource(R.string.ai_tasks_capture_hint_claude_review)
-                    isEditing && processorIsDevice -> stringResource(R.string.ai_task_edit_subtitle_device)
-                    isEditing -> stringResource(R.string.ai_task_edit_subtitle)
-                    processorIsDevice -> stringResource(R.string.ai_task_subtitle_device)
-                    else -> stringResource(R.string.ai_task_subtitle)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!isEditing && !canProcess) {
-                Text(
-                    stringResource(R.string.ai_task_mcp_not_connected),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                if (onConnectAssistant != null) {
-                    OutlinedButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            stringResource(R.string.ai_task_mcp_connect),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            val noSpecificMeal = stringResource(R.string.ai_task_meal_none)
-            ChoiceDropdown(
-                selectedLabel = mealType?.let { mealTypeDisplayName(it) } ?: noSpecificMeal,
-                // Only an existing task can be edited into having no meal type; a new
-                // task always gets one of the four defaults, same as before.
-                options =
-                    (if (isEditing) listOf<Pair<String, String?>>(noSpecificMeal to null) else emptyList()) +
-                        mealTypes.map { mealTypeDisplayName(it) to it },
-                onSelect = { mealType = it },
-                label = stringResource(R.string.meal_picker_meal_label),
-            )
-
-            if (isEditing) {
-                Text(stringResource(R.string.ai_task_date_label), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(
-                        runCatching { LocalDate.parse(selectedDate) }.getOrNull()?.let { dayLabel(it) } ?: selectedDate,
-                    )
-                }
-            }
-
-            // The picker only shows a clock, and the sheet can be open for
-            // yesterday's day card after midnight — name the day the time lands on.
-            val parsedDate = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrNull() }
-            val dayName = parsedDate?.let { dayLabel(it) } ?: selectedDate
-            Text(
-                stringResource(
-                    R.string.ai_task_time_day_label,
-                    stringResource(R.string.ai_task_time_label),
-                    dayName,
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(formatTimeOfDay(eatenHour, eatenMinute))
-                }
-                if (eatenHour != null) {
-                    IconButton(
-                        onClick = {
-                            eatenHour = null
-                            eatenMinute = null
-                        },
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ai_task_clear_time))
-                    }
-                }
-            }
-            Text(
-                if (eatenHour != null) {
-                    stringResource(R.string.ai_task_time_on_day_hint, dayName)
-                } else if (isEditing) {
-                    stringResource(R.string.ai_task_time_hint_edit)
-                } else {
-                    stringResource(R.string.ai_task_time_hint)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it.take(MAX_AI_TASK_DESCRIPTION_LENGTH) },
-                label = { Text(stringResource(R.string.ai_task_what_did_you_eat)) },
-                placeholder = { Text(stringResource(R.string.ai_task_description_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
-                maxLines = 8,
-            )
-
-            if (existingPhotoUrls.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(existingPhotoUrls.toList()) { url ->
-                        Box {
-                            FoodImage(
-                                imageUrl = url,
-                                contentDescription = null,
-                                modifier = Modifier.size(120.dp).clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop,
-                            )
-                            FilledTonalIconButton(
-                                onClick = { existingPhotoUrls.remove(url) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    stringResource(R.string.ai_task_remove_photo),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (attached.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(attached) { bitmap ->
-                        Box {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier =
-                                    Modifier
-                                        .size(120.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                            )
-                            FilledTonalIconButton(
-                                onClick = { attached.remove(bitmap) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    stringResource(R.string.ai_task_remove_photo),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (totalPhotoCount < MAX_AI_TASK_PHOTOS) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            val uri = createImageUri(context, "ai_meal_")
-                            cameraUri = uri
-                            takePicture.launch(uri)
-                        },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    ) {
-                        Icon(Icons.Outlined.PhotoCamera, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.ai_task_photo_camera), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            pickMedia.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    ) {
-                        Icon(Icons.Outlined.PhotoLibrary, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.ai_task_photo_gallery), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-
-            if (cameraPermanentlyDenied) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        stringResource(R.string.ai_task_camera_permission_required),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    TextButton(
-                        onClick = { context.openAppSettings() },
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Text(stringResource(R.string.scan_barcode_open_settings))
-                    }
-                }
-            }
-
-            if (totalPhotoCount > 0) {
-                Text(
-                    stringResource(R.string.ai_task_photo_count, totalPhotoCount, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) {
-                Text(
-                    stringResource(R.string.ai_task_photo_limit_reached, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.ai_task_photo_hint, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            errorMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
-            SheetActionRow {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enabled = !isSending,
-                ) { Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Button(
+        // The picker only shows a clock, and the sheet can be open for
+        // yesterday's day card after midnight — name the day the time lands on.
+        val parsedDate = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrNull() }
+        val dayName = parsedDate?.let { dayLabel(it) } ?: selectedDate
+        LedgerSheetContent(
+            title = stringResource(if (isEditing) R.string.ai_task_edit_title else R.string.ai_task_title),
+            onClose = onDismiss,
+            eyebrow = parsedDate?.let { headerDayLabel(it) } ?: selectedDate,
+            closeEnabled = !isSending,
+            bottomBar = {
+                PrimaryButton(
                     onClick = {
                         isSending = true
                         errorMessage = null
@@ -602,11 +314,12 @@ fun AiMealSheet(
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier.weight(1f),
+                    large = true,
                     enabled = canSend && !isSending,
                 ) {
                     if (isSending) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        InlineSpinner()
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             stringResource(if (isEditing) R.string.ai_task_saving else R.string.ai_task_sending),
@@ -628,6 +341,189 @@ fun AiMealSheet(
                         )
                     }
                 }
+            },
+        ) {
+            Text(
+                when {
+                    claudeEnabled && prefs?.aiTaskAutoLog == true -> stringResource(R.string.ai_tasks_capture_hint_claude)
+                    claudeEnabled -> stringResource(R.string.ai_tasks_capture_hint_claude_review)
+                    isEditing && processorIsDevice -> stringResource(R.string.ai_task_edit_subtitle_device)
+                    isEditing -> stringResource(R.string.ai_task_edit_subtitle)
+                    processorIsDevice -> stringResource(R.string.ai_task_subtitle_device)
+                    else -> stringResource(R.string.ai_task_subtitle)
+                },
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+            )
+            if (!isEditing && !canProcess) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.ai_task_mcp_not_connected),
+                    style = Ledger.type.label,
+                    color = Ledger.colors.destructive,
+                )
+                if (onConnectAssistant != null) {
+                    SecondaryButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Text(
+                            stringResource(R.string.ai_task_mcp_connect),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
+
+            val noSpecificMeal = stringResource(R.string.ai_task_meal_none)
+            ChoiceRow(
+                label = stringResource(R.string.meal_picker_meal_label),
+                selectedLabel = mealType?.let { mealTypeDisplayName(it) } ?: noSpecificMeal,
+                // Only an existing task can be edited into having no meal type; a new
+                // task always gets one of the four defaults, same as before.
+                options =
+                    (if (isEditing) listOf<Pair<String, String?>>(noSpecificMeal to null) else emptyList()) +
+                        mealTypes.map { mealTypeDisplayName(it) to it },
+                onSelect = { mealType = it },
+            )
+
+            if (isEditing) {
+                PickerRow(
+                    label = stringResource(R.string.ai_task_date_label),
+                    value = dayName,
+                    onClick = { showDatePicker = true },
+                    icon = Icons.Default.CalendarToday,
+                )
+            }
+            PickerRow(
+                label = stringResource(R.string.ai_task_time_day_label, stringResource(R.string.ai_task_time_label), dayName),
+                value = formatTimeOfDay(eatenHour, eatenMinute),
+                onClick = { showTimePicker = true },
+                icon = if (eatenHour == null) Icons.Default.Schedule else null,
+                trailing =
+                    if (eatenHour != null) {
+                        {
+                            SectionIconAction(
+                                Icons.Default.Close,
+                                stringResource(R.string.ai_task_clear_time),
+                                {
+                                    eatenHour = null
+                                    eatenMinute = null
+                                },
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            )
+            Text(
+                if (eatenHour != null) {
+                    stringResource(R.string.ai_task_time_on_day_hint, dayName)
+                } else if (isEditing) {
+                    stringResource(R.string.ai_task_time_hint_edit)
+                } else {
+                    stringResource(R.string.ai_task_time_hint)
+                },
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
+
+            LedgerTextArea(
+                value = description,
+                onValueChange = { description = it.take(MAX_AI_TASK_DESCRIPTION_LENGTH) },
+                label = stringResource(R.string.ai_task_what_did_you_eat),
+                placeholder = stringResource(R.string.ai_task_description_placeholder),
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 8,
+            )
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
+
+            SectionHeader(
+                title = stringResource(R.string.ai_task_photos_header),
+                value = stringResource(R.string.ai_task_photo_count, totalPhotoCount, MAX_AI_TASK_PHOTOS),
+            )
+            if (existingPhotoUrls.isNotEmpty() || attached.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    items(existingPhotoUrls.toList()) { url ->
+                        Box {
+                            FoodImage(
+                                imageUrl = url,
+                                contentDescription = null,
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
+                                contentScale = ContentScale.Crop,
+                            )
+                            RemovePhotoButton(onClick = { existingPhotoUrls.remove(url) }, modifier = Modifier.align(Alignment.TopEnd))
+                        }
+                    }
+                    items(attached) { bitmap ->
+                        Box {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
+                            )
+                            RemovePhotoButton(onClick = { attached.remove(bitmap) }, modifier = Modifier.align(Alignment.TopEnd))
+                        }
+                    }
+                }
+            }
+
+            if (totalPhotoCount < MAX_AI_TASK_PHOTOS) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    SecondaryButton(
+                        onClick = {
+                            val uri = createImageUri(context, "ai_meal_")
+                            cameraUri = uri
+                            takePicture.launch(uri)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Outlined.PhotoCamera, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.ai_task_photo_camera), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    SecondaryButton(
+                        onClick = {
+                            pickMedia.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Outlined.PhotoLibrary, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.ai_task_photo_gallery), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+
+            if (cameraPermanentlyDenied) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    Text(
+                        stringResource(R.string.ai_task_camera_permission_required),
+                        style = Ledger.type.label,
+                        color = Ledger.colors.destructive,
+                    )
+                    LinkAction(stringResource(R.string.scan_barcode_open_settings), { context.openAppSettings() })
+                }
+            }
+
+            Text(
+                if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) {
+                    stringResource(R.string.ai_task_photo_limit_reached, MAX_AI_TASK_PHOTOS)
+                } else {
+                    stringResource(R.string.ai_task_photo_hint, MAX_AI_TASK_PHOTOS)
+                },
+                style = Ledger.type.label,
+                color = if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) Ledger.colors.ink else Ledger.colors.secondary,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+
+            errorMessage?.let {
+                Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
             }
         }
     }

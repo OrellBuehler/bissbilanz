@@ -141,7 +141,7 @@ class DashboardScreenTest {
                 DashboardScreen(navController)
             }
         }
-        composeTestRule.onNodeWithText("Calories").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kcal left").assertIsDisplayed()
         composeTestRule.onNodeWithText("Protein").assertIsDisplayed()
         composeTestRule.onNodeWithText("Carbs").assertIsDisplayed()
         composeTestRule.onNodeWithText("Fat").assertIsDisplayed()

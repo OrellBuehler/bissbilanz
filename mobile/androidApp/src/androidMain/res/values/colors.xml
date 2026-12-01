@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#F7F9FB</color>
+    <!-- Ledger ground and ink, mirrored from ui/theme/Ledger.kt: the cold-start window and
+         the platform dialogs (time pickers) have to match the Compose theme. -->
+    <color name="window_background">#FFFFFF</color>
+    <color name="ledger_ink">#0E1116</color>
 </resources>

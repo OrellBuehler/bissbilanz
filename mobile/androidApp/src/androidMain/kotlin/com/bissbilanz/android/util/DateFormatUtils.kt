@@ -56,6 +56,24 @@ fun formatShortDate(
         .format(java.time.LocalDate.of(date.year, date.month.number, date.day))
 }
 
+/** Numeric day and month without the year ("30.11." in German, "11/30" in English), for ranges. */
+fun formatDayMonth(
+    date: LocalDate,
+    locale: Locale = Locale.getDefault(),
+): String =
+    DateTimeFormatter
+        .ofPattern(
+            android.text.format.DateFormat
+                .getBestDateTimePattern(locale, "dM"),
+            locale,
+        ).format(java.time.LocalDate.of(date.year, date.month.number, date.day))
+
+/** "24.11. – 30.11.": the [days] days ending on [end], as an insights range eyebrow. */
+fun formatDayRange(
+    end: LocalDate,
+    days: Int,
+): String = "${formatDayMonth(end.minus(days - 1, DateTimeUnit.DAY))} – ${formatDayMonth(end)}"
+
 /**
  * Abbreviated month and year for a month header ("Okt. 2026" / "Oct 2026"); the full
  * month name is too wide for a header between two arrow buttons in German.
@@ -97,6 +115,36 @@ fun formatIsoDateTime(
             .withLocale(locale)
             .format(java.time.LocalTime.of(local.hour, local.minute))
     return "${formatShortDate(local.date, locale)} $time"
+}
+
+/**
+ * A single day in a header eyebrow, as the Ledger mockups set it: weekday, day and short
+ * month in the app language ("Monday, 30 Nov" / "Montag, 30. Nov."), with the year only
+ * when it is not [today]'s. The one place a date is spelled out; rows, buttons and pickers
+ * stay numeric ([formatShortDate]).
+ */
+fun formatHeaderDay(
+    date: LocalDate,
+    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+    locale: Locale = Locale.getDefault(),
+): String {
+    val base = if (locale.language == "de") "EEEE, d. MMM" else "EEEE, d MMM"
+    val pattern = if (date.year == today.year) base else "$base yyyy"
+    return DateTimeFormatter
+        .ofPattern(pattern, locale)
+        .format(java.time.LocalDate.of(date.year, date.month.number, date.day))
+}
+
+/** [dayLabel] for a header eyebrow: "Today" / "Yesterday" / "Tomorrow", otherwise [formatHeaderDay]. */
+@Composable
+fun headerDayLabel(date: LocalDate): String {
+    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    return when (date) {
+        today -> stringResource(R.string.weight_widget_today)
+        today.minus(1, DateTimeUnit.DAY) -> stringResource(R.string.dashboard_yesterday)
+        today.plus(1, DateTimeUnit.DAY) -> stringResource(R.string.dashboard_tomorrow)
+        else -> formatHeaderDay(date, today)
+    }
 }
 
 /**

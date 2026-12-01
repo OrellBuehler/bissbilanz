@@ -85,7 +85,7 @@
 		"drizzle-kit": "^0.31.10",
 		"embla-carousel-svelte": "^8.6.0",
 		"eslint": "^10.12.0",
-		"eslint-config-prettier": "^10.1.8",
+		"eslint-config-prettier": "^10.1.9",
 		"eslint-plugin-svelte": "^3.23.1",
 		"fake-indexeddb": "^6.2.5",
 		"formsnap": "^2.1.0",

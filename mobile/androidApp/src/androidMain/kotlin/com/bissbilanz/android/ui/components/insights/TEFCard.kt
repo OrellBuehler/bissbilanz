@@ -2,50 +2,38 @@ package com.bissbilanz.android.ui.components.insights
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.TEFResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.LedgerRow
 import kotlin.math.roundToInt
 
+/**
+ * Thermic effect of food: the kcal burned in digestion per day as the figure, their share of
+ * the calories eaten as a row, then what TEF is.
+ */
 @Composable
 fun TEFCard(result: TEFResult) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_tef_title), sectionId = "tef") {
-            Text(
-                stringResource(R.string.insights_needs_food_days_7),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_food_days_7))
         }
         return
     }
     CollapsibleCard(title = stringResource(R.string.insights_tef_title), sectionId = "tef") {
-        Text(
-            stringResource(R.string.insights_kcal_per_day, result.avgTEF.roundToInt()),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = CaloriesBlue.macroTextTone(),
+        InsightFigure(result.avgTEF.roundToInt().toString(), stringResource(R.string.insights_kcal_per_day_unit))
+        Spacer(Modifier.height(10.dp))
+        LedgerRow(
+            label = stringResource(R.string.insights_tef_share_label),
+            value = "${result.avgTEFPct.roundToInt()}%",
+            minHeight = 36.dp,
         )
-        Text(
-            stringResource(R.string.insights_tef_pct, result.avgTEFPct.roundToInt()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.insights_tef_explanation),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Spacer(Modifier.height(8.dp))
+        InsightNote(stringResource(R.string.insights_tef_explanation))
     }
 }
