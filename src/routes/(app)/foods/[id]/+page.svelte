@@ -389,7 +389,8 @@
 		</Button>
 	</div>
 {:else if food}
-	<div class="mx-auto flex max-w-[40rem] flex-col gap-5 md:max-w-none">
+	<!-- Fills the screen so the action bar sits at the bottom even for a short food. -->
+	<div class="mx-auto flex min-h-[calc(100dvh-1.75rem)] max-w-[40rem] flex-col gap-5 md:max-w-none">
 		<ScreenHeader size="large" {eyebrow} title={food.name}>
 			{#snippet leading()}
 				<HeaderTextAction dismiss class="-ml-3" onclick={close}>{m.ledger_close()}</HeaderTextAction
@@ -485,7 +486,7 @@
 			</div>
 		</div>
 
-		<BottomActionBar>
+		<BottomActionBar class="mt-auto">
 			<Stepper
 				value={servings}
 				onChange={(v) => (servings = v)}
@@ -501,8 +502,14 @@
 				incrementLabel={m.ledger_more()}
 				valueText={amountText}
 			/>
-			<Button size="lg" class="min-w-0 flex-1" disabled={logging} onclick={logFoodNow}>
-				<span class="truncate">{m.ledger_log_to_meal({ meal: mealLabel(meal) })}</span>
+			<!-- Long meal names (German) wrap to a second line rather than being cut. -->
+			<Button
+				size="lg"
+				class="min-w-0 flex-1 px-4 leading-tight whitespace-normal"
+				disabled={logging}
+				onclick={logFoodNow}
+			>
+				{m.ledger_log_to_meal({ meal: mealLabel(meal) })}
 			</Button>
 		</BottomActionBar>
 	</div>

@@ -58,17 +58,25 @@
 {#if expanded}
 	<ExpandedRow aria-label={item.name}>
 		<div class="flex items-start justify-between gap-3">
-			<button
-				type="button"
-				class="flex min-w-0 flex-col gap-[3px] text-left"
-				aria-expanded="true"
-				onclick={onToggle}
-			>
-				<span class="type-body font-semibold text-ink">{item.name}</span>
-				{#if servingCaption(item)}
-					<span class="type-label text-ink-secondary">{servingCaption(item)}</span>
-				{/if}
-			</button>
+			<div class="flex min-w-0 flex-col gap-[3px]">
+				<button
+					type="button"
+					class="type-body text-left font-semibold text-ink"
+					aria-expanded="true"
+					onclick={onToggle}>{item.name}</button
+				>
+				<p class="type-label text-ink-secondary">
+					{servingCaption(item)}
+					{#if item.kind === 'food' && onDetails}
+						{#if servingCaption(item)}<span aria-hidden="true">{' · '}</span>{/if}<a
+							href="/foods/{item.id}"
+							class="font-medium text-ledger-accent hover:underline"
+							aria-label={m.ledger_food_details({ name: item.name })}
+							onclick={onDetails}>{m.ledger_nutrients()}</a
+						>
+					{/if}
+				</p>
+			</div>
 			{#if known}
 				<span class="type-emphasis shrink-0 text-ledger-accent">{formatKcal(entryKcal)}</span>
 			{/if}
@@ -96,25 +104,13 @@
 				</span>
 			</Button>
 		</div>
-		{#if known || item.kind === 'food'}
-			<div class="flex items-baseline justify-between gap-3">
-				{#if known}
-					<MacroLine
-						protein={(item.protein ?? 0) * servings}
-						carbs={(item.carbs ?? 0) * servings}
-						fat={(item.fat ?? 0) * servings}
-						extra={leaves}
-					/>
-				{/if}
-				{#if item.kind === 'food' && onDetails}
-					<a
-						href="/foods/{item.id}"
-						class="type-label shrink-0 font-medium text-ledger-accent hover:underline"
-						aria-label={m.ledger_food_details({ name: item.name })}
-						onclick={onDetails}>{m.ledger_nutrients()}</a
-					>
-				{/if}
-			</div>
+		{#if known}
+			<MacroLine
+				protein={(item.protein ?? 0) * servings}
+				carbs={(item.carbs ?? 0) * servings}
+				fat={(item.fat ?? 0) * servings}
+				extra={leaves}
+			/>
 		{/if}
 	</ExpandedRow>
 {:else}
