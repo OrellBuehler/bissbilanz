@@ -28,61 +28,62 @@ struct PendingSyncView: View {
         let befores = PendingChangeSnapshots.all()
         List {
             if queued.isEmpty {
-                ContentUnavailableView {
-                    Label(L10n.pendingChangesEmpty, systemImage: "checkmark.circle")
-                } description: {
-                    Text(L10n.pendingChangesEmptyDetail)
-                }
+                LedgerEmptyState(title: L10n.pendingChangesEmpty, message: L10n.pendingChangesEmptyDetail)
+                    .ledgerBlockRow(top: 12)
             } else {
                 if let syncError = syncManager.errors.last {
-                    Section {
-                        HStack(alignment: .firstTextBaseline) {
-                            Image(systemName: "exclamationmark.triangle")
-                                .foregroundStyle(.red)
-                            Text(syncError)
-                                .font(.ledger(.caption))
-                                .foregroundStyle(.red)
-                        }
-                    }
+                    PendingSyncErrorLine(text: syncError)
+                        .ledgerBlockRow(top: 12)
                 }
                 if !parked.isEmpty {
-                    Section {
-                        ForEach(parked) { row in
-                            PendingSyncRow(row: row, lookup: lookup, before: befores[row.id.uuidString]) {
-                                selected = PendingSyncSelection(id: row.id)
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    discardTarget = PendingSyncSelection(id: row.id)
-                                } label: {
-                                    Label(L10n.discard, systemImage: "trash")
-                                }
-                                Button {
-                                    syncManager.retryParked(row)
-                                } label: {
-                                    Label(L10n.retry, systemImage: "arrow.clockwise")
-                                }
-                                .tint(Brand.accent)
-                            }
-                        }
-                    } header: {
-                        Text(L10n.pendingChangesParkedTitle)
-                    } footer: {
-                        Text(L10n.pendingChangesParkedDetail)
+                    LedgerSectionHeader(L10n.pendingChangesParkedTitle) {
+                        LedgerSectionTotal("\(parked.count)")
                     }
+                    .ledgerBlockRow()
+                    ForEach(parked) { row in
+                        PendingSyncRow(row: row, lookup: lookup, before: befores[row.id.uuidString]) {
+                            selected = PendingSyncSelection(id: row.id)
+                        }
+                        .ledgerListRow()
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                discardTarget = PendingSyncSelection(id: row.id)
+                            } label: {
+                                Label(L10n.discard, systemImage: "trash")
+                            }
+                            Button {
+                                syncManager.retryParked(row)
+                            } label: {
+                                Label(L10n.retry, systemImage: "arrow.clockwise")
+                            }
+                            .tint(Ledger.accent)
+                        }
+                    }
+                    Text(L10n.pendingChangesParkedDetail)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .ledgerBlockRow(top: 10)
                 }
                 if !pending.isEmpty {
-                    Section {
-                        ForEach(pending) { row in
-                            PendingSyncRow(row: row, lookup: lookup, before: befores[row.id.uuidString]) {
-                                selected = PendingSyncSelection(id: row.id)
-                            }
+                    LedgerSectionHeader(L10n.syncWaiting) {
+                        LedgerSectionTotal("\(pending.count)")
+                    }
+                    .ledgerBlockRow()
+                    ForEach(pending) { row in
+                        PendingSyncRow(row: row, lookup: lookup, before: befores[row.id.uuidString]) {
+                            selected = PendingSyncSelection(id: row.id)
                         }
+                        .ledgerListRow()
                     }
                 }
             }
+            Color.clear
+                .frame(height: 24)
+                .ledgerBlockRow(top: 0)
         }
-        .brandForm()
+        .ledgerList()
+        .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle(L10n.pendingChanges)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -133,6 +134,25 @@ struct PendingSyncView: View {
     }
 }
 
+/// The last sync error in the destructive tone, a warning glyph before it.
+private struct PendingSyncErrorLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.ledger(.footnote, weight: .semibold))
+                .foregroundStyle(Ledger.destructive)
+                .accessibilityHidden(true)
+            Text(text)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.destructive)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// One queued change: what it is about on the first line, its operation and
 /// key values on the second. A change the server permanently rejected is kept
 /// in the store (never deleted by the drain) with the reason, and the user
@@ -142,6 +162,8 @@ private struct PendingSyncRow: View {
     let lookup: PendingChangeLookup
     let before: PendingChangeBefore?
     let onSelect: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     private var isParked: Bool {
         row.failedAt != nil
@@ -154,57 +176,64 @@ private struct PendingSyncRow: View {
         Button(action: onSelect) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: PendingChangeDescriber.icon(forType: row.type))
-                    .foregroundStyle(isParked ? Color.red : Color.secondary)
-                    .frame(width: 24)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 2) {
+                    .font(.ledger(.subheadline))
+                    .foregroundStyle(isParked ? Ledger.destructive : Ledger.secondary)
+                    .frame(width: iconWidth)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(summary.primary)
-                        .font(.ledger(.subheadline))
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
                         .lineLimit(2)
                     if let secondary = summary.secondary {
                         Text(secondary)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.secondary)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
                             .lineLimit(2)
                     }
                     if isParked {
                         if let reason = row.failureReason {
                             Text(L10n.syncParkedReason(reason))
-                                .font(.ledger(.caption))
-                                .foregroundStyle(.red)
+                                .ledgerType(.label)
+                                .foregroundStyle(Ledger.destructive)
                                 .lineLimit(2)
                         }
                     } else {
                         Text(row.createdAt, format: .relative(presentation: .named))
-                            .font(.ledger(.caption2))
-                            .foregroundStyle(.tertiary)
+                            .ledgerType(.meta)
+                            .foregroundStyle(Ledger.tertiary)
                     }
                 }
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if !isParked {
-                    statusLabel
+                    PendingSyncStatus(retryCount: row.retryCount)
                 }
                 Image(systemName: "chevron.right")
                     .font(.ledger(.caption, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 4)
+                    .foregroundStyle(Ledger.tertiary)
+                    .padding(.top, 3)
                     .accessibilityHidden(true)
             }
+            .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
     }
+}
 
-    @ViewBuilder
-    private var statusLabel: some View {
-        if row.retryCount > 0 {
-            Text(L10n.syncRetryStatus(row.retryCount))
-                .font(.ledger(.caption2))
-                .foregroundStyle(.orange)
+private struct PendingSyncStatus: View {
+    let retryCount: Int
+
+    var body: some View {
+        if retryCount > 0 {
+            Text(L10n.syncRetryStatus(retryCount))
+                .ledgerType(.meta)
+                .foregroundStyle(Ledger.warning)
         } else {
             Text(L10n.syncWaiting)
-                .font(.ledger(.caption2))
-                .foregroundStyle(.secondary)
+                .ledgerType(.meta)
+                .foregroundStyle(Ledger.secondary)
         }
     }
 }

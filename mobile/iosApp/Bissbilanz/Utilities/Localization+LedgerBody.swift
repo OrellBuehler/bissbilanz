@@ -229,6 +229,90 @@ extension L10n {
         localized("ledger_insight_source_amount", en: "\(count)\u{00D7} \u{00B7} \(grams) g", de: "\(count)\u{00D7} \u{00B7} \(grams) g")
     }
 
+    // MARK: - Body: weight
+
+    static var ledgerBodyTarget: String {
+        localized("ledger_body_target", en: "Target", de: "Ziel")
+    }
+
+    static var ledgerBodyTargetDate: String {
+        localized("ledger_body_target_date", en: "Target date", de: "Zieldatum")
+    }
+
+    static var ledgerBodyOff: String {
+        localized("ledger_body_off", en: "Off", de: "Aus")
+    }
+
+    // MARK: - Body: sleep
+
+    static var ledgerBodyHoursUnit: String {
+        localized("ledger_body_hours_unit", en: "h", de: "h")
+    }
+
+    static var ledgerBodyAvgQuality: String {
+        localized("ledger_body_avg_quality", en: "Avg quality", de: "Ø Qualität")
+    }
+
+    static func ledgerBodyQualityValue(_ quality: String) -> String {
+        localized("ledger_body_quality_value", en: "Quality \(quality)/10", de: "Qualität \(quality)/10")
+    }
+
+    static var ledgerBodyDurationTrend: String {
+        localized("ledger_body_duration_trend", en: "Duration trend", de: "Schlafdauer")
+    }
+
+    static var ledgerBodyQualityTrend: String {
+        localized("ledger_body_quality_trend", en: "Quality trend", de: "Schlafqualität")
+    }
+
+    // MARK: - Body: fasting
+
+    static var ledgerBodyCustomShort: String {
+        localized("ledger_body_custom_short", en: "Custom", de: "Eigene")
+    }
+
+    static var ledgerBodyThisFast: String {
+        localized("ledger_body_this_fast", en: "This fast", de: "Dieses Fasten")
+    }
+
+    static func ledgerBodyToGo(_ duration: String) -> String {
+        localized("ledger_body_to_go", en: "\(duration) to go", de: "noch \(duration)")
+    }
+
+    static var ledgerBodyDuration: String {
+        localized("ledger_body_duration", en: "Duration", de: "Dauer")
+    }
+
+    // MARK: - Body: supplements
+
+    static var ledgerBodyTakenToday: String {
+        localized("ledger_body_taken_today", en: "taken today", de: "heute eingenommen")
+    }
+
+    static var ledgerBodyTodaysChecklist: String {
+        localized("ledger_body_todays_checklist", en: "Today's checklist", de: "Checkliste für heute")
+    }
+
+    static func ledgerBodyIngredientCount(_ count: Int) -> String {
+        localized("ledger_body_ingredient_count", en: "\(count) ingredients", de: "\(count) Zutaten")
+    }
+
+    static func ledgerBodyIngredientsCount(_ count: Int) -> String {
+        localized("ledger_body_ingredients_count", en: "Ingredients (\(count))", de: "Zutaten (\(count))")
+    }
+
+    static func ledgerBodyIngredientNumber(_ number: Int) -> String {
+        localized("ledger_body_ingredient_number", en: "Ingredient \(number)", de: "Zutat \(number)")
+    }
+
+    static func ledgerBodyReminderNumber(_ number: Int) -> String {
+        localized("ledger_body_reminder_number", en: "Reminder \(number)", de: "Erinnerung \(number)")
+    }
+
+    static func ledgerBodyTakenCount(_ count: Int) -> String {
+        localized("ledger_body_taken_count", en: "\(count) taken", de: "\(count) eingenommen")
+    }
+
     private static func localized(_ key: String, en: String, de: String) -> String {
         switch currentLocale {
         case .en: en

@@ -72,6 +72,14 @@ for locale in en de; do
   capture "$locale" calendar light "foods,calendar,insights" calendar
   capture "$locale" sleep light "foods,sleep,insights" sleep
   capture "$locale" favorites light "foods,favorites,insights" favorites
+  # Ledger review captures: body tracking and the insights sections (dark variants of the main ones).
+  capture "$locale" weight-dark dark "foods,insights,weight" weight
+  capture "$locale" sleep-dark dark "foods,sleep,insights" sleep
+  capture "$locale" calendar-dark dark "foods,calendar,insights" calendar
+  capture "$locale" insights-weight-dark dark "foods,insights,weight" insights "" weight
+  capture "$locale" fasting light "foods,fasting,insights" fasting
+  capture "$locale" supplements light "foods,supplements,insights" supplements
+  capture "$locale" supplements-dark dark "foods,supplements,insights" supplements
 done
 
 xcrun simctl ui "$DEVICE_ID" appearance light

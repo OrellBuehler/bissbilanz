@@ -181,7 +181,70 @@ enum StoreScreenshotSeed {
             try seedEntries(offset: offset, day: day, date: date, byKey: byKey, context: context)
             try seedBody(offset: offset, date: date, context: context)
         }
+        seedSupplements(context: context)
         try context.save()
+    }
+
+    /// Three supplements, two of them taken today and on most earlier days,
+    /// for the supplements screen and its history.
+    private static func seedSupplements(context: ModelContext) {
+        let isGerman = L10n.currentLocale == .de
+        let items: [(key: String, name: String, dose: String, time: String?)] = [
+            ("vitamin-d", "Vitamin D3", "1000 IU", "morning"),
+            ("magnesium", "Magnesium", "300 mg", "evening"),
+            ("creatine", isGerman ? "Kreatin" : "Creatine", "5 g", nil),
+        ]
+        for (index, item) in items.enumerated() {
+            let id = "demo-supplement-\(item.key)"
+            let food = SupplementBackingFood(
+                id: "\(id)-food",
+                name: item.name,
+                brand: nil,
+                kind: .supplement,
+                servingSize: 1,
+                servingUnit: "g",
+                calories: 0,
+                protein: 0,
+                carbs: 0,
+                fat: 0,
+                fiber: 0,
+                ingredientsText: item.dose
+            )
+            let supplement = Supplement(
+                id: id,
+                userId: "demo",
+                name: item.name,
+                scheduleType: .daily,
+                scheduleDays: nil,
+                scheduleStartDate: nil,
+                isActive: true,
+                sortOrder: index,
+                timeOfDay: item.time,
+                reminderTimes: [],
+                createdAt: nil,
+                updatedAt: nil,
+                ingredients: [
+                    SupplementIngredient(
+                        id: "\(id)-ingredient",
+                        supplementId: id,
+                        foodId: food.id,
+                        servings: 1,
+                        sortOrder: 0,
+                        food: food
+                    ),
+                ]
+            )
+            context.insert(LocalSupplement(supplement: supplement))
+            for offset in 0 ..< 14 where index < 2 && (offset + index) % 5 != 3 {
+                let day = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
+                let taken = Calendar.current.date(bySettingHour: index == 0 ? 8 : 21, minute: 5, second: 0, of: day) ?? day
+                context.insert(LocalSupplementLog(
+                    supplementId: id,
+                    date: dayString(day),
+                    takenAt: ISO8601DateFormatter().string(from: taken)
+                ))
+            }
+        }
     }
 
     private static func seedEntries(

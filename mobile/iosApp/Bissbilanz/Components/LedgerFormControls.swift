@@ -34,6 +34,54 @@ extension View {
         ledgerScreenBackground()
             .presentationBackground(Ledger.ground)
     }
+
+    /// A block of a ledger `List` (screen header, figure, chart, section
+    /// header) as one row: screen padding, no separator, `top` space above.
+    func ledgerBlockRow(top: CGFloat = 22) -> some View {
+        padding(.top, top)
+            .ledgerListRow()
+            .listRowSeparator(.hidden)
+    }
+}
+
+// MARK: - Day label
+
+enum LedgerDayLabel {
+    /// "Today", "Yesterday" or the medium date of a "yyyy-MM-dd" day.
+    static func text(for isoDay: String) -> String {
+        if isoDay == DateFormatting.today { return L10n.today }
+        if isoDay == DateFormatting.isoDay(daysBefore: 1) { return L10n.yesterday }
+        guard let date = DateFormatting.date(from: isoDay) else { return isoDay }
+        return DateFormatting.displayString(from: date)
+    }
+}
+
+// MARK: - Check box
+
+/// The Ledger check: a 1.5 ink outlined square that fills with ink and an
+/// on-ink check when on. A graphic only; the row around it is the control.
+struct LedgerCheckbox: View {
+    let isOn: Bool
+
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 22
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(isOn ? Ledger.ink : Ledger.ground)
+            .overlay {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+            }
+            .overlay {
+                if isOn {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: size * 0.55, weight: .bold))
+                        .foregroundStyle(Ledger.onInk)
+                }
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
 }
 
 // MARK: - Choice row

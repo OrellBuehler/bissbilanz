@@ -19,8 +19,6 @@ struct SupplementEditSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-
     struct IngredientInputRow: Identifiable {
         let id = UUID()
         var name: String = ""
@@ -31,12 +29,6 @@ struct SupplementEditSheet: View {
         var originalText: String?
     }
 
-    private let dosageUnits = ["mg", "g", "\u{00B5}g", "IU", "ml", "drops"]
-    private let timesOfDay = ["morning", "noon", "evening", "anytime"]
-    private var weekdays: [String] {
-        L10n.supplementWeekdays
-    }
-
     init(supplement: Supplement? = nil, onSaved: @escaping (Supplement) -> Void = { _ in }) {
         existingSupplement = supplement
         self.onSaved = onSaved
@@ -44,122 +36,63 @@ struct SupplementEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(L10n.name, text: $name)
+            List {
+                LedgerScreenHeader(
+                    eyebrow: L10n.supplements,
+                    title: existingSupplement != nil ? L10n.editSupplement : L10n.createSupplement
+                ) {
+                    Button(L10n.close) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
+                .ledgerBlockRow(top: 20)
 
-                Section(L10n.schedule) {
-                    Picker(L10n.type, selection: $scheduleType) {
-                        Text(L10n.daily).tag(ScheduleType.daily)
-                        Text(L10n.everyOtherDay).tag(ScheduleType.everyOtherDay)
-                        Text(L10n.weekly).tag(ScheduleType.weekly)
-                        Text(L10n.custom).tag(ScheduleType.specificDays)
-                    }
+                TextField(L10n.name, text: $name)
+                    .ledgerOutlinedField()
+                    .ledgerBlockRow(top: 4)
+                Toggle(L10n.active, isOn: $isActive)
+                    .ledgerType(.bodyDense)
+                    .frame(minHeight: 48)
+                    .ledgerListRow()
 
-                    if SupplementFormValidator.requiresScheduleDays(scheduleType) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                ForEach(0 ..< 7, id: \.self) { day in
-                                    Button {
-                                        if scheduleDays.contains(day) {
-                                            scheduleDays.remove(day)
-                                        } else {
-                                            scheduleDays.insert(day)
-                                        }
-                                    } label: {
-                                        Text(weekdays[day])
-                                            .font(.ledger(.caption2))
-                                            .frame(maxWidth: .infinity, minHeight: 36)
-                                            .background(scheduleDays.contains(day) ? Color.accentColor : Color.clear)
-                                            .foregroundStyle(scheduleDays.contains(day) ? .white : .primary)
-                                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                                            .overlay {
-                                                if differentiateWithoutColor, scheduleDays.contains(day) {
-                                                    RoundedRectangle(cornerRadius: 6)
-                                                        .strokeBorder(.primary, lineWidth: 2)
-                                                }
-                                            }
-                                            .contentShape(RoundedRectangle(cornerRadius: 6))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(scheduleDays.contains(day) ? .isSelected : [])
-                                }
-                            }
-
-                            if scheduleDays.isEmpty {
-                                Text(L10n.supplementDaysRequired)
-                                    .font(.ledger(.caption))
-                                    .foregroundStyle(.red)
-                            }
-                        }
-                    }
-
-                    Picker(L10n.timeOfDay, selection: $timeOfDay) {
-                        Text(L10n.morning).tag("morning")
-                        Text(L10n.noon).tag("noon")
-                        Text(L10n.evening).tag("evening")
-                        Text(L10n.anytime).tag("anytime")
-                    }
-                }
-
-                remindersSection
-
-                Section {
-                    Toggle(L10n.active, isOn: $isActive)
-                }
-
-                Section(L10n.ingredients) {
-                    ForEach($ingredientRows) { $row in
-                        HStack {
-                            TextField(L10n.name, text: $row.name)
-                            TextField(L10n.dose, text: $row.dosage)
-                                .keyboardType(.decimalPad)
-                                .frame(width: 60)
-                            TextField(L10n.unit, text: $row.dosageUnit)
-                                .frame(width: 40)
-                        }
-                    }
-                    .onDelete { indices in
-                        ingredientRows.remove(atOffsets: indices)
-                        if ingredientRows.isEmpty {
-                            ingredientRows = [IngredientInputRow()]
-                        }
-                    }
-
-                    Button {
-                        ingredientRows.append(IngredientInputRow())
-                    } label: {
-                        Label(L10n.add, systemImage: "plus")
-                    }
-                }
+                SupplementScheduleFields(
+                    scheduleType: $scheduleType,
+                    scheduleDays: $scheduleDays,
+                    timeOfDay: $timeOfDay
+                )
+                SupplementReminderFields(
+                    reminderTimes: $reminderTimes,
+                    notificationsAuthorized: $notificationsAuthorized,
+                    timeOfDay: timeOfDay
+                )
+                SupplementIngredientFields(rows: $ingredientRows)
 
                 if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
-                            .font(.ledger(.caption))
-                    }
+                    Text(errorMessage)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.destructive)
+                        .ledgerBlockRow(top: 16)
                 }
+                Color.clear
+                    .frame(height: 16)
+                    .ledgerBlockRow(top: 0)
             }
-            .brandForm()
-            .keyboardDismissable()
-            .navigationTitle(existingSupplement != nil ? L10n.editSupplement : L10n.createSupplement)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerList()
+            .environment(\.defaultMinListRowHeight, 0)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.save) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(!isValid || isSaving)
-                    .fontWeight(.semibold)
                 }
             }
+            .keyboardDismissable()
             .onAppear { prefill() }
         }
+        .ledgerSheetBackground()
     }
 
     private var isValid: Bool {
@@ -287,12 +220,124 @@ struct SupplementEditSheet: View {
     }
 }
 
-private extension SupplementEditSheet {
-    static let maxReminderTimes = 6
+// MARK: - Schedule
+
+/// How often (and on which weekdays) and at what time of day.
+private struct SupplementScheduleFields: View {
+    @Binding var scheduleType: ScheduleType
+    @Binding var scheduleDays: Set<Int>
+    @Binding var timeOfDay: String
+
+    private static let scheduleTypes: [ScheduleType] = [.daily, .everyOtherDay, .weekly, .specificDays]
+    private static let timesOfDay = ["morning", "noon", "evening", "anytime"]
+
+    private static func scheduleLabel(_ type: ScheduleType) -> String {
+        switch type {
+        case .daily: L10n.daily
+        case .everyOtherDay: L10n.everyOtherDay
+        case .weekly: L10n.weekly
+        case .specificDays: L10n.custom
+        }
+    }
+
+    private static func timeOfDayLabel(_ time: String) -> String {
+        switch time {
+        case "morning": L10n.morning
+        case "noon": L10n.noon
+        case "evening": L10n.evening
+        default: L10n.anytime
+        }
+    }
+
+    var body: some View {
+        LedgerSectionHeader(L10n.schedule)
+            .ledgerBlockRow(top: 26)
+        LedgerChoiceRow(
+            label: L10n.type,
+            selection: $scheduleType,
+            options: Self.scheduleTypes,
+            title: { Self.scheduleLabel($0) }
+        )
+        .ledgerListRow()
+        if SupplementFormValidator.requiresScheduleDays(scheduleType) {
+            SupplementWeekdayPicker(scheduleDays: $scheduleDays)
+                .padding(.vertical, 10)
+                .ledgerListRow()
+        }
+        LedgerChoiceRow(
+            label: L10n.timeOfDay,
+            selection: $timeOfDay,
+            options: Self.timesOfDay,
+            title: { Self.timeOfDayLabel($0) }
+        )
+        .ledgerListRow()
+    }
+}
+
+/// Seven outlined day buttons, the chosen ones solid ink; a destructive line
+/// when none is chosen.
+private struct SupplementWeekdayPicker: View {
+    @Binding var scheduleDays: Set<Int>
+
+    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                ForEach(0 ..< 7, id: \.self) { day in
+                    dayButton(day)
+                }
+            }
+            if scheduleDays.isEmpty {
+                Text(L10n.supplementDaysRequired)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
+            }
+        }
+    }
+
+    private func dayButton(_ day: Int) -> some View {
+        let isSelected = scheduleDays.contains(day)
+        let shape = RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+        return Button {
+            if isSelected {
+                scheduleDays.remove(day)
+            } else {
+                scheduleDays.insert(day)
+            }
+        } label: {
+            Text(L10n.supplementWeekdays[day])
+                .ledgerType(isSelected ? .labelStrong : .labelMedium)
+                .foregroundStyle(isSelected ? Ledger.onInk : Ledger.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(isSelected ? Ledger.ink : Ledger.ground, in: shape)
+                .overlay { shape.strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule) }
+                .contentShape(shape)
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - Reminders
+
+/// Reminder times, plus the permission prompt.
+///
+/// Permission is requested when the *first* time is added — the moment of intent.
+/// Times save either way: they are server-side data other devices act on, and only
+/// this phone's delivery is gated.
+private struct SupplementReminderFields: View {
+    @Binding var reminderTimes: [String]
+    @Binding var notificationsAuthorized: Bool
+    let timeOfDay: String
+
+    private static let maxReminderTimes = 6
 
     /// The label is only a grouping header, but it's the best hint we have for what clock
     /// time the user actually means, so it seeds the first row.
-    static func defaultReminderTime(for timeOfDay: String) -> String {
+    private static func defaultReminderTime(for timeOfDay: String) -> String {
         switch timeOfDay {
         case "noon": "12:00"
         case "evening": "20:00"
@@ -300,52 +345,55 @@ private extension SupplementEditSheet {
         }
     }
 
-    /// Reminder times, plus the permission prompt.
-    ///
-    /// Permission is requested when the *first* time is added — the moment of intent.
-    /// Times save either way: they are server-side data other devices act on, and only
-    /// this phone's delivery is gated.
-    var remindersSection: some View {
-        Section {
-            if reminderTimes.isEmpty {
-                Text(L10n.noReminders)
-                    .foregroundStyle(.secondary)
-                    .font(.ledger(.footnote))
-            } else {
-                ForEach(Array(reminderTimes.enumerated()), id: \.offset) { index, _ in
-                    TimePickerRow(selection: reminderBinding(at: index))
-                }
-                .onDelete { offsets in
-                    reminderTimes.remove(atOffsets: offsets)
-                }
+    var body: some View {
+        LedgerSectionHeader(L10n.reminders) {
+            Button(action: addReminderTime) {
+                LedgerIconGlyph(systemImage: "plus", tint: Ledger.accent)
             }
-
-            Button(L10n.addReminderTime, systemImage: "plus") {
-                addReminderTime()
-            }
+            .buttonStyle(.ledgerPress)
             .disabled(reminderTimes.count >= Self.maxReminderTimes)
-
-            if !reminderTimes.isEmpty, !notificationsAuthorized {
-                // A denied authorization can never be re-prompted, so the system settings
-                // page is the only route left.
+            .accessibilityLabel(L10n.addReminderTime)
+            .padding(.vertical, -12)
+            .padding(.trailing, -10)
+        }
+        .ledgerBlockRow(top: 26)
+        .task {
+            notificationsAuthorized = await SupplementReminderScheduler.authorizationStatus() == .authorized
+        }
+        if reminderTimes.isEmpty {
+            Text(L10n.noReminders)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.secondary)
+                .frame(minHeight: 44, alignment: .leading)
+                .ledgerListRow()
+        } else {
+            ForEach(Array(reminderTimes.enumerated()), id: \.offset) { index, _ in
+                LedgerTimePickerRow(L10n.ledgerBodyReminderNumber(index + 1), selection: reminderBinding(at: index))
+                    .ledgerListRow()
+            }
+            .onDelete { offsets in
+                reminderTimes.remove(atOffsets: offsets)
+            }
+        }
+        if !reminderTimes.isEmpty, !notificationsAuthorized {
+            // A denied authorization can never be re-prompted, so the system settings
+            // page is the only route left.
+            VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.notificationsDisabled)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.red)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
                 Button(L10n.openSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
+                .buttonStyle(.ledgerTertiary)
             }
-        } header: {
-            Text(L10n.reminders)
-        }
-        .task {
-            notificationsAuthorized = await SupplementReminderScheduler.authorizationStatus() == .authorized
+            .ledgerBlockRow(top: 10)
         }
     }
 
-    func addReminderTime() {
+    private func addReminderTime() {
         let isFirst = reminderTimes.isEmpty
         // Prefer the label's time, then the other presets, so a second row can't silently
         // collide with the first.
@@ -359,13 +407,13 @@ private extension SupplementEditSheet {
         }
     }
 
-    /// Bridges the stored "HH:MM" string to the DatePicker's Date. Writes the row in
+    /// Bridges the stored "HH:MM" string to the picker's Date. Writes the row in
     /// place and leaves the order alone: the picker fires on every wheel stop, so
     /// re-sorting here would shuffle the row out from under the wheel mid-edit and
     /// de-duplicating would shorten the list while a later row is still bound to its
     /// old index. `save()` sorts and de-duplicates once, which is all the server (and
     /// the notification identifiers) need.
-    func reminderBinding(at index: Int) -> Binding<Date> {
+    private func reminderBinding(at index: Int) -> Binding<Date> {
         Binding(
             get: {
                 guard reminderTimes.indices.contains(index) else { return Date() }
@@ -382,5 +430,84 @@ private extension SupplementEditSheet {
                 )
             }
         )
+    }
+}
+
+// MARK: - Ingredients
+
+/// One block per ingredient: its number with a remove button, the name, and
+/// the dose and unit side by side, all outlined.
+private struct SupplementIngredientFields: View {
+    @Binding var rows: [SupplementEditSheet.IngredientInputRow]
+
+    var body: some View {
+        LedgerSectionHeader(L10n.ledgerBodyIngredientsCount(rows.count)) {
+            Button {
+                rows.append(SupplementEditSheet.IngredientInputRow())
+            } label: {
+                LedgerIconGlyph(systemImage: "plus", tint: Ledger.accent)
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityLabel(L10n.add)
+            .padding(.vertical, -12)
+            .padding(.trailing, -10)
+        }
+        .ledgerBlockRow(top: 26)
+        ForEach($rows) { $row in
+            SupplementIngredientBlock(
+                number: (rows.firstIndex { $0.id == row.id } ?? 0) + 1,
+                row: $row,
+                onRemove: { remove(row.id) }
+            )
+            .ledgerListRow()
+        }
+        .onDelete { indices in
+            rows.remove(atOffsets: indices)
+            if rows.isEmpty {
+                rows = [SupplementEditSheet.IngredientInputRow()]
+            }
+        }
+    }
+
+    private func remove(_ id: UUID) {
+        rows.removeAll { $0.id == id }
+        if rows.isEmpty {
+            rows = [SupplementEditSheet.IngredientInputRow()]
+        }
+    }
+}
+
+private struct SupplementIngredientBlock: View {
+    let number: Int
+    @Binding var row: SupplementEditSheet.IngredientInputRow
+    let onRemove: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var unitWidth: CGFloat = 88
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L10n.ledgerBodyIngredientNumber(number))
+                    .ledgerType(.eyebrow)
+                    .foregroundStyle(Ledger.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                LedgerIconButton(systemImage: "xmark", accessibilityLabel: L10n.delete, tint: Ledger.secondary, action: onRemove)
+                    .padding(.trailing, -10)
+            }
+            TextField(L10n.name, text: $row.name)
+                .ledgerOutlinedField()
+            HStack(spacing: 8) {
+                TextField(L10n.dose, text: $row.dosage)
+                    .keyboardType(.decimalPad)
+                    .ledgerType(.rowValueLarge)
+                    .ledgerOutlinedField()
+                TextField(L10n.unit, text: $row.dosageUnit)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .ledgerOutlinedField()
+                    .frame(width: unitWidth)
+            }
+        }
+        .padding(.vertical, 12)
     }
 }
