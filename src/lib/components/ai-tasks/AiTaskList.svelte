@@ -1,8 +1,7 @@
 <script lang="ts">
 	import AiTaskCard from '$lib/components/ai-tasks/AiTaskCard.svelte';
-	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import type { AiTask } from '$lib/services/ai-task-service.svelte';
 	import { hasUnreadReply, isCorrectionActive } from '$lib/utils/claude-tasks';
 	import * as m from '$lib/paraglide/messages';
@@ -17,109 +16,91 @@
 
 	let { tasks, onEdit, onDismiss, onDelete }: Props = $props();
 
+	type TabId = 'pending' | 'completed' | 'dismissed';
+
 	const pending = $derived(tasks.filter((t) => t.status === 'pending'));
 	const dismissed = $derived(tasks.filter((t) => t.status === 'dismissed'));
 	const completed = $derived(tasks.filter((t) => t.status === 'completed'));
-	const hasUnread = $derived(dismissed.some((t) => !t.acknowledgedAt));
-
-	const PER_PAGE = 10;
-	let pendingPage = $state(1);
-	let dismissedPage = $state(1);
-	let completedPage = $state(1);
-	const pageOf = (list: AiTask[], page: number) =>
-		list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-
-	let completedOpen = $state(false);
+	const dismissedNews = $derived(dismissed.some((t) => !t.acknowledgedAt));
 	// A reply in progress or an answer not read yet keeps its task in view.
 	const completedNews = $derived(
 		completed.some((task) => isCorrectionActive(task) || hasUnreadReply(task))
 	);
+
+	const PER_PAGE = 10;
+	let pages = $state<Record<TabId, number>>({ pending: 1, completed: 1, dismissed: 1 });
+	const pageOf = (list: AiTask[], page: number) =>
+		list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+	let tab = $state<TabId>('pending');
+	let picked = false;
+	// News is not hidden behind a tab: with nothing pending, open the tab that has it.
 	$effect(() => {
-		if (completedNews) completedOpen = true;
+		if (picked || tasks.length === 0) return;
+		picked = true;
+		if (pending.length > 0) return;
+		if (dismissedNews) tab = 'dismissed';
+		else if (completedNews) tab = 'completed';
 	});
-	// A dismissal is news; it should not be hidden behind a closed section.
-	let dismissedOpen = $state(true);
+
+	const tabs = $derived([
+		{ id: 'pending', label: m.ai_tasks_pending_title(), count: pending.length },
+		{ id: 'completed', label: m.ai_tasks_status_completed(), count: completed.length },
+		{ id: 'dismissed', label: m.ai_tasks_status_dismissed(), count: dismissed.length }
+	]);
+
+	const lists = $derived<Record<TabId, AiTask[]>>({ pending, completed, dismissed });
+	const emptyText: Record<TabId, () => string> = {
+		pending: () => m.ai_tasks_pending_empty(),
+		completed: () => m.ledger_settings_ai_completed_empty(),
+		dismissed: () => m.ledger_settings_ai_dismissed_empty()
+	};
 </script>
 
 {#if tasks.length === 0}
-	<div class="flex flex-col items-center gap-3 py-12 text-center">
-		<Sparkles class="size-16 text-muted-foreground/40" />
-		<div class="space-y-1">
-			<p class="font-medium">{m.ai_tasks_empty_title()}</p>
-			<p class="mx-auto max-w-sm text-sm text-muted-foreground">
-				{m.ai_tasks_empty_description()}
-			</p>
-		</div>
-	</div>
+	<EmptyState title={m.ai_tasks_empty_title()} message={m.ai_tasks_empty_description()} />
 {:else}
-	<div class="space-y-5">
-		<div class="space-y-2">
-			<h2 class="text-sm font-medium text-muted-foreground">{m.ai_tasks_pending_title()}</h2>
-			{#if pending.length === 0}
-				<p
-					class="rounded-lg border border-dashed border-border/60 px-3 py-4 text-center text-sm text-muted-foreground"
-				>
-					{m.ai_tasks_pending_empty()}
-				</p>
-			{:else}
-				<div class="space-y-2">
-					{#each pageOf(pending, pendingPage) as task (task.id)}
-						<AiTaskCard {task} {onEdit} {onDismiss} {onDelete} />
-					{/each}
-					<ListPagination
-						count={pending.length}
-						perPage={PER_PAGE}
-						bind:page={pendingPage}
-						class="mt-2"
-					/>
-				</div>
-			{/if}
-		</div>
-
-		{#if dismissed.length > 0}
-			<Collapsible.Root bind:open={dismissedOpen}>
-				<Collapsible.Trigger
-					class="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-sm font-medium hover:bg-accent {hasUnread
-						? 'text-violet-700 dark:text-violet-300'
-						: 'text-muted-foreground'}"
-				>
-					<ChevronDown class="size-4 transition-transform [[data-state=closed]_&]:-rotate-90" />
-					{m.ai_tasks_dismissed_title({ count: String(dismissed.length) })}
-				</Collapsible.Trigger>
-				<Collapsible.Content class="space-y-2 pt-2">
-					{#each pageOf(dismissed, dismissedPage) as task (task.id)}
-						<AiTaskCard {task} {onDelete} />
-					{/each}
-					<ListPagination
-						count={dismissed.length}
-						perPage={PER_PAGE}
-						bind:page={dismissedPage}
-						class="mt-2"
-					/>
-				</Collapsible.Content>
-			</Collapsible.Root>
-		{/if}
-
-		{#if completed.length > 0}
-			<Collapsible.Root bind:open={completedOpen}>
-				<Collapsible.Trigger
-					class="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent"
-				>
-					<ChevronDown class="size-4 transition-transform [[data-state=closed]_&]:-rotate-90" />
-					{m.ai_tasks_completed_title({ count: String(completed.length) })}
-				</Collapsible.Trigger>
-				<Collapsible.Content class="space-y-2 pt-2">
-					{#each pageOf(completed, completedPage) as task (task.id)}
-						<AiTaskCard {task} {onDelete} />
-					{/each}
-					<ListPagination
-						count={completed.length}
-						perPage={PER_PAGE}
-						bind:page={completedPage}
-						class="mt-2"
-					/>
-				</Collapsible.Content>
-			</Collapsible.Root>
-		{/if}
+	<div class="flex flex-col">
+		<UnderlineTabs
+			{tabs}
+			value={tab}
+			onChange={(id) => (tab = id as TabId)}
+			label={m.nav_ai_tasks()}
+			idPrefix="ai-tasks"
+		/>
+		{#each tabs as t (t.id)}
+			{@const id = t.id as TabId}
+			{@const list = lists[id]}
+			<div
+				role="tabpanel"
+				id="ai-tasks-panel-{id}"
+				aria-labelledby="ai-tasks-tab-{id}"
+				hidden={tab !== id}
+				class="flex flex-col"
+			>
+				{#if tab === id}
+					{#if list.length === 0}
+						<p class="type-body-dense border-b border-hairline py-6 text-ink-secondary">
+							{emptyText[id]()}
+						</p>
+					{:else}
+						{#each pageOf(list, pages[id]) as task (task.id)}
+							<AiTaskCard
+								{task}
+								onEdit={id === 'pending' ? onEdit : undefined}
+								onDismiss={id === 'pending' ? onDismiss : undefined}
+								{onDelete}
+							/>
+						{/each}
+						<ListPagination
+							count={list.length}
+							perPage={PER_PAGE}
+							bind:page={pages[id]}
+							class="mt-4"
+						/>
+					{/if}
+				{/if}
+			</div>
+		{/each}
 	</div>
 {/if}

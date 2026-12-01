@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { Label } from '$lib/components/ui/label/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import * as m from '$lib/paraglide/messages';
 	import { formatUsd } from '$lib/components/admin/format';
 	import {
@@ -36,14 +36,22 @@
 
 	const claudeOption = $derived(resolveClaudeOption(processor, claude));
 
-	const processorLabel = (value: AiTaskProcessor) =>
-		value === 'device'
-			? m.settings_ai_task_processor_device()
-			: value === 'claude'
-				? claudeOption === 'unavailable'
-					? m.settings_ai_task_processor_claude_unavailable()
-					: m.settings_ai_task_processor_claude()
-				: m.settings_ai_task_processor_assistant();
+	const processorOptions = $derived([
+		{ value: 'assistant', label: m.settings_ai_task_processor_assistant() },
+		{ value: 'device', label: m.settings_ai_task_processor_device() },
+		...(claudeOption !== 'hidden'
+			? [
+					{
+						value: 'claude',
+						label:
+							claudeOption === 'unavailable'
+								? m.settings_ai_task_processor_claude_unavailable()
+								: m.settings_ai_task_processor_claude(),
+						disabled: claudeOption === 'unavailable'
+					}
+				]
+			: [])
+	]);
 
 	async function save(next: { aiTaskProcessor: AiTaskProcessor; aiTaskAutoLog: boolean }) {
 		try {
@@ -70,76 +78,56 @@
 	}
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{m.settings_ai_task_processor_title()}</Card.Title>
-		<Card.Description>{m.settings_ai_task_processor_desc()}</Card.Description>
-	</Card.Header>
-	<Card.Content class="space-y-4">
-		<div class="grid gap-1.5">
-			<Label for="ai-task-processor">{m.settings_ai_task_processor_label()}</Label>
-			<Select.Root type="single" value={processor} onValueChange={selectProcessor}>
-				<Select.Trigger id="ai-task-processor" class="w-full">
-					{processorLabel(processor)}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="assistant">{m.settings_ai_task_processor_assistant()}</Select.Item>
-					<Select.Item value="device">{m.settings_ai_task_processor_device()}</Select.Item>
-					{#if claudeOption !== 'hidden'}
-						<Select.Item value="claude" disabled={claudeOption === 'unavailable'}>
-							{claudeOption === 'unavailable'
-								? m.settings_ai_task_processor_claude_unavailable()
-								: m.settings_ai_task_processor_claude()}
-						</Select.Item>
-					{/if}
-				</Select.Content>
-			</Select.Root>
-		</div>
+<SettingsSubheader
+	title={m.settings_ai_task_processor_title()}
+	description={m.settings_ai_task_processor_desc()}
+/>
+<SettingChoiceRow
+	id="ai-task-processor"
+	label={m.settings_ai_task_processor_label()}
+	value={processor}
+	options={processorOptions}
+	onChange={selectProcessor}
+/>
 
+{#if claudeOption !== 'hidden' || processor === 'device'}
+	<div class="flex flex-col gap-2 border-b border-hairline py-3">
 		{#if claudeOption === 'unavailable'}
-			<p
-				class="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"
-				data-testid="claude-unavailable-hint"
-			>
-				<TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+			<p class="type-label text-warning" data-testid="claude-unavailable-hint">
 				{m.settings_ai_task_processor_claude_unavailable_hint()}
 			</p>
 		{/if}
+		{#if claudeOption === 'selectable' && processor === 'claude' && claude?.remainingBudgetUsd != null}
+			<p class="type-label text-ink-secondary" data-testid="claude-remaining-budget">
+				<NumText
+					format={(amount) => m.settings_ai_task_processor_claude_remaining({ amount })}
+					value={formatUsd(claude.remainingBudgetUsd)}
+				/>
+			</p>
+		{/if}
+		{#if processor === 'device'}
+			<p class="type-label text-ink-secondary">{m.settings_ai_task_processor_device_hint()}</p>
+		{/if}
 		{#if claudeOption !== 'hidden'}
-			<p class="text-xs text-muted-foreground" data-testid="claude-privacy-note">
+			<p class="type-label text-ink-secondary" data-testid="claude-privacy-note">
 				{m.settings_ai_task_processor_claude_privacy()}
 			</p>
 		{/if}
-		{#if claudeOption === 'selectable' && processor === 'claude' && claude?.remainingBudgetUsd != null}
-			<p class="text-xs text-muted-foreground" data-testid="claude-remaining-budget">
-				{m.settings_ai_task_processor_claude_remaining({
-					amount: formatUsd(claude.remainingBudgetUsd)
-				})}
-			</p>
-		{/if}
+	</div>
+{/if}
 
-		{#if processor === 'device'}
-			<p class="text-muted-foreground text-xs">
-				{m.settings_ai_task_processor_device_hint()}
-			</p>
-		{/if}
-
-		{#if processor === 'device' || processor === 'claude'}
-			<div class="flex items-center justify-between gap-3 rounded-md border p-3">
-				<div class="space-y-0.5">
-					<Label for="ai-task-auto-log">{m.settings_ai_task_auto_log_label()}</Label>
-					{#if processor === 'claude'}
-						{#if claudeOption === 'selectable'}
-							<p class="text-xs text-muted-foreground">
-								{m.settings_ai_task_auto_log_hint_claude()}
-							</p>
-						{/if}
-					{:else}
-						<p class="text-xs text-muted-foreground">{m.settings_ai_task_auto_log_hint()}</p>
-					{/if}
-				</div>
-				<Switch id="ai-task-auto-log" checked={autoLog} onCheckedChange={toggleAutoLog} />
-			</div>
-		{/if}
-	</Card.Content>
-</Card.Root>
+{#if processor === 'device' || processor === 'claude'}
+	<SettingRow
+		label={m.settings_ai_task_auto_log_label()}
+		description={processor === 'claude'
+			? claudeOption === 'selectable'
+				? m.settings_ai_task_auto_log_hint_claude()
+				: undefined
+			: m.settings_ai_task_auto_log_hint()}
+		labelFor="ai-task-auto-log"
+	>
+		{#snippet control()}
+			<Switch id="ai-task-auto-log" checked={autoLog} onCheckedChange={toggleAutoLog} />
+		{/snippet}
+	</SettingRow>
+{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button/index.js';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import { commandPalette } from '$lib/stores/command-palette.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import Search from '@lucide/svelte/icons/search';
@@ -13,28 +13,19 @@
 </script>
 
 {#if compact}
-	<Button
-		variant="ghost"
-		size="icon"
-		class="size-9 shrink-0"
-		aria-label={m.command_open()}
+	<HeaderAction
+		label={m.command_open()}
+		icon={Search}
 		onclick={() => (commandPalette.open = true)}
-	>
-		<Search class="size-5" />
-	</Button>
+	/>
 {:else}
-	<Button
-		variant="outline"
-		size="sm"
-		class="text-muted-foreground w-56 justify-start gap-2 font-normal"
+	<button
+		type="button"
+		class="flex h-11 w-56 items-center gap-2.5 rounded-[10px] border-[1.5px] border-ink bg-ground px-3.5 text-left text-ink-secondary transition-colors hover:bg-raised"
 		onclick={() => (commandPalette.open = true)}
 	>
-		<Search class="size-4" />
-		<span>{m.command_open()}</span>
-		<kbd
-			class="bg-muted text-muted-foreground ms-auto rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium"
-		>
-			{isApple ? '⌘K' : 'Ctrl K'}
-		</kbd>
-	</Button>
+		<Search class="size-[18px] shrink-0 text-ink" strokeWidth={2} />
+		<span class="min-w-0 flex-1 truncate text-sm">{m.command_open()}</span>
+		<kbd class="num shrink-0 text-xs text-ink-tertiary">{isApple ? '⌘K' : 'Ctrl K'}</kbd>
+	</button>
 {/if}

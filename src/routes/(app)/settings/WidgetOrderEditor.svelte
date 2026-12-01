@@ -1,15 +1,31 @@
+<script lang="ts" module>
+	export type WidgetVisibility = {
+		chart: boolean;
+		favorites: boolean;
+		recipeSuggestions: boolean;
+		supplements: boolean;
+		weight: boolean;
+		mealBreakdown: boolean;
+		topFoods: boolean;
+		sleep: boolean;
+		fasting: boolean;
+		water: boolean;
+		activity: boolean;
+		notes: boolean;
+	};
+</script>
+
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import * as m from '$lib/paraglide/messages';
 
-	const WIDGET_KEYS = ['chart', 'favorites', 'supplements', 'weight', 'summary', 'daylog'] as const;
-	type WidgetKey = (typeof WIDGET_KEYS)[number];
+	type WidgetDef = { name: () => string; desc: () => string };
 
-	const WIDGET_DEFS: Record<WidgetKey, { name: () => string; desc: () => string }> &
-		Record<string, { name: () => string; desc: () => string }> = {
+	const WIDGET_DEFS: Record<string, WidgetDef> = {
 		fasting: {
 			name: () => m.settings_widget_fasting(),
 			desc: () => m.settings_widget_fasting_desc()
@@ -25,10 +41,6 @@
 		notes: {
 			name: () => m.settings_widget_notes(),
 			desc: () => m.settings_widget_notes_desc()
-		},
-		chart: {
-			name: () => m.settings_section_chart(),
-			desc: () => m.settings_section_chart_desc()
 		},
 		streaks: {
 			name: () => m.settings_section_streaks(),
@@ -62,29 +74,26 @@
 			name: () => m.settings_widget_sleep(),
 			desc: () => m.settings_widget_sleep_desc()
 		},
-		summary: {
-			name: () => m.settings_section_summary(),
-			desc: () => m.settings_section_summary_desc()
-		},
 		daylog: {
 			name: () => m.settings_section_daylog(),
 			desc: () => m.settings_section_daylog_desc()
 		}
 	};
 
-	export type WidgetVisibility = {
-		chart: boolean;
-		favorites: boolean;
-		recipeSuggestions: boolean;
-		supplements: boolean;
-		weight: boolean;
-		mealBreakdown: boolean;
-		topFoods: boolean;
-		sleep: boolean;
-		fasting: boolean;
-		water: boolean;
-		activity: boolean;
-		notes: boolean;
+	// Which preference switches each section on and off; sections without one
+	// (the day log, streaks) are always shown.
+	const TOGGLES: Record<string, { pref: string; key: keyof WidgetVisibility }> = {
+		favorites: { pref: 'showFavoritesWidget', key: 'favorites' },
+		'recipe-suggestions': { pref: 'showRecipeSuggestionsWidget', key: 'recipeSuggestions' },
+		supplements: { pref: 'showSupplementsWidget', key: 'supplements' },
+		weight: { pref: 'showWeightWidget', key: 'weight' },
+		'meal-breakdown': { pref: 'showMealBreakdownWidget', key: 'mealBreakdown' },
+		'top-foods': { pref: 'showTopFoodsWidget', key: 'topFoods' },
+		sleep: { pref: 'showSleepWidget', key: 'sleep' },
+		fasting: { pref: 'showFastingWidget', key: 'fasting' },
+		water: { pref: 'showWaterWidget', key: 'water' },
+		activity: { pref: 'showActivityWidget', key: 'activity' },
+		notes: { pref: 'showNotesWidget', key: 'notes' }
 	};
 
 	type Props = {
@@ -95,13 +104,14 @@
 
 	let { order, visibility, onSavePreference }: Props = $props();
 
-	let widgetOrder = $state<
-		Array<{ id: string; name: () => string; desc: () => string; key: string }>
-	>([]);
+	let open = $state(false);
+	let widgetOrder = $state<Array<{ id: string; key: string } & WidgetDef>>([]);
 
-	// Placeholder for older clients that still render the combined day card; it
-	// keeps its slot in the saved order but has no row here.
-	const HIDDEN_KEYS = new Set(['day-properties']);
+	// Keys that keep their slot in the saved order but have no row here:
+	// 'day-properties' is a placeholder for older clients that still render the
+	// combined day card; 'chart' and 'summary' are the headline and the macro
+	// columns, which Today always shows now. Older apps still read their slots.
+	const HIDDEN_KEYS = new Set(['day-properties', 'chart', 'summary']);
 
 	$effect(() => {
 		widgetOrder = order
@@ -114,6 +124,10 @@
 			}));
 	});
 
+	const shownCount = $derived(
+		widgetOrder.filter((w) => !TOGGLES[w.key] || visibility[TOGGLES[w.key].key]).length
+	);
+
 	const handleSort = (event: any) => {
 		const { draggedItemIndex, targetItemIndex } = event;
 		if (draggedItemIndex == null || targetItemIndex == null) return;
@@ -124,86 +138,51 @@
 	};
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{m.settings_dashboard_sections()}</Card.Title>
-	</Card.Header>
-	<Card.Content>
-		<SortableList.Root gap={8} ondrop={handleSort}>
-			{#each widgetOrder as widget, index (widget.id)}
-				<SortableList.Item id={widget.id} {index}>
-					<div class="flex items-center gap-3 rounded-md border p-3">
-						<SortableList.ItemHandle>
-							<GripVertical class="text-muted-foreground h-5 w-5 cursor-grab" />
-						</SortableList.ItemHandle>
-						<div class="flex-1">
-							<p class="text-sm font-medium">{widget.name()}</p>
-							<p class="text-muted-foreground text-xs">{widget.desc()}</p>
-						</div>
-						{#if widget.key === 'chart'}
-							<Switch
-								checked={visibility.chart}
-								onCheckedChange={(v) => onSavePreference('showChartWidget', v)}
-							/>
-						{:else if widget.key === 'favorites'}
-							<Switch
-								checked={visibility.favorites}
-								onCheckedChange={(v) => onSavePreference('showFavoritesWidget', v)}
-							/>
-						{:else if widget.key === 'recipe-suggestions'}
-							<Switch
-								checked={visibility.recipeSuggestions}
-								onCheckedChange={(v) => onSavePreference('showRecipeSuggestionsWidget', v)}
-							/>
-						{:else if widget.key === 'supplements'}
-							<Switch
-								checked={visibility.supplements}
-								onCheckedChange={(v) => onSavePreference('showSupplementsWidget', v)}
-							/>
-						{:else if widget.key === 'weight'}
-							<Switch
-								checked={visibility.weight}
-								onCheckedChange={(v) => onSavePreference('showWeightWidget', v)}
-							/>
-						{:else if widget.key === 'meal-breakdown'}
-							<Switch
-								checked={visibility.mealBreakdown}
-								onCheckedChange={(v) => onSavePreference('showMealBreakdownWidget', v)}
-							/>
-						{:else if widget.key === 'top-foods'}
-							<Switch
-								checked={visibility.topFoods}
-								onCheckedChange={(v) => onSavePreference('showTopFoodsWidget', v)}
-							/>
-						{:else if widget.key === 'sleep'}
-							<Switch
-								checked={visibility.sleep}
-								onCheckedChange={(v) => onSavePreference('showSleepWidget', v)}
-							/>
-						{:else if widget.key === 'fasting'}
-							<Switch
-								checked={visibility.fasting}
-								onCheckedChange={(v) => onSavePreference('showFastingWidget', v)}
-							/>
-						{:else if widget.key === 'water'}
-							<Switch
-								checked={visibility.water}
-								onCheckedChange={(v) => onSavePreference('showWaterWidget', v)}
-							/>
-						{:else if widget.key === 'activity'}
-							<Switch
-								checked={visibility.activity}
-								onCheckedChange={(v) => onSavePreference('showActivityWidget', v)}
-							/>
-						{:else if widget.key === 'notes'}
-							<Switch
-								checked={visibility.notes}
-								onCheckedChange={(v) => onSavePreference('showNotesWidget', v)}
-							/>
+<SettingRow
+	label={m.ledger_settings_dashboard_layout()}
+	value={m.ledger_settings_count_of({
+		count: String(shownCount),
+		total: String(widgetOrder.length)
+	})}
+	chevron
+	onclick={() => (open = true)}
+/>
+
+<ResponsiveModal
+	bind:open
+	title={m.ledger_settings_dashboard_layout()}
+	description={m.ledger_settings_dashboard_layout_desc()}
+	openFull
+>
+	<SortableList.Root gap={0} ondrop={handleSort}>
+		{#each widgetOrder as widget, index (widget.id)}
+			{@const toggle = TOGGLES[widget.key]}
+			<SortableList.Item id={widget.id} {index}>
+				<div class="flex min-h-15 items-center gap-2 border-b border-hairline bg-ground">
+					<SortableList.ItemHandle>
+						<span
+							class="-ml-2 flex size-9 cursor-grab items-center justify-center text-ink-tertiary"
+						>
+							<GripVertical class="size-[18px]" />
+						</span>
+					</SortableList.ItemHandle>
+					<div class="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5">
+						{#if toggle}
+							<label for="widget-{widget.key}" class="type-body text-ink">{widget.name()}</label>
+						{:else}
+							<span class="type-body text-ink">{widget.name()}</span>
 						{/if}
+						<span class="type-label text-ink-secondary">{widget.desc()}</span>
 					</div>
-				</SortableList.Item>
-			{/each}
-		</SortableList.Root>
-	</Card.Content>
-</Card.Root>
+					{#if toggle}
+						<Switch
+							id="widget-{widget.key}"
+							checked={visibility[toggle.key]}
+							onCheckedChange={(v) => onSavePreference(toggle.pref, v)}
+						/>
+					{/if}
+				</div>
+			</SortableList.Item>
+		{/each}
+	</SortableList.Root>
+</ResponsiveModal>

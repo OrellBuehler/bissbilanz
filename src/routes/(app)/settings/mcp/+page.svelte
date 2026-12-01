@@ -1,29 +1,34 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
+	import CodeBlock from '$lib/components/settings/CodeBlock.svelte';
+	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Copy from '@lucide/svelte/icons/copy';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import Plug from '@lucide/svelte/icons/plug';
+	import Link2 from '@lucide/svelte/icons/link-2';
+	import Unlink from '@lucide/svelte/icons/unlink';
 	import QrCode from '$lib/components/shared/QrCode.svelte';
 	import { CHATGPT_URL, claudeInstallUrl } from '$lib/mcp-connect';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	type CopyField = 'clientId' | 'clientSecret' | 'serverUrl' | 'chatgptUrl' | 'codeCommand';
-	let copiedField: CopyField | null = $state(null);
+	let chatgptCopied = $state(false);
 	let newRedirectUri = $state('');
 	let advancedOpen = $state(false);
 	let clientsOpen = $state(false);
+
+	let revokeForm = $state<HTMLFormElement | null>(null);
+	let revokeClientId = $state('');
+	let revokeOpen = $state(false);
 
 	let activeClientSecret = $derived(form?.clientSecret || data.clientSecret);
 	let codeCommand = $derived(`claude mcp add --transport http bissbilanz ${data.serverUrl}`);
@@ -34,17 +39,26 @@
 		)
 	);
 
-	async function copyToClipboard(text: string, field: CopyField) {
+	async function copyServerUrl() {
+		if (!data.serverUrl) return;
 		try {
-			await navigator.clipboard.writeText(text);
-			copiedField = field;
-			setTimeout(() => {
-				copiedField = null;
-			}, 2000);
+			await navigator.clipboard.writeText(data.serverUrl);
+			chatgptCopied = true;
+			setTimeout(() => (chatgptCopied = false), 2000);
 		} catch (err) {
 			console.error('Failed to copy:', err);
 		}
 	}
+
+	const askRevoke = (clientId: string) => {
+		revokeClientId = clientId;
+		revokeOpen = true;
+	};
+
+	const confirmRevoke = () => {
+		revokeOpen = false;
+		revokeForm?.requestSubmit();
+	};
 
 	const chatgptSteps = [
 		m.mcp_chatgpt_step_1,
@@ -69,369 +83,283 @@
 	<title>{m.mcp_page_title()}</title>
 </svelte:head>
 
-<div class="space-y-6">
-	<div>
-		<p class="text-muted-foreground mt-1">
-			{m.mcp_page_description()}
-		</p>
-	</div>
+<!-- A section header that opens and closes its section: eyebrow on the ink rule. -->
+{#snippet disclosureHeader(title: string, id: string, open: boolean, toggle: () => void)}
+	<h2 class="flex">
+		<button
+			type="button"
+			{id}
+			aria-expanded={open}
+			class="flex min-h-11 flex-1 items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2 text-left"
+			onclick={toggle}
+		>
+			<span class="type-eyebrow min-w-0 text-ink">{title}</span>
+			<ChevronDown
+				class={cn(
+					'size-[18px] shrink-0 text-ink-secondary transition-transform',
+					!open && '-rotate-90'
+				)}
+				aria-hidden="true"
+			/>
+		</button>
+	</h2>
+{/snippet}
 
-	<!-- Status -->
-	<div
-		class="flex items-center gap-2 rounded-lg border px-4 py-3 text-sm"
-		role="status"
-		data-testid="mcp-status"
-	>
-		{#if connectedNames.length > 0}
-			<CircleCheck class="size-5 shrink-0 text-green-600" />
-			<span class="font-medium">{m.mcp_status_connected({ names: connectedNames.join(', ') })}</span
+<div class="grid items-start gap-x-14 gap-y-8 xl:grid-cols-2">
+	<div class="flex min-w-0 flex-col gap-8">
+		<p class="type-body max-w-prose text-ink-secondary">{m.mcp_page_description()}</p>
+
+		<LedgerSection title={m.ledger_settings_status()} id="mcp-status-section">
+			<div
+				class="flex min-h-14 items-center gap-3 border-b border-hairline py-3"
+				role="status"
+				data-testid="mcp-status"
 			>
-		{:else}
-			<Plug class="size-5 shrink-0 text-muted-foreground" />
-			<span class="text-muted-foreground">{m.mcp_status_none()}</span>
-		{/if}
-	</div>
+				{#if connectedNames.length > 0}
+					<Link2 class="size-5 shrink-0 text-positive" strokeWidth={2} />
+					<span class="type-body font-semibold break-words text-ink">
+						{m.mcp_status_connected({ names: connectedNames.join(', ') })}
+					</span>
+				{:else}
+					<Unlink class="size-5 shrink-0 text-ink-secondary" strokeWidth={2} />
+					<span class="type-body font-semibold text-ink">{m.mcp_status_none()}</span>
+				{/if}
+			</div>
+		</LedgerSection>
 
-	<!-- Claude -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.mcp_claude_title()}</Card.Title>
-			<Card.Description>{m.mcp_claude_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			<Button href={claudeLink} target="_blank" rel="noopener" class="w-full md:w-auto">
-				<ExternalLink class="size-4" />
+		<LedgerSection title={m.mcp_claude_title()} id="mcp-claude" gap="loose">
+			<p class="type-body pt-1 text-ink">{m.mcp_claude_desc()}</p>
+			<Button
+				href={claudeLink}
+				target="_blank"
+				rel="noopener"
+				size="lg"
+				class="w-full sm:w-auto sm:self-start"
+			>
 				{m.mcp_claude_button()}
+				<ExternalLink class="size-[18px]" />
 			</Button>
-		</Card.Content>
-	</Card.Root>
+		</LedgerSection>
 
-	<!-- ChatGPT -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.mcp_chatgpt_title()}</Card.Title>
-			<Card.Description>{m.mcp_chatgpt_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-4">
-			<ol class="space-y-2 list-decimal list-inside">
-				{#each chatgptSteps as step}
-					<li class="text-sm text-muted-foreground">{step()}</li>
+		<LedgerSection title={m.mcp_chatgpt_title()} id="mcp-chatgpt" gap="loose">
+			<p class="type-body pt-1 text-ink">{m.mcp_chatgpt_desc()}</p>
+			<ol class="flex flex-col gap-3">
+				{#each chatgptSteps as step, i (i)}
+					<li class="flex gap-4">
+						<span class="type-row-value-large w-4 shrink-0 pt-px text-ink-secondary">{i + 1}</span>
+						<span class="type-body text-ink">{step()}</span>
+					</li>
 				{/each}
 			</ol>
-			<div class="flex flex-col gap-2 sm:flex-row">
+			<div class="flex flex-col gap-2.5 sm:flex-row">
 				<Button href={CHATGPT_URL} target="_blank" rel="noopener" class="w-full sm:w-auto">
-					<ExternalLink class="size-4" />
 					{m.mcp_chatgpt_open()}
+					<ExternalLink class="size-[18px]" />
 				</Button>
-				<Button
-					variant="outline"
-					class="w-full sm:w-auto"
-					onclick={() => data.serverUrl && copyToClipboard(data.serverUrl, 'chatgptUrl')}
-				>
-					<Copy class="size-4" />
-					{copiedField === 'chatgptUrl' ? m.mcp_copied() : m.mcp_copy_server_url()}
+				<Button variant="outline" class="w-full sm:w-auto" onclick={copyServerUrl}>
+					{#if chatgptCopied}
+						<Check class="size-[18px] text-positive" />
+					{:else}
+						<Copy class="size-[18px]" />
+					{/if}
+					{chatgptCopied ? m.mcp_copied() : m.mcp_copy_server_url()}
 				</Button>
 			</div>
-		</Card.Content>
-	</Card.Root>
+			<p class="type-label text-ink-secondary">{m.mcp_gemini_unavailable()}</p>
+		</LedgerSection>
 
-	<p class="text-sm text-muted-foreground px-1">{m.mcp_gemini_unavailable()}</p>
-
-	<!-- Server URL and QR handoff -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.mcp_desktop_title()}</Card.Title>
-			<Card.Description>{m.mcp_desktop_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-6">
-			<div class="space-y-2">
-				<Label for="serverUrl">{m.mcp_server_url_label()}</Label>
-				<div class="flex gap-2">
-					<Input
-						id="serverUrl"
-						type="text"
-						readonly
-						value={data.serverUrl}
-						class="font-mono text-sm flex-1"
-					/>
-					<Button
-						variant="outline"
-						size="sm"
-						onclick={() => data.serverUrl && copyToClipboard(data.serverUrl, 'serverUrl')}
-					>
-						{copiedField === 'serverUrl' ? m.mcp_copied() : m.mcp_copy()}
-					</Button>
-				</div>
+		<LedgerSection title={m.mcp_desktop_title()} id="mcp-desktop" gap="loose">
+			<p class="type-body pt-1 text-ink-secondary">{m.mcp_desktop_desc()}</p>
+			<div class="flex flex-col gap-2">
+				<p class="type-eyebrow text-ink-secondary" id="mcp-server-url-label">
+					{m.mcp_server_url_label()}
+				</p>
+				<CodeBlock value={data.serverUrl ?? ''} label={m.mcp_server_url_label()} />
 			</div>
+			<div class="self-start overflow-hidden rounded-[10px] border border-hairline">
+				<QrCode value={claudeLink} label={m.mcp_qr_label()} class="block size-48" />
+			</div>
+		</LedgerSection>
+	</div>
 
-			<QrCode
-				value={claudeLink}
-				label={m.mcp_qr_label()}
-				class="mx-auto size-48 rounded-md border"
-			/>
-		</Card.Content>
-	</Card.Root>
-
-	<!-- Claude Code and other MCP clients -->
-	<Collapsible.Root bind:open={clientsOpen}>
-		<Card.Root>
-			<Collapsible.Trigger class="w-full text-left">
-				<Card.Header>
-					<div class="flex items-center gap-2">
-						<ChevronDown
-							class="size-4 shrink-0 transition-transform [[data-state=closed]_&]:-rotate-90"
-						/>
-						<Card.Title>{m.mcp_clients_toggle()}</Card.Title>
-					</div>
-				</Card.Header>
-			</Collapsible.Trigger>
-
-			<Collapsible.Content>
-				<Card.Content class="space-y-6">
-					<div class="space-y-2">
-						<h4 class="font-medium">{m.mcp_connect_code_heading()}</h4>
-						<div class="flex gap-2">
-							<Input
-								id="codeCommand"
-								type="text"
-								readonly
-								value={codeCommand}
-								class="font-mono text-sm flex-1"
-							/>
-							<Button
-								variant="outline"
-								size="sm"
-								onclick={() => copyToClipboard(codeCommand, 'codeCommand')}
-							>
-								{copiedField === 'codeCommand' ? m.mcp_copied() : m.mcp_copy()}
-							</Button>
-						</div>
-						<p class="text-sm text-muted-foreground">{m.mcp_connect_code_desc()}</p>
-					</div>
-
-					<div class="space-y-2 pt-4 border-t">
-						<h4 class="font-medium">{m.mcp_connect_other_heading()}</h4>
-						<p class="text-sm text-muted-foreground">{m.mcp_connect_other_desc()}</p>
-					</div>
-				</Card.Content>
-			</Collapsible.Content>
-		</Card.Root>
-	</Collapsible.Root>
-
-	<!-- Connected Applications Card -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.mcp_connected_apps()}</Card.Title>
-			<Card.Description>{m.mcp_connected_apps_desc()}</Card.Description>
-		</Card.Header>
-
-		<Card.Content>
+	<div class="flex min-w-0 flex-col gap-8">
+		<LedgerSection title={m.mcp_connected_apps()} id="mcp-connected">
+			<p class="type-label pt-2.5 pb-1 text-ink-secondary">{m.mcp_connected_apps_desc()}</p>
 			{#if data.authorizedClients && data.authorizedClients.length > 0}
-				<ul class="space-y-2">
-					{#each data.authorizedClients as client}
-						<li class="flex items-center justify-between rounded-md border bg-muted/50 px-3 py-2">
-							<div class="flex-1 min-w-0">
-								<p class="text-sm font-medium truncate">
+				<ul class="flex flex-col">
+					{#each data.authorizedClients as client (client.clientId)}
+						<li class="flex min-h-14 items-center gap-3 border-b border-hairline py-2">
+							<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+								<p class="type-body break-words text-ink">
 									{client.clientName ?? m.mcp_client_name_fallback()}
 								</p>
 								{#if client.approvedAt}
-									<p class="text-xs text-muted-foreground">
-										{m.mcp_approved_at({
-											date: new Date(client.approvedAt).toLocaleDateString()
-										})}
+									<p class="type-label text-ink-secondary">
+										<MonoNumbers
+											text={m.mcp_approved_at({
+												date: new Date(client.approvedAt).toLocaleDateString()
+											})}
+										/>
 									</p>
 								{/if}
 							</div>
-							<form
-								method="POST"
-								action="?/revokeClient"
-								use:enhance
-								class="ml-2"
-								onsubmit={(e) => {
-									if (!confirm(m.mcp_revoke_confirm())) e.preventDefault();
-								}}
+							<button
+								type="button"
+								class="type-action -mr-3 inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-destructive transition-colors hover:bg-raised"
+								onclick={() => askRevoke(client.clientId)}
 							>
-								<input type="hidden" name="clientId" value={client.clientId} />
-								<Button
-									type="submit"
-									variant="ghost"
-									size="sm"
-									class="text-red-600 hover:text-red-700 hover:bg-red-50"
-								>
-									{m.mcp_revoke()}
-								</Button>
-							</form>
+								{m.mcp_revoke()}
+							</button>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="text-sm text-muted-foreground">{m.mcp_no_connected_apps()}</p>
+				<p class="type-body-dense border-b border-hairline py-3 text-ink-secondary">
+					{m.mcp_no_connected_apps()}
+				</p>
 			{/if}
-		</Card.Content>
-	</Card.Root>
+			<form method="POST" action="?/revokeClient" use:enhance bind:this={revokeForm} hidden>
+				<input type="hidden" name="clientId" value={revokeClientId} />
+			</form>
+		</LedgerSection>
 
-	<!-- Capabilities -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.mcp_setup_capabilities_title()}</Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<ul class="space-y-2">
-				{#each capabilities as capability}
-					<li class="flex items-start gap-2 text-sm">
-						<Check class="size-5 text-green-600 flex-shrink-0 mt-0.5" />
-						<span class="text-muted-foreground">{capability()}</span>
+		<section class="flex flex-col" aria-labelledby="mcp-clients-heading">
+			{@render disclosureHeader(
+				m.mcp_clients_toggle(),
+				'mcp-clients-heading',
+				clientsOpen,
+				() => (clientsOpen = !clientsOpen)
+			)}
+			{#if clientsOpen}
+				<div class="flex flex-col gap-3">
+					<SettingsSubheader title={m.mcp_connect_code_heading()} />
+					<CodeBlock value={codeCommand} label={m.mcp_connect_code_heading()} />
+					<p class="type-label text-ink-secondary">{m.mcp_connect_code_desc()}</p>
+					<SettingsSubheader
+						title={m.mcp_connect_other_heading()}
+						description={m.mcp_connect_other_desc()}
+					/>
+				</div>
+			{/if}
+		</section>
+
+		<LedgerSection title={m.mcp_setup_capabilities_title()} id="mcp-capabilities">
+			<ul class="flex flex-col">
+				{#each capabilities as capability, i (i)}
+					<li class="flex min-h-11 items-start gap-3 border-b border-hairline py-2.5">
+						<Check class="mt-0.5 size-[18px] shrink-0 text-ink-secondary" strokeWidth={2} />
+						<span class="type-body-dense text-ink">{capability()}</span>
 					</li>
 				{/each}
 			</ul>
-		</Card.Content>
-	</Card.Root>
+		</LedgerSection>
 
-	<!-- Advanced: own OAuth client -->
-	<Collapsible.Root bind:open={advancedOpen}>
-		<Card.Root>
-			<Collapsible.Trigger class="w-full text-left">
-				<Card.Header>
-					<div class="flex items-center gap-2">
-						<ChevronDown
-							class="size-4 shrink-0 transition-transform [[data-state=closed]_&]:-rotate-90"
-						/>
-						<div>
-							<Card.Title>{m.mcp_advanced_title()}</Card.Title>
-							<Card.Description>{m.mcp_advanced_desc()}</Card.Description>
-						</div>
+		<section class="flex flex-col" aria-labelledby="mcp-advanced-heading">
+			{@render disclosureHeader(
+				m.mcp_advanced_title(),
+				'mcp-advanced-heading',
+				advancedOpen,
+				() => (advancedOpen = !advancedOpen)
+			)}
+			<p class="type-label pt-2.5 text-ink-secondary">{m.mcp_advanced_desc()}</p>
+			{#if advancedOpen}
+				<div class="flex flex-col gap-3">
+					<SettingsSubheader
+						title={m.mcp_credentials_title()}
+						description={m.mcp_credentials_desc()}
+					/>
+					<div class="flex flex-col gap-2">
+						<p class="type-eyebrow text-ink-secondary">{m.mcp_client_id_label()}</p>
+						<CodeBlock value={data.clientId ?? ''} label={m.mcp_client_id_label()} />
 					</div>
-				</Card.Header>
-			</Collapsible.Trigger>
-
-			<Collapsible.Content>
-				<Card.Content class="space-y-6">
-					<div class="space-y-4">
-						<div>
-							<h4 class="font-medium">{m.mcp_credentials_title()}</h4>
-							<p class="text-sm text-muted-foreground mt-1">{m.mcp_credentials_desc()}</p>
-						</div>
-
-						<div class="space-y-2">
-							<Label for="clientId">{m.mcp_client_id_label()}</Label>
-							<div class="flex gap-2">
-								<Input
-									id="clientId"
-									type="text"
-									readonly
-									value={data.clientId}
-									class="font-mono text-sm flex-1"
-								/>
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={() => data.clientId && copyToClipboard(data.clientId, 'clientId')}
-								>
-									{copiedField === 'clientId' ? m.mcp_copied() : m.mcp_copy()}
-								</Button>
-							</div>
-						</div>
-
-						<div class="space-y-2">
-							<Label for="clientSecret">{m.mcp_client_secret_label()}</Label>
-							{#if activeClientSecret}
-								<div class="flex gap-2">
-									<Input
-										id="clientSecret"
-										type="text"
-										readonly
-										value={activeClientSecret}
-										class="font-mono text-sm flex-1"
-									/>
-									<Button
-										variant="outline"
-										size="sm"
-										onclick={() => copyToClipboard(activeClientSecret, 'clientSecret')}
-									>
-										{copiedField === 'clientSecret' ? m.mcp_copied() : m.mcp_copy()}
-									</Button>
-								</div>
-								<p class="text-sm text-amber-600 flex items-start gap-2">
-									<TriangleAlert class="size-5 flex-shrink-0 mt-0.5" />
-									<span>{m.mcp_client_secret_warning()}</span>
-								</p>
-							{:else}
-								<div class="rounded-md bg-muted border p-4">
-									<p class="text-sm text-muted-foreground">
-										{m.mcp_client_secret_hidden()}
-									</p>
-								</div>
-							{/if}
-						</div>
-
-						<div class="space-y-3">
-							<div>
-								<h4 class="font-medium">{m.mcp_regenerate_title()}</h4>
-								<p class="text-sm text-muted-foreground mt-1">
-									{m.mcp_regenerate_desc()}
-								</p>
-							</div>
-							<form method="POST" action="?/regenerate" use:enhance>
-								<Button type="submit" variant="outline" class="w-full md:w-auto">
-									{m.mcp_regenerate_button()}
-								</Button>
-							</form>
-						</div>
-					</div>
-
-					<div class="space-y-4 pt-4 border-t">
-						<div>
-							<h4 class="font-medium">{m.mcp_redirect_uris_title()}</h4>
-							<p class="text-sm text-muted-foreground mt-1">{m.mcp_redirect_uris_desc()}</p>
-						</div>
-
-						<form method="POST" action="?/addRedirectUri" use:enhance class="flex gap-2">
-							<Input
-								type="url"
-								name="redirectUri"
-								placeholder={m.mcp_redirect_uri_placeholder()}
-								bind:value={newRedirectUri}
-								class="flex-1"
-							/>
-							<Button type="submit" variant="outline" disabled={!newRedirectUri}>
-								{m.mcp_add()}
-							</Button>
-						</form>
-
-						{#if data.allowedRedirectUris && data.allowedRedirectUris.length > 0}
-							<div class="space-y-2">
-								<Label>{m.mcp_redirect_uris_registered_label()}</Label>
-								<ul class="space-y-2">
-									{#each data.allowedRedirectUris as uri}
-										<li
-											class="flex items-center justify-between rounded-md border bg-muted/50 px-3 py-2"
-										>
-											<code class="text-sm font-mono truncate flex-1">{uri}</code>
-											<form method="POST" action="?/removeRedirectUri" use:enhance class="ml-2">
-												<input type="hidden" name="redirectUri" value={uri} />
-												<Button
-													type="submit"
-													variant="ghost"
-													size="sm"
-													class="text-red-600 hover:text-red-700 hover:bg-red-50"
-												>
-													{m.mcp_remove()}
-												</Button>
-											</form>
-										</li>
-									{/each}
-								</ul>
-							</div>
+					<div class="flex flex-col gap-2">
+						<p class="type-eyebrow text-ink-secondary">{m.mcp_client_secret_label()}</p>
+						{#if activeClientSecret}
+							<CodeBlock value={activeClientSecret} label={m.mcp_client_secret_label()} />
+							<p class="type-label text-warning">{m.mcp_client_secret_warning()}</p>
 						{:else}
-							<div class="rounded-md bg-amber-50 border border-amber-200 p-4">
-								<p class="text-sm text-amber-700">
-									{m.mcp_redirect_uris_empty()}
-								</p>
-							</div>
+							<p class="type-label text-ink-secondary">{m.mcp_client_secret_hidden()}</p>
 						{/if}
 					</div>
-				</Card.Content>
-			</Collapsible.Content>
-		</Card.Root>
-	</Collapsible.Root>
+
+					<SettingsSubheader
+						title={m.mcp_regenerate_title()}
+						description={m.mcp_regenerate_desc()}
+					/>
+					<form method="POST" action="?/regenerate" use:enhance>
+						<Button type="submit" variant="destructive" class="w-full sm:w-auto">
+							{m.mcp_regenerate_button()}
+						</Button>
+					</form>
+
+					<SettingsSubheader
+						title={m.mcp_redirect_uris_title()}
+						description={m.mcp_redirect_uris_desc()}
+					/>
+					<form method="POST" action="?/addRedirectUri" use:enhance class="flex gap-2">
+						<Input
+							type="url"
+							name="redirectUri"
+							placeholder={m.mcp_redirect_uri_placeholder()}
+							aria-label={m.mcp_redirect_uris_title()}
+							bind:value={newRedirectUri}
+							class="min-w-0 flex-1 font-mono text-sm"
+						/>
+						<Button type="submit" variant="outline" disabled={!newRedirectUri}>
+							{m.mcp_add()}
+						</Button>
+					</form>
+
+					{#if data.allowedRedirectUris && data.allowedRedirectUris.length > 0}
+						<div class="flex flex-col">
+							<p class="type-eyebrow border-b border-hairline pb-2 text-ink-secondary">
+								{m.mcp_redirect_uris_registered_label()}
+							</p>
+							<ul class="flex flex-col">
+								{#each data.allowedRedirectUris as uri (uri)}
+									<li class="flex min-h-12 items-center gap-3 border-b border-hairline">
+										<code class="type-row-value min-w-0 flex-1 py-2 break-all text-ink">{uri}</code>
+										<form method="POST" action="?/removeRedirectUri" use:enhance>
+											<input type="hidden" name="redirectUri" value={uri} />
+											<button
+												type="submit"
+												class="type-action -mr-3 inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-destructive transition-colors hover:bg-raised"
+											>
+												{m.mcp_remove()}
+											</button>
+										</form>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{:else}
+						<p class="type-label border-b border-hairline pb-3 text-warning">
+							{m.mcp_redirect_uris_empty()}
+						</p>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	</div>
 </div>
+
+<AlertDialog.Root bind:open={revokeOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="text-left">{m.mcp_revoke()}</AlertDialog.Title>
+			<AlertDialog.Description>{m.mcp_revoke_confirm()}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{m.cancel()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class={buttonVariants({ variant: 'destructive' })}
+				onclick={(e) => {
+					e.preventDefault();
+					confirmRevoke();
+				}}
+			>
+				{m.mcp_revoke()}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

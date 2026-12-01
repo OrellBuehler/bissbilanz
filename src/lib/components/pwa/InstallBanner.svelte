@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import StatusStrip from './StatusStrip.svelte';
 	import X from '@lucide/svelte/icons/x';
 	import Download from '@lucide/svelte/icons/download';
 	import Share from '@lucide/svelte/icons/share';
@@ -39,38 +39,38 @@
 	}
 </script>
 
+{#snippet dismissButton()}
+	<button
+		type="button"
+		class="flex size-9 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-raised hover:text-ink"
+		onclick={dismiss}
+		aria-label={m.pwa_install_dismiss()}
+		title={m.pwa_install_dismiss()}
+	>
+		<X class="size-4" />
+	</button>
+{/snippet}
+
 {#if showChromiumBanner}
-	<div class="flex items-center gap-3 bg-primary/10 px-4 py-2 text-sm">
-		<Download class="h-4 w-4 shrink-0" />
-		<span class="flex-1">{m.pwa_install_prompt()}</span>
-		<button onclick={install} class="font-medium text-primary underline">
-			{m.pwa_install()}
-		</button>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="h-6 w-6 shrink-0 text-muted-foreground"
-			onclick={dismiss}
-			aria-label={m.pwa_install_dismiss()}
-		>
-			<X class="h-4 w-4" />
-		</Button>
-	</div>
+	<StatusStrip icon={Download}>
+		{m.pwa_install_prompt()}
+		{#snippet actions()}
+			<button
+				type="button"
+				onclick={install}
+				class="type-label h-9 rounded-md px-2 font-semibold text-ledger-accent transition-colors hover:bg-raised"
+			>
+				{m.pwa_install()}
+			</button>
+			{@render dismissButton()}
+		{/snippet}
+	</StatusStrip>
 {:else if showIosBanner}
-	<div class="flex items-center gap-3 bg-primary/10 px-4 py-2 text-sm">
-		<Download class="h-4 w-4 shrink-0" />
-		<span class="flex-1">
-			{m.pwa_ios_install_prompt({ shareIcon: '' })}
-			<Share class="inline h-4 w-4 align-text-bottom" />
-		</span>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="h-6 w-6 shrink-0 text-muted-foreground"
-			onclick={dismiss}
-			aria-label={m.pwa_install_dismiss()}
-		>
-			<X class="h-4 w-4" />
-		</Button>
-	</div>
+	<StatusStrip icon={Download}>
+		{m.pwa_ios_install_prompt({ shareIcon: '' })}
+		<Share class="inline size-4 align-text-bottom" aria-hidden="true" />
+		{#snippet actions()}
+			{@render dismissButton()}
+		{/snippet}
+	</StatusStrip>
 {/if}
