@@ -193,34 +193,40 @@ extension LedgerFullScreenState where Extra == EmptyView {
     }
 }
 
-/// The app's mark (`AppLogo`), its drawn edge on the text column: a logo with
-/// transparent margins (the new one carries about 19 %) is pulled left by its
-/// margin, measured from the image itself, so the mark lines up with the title
-/// under it whichever artwork the asset holds. A full-bleed icon keeps its
-/// rounded clip.
+/// The app's mark (`AppLogo`, light and dark artwork), laid out at the size
+/// of what it draws: the logo carries transparent padding around its glyph,
+/// so the view takes the glyph's bounds, measured from the image itself, and
+/// lets the padding overflow. The glyph's leading edge then sits on the text
+/// column and the gap to the title under it is the layout's own, as Android's
+/// `AppMark` does with its 44 x 34 box. A full-bleed icon keeps its rounded
+/// clip.
 struct LedgerAppMark: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
 
-    private static let leadingMargin: CGFloat = AppLogoMargin.leadingFraction()
+    private static let glyphBounds: CGRect = AppLogoBounds.measure()
 
     var body: some View {
-        let margin = Self.leadingMargin
+        let bounds = Self.glyphBounds
+        let isFullBleed = bounds.width > 0.98 && bounds.height > 0.98
         Image("AppLogo")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: margin > 0 ? 0 : size * 0.22, style: .continuous))
-            .padding(.leading, -size * margin)
+            .clipShape(RoundedRectangle(cornerRadius: isFullBleed ? size * 0.22 : 0, style: .continuous))
+            .offset(x: size * (0.5 - bounds.midX), y: size * (0.5 - bounds.midY))
+            .frame(width: size * bounds.width, height: size * bounds.height)
             .accessibilityHidden(true)
     }
 }
 
-/// The share of the logo's width that is transparent on its leading side.
+/// The logo's drawn (non-transparent) area as a fraction of its canvas, top
+/// left origin; the whole canvas when the image cannot be read.
 @MainActor
-private enum AppLogoMargin {
-    static func leadingFraction() -> CGFloat {
-        guard let image = UIImage(named: "AppLogo")?.cgImage else { return 0 }
-        let side = 64
+private enum AppLogoBounds {
+    static func measure() -> CGRect {
+        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+        guard let image = UIImage(named: "AppLogo")?.cgImage else { return whole }
+        let side = 128
         var alpha = [UInt8](repeating: 0, count: side * side)
         let drawn = alpha.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -235,13 +241,27 @@ private enum AppLogoMargin {
             context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard drawn else { return 0 }
-        for column in 0 ..< side {
-            for row in 0 ..< side where alpha[row * side + column] > 24 {
-                return CGFloat(column) / CGFloat(side)
+        guard drawn else { return whole }
+        var minColumn = side
+        var maxColumn = -1
+        var minRow = side
+        var maxRow = -1
+        for row in 0 ..< side {
+            for column in 0 ..< side where alpha[row * side + column] > 24 {
+                minColumn = min(minColumn, column)
+                maxColumn = max(maxColumn, column)
+                minRow = min(minRow, row)
+                maxRow = max(maxRow, row)
             }
         }
-        return 0
+        guard maxColumn >= minColumn, maxRow >= minRow else { return whole }
+        let scale = CGFloat(side)
+        return CGRect(
+            x: CGFloat(minColumn) / scale,
+            y: CGFloat(minRow) / scale,
+            width: CGFloat(maxColumn - minColumn + 1) / scale,
+            height: CGFloat(maxRow - minRow + 1) / scale
+        )
     }
 }
 
