@@ -1,66 +1,44 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.NutrientAdequacyItem
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.components.AppProgressBar
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlin.math.roundToInt
 
+private const val ADEQUATE = 0.8
+private const val LOW = 0.5
+
+/**
+ * Nutrient adequacy: how many nutrients reach 80% of their recommended intake as the figure,
+ * then each nutrient with its share as a bar; a share under 80% is set in the warning tone,
+ * under 50% in the destructive one.
+ */
 @Composable
 fun NutrientAdequacyCard(adequacy: List<NutrientAdequacyItem>) {
     CollapsibleCard(title = stringResource(R.string.insights_nutrient_adequacy_title), sectionId = "nutrient_adequacy") {
         if (adequacy.isEmpty()) {
-            Text(
-                stringResource(R.string.insights_not_enough_data),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_not_enough_data))
             return@CollapsibleCard
         }
-        adequacy.forEach { (rda, pct) ->
-            val color =
-                when {
-                    pct < 0.5 -> ProteinRed
-                    pct < 0.8 -> CarbsOrange
-                    else -> FiberGreen
-                }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    nutrientDisplayName(rda.nutrientKey),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "${(pct * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = color,
-                )
-            }
-            AppProgressBar(
-                progress = pct.coerceIn(0.0, 1.0).toFloat(),
-                color = color,
+        val adequate = adequacy.count { it.ratio >= ADEQUATE }
+        InsightFigure("$adequate/${adequacy.size}", stringResource(R.string.insights_adequacy_figure_label))
+        InsightGap(8.dp)
+        adequacy.forEach { (rda, ratio) ->
+            InsightBarRow(
+                label = nutrientDisplayName(rda.nutrientKey),
+                value = "${(ratio * 100).roundToInt()}%",
+                progress = ratio.coerceIn(0.0, 1.0).toFloat(),
+                valueColor =
+                    when {
+                        ratio < LOW -> Ledger.colors.destructive
+                        ratio < ADEQUATE -> Ledger.colors.warning
+                        else -> Ledger.colors.ink
+                    },
             )
-            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }

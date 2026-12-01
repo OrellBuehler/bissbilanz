@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -27,17 +27,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +47,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -83,14 +75,20 @@ import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
 import com.bissbilanz.android.ui.components.ChatRow
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
-import com.bissbilanz.android.ui.components.LedgerExtendedFab
+import com.bissbilanz.android.ui.components.LedgerFab
+import com.bissbilanz.android.ui.components.LedgerTextArea
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.components.chatRows
+import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.message
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatConversationListItem
@@ -183,6 +181,7 @@ fun ChatScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                eyebrow = if (openId != null) stringResource(R.string.chat_title) else null,
                 navigationIcon =
                     when {
                         openId != null && hasList -> {
@@ -203,10 +202,9 @@ fun ChatScreen(
                     },
                 actions = {
                     val freshChat = state.isNew && pending.none { it.conversationId == openId }
-                    if (openId != null && !freshChat) {
-                        IconButton(onClick = { viewModel.startNew() }) {
-                            Icon(Icons.Outlined.AddComment, stringResource(R.string.chat_new))
-                        }
+                    // New chat lives in the header: the tab bar's centre "+" already means "log food".
+                    if (openId == null || !freshChat) {
+                        HeaderIconAction(Icons.Outlined.AddComment, stringResource(R.string.chat_new), { viewModel.startNew() })
                     }
                     ChatOverflowMenu(
                         canEdit = openId != null && !state.isNew,
@@ -216,15 +214,6 @@ fun ChatScreen(
                     )
                 },
             )
-        },
-        floatingActionButton = {
-            if (openId == null) {
-                LedgerExtendedFab(
-                    onClick = { viewModel.startNew() },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.chat_new), maxLines = 1) },
-                )
-            }
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -321,24 +310,20 @@ fun ChatScreen(
     if (showAbout) {
         AlertDialog(
             onDismissRequest = { showAbout = false },
-            icon = { Icon(Icons.Default.Info, contentDescription = null) },
+            icon = { Icon(Icons.Default.Info, contentDescription = null, tint = Ledger.colors.ink) },
             title = { Text(stringResource(R.string.chat_privacy_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.chat_privacy_text))
-                    TextButton(onClick = { uriHandler.openUri(PRIVACY_URL) }, contentPadding = PaddingValues(0.dp)) {
-                        Text(stringResource(R.string.settings_privacy_policy), maxLines = 1)
-                    }
-                    TextButton(onClick = { openHelp(context, HelpSlugs.AI_ASSISTANT) }, contentPadding = PaddingValues(0.dp)) {
-                        Text(stringResource(R.string.chat_help), maxLines = 1)
-                    }
+                    Text(stringResource(R.string.chat_privacy_text), style = Ledger.type.bodyDense)
+                    LinkButton(stringResource(R.string.settings_privacy_policy)) { uriHandler.openUri(PRIVACY_URL) }
+                    LinkButton(stringResource(R.string.chat_help)) { openHelp(context, HelpSlugs.AI_ASSISTANT) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TertiaryButton(stringResource(R.string.chat_privacy_ok), onClick = {
                     showAbout = false
                     chatPrefs.markNoticeSeen()
-                }) { Text(stringResource(R.string.chat_privacy_ok), maxLines = 1) }
+                })
             },
         )
     }
@@ -366,16 +351,17 @@ fun ChatScreen(
             title = { Text(stringResource(R.string.chat_delete)) },
             text = { Text(stringResource(R.string.chat_delete_confirm)) },
             confirmButton = {
-                TextButton(
+                TertiaryButton(
+                    stringResource(R.string.action_delete),
                     onClick = {
                         viewModel.delete(id)
                         deleting = null
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete), maxLines = 1) }
+                    color = Ledger.colors.destructive,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.dialog_cancel), maxLines = 1) }
+                TertiaryButton(stringResource(R.string.dialog_cancel), onClick = { deleting = null })
             },
         )
     }
@@ -423,14 +409,14 @@ private fun ConversationView(
             onSuggestion = onSuggestion,
         )
         if (!stickToNewest) {
-            SmallFloatingActionButton(
+            LedgerFab(
                 onClick = {
                     stickToNewest = true
                     scope.launch { listState.animateScrollToItem(0) }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(Dimens.ScreenPadding),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(Dimens.ScreenPadding).size(Dimens.TouchTarget),
             ) {
-                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.chat_scroll_to_newest))
+                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.chat_scroll_to_newest), modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -443,24 +429,43 @@ private fun Banner(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
 ) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)
+                    .heightIn(min = Dimens.TouchTarget)
+                    .padding(start = Dimens.ScreenPadding, end = if (actionLabel != null) 12.dp else Dimens.ScreenPadding)
+                    .padding(vertical = 8.dp)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
-            Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-            Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(text, style = MaterialTheme.typography.bodySmall)
-                detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Icon(Icons.Default.Info, contentDescription = null, tint = Ledger.colors.secondary, modifier = Modifier.size(16.dp))
+            Column(modifier = Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+                detail?.let { Text(it, style = Ledger.type.label, color = Ledger.colors.secondary) }
             }
             if (actionLabel != null) {
-                TextButton(onClick = onAction) { Text(actionLabel, maxLines = 1) }
+                TertiaryButton(actionLabel, onClick = onAction, color = Ledger.colors.accent)
             }
         }
+        HairlineRule()
+    }
+}
+
+/** A link inside a dialog: accent text, aligned with the dialog text, still 44dp to tap. */
+@Composable
+private fun LinkButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.heightIn(min = Dimens.TouchTarget),
+        colors = ButtonDefaults.textButtonColors(contentColor = Ledger.colors.accent),
+    ) {
+        Text(text, style = Ledger.type.button, maxLines = 1)
     }
 }
 
@@ -472,22 +477,24 @@ private fun ChatOverflowMenu(
     onAbout: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.chat_more_actions))
-        }
+    Box(modifier = Modifier.padding(end = Dimens.ScreenPadding - 15.dp)) {
+        HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.chat_more_actions), { open = true })
         LedgerDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canEdit) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, colors = ledgerMenuItemColors(), onClick = {
                     open = false
                     onRename()
                 })
-                DropdownMenuItem(text = { Text(stringResource(R.string.chat_delete)) }, onClick = {
-                    open = false
-                    onDelete()
-                })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_delete)) },
+                    colors = ledgerMenuItemColors().copy(textColor = Ledger.colors.destructive),
+                    onClick = {
+                        open = false
+                        onDelete()
+                    },
+                )
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.chat_about)) }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.chat_about)) }, colors = ledgerMenuItemColors(), onClick = {
                 open = false
                 onAbout()
             })
@@ -512,11 +519,10 @@ private fun ConversationList(
             else ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Dimens.FabClearance),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = Dimens.ScreenPadding),
                 ) {
                     items(conversations, key = { it.id }) { conversation ->
                         ConversationRow(conversation, onOpen, onRename, onDelete)
-                        HorizontalDivider()
                     }
                 }
         }
@@ -532,49 +538,69 @@ private fun ConversationRow(
 ) {
     val title = conversation.title ?: stringResource(R.string.chat_new)
     val answering = ChatStatus.isActiveRun(conversation.activeRun?.status)
-    ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            if (answering) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+    var open by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(conversation.id) }
+                    .heightIn(min = Dimens.PickerRowHeight)
+                    .padding(start = Dimens.ScreenPadding, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = Ledger.type.body, color = Ledger.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (answering) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.5.dp, color = Ledger.colors.accent)
+                        Text(
+                            stringResource(
+                                if (conversation.activeRun?.status == ChatStatus.AWAITING_CONFIRMATION) {
+                                    R.string.chat_list_waiting
+                                } else {
+                                    R.string.chat_list_answering
+                                },
+                            ),
+                            style = Ledger.type.label,
+                            color = Ledger.colors.accent,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
                     Text(
-                        stringResource(
-                            if (conversation.activeRun?.status == ChatStatus.AWAITING_CONFIRMATION) {
-                                R.string.chat_list_waiting
-                            } else {
-                                R.string.chat_list_answering
-                            },
-                        ),
+                        formatIsoDateTime(conversation.lastMessageAt),
+                        style = Ledger.type.meta,
+                        color = Ledger.colors.secondary,
                         maxLines = 1,
                     )
                 }
-            } else {
-                Text(formatIsoDateTime(conversation.lastMessageAt), maxLines = 1)
             }
-        },
-        leadingContent = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = {
-            var open by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { open = true }) {
-                    Icon(Icons.Default.MoreVert, stringResource(R.string.chat_actions_for, title))
-                }
+                HeaderIconAction(
+                    Icons.Default.MoreVert,
+                    stringResource(R.string.chat_actions_for, title),
+                    { open = true },
+                    tint = Ledger.colors.secondary,
+                )
                 LedgerDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.chat_rename)) }, colors = ledgerMenuItemColors(), onClick = {
                         open = false
                         onRename(conversation.id)
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.chat_delete)) }, onClick = {
-                        open = false
-                        onDelete(conversation.id)
-                    })
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_delete)) },
+                        colors = ledgerMenuItemColors().copy(textColor = Ledger.colors.destructive),
+                        onClick = {
+                            open = false
+                            onDelete(conversation.id)
+                        },
+                    )
                 }
             }
-        },
-        modifier = Modifier.clickable { onOpen(conversation.id) },
-    )
+        }
+        HairlineRule(modifier = Modifier.padding(horizontal = Dimens.ScreenPadding))
+    }
 }
 
 @Composable
@@ -588,15 +614,15 @@ private fun RenameDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.chat_rename_title)) },
         text = {
-            OutlinedTextField(
+            LedgerTextArea(
                 value = title,
                 onValueChange = { title = it.take(ChatViewModel.MAX_TITLE_CHARS) },
-                label = { Text(stringResource(R.string.chat_rename_label)) },
-                singleLine = true,
+                label = stringResource(R.string.chat_rename_label),
+                maxLines = 1,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(title) }) { Text(stringResource(R.string.action_save), maxLines = 1) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel), maxLines = 1) } },
+        confirmButton = { TertiaryButton(stringResource(R.string.action_save), onClick = { onSave(title) }) },
+        dismissButton = { TertiaryButton(stringResource(R.string.dialog_cancel), onClick = onDismiss) },
     )
 }

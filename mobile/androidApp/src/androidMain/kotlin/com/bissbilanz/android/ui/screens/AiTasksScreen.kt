@@ -19,8 +19,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,8 +29,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -49,19 +45,22 @@ import com.bissbilanz.android.aitasks.QueuedAiTaskUpload
 import com.bissbilanz.android.ui.components.AiMealSheet
 import com.bissbilanz.android.ui.components.AiTaskImageViewer
 import com.bissbilanz.android.ui.components.AiTaskThread
-import com.bissbilanz.android.ui.components.AppCard
-import com.bissbilanz.android.ui.components.AppCardDefaults
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.ClaudeProposalCard
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
-import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.TertiaryButton
+import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.formatTimeOfDay
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.AiTasksViewModel
 import com.bissbilanz.android.ui.viewmodels.ReplyDraft
 import com.bissbilanz.android.util.formatIsoDate
@@ -162,18 +161,17 @@ fun AiTasksScreen(
             title = { Text(stringResource(R.string.ai_tasks_delete)) },
             text = { Text(stringResource(R.string.ai_tasks_delete_confirm)) },
             confirmButton = {
-                TextButton(
+                TertiaryButton(
+                    stringResource(R.string.action_delete),
                     onClick = {
                         viewModel.delete(task.id)
                         taskToDelete = null
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                    color = Ledger.colors.destructive,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { taskToDelete = null }) {
-                    Text(stringResource(R.string.dialog_cancel))
-                }
+                TertiaryButton(stringResource(R.string.dialog_cancel), onClick = { taskToDelete = null })
             },
         )
     }
@@ -192,20 +190,12 @@ fun AiTasksScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                filters.forEachIndexed { index, (filter, label) ->
-                    LedgerSegmentedButton(
-                        selected = selectedFilter == filter,
-                        onClick = { viewModel.selectFilter(filter) },
-                        index = index,
-                        count = filters.size,
-                    ) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            UnderlineTabs(
+                tabs = filters.map { it.second },
+                selectedIndex = filters.indexOfFirst { it.first == selectedFilter }.coerceAtLeast(0),
+                onSelect = { viewModel.selectFilter(filters[it].first) },
+                modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(top = 4.dp),
+            )
 
             PullToRefreshWrapper(
                 onRefresh = { viewModel.refresh() },
@@ -231,17 +221,16 @@ fun AiTasksScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding =
                                 PaddingValues(
                                     start = Dimens.ScreenPadding,
-                                    top = Dimens.ListGap,
+                                    top = 4.dp,
                                     end = Dimens.ScreenPadding,
                                     bottom = Dimens.ScreenPadding,
                                 ),
                         ) {
                             items(queuedUploads, key = { "upload-${it.id}" }) { upload ->
-                                QueuedUploadCard(
+                                QueuedUploadRow(
                                     upload = upload,
                                     onRetry = { AiTaskUploadWorker.retry(context, upload.id) },
                                     onDiscard = { AiTaskUploadWorker.discard(context, upload.id) },
@@ -300,87 +289,89 @@ fun AiTasksScreen(
  * A meal still on its way to the server, or one that ran out of retries and can
  * be sent again without re-entering anything — WorkManager keeps the photos and
  * description in [AiTaskUploadQueue] rather than deleting them. Mirrors iOS's
- * PendingUploadRow.
+ * PendingUploadRow. A ledger row: photo, state, description, then Retry and Discard.
  */
 @Composable
-private fun QueuedUploadCard(
+private fun QueuedUploadRow(
     upload: QueuedAiTaskUpload,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val failed = upload.status == AiTaskUploadStatus.FAILED
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                upload.photoPaths.firstOrNull()?.let { path ->
-                    AsyncImage(
-                        model = File(path),
-                        contentDescription = null,
-                        modifier = Modifier.size(Dimens.ThumbCard).clip(MaterialTheme.shapes.small),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (failed) {
-                            Icon(
-                                Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                stringResource(R.string.ai_tasks_upload_failed_title),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        } else {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Text(
-                                stringResource(R.string.ai_task_upload_sending),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    val description = upload.description
-                    Text(
-                        if (!description.isNullOrBlank()) {
-                            description
-                        } else if (upload.photoPaths.size > 1) {
-                            stringResource(R.string.ai_tasks_photos_only, upload.photoPaths.size)
-                        } else {
-                            stringResource(R.string.ai_tasks_photo_only)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (failed) {
-                        upload.lastError?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            upload.photoPaths.firstOrNull()?.let { path ->
+                AsyncImage(
+                    model = File(path),
+                    contentDescription = null,
+                    modifier = Modifier.size(Dimens.ThumbCard).clip(RoundedCornerShape(Dimens.ControlRadius)),
+                    contentScale = ContentScale.Crop,
+                )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (failed && upload.retryable) {
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (failed) {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = Ledger.colors.destructive,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            stringResource(R.string.ai_tasks_upload_failed_title),
+                            style = Ledger.type.labelMedium,
+                            color = Ledger.colors.destructive,
+                        )
+                    } else {
+                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = Ledger.colors.secondary)
+                        Text(
+                            stringResource(R.string.ai_task_upload_sending),
+                            style = Ledger.type.labelMedium,
+                            color = Ledger.colors.secondary,
+                        )
+                    }
                 }
-                TextButton(onClick = onDiscard) { Text(stringResource(R.string.action_discard)) }
+                val description = upload.description
+                Text(
+                    if (!description.isNullOrBlank()) {
+                        description
+                    } else if (upload.photoPaths.size > 1) {
+                        stringResource(R.string.ai_tasks_photos_only, upload.photoPaths.size)
+                    } else {
+                        stringResource(R.string.ai_tasks_photo_only)
+                    },
+                    style = Ledger.type.body,
+                    color = if (description.isNullOrBlank()) Ledger.colors.secondary else Ledger.colors.ink,
+                )
+                if (failed) {
+                    upload.lastError?.let { Text(it, style = Ledger.type.label, color = Ledger.colors.secondary) }
+                }
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (failed && upload.retryable) {
+                TertiaryButton(stringResource(R.string.action_retry), onClick = onRetry)
+            }
+            TertiaryButton(stringResource(R.string.action_discard), onClick = onDiscard, color = Ledger.colors.secondary)
+        }
+        HairlineRule()
     }
 }
 
+/**
+ * One AI task as a ledger group: an eyebrow with its day, time and meal (and "New" in the
+ * accent colour when there is something unread), the description, the photos, what the
+ * assistant said, Claude's state or suggestion, who resolved it, then the reply thread.
+ */
 @Composable
 private fun AiTaskListItem(
     task: AiTask,
@@ -403,191 +394,162 @@ private fun AiTaskListItem(
         task.isUnreadDismissal() ||
             task.hasUnreadReply() ||
             thread?.messages.orEmpty().any { it.id in newReplyIds }
-    AppCard(
-        modifier = modifier.fillMaxWidth(),
-        colors =
-            if (isUnread) {
-                AppCardDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            } else {
-                AppCardDefaults.colors()
-            },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            // Every photo of the meal, in a row — not just the first with a "+N"
-            // badge — so the user can check any of them against what the
-            // assistant read without leaving the list. Tapping one opens it
-            // full screen.
-            if (task.photoUrls.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 8.dp),
-                ) {
-                    items(task.photoUrls.size) { index ->
-                        FoodImage(
-                            imageUrl = task.photoUrls[index],
-                            contentDescription =
-                                stringResource(R.string.ai_tasks_photo_index, index + 1, task.photoUrls.size),
-                            modifier =
-                                Modifier
-                                    .size(64.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onOpenPhoto(index) },
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val mealLabel = task.mealType?.let { mealTypeDisplayName(it) }
-                    Text(
+                    Eyebrow(
                         buildString {
                             append(formatIsoDate(task.date))
                             task.eatenAt?.let { append(" · ").append(formatEatenTime(it)) }
                             mealLabel?.let { append(" · ").append(it) }
                         },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    val description = task.description
-                    if (description.isNullOrBlank()) {
-                        if (task.photoUrls.isNotEmpty()) {
-                            Text(
-                                if (task.photoUrls.size > 1) {
-                                    stringResource(R.string.ai_tasks_photos_only, task.photoUrls.size)
-                                } else {
-                                    stringResource(R.string.ai_tasks_photo_only)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontStyle = FontStyle.Italic,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        Text(description, style = MaterialTheme.typography.bodyMedium)
+                    if (isUnread) {
+                        Text(stringResource(R.string.ai_tasks_unread), style = Ledger.type.labelStrong, color = Ledger.colors.accent)
                     }
                 }
-                if (isUnread) {
-                    Badge { Text(stringResource(R.string.ai_tasks_unread)) }
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                // Only a task still awaiting the assistant can be edited — one it has
-                // already resolved is a record of what happened, not a draft.
-                if (task.status == AiTask.Status.pending) {
-                    IconButton(onClick = onEdit) {
-                        Icon(
-                            Icons.Default.Edit,
-                            stringResource(R.string.ai_tasks_edit),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Default.Delete,
-                        stringResource(R.string.ai_tasks_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // The assistant's own words. On a dismissal this is the whole point of the
-            // screen — it says why the meal was not logged — so it gets a real surface
-            // rather than a muted caption.
-            task.resultSummary?.takeIf { it.isNotBlank() }?.let { summary ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                val description = task.description
+                if (description.isNullOrBlank()) {
+                    if (task.photoUrls.isNotEmpty()) {
                         Text(
-                            stringResource(R.string.ai_tasks_agent_comment),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            if (task.photoUrls.size > 1) {
+                                stringResource(R.string.ai_tasks_photos_only, task.photoUrls.size)
+                            } else {
+                                stringResource(R.string.ai_tasks_photo_only)
+                            },
+                            style = Ledger.type.body,
+                            color = Ledger.colors.secondary,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(summary, style = MaterialTheme.typography.bodySmall)
                     }
+                } else {
+                    Text(description, style = Ledger.type.body, color = Ledger.colors.ink)
                 }
             }
+            // Only a task still awaiting the assistant can be edited — one it has
+            // already resolved is a record of what happened, not a draft.
+            if (task.status == AiTask.Status.pending) {
+                HeaderIconAction(Icons.Default.Edit, stringResource(R.string.ai_tasks_edit), onEdit, tint = Ledger.colors.secondary)
+            }
+            HeaderIconAction(Icons.Default.Delete, stringResource(R.string.ai_tasks_delete), onDelete, tint = Ledger.colors.secondary)
+        }
 
-            // Pending tasks handed to Claude show where its run stands; a ready suggestion
-            // opens as a review card instead of waiting for the assistant.
-            val claudeState = task.claudeTaskState()
-            if (claudeState != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        stringResource(
-                            when (claudeState) {
-                                ClaudeTaskState.QUEUED -> R.string.ai_tasks_claude_state_queued
-                                ClaudeTaskState.RUNNING -> R.string.ai_tasks_claude_state_running
-                                ClaudeTaskState.RETRYING -> R.string.ai_tasks_claude_state_retrying
-                                ClaudeTaskState.PROPOSED -> R.string.ai_tasks_claude_state_proposed
-                                ClaudeTaskState.BLOCKED -> R.string.ai_tasks_claude_state_blocked
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val proposal = task.claudeProcessing?.proposal
-                if (claudeState == ClaudeTaskState.PROPOSED && proposal != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ClaudeProposalCard(
-                        proposal = proposal,
-                        busy = proposalBusy,
-                        onLog = onAcceptProposal,
-                        onDiscard = onDiscardProposal,
+        // Every photo of the meal, in a row — not just the first with a "+N"
+        // badge — so the user can check any of them against what the
+        // assistant read without leaving the list. Tapping one opens it
+        // full screen.
+        if (task.photoUrls.isNotEmpty()) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 10.dp),
+            ) {
+                items(task.photoUrls.size) { index ->
+                    FoodImage(
+                        imageUrl = task.photoUrls[index],
+                        contentDescription =
+                            stringResource(R.string.ai_tasks_photo_index, index + 1, task.photoUrls.size),
+                        modifier =
+                            Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(Dimens.ControlRadius))
+                                .clickable { onOpenPhoto(index) },
+                        contentScale = ContentScale.Crop,
                     )
                 }
             }
+        }
 
-            // Who resolved this. The kind can still be set on a task that was reopened to
-            // pending (it names the last resolver), so only a task that has left pending
-            // gets the line, alongside the assistant's comment above, never before it.
-            // Mirrors the web AiTaskCard's own label.
-            if (task.status != AiTask.Status.pending) {
-                task.resolver()?.let { resolver ->
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        stringResource(
-                            when (resolver) {
-                                TaskResolver.CLAUDE -> R.string.ai_tasks_processed_by_claude
-                                TaskResolver.ASSISTANT -> R.string.ai_tasks_processed_by_assistant
-                                TaskResolver.ON_DEVICE -> R.string.ai_tasks_processed_by_on_device
-                                TaskResolver.PRIVATE_CLOUD -> R.string.ai_tasks_processed_by_private_cloud
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        // The assistant's own words. On a dismissal this is the whole point of the
+        // screen — it says why the meal was not logged — so it is set in ink like an
+        // answer in the chat, under its own eyebrow, not as a muted caption.
+        task.resultSummary?.takeIf { it.isNotBlank() }?.let { summary ->
+            Column(modifier = Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Eyebrow(stringResource(R.string.ai_tasks_agent_comment))
+                Text(summary, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
             }
+        }
 
-            if (thread != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                AiTaskThread(
-                    thread = thread,
-                    draft = replyDraft,
-                    newReplyIds = newReplyIds,
-                    onTextChange = onReplyTextChange,
-                    onSend = onSendReply,
-                    onAnswerVisible = onAnswerVisible,
-                    viewportHeight = viewportHeight,
+        // Pending tasks handed to Claude show where its run stands; a ready suggestion
+        // opens as a review group instead of waiting for the assistant.
+        val claudeState = task.claudeTaskState()
+        if (claudeState != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = Ledger.colors.secondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    stringResource(
+                        when (claudeState) {
+                            ClaudeTaskState.QUEUED -> R.string.ai_tasks_claude_state_queued
+                            ClaudeTaskState.RUNNING -> R.string.ai_tasks_claude_state_running
+                            ClaudeTaskState.RETRYING -> R.string.ai_tasks_claude_state_retrying
+                            ClaudeTaskState.PROPOSED -> R.string.ai_tasks_claude_state_proposed
+                            ClaudeTaskState.BLOCKED -> R.string.ai_tasks_claude_state_blocked
+                        },
+                    ),
+                    style = Ledger.type.labelMedium,
+                    color = Ledger.colors.secondary,
+                )
+            }
+            val proposal = task.claudeProcessing?.proposal
+            if (claudeState == ClaudeTaskState.PROPOSED && proposal != null) {
+                ClaudeProposalCard(
+                    proposal = proposal,
+                    busy = proposalBusy,
+                    onLog = onAcceptProposal,
+                    onDiscard = onDiscardProposal,
+                    modifier = Modifier.padding(top = 14.dp),
                 )
             }
         }
+
+        // Who resolved this. The kind can still be set on a task that was reopened to
+        // pending (it names the last resolver), so only a task that has left pending
+        // gets the line, alongside the assistant's comment above, never before it.
+        // Mirrors the web AiTaskCard's own label.
+        if (task.status != AiTask.Status.pending) {
+            task.resolver()?.let { resolver ->
+                Text(
+                    stringResource(
+                        when (resolver) {
+                            TaskResolver.CLAUDE -> R.string.ai_tasks_processed_by_claude
+                            TaskResolver.ASSISTANT -> R.string.ai_tasks_processed_by_assistant
+                            TaskResolver.ON_DEVICE -> R.string.ai_tasks_processed_by_on_device
+                            TaskResolver.PRIVATE_CLOUD -> R.string.ai_tasks_processed_by_private_cloud
+                        },
+                    ),
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+
+        if (thread != null) {
+            AiTaskThread(
+                thread = thread,
+                draft = replyDraft,
+                newReplyIds = newReplyIds,
+                onTextChange = onReplyTextChange,
+                onSend = onSendReply,
+                onAnswerVisible = onAnswerVisible,
+                viewportHeight = viewportHeight,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        HairlineRule()
     }
 }
 

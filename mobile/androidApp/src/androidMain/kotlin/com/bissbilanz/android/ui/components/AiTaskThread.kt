@@ -1,7 +1,8 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,20 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,12 +44,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.LocalIsDarkTheme
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ReplyDraft
 import com.bissbilanz.android.ui.viewmodels.message
 import com.bissbilanz.api.generated.model.AiTaskClaudeThread
@@ -70,6 +64,11 @@ import com.bissbilanz.util.isInProgress
 import com.bissbilanz.util.replyBlock
 import com.bissbilanz.util.replyOutcome
 
+/**
+ * The replies between the user and Claude on an AI task, set like the assistant chat: the
+ * user's replies as raised blocks on the right, Claude's answers as plain text with what they
+ * did, then the reply field (or why there is none).
+ */
 @Composable
 fun AiTaskThread(
     thread: AiTaskClaudeThread,
@@ -82,8 +81,8 @@ fun AiTaskThread(
     viewportHeight: () -> Int = { 0 },
 ) {
     val correction = thread.correction()
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HairlineRule()
         thread.messages.forEach { message ->
             ThreadMessage(
                 message = message,
@@ -97,11 +96,7 @@ fun AiTaskThread(
             thread.canReply -> ReplyComposer(draft = draft, onTextChange = onTextChange, onSend = onSend)
             else -> {
                 thread.replyBlock()?.takeIf { thread.replyBlockedReason != null && it != ReplyBlock.NOT_COMPLETED }?.let {
-                    Text(
-                        stringResource(it.message()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(it.message()), style = Ledger.type.label, color = Ledger.colors.secondary)
                 }
                 RetryHint(draft)
             }
@@ -127,81 +122,52 @@ private fun ThreadMessage(
     onAnswerVisible: (messageId: String, visible: Boolean) -> Unit,
     viewportHeight: () -> Int,
 ) {
-    val colors = MaterialTheme.colorScheme
     val fromUser = message.author() == ReplyAuthor.USER
-    val outcome = message.replyOutcome()
-    val failed = outcome == ReplyOutcome.FAILED
-    val tint = if (LocalIsDarkTheme.current) 0.35f else 1f
-    if (!fromUser) {
-        DisposableEffect(message.id) { onDispose { onAnswerVisible(message.id, false) } }
+    if (fromUser) {
+        Box(modifier = Modifier.fillMaxWidth().padding(start = 32.dp), contentAlignment = Alignment.CenterEnd) {
+            Column(
+                modifier =
+                    Modifier
+                        .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.ai_tasks_reply_you), style = Ledger.type.labelMedium, color = Ledger.colors.secondary)
+                Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+            }
+        }
+        return
     }
-    val container =
-        when {
-            fromUser -> colors.surfaceContainerLowest
-            failed -> colors.errorContainer.copy(alpha = tint)
-            else -> colors.primaryContainer.copy(alpha = tint)
-        }
-    val content =
-        when {
-            fromUser -> colors.onSurface
-            failed -> colors.onErrorContainer
-            else -> colors.onPrimaryContainer
-        }
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = MaterialTheme.shapes.small,
-        border = if (fromUser) null else BorderStroke(1.dp, (if (failed) colors.error else colors.primary).copy(alpha = 0.3f)),
+    val outcome = message.replyOutcome()
+    DisposableEffect(message.id) { onDispose { onAnswerVisible(message.id, false) } }
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = if (fromUser) 32.dp else 0.dp, end = if (fromUser) 0.dp else 32.dp)
-                .then(
-                    if (fromUser) {
-                        Modifier
-                    } else {
-                        Modifier.onGloballyPositioned { coordinates ->
-                            val shown = coordinates.boundsInWindow().height
-                            onAnswerVisible(message.id, isAnswerShown(shown, coordinates.size.height, viewportHeight()))
-                        }
-                    },
-                ).semantics(mergeDescendants = true) {},
+                .padding(end = 32.dp)
+                .onGloballyPositioned { coordinates ->
+                    val shown = coordinates.boundsInWindow().height
+                    onAnswerVisible(message.id, isAnswerShown(shown, coordinates.size.height, viewportHeight()))
+                }.semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (fromUser) {
-                    Text(
-                        stringResource(R.string.ai_tasks_reply_you),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariant,
-                    )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(12.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            stringResource(R.string.ai_tasks_reply_claude),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    when (outcome) {
-                        ReplyOutcome.CHANGED ->
-                            OutcomeLabel(Icons.Default.CheckCircle, stringResource(R.string.ai_tasks_reply_changed), colors.tertiary)
-                        ReplyOutcome.FAILED ->
-                            OutcomeLabel(Icons.Default.Warning, stringResource(R.string.ai_tasks_reply_failed), colors.error)
-                        else -> {}
-                    }
-                    if (isNew) Badge { Text(stringResource(R.string.ai_tasks_unread)) }
-                }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.ai_tasks_reply_claude), style = Ledger.type.labelMedium, color = Ledger.colors.secondary)
+            when (outcome) {
+                ReplyOutcome.CHANGED ->
+                    OutcomeLabel(Icons.Default.CheckCircle, stringResource(R.string.ai_tasks_reply_changed), Ledger.colors.positive)
+                ReplyOutcome.FAILED ->
+                    OutcomeLabel(Icons.Default.Warning, stringResource(R.string.ai_tasks_reply_failed), Ledger.colors.destructive)
+                else -> {}
             }
-            Text(message.text, style = MaterialTheme.typography.bodyMedium)
+            if (isNew) Text(stringResource(R.string.ai_tasks_unread), style = Ledger.type.labelStrong, color = Ledger.colors.accent)
         }
+        Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
     }
 }
 
@@ -213,8 +179,8 @@ private fun OutcomeLabel(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
-        Spacer(modifier = Modifier.width(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = tint, maxLines = 1)
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(label, style = Ledger.type.labelMedium, color = tint, maxLines = 1)
     }
 }
 
@@ -225,11 +191,11 @@ private fun CorrectionInProgress(retrying: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = Ledger.colors.secondary)
         Text(
             stringResource(if (retrying) R.string.ai_tasks_reply_retrying else R.string.ai_tasks_reply_working),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
             modifier = Modifier.weight(1f),
         )
     }
@@ -247,26 +213,29 @@ private fun ReplyComposer(
     var focused by rememberSaveable { mutableStateOf(false) }
     val refocus = remember { focused }
     LaunchedEffect(Unit) { if (refocus) focusRequester.requestFocus() }
-    OutlinedTextField(
+    LedgerTextArea(
         value = draft.text,
         onValueChange = onTextChange,
         readOnly = draft.sending,
-        label = { Text(stringResource(R.string.ai_tasks_reply_label)) },
-        placeholder = { Text(stringResource(R.string.ai_tasks_reply_placeholder)) },
+        label = stringResource(R.string.ai_tasks_reply_label),
+        placeholder = stringResource(R.string.ai_tasks_reply_placeholder),
         isError = tooLong,
         supportingText = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (tooLong) stringResource(R.string.ai_tasks_reply_too_long, AI_TASK_REPLY_MAX_CHARS) else "",
+                    style = Ledger.type.caption,
                     modifier = Modifier.weight(1f),
                 )
-                Text(stringResource(R.string.ai_tasks_reply_counter, length, AI_TASK_REPLY_MAX_CHARS), maxLines = 1)
+                Text(
+                    stringResource(R.string.ai_tasks_reply_counter, length, AI_TASK_REPLY_MAX_CHARS),
+                    style = Ledger.type.meta,
+                    maxLines = 1,
+                )
             }
         },
         minLines = 2,
         maxLines = 6,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -276,17 +245,17 @@ private fun ReplyComposer(
     draft.failure?.let { failure ->
         Text(
             stringResource(failure.message),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            style = Ledger.type.label,
+            color = Ledger.colors.destructive,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
     RetryHint(draft)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             stringResource(R.string.ai_tasks_reply_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
             modifier = Modifier.weight(1f),
         )
         val sendingLabel = stringResource(R.string.ai_tasks_reply_sending)
@@ -313,11 +282,7 @@ private fun ReplyComposer(
 @Composable
 private fun RetryHint(draft: ReplyDraft) {
     val seconds = draft.retryAfterSeconds?.takeIf { draft.waiting } ?: return
-    Text(
-        retryAfterText(seconds),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Text(retryAfterText(seconds), style = Ledger.type.label, color = Ledger.colors.secondary)
 }
 
 @Composable

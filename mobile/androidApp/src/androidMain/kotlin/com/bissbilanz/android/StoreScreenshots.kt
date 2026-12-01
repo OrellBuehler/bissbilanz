@@ -34,7 +34,8 @@ import org.koin.java.KoinJavaComponent
  * Screens: `home`, `log-food`, `foods`, `favorites`, `insights` (with
  * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`), `weight`,
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
- * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`.
+ * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`, `chat` (its
+ * Local mode notice).
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
