@@ -26,34 +26,37 @@
 	const title = $derived(grant ? m.admin_user_grant() : m.admin_user_revoke());
 </script>
 
-<ResponsiveModal bind:open {title}>
-	<div class="space-y-4 pb-2">
-		<div class="space-y-2">
-			<Label for="admin-access-note">{m.admin_user_note()}</Label>
-			<Textarea
-				id="admin-access-note"
-				bind:value={text}
-				maxlength={500}
-				rows={3}
-				placeholder={m.admin_user_note_placeholder()}
-			/>
-		</div>
-		<div class="flex justify-end gap-2">
-			<Button variant="outline" onclick={() => (open = false)} disabled={saving}>
-				{m.cancel()}
-			</Button>
-			<Button
-				variant={grant ? 'default' : 'destructive'}
-				onclick={() => onConfirm(text.trim() || null)}
-				disabled={saving}
-			>
-				{#if grant}
-					<ShieldCheck class="size-4" />
-				{:else}
-					<ShieldOff class="size-4" />
-				{/if}
-				{title}
-			</Button>
-		</div>
+<ResponsiveModal bind:open openFull {title} width="narrow">
+	<div class="flex flex-col gap-2 pt-2 pb-2">
+		<Label for="admin-access-note" class="type-label font-medium text-ink">
+			{m.admin_user_note()}
+		</Label>
+		<Textarea
+			id="admin-access-note"
+			bind:value={text}
+			maxlength={500}
+			rows={3}
+			placeholder={m.admin_user_note_placeholder()}
+		/>
 	</div>
+
+	{#snippet footer()}
+		<Button variant="outline" size="lg" onclick={() => (open = false)} disabled={saving}>
+			{m.cancel()}
+		</Button>
+		<Button
+			size="lg"
+			class="min-w-0 flex-1"
+			variant={grant ? 'default' : 'destructive'}
+			onclick={() => onConfirm(text.trim() || null)}
+			disabled={saving}
+		>
+			{#if grant}
+				<ShieldCheck />
+			{:else}
+				<ShieldOff />
+			{/if}
+			{title}
+		</Button>
+	{/snippet}
 </ResponsiveModal>

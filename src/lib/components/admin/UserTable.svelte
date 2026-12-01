@@ -1,21 +1,21 @@
 <script lang="ts">
+	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { untrack } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import ListPagination from '$lib/components/shared/ListPagination.svelte';
+	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LoadFailed from './LoadFailed.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
 	import * as m from '$lib/paraglide/messages';
 	import {
@@ -196,30 +196,31 @@
 			{/if}
 			<Avatar.Fallback>{initialOf(row)}</Avatar.Fallback>
 		</Avatar.Root>
-		<div class="min-w-0">
+		<div class="flex min-w-0 flex-col gap-0.5">
 			<a
 				href="/admin/users/{row.id}"
-				class="block truncate text-sm font-medium hover:underline"
+				class="type-body-dense truncate font-medium text-ink hover:underline"
 				data-testid="admin-user-link"
 			>
 				{row.name || row.email || row.id}
 			</a>
 			{#if row.name && row.email}
-				<div class="text-muted-foreground truncate text-xs">{row.email}</div>
+				<span class="type-label truncate text-ink-secondary">{row.email}</span>
 			{/if}
 		</div>
 		{#if row.isAdmin}
-			<Badge variant="outline" class="shrink-0">{m.nav_admin()}</Badge>
+			<span
+				class="type-label shrink-0 rounded-[6px] border border-hairline px-1.5 py-0.5 font-medium text-ink"
+				>{m.nav_admin()}</span
+			>
 		{/if}
 	</div>
 {/snippet}
 
-{#snippet providerBadges(row: AdminUserRow)}
-	<div class="flex flex-wrap gap-1">
-		{#each row.providers as provider (provider)}
-			<Badge variant="secondary">{providerLabel(provider)}</Badge>
-		{/each}
-	</div>
+{#snippet providerList(row: AdminUserRow)}
+	{#if row.providers.length > 0}
+		<p class="type-label text-ink-secondary">{row.providers.map(providerLabel).join(' · ')}</p>
+	{/if}
 {/snippet}
 
 {#snippet accessSwitch(row: AdminUserRow)}
@@ -230,64 +231,60 @@
 	/>
 {/snippet}
 
-{#snippet budgetField(row: AdminUserRow)}
+{#snippet budgetField(row: AdminUserRow, className: string)}
 	<BudgetInput
 		value={row.claude.monthlyBudgetUsd}
 		{defaultBudget}
 		label={m.admin_users_budget_for({ user: displayName(row) })}
 		disabled={saving.includes(row.id)}
-		class="h-8 w-40 text-right text-sm tabular-nums"
+		class={className}
 		onSave={(value) => setBudget(row, value)}
 	/>
 {/snippet}
 
 {#snippet spend(row: AdminUserRow)}
-	<div class="tabular-nums">
-		<div class="text-sm font-medium">{formatUsd(row.claude.monthSpendUsd)}</div>
-		<div class="text-muted-foreground text-xs">
-			{m.admin_users_calls({ count: row.claude.monthCalls })}
-		</div>
-	</div>
+	<span class="type-row-value text-ink">{formatUsd(row.claude.monthSpendUsd)}</span>
+	<span class="type-label block text-ink-secondary">
+		<MonoText text={m.admin_users_calls({ count: row.claude.monthCalls })} />
+	</span>
 {/snippet}
 
 {#snippet sortHeader(column: typeof sort, label: string, align: 'left' | 'right' = 'left')}
 	{@const Icon = sortIcon(column)}
-	<Button
-		variant="ghost"
-		size="sm"
-		class="-mx-2 h-8 gap-1 px-2 font-medium {align === 'right' ? 'ml-auto' : ''}"
+	<button
+		type="button"
+		class="type-eyebrow -mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 py-1 hover:bg-raised {sort ===
+		column
+			? 'text-ink'
+			: 'text-ink-secondary'} {align === 'right' ? 'ml-auto text-right' : 'text-left'}"
+		aria-label="{m.admin_users_sort_by()}: {label}"
 		onclick={() => toggleSort(column)}
 	>
 		{label}
-		<Icon class="size-3.5 {sort === column ? '' : 'opacity-40'}" />
-	</Button>
+		<Icon class="size-3.5 {sort === column ? '' : 'opacity-50'}" />
+	</button>
 {/snippet}
 
-<section class="space-y-4" data-testid="admin-user-list">
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h2 class="text-lg font-semibold">
-			{m.admin_users_title()}
-			<span class="text-muted-foreground text-sm font-normal tabular-nums">
-				· {m.admin_users_total({ count: total })}
-			</span>
-		</h2>
-	</div>
+<!-- The user list as a Ledger group: search and filters, ledger rows on a phone, a Ledger table from xl up. -->
+<section class="flex flex-col" data-testid="admin-user-list" aria-labelledby="admin-users-heading">
+	<SectionHeader id="admin-users-heading" title={m.admin_users_title()}>
+		{#snippet trailing()}
+			<SectionCount value={total} />
+		{/snippet}
+	</SectionHeader>
 
-	<div class="flex flex-col gap-2 sm:flex-row">
-		<div class="relative flex-1">
-			<Search
-				class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-			/>
-			<Input
-				bind:value={qInput}
-				type="search"
-				placeholder={m.admin_users_search()}
-				aria-label={m.admin_users_search()}
-				class="pl-9"
-			/>
-		</div>
+	<div class="flex flex-col gap-2 pt-4 pb-2 sm:flex-row sm:flex-wrap">
+		<OutlinedField
+			class="min-w-0 sm:min-w-64 sm:flex-1"
+			icon={Search}
+			bind:value={qInput}
+			type="search"
+			inputClass="[&::-webkit-search-cancel-button]:appearance-none"
+			placeholder={m.admin_users_search()}
+			label={m.admin_users_search()}
+		/>
 		<Select.Root type="single" value={access} onValueChange={changeAccessFilter}>
-			<Select.Trigger class="w-full sm:w-56" aria-label={m.admin_users_col_access()}>
+			<Select.Trigger class="h-12 w-full sm:w-56" aria-label={m.admin_users_col_access()}>
 				<span>{accessOptions.find((o) => o.value === access)?.label}</span>
 			</Select.Trigger>
 			<Select.Content>
@@ -296,9 +293,9 @@
 				{/each}
 			</Select.Content>
 		</Select.Root>
-		<div class="flex gap-2 2xl:hidden">
+		<div class="flex gap-2 xl:hidden">
 			<Select.Root type="single" value={sort} onValueChange={changeSort}>
-				<Select.Trigger class="flex-1" aria-label={m.admin_users_sort_by()}>
+				<Select.Trigger class="h-12 flex-1 sm:w-48" aria-label={m.admin_users_sort_by()}>
 					<span>{sortOptions.find((o) => o.value === sort)?.label}</span>
 				</Select.Trigger>
 				<Select.Content>
@@ -310,6 +307,7 @@
 			<Button
 				variant="outline"
 				size="icon"
+				class="size-12"
 				aria-label={m.admin_users_sort_order()}
 				onclick={flipOrder}
 			>
@@ -323,65 +321,64 @@
 	</div>
 
 	{#if failed}
-		<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-			<CircleAlert class="size-4 text-destructive" />
-			<span>{m.admin_load_failed()}</span>
-			<Button variant="outline" size="sm" onclick={() => load({ q, access, sort, order, page })}>
-				<RefreshCw class="size-4" />
-				{m.admin_retry()}
-			</Button>
-		</div>
+		<LoadFailed onRetry={() => load({ q, access, sort, order, page })} />
 	{:else if loading && rows.length === 0}
-		<div class="space-y-2">
-			{#each [0, 1, 2, 3] as index (index)}
-				<Skeleton class="h-16 w-full" />
-			{/each}
-		</div>
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
 	{:else if rows.length === 0}
-		<p class="text-muted-foreground py-8 text-center text-sm">{m.admin_users_empty()}</p>
+		<p class="type-label py-6 text-ink-secondary">{m.admin_users_empty()}</p>
 	{:else}
-		<div class="grid gap-3 transition-opacity md:grid-cols-2 2xl:hidden" class:opacity-60={loading}>
+		<ul
+			class="grid gap-x-14 transition-opacity md:grid-cols-2 xl:hidden"
+			class:opacity-60={loading}
+		>
 			{#each rows as row (row.id)}
-				<div class="space-y-3 rounded-xl border p-3" data-testid="admin-user-card">
+				<li
+					class="flex flex-col gap-2.5 border-b border-hairline py-3.5"
+					data-testid="admin-user-card"
+				>
 					<div class="flex items-center justify-between gap-3">
 						{@render userCell(row)}
 						{@render accessSwitch(row)}
 					</div>
-					{@render providerBadges(row)}
-					<dl class="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_created()}</dt>
-							<dd>{row.createdAt ? formatDate(row.createdAt) : m.admin_users_never()}</dd>
+					{@render providerList(row)}
+					<dl class="grid grid-cols-2 gap-x-4 gap-y-2.5">
+						<div class="flex flex-col gap-0.5">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_created()}</dt>
+							<dd class="type-row-value text-ink">
+								{row.createdAt ? formatDate(row.createdAt) : m.admin_users_never()}
+							</dd>
 						</div>
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_last_active()}</dt>
-							<dd>{row.lastActiveAt ? formatDate(row.lastActiveAt) : m.admin_users_never()}</dd>
+						<div class="flex flex-col gap-0.5">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_last_active()}</dt>
+							<dd class="type-row-value text-ink">
+								{row.lastActiveAt ? formatDate(row.lastActiveAt) : m.admin_users_never()}
+							</dd>
 						</div>
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_entries()}</dt>
-							<dd class="tabular-nums">{row.entryCount}</dd>
+						<div class="flex flex-col gap-0.5">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_entries()}</dt>
+							<dd class="type-row-value text-ink">{row.entryCount}</dd>
 						</div>
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_open_tasks()}</dt>
-							<dd class="tabular-nums">{row.openAiTaskCount}</dd>
+						<div class="flex flex-col gap-0.5">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_open_tasks()}</dt>
+							<dd class="type-row-value text-ink">{row.openAiTaskCount}</dd>
 						</div>
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_spend()}</dt>
+						<div class="flex flex-col gap-0.5">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_spend()}</dt>
 							<dd>{@render spend(row)}</dd>
 						</div>
-						<div>
-							<dt class="text-muted-foreground text-xs">{m.admin_users_col_budget()}</dt>
-							<dd>{@render budgetField(row)}</dd>
+						<div class="flex flex-col gap-1">
+							<dt class="text-xs text-ink-secondary">{m.admin_users_col_budget()}</dt>
+							<dd>{@render budgetField(row, 'h-10 w-full max-w-44 px-3 text-sm')}</dd>
 						</div>
 					</dl>
-				</div>
+				</li>
 			{/each}
-		</div>
+		</ul>
 
-		<div class="hidden rounded-xl border 2xl:block" class:opacity-60={loading}>
+		<div class="hidden xl:block" class:opacity-60={loading}>
 			<Table.Root>
 				<Table.Header>
-					<Table.Row>
+					<Table.Row class="hover:[&>th]:bg-transparent">
 						<Table.Head>{@render sortHeader('name', m.admin_users_col_user())}</Table.Head>
 						<Table.Head>{@render sortHeader('createdAt', m.admin_users_col_created())}</Table.Head>
 						<Table.Head>
@@ -390,9 +387,11 @@
 						<Table.Head class="text-right">
 							{@render sortHeader('entryCount', m.admin_users_col_entries(), 'right')}
 						</Table.Head>
-						<Table.Head class="text-right">{m.admin_users_col_open_tasks()}</Table.Head>
+						<Table.Head class="w-20 text-right whitespace-normal"
+							>{m.admin_users_col_open_tasks()}</Table.Head
+						>
 						<Table.Head>{m.admin_users_col_access()}</Table.Head>
-						<Table.Head class="text-right">
+						<Table.Head class="w-28 text-right whitespace-normal">
 							{@render sortHeader('monthSpendUsd', m.admin_users_col_spend(), 'right')}
 						</Table.Head>
 						<Table.Head class="text-right">{m.admin_users_col_budget()}</Table.Head>
@@ -401,24 +400,26 @@
 				<Table.Body>
 					{#each rows as row (row.id)}
 						<Table.Row data-testid="admin-user-row">
-							<Table.Cell class="max-w-72">
-								<div class="space-y-1.5">
+							<Table.Cell class="max-w-72 py-3">
+								<div class="flex flex-col gap-1">
 									{@render userCell(row)}
-									{@render providerBadges(row)}
+									{@render providerList(row)}
 								</div>
 							</Table.Cell>
-							<Table.Cell class="whitespace-nowrap">
+							<Table.Cell class="type-row-value">
 								{row.createdAt ? formatDate(row.createdAt) : m.admin_users_never()}
 							</Table.Cell>
-							<Table.Cell class="whitespace-nowrap">
+							<Table.Cell class="type-row-value">
 								{row.lastActiveAt ? formatDate(row.lastActiveAt) : m.admin_users_never()}
 							</Table.Cell>
-							<Table.Cell class="text-right tabular-nums">{row.entryCount}</Table.Cell>
-							<Table.Cell class="text-right tabular-nums">{row.openAiTaskCount}</Table.Cell>
+							<Table.Cell class="type-row-value text-right">{row.entryCount}</Table.Cell>
+							<Table.Cell class="type-row-value text-right">{row.openAiTaskCount}</Table.Cell>
 							<Table.Cell>{@render accessSwitch(row)}</Table.Cell>
 							<Table.Cell class="text-right">{@render spend(row)}</Table.Cell>
 							<Table.Cell class="text-right">
-								<div class="flex justify-end">{@render budgetField(row)}</div>
+								<div class="flex justify-end">
+									{@render budgetField(row, 'h-10 w-44 px-3 text-right text-sm')}
+								</div>
 							</Table.Cell>
 						</Table.Row>
 					{/each}
