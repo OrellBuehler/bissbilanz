@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.java.KoinJavaComponent
+import kotlin.time.Clock
 
 /**
  * Debug-only launch mode for the Play Store screenshots
@@ -34,7 +37,9 @@ import org.koin.java.KoinJavaComponent
  * Screens: `home`, `log-food`, `foods`, `favorites`, `insights` (with
  * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`), `weight`,
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
- * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`.
+ * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`; for the design
+ * review also `daylog`, `entry-edit`, `weight-log`, `sleep-log`, `fasting`, `supplements`,
+ * `supplement-add`, `supplement-history` and `recipe-suggestions`.
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -67,6 +72,33 @@ object StoreScreenshots {
     fun consumeSearchQuery() {
         _searchQuery.value = null
     }
+
+    // Design review of the diary and body tracking screens (Ledger G2): the sheet the screen
+    // on display opens once it is ready, and the routes these review screens need.
+    private val _reviewSheet = MutableStateFlow<String?>(null)
+
+    /** The sheet the screen on display should open for a review capture, once. */
+    val reviewSheet: StateFlow<String?> = _reviewSheet.asStateFlow()
+
+    fun consumeReviewSheet() {
+        _reviewSheet.value = null
+    }
+
+    /** Opens a diary review [screen] ([diaryReviewScreens]): its route, and the sheet it shows there. */
+    private fun openDiaryReview(screen: String) {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        val route =
+            when (screen) {
+                "weight-log" -> "weight"
+                "sleep-log" -> "sleep"
+                "supplement-add" -> "supplements"
+                else -> "daylog/$today"
+            }
+        _reviewSheet.value = screen.takeIf { it != "daylog" }
+        PendingNavigation.request(route)
+    }
+
+    private val diaryReviewScreens = setOf("daylog", "entry-edit", "weight-log", "sleep-log", "supplement-add")
 
     @Volatile
     private var insightsTab: Int? = null
@@ -124,7 +156,9 @@ object StoreScreenshots {
                     Log.i(TAG, "seeded")
                 }
                 insightsTab = insightsTabName?.let { insightsTabs.indexOf(it) }?.takeIf { it >= 0 }
+                if (screen in StoreScreenshotDiarySeed.SCREENS) StoreScreenshotDiarySeed.seedOnce(context, koin, german)
                 when (screen) {
+                    in diaryReviewScreens -> openDiaryReview(screen)
                     "log-food" -> {
                         _searchQuery.value = query
                         _addFoodMeal.value = "Dinner"

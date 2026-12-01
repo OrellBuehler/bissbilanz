@@ -309,8 +309,44 @@ for locale in en de; do
     shoot "$locale" review/settings settings "" "$settings_ready" || failed=1
     shoot "$locale" review/favorites favorites "" "$favorites_ready" || failed=1
     shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
-    shoot "$locale" review/sleep sleep "" "$sleep_ready" || failed=1
-    shoot "$locale" review/calendar calendar "" "$calendar_ready" || failed=1
+    # Diary and body tracking (Ledger G2). Ready texts are ones only that screen shows;
+    # content descriptions count too, since the whole accessibility dump is searched.
+    if [ "$locale" = "en" ]; then
+      g2_daylog="Quick add"
+      g2_entry="EDIT ENTRY"
+      g2_weight_log="Log Weight"
+      g2_sleep="LAST NIGHT"
+      g2_sleep_log="Wake-ups"
+      g2_fasting="THIS FAST"
+      g2_supplements="taken today"
+      g2_supplement_add="SCHEDULE"
+      g2_supplement_history="PERIOD"
+      g2_suggestions="WHAT FITS TODAY"
+      g2_calendar="HISTORY"
+    else
+      g2_daylog="Schnell hinzufügen"
+      g2_entry="EINTRAG BEARBEITEN"
+      g2_weight_log="Gewicht erfassen"
+      g2_sleep="LETZTE NACHT"
+      g2_sleep_log="Aufwachvorgänge"
+      g2_fasting="DIESES FASTEN"
+      g2_supplements="heute eingenommen"
+      g2_supplement_add="ZEITPLAN"
+      g2_supplement_history="ZEITRAUM"
+      g2_suggestions="WAS HEUTE NOCH PASST"
+      g2_calendar="VERLAUF"
+    fi
+    shoot "$locale" review/daylog daylog "" "$g2_daylog" || failed=1
+    shoot "$locale" review/entry-edit entry-edit "" "$g2_entry" || failed=1
+    shoot "$locale" review/weight-log weight-log "" "$g2_weight_log" || failed=1
+    shoot "$locale" review/sleep sleep "" "$g2_sleep" || failed=1
+    shoot "$locale" review/sleep-log sleep-log "" "$g2_sleep_log" || failed=1
+    shoot "$locale" review/fasting fasting "" "$g2_fasting" || failed=1
+    shoot "$locale" review/supplements supplements "" "$g2_supplements" || failed=1
+    shoot "$locale" review/supplement-add supplement-add "" "$g2_supplement_add" || failed=1
+    shoot "$locale" review/supplement-history supplement-history "" "$g2_supplement_history" || failed=1
+    shoot "$locale" review/recipe-suggestions recipe-suggestions "" "$g2_suggestions" || failed=1
+    shoot "$locale" review/calendar calendar "" "$g2_calendar" || failed=1
   fi
 
   adb shell cmd uimode night yes
@@ -322,6 +358,11 @@ for locale in en de; do
     LAUNCH_QUERY=""
     shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
     shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+    # Diary and body tracking (Ledger G2), dark.
+    shoot "$locale" review/daylog-dark daylog "" "$g2_daylog" || failed=1
+    shoot "$locale" review/weight-dark weight "" "$weight_ready" || failed=1
+    shoot "$locale" review/sleep-dark sleep "" "$g2_sleep" || failed=1
+    shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
   fi
 done
 
