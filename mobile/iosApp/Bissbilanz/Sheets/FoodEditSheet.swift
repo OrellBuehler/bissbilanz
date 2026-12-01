@@ -591,29 +591,11 @@ private struct FoodEditAdvancedHeader: View {
     let isExpanded: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(L10n.advanced)
-                    .ledgerType(.eyebrow)
-                    .foregroundStyle(Ledger.ink)
-                Spacer(minLength: 8)
-                if count > 0 {
-                    Text(L10n.nutrientCount(count))
-                        .ledgerType(.caption)
-                        .foregroundStyle(Ledger.secondary)
-                }
-                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                    .font(.ledger(.caption, weight: .semibold))
-                    .foregroundStyle(Ledger.secondary)
-                    .accessibilityHidden(true)
+        LedgerCollapsibleHeader(L10n.advanced, isExpanded: isExpanded) {
+            if count > 0 {
+                LedgerSectionStatus(text: L10n.nutrientCount(count))
             }
-            .padding(.bottom, 8)
-            .frame(minHeight: Ledger.Metric.touchTarget, alignment: .bottom)
-            Rectangle()
-                .fill(Ledger.ink)
-                .frame(height: Ledger.Metric.rule)
         }
-        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

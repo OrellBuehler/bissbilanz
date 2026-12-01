@@ -47,6 +47,45 @@ extension LedgerFormSection where Trailing == EmptyView {
     }
 }
 
+/// A section header that opens and closes its group: the eyebrow on the ink
+/// rule, an optional status or count, and a quiet chevron that points down
+/// while the group is open. The caller wraps it in a `Button`.
+struct LedgerCollapsibleHeader<Trailing: View>: View {
+    let title: String
+    let isExpanded: Bool
+    let trailing: Trailing
+
+    init(_ title: String, isExpanded: Bool, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.isExpanded = isExpanded
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        LedgerSectionHeader(title) {
+            HStack(spacing: 8) {
+                trailing
+                Image(systemName: "chevron.down")
+                    .font(.ledger(.caption, weight: .semibold))
+                    .foregroundStyle(Ledger.tertiary)
+                    .rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    .accessibilityHidden(true)
+            }
+        }
+        // The header is shorter than a touch target: the tappable area grows
+        // upwards into the gap above it without moving anything.
+        .padding(.top, 18)
+        .contentShape(Rectangle())
+        .padding(.top, -18)
+    }
+}
+
+extension LedgerCollapsibleHeader where Trailing == EmptyView {
+    init(_ title: String, isExpanded: Bool) {
+        self.init(title, isExpanded: isExpanded) { EmptyView() }
+    }
+}
+
 /// An accent text action in a section header ("+ Add", "Edit"), with a full
 /// touch target that does not grow the header.
 struct LedgerSectionAction: View {

@@ -207,21 +207,7 @@ struct ConnectAssistantView: View {
             Button {
                 withAnimation(.snappy(duration: 0.2)) { isMoreExpanded.toggle() }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(L10n.connectAssistantMoreTitle)
-                        .ledgerType(.eyebrow)
-                        .foregroundStyle(Ledger.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    LedgerRowMark(systemImage: isMoreExpanded ? "chevron.up" : "chevron.down")
-                }
-                .padding(.bottom, 8)
-                .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(Ledger.ink)
-                        .frame(height: Ledger.Metric.rule)
-                }
-                .frame(minHeight: Ledger.Metric.touchTarget, alignment: .bottom)
-                .contentShape(Rectangle())
+                LedgerCollapsibleHeader(L10n.connectAssistantMoreTitle, isExpanded: isMoreExpanded)
             }
             .buttonStyle(.ledgerPress)
             .accessibilityAddTraits(.isHeader)

@@ -39,19 +39,11 @@ struct InsightCardView<Content: View>: View {
                     withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() }
                 }
             } label: {
-                LedgerSectionHeader(title) {
-                    HStack(spacing: 8) {
-                        if let status {
-                            LedgerSectionStatus(text: status, tint: statusTint)
-                        }
-                        Image(systemName: "chevron.down")
-                            .font(.ledger(.caption, weight: .semibold))
-                            .foregroundStyle(Ledger.tertiary)
-                            .rotationEffect(.degrees(collapsed ? -90 : 0))
-                            .accessibilityHidden(true)
+                LedgerCollapsibleHeader(title, isExpanded: !collapsed) {
+                    if let status {
+                        LedgerSectionStatus(text: status, tint: statusTint)
                     }
                 }
-                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)

@@ -466,7 +466,7 @@ struct LogRecipeSheet: View {
                         Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 16)
                     LogRecipeHeadline(recipe: recipe, servings: resolvedServings, caption: amountCaption)
                     LogRecipeAmountGroup(
                         hasWeight: gramsPerServing != nil,

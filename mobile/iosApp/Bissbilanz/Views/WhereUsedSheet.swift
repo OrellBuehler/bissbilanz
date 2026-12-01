@@ -23,7 +23,7 @@ struct WhereUsedSheet: View {
                         Button(L10n.done) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 16)
                     content
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)

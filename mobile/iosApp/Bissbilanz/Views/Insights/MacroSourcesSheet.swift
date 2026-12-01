@@ -26,15 +26,6 @@ enum MacroKind: String, CaseIterable, Identifiable {
         }
     }
 
-    var accessibleMacro: AccessibleMacroColor.Macro {
-        switch self {
-        case .protein: .protein
-        case .carbs: .carbs
-        case .fat: .fat
-        case .fiber: .fiber
-        }
-    }
-
     func value(_ food: TopFoodEntry) -> Double {
         switch self {
         case .protein: food.protein

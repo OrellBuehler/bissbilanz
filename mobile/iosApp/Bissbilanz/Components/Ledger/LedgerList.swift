@@ -43,9 +43,11 @@ extension View {
     /// the dashboard) or shown in a sheet: as a root it hides the navigation
     /// bar and draws a `LedgerScreenHeader` instead; pushed or presented it
     /// keeps the native bar, so the back button and the swipe back stay.
-    /// `isRoot` is `!isPresented`, read outside the screen's own stack.
+    /// `isRoot` is `!isPresented`, read outside the screen's own stack. The
+    /// pushed title is inline, like every other pushed screen.
     func ledgerNavigationBar(isRoot: Bool) -> some View {
         toolbar(isRoot ? .hidden : .automatic, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
     }
 
     /// A pushed screen's header actions in the navigation bar, drawn as the
