@@ -372,6 +372,49 @@ for locale in en de; do
     shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
     shoot "$locale" review/fasting-start-dark fasting-start "" "$g2_fasting_start" || failed=1
   fi
+
+  # Review shots of the Insights overview, weight and sleep tabs (Ledger group 4). The
+  # assistant only shows its account notice in Local mode, so it has none. Night mode is
+  # still on here: the dark ones first, then the light ones.
+  if [ -n "${REVIEW_SHOTS:-}" ]; then
+    # scroll_pages <n>: n slow 1400px swipes between the top bar and the tab bar, about a
+    # screen each, slow enough not to fling.
+    scroll_pages() {
+      local i
+      for i in $(seq 1 "$1"); do
+        adb shell input swipe 540 1550 540 150 1500
+        sleep 1
+      done
+    }
+    # g4_pages <tab> <ready text> <pages>: the top of an Insights tab, then each page below it.
+    # After a scroll the top bar title proves the screen is still there.
+    g4_pages() {
+      local tab="$1" ready="$2" pages="$3" page
+      shoot "$locale" "review/insights-$tab" insights "$tab" "$ready" || failed=1
+      for page in $(seq 1 "$pages"); do
+        shoot "$locale" "review/insights-$tab-$page" insights "$tab" "$ready" "scroll_pages $page" "$g4_title" || failed=1
+      done
+    }
+    # Ready texts are the first section of each tab: the UI dump only lists what is on screen.
+    if [ "$locale" = "en" ]; then
+      g4_title="Insights"
+      g4_trends="TRENDS"
+      g4_weight="ADAPTIVE TDEE|PLATEAU DETECTION|WEIGHT FORECAST"
+      g4_sleep="SLEEP"
+    else
+      g4_title="Auswertungen"
+      g4_trends="TRENDS"
+      g4_weight="ADAPTIVER GESAMTENERGIEBEDARF|PLATEAU-ERKENNUNG|GEWICHTSPROGNOSE"
+      g4_sleep="SCHLAF"
+    fi
+    shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
+    shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
+    shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
+    adb shell cmd uimode night no
+    g4_pages overview "$g4_trends" 3
+    g4_pages weight "$g4_weight" 3
+    g4_pages sleep "$g4_sleep" 2
+  fi
 done
 
 exit "$failed"

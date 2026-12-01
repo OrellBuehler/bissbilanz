@@ -9,7 +9,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +39,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.AiTaskUploadWorker
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.AI_TASK_PHOTO_MAX_DIMENSION
 import com.bissbilanz.android.util.createImageUri
 import com.bissbilanz.android.util.dayLabel
@@ -290,22 +288,29 @@ fun AiMealSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isSending) onDismiss() },
         sheetState = sheetState,
+        dragHandle = null,
+        containerColor = Ledger.colors.ground,
     ) {
+        // The picker only shows a clock, and the sheet can be open for
+        // yesterday's day card after midnight — name the day the time lands on.
+        val parsedDate = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrNull() }
+        val dayName = parsedDate?.let { dayLabel(it) } ?: selectedDate
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Dimens.SheetHorizontalPadding)
-                    .padding(bottom = Dimens.SheetBottomPadding)
+                    .padding(top = 20.dp, bottom = Dimens.SheetBottomPadding)
                     .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                if (isEditing) stringResource(R.string.ai_task_edit_title) else stringResource(R.string.ai_task_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            ScreenHeader(
+                title = stringResource(if (isEditing) R.string.ai_task_edit_title else R.string.ai_task_title),
+                eyebrow = dayName,
+            ) {
+                HeaderTextAction(stringResource(R.string.action_close), onDismiss, enabled = !isSending, dismiss = true)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 when {
                     claudeEnabled && prefs?.aiTaskAutoLog == true -> stringResource(R.string.ai_tasks_capture_hint_claude)
@@ -315,17 +320,18 @@ fun AiMealSheet(
                     processorIsDevice -> stringResource(R.string.ai_task_subtitle_device)
                     else -> stringResource(R.string.ai_task_subtitle)
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
             if (!isEditing && !canProcess) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.ai_task_mcp_not_connected),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.destructive,
                 )
                 if (onConnectAssistant != null) {
-                    SecondaryButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth()) {
+                    SecondaryButton(onClick = onConnectAssistant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         Text(
                             stringResource(R.string.ai_task_mcp_connect),
                             maxLines = 1,
@@ -334,6 +340,7 @@ fun AiMealSheet(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
 
             val noSpecificMeal = stringResource(R.string.ai_task_meal_none)
             ChoiceDropdown(
@@ -346,55 +353,54 @@ fun AiMealSheet(
                 onSelect = { mealType = it },
                 label = stringResource(R.string.meal_picker_meal_label),
             )
+            Spacer(modifier = Modifier.height(8.dp))
 
             if (isEditing) {
-                Text(stringResource(R.string.ai_task_date_label), style = MaterialTheme.typography.labelLarge)
-                SecondaryButton(
+                LedgerRow(
+                    label = stringResource(R.string.ai_task_date_label),
+                    value = dayName,
+                    valueStyle = Ledger.type.rowValueLarge,
+                    valueColor = Ledger.colors.ink,
+                    minHeight = Dimens.TouchTarget,
                     onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(
-                        runCatching { LocalDate.parse(selectedDate) }.getOrNull()?.let { dayLabel(it) } ?: selectedDate,
-                    )
-                }
+                    trailing = {
+                        Icon(
+                            Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = Ledger.colors.secondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
             }
-
-            // The picker only shows a clock, and the sheet can be open for
-            // yesterday's day card after midnight — name the day the time lands on.
-            val parsedDate = remember(selectedDate) { runCatching { LocalDate.parse(selectedDate) }.getOrNull() }
-            val dayName = parsedDate?.let { dayLabel(it) } ?: selectedDate
-            Text(
-                stringResource(
-                    R.string.ai_task_time_day_label,
-                    stringResource(R.string.ai_task_time_label),
-                    dayName,
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                SecondaryButton(
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(formatTimeOfDay(eatenHour, eatenMinute))
-                }
-                if (eatenHour != null) {
-                    IconButton(
-                        onClick = {
-                            eatenHour = null
-                            eatenMinute = null
-                        },
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ai_task_clear_time))
+            LedgerRow(
+                label = stringResource(R.string.ai_task_time_day_label, stringResource(R.string.ai_task_time_label), dayName),
+                value = formatTimeOfDay(eatenHour, eatenMinute),
+                valueStyle = Ledger.type.rowValueLarge,
+                valueColor = if (eatenHour != null) Ledger.colors.ink else Ledger.colors.secondary,
+                minHeight = Dimens.TouchTarget,
+                onClick = { showTimePicker = true },
+                trailing = {
+                    if (eatenHour != null) {
+                        HeaderIconAction(
+                            Icons.Default.Close,
+                            stringResource(R.string.ai_task_clear_time),
+                            {
+                                eatenHour = null
+                                eatenMinute = null
+                            },
+                            tint = Ledger.colors.secondary,
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Ledger.colors.secondary,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
-                }
-            }
+                },
+            )
             Text(
                 if (eatenHour != null) {
                     stringResource(R.string.ai_task_time_on_day_hint, dayName)
@@ -403,75 +409,56 @@ fun AiMealSheet(
                 } else {
                     stringResource(R.string.ai_task_time_hint)
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                modifier = Modifier.padding(top = 8.dp),
             )
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
 
-            OutlinedTextField(
+            LedgerTextArea(
                 value = description,
                 onValueChange = { description = it.take(MAX_AI_TASK_DESCRIPTION_LENGTH) },
-                label = { Text(stringResource(R.string.ai_task_what_did_you_eat)) },
-                placeholder = { Text(stringResource(R.string.ai_task_description_placeholder)) },
+                label = stringResource(R.string.ai_task_what_did_you_eat),
+                placeholder = stringResource(R.string.ai_task_description_placeholder),
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
                 maxLines = 8,
             )
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
 
-            if (existingPhotoUrls.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeader(
+                title = stringResource(R.string.ai_task_photos_header),
+                value = stringResource(R.string.ai_task_photo_count, totalPhotoCount, MAX_AI_TASK_PHOTOS),
+            )
+            if (existingPhotoUrls.isNotEmpty() || attached.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
                     items(existingPhotoUrls.toList()) { url ->
                         Box {
                             FoodImage(
                                 imageUrl = url,
                                 contentDescription = null,
-                                modifier = Modifier.size(120.dp).clip(RoundedCornerShape(12.dp)),
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
                                 contentScale = ContentScale.Crop,
                             )
-                            FilledTonalIconButton(
-                                onClick = { existingPhotoUrls.remove(url) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    stringResource(R.string.ai_task_remove_photo),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            RemovePhotoButton(onClick = { existingPhotoUrls.remove(url) }, modifier = Modifier.align(Alignment.TopEnd))
                         }
                     }
-                }
-            }
-
-            if (attached.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(attached) { bitmap ->
                         Box {
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier =
-                                    Modifier
-                                        .size(120.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
                             )
-                            FilledTonalIconButton(
-                                onClick = { attached.remove(bitmap) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    stringResource(R.string.ai_task_remove_photo),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            RemovePhotoButton(onClick = { attached.remove(bitmap) }, modifier = Modifier.align(Alignment.TopEnd))
                         }
                     }
                 }
             }
 
             if (totalPhotoCount < MAX_AI_TASK_PHOTOS) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                     SecondaryButton(
                         onClick = {
                             val uri = createImageUri(context, "ai_meal_")
@@ -479,10 +466,9 @@ fun AiMealSheet(
                             takePicture.launch(uri)
                         },
                         modifier = Modifier.weight(1f),
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
-                        Icon(Icons.Outlined.PhotoCamera, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                        Icon(Icons.Outlined.PhotoCamera, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.ai_task_photo_camera), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     SecondaryButton(
@@ -492,141 +478,124 @@ fun AiMealSheet(
                             )
                         },
                         modifier = Modifier.weight(1f),
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
-                        Icon(Icons.Outlined.PhotoLibrary, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                        Icon(Icons.Outlined.PhotoLibrary, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.ai_task_photo_gallery), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
 
             if (cameraPermanentlyDenied) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
                     Text(
                         stringResource(R.string.ai_task_camera_permission_required),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        style = Ledger.type.label,
+                        color = Ledger.colors.destructive,
                     )
-                    TextButton(
+                    TertiaryButton(
+                        stringResource(R.string.scan_barcode_open_settings),
                         onClick = { context.openAppSettings() },
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Text(stringResource(R.string.scan_barcode_open_settings))
-                    }
+                        color = Ledger.colors.accent,
+                    )
                 }
             }
 
-            if (totalPhotoCount > 0) {
-                Text(
-                    stringResource(R.string.ai_task_photo_count, totalPhotoCount, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) {
-                Text(
-                    stringResource(R.string.ai_task_photo_limit_reached, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.ai_task_photo_hint, MAX_AI_TASK_PHOTOS),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) {
+                    stringResource(R.string.ai_task_photo_limit_reached, MAX_AI_TASK_PHOTOS)
+                } else {
+                    stringResource(R.string.ai_task_photo_hint, MAX_AI_TASK_PHOTOS)
+                },
+                style = Ledger.type.label,
+                color = if (totalPhotoCount >= MAX_AI_TASK_PHOTOS) Ledger.colors.ink else Ledger.colors.secondary,
+                modifier = Modifier.padding(top = 10.dp),
+            )
 
             errorMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(it, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = Modifier.padding(top = 12.dp))
             }
 
-            SheetActionRow {
-                SecondaryButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enabled = !isSending,
-                ) { Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                PrimaryButton(
-                    onClick = {
-                        isSending = true
-                        errorMessage = null
-                        scope.launch {
-                            try {
-                                if (isEditing) {
-                                    val currentTask = requireNotNull(task)
-                                    // Uploaded first, same as a new task's photos — the PATCH
-                                    // that follows carries only the final URLs.
-                                    val newPhotos =
-                                        withContext(Dispatchers.IO) {
-                                            attached.mapIndexed { index, bitmap -> "meal_$index.jpg" to bitmap.toJpegBytes() }
-                                        }
-                                    val uploadedUrls =
-                                        if (newPhotos.isNotEmpty()) aiTaskRepo.uploadPhotos(newPhotos) else emptyList()
-                                    val diff =
-                                        buildAiTaskUpdate(
-                                            original = currentTask,
-                                            description = description.trim().ifBlank { null },
-                                            mealType = mealType,
-                                            date = selectedDate,
-                                            eatenAt = buildEatenAt(selectedDate, eatenHour, eatenMinute),
-                                            photoUrls = existingPhotoUrls.toList() + uploadedUrls,
-                                        )
-                                    aiTaskRepo.update(currentTask.id, diff.update, diff.clearedKeys.jsonKeys())
-                                    isSending = false
-                                    onSaved()
-                                } else {
-                                    // Only the encoding happens here; the upload itself is
-                                    // WorkManager's, so closing the sheet or the app does
-                                    // not lose the meal.
+            Spacer(modifier = Modifier.height(Dimens.CardGap))
+            PrimaryButton(
+                onClick = {
+                    isSending = true
+                    errorMessage = null
+                    scope.launch {
+                        try {
+                            if (isEditing) {
+                                val currentTask = requireNotNull(task)
+                                // Uploaded first, same as a new task's photos — the PATCH
+                                // that follows carries only the final URLs.
+                                val newPhotos =
                                     withContext(Dispatchers.IO) {
-                                        val bytes = attached.map { it.toJpegBytes() }
-                                        AiTaskUploadWorker.enqueue(
-                                            context = context,
-                                            date = date,
-                                            description = description.trim().ifBlank { null },
-                                            mealType = mealType,
-                                            eatenAt = buildEatenAt(date, eatenHour, eatenMinute),
-                                            photos = bytes,
-                                        )
+                                        attached.mapIndexed { index, bitmap -> "meal_$index.jpg" to bitmap.toJpegBytes() }
                                     }
-                                    isSending = false
-                                    onQueued()
-                                }
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                                errorReporter.captureException(e)
+                                val uploadedUrls =
+                                    if (newPhotos.isNotEmpty()) aiTaskRepo.uploadPhotos(newPhotos) else emptyList()
+                                val diff =
+                                    buildAiTaskUpdate(
+                                        original = currentTask,
+                                        description = description.trim().ifBlank { null },
+                                        mealType = mealType,
+                                        date = selectedDate,
+                                        eatenAt = buildEatenAt(selectedDate, eatenHour, eatenMinute),
+                                        photoUrls = existingPhotoUrls.toList() + uploadedUrls,
+                                    )
+                                aiTaskRepo.update(currentTask.id, diff.update, diff.clearedKeys.jsonKeys())
                                 isSending = false
-                                errorMessage = if (isEditing) saveFailed else sendFailed
+                                onSaved()
+                            } else {
+                                // Only the encoding happens here; the upload itself is
+                                // WorkManager's, so closing the sheet or the app does
+                                // not lose the meal.
+                                withContext(Dispatchers.IO) {
+                                    val bytes = attached.map { it.toJpegBytes() }
+                                    AiTaskUploadWorker.enqueue(
+                                        context = context,
+                                        date = date,
+                                        description = description.trim().ifBlank { null },
+                                        mealType = mealType,
+                                        eatenAt = buildEatenAt(date, eatenHour, eatenMinute),
+                                        photos = bytes,
+                                    )
+                                }
+                                isSending = false
+                                onQueued()
                             }
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            errorReporter.captureException(e)
+                            isSending = false
+                            errorMessage = if (isEditing) saveFailed else sendFailed
                         }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enabled = canSend && !isSending,
-                ) {
-                    if (isSending) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            stringResource(if (isEditing) R.string.ai_task_saving else R.string.ai_task_sending),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    } else {
-                        Text(
-                            stringResource(
-                                when {
-                                    isEditing -> R.string.action_save
-                                    claudeEnabled -> R.string.ai_task_send_to_claude
-                                    processorIsDevice -> R.string.ai_task_send_device
-                                    else -> R.string.ai_task_send
-                                },
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                large = true,
+                enabled = canSend && !isSending,
+            ) {
+                if (isSending) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        stringResource(if (isEditing) R.string.ai_task_saving else R.string.ai_task_sending),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        stringResource(
+                            when {
+                                isEditing -> R.string.action_save
+                                claudeEnabled -> R.string.ai_task_send_to_claude
+                                processorIsDevice -> R.string.ai_task_send_device
+                                else -> R.string.ai_task_send
+                            },
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

@@ -68,7 +68,7 @@ class ClaudeProposalCardTest {
     fun listsEveryItemWithItsSummaryAndMacros() {
         show()
 
-        composeTestRule.onNodeWithText("Suggested entries").assertIsDisplayed()
+        composeTestRule.onNodeWithText("SUGGESTED ENTRIES").assertIsDisplayed()
         composeTestRule.onNodeWithText("Two eggs and toast").assertIsDisplayed()
         composeTestRule.onNodeWithText("Egg").assertIsDisplayed()
         composeTestRule.onNodeWithText("Toast").assertIsDisplayed()
