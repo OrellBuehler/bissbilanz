@@ -221,21 +221,3 @@ object Ledger {
         @ReadOnlyComposable
         get() = LocalLedgerTypography.current
 }
-
-/**
- * The Ledger tone of one of the app's fixed graphic colours ([ProteinRed], [CaloriesBlue]...),
- * for bars and charts that still receive those constants. Anything else is returned unchanged.
- */
-@Composable
-@ReadOnlyComposable
-fun Color.ledgerTone(): Color {
-    val c = Ledger.colors
-    return when (this) {
-        CaloriesBlue, WeightBlue -> c.accent
-        ProteinRed -> c.protein
-        CarbsOrange -> c.carbs
-        FatYellow -> c.fat
-        FiberGreen, TrendGreen -> c.fiber
-        else -> this
-    }
-}
