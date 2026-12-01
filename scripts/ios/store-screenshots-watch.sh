@@ -62,8 +62,7 @@ for locale in en de; do
     capture "$locale" meals meals
     capture "$locale" log-detail log-detail
     capture "$locale" voice voice
-    # The review is pushed over the voice sheet a moment after launch.
-    SETTLE_SECONDS=16 capture "$locale" voice-confirm voice-confirm
+    capture "$locale" voice-confirm voice-confirm
     capture "$locale" weight-log weight-log
     capture "$locale" sleep-log sleep-log
     capture "$locale" complications complications

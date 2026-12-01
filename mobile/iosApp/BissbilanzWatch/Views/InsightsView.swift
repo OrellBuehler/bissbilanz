@@ -100,8 +100,13 @@ private struct WatchMealBreakdown: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                WatchEyebrow(text: strings.byMeal)
-                    .padding(.bottom, 4)
+                HStack(alignment: .firstTextBaseline) {
+                    WatchEyebrow(text: strings.byMeal)
+                    Text(strings.kcal)
+                        .ledgerType(WatchType.meta)
+                        .foregroundStyle(Ledger.secondary)
+                }
+                .padding(.bottom, 4)
                 if snapshot.meals.isEmpty {
                     Text(hasReceivedState ? strings.nothingLogged : strings.noData)
                         .ledgerType(WatchType.label)
@@ -109,10 +114,7 @@ private struct WatchMealBreakdown: View {
                         .padding(.top, 8)
                 } else {
                     ForEach(snapshot.meals, id: \.mealType) { meal in
-                        WatchValueRow(
-                            label: strings.mealName(meal.mealType),
-                            value: "\(strings.integer(meal.calories)) \(strings.kcal)"
-                        )
+                        WatchValueRow(label: strings.mealName(meal.mealType), value: strings.integer(meal.calories))
                     }
                 }
             }

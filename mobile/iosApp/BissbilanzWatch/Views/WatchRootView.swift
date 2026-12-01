@@ -95,4 +95,10 @@ extension View {
     func watchLedgerBackground() -> some View {
         containerBackground(Ledger.ground, for: .tabView)
     }
+
+    /// True black behind a sheet's navigation stack, in place of the system's
+    /// sheet material (which lit up behind the focused stepper).
+    func watchLedgerSheetBackground() -> some View {
+        containerBackground(Ledger.ground, for: .navigation)
+    }
 }

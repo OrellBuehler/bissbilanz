@@ -44,6 +44,7 @@ struct WeightView: View {
         .sheet(isPresented: $isLogging) {
             NavigationStack {
                 WeightLoggerView(startKg: weight.latestKg)
+                    .watchLedgerSheetBackground()
             }
         }
     }

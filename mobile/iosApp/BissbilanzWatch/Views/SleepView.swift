@@ -44,6 +44,7 @@ struct SleepView: View {
         .sheet(isPresented: $isLogging) {
             NavigationStack {
                 SleepLoggerView(startMinutes: sleep?.durationMinutes, startQuality: sleep?.quality)
+                    .watchLedgerSheetBackground()
             }
         }
     }

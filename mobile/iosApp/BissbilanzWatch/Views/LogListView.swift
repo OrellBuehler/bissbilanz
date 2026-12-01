@@ -72,7 +72,19 @@ struct LogListView: View {
         }
         .sheet(isPresented: $isVoiceLogging) {
             NavigationStack {
+                #if DEBUG
+                if WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .voiceConfirm {
+                    // Store screenshots: the review of an invented estimate.
+                    VoiceMealConfirmView(estimate: WatchScreenshotSeed.estimate, onLogged: {})
+                        .watchLedgerSheetBackground()
+                } else {
+                    VoiceMealLogView()
+                        .watchLedgerSheetBackground()
+                }
+                #else
                 VoiceMealLogView()
+                    .watchLedgerSheetBackground()
+                #endif
             }
         }
         .task { await openSeededScreen() }

@@ -27,16 +27,6 @@ struct VoiceMealLogView: View {
         description.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Store screenshots: open on the review of an invented estimate.
-    private static var seededEstimate: WatchMealEstimate? {
-        #if DEBUG
-        guard WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .voiceConfirm else { return nil }
-        return WatchScreenshotSeed.estimate
-        #else
-        nil
-        #endif
-    }
-
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
@@ -87,13 +77,6 @@ struct VoiceMealLogView: View {
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
-        .task {
-            // Store screenshots: push the review of an invented estimate once
-            // the sheet is up.
-            guard let seeded = Self.seededEstimate, estimate == nil else { return }
-            try? await Task.sleep(for: .seconds(1))
-            estimate = seeded
-        }
     }
 
     private func runEstimate() async {
@@ -113,7 +96,7 @@ struct VoiceMealLogView: View {
 /// Compact confirmation: the name, the calories in Geist Mono in the accent and
 /// the four macros, plus the meal the entry goes to, before it is relayed to
 /// the phone as a quick-log `WatchLogRequest`.
-private struct VoiceMealConfirmView: View {
+struct VoiceMealConfirmView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
 
     let estimate: WatchMealEstimate

@@ -41,6 +41,7 @@ struct WatchValueRow: View {
                 .ledgerType(WatchType.body)
                 .foregroundStyle(labelColor)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(value)
                 .ledgerType(WatchType.rowValue)
