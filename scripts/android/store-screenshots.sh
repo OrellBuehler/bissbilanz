@@ -55,8 +55,15 @@ prepare_device() {
   # A new display size or a night mode switch can rebuild System UI, which drops demo
   # mode, so it is switched on last, after things have settled.
   sleep 5
-  # Fixed clock, full battery, wifi only, no notification icons.
   adb shell settings put global sysui_demo_allowed 1
+  demo_mode_on
+}
+
+# Fixed clock, full battery, wifi only, no notification icons. Sent again after every night
+# mode switch and at the start of each language: System UI can drop demo mode when it
+# rebuilds, or miss the first commands while it is still starting.
+demo_mode_on() {
+  sleep 2
   demo_cmd enter
   demo_cmd clock -e hhmm 0941
   demo_cmd battery -e level 100 -e plugged false
@@ -65,6 +72,12 @@ prepare_device() {
   demo_cmd notifications -e visible false
   demo_cmd status -e volume hide -e bluetooth hide
   sleep 2
+}
+
+# set_night yes|no: switches the emulator's night mode and puts demo mode back.
+set_night() {
+  adb shell cmd uimode night "$1"
+  demo_mode_on
 }
 
 demo_cmd() {
@@ -506,7 +519,7 @@ review_g4() {
   shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
   shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
   shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
-  adb shell cmd uimode night no
+  set_night no
   g4_pages overview "$g4_trends" 3
   g4_pages weight "$g4_weight" 3
   g4_pages sleep "$g4_sleep" 2
@@ -619,7 +632,7 @@ for locale in ${LOCALES:-en de}; do
   fi
 
   reset_app "$locale"
-  adb shell cmd uimode night no
+  set_night no
   # The first launch after the wipe seeds the demo data, which takes a while.
   launch home "" 240 || failed=1
   wait_for_text 60 "$breakfast" || failed=1
@@ -635,7 +648,7 @@ for locale in ${LOCALES:-en de}; do
     review_extra
   fi
 
-  adb shell cmd uimode night yes
+  set_night yes
   [ -n "${REVIEW_ONLY:-}" ] || store_dark
   if review_part b; then
     review_dark
