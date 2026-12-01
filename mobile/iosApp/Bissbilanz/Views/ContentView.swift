@@ -322,7 +322,7 @@ private struct LogFoodPlusButton: View {
             Button {
                 onScan()
             } label: {
-                Label(L10n.scanBarcode, systemImage: "barcode.viewfinder")
+                Label(L10n.scanBarcode, systemImage: "barcode")
             }
             Button {
                 onRequest(.aiMeal)

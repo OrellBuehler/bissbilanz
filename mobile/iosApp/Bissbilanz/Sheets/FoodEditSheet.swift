@@ -452,7 +452,7 @@ private struct FoodEditBasics: View {
                         .keyboardType(.numberPad)
                         .ledgerType(.rowValueLarge)
                     Button(action: onScanBarcode) {
-                        Image(systemName: "barcode.viewfinder")
+                        Image(systemName: "barcode")
                             .font(.system(size: glyph, weight: .medium))
                             .foregroundStyle(Ledger.ink)
                             .frame(minWidth: 36, minHeight: 36)
