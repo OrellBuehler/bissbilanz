@@ -183,4 +183,5 @@ jobs:
           name: android-review-${{ matrix.locale }}-${{ matrix.part }}
           path: ${{ runner.temp }}/store-screenshots
           retention-days: 14
-          if-no-files-found: error
+          # With only, a half may hold none of the named shots.
+          if-no-files-found: ${{ inputs.only != '' && 'warn' || 'error' }}
