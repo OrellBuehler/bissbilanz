@@ -58,6 +58,9 @@ object StoreScreenshots {
     private const val KEY_OATS = "oats_recipe_id"
     private const val KEY_BOWL = "bowl_recipe_id"
 
+    /** The day the demo diary was written for: the dashboard's "today" in every capture of the run. */
+    private const val KEY_DEMO_DAY = "demo_day"
+
     private val insightsTabs = listOf("overview", "nutrition", "weight", "sleep")
 
     private val _addFoodMeal = MutableStateFlow<String?>(null)
@@ -89,9 +92,15 @@ object StoreScreenshots {
         _reviewSheet.value = null
     }
 
-    /** Opens a diary review [screen] ([diaryReviewScreens]): its route, and the sheet it shows there. */
-    private fun openDiaryReview(screen: String) {
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+    /**
+     * Opens a diary review [screen] ([diaryReviewScreens]): its route, and the sheet it shows
+     * there. The day log opens on [demoDay], the day the dashboard captures show.
+     */
+    private fun openDiaryReview(
+        screen: String,
+        demoDay: String,
+    ) {
+        val today = demoDay
         val route =
             when (screen) {
                 "weight-log" -> "weight"
@@ -216,6 +225,7 @@ object StoreScreenshots {
                         .putString(KEY_SALMON, ids.salmonFoodId)
                         .putString(KEY_OATS, ids.oatsRecipeId)
                         .putString(KEY_BOWL, ids.bowlRecipeId)
+                        .putString(KEY_DEMO_DAY, Clock.System.todayIn(TimeZone.currentSystemDefault()).toString())
                         .putBoolean(KEY_SEEDED, true)
                         .commit()
                     Log.i(TAG, "seeded")
@@ -223,7 +233,11 @@ object StoreScreenshots {
                 insightsTab = insightsTabName?.let { insightsTabs.indexOf(it) }?.takeIf { it >= 0 }
                 if (screen in StoreScreenshotDiarySeed.SCREENS) StoreScreenshotDiarySeed.seedOnce(context, koin, german)
                 when (screen) {
-                    in diaryReviewScreens -> openDiaryReview(screen)
+                    in diaryReviewScreens ->
+                        openDiaryReview(
+                            screen,
+                            prefs.getString(KEY_DEMO_DAY, null) ?: Clock.System.todayIn(TimeZone.currentSystemDefault()).toString(),
+                        )
                     "log-food" -> {
                         _searchQuery.value = query
                         _addFoodMeal.value = "Dinner"

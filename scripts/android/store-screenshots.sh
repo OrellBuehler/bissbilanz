@@ -474,7 +474,18 @@ review_extra() {
   MIN_PNG_BYTES=20000 shoot "$locale" review/pending-sync pending-sync "" "$pending" || failed=1
   MIN_PNG_BYTES=20000 shoot "$locale" review/food-duplicates food-duplicates "" "$dupes" || failed=1
   MIN_PNG_BYTES=20000 shoot "$locale" review/enhance-foods enhance-foods "" "$enhance" || failed=1
+  # Log food's header menu, and the quick entry sheet it opens.
+  if [ "$locale" = "en" ]; then
+    log_tab="All foods"; log_more="More ways to log"; log_quick="Quick entry"; quick_ready="Calories (kcal)"
+  else
+    log_tab="Alle Lebensmittel"; log_more="Weitere Wege zum Erfassen"; log_quick="Schnelleintrag"; quick_ready="Kalorien (kcal)"
+  fi
+  shoot "$locale" review/log-food-menu log-food "" "$log_tab" log_food_menu "$log_quick" || failed=1
+  shoot "$locale" review/quick-entry log-food "" "$log_tab" log_food_quick "$quick_ready" || failed=1
 }
+
+log_food_menu() { g3_tap "$log_more"; }
+log_food_quick() { g3_tap "$log_more" "$log_quick"; }
 
 review_dark() {
   LAUNCH_QUERY="$SEARCH_QUERY"
