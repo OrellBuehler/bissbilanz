@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { browser } from '$app/env';
 	import SupplementForm from '$lib/components/supplements/SupplementForm.svelte';
 	import SupplementCheckRow from '$lib/components/supplements/SupplementCheckRow.svelte';

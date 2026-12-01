@@ -8,6 +8,7 @@ import { securityHeaders } from '$lib/server/security';
 import { rateLimitWrite } from '$lib/server/rate-limit';
 import { rateLimitedResponse } from '$lib/server/errors';
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { localizeHref } from '$lib/paraglide/runtime';
 import { runMigrations, withDbRetry } from '$lib/server/db';
 import { ensureMobileClient } from '$lib/server/mobile-auth';
 import { config, validateEnv } from '$lib/server/env';
@@ -234,7 +235,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 	// redirecting them to /login turns every bad URL into a soft 404 that
 	// search engines index as a redirect chain.
 	if (!isPublicRoute && !event.locals.user && event.route.id !== null) {
-		throw redirect(302, '/login');
+		throw redirect(302, localizeHref('/login'));
 	}
 
 	// Rate limit authenticated API write requests

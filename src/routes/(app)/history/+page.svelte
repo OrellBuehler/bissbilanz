@@ -19,7 +19,7 @@
 	import { formatGrams, formatKcal } from '$lib/utils/number';
 	import { today as todayIso, daysAgo } from '$lib/utils/dates';
 	import { appLocale } from '$lib/utils/ledger-dates';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
 	import { browser } from '$app/env';

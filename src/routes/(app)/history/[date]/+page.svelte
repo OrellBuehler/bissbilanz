@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import DayLog from '$lib/components/entries/DayLog.svelte';
 	import DayPropertiesCard from '$lib/components/entries/DayPropertiesCard.svelte';
 	import TodayHeadline from '$lib/components/dashboard/TodayHeadline.svelte';

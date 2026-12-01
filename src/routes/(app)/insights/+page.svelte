@@ -42,7 +42,7 @@
 	import type { DexieWeightEntry } from '$lib/db/types';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { api } from '$lib/api/client';
 
 	let { data: pageData }: { data: PageData } = $props();

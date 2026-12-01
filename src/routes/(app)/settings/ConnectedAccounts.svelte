@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ProviderIcon from '$lib/components/auth/ProviderIcon.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';

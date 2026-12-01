@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localizedPath } from '$lib/i18n';
 	import { onMount } from 'svelte';
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -304,7 +305,7 @@
 			const { clearAllData, clearCacheStorage } = await import('$lib/db');
 			await clearAllData().catch((err) => Sentry.captureException(err, { level: 'warning' }));
 			await clearCacheStorage().catch((err) => Sentry.captureException(err, { level: 'warning' }));
-			window.location.href = '/';
+			window.location.href = localizedPath('/');
 		} catch (err) {
 			Sentry.captureException(err);
 			toast.error(m.settings_delete_account_failed());

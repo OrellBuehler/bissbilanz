@@ -12,7 +12,12 @@ import { rateLimit } from './rate-limit';
 import { noteRateLimited } from './errors';
 import { consumePendingState, createOneTimeCode } from './mobile-auth';
 import { consumeWebTransaction, type WebAuthTransaction } from './auth-transactions';
-import { extractLocaleFromHeader, isLocale } from '$lib/paraglide/runtime';
+import {
+	baseLocale,
+	extractLocaleFromHeader,
+	isLocale,
+	localizeHref
+} from '$lib/paraglide/runtime';
 
 export function requireProvider(providerId: string): ProviderConfig {
 	const provider = getProvider(providerId);
@@ -79,6 +84,10 @@ export function detectLocale(request: Request): string {
 	const browserLocale = extractLocaleFromHeader(request);
 	return isLocale(browserLocale) ? browserLocale : 'en';
 }
+
+/** Today in the user's language: a German account lands on /de/home. */
+const homeFor = (locale: string | null | undefined) =>
+	localizeHref('/home', { locale: isLocale(locale) ? locale : baseLocale });
 
 export async function startSession(input: {
 	userId: string;
@@ -188,7 +197,7 @@ export async function handleWebCallback(input: {
 		cookies: input.cookies
 	});
 
-	throw redirect(302, '/home');
+	throw redirect(302, homeFor(user.locale));
 }
 
 /**
@@ -263,7 +272,7 @@ export async function handleFormPostCallback(input: {
 	});
 
 	// 303 so the browser follows up with a GET, which carries the fresh session cookie.
-	throw redirect(303, '/home');
+	throw redirect(303, homeFor(user.locale));
 }
 
 /**

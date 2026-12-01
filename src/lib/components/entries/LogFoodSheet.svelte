@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { dev } from '$app/env';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';

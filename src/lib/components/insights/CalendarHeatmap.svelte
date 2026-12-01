@@ -3,7 +3,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { getMonthName, today } from '$lib/utils/dates';

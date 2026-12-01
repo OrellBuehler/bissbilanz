@@ -18,7 +18,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import * as m from '$lib/paraglide/messages';
 	import { browser } from '$app/env';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import { toast } from 'svelte-sonner';

@@ -2,7 +2,7 @@
 	import { liveQuery } from 'dexie';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { browser } from '$app/env';
 	import { db } from '$lib/db';
 	import { useLiveQuery } from '$lib/db/live.svelte';

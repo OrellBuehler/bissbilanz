@@ -3,7 +3,7 @@
 	import { type MacroTotals } from '$lib/utils/nutrition';
 	import { today, shiftDate } from '$lib/utils/dates';
 	import { headerDayLabel, shortDate } from '$lib/utils/ledger-dates';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { parseDate, type DateValue } from '@internationalized/date';
 	import SupplementChecklist from '$lib/components/supplements/SupplementChecklist.svelte';

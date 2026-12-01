@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';

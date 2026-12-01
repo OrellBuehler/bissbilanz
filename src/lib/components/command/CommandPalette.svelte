@@ -2,7 +2,7 @@
 	import * as Sentry from '@sentry/sveltekit';
 	import { onMount, type Component } from 'svelte';
 	import { liveQuery } from 'dexie';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import * as Command from '$lib/components/ui/command/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';

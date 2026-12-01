@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/sveltekit';
 import { browser } from '$app/env';
+import { localizedPath } from '$lib/i18n';
 import type { UserProfile } from '$lib/server/types';
 import { clearAllData, clearCacheStorage } from '$lib/db';
 import { getSyncState } from '$lib/stores/sync-state.svelte';
@@ -85,7 +86,7 @@ export async function logout(confirmDiscard?: () => Promise<boolean>): Promise<v
 		});
 		state.user = null;
 		state.isAuthenticated = false;
-		window.location.href = '/login';
+		window.location.href = localizedPath('/login');
 	} catch (error) {
 		console.error('Logout failed:', error);
 		if (!(browser && !navigator.onLine)) Sentry.captureException(error);

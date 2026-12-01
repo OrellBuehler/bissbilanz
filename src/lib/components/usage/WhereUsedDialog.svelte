@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/generated/schema';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
