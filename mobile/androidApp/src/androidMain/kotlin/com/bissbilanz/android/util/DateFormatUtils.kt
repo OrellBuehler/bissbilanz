@@ -118,6 +118,36 @@ fun formatIsoDateTime(
 }
 
 /**
+ * A single day in a header eyebrow, as the Ledger mockups set it: weekday, day and short
+ * month in the app language ("Monday, 30 Nov" / "Montag, 30. Nov."), with the year only
+ * when it is not [today]'s. The one place a date is spelled out; rows, buttons and pickers
+ * stay numeric ([formatShortDate]).
+ */
+fun formatHeaderDay(
+    date: LocalDate,
+    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+    locale: Locale = Locale.getDefault(),
+): String {
+    val base = if (locale.language == "de") "EEEE, d. MMM" else "EEEE, d MMM"
+    val pattern = if (date.year == today.year) base else "$base yyyy"
+    return DateTimeFormatter
+        .ofPattern(pattern, locale)
+        .format(java.time.LocalDate.of(date.year, date.month.number, date.day))
+}
+
+/** [dayLabel] for a header eyebrow: "Today" / "Yesterday" / "Tomorrow", otherwise [formatHeaderDay]. */
+@Composable
+fun headerDayLabel(date: LocalDate): String {
+    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    return when (date) {
+        today -> stringResource(R.string.weight_widget_today)
+        today.minus(1, DateTimeUnit.DAY) -> stringResource(R.string.dashboard_yesterday)
+        today.plus(1, DateTimeUnit.DAY) -> stringResource(R.string.dashboard_tomorrow)
+        else -> formatHeaderDay(date, today)
+    }
+}
+
+/**
  * How a day is named in the UI: "Today" / "Yesterday" / "Tomorrow", otherwise the
  * localised numeric date. Shared so the dashboard's day stepper and the day log's
  * title agree — the day log used to render the raw ISO string.

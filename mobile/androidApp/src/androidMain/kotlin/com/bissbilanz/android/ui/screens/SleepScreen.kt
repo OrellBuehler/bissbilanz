@@ -90,6 +90,7 @@ import com.bissbilanz.android.ui.viewmodels.SleepViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.SleepTimes
 import com.bissbilanz.android.util.formatDayMonth
+import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.resolveSleepTimes
@@ -361,7 +362,8 @@ private fun SleepHeadline(entries: List<SleepEntry>) {
     val latest = entries.firstOrNull() ?: return
     val recent = entries.take(7)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Eyebrow(stringResource(R.string.sleep_last_night) + " · " + formatIsoDate(latest.entryDate))
+        val night = runCatching { LocalDate.parse(latest.entryDate.take(10)) }.getOrNull()
+        Eyebrow(stringResource(R.string.sleep_last_night) + " · " + (night?.let { formatHeaderDay(it) } ?: formatIsoDate(latest.entryDate)))
         Spacer(Modifier.height(4.dp))
         HeroFigure(
             value = decimal1(latest.durationMinutes / 60.0),

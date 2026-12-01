@@ -94,6 +94,7 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.DashboardSection
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.displayName
+import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.android.util.millisUntilNextDay
 import com.bissbilanz.android.util.resolveDashboardSections
@@ -567,13 +568,10 @@ fun DashboardScreen(navController: NavController) {
     }
 }
 
-/** "MONDAY, 30.11.2026" above "Today"; just the weekday when the title is already the date. */
+/** "MONDAY, 30 NOV" above "Today"; just the weekday when the title is already the date. */
 @Composable
-private fun dayEyebrow(date: LocalDate): String {
-    val weekday = date.dayOfWeek.displayName(TextStyle.FULL)
-    val numeric = formatShortDate(date)
-    return if (dayLabel(date) == numeric) weekday else "$weekday, $numeric"
-}
+private fun dayEyebrow(date: LocalDate): String =
+    if (dayLabel(date) == formatShortDate(date)) date.dayOfWeek.displayName(TextStyle.FULL) else formatHeaderDay(date)
 
 /**
  * The headline: calories left of the day's goal, or by how much it is exceeded (in the

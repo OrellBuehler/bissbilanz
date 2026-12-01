@@ -81,9 +81,9 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
-import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.model.WeightEntry
@@ -400,7 +400,7 @@ private fun WeightHeadline(
     val errorReporter: ErrorReporter = koinInject()
     Column(modifier = Modifier.fillMaxWidth()) {
         latest?.let { entry ->
-            runCatching { LocalDate.parse(entry.entryDate.take(10)) }.getOrNull()?.let { Eyebrow(dayLabel(it)) }
+            runCatching { LocalDate.parse(entry.entryDate.take(10)) }.getOrNull()?.let { Eyebrow(headerDayLabel(it)) }
             Spacer(Modifier.height(4.dp))
             HeroFigure(
                 value = decimal1(entry.weightKg),

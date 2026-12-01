@@ -43,6 +43,7 @@ import com.bissbilanz.android.util.createImageUri
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.downscaled
 import com.bissbilanz.android.util.hasPermission
+import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.android.util.isPermanentlyDenied
 import com.bissbilanz.android.util.openAppSettings
 import com.bissbilanz.android.util.rememberCameraCaptureLauncher
@@ -256,7 +257,7 @@ fun AiMealSheet(
         LedgerSheetContent(
             title = stringResource(if (isEditing) R.string.ai_task_edit_title else R.string.ai_task_title),
             onClose = onDismiss,
-            eyebrow = dayName,
+            eyebrow = parsedDate?.let { headerDayLabel(it) } ?: selectedDate,
             closeEnabled = !isSending,
             bottomBar = {
                 PrimaryButton(
