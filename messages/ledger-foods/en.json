@@ -1,6 +1,5 @@
 {
 	"ledger_foods_log_food": "Log {name}",
-	"ledger_foods_actions_for": "Actions for {name}",
 	"ledger_foods_select_foods": "Select foods",
 	"ledger_foods_import_csv": "Import CSV file",
 	"ledger_foods_create": "Create",

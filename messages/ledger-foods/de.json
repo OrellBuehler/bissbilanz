@@ -1,6 +1,5 @@
 {
 	"ledger_foods_log_food": "{name} erfassen",
-	"ledger_foods_actions_for": "Aktionen für {name}",
 	"ledger_foods_select_foods": "Lebensmittel auswählen",
 	"ledger_foods_import_csv": "CSV-Datei importieren",
 	"ledger_foods_create": "Anlegen",
