@@ -495,15 +495,20 @@ log_food_quick() { g3_tap "$log_more" "$log_quick"; }
 # (the demo day for the data widgets, fixed data for the other states) and the picker
 # previews, on a grey backdrop. It opens over the dashboard, so the demo data is seeded first.
 widget_gallery() { adb shell am start -n "$PKG/.widget.WidgetGalleryActivity" --es page "$1" >/dev/null; }
-widgets_today() { widget_gallery a; }
-widgets_logging() { widget_gallery b; }
+widgets_today() { widget_gallery today; }
+widgets_more() { widget_gallery more; }
+widgets_logging() { widget_gallery logging; }
 widgets_previews() { widget_gallery previews; }
+widgets_previews2() { widget_gallery previews2; }
 
+# Each page waits for its first caption (the UI dump only lists what is on screen).
 review_widgets() {
   local suffix="${1:-}"
-  shoot "$locale" "review/widgets-today$suffix" home "" "$breakfast" widgets_today "Day overview 4x4" || failed=1
-  shoot "$locale" "review/widgets-logging$suffix" home "" "$breakfast" widgets_logging "Favorites 5x2" || failed=1
-  shoot "$locale" "review/widgets-previews$suffix" home "" "$breakfast" widgets_previews "Weight / loading" || failed=1
+  shoot "$locale" "review/widgets-today$suffix" home "" "$breakfast" widgets_today "Day overview 330x390" || failed=1
+  shoot "$locale" "review/widgets-more$suffix" home "" "$breakfast" widgets_more "Macros 330x170" || failed=1
+  shoot "$locale" "review/widgets-logging$suffix" home "" "$breakfast" widgets_logging "Quick add 200x120" || failed=1
+  shoot "$locale" "review/widgets-previews$suffix" home "" "$breakfast" widgets_previews "Preview: Day overview" || failed=1
+  shoot "$locale" "review/widgets-previews2$suffix" home "" "$breakfast" widgets_previews2 "Preview: Quick add" || failed=1
 }
 # --- end of widget review shots ---------------------------------------------------------------
 

@@ -33,10 +33,10 @@ import kotlin.time.Clock
  * Debug-only: draws the home-screen widgets the way a launcher would, from the RemoteViews
  * Glance produces at given sizes, on a wallpaper-grey backdrop, for the design review shots
  * (`scripts/android/store-screenshots.sh`). Real widgets read the app's data (the demo
- * diary once a store-screenshot launch has seeded it); page b also feeds fixed data
- * for states the demo day does not have, and "previews" inflates the picker previews.
+ * diary once a store-screenshot launch has seeded it); "more" and "logging" also feed fixed data
+ * for states the demo day does not have, and "previews" and "previews2" inflate the picker previews.
  *
- * `adb shell am start -n com.bissbilanz.android/.widget.WidgetGalleryActivity --es page a|b|previews`
+ * `adb shell am start -n com.bissbilanz.android/.widget.WidgetGalleryActivity --es page today|more|logging|previews|previews2`
  */
 class WidgetGalleryActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -45,7 +45,7 @@ class WidgetGalleryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val page = intent.getStringExtra(EXTRA_PAGE) ?: PAGE_DATA
+        val page = intent.getStringExtra(EXTRA_PAGE).orEmpty()
         val column =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -56,9 +56,11 @@ class WidgetGalleryActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 when (page) {
-                    PAGE_STATES -> states(column)
-                    PAGE_PREVIEWS -> previews(column)
-                    else -> data(column)
+                    "more" -> more(column)
+                    "logging" -> logging(column)
+                    "previews" -> previews(column)
+                    "previews2" -> morePreviews(column)
+                    else -> today(column)
                 }
                 Log.i(TAG, "ready widgets-$page")
             } catch (e: Exception) {
@@ -68,28 +70,19 @@ class WidgetGalleryActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun data(column: LinearLayout) {
-        column.add("Day overview 4x4", widget(DayOverviewWidget(), 330, 390))
-        column.add("Macros 4x1 / 4x2", widget(MacroWidget(), 330, 92), widget(MacroWidget(), 330, 170))
+    // Each page fits one 411x731dp screen; its first caption is what the script waits for.
+    private suspend fun today(column: LinearLayout) {
+        column.add("Day overview 330x390", widget(DayOverviewWidget(), 330, 390))
+        column.add("Macros 330x92", widget(MacroWidget(), 330, 92))
     }
 
-    private suspend fun states(column: LinearLayout) {
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val over = DayOverviewData(today, mealBreakdown(emptyList()), MacroTotals(2412.0, 162.0, 251.0, 88.0, 24.0), null)
+    private suspend fun more(column: LinearLayout) {
+        column.add("Macros 330x170", widget(MacroWidget(), 330, 170))
         column.add(
-            "Quick add 2x2 / Weight / Scan",
+            "Quick add 160x170 / Weight / Scan",
             widget(QuickAddWidget(), 160, 170),
             widget(QuickWeightWidget(), 80, 80),
             widget(QuickScanWidget(), 80, 80),
-        )
-        column.add("Quick add 4x2 / Weight 2x1", widget(QuickAddWidget(), 200, 120), widget(QuickWeightWidget(), 150, 80))
-        column.add("Favorites 5x2", widget(FavoritesWidget(), 340, 130))
-        column.add(
-            "Day overview min, over goal",
-            content(250, 150) {
-                DayOverviewContent(over)
-            },
-            content(80, 80) { QuickWeightContent(null, null) },
         )
         column.add(
             "Logged, signed out",
@@ -102,20 +95,35 @@ class WidgetGalleryActivity : ComponentActivity() {
         )
     }
 
-    private fun previews(column: LinearLayout) {
-        column.add("Day overview", preview(R.layout.day_overview_widget_preview, 300, 400))
-        column.add("Macros", preview(R.layout.macro_widget_preview, 330, 92))
+    private suspend fun logging(column: LinearLayout) {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val over = DayOverviewData(today, mealBreakdown(emptyList()), MacroTotals(2412.0, 162.0, 251.0, 88.0, 24.0), null)
+        column.add("Quick add 200x120 / Weight 150x80", widget(QuickAddWidget(), 200, 120), widget(QuickWeightWidget(), 150, 80))
+        column.add("Favorites 340x130", widget(FavoritesWidget(), 340, 130))
         column.add(
-            "Quick add / Scan",
+            "Day overview 250x150 over goal / no weight",
+            content(250, 150) { DayOverviewContent(over) },
+            content(80, 80) { QuickWeightContent(null, null) },
+        )
+    }
+
+    private fun previews(column: LinearLayout) {
+        column.add("Preview: Day overview", preview(R.layout.day_overview_widget_preview, 300, 400))
+        column.add("Preview: Macros", preview(R.layout.macro_widget_preview, 330, 92))
+    }
+
+    private fun morePreviews(column: LinearLayout) {
+        column.add(
+            "Preview: Quick add / Scan / loading",
             preview(R.layout.quick_add_widget_preview, 170, 170),
             preview(R.layout.quick_scan_widget_preview, 80, 80),
+            preview(R.layout.widget_loading, 80, 80),
         )
-        column.add("Favorites", preview(R.layout.favorites_widget_preview, 330, 130))
+        column.add("Preview: Favorites", preview(R.layout.favorites_widget_preview, 330, 130))
         column.add(
-            "Weight / loading",
+            "Preview: Weight / loading",
             preview(R.layout.quick_weight_widget_preview, 150, 80),
             preview(R.layout.quick_weight_widget_loading, 150, 80),
-            preview(R.layout.widget_loading, 80, 80),
         )
     }
 
@@ -189,9 +197,6 @@ class WidgetGalleryActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
-        private const val PAGE_DATA = "a"
-        private const val PAGE_STATES = "b"
-        private const val PAGE_PREVIEWS = "previews"
         private const val TAG = "StoreScreenshots"
 
         /** A mid-grey wallpaper: the white and the near-black widget grounds both stand off it. */
