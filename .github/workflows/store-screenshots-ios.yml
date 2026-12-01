@@ -197,7 +197,11 @@ jobs:
           REVIEW=1 scripts/ios/store-screenshots-watch.sh "$SMALL_ID" "$RUNNER_TEMP/store-screenshots/watch-small"
           xcrun simctl shutdown "$SMALL_ID" || true
 
+      # The store set takes about 12 minutes. A step limit well under the job's
+      # lets the upload and the log survive a stuck run, which a job timeout
+      # discards.
       - name: Capture screenshots
+        timeout-minutes: 25
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots.sh "$DEVICE_ID" "$RUNNER_TEMP/store-screenshots"
 

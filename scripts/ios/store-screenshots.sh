@@ -43,6 +43,8 @@ capture() {
   if [ -n "$SHOTS" ] && [[ " $SHOTS " != *" $name "* ]]; then
     return 0
   fi
+  # A timestamp per capture, so a slow or stuck run shows which screen it was on.
+  echo "$(date -u +%H:%M:%S) $locale/$name" >&2
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
   xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
   local args=(
