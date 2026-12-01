@@ -149,6 +149,9 @@ struct SleepView: View {
                 HealthImportSleepTip.isImportDisabled = !UserDefaults.standard.bool(
                     forKey: HealthKitService.readSleepEnabledKey
                 )
+                #if DEBUG
+                if StoreScreenshotSeed.presents("sleep-add") { showAddSheet = true }
+                #endif
             }
             .alert(
                 L10n.error,

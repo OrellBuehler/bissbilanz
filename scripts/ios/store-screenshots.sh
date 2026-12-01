@@ -17,9 +17,9 @@ xcrun simctl status_bar "$DEVICE_ID" override \
   --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
-# capture <locale> <name> <appearance> <tabs> <landing tab> [deep link] [insights tab]
+# capture <locale> <name> <appearance> <tabs> <landing tab> [deep link] [insights tab] [sheet to present]
 capture() {
-  local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}"
+  local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
   xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
   local args=(
@@ -36,6 +36,9 @@ capture() {
   fi
   if [ -n "$insights_tab" ]; then
     args+=(-store_screenshot_insights_tab "$insights_tab")
+  fi
+  if [ -n "$present" ]; then
+    args+=(-store_screenshot_present "$present")
   fi
   xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null
   sleep "$SETTLE_SECONDS"
@@ -87,6 +90,10 @@ for locale in en de; do
   capture "$locale" fasting light "foods,fasting,insights" fasting
   capture "$locale" supplements light "foods,supplements,insights" supplements
   capture "$locale" supplements-dark dark "foods,supplements,insights" supplements
+  capture "$locale" weight-add light "foods,insights,weight" weight "" "" weight-add
+  capture "$locale" sleep-add-dark dark "foods,sleep,insights" sleep "" "" sleep-add
+  capture "$locale" supplement-add light "foods,supplements,insights" supplements "" "" supplement-add
+  capture "$locale" supplement-history light "foods,supplements,insights" supplements "" "" supplement-history
 done
 
 xcrun simctl ui "$DEVICE_ID" appearance light

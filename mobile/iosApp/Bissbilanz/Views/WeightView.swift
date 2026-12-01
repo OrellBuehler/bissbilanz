@@ -381,6 +381,9 @@ struct WeightView: View {
                 HealthImportWeightTip.isImportDisabled = !UserDefaults.standard.bool(
                     forKey: HealthKitService.syncEnabledKey
                 )
+                #if DEBUG
+                if StoreScreenshotSeed.presents("weight-add") { showAddSheet = true }
+                #endif
             }
             .onChange(of: chartInputs, initial: true) { _, inputs in
                 chart = WeightChartData(inputs)

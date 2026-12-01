@@ -19,7 +19,15 @@ enum StoreScreenshotSeed {
     nonisolated static let launchLinkKey = "store_screenshot_link"
     /// `UserDefaults` key for the Insights tab to open on.
     nonisolated static let insightsTabKey = "store_screenshot_insights_tab"
+    /// `UserDefaults` key for a sheet or subpage a screen opens on launch
+    /// ("weight-add", "sleep-add", "supplement-add", "supplement-history").
+    nonisolated static let presentKey = "store_screenshot_present"
     static let bowlRecipeId = "demo-recipe-bowl"
+
+    /// Whether this screenshot launch asks for the sheet or subpage `name`.
+    nonisolated static func presents(_ name: String) -> Bool {
+        isRequested && UserDefaults.standard.string(forKey: presentKey) == name
+    }
     static let oatsRecipeId = "demo-recipe-oats"
 
     nonisolated static var isRequested: Bool {

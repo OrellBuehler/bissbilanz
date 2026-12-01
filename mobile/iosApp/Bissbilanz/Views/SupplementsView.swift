@@ -125,6 +125,12 @@ struct SupplementsView: View {
             }
             .refreshable { await loadData() }
             .task { await loadData() }
+            #if DEBUG
+            .onAppear {
+                if StoreScreenshotSeed.presents("supplement-add") { showCreateSheet = true }
+                if StoreScreenshotSeed.presents("supplement-history") { showsHistory = true }
+            }
+            #endif
             .alert(
                 L10n.error,
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
