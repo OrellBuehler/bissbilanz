@@ -3,20 +3,26 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import ListPagination from '$lib/components/shared/ListPagination.svelte';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Check from '@lucide/svelte/icons/check';
-	import X from '@lucide/svelte/icons/x';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
 	import { parseDecimalInput } from '$lib/utils/number';
+	import { formatTime24h } from '$lib/utils/dates';
+	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { toast } from 'svelte-sonner';
 	import * as m from '$lib/paraglide/messages';
 	import type { DexieSleepEntry } from '$lib/db/types';
 
-	let { entries, onChanged }: { entries: DexieSleepEntry[]; onChanged?: () => void } = $props();
+	let {
+		entries,
+		onChanged,
+		limit
+	}: { entries: DexieSleepEntry[]; onChanged?: () => void; limit?: number } = $props();
 
 	const PER_PAGE = 10;
 	let page = $state(1);
-	const displayed = $derived(entries.slice((page - 1) * PER_PAGE, page * PER_PAGE));
+	const displayed = $derived(
+		limit != null ? entries.slice(0, limit) : entries.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+	);
 
 	let editingId: string | null = $state(null);
 	let editHours = $state(0);
@@ -25,15 +31,15 @@
 	let editNotes = $state('');
 
 	const startEdit = (entry: DexieSleepEntry) => {
+		if (editingId === entry.id) {
+			editingId = null;
+			return;
+		}
 		editingId = entry.id;
 		editHours = Math.floor(entry.durationMinutes / 60);
 		editMinutes = entry.durationMinutes % 60;
 		editQuality = entry.quality;
 		editNotes = entry.notes ?? '';
-	};
-
-	const cancelEdit = () => {
-		editingId = null;
 	};
 
 	const saveEdit = async () => {
@@ -56,15 +62,9 @@
 
 	const deleteEntry = async (id: string) => {
 		await sleepService.delete(id);
+		editingId = null;
 		onChanged?.();
 	};
-
-	const formatDate = (iso: string) =>
-		new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
 
 	const formatDuration = (entry: DexieSleepEntry) => {
 		const h = Math.floor(entry.durationMinutes / 60);
@@ -72,82 +72,102 @@
 		return m.sleep_hours({ hours: String(h), minutes: String(min) });
 	};
 
-	const qualityColor = (q: number) => {
-		if (q >= 8) return '#22c55e';
-		if (q >= 5) return '#f59e0b';
-		return '#ef4444';
-	};
-
 	// Synced sources can carry a decimal score (e.g. 9.7); manual entries are
 	// whole numbers — show one decimal only when it isn't a round value.
 	const formatQuality = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(1));
+
+	const caption = (entry: DexieSleepEntry) => {
+		const parts: string[] = [];
+		if (entry.bedtime || entry.wakeTime) {
+			parts.push(
+				`${formatTime24h(entry.bedtime) || '—'} → ${formatTime24h(entry.wakeTime) || '—'}`
+			);
+		}
+		if (entry.notes) parts.push(entry.notes);
+		return parts.join(' · ') || undefined;
+	};
 </script>
 
-<div class="space-y-2">
-	{#if entries.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">{m.sleep_no_entries()}</p>
-	{:else}
+{#if entries.length === 0}
+	<p class="type-body-dense py-6 text-ink-secondary">{m.sleep_no_entries()}</p>
+{:else}
+	<ul class="flex flex-col">
 		{#each displayed as entry (entry.id)}
-			<div class="flex items-center gap-3 rounded-lg border px-3 py-2">
+			<li>
 				{#if editingId === entry.id}
-					<div class="flex flex-1 flex-wrap items-center gap-2">
-						<div class="flex items-center gap-1">
-							<Input type="number" min="0" max="23" class="w-16" bind:value={editHours} />
-							<span class="text-sm text-muted-foreground">h</span>
-							<Input type="number" min="0" max="59" class="w-16" bind:value={editMinutes} />
-							<span class="text-sm text-muted-foreground">m</span>
-						</div>
-						<div class="flex items-center gap-1">
-							<Input type="number" min="1" max="10" class="w-16" bind:value={editQuality} />
-							<span class="text-xs text-muted-foreground">/10</span>
+					<!-- The tapped night opens in place as the raised block. -->
+					<div class="-mx-4 my-1 flex flex-col gap-3 rounded-xl bg-raised px-4 py-3.5">
+						<span class="type-body font-semibold text-ink">{shortDayLabel(entry.entryDate)}</span>
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+							<div class="flex items-center gap-1.5">
+								<Input
+									type="number"
+									min="0"
+									max="23"
+									class="num w-16 bg-ground text-right"
+									aria-label={m.sleep_duration_hours()}
+									bind:value={editHours}
+								/>
+								<span class="type-label text-ink-secondary">h</span>
+								<Input
+									type="number"
+									min="0"
+									max="59"
+									class="num w-16 bg-ground text-right"
+									aria-label={m.sleep_duration_minutes()}
+									bind:value={editMinutes}
+								/>
+								<span class="type-label text-ink-secondary">min</span>
+							</div>
+							<div class="flex items-center gap-1.5">
+								<Input
+									type="number"
+									min="1"
+									max="10"
+									class="num w-16 bg-ground text-right"
+									aria-label={m.sleep_quality()}
+									bind:value={editQuality}
+								/>
+								<span class="type-label text-ink-secondary">/10</span>
+							</div>
 						</div>
 						<Input
 							type="text"
-							class="min-w-0 flex-1"
+							class="bg-ground"
 							placeholder={m.sleep_notes_label()}
+							aria-label={m.sleep_notes_label()}
 							bind:value={editNotes}
 						/>
-					</div>
-					<Button variant="ghost" size="icon" onclick={saveEdit}>
-						<Check class="size-4" />
-					</Button>
-					<Button variant="ghost" size="icon" onclick={cancelEdit}>
-						<X class="size-4" />
-					</Button>
-				{:else}
-					<div class="min-w-0 flex-1">
-						<div class="flex flex-wrap items-center gap-2">
-							<span class="font-medium tabular-nums">{formatDuration(entry)}</span>
-							<div class="flex items-center gap-1">
-								<span
-									class="inline-block size-2 rounded-full"
-									style="background-color: {qualityColor(entry.quality)}"
-								></span>
-								<span class="text-sm tabular-nums">{formatQuality(entry.quality)}/10</span>
-							</div>
-							<span class="text-sm text-muted-foreground">{formatDate(entry.entryDate)}</span>
-							{#if entry.bedtime || entry.wakeTime}
-								<span class="text-xs text-muted-foreground">
-									{entry.bedtime ?? '—'} → {entry.wakeTime ?? '—'}
-								</span>
-							{/if}
+						<div class="flex items-center gap-2">
+							<Button size="sm" onclick={saveEdit}>{m.sleep_save()}</Button>
+							<Button size="sm" variant="ghost" onclick={() => (editingId = null)}
+								>{m.cancel()}</Button
+							>
+							<DeleteButton
+								class="ml-auto"
+								onDelete={() => deleteEntry(entry.id)}
+								title={m.sleep_delete()}
+								description={m.sleep_confirm_delete()}
+							/>
 						</div>
-						{#if entry.notes}
-							<p class="truncate text-sm text-muted-foreground">{entry.notes}</p>
-						{/if}
 					</div>
-					<Button variant="ghost" size="icon" onclick={() => startEdit(entry)}>
-						<Pencil class="size-4" />
-					</Button>
-					<DeleteButton
-						onDelete={() => deleteEntry(entry.id)}
-						title={m.sleep_delete()}
-						description={m.sleep_confirm_delete()}
+				{:else}
+					<LedgerRow
+						label={shortDayLabel(entry.entryDate)}
+						caption={caption(entry)}
+						value="{formatDuration(entry)} · {formatQuality(entry.quality)}/10"
+						valueTone="ink"
+						ariaLabel="{shortDayLabel(entry.entryDate)}, {formatDuration(
+							entry
+						)}, {m.sleep_quality()} {formatQuality(entry.quality)}/10, {m.sleep_edit()}"
+						onclick={() => startEdit(entry)}
 					/>
 				{/if}
-			</div>
+			</li>
 		{/each}
-	{/if}
-</div>
+	</ul>
 
-<ListPagination count={entries.length} perPage={PER_PAGE} bind:page />
+	{#if limit == null}
+		<ListPagination count={entries.length} perPage={PER_PAGE} bind:page />
+	{/if}
+{/if}

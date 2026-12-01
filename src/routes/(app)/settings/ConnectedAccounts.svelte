@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ProviderIcon from '$lib/components/auth/ProviderIcon.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import Unlink from '@lucide/svelte/icons/unlink';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
@@ -76,45 +77,49 @@
 	});
 </script>
 
+<SettingsSubheader
+	title={m.connected_accounts()}
+	description={m.connected_accounts_description()}
+/>
 {#if !loading}
-	<ul class="divide-border divide-y">
+	<ul class="flex flex-col">
 		{#each identities as identity (identity.id)}
-			<li class="flex items-center justify-between gap-3 py-3">
-				<div class="flex min-w-0 items-center gap-3">
-					<ProviderIcon provider={identity.provider} />
-					<div class="min-w-0">
-						<p class="truncate text-sm font-medium">{label(identity.provider)}</p>
-						{#if identity.email}
-							<p class="text-muted-foreground truncate text-xs">{identity.email}</p>
-						{/if}
-					</div>
+			<li class="flex min-h-12 items-center gap-3 border-b border-hairline py-2">
+				<ProviderIcon provider={identity.provider} class="size-5 shrink-0" />
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+					<p class="type-body text-ink">{label(identity.provider)}</p>
+					{#if identity.email}
+						<p class="type-label break-all text-ink-secondary">{identity.email}</p>
+					{/if}
 				</div>
 				<Button
 					variant="ghost"
 					size="icon"
+					class="-mr-2.5 text-ink-secondary hover:text-destructive"
 					disabled={isLastIdentity}
-					title={isLastIdentity ? m.connected_accounts_last_error() : undefined}
+					aria-label={m.ledger_settings_disconnect_provider({ provider: label(identity.provider) })}
+					title={isLastIdentity
+						? m.connected_accounts_last_error()
+						: m.ledger_settings_disconnect_provider({ provider: label(identity.provider) })}
 					onclick={() => disconnect(identity)}
 				>
-					<Unlink class="size-4" />
+					<Unlink class="size-[18px]" />
 				</Button>
 			</li>
 		{/each}
-	</ul>
-
-	{#if unlinked.length > 0}
-		<div class="mt-4 flex flex-col gap-2">
-			{#each unlinked as provider (provider)}
-				<Button
-					variant="outline"
-					class="w-full justify-start gap-3"
+		{#each unlinked as provider (provider)}
+			<li class="flex min-h-12 items-center border-b border-hairline">
+				<a
 					href={`/api/auth/login?provider=${provider}&link=1`}
+					class="-mx-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md px-2 py-3 transition-colors hover:bg-raised"
 				>
-					<Plus class="size-4" />
-					<ProviderIcon {provider} class="size-4" />
-					<span>{m.connected_accounts_connect({ provider: label(provider) })}</span>
-				</Button>
-			{/each}
-		</div>
-	{/if}
+					<ProviderIcon {provider} class="size-5 shrink-0" />
+					<span class="type-body min-w-0 flex-1 text-ink">
+						{m.connected_accounts_connect({ provider: label(provider) })}
+					</span>
+					<Plus class="size-[22px] shrink-0 text-ledger-accent" strokeWidth={2.2} />
+				</a>
+			</li>
+		{/each}
+	</ul>
 {/if}

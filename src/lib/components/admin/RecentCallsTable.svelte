@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Badge, type BadgeVariant } from '$lib/components/ui/badge/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import type { AdminUserDetail } from './admin-api';
 	import { formatDateTime, formatUsd } from './format';
@@ -25,8 +25,13 @@
 	const statusLabel = (status: string) => statusLabels[status]?.() ?? status;
 	const taskStatusLabel = (status: string) => taskStatusLabels[status]?.() ?? status;
 
-	const statusVariant = (status: string): BadgeVariant =>
-		status === 'succeeded' ? 'secondary' : status === 'reserved' ? 'outline' : 'destructive';
+	// Status as text: quiet when it went through, the destructive colour when it did not.
+	const statusTone = (status: string) =>
+		status === 'succeeded'
+			? 'text-ink-secondary'
+			: status === 'reserved'
+				? 'text-ink'
+				: 'text-destructive';
 
 	const tokens = (call: Call) =>
 		m.admin_user_tokens({
@@ -37,36 +42,43 @@
 </script>
 
 {#if calls.length === 0}
-	<p class="text-muted-foreground py-6 text-center text-sm">{m.admin_user_calls_empty()}</p>
+	<p class="type-label py-4 text-ink-secondary">{m.admin_user_calls_empty()}</p>
 {:else}
-	<div class="space-y-2 xl:hidden">
+	<!-- Ledger rows on a phone, a Ledger table from xl up. -->
+	<ul class="flex flex-col xl:hidden">
 		{#each calls as call (call.id)}
-			<div class="space-y-1 rounded-lg border p-3 text-sm" data-testid="admin-call-card">
-				<div class="flex items-center justify-between gap-2">
-					<span class="text-muted-foreground text-xs">{formatDateTime(call.createdAt)}</span>
-					<Badge variant={statusVariant(call.status)}>{statusLabel(call.status)}</Badge>
+			<li class="flex flex-col gap-1 border-b border-hairline py-3" data-testid="admin-call-card">
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="type-meta text-ink-secondary">{formatDateTime(call.createdAt)}</span>
+					<span class={cn('type-label font-medium', statusTone(call.status))}>
+						{statusLabel(call.status)}
+					</span>
 				</div>
-				<div class="flex items-center justify-between gap-2">
-					<span class="min-w-0 truncate">{call.feature} · {call.model}</span>
-					<span class="font-medium tabular-nums">{formatUsd(call.costUsd)}</span>
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="type-body-dense min-w-0 truncate text-ink"
+						>{call.feature} <span class="type-meta text-ink-secondary">· {call.model}</span></span
+					>
+					<span class="type-row-value shrink-0 font-semibold text-ink"
+						>{formatUsd(call.costUsd)}</span
+					>
 				</div>
-				<div class="text-muted-foreground text-xs tabular-nums">{tokens(call)}</div>
+				<div class="type-meta text-ink-secondary">{tokens(call)}</div>
 				{#if call.aiTaskStatus}
-					<div class="text-muted-foreground text-xs">
+					<div class="type-label text-ink-secondary">
 						{m.admin_user_col_task()}: {taskStatusLabel(call.aiTaskStatus)}
 					</div>
 				{/if}
 				{#if call.errorCode}
-					<div class="text-destructive text-xs">{call.errorCode}</div>
+					<div class="type-meta text-destructive">{call.errorCode}</div>
 				{/if}
-			</div>
+			</li>
 		{/each}
-	</div>
+	</ul>
 
-	<div class="hidden rounded-xl border xl:block">
+	<div class="hidden xl:block">
 		<Table.Root>
 			<Table.Header>
-				<Table.Row>
+				<Table.Row class="hover:[&>th]:bg-transparent">
 					<Table.Head>{m.admin_user_col_time()}</Table.Head>
 					<Table.Head>{m.admin_user_col_feature()}</Table.Head>
 					<Table.Head>{m.admin_user_col_model()}</Table.Head>
@@ -79,25 +91,23 @@
 			<Table.Body>
 				{#each calls as call (call.id)}
 					<Table.Row data-testid="admin-call-row">
-						<Table.Cell class="whitespace-nowrap">{formatDateTime(call.createdAt)}</Table.Cell>
+						<Table.Cell class="type-row-value">{formatDateTime(call.createdAt)}</Table.Cell>
 						<Table.Cell>{call.feature}</Table.Cell>
-						<Table.Cell class="font-mono text-xs">{call.model}</Table.Cell>
+						<Table.Cell class="type-meta text-ink-secondary">{call.model}</Table.Cell>
 						<Table.Cell>
-							<div class="flex flex-col items-start gap-1">
-								<Badge variant={statusVariant(call.status)}>{statusLabel(call.status)}</Badge>
+							<div class="flex flex-col items-start gap-0.5">
+								<span class={cn('type-label font-medium', statusTone(call.status))}>
+									{statusLabel(call.status)}
+								</span>
 								{#if call.errorCode}
-									<span class="text-destructive text-xs">{call.errorCode}</span>
+									<span class="type-meta text-destructive">{call.errorCode}</span>
 								{/if}
 							</div>
 						</Table.Cell>
-						<Table.Cell class="text-xs tabular-nums whitespace-nowrap">{tokens(call)}</Table.Cell>
-						<Table.Cell class="text-right tabular-nums">{formatUsd(call.costUsd)}</Table.Cell>
-						<Table.Cell>
-							{#if call.aiTaskStatus}
-								<Badge variant="outline">{taskStatusLabel(call.aiTaskStatus)}</Badge>
-							{:else}
-								<span class="text-muted-foreground">—</span>
-							{/if}
+						<Table.Cell class="type-meta text-ink-secondary">{tokens(call)}</Table.Cell>
+						<Table.Cell class="type-row-value text-right">{formatUsd(call.costUsd)}</Table.Cell>
+						<Table.Cell class="type-label text-ink-secondary">
+							{call.aiTaskStatus ? taskStatusLabel(call.aiTaskStatus) : '—'}
 						</Table.Cell>
 					</Table.Row>
 				{/each}

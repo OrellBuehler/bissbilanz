@@ -1,14 +1,15 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import DeleteButton from '$lib/components/ui/delete-button.svelte';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import { buttonVariants } from '$lib/components/ui/button/index.js';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Images from '@lucide/svelte/icons/images';
 	import X from '@lucide/svelte/icons/x';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import Clock from '@lucide/svelte/icons/clock';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
@@ -22,7 +23,9 @@
 		isProcessedByClaude,
 		type ClaudeState
 	} from '$lib/utils/claude-tasks';
-	import { formatDateLabel, formatTime } from '$lib/utils/dates';
+	import { dayLabel, timeLabel } from '$lib/utils/ledger-dates';
+	import { mealLabel } from '$lib/utils/meal-label';
+	import { cn } from '$lib/utils';
 	import type { AiTask } from '$lib/services/ai-task-service.svelte';
 	import * as m from '$lib/paraglide/messages';
 
@@ -37,6 +40,7 @@
 
 	let viewerOpen = $state(false);
 	let viewerIndex = $state(0);
+	let confirmDelete = $state(false);
 
 	const openPhoto = (index: number) => {
 		viewerIndex = index;
@@ -81,184 +85,209 @@
 		proposed: () => m.ai_tasks_claude_state_proposed(),
 		blocked: () => m.ai_tasks_claude_state_blocked()
 	};
+
+	const when = $derived(
+		[dayLabel(task.date), task.eatenAt ? timeLabel(task.eatenAt) : null].filter(Boolean).join(' · ')
+	);
 </script>
 
-<Card.Root class={isUnread ? 'ring-2 ring-violet-300/80 dark:ring-violet-700/80' : undefined}>
-	<Card.Content class="space-y-3 py-3">
-		<div class="flex gap-3">
-			{#if task.photoUrls.length > 1}
-				<div
-					class="flex size-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border bg-muted/40 text-muted-foreground"
-					data-testid="ai-task-photo-count"
-				>
-					<Images class="size-5" />
-					<span class="text-xs font-medium tabular-nums">{task.photoUrls.length}</span>
-				</div>
-			{:else if task.photoUrls.length === 1}
-				<Button
-					variant="ghost"
-					class="size-16 shrink-0 overflow-hidden rounded-lg border p-0"
-					onclick={() => openPhoto(0)}
-					aria-label={m.ai_tasks_photo_index({ index: '1', count: '1' })}
-				>
-					<img src={task.photoUrls[0]} alt="" class="size-full object-cover" />
-				</Button>
+<!-- One task as a ledger entry: thumbnail, when and which meal, what was asked,
+     and its state; a proposal and the reply thread follow underneath. -->
+<article
+	class="flex flex-col gap-3 border-b border-hairline py-4"
+	data-unread={isUnread || undefined}
+>
+	<div class="flex gap-3.5">
+		{#if task.photoUrls.length > 1}
+			<div
+				class="flex size-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[10px] bg-raised text-ink-secondary"
+				data-testid="ai-task-photo-count"
+			>
+				<Images class="size-5" strokeWidth={1.8} />
+				<span class="num text-xs font-medium">{task.photoUrls.length}</span>
+			</div>
+		{:else if task.photoUrls.length === 1}
+			<button
+				type="button"
+				class="size-14 shrink-0 overflow-hidden rounded-[10px] bg-raised transition-opacity hover:opacity-90"
+				onclick={() => openPhoto(0)}
+				aria-label={m.ai_tasks_photo_index({ index: '1', count: '1' })}
+			>
+				<img src={task.photoUrls[0]} alt="" class="size-full object-cover" />
+			</button>
+		{:else}
+			<div class="flex size-14 shrink-0 items-center justify-center rounded-[10px] bg-raised">
+				<Sparkles class="size-5 text-ink-tertiary" strokeWidth={1.8} />
+			</div>
+		{/if}
+
+		<div class="flex min-w-0 flex-1 flex-col gap-1">
+			<p class="type-label flex flex-wrap items-center gap-x-1.5 text-ink-secondary">
+				<span><NumText text={when} /></span>
+				{#if task.mealType}
+					<span aria-hidden="true">·</span>
+					<span>{mealLabel(task.mealType)}</span>
+				{/if}
+				{#if isUnread}
+					<span aria-hidden="true">·</span>
+					<span class="font-semibold text-ledger-accent">{m.ai_tasks_unread()}</span>
+				{/if}
+			</p>
+
+			{#if task.description}
+				<p class="type-body line-clamp-3 break-words text-ink">{task.description}</p>
 			{:else}
-				<div
-					class="flex size-16 shrink-0 items-center justify-center rounded-lg border bg-muted/40"
-				>
-					<Sparkles class="size-6 text-muted-foreground/50" />
-				</div>
+				<p class="type-body text-ink-secondary">
+					{task.photoUrls.length > 1
+						? m.ai_tasks_photos_only({ count: String(task.photoUrls.length) })
+						: m.ai_tasks_photo_only()}
+				</p>
 			{/if}
 
-			<div class="min-w-0 flex-1 space-y-1.5">
-				<div class="flex flex-wrap items-center gap-1.5">
-					<Badge variant="outline">
-						{formatDateLabel(task.date)}{task.eatenAt ? ` · ${formatTime(task.eatenAt)}` : ''}
-					</Badge>
-					{#if task.mealType}
-						<Badge variant="outline">{task.mealType}</Badge>
-					{/if}
+			{#if task.status !== 'pending' || (chipState && !proposal)}
+				<p class="type-label flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
 					{#if task.status === 'completed'}
-						<Badge
-							variant="outline"
-							class="border-green-300/60 text-green-700 dark:border-green-700/60 dark:text-green-400"
-						>
-							<CircleCheck class="size-3" />
-							{statusLabel}
-						</Badge>
+						<span class="font-semibold text-positive">{statusLabel}</span>
 					{:else if task.status === 'dismissed'}
-						<Badge variant="outline" class="text-muted-foreground">{statusLabel}</Badge>
+						<span class="font-semibold text-ink-secondary">{statusLabel}</span>
 					{/if}
 					{#if chipState && !proposal}
-						<Badge
-							variant="outline"
-							class="max-w-full whitespace-normal {chipState === 'blocked'
-								? 'border-amber-500/50 text-amber-700 dark:text-amber-400'
-								: 'border-blue-300/60 text-blue-700 dark:border-blue-700/60 dark:text-blue-300'}"
+						<span
+							class={cn(
+								'inline-flex items-center gap-1 font-semibold',
+								chipState === 'blocked' ? 'text-warning' : 'text-ink-secondary'
+							)}
 							data-testid="ai-task-claude-state"
 							data-state={chipState}
 						>
 							{#if chipState === 'running'}
-								<LoaderCircle class="animate-spin" />
+								<LoaderCircle class="size-3.5 animate-spin" />
 							{:else if chipState === 'retrying'}
-								<RotateCw />
+								<RotateCw class="size-3.5" />
 							{:else if chipState === 'blocked'}
-								<TriangleAlert />
+								<TriangleAlert class="size-3.5" />
 							{:else if chipState === 'proposed'}
-								<Sparkles />
+								<Sparkles class="size-3.5" />
 							{:else}
-								<Clock />
+								<Clock class="size-3.5" />
 							{/if}
 							{chipLabels[chipState]()}
-						</Badge>
+						</span>
 					{/if}
-					{#if isUnread}
-						<Badge
-							class="border-transparent bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-						>
-							{m.ai_tasks_unread()}
-						</Badge>
+					{#if processedByLabel}
+						<span aria-hidden="true" class="text-ink-tertiary">·</span>
+						<span class="text-ink-secondary">{processedByLabel}</span>
 					{/if}
-				</div>
-
-				{#if task.description}
-					<p class="line-clamp-2 text-sm">{task.description}</p>
-				{:else}
-					<p class="text-sm text-muted-foreground italic">
-						{task.photoUrls.length > 1
-							? m.ai_tasks_photos_only({ count: String(task.photoUrls.length) })
-							: m.ai_tasks_photo_only()}
-					</p>
-				{/if}
-
-				{#if task.resultSummary}
-					{#if task.status === 'dismissed'}
-						<div class="rounded-md border border-border/70 bg-muted/40 p-2">
-							<p
-								class="flex items-center gap-1 text-[0.7rem] font-medium tracking-wide text-muted-foreground uppercase"
-							>
-								<MessageSquareText class="size-3" />
-								{m.ai_tasks_agent_comment()}
-							</p>
-							<p class="mt-1 text-sm break-words">{task.resultSummary}</p>
-						</div>
-					{:else}
-						<p
-							class="text-xs break-words text-muted-foreground {task.claudeThread?.messages.length
-								? ''
-								: 'line-clamp-2'}"
-						>
-							{task.resultSummary}
-						</p>
-					{/if}
-				{/if}
-
-				{#if processedByLabel}
-					<p class="text-xs text-muted-foreground">{processedByLabel}</p>
-				{/if}
-			</div>
-
-			<div class="flex shrink-0 flex-col gap-1">
-				{#if task.status === 'pending' && onEdit}
-					<Button
-						variant="ghost"
-						size="icon"
-						class="size-8"
-						onclick={() => onEdit(task)}
-						aria-label={m.ai_tasks_edit()}
-					>
-						<Pencil class="size-4" />
-					</Button>
-				{/if}
-				{#if task.status === 'pending' && onDismiss}
-					<Button
-						variant="ghost"
-						size="icon"
-						class="size-8"
-						onclick={() => onDismiss(task.id)}
-						aria-label={m.ai_tasks_dismiss()}
-					>
-						<X class="size-4" />
-					</Button>
-				{/if}
-				<DeleteButton
-					onDelete={() => onDelete(task.id)}
-					title={m.ai_tasks_delete()}
-					description={m.ai_tasks_delete_confirm()}
-					class="size-8"
-				/>
-			</div>
+				</p>
+			{/if}
 		</div>
 
-		{#if task.photoUrls.length > 1}
-			<div class="flex flex-wrap gap-1.5" data-testid="ai-task-photos">
-				{#each task.photoUrls as url, index (index)}
-					<Button
-						variant="ghost"
-						class="size-14 overflow-hidden rounded-md border p-0"
-						onclick={() => openPhoto(index)}
-						aria-label={m.ai_tasks_photo_index({
-							index: String(index + 1),
-							count: String(task.photoUrls.length)
-						})}
+		<div class="-mt-2.5 -mr-3 shrink-0">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<HeaderAction
+							{...props}
+							label={m.ledger_more_actions()}
+							icon={Ellipsis}
+							tone="secondary"
+						/>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="min-w-44">
+					{#if task.status === 'pending' && onEdit}
+						<DropdownMenu.Item onSelect={() => onEdit(task)}>
+							<Pencil />
+							{m.ai_tasks_edit()}
+						</DropdownMenu.Item>
+					{/if}
+					{#if task.status === 'pending' && onDismiss}
+						<DropdownMenu.Item onSelect={() => onDismiss(task.id)}>
+							<X />
+							{m.ai_tasks_dismiss()}
+						</DropdownMenu.Item>
+					{/if}
+					<DropdownMenu.Item
+						class="text-destructive focus:text-destructive [&_svg]:text-destructive"
+						onSelect={() => (confirmDelete = true)}
 					>
-						<img src={url} alt="" loading="lazy" class="size-full object-cover" />
-					</Button>
-				{/each}
+						<Trash2 />
+						{m.ai_tasks_delete()}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		</div>
+	</div>
+
+	{#if task.resultSummary}
+		{#if task.status === 'dismissed'}
+			<div class="flex flex-col gap-1 border-l-2 border-hairline pl-3.5">
+				<p class="type-eyebrow text-ink-secondary">{m.ai_tasks_agent_comment()}</p>
+				<p class="type-body-dense break-words text-ink">
+					<NumText text={task.resultSummary} />
+				</p>
 			</div>
+		{:else}
+			<p
+				class={cn(
+					'type-label break-words text-ink-secondary',
+					!task.claudeThread?.messages.length && 'line-clamp-3'
+				)}
+			>
+				<NumText text={task.resultSummary} />
+			</p>
 		{/if}
+	{/if}
 
-		{#if proposal}
-			<AiTaskProposal taskId={task.id} {proposal} onDiscard={(id) => onDismiss?.(id)} />
-		{/if}
+	{#if task.photoUrls.length > 1}
+		<div class="flex flex-wrap gap-1.5" data-testid="ai-task-photos">
+			{#each task.photoUrls as url, index (index)}
+				<button
+					type="button"
+					class="size-14 overflow-hidden rounded-[10px] bg-raised transition-opacity hover:opacity-90"
+					onclick={() => openPhoto(index)}
+					aria-label={m.ai_tasks_photo_index({
+						index: String(index + 1),
+						count: String(task.photoUrls.length)
+					})}
+				>
+					<img src={url} alt="" loading="lazy" class="size-full object-cover" />
+				</button>
+			{/each}
+		</div>
+	{/if}
 
-		{#if task.claudeThread}
-			<AiTaskThread {task} />
-		{/if}
-	</Card.Content>
-</Card.Root>
+	{#if proposal}
+		<AiTaskProposal taskId={task.id} {proposal} onDiscard={(id) => onDismiss?.(id)} />
+	{/if}
+
+	{#if task.claudeThread}
+		<AiTaskThread {task} />
+	{/if}
+</article>
 
 {#if task.photoUrls.length > 0}
 	<AiTaskPhotoViewer urls={task.photoUrls} bind:open={viewerOpen} bind:index={viewerIndex} />
 {/if}
+
+<AlertDialog.Root bind:open={confirmDelete}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="text-left">{m.ai_tasks_delete()}</AlertDialog.Title>
+			<AlertDialog.Description>{m.ai_tasks_delete_confirm()}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{m.cancel()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class={buttonVariants({ variant: 'destructive' })}
+				onclick={() => {
+					confirmDelete = false;
+					onDelete(task.id);
+				}}
+			>
+				<Trash2 class="size-4" />
+				{m.ai_tasks_delete()}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
-	import Check from '@lucide/svelte/icons/check';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import { currentTime24h } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 	import NutrientCategoryInputs from '$lib/components/foods/NutrientCategoryInputs.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -27,12 +26,13 @@
 	};
 
 	type Props = {
-		eatenTime: string;
-		onEatenTimeChange: (value: string) => void;
-		onSubmit: (payload: QuickLogPayload) => void;
+		/** Called with the entry and the HH:MM time it was eaten at. */
+		onSubmit: (payload: QuickLogPayload, eatenTime: string) => void;
 	};
 
-	let { eatenTime, onEatenTimeChange, onSubmit }: Props = $props();
+	let { onSubmit }: Props = $props();
+
+	let eatenTime = $state(currentTime24h());
 
 	let quickName = $state('');
 	let quickCalories = $state<number | null>(null);
@@ -40,7 +40,6 @@
 	let quickCarbs = $state<number | null>(null);
 	let quickFat = $state<number | null>(null);
 	let quickFiber = $state<number | null>(null);
-	let quickMacrosOpen = $state(false);
 	let quickNutrients = $state<Record<string, number>>({});
 	let quickNutrientsOpen = $state(false);
 
@@ -66,15 +65,18 @@
 	const submit = () => {
 		const cal = quickCalories;
 		if (!cal || cal < 0) return;
-		onSubmit({
-			quickName: quickName.trim() || undefined,
-			quickCalories: cal,
-			quickProtein: quickProtein ?? undefined,
-			quickCarbs: quickCarbs ?? undefined,
-			quickFat: quickFat ?? undefined,
-			quickFiber: quickFiber ?? undefined,
-			quickNutrients: Object.keys(quickNutrients).length ? { ...quickNutrients } : undefined
-		});
+		onSubmit(
+			{
+				quickName: quickName.trim() || undefined,
+				quickCalories: cal,
+				quickProtein: quickProtein ?? undefined,
+				quickCarbs: quickCarbs ?? undefined,
+				quickFat: quickFat ?? undefined,
+				quickFiber: quickFiber ?? undefined,
+				quickNutrients: Object.keys(quickNutrients).length ? { ...quickNutrients } : undefined
+			},
+			eatenTime
+		);
 		quickName = '';
 		quickCalories = null;
 		quickProtein = null;
@@ -85,91 +87,97 @@
 	};
 </script>
 
-<div class="grid gap-3">
-	<Input placeholder={m.quick_log_name_placeholder()} bind:value={quickName} />
-	<div class="grid gap-1.5">
-		<Label for={`${formId}-input-1`}>{m.quick_log_calories()}</Label>
-		<NumberInput id={`${formId}-input-1`} bind:value={quickCalories} />
-	</div>
-	<button
-		type="button"
-		class="flex items-center gap-1 text-sm text-muted-foreground"
-		onclick={() => (quickMacrosOpen = !quickMacrosOpen)}
-	>
-		{#if quickMacrosOpen}
-			<ChevronUp class="size-4" />
-		{:else}
-			<ChevronDown class="size-4" />
-		{/if}
-		{m.quick_log_macros()}
-	</button>
-	{#if quickMacrosOpen}
-		<div class="grid grid-cols-2 gap-3">
-			<div class="grid gap-1.5">
-				<Label class="text-xs" for={`${formId}-input-2`}>{m.quick_log_protein()}</Label>
-				<NumberInput id={`${formId}-input-2`} bind:value={quickProtein} />
-			</div>
-			<div class="grid gap-1.5">
-				<Label class="text-xs" for={`${formId}-input-3`}>{m.quick_log_carbs()}</Label>
-				<NumberInput id={`${formId}-input-3`} bind:value={quickCarbs} />
-			</div>
-			<div class="grid gap-1.5">
-				<Label class="text-xs" for={`${formId}-input-4`}>{m.quick_log_fat()}</Label>
-				<NumberInput id={`${formId}-input-4`} bind:value={quickFat} />
-			</div>
-			<div class="grid gap-1.5">
-				<Label class="text-xs" for={`${formId}-input-5`}>{m.quick_log_fiber()}</Label>
-				<NumberInput id={`${formId}-input-5`} bind:value={quickFiber} />
-			</div>
-		</div>
+{#snippet numberRow(id: string, label: string, bind: 'cal' | 'p' | 'c' | 'f' | 'fi')}
+	<LedgerRow labelSize="body" class="min-h-14">
+		{#snippet labelContent()}
+			<label for={id} class="type-body text-ink">{label}</label>
+		{/snippet}
+		{#snippet valueContent()}
+			{#if bind === 'cal'}
+				<NumberInput {id} class="w-28 text-right" bind:value={quickCalories} />
+			{:else if bind === 'p'}
+				<NumberInput {id} class="w-28 text-right" bind:value={quickProtein} />
+			{:else if bind === 'c'}
+				<NumberInput {id} class="w-28 text-right" bind:value={quickCarbs} />
+			{:else if bind === 'f'}
+				<NumberInput {id} class="w-28 text-right" bind:value={quickFat} />
+			{:else}
+				<NumberInput {id} class="w-28 text-right" bind:value={quickFiber} />
+			{/if}
+		{/snippet}
+	</LedgerRow>
+{/snippet}
+
+<!-- Quick entry as a ledger: the name, then one row per value. -->
+<div class="flex flex-col gap-4">
+	<Input
+		class="h-12"
+		aria-label={m.quick_log_name_placeholder()}
+		placeholder={m.quick_log_name_placeholder()}
+		bind:value={quickName}
+	/>
+	<div class="flex flex-col">
+		{@render numberRow(`${formId}-input-1`, m.quick_log_calories(), 'cal')}
+		{@render numberRow(`${formId}-input-2`, m.quick_log_protein(), 'p')}
+		{@render numberRow(`${formId}-input-3`, m.quick_log_carbs(), 'c')}
+		{@render numberRow(`${formId}-input-4`, m.quick_log_fat(), 'f')}
+		{@render numberRow(`${formId}-input-5`, m.quick_log_fiber(), 'fi')}
 		{#if hasMacros}
-			<div
-				class="flex items-center gap-1.5 text-xs {macrosMatch
-					? 'text-green-600 dark:text-green-400'
-					: 'text-amber-600 dark:text-amber-400'}"
+			<p
+				class="type-label flex items-center gap-1.5 pt-2 {macrosMatch
+					? 'text-positive'
+					: 'text-warning'}"
 			>
 				{#if macrosMatch}
 					<CircleCheck class="size-3.5" />
 				{:else}
 					<TriangleAlert class="size-3.5" />
 				{/if}
-				{m.quick_log_macro_calories({ calories: Math.round(macroCalories) })}
+				<span class="num"
+					>{m.quick_log_macro_calories({ calories: Math.round(macroCalories) })}</span
+				>
+			</p>
+		{/if}
+	</div>
+	<div class="flex flex-col">
+		<button
+			type="button"
+			class="flex min-h-11 items-center justify-between gap-2 text-left"
+			aria-expanded={quickNutrientsOpen}
+			onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
+		>
+			<span class="text-[0.9375rem] font-medium text-ink">{m.quick_log_nutrients()}</span>
+			<ChevronDown
+				class="size-4 text-ink-secondary transition-transform {quickNutrientsOpen
+					? 'rotate-180'
+					: ''}"
+			/>
+		</button>
+		{#if quickNutrientsOpen}
+			<div class="space-y-2 pt-2">
+				<NutrientCategoryInputs
+					values={quickNutrients}
+					onChange={setQuickNutrient}
+					{visibleNutrients}
+					idPrefix="quick-"
+				/>
 			</div>
 		{/if}
-	{/if}
-	<button
-		type="button"
-		class="flex items-center gap-1 text-sm text-muted-foreground"
-		onclick={() => (quickNutrientsOpen = !quickNutrientsOpen)}
-	>
-		{#if quickNutrientsOpen}
-			<ChevronUp class="size-4" />
-		{:else}
-			<ChevronDown class="size-4" />
-		{/if}
-		{m.quick_log_nutrients()}
-	</button>
-	{#if quickNutrientsOpen}
-		<div class="space-y-2">
-			<NutrientCategoryInputs
-				values={quickNutrients}
-				onChange={setQuickNutrient}
-				{visibleNutrients}
-				idPrefix="quick-"
-			/>
-		</div>
-	{/if}
-	<div class="grid gap-1.5">
-		<Label class="text-xs" for={`${formId}-input-6`}>{m.add_food_time()}</Label>
-		<Input
-			id={`${formId}-input-6`}
-			type="time"
-			value={eatenTime}
-			oninput={(e) => onEatenTimeChange((e.target as HTMLInputElement).value)}
-		/>
 	</div>
-	<Button class="w-full" disabled={quickCalories == null || quickCalories <= 0} onclick={submit}>
-		<Check class="mr-1 size-4" />
+	<LedgerRow labelSize="body" class="min-h-14" divider={false}>
+		{#snippet labelContent()}
+			<label for={`${formId}-input-6`} class="type-body text-ink">{m.add_food_time()}</label>
+		{/snippet}
+		{#snippet valueContent()}
+			<Input id={`${formId}-input-6`} type="time" class="w-36" bind:value={eatenTime} />
+		{/snippet}
+	</LedgerRow>
+	<Button
+		size="lg"
+		class="w-full"
+		disabled={quickCalories == null || quickCalories <= 0}
+		onclick={submit}
+	>
 		{m.quick_log_add()}
 	</Button>
 </div>

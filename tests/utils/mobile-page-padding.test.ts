@@ -27,9 +27,9 @@ function collectPageFiles(dir: string): string[] {
 }
 
 describe('mobile page padding', () => {
-	test('app layout uses compact mobile padding in the shared content container', () => {
+	test('app layout pads content with the Ledger 24px screen gutter', () => {
 		const layout = readFileSync(APP_SHELL_FILE, 'utf8');
-		expect(layout).toMatch(/class="\s*min-h-0 flex-1 px-3 py-3\b/);
+		expect(layout).toMatch(/<main[\s\S]*?class="[^"]*\bmax-w-\[1120px\][^"]*\bpx-6\b/);
 	});
 
 	test('mobile main padding accounts for safe-area-inset-bottom', () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card/index.js';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import NutriScoreBadge from './NutriScoreBadge.svelte';
 	import NovaGroupBadge from './NovaGroupBadge.svelte';
@@ -22,40 +22,32 @@
 	const hasData = $derived(nutriScore || novaGroup || (additives && additives.length > 0));
 </script>
 
-{#if hasData}
-	<Card.Root class="p-4">
-		<div class="space-y-3">
-			{#if nutriScore}
-				<div class="flex items-center justify-between">
-					<span class="text-sm text-muted-foreground">{m.quality_nutriscore()}</span>
-					<NutriScoreBadge score={nutriScore} />
-				</div>
-			{/if}
-
-			{#if novaGroup}
-				<div class="flex items-center justify-between">
-					<span class="text-sm text-muted-foreground">{m.quality_nova()}</span>
-					<NovaGroupBadge group={novaGroup} />
-				</div>
-			{/if}
-
-			{#if additives && additives.length > 0}
-				<div>
-					<span class="text-sm text-muted-foreground"
-						>{m.quality_additives()} ({additives.length})</span
-					>
-					<div class="mt-1">
-						<AdditivesList {additives} />
-					</div>
-				</div>
-			{/if}
-
-			{#if ingredientsText}
-				<div>
-					<span class="text-sm text-muted-foreground">{m.quality_ingredients()}</span>
-					<p class="mt-1 text-xs text-muted-foreground/80">{ingredientsText}</p>
-				</div>
-			{/if}
-		</div>
-	</Card.Root>
+<!-- Quality facts as ledger rows; callers put them under a section header. -->
+{#if hasData || ingredientsText}
+	<div class="flex flex-col">
+		{#if nutriScore}
+			<LedgerRow label={m.quality_nutriscore()} density="default">
+				{#snippet valueContent()}<NutriScoreBadge score={nutriScore} />{/snippet}
+			</LedgerRow>
+		{/if}
+		{#if novaGroup}
+			<LedgerRow label={m.quality_nova()} density="default">
+				{#snippet valueContent()}<NovaGroupBadge group={novaGroup} />{/snippet}
+			</LedgerRow>
+		{/if}
+		{#if additives && additives.length > 0}
+			<div class="flex flex-col gap-2 border-b border-hairline py-2.5">
+				<p class="type-body-dense text-ink">
+					{m.quality_additives()} <span class="num text-ink-secondary">{additives.length}</span>
+				</p>
+				<AdditivesList {additives} />
+			</div>
+		{/if}
+		{#if ingredientsText}
+			<div class="flex flex-col gap-1 border-b border-hairline py-2.5">
+				<p class="type-body-dense text-ink">{m.quality_ingredients()}</p>
+				<p class="type-label text-ink-secondary">{ingredientsText}</p>
+			</div>
+		{/if}
+	</div>
 {/if}

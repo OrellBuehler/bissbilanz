@@ -8,7 +8,10 @@
 	import { today } from '$lib/utils/dates';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
-	import Check from '@lucide/svelte/icons/check';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import { round2 } from '$lib/utils/number';
 	import { parseDosage as parseDosageRaw } from '$lib/utils/supplements';
 	import * as m from '$lib/paraglide/messages';
@@ -52,6 +55,7 @@
 		timeOfDay?: 'morning' | 'noon' | 'evening' | null;
 		/** Local wall-clock 'HH:MM' reminder times; only the mobile apps notify. */
 		reminderTimes?: string[];
+		isActive?: boolean;
 		ingredients: {
 			foodId?: string;
 			food?: InlineFoodPayload;
@@ -74,18 +78,25 @@
 		scheduleStartDate: string | null;
 		timeOfDay: string | null;
 		reminderTimes?: string[] | null;
+		isActive?: boolean;
 		ingredients?: ExistingIngredient[];
 	};
 
 	let {
+		id,
 		supplement,
 		onSave,
-		onCancel
+		valid = $bindable(false)
 	}: {
+		/** Form id, so the Save button in the sheet's bottom bar can submit it. */
+		id?: string;
 		supplement?: SupplementWithIngredients | null;
 		onSave: (payload: SupplementPayload) => void;
-		onCancel: () => void;
+		/** Whether the form can be saved right now (for the outside Save button). */
+		valid?: boolean;
 	} = $props();
+
+	const fieldId = $props.id();
 
 	const parseDosage = (text: string | null | undefined) => {
 		const parsed = parseDosageRaw(text);
@@ -104,6 +115,9 @@
 	let timeOfDay = $state<'morning' | 'noon' | 'evening' | null>(
 		(supplement?.timeOfDay as 'morning' | 'noon' | 'evening' | null) ?? null
 	);
+
+	// svelte-ignore state_referenced_locally
+	let isActive = $state(supplement?.isActive ?? true);
 
 	// svelte-ignore state_referenced_locally
 	let reminderTimes = $state<string[]>(supplement?.reminderTimes ?? []);
@@ -152,6 +166,8 @@
 		m.supplements_day_fri,
 		m.supplements_day_sat
 	];
+	// Shown Monday first; stored as 0 = Sunday.
+	const weekOrder = [1, 2, 3, 4, 5, 6, 0];
 
 	const toggleDay = (day: number) => {
 		if (scheduleDays.includes(day)) {
@@ -215,9 +231,16 @@
 			reminderTimes.every((t) => timeRe.test(t))
 	);
 
-	const handleSubmit = () => {
+	$effect(() => {
+		valid = isValid;
+	});
+
+	const handleSubmit = (e: SubmitEvent) => {
+		e.preventDefault();
+		if (!isValid) return;
 		const payload: SupplementPayload = {
 			name,
+			isActive,
 			scheduleType,
 			timeOfDay: timeOfDay || null,
 			ingredients: ingredients.map((ing, i) => {
@@ -259,46 +282,214 @@
 	};
 </script>
 
-<form onsubmit={handleSubmit} class="space-y-4">
-	<div class="space-y-2">
-		<Label for="name">{m.supplements_name()}</Label>
-		<Input id="name" bind:value={name} required />
+<form {id} onsubmit={handleSubmit} class="flex flex-col gap-[22px] pb-2">
+	<div class="grid gap-2">
+		<Label for="{fieldId}-name">{m.supplements_name()}</Label>
+		<Input id="{fieldId}-name" bind:value={name} required autocomplete="off" />
 	</div>
 
-	<div class="space-y-2">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<Label>{m.supplements_ingredients()}</Label>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				aria-label={m.supplements_add_ingredient()}
-				onclick={addIngredient}
-			>
-				<Plus class="size-3.5 sm:mr-1" />
-				<span class="hidden sm:inline">{m.supplements_add_ingredient()}</span>
-			</Button>
-		</div>
-		<div class="space-y-2">
-			{#each ingredients as ing, i}
-				<div class="flex min-w-0 flex-col gap-2 rounded-md border p-2 sm:flex-row sm:items-center">
+	<LedgerRow labelSize="body" class="-mt-2 min-h-14">
+		{#snippet labelContent()}
+			<Label for="{fieldId}-active" class="type-body text-base leading-[1.4] font-normal text-ink">
+				{m.supplements_active()}
+			</Label>
+		{/snippet}
+		{#snippet valueContent()}
+			<Switch id="{fieldId}-active" bind:checked={isActive} />
+		{/snippet}
+	</LedgerRow>
+
+	<section class="flex flex-col" aria-labelledby="{fieldId}-schedule">
+		<SectionHeader id="{fieldId}-schedule" title={m.supplements_schedule()} level={3} />
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<span id="{fieldId}-frequency" class="type-body text-ink">{m.ledger_day_frequency()}</span>
+			{/snippet}
+			{#snippet valueContent()}
+				<Select.Root
+					type="single"
+					value={scheduleType}
+					onValueChange={(v) => (scheduleType = v as ScheduleType)}
+				>
+					<Select.Trigger class="h-10 min-w-36" aria-labelledby="{fieldId}-frequency">
+						<span
+							>{scheduleTypes.find((s) => s.value === scheduleType)?.label() ?? scheduleType}</span
+						>
+					</Select.Trigger>
+					<Select.Content align="end">
+						{#each scheduleTypes as st}
+							<Select.Item value={st.value}>{st.label()}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</LedgerRow>
+
+		{#if scheduleType === 'weekly' || scheduleType === 'specific_days'}
+			<div class="flex flex-col gap-2 border-b border-hairline py-3">
+				<span id="{fieldId}-days" class="type-body text-ink">{m.supplements_days()}</span>
+				<div class="grid grid-cols-7 gap-1" role="group" aria-labelledby="{fieldId}-days">
+					{#each weekOrder as day (day)}
+						<Button
+							type="button"
+							size="sm"
+							variant={scheduleDays.includes(day) ? 'default' : 'outline'}
+							class="w-full min-w-0 px-0 text-xs"
+							aria-pressed={scheduleDays.includes(day)}
+							onclick={() => toggleDay(day)}
+						>
+							{dayLabels[day]()}
+						</Button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+
+		{#if scheduleType === 'every_other_day'}
+			<LedgerRow labelSize="body" class="min-h-14">
+				{#snippet labelContent()}
+					<Label
+						for="{fieldId}-start"
+						class="type-body text-base leading-[1.4] font-normal text-ink"
+					>
+						{m.supplements_start_date()}
+					</Label>
+				{/snippet}
+				{#snippet valueContent()}
 					<Input
-						placeholder={m.supplements_ingredient_name()}
-						bind:value={ing.name}
-						required
-						class="min-w-0 flex-1"
+						id="{fieldId}-start"
+						type="date"
+						class="h-10 w-40 font-mono"
+						bind:value={scheduleStartDate}
 					/>
+				{/snippet}
+			</LedgerRow>
+		{/if}
+
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<span id="{fieldId}-time" class="type-body text-ink">{m.supplements_time_of_day()}</span>
+			{/snippet}
+			{#snippet valueContent()}
+				<Select.Root
+					type="single"
+					value={timeOfDay ?? ''}
+					onValueChange={(v) => (timeOfDay = (v || null) as typeof timeOfDay)}
+				>
+					<Select.Trigger class="h-10 min-w-36" aria-labelledby="{fieldId}-time">
+						<span
+							>{timeOfDayOptions.find((o) => o.value === (timeOfDay ?? ''))?.label() ??
+								m.supplements_time_anytime()}</span
+						>
+					</Select.Trigger>
+					<Select.Content align="end">
+						{#each timeOfDayOptions as opt}
+							<Select.Item value={opt.value}>{opt.label()}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</LedgerRow>
+	</section>
+
+	<section class="flex flex-col" aria-labelledby="{fieldId}-reminders">
+		<SectionHeader id="{fieldId}-reminders" title={m.supplements_reminders()} level={3}>
+			{#snippet trailing()}
+				<SectionAction
+					label={m.supplements_add_reminder()}
+					icon={Plus}
+					disabled={reminderTimes.length >= MAX_REMINDERS}
+					onclick={addReminderTime}
+				/>
+			{/snippet}
+		</SectionHeader>
+		{#each reminderTimes as _, i}
+			<div class="flex min-h-14 items-center gap-2 border-b border-hairline py-2">
+				<span class="type-body min-w-0 flex-1 text-ink">
+					{m.supplements_reminder_time()}
+				</span>
+				<Input
+					type="time"
+					aria-label={m.supplements_reminder_time()}
+					bind:value={reminderTimes[i]}
+					class="h-10 w-32 font-mono"
+				/>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					class="-mr-2.5 text-destructive hover:text-destructive"
+					aria-label={m.supplements_remove_reminder()}
+					onclick={() => removeReminderTime(i)}
+				>
+					<X class="size-5" />
+				</Button>
+			</div>
+		{:else}
+			<p class="type-body flex min-h-12 items-center border-b border-hairline text-ink-secondary">
+				{m.supplements_reminders_none()}
+			</p>
+		{/each}
+		<p class="type-label pt-2.5 text-ink-secondary">{m.supplements_reminders_mobile_only()}</p>
+		{#if reminderTimes.length > 0 && webPushOff}
+			<p class="type-label pt-1 text-ink-secondary">
+				<a class="font-medium text-ledger-accent hover:underline" href="/settings"
+					>{m.supplements_reminders_enable_web()}</a
+				>
+			</p>
+		{/if}
+	</section>
+
+	<section class="flex flex-col" aria-labelledby="{fieldId}-ingredients">
+		<SectionHeader
+			id="{fieldId}-ingredients"
+			title="{m.supplements_ingredients()} ({ingredients.length})"
+			level={3}
+		>
+			{#snippet trailing()}
+				<SectionAction label={m.supplements_add_ingredient()} icon={Plus} onclick={addIngredient} />
+			{/snippet}
+		</SectionHeader>
+		{#each ingredients as ing, i}
+			<div class="flex flex-col gap-2.5 border-b border-hairline pt-2 pb-4">
+				<div class="flex min-h-11 items-center justify-between gap-2">
+					<span class="type-eyebrow text-ink-secondary">
+						{m.ledger_day_ingredient_n({ n: i + 1 })}
+					</span>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						class="-mr-2.5 text-ink-secondary"
+						aria-label="{m.supplements_remove_ingredient()} · {m.ledger_day_ingredient_n({
+							n: i + 1
+						})}"
+						disabled={ingredients.length <= 1}
+						onclick={() => removeIngredient(i)}
+					>
+						<X class="size-5" />
+					</Button>
+				</div>
+				<Input
+					placeholder={m.supplements_ingredient_name()}
+					aria-label="{m.supplements_ingredient_name()} {i + 1}"
+					bind:value={ing.name}
+					required
+				/>
+				<div class="flex items-center gap-2">
+					<span class="type-body min-w-0 flex-1 text-ink">{m.supplements_dosage()}</span>
 					<NumberInput
 						bind:value={() => ing.dosage, (v) => (ing.dosage = v ?? 0)}
 						required
-						class="w-full sm:w-20"
+						aria-label="{m.supplements_dosage()} {i + 1}"
+						class="h-10 w-24 text-right font-mono"
 					/>
 					<Select.Root
 						type="single"
 						value={ing.dosageUnit}
 						onValueChange={(v) => (ing.dosageUnit = v)}
 					>
-						<Select.Trigger class="w-full sm:w-20">
+						<Select.Trigger class="h-10 w-24 font-mono" aria-label="{m.supplements_unit()} {i + 1}">
 							<span>{ing.dosageUnit}</span>
 						</Select.Trigger>
 						<Select.Content>
@@ -307,154 +498,8 @@
 							{/each}
 						</Select.Content>
 					</Select.Root>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						class="self-end sm:self-auto"
-						aria-label={m.supplements_remove_ingredient()}
-						disabled={ingredients.length <= 1}
-						onclick={() => removeIngredient(i)}
-					>
-						<X class="size-4" />
-					</Button>
 				</div>
-			{/each}
-		</div>
-	</div>
-
-	<div class="space-y-2">
-		<Label>{m.supplements_schedule()}</Label>
-		<Select.Root
-			type="single"
-			value={scheduleType}
-			onValueChange={(v) => (scheduleType = v as ScheduleType)}
-		>
-			<Select.Trigger class="w-full">
-				<span>{scheduleTypes.find((s) => s.value === scheduleType)?.label() ?? scheduleType}</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each scheduleTypes as st}
-					<Select.Item value={st.value}>{st.label()}</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	</div>
-
-	{#if scheduleType === 'weekly' || scheduleType === 'specific_days'}
-		<div class="space-y-2">
-			<Label>{m.supplements_days()}</Label>
-			<div class="grid grid-cols-4 gap-1 sm:grid-cols-7">
-				{#each dayLabels as dayLabel, i}
-					<Button
-						type="button"
-						size="sm"
-						variant={scheduleDays.includes(i) ? 'default' : 'outline'}
-						class="w-full px-1 text-xs"
-						onclick={() => toggleDay(i)}
-					>
-						{dayLabel()}
-					</Button>
-				{/each}
 			</div>
-		</div>
-	{/if}
-
-	{#if scheduleType === 'every_other_day'}
-		<div class="space-y-2">
-			<Label for="startDate">{m.supplements_start_date()}</Label>
-			<Input id="startDate" type="date" bind:value={scheduleStartDate} />
-		</div>
-	{/if}
-
-	<div class="space-y-2">
-		<Label>{m.supplements_time_of_day()}</Label>
-		<Select.Root
-			type="single"
-			value={timeOfDay ?? ''}
-			onValueChange={(v) => (timeOfDay = (v || null) as typeof timeOfDay)}
-		>
-			<Select.Trigger class="w-full">
-				<span
-					>{timeOfDayOptions.find((o) => o.value === (timeOfDay ?? ''))?.label() ??
-						m.supplements_time_anytime()}</span
-				>
-			</Select.Trigger>
-			<Select.Content>
-				{#each timeOfDayOptions as opt}
-					<Select.Item value={opt.value}>{opt.label()}</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	</div>
-
-	<div class="space-y-2">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<Label>{m.supplements_reminders()}</Label>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				aria-label={m.supplements_add_reminder()}
-				disabled={reminderTimes.length >= MAX_REMINDERS}
-				onclick={addReminderTime}
-			>
-				<Plus class="size-3.5 sm:mr-1" />
-				<span class="hidden sm:inline">{m.supplements_add_reminder()}</span>
-			</Button>
-		</div>
-		{#if reminderTimes.length > 0}
-			<div class="space-y-2">
-				{#each reminderTimes as _, i}
-					<div class="flex min-w-0 items-center gap-2 rounded-md border p-2">
-						<Input
-							type="time"
-							aria-label={m.supplements_reminder_time()}
-							bind:value={reminderTimes[i]}
-							class="min-w-0 flex-1"
-						/>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							aria-label={m.supplements_remove_reminder()}
-							onclick={() => removeReminderTime(i)}
-						>
-							<X class="size-4" />
-						</Button>
-					</div>
-				{/each}
-			</div>
-		{/if}
-		<p class="text-muted-foreground text-sm">{m.supplements_reminders_mobile_only()}</p>
-		{#if reminderTimes.length > 0 && webPushOff}
-			<p class="text-muted-foreground text-sm">
-				<a class="underline underline-offset-4" href="/settings"
-					>{m.supplements_reminders_enable_web()}</a
-				>
-			</p>
-		{/if}
-	</div>
-
-	<div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-		<Button
-			type="button"
-			variant="outline"
-			class="w-full sm:w-auto"
-			aria-label={m.cancel()}
-			onclick={onCancel}
-		>
-			<X class="size-4" />
-			<span class="sm:inline">{m.cancel()}</span>
-		</Button>
-		<Button
-			type="submit"
-			class="w-full sm:w-auto"
-			aria-label={m.supplements_save()}
-			disabled={!isValid}
-		>
-			<Check class="size-4" />
-			<span>{m.supplements_save()}</span>
-		</Button>
-	</div>
+		{/each}
+	</section>
 </form>

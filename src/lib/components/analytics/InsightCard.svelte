@@ -2,7 +2,11 @@
 	import type { ConfidenceLevel } from '$lib/analytics/correlation';
 	import * as m from '$lib/paraglide/messages';
 	import type { Snippet } from 'svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import SectionHeader, {
+		type SectionStatusTone
+	} from '$lib/components/ledger/SectionHeader.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import Pin from '@lucide/svelte/icons/pin';
 	import PinOff from '@lucide/svelte/icons/pin-off';
 	import { getInsightPinContext } from '$lib/insights/context';
@@ -19,9 +23,14 @@
 		sampleSize,
 		sampleUnit = 'days',
 		insufficientReason,
-		borderColor = 'border-blue-500',
+		borderColor: _borderColor,
 		loading = false,
 		skeletonClass = 'h-24',
+		status,
+		statusTone = 'secondary',
+		figure,
+		figureLabel,
+		figureAside,
 		children
 	}: {
 		title: string;
@@ -37,23 +46,21 @@
 		 * when that estimate isn't positive.
 		 */
 		insufficientReason?: string;
+		/** Ignored in Ledger; kept for call sites. */
 		borderColor?: string;
 		loading?: boolean;
 		skeletonClass?: string;
+		/** Status on the section header ("Optimal"); defaults to the sample size. */
+		status?: string;
+		statusTone?: SectionStatusTone;
+		/** The card's figure in mono 44 ("3.1:1"), shown instead of the headline text. */
+		figure?: string;
+		/** Text on the figure's baseline ("DII score"). */
+		figureLabel?: string;
+		/** Right-aligned mono lines beside the figure. */
+		figureAside?: Snippet;
 		children: Snippet;
 	} = $props();
-
-	const badgeClass = $derived.by(() => {
-		if (confidence === 'high')
-			return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (confidence === 'medium')
-			return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
-		if (confidence === 'low')
-			return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
-		return 'bg-muted text-muted-foreground';
-	});
-
-	const cardBorderClass = $derived.by(() => (confidence === 'low' ? 'border-dashed' : ''));
 
 	const sampleBadge = $derived.by(() => {
 		const count = sampleSize.toString();
@@ -95,70 +102,57 @@
 	const insufficientMessage = $derived(insufficientReason ?? genericInsufficientMessage);
 </script>
 
-{#if loading}
-	<div class="rounded-lg border bg-card overflow-hidden">
-		<div class="border-l-4 {borderColor} p-4 sm:p-5">
-			<div class="bg-muted/50 {skeletonClass} animate-pulse rounded-lg"></div>
-		</div>
-	</div>
-{:else}
-	<div class="rounded-lg border {cardBorderClass} bg-card overflow-hidden">
-		<div class="border-l-4 {borderColor} p-4 sm:p-5">
-			<div class="flex items-start justify-between gap-2">
-				<div class="min-w-0 flex-1">
-					<p class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-						{title}
-					</p>
-					{#if confidence === 'insufficient'}
-						<p class="text-sm font-medium text-muted-foreground">
-							{insufficientMessage}
-						</p>
-						<p class="text-xs text-muted-foreground mt-1">{m.confidence_keep_logging()}</p>
-					{:else}
-						<p class="text-sm font-semibold leading-snug">{headline}</p>
-					{/if}
-				</div>
-				<div class="flex shrink-0 items-center gap-1">
-					{#if confidence !== 'insufficient'}
-						<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {badgeClass}">
-							{#if confidence === 'high' || confidence === 'medium'}
-								{sampleBadge}
-							{:else}
-								{m.confidence_low_badge()}
-							{/if}
-						</span>
-					{/if}
-					{#if pinContext}
-						{@const ctx = pinContext()}
-						<Button
-							variant="ghost"
-							size="icon"
-							class="text-muted-foreground hover:text-foreground"
-							aria-pressed={ctx.pinned}
-							aria-label={ctx.pinned ? m.insights_unpin_action() : m.insights_pin_action()}
-							title={ctx.pinned ? m.insights_unpin_action() : m.insights_pin_action()}
-							onclick={() => ctx.toggle()}
-						>
-							{#if ctx.pinned}
-								<PinOff class="size-4" />
-							{:else}
-								<Pin class="size-4" />
-							{/if}
-						</Button>
-					{/if}
-				</div>
-			</div>
-
-			{#if confidence !== 'insufficient'}
-				<div class="mt-4">
-					{@render children()}
-				</div>
-				{#if confidence === 'low'}
-					<p class="mt-3 text-[11px] text-amber-600 dark:text-amber-400">
-						{m.confidence_low()}
-					</p>
-				{/if}
+{#snippet header(showStatus: boolean)}
+	<SectionHeader
+		{title}
+		status={showStatus
+			? (status ??
+				(confidence === 'high' || confidence === 'medium' ? sampleBadge : m.confidence_low_badge()))
+			: undefined}
+		statusTone={status ? statusTone : 'secondary'}
+		level={3}
+	>
+		{#snippet trailing()}
+			{#if pinContext}
+				{@const ctx = pinContext()}
+				<SectionAction
+					label={ctx.pinned ? m.insights_unpin_action() : m.insights_pin_action()}
+					icon={ctx.pinned ? PinOff : Pin}
+					tone="secondary"
+					aria-pressed={ctx.pinned}
+					onclick={() => ctx.toggle()}
+				/>
 			{/if}
-		</div>
-	</div>
-{/if}
+		{/snippet}
+	</SectionHeader>
+{/snippet}
+
+<!-- An insight is a Ledger section: title and status on an ink rule, the figure, then its rows. -->
+<section class="flex min-w-0 flex-col gap-2.5" aria-label={title}>
+	{#if loading}
+		{@render header(false)}
+		<div class="{skeletonClass} rounded-lg bg-raised motion-safe:animate-pulse"></div>
+	{:else}
+		{@render header(confidence !== 'insufficient')}
+		{#if confidence === 'insufficient'}
+			<p class="type-body-dense text-ink-secondary">{insufficientMessage}</p>
+			<p class="type-label text-ink-secondary">{m.confidence_keep_logging()}</p>
+		{:else}
+			{#if figure}
+				<HeroNumber
+					value={figure}
+					unit={figureLabel}
+					size="figure"
+					tone="ink"
+					trailing={figureAside}
+				/>
+			{:else}
+				<p class="type-body-dense font-medium text-ink">{headline}</p>
+			{/if}
+			{@render children()}
+			{#if confidence === 'low'}
+				<p class="type-label text-warning">{m.confidence_low()}</p>
+			{/if}
+		{/if}
+	{/if}
+</section>

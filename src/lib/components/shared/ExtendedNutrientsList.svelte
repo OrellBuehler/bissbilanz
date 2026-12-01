@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ALL_NUTRIENT_KEYS, NUTRIENT_BY_KEY } from '$lib/nutrients';
-	import { nutrientLabel } from '$lib/nutrients-i18n';
-	import { formatNutrient } from '$lib/utils/number';
+	import { nutrientName } from '$lib/nutrients-i18n';
+	import { formatGrams } from '$lib/utils/number';
 
 	type Props = {
 		nutrients: Record<string, number | null | undefined>;
@@ -16,7 +16,7 @@
 				const def = NUTRIENT_BY_KEY.get(row.key);
 				return {
 					key: row.key,
-					label: def ? nutrientLabel(def) : row.key,
+					label: def ? nutrientName(def) : row.key,
 					value: row.value,
 					unit: def?.unit ?? 'g'
 				};
@@ -24,13 +24,14 @@
 	);
 </script>
 
+<!-- Dense ledger rows, two columns from sm up: name left, mono amount right. -->
 {#if rows.length > 0}
-	<ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+	<ul class="grid gap-x-8 sm:grid-cols-2">
 		{#each rows as row (row.key)}
-			<li class="flex items-baseline justify-between gap-2 text-muted-foreground">
-				<span class="truncate">{row.label}</span>
-				<span class="shrink-0 font-medium text-foreground"
-					>{formatNutrient(row.value, row.unit)}</span
+			<li class="flex min-h-9 items-center justify-between gap-3 border-b border-hairline">
+				<span class="type-body-dense min-w-0 truncate text-ink">{row.label}</span>
+				<span class="type-row-value shrink-0 text-ink-secondary"
+					>{formatGrams(row.value)} {row.unit}</span
 				>
 			</li>
 		{/each}

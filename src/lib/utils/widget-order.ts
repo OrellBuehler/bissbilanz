@@ -52,3 +52,42 @@ export const normalizeSectionOrder = (order: string[]): string[] => {
 	}
 	return result;
 };
+
+// The orders an account starts with: the column default of
+// user_preferences.widget_order and DEFAULT_PREFERENCES.widgetOrder on the
+// server. Kept here so Today can tell an untouched layout from a chosen one.
+const COLUMN_DEFAULT_ORDER = ['chart', 'favorites', 'supplements', 'weight', 'daylog'];
+const PREFERENCES_DEFAULT_ORDER = [
+	'fasting',
+	'water',
+	'activity',
+	'notes',
+	'day-properties',
+	'chart',
+	'favorites',
+	'recipe-suggestions',
+	'supplements',
+	'weight',
+	'meal-breakdown',
+	'top-foods',
+	'sleep',
+	'summary',
+	'daylog'
+];
+export const DEFAULT_SECTION_ORDERS: readonly string[][] = [
+	COLUMN_DEFAULT_ORDER,
+	PREFERENCES_DEFAULT_ORDER
+];
+
+/**
+ * Today's section order in the Ledger layout: the meals follow the headline,
+ * as in the mobile apps, unless the user arranged the sections themselves.
+ */
+export const todaySectionOrder = (order: string[]): string[] => {
+	const normalized = normalizeSectionOrder(order);
+	const untouched = DEFAULT_SECTION_ORDERS.some(
+		(defaults) => normalizeSectionOrder(defaults).join() === normalized.join()
+	);
+	if (!untouched) return normalized;
+	return ['daylog', ...normalized.filter((key) => key !== 'daylog')];
+};

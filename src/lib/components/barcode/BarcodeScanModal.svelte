@@ -1,8 +1,6 @@
 <script lang="ts">
 	import BarcodeScanner from './BarcodeScanner.svelte';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import * as Alert from '$lib/components/ui/alert/index.js';
-	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -43,11 +41,10 @@
 	}}
 >
 	{#if error}
-		<Alert.Root variant="destructive">
-			<AlertCircle class="size-4" />
-			<Alert.Title>{m.barcode_error()}</Alert.Title>
-			<Alert.Description>{error}</Alert.Description>
-		</Alert.Root>
+		<div class="mb-4 flex flex-col gap-1 border-b border-hairline pb-4" role="alert">
+			<p class="type-body-dense font-semibold text-destructive">{m.barcode_error()}</p>
+			<p class="type-label text-ink-secondary">{error}</p>
+		</div>
 	{/if}
 	<BarcodeScanner onScan={handleScan} onError={handleError} />
 </ResponsiveModal>

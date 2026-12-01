@@ -46,4 +46,8 @@ describe('csp directives (csp.config.ts)', () => {
 	test('connect-src allows Sentry ingest', () => {
 		expect(directives['connect-src']).toContain('https://*.ingest.de.sentry.io');
 	});
+
+	test('font-src serves the self-hosted fonts only', () => {
+		expect(directives['font-src']).toEqual(['self']);
+	});
 });

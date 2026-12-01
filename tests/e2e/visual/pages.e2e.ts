@@ -8,7 +8,9 @@ const pages = [
 	{ name: 'recipes', path: '/recipes' },
 	{ name: 'day-log', path: `/history/${FIXED_DATE}` },
 	{ name: 'goals', path: '/goals' },
-	{ name: 'settings', path: '/settings' }
+	{ name: 'settings', path: '/settings' },
+	{ name: 'food-detail', path: '/foods/00000000-0000-4000-8000-000000000102' },
+	{ name: 'insights-nutrition', path: '/insights?tab=nutrition' }
 ];
 
 test.beforeAll(async () => {

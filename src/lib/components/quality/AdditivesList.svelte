@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { getAdditiveInfo, getRiskColor } from '$lib/utils/additives';
+	import { cn } from '$lib/utils';
+	import { getAdditiveInfo } from '$lib/utils/additives';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -20,19 +21,27 @@
 
 	const displayed = $derived(compact ? sorted.slice(0, 5) : sorted);
 	const remaining = $derived(sorted.length - displayed.length);
+
+	// The risk is spelled out, in the status colour only where it is a warning.
+	const risk = {
+		high: { label: () => m.quality_risk_high(), tone: 'text-destructive font-medium' },
+		moderate: { label: () => m.quality_risk_moderate(), tone: 'text-warning font-medium' },
+		low: { label: () => m.quality_risk_low(), tone: 'text-ink-secondary' }
+	} as const;
 </script>
 
 {#if sorted.length > 0}
-	<div class="flex flex-wrap gap-1">
-		{#each displayed as additive}
-			<span class="rounded border px-1.5 py-0.5 text-xs {getRiskColor(additive.risk)}">
-				{additive.name}
-			</span>
+	<ul class="flex flex-col gap-1">
+		{#each displayed as additive, i (`${additive.tag}:${i}`)}
+			<li class="type-label flex items-baseline justify-between gap-3">
+				<span class="min-w-0 break-words text-ink-secondary">{additive.name}</span>
+				<span class={cn('shrink-0 text-right', risk[additive.risk].tone)}>
+					{risk[additive.risk].label()}
+				</span>
+			</li>
 		{/each}
 		{#if remaining > 0}
-			<span class="px-1.5 py-0.5 text-xs text-muted-foreground">
-				+{remaining}
-			</span>
+			<li class="type-meta text-ink-secondary">+{remaining}</li>
 		{/if}
-	</div>
+	</ul>
 {/if}

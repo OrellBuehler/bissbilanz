@@ -79,5 +79,24 @@ export default ts.config(
 			'@typescript-eslint/no-misused-promises': 'error',
 			'@typescript-eslint/await-thenable': 'error'
 		}
+	},
+	{
+		// Programmatic navigation keeps the active language (`/de/...`).
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: ['src/lib/i18n.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: '$app/navigation',
+							importNames: ['goto'],
+							message: "Use goto from '$lib/i18n' so the language prefix is kept."
+						}
+					]
+				}
+			]
+		}
 	}
 );

@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import Check from '@lucide/svelte/icons/check';
+	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -16,6 +14,7 @@
 
 	let { open = $bindable(), itemName, initialServings = 1, onConfirm, onClose }: Props = $props();
 
+	// svelte-ignore state_referenced_locally
 	let servings = $state(initialServings);
 
 	$effect(() => {
@@ -30,20 +29,30 @@
 		wasOpen = open;
 	});
 
-	const handleConfirm = () => {
-		onConfirm(servings);
-	};
+	const format = (v: number) => String(Math.round(v * 100) / 100);
 </script>
 
-<ResponsiveModal bind:open title={itemName}>
-	<div class="grid gap-4">
-		<div class="grid gap-2">
-			<Label for="servings">{m.favorites_servings()}</Label>
-			<Input id="servings" type="number" bind:value={servings} min={0.25} step={0.25} />
+<!-- Inline actions rather than a pinned footer: the short sheet opens at 70% height. -->
+<ResponsiveModal bind:open title={itemName} eyebrow={m.favorites_servings()} width="narrow">
+	<div class="flex flex-col gap-5">
+		<p class="type-label text-ink-secondary">{m.ledger_day_servings_hint()}</p>
+		<div class="flex items-center gap-2.5">
+			<Stepper
+				value={servings}
+				onChange={(v) => (servings = v)}
+				step={0.5}
+				min={0.1}
+				max={100}
+				size={52}
+				{format}
+				suffix=" ×"
+				label={m.favorites_servings()}
+				decrementLabel={m.ledger_less()}
+				incrementLabel={m.ledger_more()}
+			/>
+			<Button size="lg" class="min-w-0 flex-1" onclick={() => onConfirm(servings)}>
+				{m.favorites_log()}
+			</Button>
 		</div>
-		<Button onclick={handleConfirm}>
-			<Check class="size-4" />
-			{m.favorites_log()}
-		</Button>
 	</div>
 </ResponsiveModal>

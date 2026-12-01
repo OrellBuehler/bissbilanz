@@ -32,7 +32,7 @@ Bissbilanz is a food tracking application that allows users to:
 
 ### UI & Styling
 
-- **Components:** shadcn-svelte
+- **Components:** shadcn-svelte (restyled to Ledger) and the Ledger building blocks in `src/lib/components/ledger/`
 - **Styling:** Tailwind CSS 4.x
 - **Icons:** @lucide/svelte
 
@@ -131,14 +131,15 @@ Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools a
 - Always use Lucide icons (`@lucide/svelte`) for icons — never use plain text characters, emoji, or other icon libraries
 - Use proper `Button` components with `variant` and `size` props (e.g. `size="icon"` for icon-only buttons) — never make bare icons clickable
 - Mobile-first responsive design — all UI must be usable on small screens unless explicitly told otherwise
-- Follow color coding: Calories=Blue, Protein=Red, Carbs=Orange, Fat=Yellow, Fiber=Green
+- Follow color coding: Calories=Blue, Protein=Red, Carbs=Orange, Fat=Yellow, Fiber=Green — in Ledger only on bars; numbers stay ink (calories in the accent)
+- Build screens from the Ledger tokens and building blocks (see Design Context); no hex colours, shadows or card wrappers in screens
 
 ### i18n
 
 - Use Paraglide: `import * as m from '$lib/paraglide/messages'`
 - Supported locales: en (English), de (German) only
 - Paraglide output (`src/lib/paraglide/`) is gitignored — generated at build time by Vite plugin
-- Message files in `messages/en.json` and `messages/de.json`
+- Message files in `messages/en.json` and `messages/de.json`, plus per-area files registered in `project.inlang/settings.json` (`pathPattern` is a list): `messages/ledger/` (Ledger shell and shared blocks) and `messages/ledger-{foods,day,insights,settings}/` for the redesign work streams. Keys are global across files, so prefix new keys with the file's area (`ledger_foods_…`)
 
 ## Security
 
@@ -196,19 +197,29 @@ Small user base (creator + friends/family). Used daily on mobile (PWA) and occas
 
 Premium, polished, reliable. Three words: **refined, purposeful, trustworthy**. The interface should feel like a well-crafted personal tool — not clinical, not playful. Quiet confidence.
 
-### Aesthetic Direction
+### Aesthetic Direction: "Ledger"
 
-- Clean and functional with premium touches — not sterile
-- Existing conventions: shadcn-svelte components, Tailwind CSS 4, oklch color system
-- Macro color coding: Calories=Blue, Protein=Red, Carbs=Orange, Fat=Yellow, Fiber=Green
-- Light and dark mode support
-- Mobile-first PWA — touch-optimized, safe area handling
-- Anti-references: generic fitness app aesthetics, gamification, aggressive gradients
+Web, Android and iOS share one design language, Ledger: a well-set balance sheet. Ground (white / near-black), typographic, every number in a monospaced face, structure from rules and whitespace instead of cards, shadows, tinted tiles or gradients. Colour is rare and means something: the accent blue marks the calorie figure, links and "add" affordances; the macro colours appear only on thin bars and split bars. Light and dark both follow the tokens.
+
+- **Tokens** (`src/app.css`, the only place colours are defined; light and dark): `ground`, `ink`, `on-ink`, `ink-secondary`, `ink-tertiary` (disabled), `hairline`, `raised` (the one filled surface: expanded rows, hover, tips), `ledger-accent`, `positive`, `positive-band`, `warning`, `destructive`, `water`; macro colours `calories` (= accent), `protein`, `carbs`, `fat`, `fiber`; the official Nutri-Score (`nutri-a`…`nutri-e`) and NOVA (`nova-1`…`nova-4`) colours with their `on-*` text colours, the same in both themes (`NUTRI_SCORE_CLASS` / `NOVA_CLASS` in `$lib/utils/colors`). Use them as Tailwind utilities (`bg-ground`, `text-ink-secondary`, `border-hairline`, `text-ledger-accent`, `bg-protein` ...). shadcn roles map onto them (`primary` = ink, `border` = hairline, `input` = ink, `ring` = accent, `accent`/`muted` = raised), so the `ui/` primitives follow. No hex values in components; chart colours come from `$lib/colors` (`MACRO_COLORS`, `CHART_COLORS` as CSS variables, `inkShade(i)` for series without a colour of their own, such as meals). Shadows are switched off in the theme and radii capped at 10 (controls) / 12 (large blocks).
+- **Type:** Geist for text, Geist Mono for every number (self-hosted via `@fontsource-variable`). Scale utilities: `type-hero` (92), `type-display` (72), `type-figure` (44), `type-title-large` (30), `type-title` (22), `type-value` (20), `type-emphasis` (22 mono), `type-unit` (17), `type-body` (16), `type-body-dense` (15), `type-row-value` (mono 14), `type-label` (13), `type-aside` (mono 13), `type-meta` (mono 12), `type-eyebrow` (12/600 uppercase), `type-tab`, `type-action`. `cn()` knows the `type-*` styles, so a later one replaces size, leading, weight and family utilities. `num` sets any inline number in the mono face (`tabular-nums` alone is not enough); `NumText` puts numbers of a translated sentence in mono (`format` + `value` for one placeholder, `text` for every number of a finished sentence). `LedgerRow` suffixes and captions, section statuses and insight group subtitles do this themselves.
+- **Building blocks** (`$lib/components/ledger/`, exported from its `index.ts`, same names as the mobile apps; one implementation per concept, so the same element looks the same on every page):
+  - Headers: `ScreenHeader` (eyebrow + title, `level="page"` hides the shell's fallback top bar, `size="large"` for detail screens), `HeaderAction` (44×44 icon) / `HeaderTextAction` ("Close", "Edit"), `SectionHeader` (eyebrow on a 1.5 ink rule; `total` and `status` sit on the title's line, `trailing` is for 36px actions only) / `SectionAction` / `LedgerSection`.
+  - Rows: `LedgerRow` (label, `suffix`, mono `value`, `caption`/`meta` that can `wrap`, `density` dense 36 / default 40 / comfortable 48 / picker 60, `href` or `onclick`, `icon`, `busy`, `labelTone`, `trailing` with `trailingKind` icon or control), `SettingRow` (a thin layer over it for settings: wrapping description, a `control` such as a switch), `ChoiceRow` (a value row opening a radio menu), `PickRow` (the two-line picker row: name, brand and mono macros, kcal, accent "+"; selection mode; also the collapsed Log food row).
+  - Forms: `FieldRow` (label and unit left, a compact mono number field or any `control` right, hairline below), `FormField` (13/500 label above an outlined field), `OutlinedField` (48px, leading icon; `type="search"` brings its own clear button), `PhotoField` (thumbnail, add/replace and a destructive remove), `Stepper` (step 0.5 servings, typed values allowed), `SegmentedRange`, `UnderlineTabs` (link tabs push history entries).
+  - Figures: `HeroNumber` (hero 92 / display 72 / figure 44 with its unit on the baseline, optional progress bar with captions and right-aligned mono `trailing` lines; every figure block uses it), `MacroColumns`, `MacroSplitBar`, `ScaleBar`, `LedgerBar`, `MacroLine`.
+  - Actions and states: `BottomActionBar` (`placement="page"` hides the phone tab bar), `ExpandedRow`, `AddButton`, `EmptyState`, `AppMark`.
+  - Insight cards share `InsightCard` (status word, one figure, a scale/bar/chart, a short ledger) and the blocks in `$lib/components/insights/` (`InsightBarRow`, `CorrelationScale`, `TickRow`, `InkBars`, `HourHistogram`, `DayWindowBar`, `Sparkline`; `scoreBand`/`scoreTone` for 0–100 scores).
+- **Dates and language:** every date and time is formatted in the app language by `$lib/utils/ledger-dates` (`headerDayLabel`, `rangeLabel`, `shortDayLabel`, `shortDate`, `dayLabel` for Today/Yesterday, `timeLabel` 24-hour, `dateTimeLabel`), never with the browser locale. Internal links are written as plain paths; the root layout gives them the active language's prefix (`installLocalizedLinks` in `$lib/i18n`), and programmatic navigation uses `goto` from `$lib/i18n` (a lint rule forbids the one from `$app/navigation`).
+- **Sheets:** `ResponsiveModal` is a dialog on desktop and a content-height bottom sheet on phones with a Ledger header ("Close") and the main action in a `footer` bar that is always visible; `openFull` only for long forms, scanners and Log food.
+- **Layout:** 24px screen gutter, 18–22px between blocks, rows 36–40 (60 for two-line picker rows), touch targets ≥ 44. Phone: Ledger tab bar (Today, Foods, round ink "+" for Log food, Insights, More). Desktop (md+): text-only rail with the wordmark and a solid ink "Log food" button; content in a readable column, two columns of ledger groups where it helps. Log food is one app-wide sheet: `openLogFood()` from `$lib/stores/log-food.svelte`.
+- **Appearance:** System / Light / Dark per device (`$lib/stores/theme.svelte`, applied before first paint by the script in `src/app.html`).
+- Anti-references: cards, tinted tiles, drop shadows, gradients, coloured icon badges, generic fitness-app gamification.
 
 ### Design Principles
 
 1. **Data clarity over decoration** — every visual element should communicate, not just fill space
 2. **Fast to scan, fast to act** — the most common action (logging food) should feel instant
-3. **Consistent visual language** — macro colors, card patterns, and spacing should be predictable across all pages
+3. **Consistent visual language** — macro colors, ledger groups, rules and spacing should be predictable across all pages
 4. **Quiet hierarchy** — important information stands out through contrast and position, not size or color intensity
 5. **Touch-first confidence** — interactive elements should feel substantial and responsive on mobile

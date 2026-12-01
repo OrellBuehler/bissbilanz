@@ -1,9 +1,17 @@
 <script lang="ts">
-	import { AreaChart } from 'layerchart';
+	import { LineChart } from 'layerchart';
 	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
-	import { curveMonotoneX } from 'd3-shape';
 	import type { MacroTotals } from '$lib/utils/nutrition';
 	import { MACRO_COLORS } from '$lib/colors';
+	import {
+		LEDGER_GRID,
+		LEDGER_TICK_LABEL,
+		LEDGER_TOOLTIP,
+		goalLine,
+		shortDateTick,
+		sparseTicks
+	} from './ledger-chart';
+	import { formatKcal } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type DailyData = { date: string } & MacroTotals;
@@ -16,100 +24,76 @@
 		calorieGoal?: number;
 	} = $props();
 
-	const shortLabels = $derived(data.length > 10);
+	const withWeekday = $derived(data.length <= 10);
+	// Days without entries leave a gap instead of a dive to zero.
 	const chartData = $derived(
 		data.map((d) => ({
-			...d,
-			dateLabel: new Date(d.date + 'T00:00:00Z').toLocaleDateString(
-				undefined,
-				shortLabels ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }
-			)
+			dateLabel: shortDateTick(d.date, withWeekday),
+			calories: d.calories > 0 ? d.calories : null
 		}))
 	);
-	const tickStep = $derived(data.length > 14 ? Math.ceil(data.length / 7) : 1);
-	const filteredTicks = $derived(
-		chartData.filter((_, i) => i % tickStep === 0).map((d) => d.dateLabel)
+	const ticks = $derived(
+		sparseTicks(
+			chartData.map((d) => d.dateLabel),
+			4
+		)
 	);
 
+	// The calorie line is the accent, the one meaningful colour; no area fill.
 	const config: ChartConfig = {
-		calories: {
-			label: m.macro_calories(),
-			color: MACRO_COLORS.calories
-		}
+		calories: { label: m.macro_calories(), color: MACRO_COLORS.calories }
 	};
-
-	const series = [{ key: 'calories', label: m.macro_calories(), color: MACRO_COLORS.calories }];
 
 	const maxCalories = $derived(Math.max(...data.map((d) => d.calories), 0));
 	const hasData = $derived(maxCalories > 0);
 
-	const goalInRange = $derived(calorieGoal && maxCalories >= calorieGoal * 0.25);
+	const goalInRange = $derived(!!calorieGoal && maxCalories >= calorieGoal * 0.25);
 	const yMax = $derived(
-		goalInRange ? Math.max(maxCalories, calorieGoal!) * 1.15 : maxCalories * 1.3 || 100
+		goalInRange ? Math.max(maxCalories, calorieGoal!) * 1.1 : maxCalories * 1.2 || 100
 	);
-	const yDomain = $derived([0, yMax]);
-
-	const annotations = $derived(
-		goalInRange
-			? [
-					{
-						type: 'line' as const,
-						y: calorieGoal!,
-						stroke: 'hsl(var(--muted-foreground) / 0.4)',
-						strokeWidth: 1.5,
-						'stroke-dasharray': '6 4'
-					}
-				]
-			: []
-	);
+	const kTick = (v: number) =>
+		v === 0 ? '' : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toString();
 </script>
 
 {#if hasData}
-	<ChartContainer {config} class="h-full w-full aspect-auto">
-		<AreaChart
-			data={chartData}
-			x="dateLabel"
-			{series}
-			{annotations}
-			{yDomain}
-			tooltipContext={true}
-			axis={true}
-			grid={true}
-			rule={false}
-			props={{
-				area: { fillOpacity: 0.2, curve: curveMonotoneX },
-				line: { strokeWidth: 2.5 },
-				grid: { y: { class: 'stroke-muted/30 [stroke-dasharray:3_6]' } },
-				xAxis: {
-					ticks: filteredTicks,
-					tickLabelProps: { class: 'text-[11px] fill-muted-foreground/70 font-medium' }
-				},
-				yAxis: {
-					format: (v: number) =>
-						v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toString(),
-					ticks: 4,
-					tickLabelProps: { class: 'text-[11px] fill-muted-foreground/70 font-medium tabular-nums' }
-				},
-				tooltip: {
-					root: {
-						variant: 'none',
-						classes: {
-							root: 'bg-background text-foreground border border-border/50 rounded-lg shadow-xl text-xs px-3 py-2'
-						}
-					},
-					header: { class: 'font-medium text-foreground' },
-					item: {
-						classes: {
-							label: 'text-muted-foreground',
-							value: 'text-foreground font-medium tabular-nums'
+	<div
+		class="h-full w-full"
+		role="img"
+		aria-label={m.ledger_insights_trend_chart({
+			avg: formatKcal(
+				data.filter((d) => d.calories > 0).reduce((s, d) => s + d.calories, 0) /
+					Math.max(1, data.filter((d) => d.calories > 0).length)
+			),
+			max: formatKcal(maxCalories)
+		})}
+	>
+		<ChartContainer {config} class="aspect-auto h-full w-full">
+			<LineChart
+				data={chartData}
+				x="dateLabel"
+				series={[{ key: 'calories', label: m.macro_calories(), color: MACRO_COLORS.calories }]}
+				annotations={goalInRange && calorieGoal ? [goalLine(calorieGoal)] : []}
+				yDomain={[0, yMax]}
+				grid={LEDGER_GRID}
+				rule={false}
+				padding={{ left: 34, bottom: 22, top: 6, right: 6 }}
+				props={{
+					spline: { strokeWidth: 2 },
+					xAxis: { ticks, tickLabelProps: LEDGER_TICK_LABEL },
+					yAxis: { ticks: 4, format: kTick, tickLabelProps: LEDGER_TICK_LABEL },
+					tooltip: {
+						...LEDGER_TOOLTIP,
+						item: {
+							...LEDGER_TOOLTIP.item,
+							format: (v: number | null) => (v == null ? '—' : `${formatKcal(v)} kcal`)
 						}
 					}
-				}
-			}}
-		/>
-	</ChartContainer>
+				}}
+			/>
+		</ChartContainer>
+	</div>
 {:else}
-	<div class="text-muted-foreground flex h-full items-center justify-center text-sm">
+	<div class="type-body-dense flex h-full items-center text-ink-secondary">
 		{m.charts_no_data()}
 	</div>
 {/if}

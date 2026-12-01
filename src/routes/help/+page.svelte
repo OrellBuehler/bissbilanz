@@ -1,10 +1,15 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
 	import Seo from '$lib/components/Seo.svelte';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import PublicTitle from '$lib/components/public/PublicTitle.svelte';
 	import Search from '@lucide/svelte/icons/search';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { helpGuides, type HelpPlatform } from '$lib/help/guides';
 	import * as m from '$lib/paraglide/messages';
+
+	const inApp = getContext<(() => boolean) | undefined>('help-in-app') ?? (() => false);
 
 	let query = $state('');
 
@@ -26,58 +31,59 @@
 
 <Seo title={m.seo_help_title()} description={m.seo_help_description()} path="/help" />
 
-<div class="mx-auto max-w-4xl px-6 py-12">
-	<h1 class="mb-2 text-3xl font-bold">{m.help_index_title()}</h1>
-	<p class="mb-8 text-muted-foreground">{m.help_index_subtitle()}</p>
-
-	<div class="relative mb-8 max-w-sm">
-		<Search
-			class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-		/>
-		<Input
-			class="pl-9"
-			placeholder={m.help_index_search_placeholder()}
-			aria-label={m.help_index_search_placeholder()}
-			bind:value={query}
-		/>
-	</div>
-
-	{#if filtered.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">{m.help_index_empty()}</p>
+<div class="flex flex-col gap-8">
+	{#if inApp()}
+		<ScreenHeader title={m.help_index_title()}>
+			<p class="type-body-dense max-w-prose text-ink-secondary">{m.help_index_subtitle()}</p>
+		</ScreenHeader>
 	{:else}
-		<div class="grid gap-4 sm:grid-cols-2">
-			{#each filtered as guide (guide.slug)}
-				<a
-					href="/help/{guide.slug}"
-					class="group rounded-xl border border-border/60 p-4 transition-colors hover:border-border hover:bg-accent/40"
-				>
-					<div class="mb-3 flex items-center gap-3">
-						<div
-							class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-						>
-							<guide.icon class="size-4.5" />
-						</div>
-						<h2 class="font-semibold">{guide.title()}</h2>
-					</div>
-					<p class="mb-3 text-sm text-muted-foreground">{guide.summary()}</p>
-					{#if guide.platforms.length < 3}
-						<div class="flex flex-wrap gap-1.5">
-							{#each guide.platforms as platform (platform)}
-								<Badge variant="outline" class="text-[10px] font-normal text-muted-foreground">
-									{platformLabel(platform)}
-								</Badge>
-							{/each}
-						</div>
-					{/if}
-				</a>
-			{/each}
-		</div>
+		<PublicTitle title={m.help_index_title()} lead={m.help_index_subtitle()} />
 	{/if}
 
-	<div class="mt-10 border-t pt-6 text-sm text-muted-foreground">
-		<p>
-			{m.help_still_need_help()}
-			<a href="/support" class="underline">{m.help_contact_support()}</a>
+	<OutlinedField
+		icon={Search}
+		class="max-w-md"
+		placeholder={m.help_index_search_placeholder()}
+		label={m.help_index_search_placeholder()}
+		type="search"
+		bind:value={query}
+	/>
+
+	{#if filtered.length === 0}
+		<p class="type-body-dense border-y border-hairline py-6 text-ink-secondary">
+			{m.help_index_empty()}
 		</p>
-	</div>
+	{:else}
+		<ul class="grid border-t-[1.5px] border-ink md:grid-cols-2 md:gap-x-14">
+			{#each filtered as guide (guide.slug)}
+				<li class="border-b border-hairline">
+					<a
+						href="/help/{guide.slug}"
+						class="-mx-2 flex items-start gap-3.5 rounded-md px-2 py-4 transition-colors hover:bg-raised"
+					>
+						<guide.icon class="mt-0.5 size-5 shrink-0 text-ink-secondary" strokeWidth={1.8} />
+						<span class="flex min-w-0 flex-1 flex-col gap-1">
+							<span class="type-body font-semibold text-ink">{guide.title()}</span>
+							<span class="type-label text-ink-secondary">{guide.summary()}</span>
+							{#if guide.platforms.length < 3}
+								<span class="type-label pt-0.5 text-ink-secondary">
+									{guide.platforms.map(platformLabel).join(' · ')}
+								</span>
+							{/if}
+						</span>
+						<ChevronRight class="mt-1 size-4 shrink-0 text-ink-tertiary" />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	<p class="type-body-dense text-ink-secondary">
+		{m.help_still_need_help()}
+		<a
+			href="/support"
+			class="text-ledger-accent underline decoration-1 underline-offset-[3px] hover:decoration-2"
+			>{m.help_contact_support()}</a
+		>
+	</p>
 </div>

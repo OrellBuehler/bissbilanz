@@ -30,7 +30,7 @@ export function classifyWeightChangeTone(
 }
 
 export const DIRECTION_TONE_TEXT_CLASS: Record<DirectionTone, string> = {
-	favorable: 'text-green-600 dark:text-green-400',
-	unfavorable: 'text-red-600 dark:text-red-400',
-	neutral: 'text-muted-foreground'
+	favorable: 'text-positive',
+	unfavorable: 'text-destructive',
+	neutral: 'text-ink-secondary'
 };

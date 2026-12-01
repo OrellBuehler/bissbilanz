@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import TrendingUp from '@lucide/svelte/icons/trending-up';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { onMount } from 'svelte';
 	import { formatKcal } from '$lib/utils/number';
@@ -41,37 +41,44 @@
 	});
 </script>
 
-<DashboardCard title={m.insights_top_foods()} Icon={TrendingUp} tone="primary">
+<!-- The foods logged most often this week: one ledger row each, how often and the calories. -->
+<DashboardCard title={m.insights_top_foods()} contentClass="pt-0">
 	{#snippet headerRight()}
-		<Button variant="ghost" size="sm" href="/insights" class="text-xs">
+		<SectionAction label={m.insights_see_more()} href="/insights">
 			{m.insights_see_more()}
-		</Button>
+		</SectionAction>
 	{/snippet}
-
 	{#if loading}
-		<div class="flex justify-center py-4">
-			<div
-				class="border-muted-foreground/30 border-t-muted-foreground h-5 w-5 animate-spin rounded-full border-2"
-			></div>
-		</div>
+		<p class="type-label flex min-h-10 items-center text-ink-secondary">{m.add_food_loading()}</p>
 	{:else if foods.length === 0}
-		<p class="text-muted-foreground py-2 text-sm">{m.insights_no_data()}</p>
+		<p class="type-label flex min-h-10 items-center border-b border-hairline text-ink-secondary">
+			{m.insights_no_data()}
+		</p>
 	{:else}
-		<div class="space-y-2">
-			{#each foods as food, i}
-				<div class="flex items-center gap-3">
-					<span
-						class="bg-muted text-muted-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium"
+		<ol class="flex flex-col">
+			{#each foods as food, i (food.foodId ?? food.recipeId ?? food.foodName)}
+				<li>
+					<LedgerRow
+						label={food.foodName}
+						value="{formatKcal(food.calories)} {m.ledger_kcal()}"
+						href={food.foodId
+							? `/foods/${food.foodId}`
+							: food.recipeId
+								? `/recipes/${food.recipeId}`
+								: undefined}
 					>
-						{i + 1}
-					</span>
-					<span class="min-w-0 flex-1 truncate text-sm font-medium">{food.foodName}</span>
-					<span class="text-muted-foreground shrink-0 text-xs">{food.count}x</span>
-					<span class="shrink-0 text-right text-xs font-medium tabular-nums"
-						>{formatKcal(food.calories)} kcal</span
-					>
-				</div>
+						{#snippet leading()}
+							<span class="type-row-value w-4 shrink-0 text-ink-tertiary">{i + 1}</span>
+						{/snippet}
+						{#snippet labelContent()}
+							<span class="type-body-dense min-w-0 text-ink">
+								<span class="break-words">{food.foodName}</span>
+								<span class="type-label num ml-0.5 text-ink-secondary">{food.count}×</span>
+							</span>
+						{/snippet}
+					</LedgerRow>
+				</li>
 			{/each}
-		</div>
+		</ol>
 	{/if}
 </DashboardCard>

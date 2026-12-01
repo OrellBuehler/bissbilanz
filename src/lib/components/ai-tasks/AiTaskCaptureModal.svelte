@@ -1,16 +1,15 @@
 <script lang="ts">
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import X from '@lucide/svelte/icons/x';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import Send from '@lucide/svelte/icons/send';
-	import Save from '@lucide/svelte/icons/save';
 	import Info from '@lucide/svelte/icons/info';
 	import { MAX_AI_TASK_PHOTOS } from '$lib/utils/ai-tasks';
 	import { today, timeToIsoString, formatTime24h } from '$lib/utils/dates';
@@ -168,28 +167,31 @@
 <ResponsiveModal
 	bind:open
 	title={task ? m.ai_tasks_edit_title() : m.ai_tasks_capture_title()}
+	eyebrow={m.nav_ai_tasks()}
 	openFull
 >
-	<div class="grid gap-4">
-		<div class="grid gap-1.5">
-			<Label for="ai-task-description">{m.ai_tasks_capture_description_label()}</Label>
+	<div class="flex flex-col gap-5">
+		<div class="flex flex-col gap-2">
+			<label for="ai-task-description" class="type-eyebrow text-ink-secondary">
+				{m.ai_tasks_capture_description_label()}
+			</label>
 			<Textarea
 				id="ai-task-description"
 				placeholder={m.ai_tasks_capture_description_placeholder()}
 				maxlength={2000}
 				rows={3}
+				class="text-base"
 				bind:value={description}
 			/>
 		</div>
 
-		<div class="grid gap-1.5">
-			<div class="flex items-center justify-between gap-2">
-				<Label for="ai-task-photo">{m.ai_tasks_capture_photo_label()}</Label>
+		<div class="flex flex-col gap-2.5">
+			<div class="flex items-end justify-between gap-2">
+				<p class="type-eyebrow text-ink-secondary" id="ai-task-photo-label">
+					{m.ai_tasks_capture_photo_label()}
+				</p>
 				{#if photos.length > 0}
-					<span
-						class="text-xs text-muted-foreground tabular-nums"
-						data-testid="ai-task-photo-count"
-					>
+					<span class="type-meta text-ink-secondary" data-testid="ai-task-photo-count">
 						{photos.length}/{MAX_AI_TASK_PHOTOS}
 					</span>
 				{/if}
@@ -204,26 +206,23 @@
 									index: String(index + 1),
 									count: String(photos.length)
 								})}
-								class="size-full rounded-lg border object-cover"
+								class="size-full rounded-[10px] bg-raised object-cover"
 							/>
-							<Button
+							<button
 								type="button"
-								variant="secondary"
-								size="icon"
-								class="absolute top-1 right-1 size-7 rounded-full shadow"
+								class="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-ink text-on-ink transition-colors hover:bg-ink/88"
 								onclick={() => removePhoto(index)}
 								aria-label={m.ai_tasks_capture_remove_photo()}
 							>
-								<X class="size-3.5" />
-							</Button>
+								<X class="size-3.5" strokeWidth={2.4} />
+							</button>
 						</div>
 					{/each}
 				</div>
 			{/if}
 
 			{#if !photosFull}
-				<div class="flex items-center gap-2">
-					<Camera class="size-4 shrink-0 text-muted-foreground" />
+				<div>
 					<input
 						bind:this={fileInputEl}
 						id="ai-task-photo"
@@ -231,14 +230,24 @@
 						accept="image/*"
 						multiple
 						onchange={handlePhotoChange}
-						class="block w-full text-sm file:mr-4 file:rounded file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-secondary/80"
+						aria-labelledby="ai-task-photo-label"
+						class="peer sr-only"
 					/>
+					<label
+						for="ai-task-photo"
+						class="{buttonVariants({
+							variant: 'outline'
+						})} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
+					>
+						<Camera class="size-[18px]" />
+						{m.ledger_settings_add_photos()}
+					</label>
 				</div>
 			{/if}
 			<p
-				class="flex items-start gap-1.5 text-xs {photosFull
-					? 'font-medium text-foreground'
-					: 'text-muted-foreground'}"
+				class="type-label flex items-start gap-1.5 {photosFull
+					? 'font-medium text-ink'
+					: 'text-ink-secondary'}"
 				aria-live="polite"
 				data-testid="ai-task-photo-hint"
 			>
@@ -251,32 +260,44 @@
 			</p>
 		</div>
 
-		<div class="grid grid-cols-2 gap-3">
-			<div class="grid gap-1.5">
-				<Label for="ai-task-date">{m.ai_tasks_capture_date_label()}</Label>
-				<Input id="ai-task-date" type="date" max={today()} bind:value={date} />
-			</div>
-			<div class="grid gap-1.5">
-				<Label for="ai-task-time">{m.ai_tasks_capture_time_label()}</Label>
-				<Input id="ai-task-time" type="time" bind:value={time} />
-			</div>
-			<div class="col-span-2 grid gap-1.5">
-				<Label>{m.ai_tasks_capture_meal_label()}</Label>
-				<Select.Root type="single" bind:value={mealType}>
-					<Select.Trigger class="w-full">
-						{mealType === NO_MEAL ? m.ai_tasks_capture_meal_placeholder() : mealType}
-					</Select.Trigger>
-					<Select.Content>
-						<Select.Item value={NO_MEAL}>{m.ai_tasks_capture_meal_placeholder()}</Select.Item>
-						{#each mealOptions as meal (meal)}
-							<Select.Item value={meal}>{meal}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
-			</div>
+		<div class="flex flex-col">
+			<SettingRow
+				label={m.ai_tasks_capture_date_label()}
+				labelFor="ai-task-date"
+				class="border-t border-hairline"
+			>
+				{#snippet control()}
+					<Input
+						id="ai-task-date"
+						type="date"
+						max={today()}
+						class="h-9 w-[9.5rem] px-2 text-sm sm:w-44"
+						bind:value={date}
+					/>
+				{/snippet}
+			</SettingRow>
+			<SettingRow label={m.ai_tasks_capture_time_label()} labelFor="ai-task-time">
+				{#snippet control()}
+					<Input
+						id="ai-task-time"
+						type="time"
+						class="h-9 w-[7.5rem] px-2 text-sm sm:w-36"
+						bind:value={time}
+					/>
+				{/snippet}
+			</SettingRow>
+			<ChoiceRow
+				label={m.ai_tasks_capture_meal_label()}
+				value={mealType}
+				options={[
+					{ value: NO_MEAL, label: m.ai_tasks_capture_meal_placeholder() },
+					...mealOptions.map((meal) => ({ value: meal, label: mealLabel(meal) }))
+				]}
+				onChange={(v) => (mealType = v)}
+			/>
 		</div>
 
-		<p class="flex items-start gap-1.5 text-xs text-muted-foreground">
+		<p class="type-label flex items-start gap-1.5 text-ink-secondary">
 			<Sparkles class="mt-0.5 size-3.5 shrink-0" />
 			{#if aiTaskProcessor === 'device'}
 				{m.ai_tasks_capture_hint_device()}
@@ -286,26 +307,22 @@
 				{m.ai_tasks_capture_hint()}
 			{/if}
 		</p>
+	</div>
 
-		<Button class="w-full" disabled={!canSubmit} onclick={submit}>
+	{#snippet footer()}
+		<Button size="lg" class="flex-1" disabled={!canSubmit} onclick={submit}>
 			{#if saving}
-				<Spinner class="mr-1 size-4" />
-			{:else if task}
-				<Save class="mr-1 size-4" />
-			{:else}
-				<Send class="mr-1 size-4" />
+				<Spinner class="size-[18px]" />
 			{/if}
 			{#if task}
 				{saving ? m.ai_tasks_edit_saving() : m.ai_tasks_edit_submit()}
+			{:else if saving}
+				{m.ai_tasks_capture_saving()}
+			{:else if aiTaskProcessor === 'claude'}
+				{m.ai_tasks_capture_submit_claude()}
 			{:else}
-				{#if saving}
-					{m.ai_tasks_capture_saving()}
-				{:else if aiTaskProcessor === 'claude'}
-					{m.ai_tasks_capture_submit_claude()}
-				{:else}
-					{m.ai_tasks_capture_submit()}
-				{/if}
+				{m.ai_tasks_capture_submit()}
 			{/if}
 		</Button>
-	</div>
+	{/snippet}
 </ResponsiveModal>

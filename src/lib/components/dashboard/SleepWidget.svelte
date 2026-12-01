@@ -1,11 +1,12 @@
 <script lang="ts">
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import Moon from '@lucide/svelte/icons/moon';
-	import { goto } from '$app/navigation';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
-	import { formatTime } from '$lib/utils/dates';
+	import { timeLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 
 	let { date }: { date: string } = $props();
@@ -14,46 +15,48 @@
 	const entry = $derived(entryQuery.value);
 	const loading = $derived(entryQuery.loading);
 
-	const formatted = $derived.by(() => {
+	// "7:32" in mono, read as hours and minutes.
+	const clock = $derived.by(() => {
 		if (!entry) return null;
 		const hours = Math.floor(entry.durationMinutes / 60);
 		const minutes = entry.durationMinutes % 60;
-		if (minutes === 0) return m.sleep_hours_exact({ hours: String(hours) });
-		return m.sleep_hours({ hours: String(hours), minutes: String(minutes) });
+		return `${hours}:${String(minutes).padStart(2, '0')}`;
 	});
 </script>
 
-<DashboardCard title={m.sleep_widget_title()} Icon={Moon} tone="tertiary">
+<!-- Last night: the duration as the figure, quality and bed/wake times beside it. -->
+<DashboardCard title={m.sleep_widget_title()} contentClass="flex flex-col gap-2.5 pt-2.5">
 	{#snippet headerRight()}
-		<Button variant="ghost" size="sm" href="/sleep" class="text-xs">
-			{m.insights_see_more()}
-		</Button>
+		<SectionAction label={m.insights_see_more()} href="/sleep"
+			>{m.insights_see_more()}</SectionAction
+		>
 	{/snippet}
 	{#if loading}
-		<div class="text-muted-foreground flex items-center text-sm">
-			{m.add_food_loading()}
-		</div>
-	{:else if entry}
-		<div class="flex items-baseline gap-3">
-			<span class="text-3xl font-bold tabular-nums">{formatted}</span>
-			<span class="text-muted-foreground text-sm">
-				{m.sleep_widget_quality_label()}
-				{entry.quality}/10
-			</span>
-		</div>
-		{#if entry.bedtime || entry.wakeTime}
-			<p class="text-muted-foreground mt-1 text-sm">
-				{#if entry.bedtime}{formatTime(entry.bedtime)}{/if}
-				{#if entry.bedtime && entry.wakeTime}
-					–
+		<p class="type-label text-ink-secondary">{m.add_food_loading()}</p>
+	{:else if entry && clock}
+		<HeroNumber value={clock} unit={m.ledger_day_hours()} size="figure" tone="ink">
+			{#snippet trailing()}
+				<span class="block">
+					<NumText
+						format={(v) => `${m.sleep_widget_quality_label()} ${v}`}
+						value="{entry.quality}/10"
+					/>
+				</span>
+				{#if entry.bedtime || entry.wakeTime}
+					<span class="num block">
+						{#if entry.bedtime}{timeLabel(
+								entry.bedtime
+							)}{/if}{#if entry.bedtime && entry.wakeTime}{' – '}{/if}{#if entry.wakeTime}{timeLabel(
+								entry.wakeTime
+							)}{/if}
+					</span>
 				{/if}
-				{#if entry.wakeTime}{formatTime(entry.wakeTime)}{/if}
-			</p>
-		{/if}
+			{/snippet}
+		</HeroNumber>
 	{:else}
-		<p class="text-muted-foreground text-sm">{m.sleep_widget_no_data()}</p>
-		<Button variant="outline" size="sm" class="mt-2" onclick={() => goto('/sleep')}>
-			{m.sleep_widget_log_prompt()}
-		</Button>
+		<p class="type-label text-ink-secondary">{m.sleep_widget_no_data()}</p>
+		<div>
+			<Button variant="outline" size="sm" href="/sleep">{m.sleep_widget_log_prompt()}</Button>
+		</div>
 	{/if}
 </DashboardCard>

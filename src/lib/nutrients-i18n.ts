@@ -21,6 +21,14 @@ export function nutrientLabel(nutrient: NutrientDef): string {
 	return messages[nutrient.i18nKey]?.() ?? nutrient.key;
 }
 
+/**
+ * The label without its "(g)" / "(mg)" / "(µg)" unit, for ledger rows whose
+ * value already carries the unit.
+ */
+export function nutrientName(nutrient: NutrientDef): string {
+	return nutrientLabel(nutrient).replace(/\s*\((g|mg|µg)\)$/, '');
+}
+
 /** Resolve a category's i18n label, falling back to its key when missing. */
 export function categoryLabel(category: NutrientCategory): string {
 	return messages[CATEGORY_I18N_KEYS[category]]?.() ?? category;

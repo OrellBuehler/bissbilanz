@@ -15,6 +15,8 @@ export const cspDirectives: CspDirectives = {
 		'https://lh3.googleusercontent.com'
 	],
 	'style-src': ['self', 'unsafe-inline'],
+	// Geist and Geist Mono are self-hosted (bundled from @fontsource-variable).
+	'font-src': ['self'],
 	// js.stripe.com serves the embedded buy button; the checkout it opens
 	// runs in a Stripe-hosted iframe, which default-src 'self' would block.
 	'script-src': ['self', 'wasm-unsafe-eval', 'https://a.orellbuehler.ch', 'https://js.stripe.com'],

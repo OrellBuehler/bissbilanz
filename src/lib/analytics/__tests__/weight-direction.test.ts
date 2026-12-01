@@ -35,9 +35,9 @@ describe('classifyWeightChangeTone', () => {
 });
 
 describe('DIRECTION_TONE_TEXT_CLASS', () => {
-	it('provides a class for every tone', () => {
-		expect(DIRECTION_TONE_TEXT_CLASS.favorable).toContain('green');
-		expect(DIRECTION_TONE_TEXT_CLASS.unfavorable).toContain('red');
-		expect(DIRECTION_TONE_TEXT_CLASS.neutral).not.toMatch(/green|red/);
+	it('maps every tone onto the Ledger status colours', () => {
+		expect(DIRECTION_TONE_TEXT_CLASS.favorable).toBe('text-positive');
+		expect(DIRECTION_TONE_TEXT_CLASS.unfavorable).toBe('text-destructive');
+		expect(DIRECTION_TONE_TEXT_CLASS.neutral).toBe('text-ink-secondary');
 	});
 });

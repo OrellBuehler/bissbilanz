@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import Check from '@lucide/svelte/icons/check';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type Item = { value: string; count: number };
@@ -14,6 +14,7 @@
 	let { label, items, selected = $bindable([]) }: Props = $props();
 
 	const MAX_VISIBLE = 40;
+	const id = $props.id();
 	let search = $state('');
 
 	const visible = $derived.by(() => {
@@ -32,38 +33,43 @@
 	};
 </script>
 
-<div class="space-y-2">
-	<div class="flex items-center justify-between gap-2">
-		<p class="text-sm font-medium">{label}</p>
-		{#if items.length > 8}
-			<Input
-				class="h-8 max-w-40"
-				placeholder={m.food_package_filter_search()}
-				aria-label={label}
-				bind:value={search}
-			/>
-		{/if}
-	</div>
-	{#if items.length === 0}
-		<p class="text-xs text-muted-foreground">{m.food_package_filter_empty()}</p>
-	{:else if visible.length === 0}
-		<p class="text-xs text-muted-foreground">{m.food_package_filter_no_match()}</p>
-	{:else}
-		<div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-			{#each visible as item (item.value)}
-				{@const active = selected.includes(item.value)}
-				<Button
-					variant={active ? 'default' : 'outline'}
-					size="sm"
-					class="h-8 rounded-full px-3"
-					aria-pressed={active}
-					onclick={() => toggle(item.value)}
-				>
-					{#if active}<Check class="size-3.5" />{/if}
-					<span class="max-w-40 truncate">{item.value}</span>
-					<span class="tabular-nums opacity-60">{item.count}</span>
-				</Button>
-			{/each}
-		</div>
+<!-- A brand or label facet as a ledger of check rows, each with its mono food count. -->
+<section class="flex flex-col" aria-labelledby="{id}-heading">
+	<SectionHeader
+		id="{id}-heading"
+		title={label}
+		total={selected.length > 0 ? selected.length : undefined}
+		level={3}
+	/>
+	{#if items.length > 8}
+		<Input
+			class="mt-3 h-10 [&::-webkit-search-cancel-button]:appearance-none"
+			type="search"
+			placeholder={m.food_package_filter_search()}
+			aria-label="{label}: {m.food_package_filter_search()}"
+			bind:value={search}
+		/>
 	{/if}
-</div>
+	{#if items.length === 0}
+		<p class="type-label py-3 text-ink-secondary">{m.food_package_filter_empty()}</p>
+	{:else if visible.length === 0}
+		<p class="type-label py-3 text-ink-secondary">{m.food_package_filter_no_match()}</p>
+	{:else}
+		<ul class="mt-1 flex max-h-56 flex-col overflow-y-auto">
+			{#each visible as item (item.value)}
+				<li>
+					<label
+						class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-hairline transition-colors hover:bg-raised"
+					>
+						<Checkbox
+							checked={selected.includes(item.value)}
+							onCheckedChange={() => toggle(item.value)}
+						/>
+						<span class="type-body-dense min-w-0 flex-1 truncate text-ink">{item.value}</span>
+						<span class="type-row-value shrink-0 text-ink-secondary">{item.count}</span>
+					</label>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>

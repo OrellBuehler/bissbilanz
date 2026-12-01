@@ -1,38 +1,56 @@
 <script lang="ts">
-	import AppSidebar from '$lib/components/navigation/app-sidebar.svelte';
-	import SiteHeader from '$lib/components/navigation/site-header.svelte';
-	import MobileHeader from '$lib/components/navigation/mobile-header.svelte';
-	import BottomTabBar from '$lib/components/navigation/bottom-tab-bar.svelte';
+	import { page } from '$app/state';
+	import LedgerRail from './LedgerRail.svelte';
+	import LedgerTabBar from './LedgerTabBar.svelte';
+	import FallbackTopBar from './FallbackTopBar.svelte';
+	import MoreSheet from './MoreSheet.svelte';
+	import LogFoodSheet from '$lib/components/entries/LogFoodSheet.svelte';
 	import OfflineIndicator from '$lib/components/pwa/OfflineIndicator.svelte';
 	import SyncErrorBanner from '$lib/components/pwa/SyncErrorBanner.svelte';
 	import SyncConflictBanner from '$lib/components/pwa/SyncConflictBanner.svelte';
-	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
+	import { openLogFood } from '$lib/stores/log-food.svelte';
+	import { deLocalizeHref } from '$lib/paraglide/runtime';
+	import * as m from '$lib/paraglide/messages';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
+
+	let moreOpen = $state(false);
+
+	// "+" logs to the day Today is showing; anywhere else it logs to today.
+	const logFoodFromShell = () => {
+		const onToday = deLocalizeHref(page.url.pathname) === '/home';
+		openLogFood({ date: onToday ? page.url.searchParams.get('date') : null });
+	};
 </script>
 
 <!--
-	One shared tree for both breakpoints. The chrome (sidebar, headers, tab bar)
-	swaps via CSS, but `children` is rendered exactly once so page components
-	mount once — rendering it per breakpoint ran every page effect twice.
+	Ledger shell. Phone: content column + the tab bar with the round "+".
+	Desktop (md+): a text-only rail on the left, content in a readable column.
+	`children` renders once for both widths so page effects run once.
 -->
-<Sidebar.Provider
-	class="min-h-dvh"
-	style="--sidebar-width: calc(var(--spacing) * 72); --header-height: calc(var(--spacing) * 12);"
+<a
+	href="#main"
+	class="fixed top-3 -left-[9999px] z-[60] rounded-[10px] bg-ink px-4 py-2 text-sm font-semibold text-on-ink focus:left-3"
 >
-	<AppSidebar variant="inset" />
-	<Sidebar.Inset class="md:h-[calc(100svh-1rem)] md:overflow-hidden">
-		<SiteHeader />
-		<MobileHeader />
+	{m.ledger_skip_to_content()}
+</a>
+<div class="min-h-dvh bg-ground md:flex">
+	<LedgerRail onLogFood={logFoodFromShell} />
+	<div class="flex min-w-0 flex-1 flex-col">
+		<FallbackTopBar />
 		<OfflineIndicator />
 		<SyncErrorBanner />
 		<SyncConflictBanner />
-		<div
-			class="min-h-0 flex-1 px-3 py-3 pb-[calc(5rem+env(safe-area-inset-bottom))] md:overflow-auto md:p-4 md:pb-4 lg:p-6"
+		<main
+			id="main"
+			tabindex="-1"
+			class="mx-auto w-full max-w-[1120px] flex-1 px-6 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-10 md:pt-8 md:pb-16 [body:has([data-page-action-bar])_&]:pb-0 md:[body:has([data-page-action-bar])_&]:pb-0 [body:has([data-page-header])_&]:pt-7"
 		>
 			{@render children()}
-		</div>
-	</Sidebar.Inset>
-</Sidebar.Provider>
-<BottomTabBar />
+		</main>
+	</div>
+</div>
+<LedgerTabBar onLogFood={logFoodFromShell} onMore={() => (moreOpen = true)} {moreOpen} />
+<MoreSheet bind:open={moreOpen} />
+<LogFoodSheet />

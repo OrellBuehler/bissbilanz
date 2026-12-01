@@ -10,8 +10,14 @@ type ReminderCreate = paths['/api/reminders']['post']['requestBody']['content'][
 type ReminderUpdate =
 	paths['/api/reminders/{id}']['patch']['requestBody']['content']['application/json'];
 
+/** Earliest first; same-time reminders by kind. */
+export const compareReminders = (a: DexieReminder, b: DexieReminder) =>
+	a.time.localeCompare(b.time) || a.kind.localeCompare(b.kind);
+
+// Sorted here: `time` is not an indexed column of the local table (the store is
+// a handful of rows), and orderBy() on it threw, so the list stayed empty.
 function reminders() {
-	return liveQuery(() => db.reminders.orderBy('time').toArray());
+	return liveQuery(async () => (await db.reminders.toArray()).sort(compareReminders));
 }
 
 async function refresh(): Promise<void> {

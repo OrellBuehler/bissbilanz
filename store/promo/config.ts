@@ -38,13 +38,14 @@ export type Target = {
 	panoramaBack: [string, string];
 };
 
+// The Ledger macro colours (src/app.css, light).
 export const macro = {
-	calories: '#3B82F6',
-	protein: '#EF4444',
-	carbs: '#F97316',
+	calories: '#1D4ED8',
+	protein: '#DC2626',
+	carbs: '#EA580C',
 	fat: '#EAB308',
-	fiber: '#22C55E',
-	brand: 'oklch(0.469 0.121 153)'
+	fiber: '#16A34A',
+	brand: '#0E1116'
 };
 
 const iosSlides: Slide[] = [

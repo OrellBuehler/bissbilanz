@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import Info from '@lucide/svelte/icons/info';
+	import FileArchive from '@lucide/svelte/icons/file-archive';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
@@ -56,6 +57,7 @@
 	let foodLimit = $state(PAGE);
 	let recipeLimit = $state(PAGE);
 	let tab = $state<'foods' | 'recipes'>('foods');
+	let fileInput = $state<HTMLInputElement | null>(null);
 
 	$effect(() => {
 		if (!open) {
@@ -169,6 +171,19 @@
 		}
 	}
 
+	const conflictTabs = $derived([
+		{
+			id: 'foods',
+			label: m.food_package_foods(),
+			count: foodConflicts.length
+		},
+		{
+			id: 'recipes',
+			label: m.food_package_recipes(),
+			count: recipeConflicts.length
+		}
+	]);
+
 	const resultLine = (kind: 'foods' | 'recipes') =>
 		result
 			? m.food_package_result_line({
@@ -181,14 +196,35 @@
 </script>
 
 {#snippet applyAll(value: PackageAction | null, onChange: (action: PackageAction) => void)}
-	<div class="space-y-1.5 rounded-lg bg-muted/40 p-2">
-		<p class="text-xs font-medium text-muted-foreground">
-			{value
-				? m.food_package_apply_all()
-				: `${m.food_package_apply_all()} · ${m.food_package_mixed()}`}
+	<div class="flex flex-col gap-2 border-b border-hairline py-4">
+		<p class="type-label font-medium text-ink">
+			{m.food_package_apply_all()}{#if !value}<span class="font-normal text-ink-secondary">
+					· {m.food_package_mixed()}</span
+				>{/if}
 		</p>
 		<ResolutionToggle {value} {onChange} />
 	</div>
+{/snippet}
+
+{#snippet footerActions()}
+	{#if result}
+		<Button size="lg" class="w-full" onclick={() => (open = false)}>{m.food_package_done()}</Button>
+	{:else if preview && !analyzing}
+		<Button size="lg" class="w-full" disabled={importing} onclick={commit}>
+			{#if importing}<LoaderCircle class="animate-spin" />{/if}
+			{m.food_package_import_button()}
+		</Button>
+	{:else}
+		<Button
+			size="lg"
+			class="w-full"
+			disabled={analyzing || importing}
+			onclick={() => fileInput?.click()}
+		>
+			{#if analyzing}<LoaderCircle class="animate-spin" />{:else}<FileArchive />{/if}
+			{m.food_package_choose_file()}
+		</Button>
+	{/if}
 {/snippet}
 
 <ResponsiveModal
@@ -196,106 +232,125 @@
 	openFull={!!preview || !!result}
 	title={m.food_package_import_title()}
 	description={m.food_package_import_description()}
+	footer={footerActions}
 >
-	<div class="space-y-4">
+	<input
+		bind:this={fileInput}
+		type="file"
+		class="sr-only"
+		tabindex="-1"
+		accept=".bissbilanz,.zip,application/zip,application/x-zip-compressed,.json,application/json"
+		aria-label={m.food_package_choose_file()}
+		disabled={analyzing || importing}
+		onchange={onFileChange}
+	/>
+	<div class="flex flex-col gap-7 pt-2">
 		{#if result}
-			<div class="space-y-3 rounded-lg border p-4">
-				<p class="flex items-center gap-2 font-medium">
-					<CircleCheck class="size-5 text-green-600 dark:text-green-400" />
-					{m.food_package_result_title()}
-				</p>
-				<p class="text-sm">
-					<span class="font-medium">{m.food_package_foods()}:</span>
-					{resultLine('foods')}
-				</p>
+			<section class="flex flex-col" aria-labelledby="food-package-result">
+				<SectionHeader id="food-package-result" title={m.food_package_result_title()} />
+				<LedgerRow label={m.food_package_foods()} density="default">
+					{#snippet valueContent()}
+						<span class="type-label text-right text-ink-secondary"
+							><NumText text={resultLine('foods')} /></span
+						>
+					{/snippet}
+				</LedgerRow>
 				{#if result.created.recipes + result.replaced.recipes + result.keptBoth.recipes + result.skipped.recipes > 0}
-					<p class="text-sm">
-						<span class="font-medium">
-							{m.food_package_recipes()}:
-						</span>
-						{resultLine('recipes')}
-					</p>
+					<LedgerRow label={m.food_package_recipes()} density="default">
+						{#snippet valueContent()}
+							<span class="type-label text-right text-ink-secondary"
+								><NumText text={resultLine('recipes')} /></span
+							>
+						{/snippet}
+					</LedgerRow>
 				{/if}
 				{#if result.issues.length > 0}
-					<ul class="max-h-32 space-y-0.5 overflow-y-auto text-xs text-muted-foreground">
+					<ul class="max-h-40 overflow-y-auto pt-3">
 						{#each result.issues as issue, index (index)}
-							<li>{issue.message}</li>
+							<li class="type-label py-1 text-ink-secondary">{issue.message}</li>
 						{/each}
 					</ul>
 				{/if}
-			</div>
-			<Button class="w-full" onclick={() => (open = false)}>{m.food_package_done()}</Button>
-		{:else}
-			<Input
-				type="file"
-				accept=".bissbilanz,.zip,application/zip,application/x-zip-compressed,.json,application/json"
-				aria-label={m.food_package_choose_file()}
-				disabled={analyzing || importing}
-				onchange={onFileChange}
-			/>
-
-			{#if analyzing}
-				<p class="flex items-center gap-2 text-sm text-muted-foreground">
-					<LoaderCircle class="size-4 animate-spin" />
-					{m.food_package_analyzing()}
-				</p>
-			{:else if preview}
-				<div class="space-y-1 rounded-lg border p-3">
-					<p class="text-sm font-medium tabular-nums">
-						{m.food_package_new_counts({
+			</section>
+		{:else if analyzing}
+			<p class="type-label flex items-center gap-2 text-ink-secondary" role="status">
+				<LoaderCircle class="size-4 animate-spin" />
+				{m.food_package_analyzing()}
+			</p>
+		{:else if preview}
+			<section class="flex flex-col" aria-labelledby="food-package-summary">
+				<SectionHeader id="food-package-summary" title={file?.name ?? m.food_package_import()} />
+				<p class="type-body-dense border-b border-hairline py-2.5 text-ink">
+					<NumText
+						text={m.food_package_new_counts({
 							foods: preview.newFoods.count,
 							recipes: preview.newRecipes.count
 						})}
-					</p>
-					{#if preview.newFoods.ingredientOnly > 0}
-						<p class="text-xs text-muted-foreground">
-							{m.food_package_ingredient_only({ count: preview.newFoods.ingredientOnly })}
-						</p>
-					{/if}
-					<p class="text-xs text-muted-foreground">
-						{conflictCount > 0
-							? m.food_package_conflict_count({ count: conflictCount })
-							: m.food_package_no_conflicts()}
-					</p>
-					{#if preview.issues.length > 0}
-						<details class="text-xs text-muted-foreground">
-							<summary class="flex cursor-pointer items-center gap-1.5">
-								<Info class="size-3.5" />
-								{m.food_package_issues({ count: preview.issues.length })}
-							</summary>
-							<ul class="mt-1 max-h-32 space-y-0.5 overflow-y-auto">
-								{#each preview.issues as issue, index (index)}
-									<li>{issue.message}</li>
-								{/each}
-							</ul>
-						</details>
-					{/if}
-				</div>
-
-				{#if listedItems.length > 0}
-					<NewFoodsList
-						items={listedItems}
-						count={createdItems.length}
-						truncated={preview.newFoods.itemsTruncated === true}
-						{mappings}
-						onMap={(ref, food) => (mappings = setMapping(mappings, ref, food))}
-						onUnmap={(ref) => (mappings = clearMapping(mappings, ref))}
 					/>
+				</p>
+				{#if preview.newFoods.ingredientOnly > 0}
+					<p class="type-label border-b border-hairline py-2.5 text-ink-secondary">
+						<NumText
+							text={m.food_package_ingredient_only({ count: preview.newFoods.ingredientOnly })}
+						/>
+					</p>
 				{/if}
+				<p class="type-label border-b border-hairline py-2.5 text-ink-secondary">
+					{#if conflictCount > 0}
+						<NumText text={m.food_package_conflict_count({ count: conflictCount })} />
+					{:else}
+						{m.food_package_no_conflicts()}
+					{/if}
+				</p>
+				{#if preview.issues.length > 0}
+					<details class="type-label border-b border-hairline py-2.5 text-ink-secondary">
+						<summary class="cursor-pointer font-medium text-ink">
+							<NumText text={m.food_package_issues({ count: preview.issues.length })} />
+						</summary>
+						<ul class="mt-1.5 flex max-h-32 flex-col gap-1 overflow-y-auto">
+							{#each preview.issues as issue, index (index)}
+								<li>{issue.message}</li>
+							{/each}
+						</ul>
+					</details>
+				{/if}
+			</section>
 
-				{#if conflictCount > 0}
-					<Tabs.Root value={tab} onValueChange={(value) => (tab = value as 'foods' | 'recipes')}>
-						{#if foodConflicts.length > 0 && recipeConflicts.length > 0}
-							<Tabs.List class="w-full">
-								<Tabs.Trigger value="foods" class="flex-1">
-									{m.food_package_tab_foods({ count: foodConflicts.length })}
-								</Tabs.Trigger>
-								<Tabs.Trigger value="recipes" class="flex-1">
-									{m.food_package_tab_recipes({ count: recipeConflicts.length })}
-								</Tabs.Trigger>
-							</Tabs.List>
-						{/if}
-						<Tabs.Content value="foods" class="space-y-3">
+			{#if listedItems.length > 0}
+				<NewFoodsList
+					items={listedItems}
+					count={createdItems.length}
+					truncated={preview.newFoods.itemsTruncated === true}
+					{mappings}
+					onMap={(ref, food) => (mappings = setMapping(mappings, ref, food))}
+					onUnmap={(ref) => (mappings = clearMapping(mappings, ref))}
+				/>
+			{/if}
+
+			{#if conflictCount > 0}
+				<section class="flex flex-col" aria-labelledby="food-package-conflicts">
+					<SectionHeader
+						id="food-package-conflicts"
+						title={m.ledger_foods_already_yours()}
+						total={conflictCount}
+						level={3}
+					/>
+					{#if foodConflicts.length > 0 && recipeConflicts.length > 0}
+						<UnderlineTabs
+							tabs={conflictTabs}
+							value={tab}
+							onChange={(value) => (tab = value as 'foods' | 'recipes')}
+							label={m.ledger_foods_already_yours()}
+							idPrefix="food-package"
+							class="mt-2"
+						/>
+					{/if}
+					{#if tab === 'foods' || recipeConflicts.length === 0}
+						<div
+							id="food-package-panel-foods"
+							role={recipeConflicts.length > 0 ? 'tabpanel' : undefined}
+							aria-labelledby={recipeConflicts.length > 0 ? 'food-package-tab-foods' : undefined}
+						>
 							{#if foodConflicts.length > 1}
 								{@render applyAll(commonAction(foodConflicts, foodState), (action) => {
 									foodState = applyToAll(foodConflicts, action);
@@ -311,12 +366,17 @@
 								/>
 							{/each}
 							{#if foodConflicts.length > foodLimit}
-								<Button variant="outline" class="w-full" onclick={() => (foodLimit += PAGE)}>
+								<Button variant="outline" class="mt-4 w-full" onclick={() => (foodLimit += PAGE)}>
 									{m.food_package_show_more()}
 								</Button>
 							{/if}
-						</Tabs.Content>
-						<Tabs.Content value="recipes" class="space-y-3">
+						</div>
+					{:else}
+						<div
+							id="food-package-panel-recipes"
+							role={foodConflicts.length > 0 ? 'tabpanel' : undefined}
+							aria-labelledby={foodConflicts.length > 0 ? 'food-package-tab-recipes' : undefined}
+						>
 							{#if recipeConflicts.length > 1}
 								{@render applyAll(commonAction(recipeConflicts, recipeState), (action) => {
 									recipeState = applyToAll(recipeConflicts, action);
@@ -332,18 +392,13 @@
 								/>
 							{/each}
 							{#if recipeConflicts.length > recipeLimit}
-								<Button variant="outline" class="w-full" onclick={() => (recipeLimit += PAGE)}>
+								<Button variant="outline" class="mt-4 w-full" onclick={() => (recipeLimit += PAGE)}>
 									{m.food_package_show_more()}
 								</Button>
 							{/if}
-						</Tabs.Content>
-					</Tabs.Root>
-				{/if}
-
-				<Button class="w-full" disabled={importing} onclick={commit}>
-					{#if importing}<LoaderCircle class="size-4 animate-spin" />{/if}
-					{m.food_package_import_button()}
-				</Button>
+						</div>
+					{/if}
+				</section>
 			{/if}
 		{/if}
 	</div>

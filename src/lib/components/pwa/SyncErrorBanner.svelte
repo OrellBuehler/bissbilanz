@@ -3,12 +3,16 @@
 	import { retryFailed, discardFailed, countFailed } from '$lib/stores/offline-queue';
 	import { syncQueue } from '$lib/stores/sync';
 	import { login } from '$lib/stores/auth.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import LogIn from '@lucide/svelte/icons/log-in';
+	import StatusStrip from './StatusStrip.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	const sync = getSyncState();
+
+	const actionBase =
+		'type-label h-9 rounded-md px-2 font-semibold transition-colors hover:bg-raised';
+	const actionClass = `${actionBase} text-ink`;
 
 	async function retry() {
 		await retryFailed();
@@ -23,54 +27,37 @@
 </script>
 
 {#if sync.authRequired}
-	<div
-		class="flex items-center justify-between gap-2 bg-destructive px-4 py-1 text-xs text-destructive-foreground"
-	>
-		<span class="flex items-center gap-2">
-			<TriangleAlert class="h-3 w-3 shrink-0" />
-			{m.sync_auth_required({ count: sync.pendingCount })}
-		</span>
-		<Button size="sm" variant="ghost" class="h-6 shrink-0 px-2 text-xs" onclick={() => login()}>
-			<LogIn class="h-3 w-3" />
-			{m.auth_login()}
-		</Button>
-	</div>
+	<StatusStrip icon={TriangleAlert} tone="destructive" role="alert">
+		<NumText text={m.sync_auth_required({ count: sync.pendingCount })} />
+		{#snippet actions()}
+			<button type="button" class={actionClass} onclick={() => login()}>
+				{m.auth_login()}
+			</button>
+		{/snippet}
+	</StatusStrip>
 {/if}
 
 {#if sync.failedCount > 0}
-	<div
-		class="flex items-center justify-between gap-2 bg-destructive px-4 py-1 text-xs text-destructive-foreground"
-	>
-		<span class="flex items-center gap-2">
-			<TriangleAlert class="h-3 w-3 shrink-0" />
-			{m.sync_failed_banner({ count: sync.failedCount })}
-		</span>
-		<span class="flex shrink-0 gap-1">
-			<Button size="sm" variant="ghost" class="h-6 px-2 text-xs" onclick={retry}>
+	<StatusStrip icon={TriangleAlert} tone="destructive" role="alert">
+		<NumText text={m.sync_failed_banner({ count: sync.failedCount })} />
+		{#snippet actions()}
+			<button type="button" class={actionClass} onclick={retry}>
 				{m.sync_failed_retry()}
-			</Button>
-			<Button size="sm" variant="ghost" class="h-6 px-2 text-xs" onclick={discard}>
+			</button>
+			<button type="button" class="{actionBase} text-destructive" onclick={discard}>
 				{m.sync_failed_discard()}
-			</Button>
-		</span>
-	</div>
+			</button>
+		{/snippet}
+	</StatusStrip>
 {/if}
 
 {#each sync.errors as error (error)}
-	<div
-		class="flex items-center justify-between gap-2 bg-muted px-4 py-1 text-xs text-muted-foreground"
-	>
-		<span class="flex min-w-0 items-center gap-2">
-			<TriangleAlert class="h-3 w-3 shrink-0" />
-			<span class="truncate">{error}</span>
-		</span>
-		<Button
-			size="sm"
-			variant="ghost"
-			class="h-6 shrink-0 px-2 text-xs"
-			onclick={() => dismissSyncError(error)}
-		>
-			{m.sync_conflict_dismiss()}
-		</Button>
-	</div>
+	<StatusStrip icon={TriangleAlert} tone="warning">
+		<span class="line-clamp-2">{error}</span>
+		{#snippet actions()}
+			<button type="button" class={actionClass} onclick={() => dismissSyncError(error)}>
+				{m.sync_conflict_dismiss()}
+			</button>
+		{/snippet}
+	</StatusStrip>
 {/each}

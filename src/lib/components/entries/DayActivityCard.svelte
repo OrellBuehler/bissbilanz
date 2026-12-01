@@ -1,13 +1,12 @@
 <script lang="ts">
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import { clampActivityCalories, MAX_ACTIVITY_CALORIES } from '$lib/utils/day-properties';
 	import { inputText } from '$lib/utils/number';
-	import Flame from '@lucide/svelte/icons/flame';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
@@ -69,29 +68,45 @@
 	};
 </script>
 
-<DashboardCard title={m.day_activity_title()} Icon={Flame} tone="neutral">
-	<div class="space-y-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<div class="flex items-center gap-1.5">
-				<Label class="sr-only" for="day-activity-input">{m.day_activity_input_label()}</Label>
+<!-- Activity: calories burned and what it was. Informational: never subtracted. -->
+<section class="flex flex-col" aria-labelledby="day-activity-heading-{date}">
+	<SectionHeader id="day-activity-heading-{date}" title={m.day_activity_title()}>
+		{#snippet trailing()}
+			{#if stored?.activityCalories != null || stored?.activityNote}
+				<SectionAction
+					label={m.day_activity_clear()}
+					icon={X}
+					tone="secondary"
+					onclick={clearActivity}
+				/>
+			{/if}
+		{/snippet}
+	</SectionHeader>
+	<div class="flex flex-col gap-2.5 pt-3">
+		<div class="flex items-center gap-2">
+			<Label class="sr-only" for="day-activity-input-{date}">{m.day_activity_input_label()}</Label>
+			<div class="relative w-28 shrink-0">
 				<Input
-					id="day-activity-input"
+					id="day-activity-input-{date}"
 					type="number"
 					inputmode="numeric"
 					min="0"
 					max={MAX_ACTIVITY_CALORIES}
 					step="10"
-					class="h-9 w-24"
+					class="h-9 pr-11 text-right font-mono"
 					placeholder="0"
 					bind:value={activityDraft}
 					oninput={() => (activityDirty = true)}
 					onblur={commitActivity}
 					onkeydown={(e: KeyboardEvent) => e.key === 'Enter' && commitActivity()}
 				/>
-				<span class="text-xs text-muted-foreground">{m.foods_kcal()}</span>
+				<span
+					class="type-label pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-secondary"
+					aria-hidden="true">{m.foods_kcal()}</span
+				>
 			</div>
 			<Input
-				class="h-9 min-w-40 flex-1"
+				class="h-9 min-w-0 flex-1"
 				maxlength={200}
 				placeholder={m.day_activity_note_placeholder()}
 				aria-label={m.day_activity_note_placeholder()}
@@ -99,24 +114,13 @@
 				oninput={() => (activityNoteDirty = true)}
 				onblur={commitActivityNote}
 			/>
-			{#if stored?.activityCalories != null || stored?.activityNote}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="size-9"
-					aria-label={m.day_activity_clear()}
-					onclick={clearActivity}
-				>
-					<X class="size-4" />
-				</Button>
-			{/if}
 		</div>
 		{#if activitySourceLabel}
-			<p class="flex items-center gap-1 text-xs text-muted-foreground">
+			<p class="type-label flex items-center gap-1.5 text-ink-secondary">
 				<HeartPulse class="size-3.5" />
 				{activitySourceLabel}
 			</p>
 		{/if}
-		<p class="text-xs text-muted-foreground">{m.day_activity_informational()}</p>
+		<p class="type-label text-ink-secondary">{m.day_activity_informational()}</p>
 	</div>
-</DashboardCard>
+</section>

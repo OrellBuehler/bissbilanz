@@ -32,6 +32,7 @@
 			variant: isActive ? 'outline' : 'ghost',
 			size
 		}),
+		'num',
 		className
 	)}
 	children={children || Fallback}

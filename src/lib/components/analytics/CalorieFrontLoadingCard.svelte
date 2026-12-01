@@ -1,5 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeCalorieFrontLoading } from '$lib/analytics/calorie-patterns';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import * as m from '$lib/paraglide/messages';
@@ -23,15 +25,9 @@
 		return computeCalorieFrontLoading(nutrientEntries, deviceTimeZone());
 	});
 
-	const morningColor = $derived.by(() => {
-		const pct = result?.avgMorningPct ?? 0;
-		return pct >= 50 ? 'bg-green-500' : 'bg-amber-500';
-	});
-
-	const morningTextColor = $derived.by(() => {
-		const pct = result?.avgMorningPct ?? 0;
-		return pct >= 50 ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400';
-	});
+	const before = $derived(Math.max(0, Math.min(100, Math.round(result?.avgMorningPct ?? 0))));
+	const after = $derived(100 - before);
+	const frontLoaded = $derived(before >= 50);
 </script>
 
 <InsightCard
@@ -40,32 +36,36 @@
 	headline={m.analytics_front_loading_headline({
 		pct: Math.round(result?.avgMorningPct ?? 0).toString()
 	})}
+	figure={result ? `${before}%` : undefined}
+	figureLabel={m.ledger_insights_front_label()}
+	status={result
+		? frontLoaded
+			? m.ledger_insights_front_loaded()
+			: m.ledger_insights_back_loaded()
+		: undefined}
+	statusTone={frontLoaded ? 'positive' : 'secondary'}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-orange-400"
 >
 	{#snippet children()}
 		{#if result}
-			<div class="space-y-3">
-				<div class="space-y-1">
-					<div class="h-3 bg-muted/40 rounded-full overflow-hidden">
-						<div
-							class="h-full rounded-full {morningColor} transition-all"
-							style="width: {Math.min(100, result.avgMorningPct)}%"
-						></div>
-					</div>
-					<p class="text-xs {morningTextColor} font-medium tabular-nums">
-						{m.analytics_front_loading_before({
-							pct: Math.round(result.avgMorningPct).toString()
-						})}
-					</p>
-				</div>
-				<p class="text-xs text-muted-foreground">
-					{m.analytics_front_loading_days({
-						count: result.daysAbove50Pct.toString(),
-						total: result.totalDays.toString()
-					})}
-				</p>
+			<MacroSplitBar
+				label={m.ledger_insights_front_split({ before, after })}
+				segments={[
+					{ share: before, fillClass: 'bg-ink' },
+					{ share: after, fillClass: 'bg-ink-tertiary' }
+				]}
+			/>
+			<div class="type-label flex justify-between gap-4 text-ink-secondary">
+				<span>{m.ledger_insights_front_before()} <span class="num text-ink">{before}%</span></span>
+				<span>{m.ledger_insights_front_after()} <span class="num text-ink">{after}%</span></span>
+			</div>
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.ledger_insights_front_days()}
+					value="{result.daysAbove50Pct}/{result.totalDays}"
+					density="dense"
+				/>
 			</div>
 		{/if}
 	{/snippet}

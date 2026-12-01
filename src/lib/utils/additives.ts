@@ -103,14 +103,3 @@ function extractAdditiveName(tag: string): string {
 	const match = tag.match(/e\d+\w*/i);
 	return match ? match[0].toUpperCase() : tag;
 }
-
-export function getRiskColor(risk: AdditiveRisk): string {
-	switch (risk) {
-		case 'low':
-			return 'text-green-600 bg-green-50 border-green-200';
-		case 'moderate':
-			return 'text-amber-600 bg-amber-50 border-amber-200';
-		case 'high':
-			return 'text-red-600 bg-red-50 border-red-200';
-	}
-}

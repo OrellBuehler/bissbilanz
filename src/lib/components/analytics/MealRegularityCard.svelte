@@ -1,7 +1,16 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
+	import LedgerRow, { type LedgerRowTone } from '$lib/components/ledger/LedgerRow.svelte';
+	import {
+		clockFromMinutes,
+		scoreBand,
+		scoreTone,
+		SCORE_GOOD_FROM
+	} from '$lib/components/insights/ledger-insights';
 	import { computeMealRegularity } from '$lib/analytics/meal-regularity';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import * as m from '$lib/paraglide/messages';
 	import type { MealEntry } from './types';
 
@@ -24,51 +33,53 @@
 		return m.analytics_regularity_low();
 	};
 
-	const regularityColor = (r: 'high' | 'medium' | 'low') => {
-		if (r === 'high') return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (r === 'medium')
-			return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
-		return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
-	};
+	// A meal's average time stays secondary; an irregular one is flagged.
+	const regularityTone = (r: 'high' | 'medium' | 'low'): LedgerRowTone =>
+		r === 'low' ? 'warning' : 'secondary';
 
-	const formatTime = (avgMinute: number) => {
-		const h = Math.floor(avgMinute / 60);
-		const min = Math.round(avgMinute % 60);
-		return `${h.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`;
-	};
+	// The overall score's verdict and bands, as the mobile apps draw them.
+	const score = $derived(Math.round(Math.min(100, Math.max(0, result?.overallScore ?? 0))));
+	const statusLabel = $derived(
+		regularityLabel(({ good: 'high', fair: 'medium', poor: 'low' } as const)[scoreBand(score)])
+	);
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_regularity()}
-	headline={m.analytics_regularity_headline({
-		score: Math.round(result?.overallScore ?? 0).toString()
-	})}
+	headline={m.analytics_regularity_headline({ score: score.toString() })}
+	figure={result ? score.toString() : undefined}
+	figureLabel={m.ledger_insights_regularity_label()}
+	status={result ? statusLabel : undefined}
+	statusTone={scoreTone(score)}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-violet-500"
 >
 	{#snippet children()}
-		{#if result && result.meals.length > 0}
-			<div class="space-y-2">
-				{#each result.meals as meal (meal.mealType)}
-					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs text-muted-foreground truncate">{meal.mealType}</span>
-						<div class="flex items-center gap-2">
-							<span class="text-xs tabular-nums text-muted-foreground"
-								>{formatTime(meal.avgMinute)}</span
-							>
-							<span
-								class="rounded-full px-1.5 py-0.5 text-[10px] font-medium {regularityColor(
-									meal.regularity
-								)}"
-							>
-								{regularityLabel(meal.regularity)}
-							</span>
-						</div>
-					</div>
-				{/each}
-			</div>
+		{#if result}
+			<ScaleBar
+				marker={score / 100}
+				band={[SCORE_GOOD_FROM / 100, 1]}
+				ticks={[
+					{ at: 0, label: '0' },
+					{ at: 0.5, label: '50' },
+					{ at: 1, label: '100' }
+				]}
+				label={m.ledger_insights_score_scale({ value: score })}
+			/>
+			{#if result.meals.length > 0}
+				<div class="flex flex-col">
+					{#each result.meals as meal (meal.mealType)}
+						<LedgerRow
+							label={mealLabel(meal.mealType)}
+							suffix={regularityLabel(meal.regularity)}
+							value={clockFromMinutes(meal.avgMinute)}
+							valueTone={regularityTone(meal.regularity)}
+							density="dense"
+						/>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 	{/snippet}
 </InsightCard>

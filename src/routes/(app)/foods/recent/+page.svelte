@@ -1,19 +1,18 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { browser } from '$app/env';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import Plus from '@lucide/svelte/icons/plus';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { api } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
-	import { formatDateLabel, today } from '$lib/utils/dates';
-	import { formatKcal } from '$lib/utils/number';
-	import { MACRO_TEXT_CLASS } from '$lib/utils/colors';
+	import { today } from '$lib/utils/dates';
+	import { dayLabel } from '$lib/utils/ledger-dates';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import * as Sentry from '@sentry/sveltekit';
 
 	type RecentFood = components['schemas']['FoodRecent'];
@@ -54,7 +53,7 @@
 				servings: food.lastServings || 1,
 				date: today()
 			});
-			toast.success(m.foods_recent_logged_toast({ name: food.name, meal }));
+			toast.success(m.foods_recent_logged_toast({ name: food.name, meal: mealLabel(meal) }));
 		} catch (err) {
 			Sentry.captureException(err, { extra: { foodId: food.id } });
 			toast.error(m.foods_recent_log_failed());
@@ -64,71 +63,43 @@
 	}
 
 	const lastLoggedLabel = (iso: string | null) =>
-		iso ? m.foods_recent_last_logged({ date: formatDateLabel(iso.slice(0, 10)) }) : '';
+		iso ? m.foods_recent_last_logged({ date: dayLabel(iso.slice(0, 10)) }) : '';
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4 pb-4">
-	<div class="flex items-center gap-2">
-		<Button
-			variant="ghost"
-			size="icon"
-			aria-label={m.foods_duplicates_back()}
-			onclick={() => goto('/foods')}
-		>
-			<ArrowLeft class="size-4" />
-		</Button>
-		<div class="min-w-0 flex-1">
-			<h1 class="truncate text-lg font-semibold">{m.foods_recent_title()}</h1>
-			<p class="text-xs text-muted-foreground">{m.foods_recent_description()}</p>
-		</div>
-	</div>
+<!-- Recently logged: picker rows; the accent "+" logs the food again with its last amount. -->
+<div class="flex max-w-[44rem] flex-col gap-[22px]">
+	<ScreenHeader
+		title={m.foods_recent_title()}
+		backHref="/foods"
+		backLabel={m.foods_duplicates_back()}
+	/>
+	<p class="type-label text-ink-secondary">{m.foods_recent_description()}</p>
 
 	{#if loading}
-		<div class="space-y-2">
-			<Skeleton class="h-16 w-full" />
-			<Skeleton class="h-16 w-full" />
-			<Skeleton class="h-16 w-full" />
-		</div>
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
 	{:else if foods.length === 0}
-		<div class="rounded-md border bg-card p-8 text-center">
-			<p class="text-sm text-muted-foreground">{m.foods_recent_empty()}</p>
-		</div>
+		<EmptyState title={m.foods_recent_empty()} />
 	{:else}
-		<ul class="grid gap-2">
+		<ul class="flex flex-col">
 			{#each foods as food (food.id)}
-				<li class="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3">
-					<div
-						class="flex min-w-14 flex-col items-center rounded-lg bg-blue-50 px-2 py-1.5 dark:bg-blue-950"
+				<li>
+					<PickRow
+						name={food.name}
+						calories={food.calories}
+						href="/foods/{food.id}"
+						onAdd={() => logAgain(food)}
+						addLabel="{m.foods_recent_log_again()}: {food.name}"
+						busy={loggingId === food.id}
 					>
-						<span class="text-lg font-bold leading-tight {MACRO_TEXT_CLASS.calories}">
-							{formatKcal(food.calories)}
-						</span>
-						<span
-							class="text-[10px] font-medium uppercase tracking-wider text-blue-500/70 dark:text-blue-400/70"
-						>
-							{m.foods_kcal()}
-						</span>
-					</div>
-					<div class="min-w-0 flex-1">
-						<p class="truncate font-medium">{food.name}</p>
-						{#if food.brand}
-							<p class="truncate text-xs text-muted-foreground">{food.brand}</p>
-						{/if}
-						<p class="truncate text-xs text-muted-foreground">
-							{lastLoggedLabel(food.lastUsedAt)}
-							· {m.foods_recent_log_count({ count: food.logCount })}
-						</p>
-					</div>
-					<Button
-						size="sm"
-						class="shrink-0"
-						disabled={loggingId === food.id}
-						aria-label={m.foods_recent_log_again()}
-						onclick={() => logAgain(food)}
-					>
-						<Plus class="size-4 sm:mr-1" />
-						<span class="hidden sm:inline">{m.foods_recent_log_again()}</span>
-					</Button>
+						{#snippet detail()}
+							{#if food.brand}{food.brand} ·
+							{/if}<NumText
+								text="{lastLoggedLabel(food.lastUsedAt)}{food.lastUsedAt
+									? ' · '
+									: ''}{m.foods_recent_log_count({ count: food.logCount })}"
+							/>
+						{/snippet}
+					</PickRow>
 				</li>
 			{/each}
 		</ul>

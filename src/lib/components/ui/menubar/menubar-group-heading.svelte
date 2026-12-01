@@ -17,6 +17,6 @@
 	bind:ref
 	data-slot="menubar-group-heading"
 	data-inset={inset}
-	class={cn('px-2 py-1.5 text-sm font-medium data-[inset]:ps-8', className)}
+	class={cn('type-eyebrow px-2 py-2 text-ink-secondary data-[inset]:ps-8', className)}
 	{...restProps}
 />

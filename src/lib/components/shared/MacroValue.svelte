@@ -25,6 +25,6 @@
 	const unitText = $derived(unit === '' ? '' : unit === 'g' ? 'g' : ` ${unit}`);
 </script>
 
-<span class={cn('tabular-nums', MACRO_TEXT_CLASS[macro], className)}
+<span class={cn('num', MACRO_TEXT_CLASS[macro], className)}
 	>{formatted}{unitText}{suffix ? ` ${suffix}` : ''}</span
 >

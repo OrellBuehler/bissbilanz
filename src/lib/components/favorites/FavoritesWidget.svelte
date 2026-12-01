@@ -1,15 +1,15 @@
 <script lang="ts">
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
-	import FavoriteCard from '$lib/components/favorites/FavoriteCard.svelte';
-	import FavoritesGrid from '$lib/components/favorites/FavoritesGrid.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import { DEFAULT_MEAL_TYPES, mergeMealTypes, resolveMealTypeForMinute } from '$lib/utils/meals';
 	import { today } from '$lib/utils/dates';
 	import { api } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
 	import { onMount } from 'svelte';
-	import Star from '@lucide/svelte/icons/star';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
 
@@ -23,6 +23,8 @@
 		fat: number;
 		type: 'food' | 'recipe';
 		logCount: number;
+		brand?: string | null;
+		totalServings?: number;
 	};
 
 	type Props = {
@@ -54,7 +56,18 @@
 		try {
 			const { data } = await api.GET('/api/favorites');
 			if (!data) return;
-			const allItems: FavoriteItem[] = [...(data.foods ?? []), ...(data.recipes ?? [])];
+			// Recipes come with whole-recipe totals; a row shows and logs one serving.
+			const recipes = (data.recipes ?? []).map((r) => {
+				const n = r.totalServings > 0 ? r.totalServings : 1;
+				return {
+					...r,
+					calories: r.calories / n,
+					protein: r.protein / n,
+					carbs: r.carbs / n,
+					fat: r.fat / n
+				};
+			});
+			const allItems: FavoriteItem[] = [...(data.foods ?? []), ...recipes];
 			allItems.sort((a, b) => b.logCount - a.logCount);
 			items = allItems.slice(0, 5);
 		} catch (err) {
@@ -94,7 +107,7 @@
 
 		if (error) return;
 
-		toast.info(m.favorites_logged_toast({ name: item.name, meal }), {
+		toast.info(m.favorites_logged_toast({ name: item.name, meal: mealLabel(meal) }), {
 			action: data?.entry
 				? {
 						label: m.favorites_undo(),
@@ -159,21 +172,29 @@
 </script>
 
 {#if items.length > 0}
-	<DashboardCard title={m.favorites_title()} Icon={Star} tone="primary">
-		<FavoritesGrid>
+	<DashboardCard title={m.favorites_title()} contentClass="pt-0">
+		{#snippet headerRight()}
+			<SectionAction label={m.recipe_suggestions_see_all()} href="/favorites">
+				{m.recipe_suggestions_see_all()}
+			</SectionAction>
+		{/snippet}
+		<ul class="flex flex-col">
 			{#each items as item (item.id)}
-				<FavoriteCard
-					name={item.name}
-					imageUrl={item.imageUrl}
-					calories={item.calories}
-					protein={item.protein}
-					carbs={item.carbs}
-					fat={item.fat}
-					type={item.type}
-					onTap={() => handleTap(item)}
-				/>
+				<li>
+					<PickRow
+						name={item.name}
+						brand={item.brand}
+						macros={item}
+						calories={item.calories}
+						href={item.type === 'food' ? `/foods/${item.id}` : `/recipes/${item.id}`}
+						onAdd={() => handleTap(item)}
+						addLabel={favoriteTapAction === 'picker'
+							? m.ledger_day_log_item({ name: item.name })
+							: m.ledger_add_one({ name: item.name })}
+					/>
+				</li>
 			{/each}
-		</FavoritesGrid>
+		</ul>
 	</DashboardCard>
 {/if}
 
@@ -191,7 +212,6 @@
 <FavoriteMealPicker
 	bind:open={mealPickerOpen}
 	itemName={pendingLog?.item.name ?? ''}
-	imageUrl={pendingLog?.item.imageUrl}
 	{mealOptions}
 	onConfirm={handleMealConfirm}
 	onClose={() => {

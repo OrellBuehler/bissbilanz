@@ -9,6 +9,13 @@
 		"https://cdn.jsdelivr.net/npm/@inlang/plugin-message-format@4/dist/index.js"
 	],
 	"plugin.inlang.messageFormat": {
-		"pathPattern": "./messages/{locale}.json"
+		"pathPattern": [
+			"./messages/{locale}.json",
+			"./messages/ledger/{locale}.json",
+			"./messages/ledger-foods/{locale}.json",
+			"./messages/ledger-day/{locale}.json",
+			"./messages/ledger-insights/{locale}.json",
+			"./messages/ledger-settings/{locale}.json"
+		]
 	}
 }

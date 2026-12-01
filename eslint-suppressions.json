@@ -1,9 +1,4 @@
 {
-	"src/lib/components/MacroSliders.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
 	"src/lib/components/Seo.svelte": {
 		"svelte/no-at-html-tags": {
 			"count": 1
@@ -39,16 +34,6 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/charts/ChartRangeSelector.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/charts/GoalProgressRings.svelte": {
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
 	"src/lib/components/command/CommandPalette.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
@@ -72,23 +57,10 @@
 	"src/lib/components/dashboard/TopFoodsWidget.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/entries/AddFoodModal.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 2
 		}
 	},
 	"src/lib/components/entries/AmountInput.svelte": {
 		"svelte/prefer-writable-derived": {
-			"count": 1
-		}
-	},
-	"src/lib/components/entries/DateNavigator.svelte": {
-		"@typescript-eslint/no-floating-promises": {
 			"count": 1
 		}
 	},
@@ -99,13 +71,7 @@
 	},
 	"src/lib/components/entries/DayLog.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 6
-		},
-		"@typescript-eslint/no-misused-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
+			"count": 5
 		}
 	},
 	"src/lib/components/entries/DayNotesCard.svelte": {
@@ -118,32 +84,9 @@
 			"count": 3
 		}
 	},
-	"src/lib/components/entries/EditEntryModal.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/entries/FoodPicker.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 2
-		},
-		"@typescript-eslint/no-misused-promises": {
-			"count": 1
-		}
-	},
 	"src/lib/components/entries/SwipeableEntry.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
-		}
-	},
-	"src/lib/components/favorites/FavoriteCard.svelte": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
-	"src/lib/components/favorites/FavoriteMealPicker.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/lib/components/favorites/FavoritesWidget.svelte": {
@@ -159,29 +102,9 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/foods/FoodForm.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/foods/FoodList.svelte": {
-		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		}
-	},
 	"src/lib/components/foods/MergeFoodDialog.svelte": {
 		"svelte/prefer-svelte-reactivity": {
 			"count": 1
-		}
-	},
-	"src/lib/components/foods/NutrientCategoryInputs.svelte": {
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
-	"src/lib/components/history/Calendar.svelte": {
-		"svelte/require-each-key": {
-			"count": 3
 		}
 	},
 	"src/lib/components/insights/AnalyticsGroupSection.svelte": {
@@ -192,27 +115,6 @@
 	"src/lib/components/insights/CalendarHeatmap.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
-	"src/lib/components/insights/DayOfWeekChart.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
-	"src/lib/components/insights/GoalAdherence.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
-	"src/lib/components/insights/MacroRadar.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 4
 		}
 	},
 	"src/lib/components/insights/MacroSourcesModal.svelte": {
@@ -225,36 +127,8 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/insights/TrendsChart.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
 	"src/lib/components/label/LabelScanModal.svelte": {
 		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		}
-	},
-	"src/lib/components/navigation/app-sidebar.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/AdditivesList.svelte": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/NutriScoreBadge.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/quality/NutriScoreSelector.svelte": {
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -266,14 +140,6 @@
 	"src/lib/components/recipes/RecipeForm.svelte": {
 		"svelte/no-unused-svelte-ignore": {
 			"count": 2
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/reminders/ReminderForm.svelte": {
-		"svelte/require-each-key": {
-			"count": 3
 		}
 	},
 	"src/lib/components/shared/FoodThumbnail.svelte": {
@@ -296,20 +162,12 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/supplements/SupplementChecklist.svelte": {
-		"svelte/prefer-svelte-reactivity": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
 	"src/lib/components/supplements/SupplementForm.svelte": {
 		"svelte/prefer-writable-derived": {
 			"count": 1
 		},
 		"svelte/require-each-key": {
-			"count": 6
+			"count": 5
 		}
 	},
 	"src/lib/components/ui/chart/chart-utils.ts": {
@@ -328,14 +186,6 @@
 	"src/lib/components/usage/WhereUsedDialog.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 4
-		}
-	},
-	"src/lib/components/weight/WeightChart.svelte": {
-		"svelte/prefer-svelte-reactivity": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/lib/components/weight/WeightLogForm.svelte": {
@@ -398,17 +248,12 @@
 	},
 	"src/routes/(app)/favorites/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 2
+			"count": 1
 		}
 	},
 	"src/routes/(app)/foods/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 14
-		}
-	},
-	"src/routes/(app)/foods/[id]/+page.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 4
+			"count": 11
 		}
 	},
 	"src/routes/(app)/foods/duplicates/+page.svelte": {
@@ -426,37 +271,18 @@
 			"count": 2
 		}
 	},
-	"src/routes/(app)/history/+page.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 3
-		}
-	},
 	"src/routes/(app)/history/[date]/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
-		},
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
-	"src/routes/(app)/home/+page.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 9
 		}
 	},
 	"src/routes/(app)/insights/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 5
-		},
-		"svelte/require-each-key": {
-			"count": 2
+			"count": 3
 		}
 	},
 	"src/routes/(app)/maintenance/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -467,25 +293,14 @@
 	},
 	"src/routes/(app)/recipes/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 7
-		},
-		"svelte/no-unused-svelte-ignore": {
-			"count": 1
+			"count": 2
 		}
 	},
 	"src/routes/(app)/recipes/[id]/cook/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 2
+			"count": 1
 		},
 		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/routes/(app)/settings/+layout.svelte": {
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -507,30 +322,16 @@
 	"src/routes/(app)/settings/FavoriteMealTimeframeManager.svelte": {
 		"svelte/prefer-svelte-reactivity": {
 			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/routes/(app)/settings/NutrientSelector.svelte": {
 		"svelte/prefer-svelte-reactivity": {
 			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 2
 		}
 	},
 	"src/routes/(app)/settings/WidgetOrderEditor.svelte": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		},
 		"svelte/prefer-writable-derived": {
 			"count": 1
-		}
-	},
-	"src/routes/(app)/settings/mcp/+page.svelte": {
-		"svelte/require-each-key": {
-			"count": 4
 		}
 	},
 	"src/routes/(app)/settings/reminders/+page.svelte": {
@@ -549,24 +350,15 @@
 		},
 		"svelte/prefer-svelte-reactivity": {
 			"count": 3
-		},
-		"svelte/require-each-key": {
-			"count": 4
 		}
 	},
 	"src/routes/(app)/weight/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
-		},
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/routes/oauth/consent/+page.svelte": {
 		"svelte/no-at-html-tags": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},

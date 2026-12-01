@@ -2,17 +2,15 @@
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
-	import * as Card from '$lib/components/ui/card/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
+	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import { Progress } from '$lib/components/ui/progress/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import KeyRound from '@lucide/svelte/icons/key-round';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import LoadFailed from './LoadFailed.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import {
 		fetchClaudeOverview,
@@ -85,126 +83,118 @@
 	);
 </script>
 
-<Card.Root data-testid="admin-claude-card">
-	<Card.Header>
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<Card.Title>{m.admin_claude_title()}</Card.Title>
-			{#if overview}
-				<div class="flex flex-wrap gap-1">
-					<Badge variant={overview.configured ? 'secondary' : 'destructive'}>
-						<KeyRound />
-						{overview.configured ? m.admin_claude_configured() : m.admin_claude_not_configured()}
-					</Badge>
-					<Badge variant={overview.openRouterConfigured ? 'secondary' : 'outline'}>
-						<KeyRound />
-						{overview.openRouterConfigured
-							? m.admin_claude_openrouter_configured()
-							: m.admin_claude_openrouter_not_configured()}
-					</Badge>
-				</div>
-			{/if}
+<!-- Claude overview as a Ledger group: key status, the month's spend as a figure, runs, top users. -->
+<section
+	class="flex flex-col"
+	data-testid="admin-claude-card"
+	aria-labelledby="admin-claude-heading"
+>
+	<SectionHeader id="admin-claude-heading" title={m.admin_claude_title()} />
+	{#if failed}
+		<LoadFailed onRetry={load} />
+	{:else if !overview}
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
+	{:else}
+		<p class="type-label flex flex-wrap gap-x-4 gap-y-1 pt-3">
+			<span class={overview.configured ? 'text-positive' : 'font-medium text-destructive'}>
+				{overview.configured ? m.admin_claude_configured() : m.admin_claude_not_configured()}
+			</span>
+			<span class={overview.openRouterConfigured ? 'text-positive' : 'text-ink-secondary'}>
+				{overview.openRouterConfigured
+					? m.admin_claude_openrouter_configured()
+					: m.admin_claude_openrouter_not_configured()}
+			</span>
+		</p>
+
+		<div class="pt-5 pb-2" data-testid="admin-claude-spend">
+			<HeroNumber
+				value={formatUsd(overview.monthSpendUsd)}
+				size="figure"
+				tone={ratio >= 0.9 ? 'destructive' : 'accent'}
+				progress={overview.globalBudgetUsd > 0 ? Math.min(1, ratio) : null}
+				progressLabel={m.admin_claude_title()}
+				progressText={m.admin_claude_month_spend({
+					spent: formatUsd(overview.monthSpendUsd),
+					budget: formatUsd(overview.globalBudgetUsd)
+				})}
+				leftCaption={callsCaption}
+				rightCaption={reservationsCaption}
+			>
+				{#snippet aside()}
+					<span class="type-unit text-ink">
+						<NumText
+							format={(value) => m.ledger_foods_admin_of_budget({ budget: value })}
+							value={formatUsd(overview?.globalBudgetUsd ?? 0)}
+						/>
+					</span>
+				{/snippet}
+			</HeroNumber>
 		</div>
-	</Card.Header>
-	<Card.Content class="space-y-5">
-		{#if failed}
-			<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-				<CircleAlert class="size-4 text-destructive" />
-				<span>{m.admin_load_failed()}</span>
-				<Button variant="outline" size="sm" onclick={load}>
-					<RefreshCw class="size-4" />
-					{m.admin_retry()}
-				</Button>
-			</div>
-		{:else if !overview}
-			<div class="space-y-3">
-				<Skeleton class="h-6 w-1/2" />
-				<Skeleton class="h-2 w-full" />
-				<Skeleton class="h-16 w-full" />
-			</div>
-		{:else}
-			<div class="flex items-center justify-between gap-3">
-				<Label for="admin-claude-kill-switch" class="text-sm font-medium">
+
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<Label for="admin-claude-kill-switch" class="type-body font-normal text-ink">
 					{m.admin_claude_kill_switch()}
 				</Label>
+			{/snippet}
+			{#snippet valueContent()}
 				<Switch
 					id="admin-claude-kill-switch"
 					disabled={saving}
-					bind:checked={() => overview!.enabled, requestEnabled}
+					bind:checked={() => overview?.enabled ?? false, requestEnabled}
 				/>
-			</div>
+			{/snippet}
+		</LedgerRow>
+		<LedgerRow label={m.admin_claude_model()}>
+			{#snippet valueContent()}
+				<span class="type-meta truncate text-ink-secondary" data-testid="admin-claude-model">
+					{overview?.model}
+				</span>
+			{/snippet}
+		</LedgerRow>
 
-			<div class="space-y-2">
-				<div class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-					<span class="font-medium tabular-nums" data-testid="admin-claude-spend">
-						{m.admin_claude_month_spend({
-							spent: formatUsd(overview.monthSpendUsd),
-							budget: formatUsd(overview.globalBudgetUsd)
-						})}
-					</span>
-					<span class="text-muted-foreground tabular-nums">
-						{m.admin_users_calls({ count: overview.monthCalls })}
-						{#if overview.openReservations > 0}
-							· {m.admin_claude_open_reservations({ count: overview.openReservations })}
-						{/if}
-					</span>
+		<SectionHeader title={m.admin_claude_runs_title()} level={3} class="mt-7" />
+		<dl class="grid grid-cols-3 gap-x-3.5 gap-y-4 pt-3 sm:grid-cols-6">
+			{#each runStats as stat (stat.label)}
+				<div class="flex min-w-0 flex-col gap-1">
+					<dt class="text-xs break-words hyphens-auto text-ink-secondary">{stat.label}</dt>
+					<dd class="type-value text-ink">{stat.value}</dd>
 				</div>
-				<Progress
-					value={Math.min(overview.monthSpendUsd, overview.globalBudgetUsd)}
-					max={overview.globalBudgetUsd || 1}
-					class={ratio >= 0.9
-						? 'bg-destructive/20 [&>[data-slot=progress-indicator]]:bg-destructive'
-						: ''}
-				/>
-			</div>
+			{/each}
+		</dl>
 
-			<dl class="flex items-center justify-between gap-3 text-sm">
-				<dt class="text-muted-foreground">{m.admin_claude_model()}</dt>
-				<dd class="truncate font-mono text-xs" data-testid="admin-claude-model">
-					{overview.model}
-				</dd>
-			</dl>
-
-			<div class="space-y-2">
-				<h3 class="text-sm font-medium">{m.admin_claude_runs_title()}</h3>
-				<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
-					{#each runStats as stat (stat.label)}
-						<div class="rounded-lg border px-2 py-1.5 text-center">
-							<div class="text-base font-semibold tabular-nums">{stat.value}</div>
-							<div class="text-muted-foreground text-[11px] leading-tight">{stat.label}</div>
-						</div>
-					{/each}
-				</div>
-			</div>
-
-			<div class="space-y-2">
-				<h3 class="text-sm font-medium">{m.admin_claude_top_users()}</h3>
-				{#if overview.topUsers.length === 0}
-					<p class="text-muted-foreground text-sm">{m.admin_claude_top_users_empty()}</p>
-				{:else}
-					<ul class="divide-y rounded-lg border">
-						{#each overview.topUsers as user, index (user.userId ?? `deleted-${index}`)}
-							<li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-								{#if user.userId}
-									<a href="/admin/users/{user.userId}" class="min-w-0 truncate hover:underline">
-										{user.name || user.email || user.userId}
-									</a>
-								{:else}
-									<span class="text-muted-foreground">—</span>
-								{/if}
-								<span class="shrink-0 tabular-nums">
-									{formatUsd(user.spendUsd)}
-									<span class="text-muted-foreground">
-										· {m.admin_users_calls({ count: user.calls })}
-									</span>
-								</span>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
+		<SectionHeader title={m.admin_claude_top_users()} level={3} class="mt-7" />
+		{#if overview.topUsers.length === 0}
+			<p class="type-label py-3 text-ink-secondary">{m.admin_claude_top_users_empty()}</p>
+		{:else}
+			{#each overview.topUsers as user, index (user.userId ?? `deleted-${index}`)}
+				<LedgerRow
+					label={user.userId ? user.name || user.email || user.userId : '—'}
+					href={user.userId ? `/admin/users/${user.userId}` : undefined}
+				>
+					{#snippet valueContent()}
+						<span class="type-row-value text-right text-ink">
+							{formatUsd(user.spendUsd)}
+							<span class="text-ink-secondary"
+								>· <NumText text={m.admin_users_calls({ count: user.calls })} /></span
+							>
+						</span>
+					{/snippet}
+				</LedgerRow>
+			{/each}
 		{/if}
-	</Card.Content>
-</Card.Root>
+	{/if}
+</section>
+
+{#snippet callsCaption()}
+	{#if overview}<NumText text={m.admin_users_calls({ count: overview.monthCalls })} />{/if}
+{/snippet}
+
+{#snippet reservationsCaption()}
+	{#if overview && overview.openReservations > 0}
+		<NumText text={m.admin_claude_open_reservations({ count: overview.openReservations })} />
+	{/if}
+{/snippet}
 
 <AlertDialog.Root bind:open={confirmOpen}>
 	<AlertDialog.Content>

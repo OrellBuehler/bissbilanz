@@ -3,16 +3,13 @@
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import Image from '@lucide/svelte/icons/image';
-	import ImageOff from '@lucide/svelte/icons/image-off';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import LoadFailed from './LoadFailed.svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -154,182 +151,167 @@
 	}
 </script>
 
-<Card.Root data-testid="admin-ai-models-card">
-	<Card.Header>
-		<Card.Title>{m.admin_models_title()}</Card.Title>
-		<Card.Description>{m.admin_models_description()}</Card.Description>
-	</Card.Header>
-	<Card.Content class="space-y-4">
-		{#if failed}
-			<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-				<CircleAlert class="size-4 text-destructive" />
-				<span>{m.admin_load_failed()}</span>
-				<Button variant="outline" size="sm" onclick={load}>
-					<RefreshCw class="size-4" />
-					{m.admin_retry()}
+<!-- The OpenRouter model catalog as a Ledger group: add by id, one ledger block per model. -->
+<section
+	class="flex flex-col"
+	data-testid="admin-ai-models-card"
+	aria-labelledby="admin-models-heading"
+>
+	<SectionHeader
+		id="admin-models-heading"
+		title={m.admin_models_title()}
+		total={catalog?.models.length}
+	/>
+	<p class="type-label pt-3 text-ink-secondary">{m.admin_models_description()}</p>
+	{#if failed}
+		<LoadFailed onRetry={load} />
+	{:else if !catalog}
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
+	{:else}
+		{#if !catalog.openRouterConfigured}
+			<p class="type-label pt-3 font-medium text-destructive" role="alert">
+				{m.admin_models_key_missing()}
+			</p>
+		{/if}
+
+		<form class="flex flex-col gap-2 pt-5 pb-2" onsubmit={add}>
+			<Label for="admin-ai-model-slug" class="type-label font-medium text-ink">
+				{m.admin_models_slug()}
+			</Label>
+			<div class="flex gap-2">
+				<Input
+					id="admin-ai-model-slug"
+					bind:value={slug}
+					placeholder={m.admin_models_slug_placeholder()}
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck={false}
+					class="min-w-0 flex-1 font-mono text-sm"
+					disabled={busy !== null}
+				/>
+				<Button type="submit" disabled={busy !== null || !slug.trim()}>
+					<Plus />
+					<span class="hidden sm:inline">{m.admin_models_add()}</span>
+					<span class="sr-only sm:hidden">{m.admin_models_add()}</span>
 				</Button>
 			</div>
-		{:else if !catalog}
-			<Skeleton class="h-24 w-full" />
+		</form>
+
+		{#if catalog.models.length === 0}
+			<p class="type-label py-4 text-ink-secondary">{m.admin_models_empty()}</p>
 		{:else}
-			{#if !catalog.openRouterConfigured}
-				<p class="flex items-start gap-2 text-sm text-destructive">
-					<CircleAlert class="mt-0.5 size-4 shrink-0" />
-					{m.admin_models_key_missing()}
-				</p>
-			{/if}
-
-			<form class="flex flex-col gap-2 sm:flex-row sm:items-end" onsubmit={add}>
-				<div class="min-w-0 flex-1 space-y-1">
-					<Label for="admin-ai-model-slug" class="text-xs">{m.admin_models_slug()}</Label>
-					<Input
-						id="admin-ai-model-slug"
-						bind:value={slug}
-						placeholder={m.admin_models_slug_placeholder()}
-						autocomplete="off"
-						autocapitalize="off"
-						spellcheck={false}
-						class="font-mono text-sm"
-						disabled={busy !== null}
-					/>
-				</div>
-				<Button type="submit" disabled={busy !== null || !slug.trim()}>
-					<Plus class="size-4" />
-					{m.admin_models_add()}
-				</Button>
-			</form>
-
-			{#if catalog.models.length === 0}
-				<p class="text-muted-foreground py-4 text-center text-sm">{m.admin_models_empty()}</p>
-			{:else}
-				<ul class="divide-y rounded-xl border" data-testid="admin-ai-models">
-					{#each catalog.models as model (model.id)}
-						<li class="space-y-2 px-3 py-3 text-sm">
-							<div class="flex items-start justify-between gap-3">
-								<div class="min-w-0 space-y-1">
-									<div class="font-medium break-words">{model.label}</div>
-									<div class="text-muted-foreground font-mono text-xs break-all">
-										{model.providerModel}
-									</div>
-								</div>
-								<Switch
-									checked={model.enabled}
-									disabled={busy !== null}
-									aria-label={m.admin_models_enable({ model: model.label })}
-									onCheckedChange={(checked) => setEnabled(model, checked)}
-								/>
+			<ul class="flex flex-col" data-testid="admin-ai-models">
+				{#each catalog.models as model (model.id)}
+					<li class="flex flex-col gap-1.5 border-b border-hairline py-3.5">
+						<div class="flex items-start justify-between gap-3">
+							<div class="flex min-w-0 flex-col gap-0.5">
+								<p class="type-body font-semibold break-words text-ink">{model.label}</p>
+								<p class="type-meta break-all text-ink-secondary">{model.providerModel}</p>
 							</div>
-							<div class="flex flex-wrap gap-1">
-								{#if model.isDefault}
-									<Badge variant="outline">{m.admin_models_default()}</Badge>
-								{/if}
-								<Badge variant="secondary">
-									{#if model.supportsImages}
-										<Image />
-										{m.admin_models_photos()}
-									{:else}
-										<ImageOff />
-										{m.admin_models_no_photos()}
-									{/if}
-								</Badge>
-								{#if model.supportsReasoning}
-									<Badge variant="secondary">{m.admin_models_reasoning()}</Badge>
-								{/if}
-								{#if model.pricesOverridden}
-									<Badge variant="outline">{m.admin_models_manual_prices()}</Badge>
-								{/if}
-							</div>
-							<div class="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-								<span class="tabular-nums">
-									{m.admin_user_model_price({
-										input: formatPrice(model.inputUsdPerMtok),
-										output: formatPrice(model.outputUsdPerMtok)
+							<Switch
+								checked={model.enabled}
+								disabled={busy !== null}
+								aria-label={m.admin_models_enable({ model: model.label })}
+								onCheckedChange={(checked) => setEnabled(model, checked)}
+							/>
+						</div>
+						<p class="type-label text-ink-secondary">
+							{[
+								model.isDefault ? m.admin_models_default() : null,
+								model.supportsImages ? m.admin_models_photos() : m.admin_models_no_photos(),
+								model.supportsReasoning ? m.admin_models_reasoning() : null,
+								model.pricesOverridden ? m.admin_models_manual_prices() : null,
+								m.admin_models_in_use({ count: model.usedBy })
+							]
+								.filter(Boolean)
+								.join(' · ')}
+						</p>
+						<p class="type-meta flex flex-wrap gap-x-3 gap-y-0.5 text-ink-secondary">
+							<span>
+								{m.admin_user_model_price({
+									input: formatPrice(model.inputUsdPerMtok),
+									output: formatPrice(model.outputUsdPerMtok)
+								})}
+							</span>
+							{#if model.longPrompt}
+								<span>
+									{m.admin_models_long_prompt({
+										tokens: formatTokens(model.longPrompt.aboveTokens),
+										input: formatPrice(model.longPrompt.inputUsdPerMtok),
+										output: formatPrice(model.longPrompt.outputUsdPerMtok)
 									})}
 								</span>
-								{#if model.longPrompt}
-									<span class="tabular-nums">
-										{m.admin_models_long_prompt({
-											tokens: formatTokens(model.longPrompt.aboveTokens),
-											input: formatPrice(model.longPrompt.inputUsdPerMtok),
-											output: formatPrice(model.longPrompt.outputUsdPerMtok)
-										})}
-									</span>
-								{/if}
-								<span class="tabular-nums">
-									{m.admin_models_context({ tokens: formatTokens(model.contextLength) })}
-								</span>
-								<span>{m.admin_models_in_use({ count: model.usedBy })}</span>
-							</div>
-							<div class="flex justify-end gap-1">
-								<Button
-									variant="ghost"
-									size="icon"
-									disabled={busy !== null}
-									aria-label={m.admin_models_refresh()}
-									title={m.admin_models_refresh()}
-									onclick={() => refresh(model)}
-								>
-									<RefreshCw class={busy === model.id ? 'size-4 animate-spin' : 'size-4'} />
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon"
-									disabled={busy !== null}
-									aria-label={m.admin_models_edit_prices()}
-									title={m.admin_models_edit_prices()}
-									aria-expanded={editing === model.id}
-									onclick={() => startEditing(model)}
-								>
-									<Pencil class="size-4" />
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon"
-									disabled={busy !== null || model.usedBy > 0 || model.isDefault}
-									aria-label={m.admin_models_delete()}
-									title={m.admin_models_delete()}
-									onclick={() => (deleting = model)}
-								>
-									<Trash2 class="size-4" />
-								</Button>
-							</div>
-							{#if editing === model.id}
-								<form
-									class="space-y-3 rounded-lg border p-3"
-									onsubmit={(event) => savePrices(event, model)}
-								>
-									<p class="text-muted-foreground text-xs">{m.admin_models_prices_unit()}</p>
-									<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-										{#each PRICE_FIELDS as [field, label] (field)}
-											<div class="space-y-1">
-												<Label for="{model.id}-{field}" class="text-xs">{label()}</Label>
-												<Input
-													id="{model.id}-{field}"
-													bind:value={prices[field]}
-													inputmode="decimal"
-													autocomplete="off"
-													class="h-8 text-sm tabular-nums"
-												/>
-											</div>
-										{/each}
-									</div>
-									<div class="flex justify-end gap-2">
-										<Button variant="outline" size="sm" onclick={() => (editing = null)}>
-											{m.cancel()}
-										</Button>
-										<Button type="submit" size="sm" disabled={busy !== null}>
-											{m.admin_models_save_prices()}
-										</Button>
-									</div>
-								</form>
 							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
+							<span>{m.admin_models_context({ tokens: formatTokens(model.contextLength) })}</span>
+						</p>
+						<div class="-mr-2.5 flex justify-end">
+							<HeaderAction
+								label={m.admin_models_refresh()}
+								tone="secondary"
+								disabled={busy !== null}
+								onclick={() => refresh(model)}
+							>
+								<RefreshCw class={busy === model.id ? 'size-5 animate-spin' : 'size-5'} />
+							</HeaderAction>
+							<HeaderAction
+								label={m.admin_models_edit_prices()}
+								icon={Pencil}
+								tone="secondary"
+								disabled={busy !== null}
+								aria-expanded={editing === model.id}
+								onclick={() => startEditing(model)}
+							/>
+							<HeaderAction
+								label={m.admin_models_delete()}
+								icon={Trash2}
+								tone="secondary"
+								class="hover:text-destructive"
+								disabled={busy !== null || model.usedBy > 0 || model.isDefault}
+								onclick={() => (deleting = model)}
+							/>
+						</div>
+						{#if editing === model.id}
+							<form class="flex flex-col" onsubmit={(event) => savePrices(event, model)}>
+								<SectionHeader title={m.admin_models_edit_prices()} level={3}>
+									{#snippet trailing()}
+										<span class="type-label text-ink-secondary">{m.admin_models_prices_unit()}</span
+										>
+									{/snippet}
+								</SectionHeader>
+								<div class="grid gap-x-8 sm:grid-cols-2">
+									{#each PRICE_FIELDS as [field, label] (field)}
+										<div
+											class="flex min-h-14 items-center justify-between gap-3 border-b border-hairline py-1.5"
+										>
+											<Label for="{model.id}-{field}" class="type-body-dense font-normal text-ink"
+												>{label()}</Label
+											>
+											<Input
+												id="{model.id}-{field}"
+												bind:value={prices[field]}
+												inputmode="decimal"
+												autocomplete="off"
+												class="num h-10 w-28 px-3 text-right text-[0.9375rem]"
+											/>
+										</div>
+									{/each}
+								</div>
+								<div class="flex justify-end gap-2 pt-3">
+									<Button variant="outline" size="sm" onclick={() => (editing = null)}>
+										{m.cancel()}
+									</Button>
+									<Button type="submit" size="sm" disabled={busy !== null}>
+										{m.admin_models_save_prices()}
+									</Button>
+								</div>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		{/if}
-	</Card.Content>
-</Card.Root>
+	{/if}
+</section>
 
 <AlertDialog.Root open={deleting !== null} onOpenChange={(open) => !open && (deleting = null)}>
 	<AlertDialog.Content>

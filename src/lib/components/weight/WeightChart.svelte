@@ -1,12 +1,19 @@
 <script lang="ts">
-	import { LineChart } from 'layerchart';
+	import { LineChart, Points } from 'layerchart';
 	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
-	import { curveMonotoneX } from 'd3-shape';
-	import ChartRangeSelector from '$lib/components/charts/ChartRangeSelector.svelte';
-	import Weight from '@lucide/svelte/icons/weight';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import History from '@lucide/svelte/icons/history';
-	import TrendingUp from '@lucide/svelte/icons/trending-up';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { CHART_COLORS } from '$lib/colors';
+	import {
+		LEDGER_GRID,
+		LEDGER_TICK_LABEL,
+		LEDGER_TOOLTIP,
+		shortDateTick,
+		sparseTicks
+	} from '$lib/components/charts/ledger-chart';
+	import { signed } from '$lib/components/insights/ledger-insights';
+	import { rangeLabel } from '$lib/utils/ledger-dates';
+	import { today, daysAgo, shiftDate } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 
 	type ChartPoint = {
@@ -17,21 +24,44 @@
 
 	let {
 		data,
-		onRangeChange
+		onRangeChange,
+		showRange = true,
+		initialRange = '30d'
 	}: {
 		data: ChartPoint[];
-		onRangeChange: (start: string, end: string) => void;
+		/** Called with the new window when the chart's own range control changes. */
+		onRangeChange?: (start: string, end: string) => void;
+		/** Hide the 7d/30d/90d/All control when the screen already has a range. */
+		showRange?: boolean;
+		initialRange?: string;
 	} = $props();
 
-	const ranges = [
-		{ key: '7d', label: () => m.weight_range_7d() },
-		{ key: '30d', label: () => m.weight_range_30d() },
-		{ key: '90d', label: () => m.weight_range_90d() },
-		{ key: 'all', label: () => m.weight_range_all() }
-	];
+	const rangeOptions = $derived([
+		{ value: '7d', label: m.weight_range_7d(), description: m.ledger_range_7() },
+		{ value: '30d', label: m.weight_range_30d(), description: m.ledger_range_30() },
+		{ value: '90d', label: m.weight_range_90d(), description: m.ledger_range_90() },
+		{ value: 'all', label: m.weight_range_all() }
+	]);
+	// svelte-ignore state_referenced_locally
+	let activeRange = $state(initialRange);
+
+	const selectRange = (key: string) => {
+		activeRange = key;
+		const end = today();
+		if (key === '7d') onRangeChange?.(daysAgo(7), end);
+		else if (key === '30d') onRangeChange?.(daysAgo(30), end);
+		else if (key === '90d') onRangeChange?.(daysAgo(90), end);
+		else onRangeChange?.('2000-01-01', end);
+	};
 
 	type ProjectionRange = 0 | 14 | 30 | 60;
 	let projectionDays: ProjectionRange = $state(0);
+	const projectionOptions = $derived([
+		{ value: '0', label: m.weight_projection_off() },
+		{ value: '14', label: m.weight_projection_14d() },
+		{ value: '30', label: m.weight_projection_30d() },
+		{ value: '60', label: m.weight_projection_60d() }
+	]);
 
 	function linearRegression(points: { x: number; y: number }[]) {
 		const n = points.length;
@@ -58,7 +88,7 @@
 		return linearRegression(points);
 	});
 
-	const shortLabels = $derived(data.length > 14);
+	const withWeekday = $derived(data.length + projectionDays <= 10);
 
 	const chartData = $derived.by(() => {
 		const actual = data.map((d) => {
@@ -69,40 +99,33 @@
 				projection: regression
 					? Number((regression.slope * dayIndex + regression.intercept).toFixed(1))
 					: null,
-				dateLabel: new Date(d.entry_date).toLocaleDateString(
-					undefined,
-					shortLabels ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }
-				)
+				dateLabel: shortDateTick(d.entry_date, withWeekday)
 			};
 		});
 
 		if (!regression || projectionDays === 0 || data.length === 0) return actual;
 
-		const lastDate = new Date(data[data.length - 1].entry_date);
-		const lastDayIndex = (lastDate.getTime() - firstDateMs) / 86400000;
-
+		const lastIso = data[data.length - 1].entry_date;
+		const lastDayIndex = (new Date(lastIso).getTime() - firstDateMs) / 86400000;
 		const future = [];
 		for (let i = 1; i <= projectionDays; i++) {
-			const futureDate = new Date(lastDate);
-			futureDate.setDate(futureDate.getDate() + i);
-			const dayIndex = lastDayIndex + i;
 			future.push({
 				weightKg: null as number | null,
 				movingAvg: null as number | null,
-				projection: Number((regression.slope * dayIndex + regression.intercept).toFixed(1)),
-				dateLabel: futureDate.toLocaleDateString(
-					undefined,
-					shortLabels ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }
-				)
+				projection: Number(
+					(regression.slope * (lastDayIndex + i) + regression.intercept).toFixed(1)
+				),
+				dateLabel: shortDateTick(shiftDate(lastIso, i), withWeekday)
 			});
 		}
-
 		return [...actual, ...future];
 	});
 
-	const tickStep = $derived(chartData.length > 14 ? Math.ceil(chartData.length / 5) : 1);
-	const filteredTicks = $derived(
-		chartData.filter((_, i) => i % tickStep === 0).map((d) => d.dateLabel)
+	const ticks = $derived(
+		sparseTicks(
+			chartData.map((d) => d.dateLabel),
+			4
+		)
 	);
 
 	const allValues = $derived.by(() => {
@@ -119,225 +142,158 @@
 	const yDomain = $derived([Math.floor(minWeight - padding), Math.ceil(maxWeight + padding)]);
 
 	const hasData = $derived(data.length > 0);
-	const latestPoint = $derived(data.length > 0 ? data[data.length - 1] : null);
-	const firstPoint = $derived(data.length > 0 ? data[0] : null);
-	const latestWeight = $derived(latestPoint ? Number(latestPoint.weight_kg) : null);
-	const latestMovingAvg = $derived(
-		latestPoint?.moving_avg != null ? Number(latestPoint.moving_avg) : null
-	);
+	const firstPoint = $derived(data[0] ?? null);
+	const latestPoint = $derived(data.at(-1) ?? null);
 	const rangeDelta = $derived(
 		firstPoint && latestPoint ? Number(latestPoint.weight_kg) - Number(firstPoint.weight_kg) : null
 	);
-	const rangeDateLabel = $derived(
-		firstPoint && latestPoint
-			? `${new Date(firstPoint.entry_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} - ${new Date(latestPoint.entry_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-			: null
+	const projectedWeight = $derived(
+		projectionDays === 0 ? null : (chartData.at(-1)?.projection ?? null)
 	);
 
-	const projectedWeight = $derived.by(() => {
-		if (projectionDays === 0 || chartData.length === 0) return null;
-		const last = chartData[chartData.length - 1];
-		return last.projection;
-	});
-
-	const formatWeight = (value: number | null) => (value == null ? '—' : `${value.toFixed(1)} kg`);
-	const formatDelta = (value: number | null) => {
-		if (value == null) return '—';
-		const sign = value > 0 ? '+' : '';
-		return `${sign}${value.toFixed(1)} kg`;
-	};
-
 	const config: ChartConfig = $derived({
-		weightKg: { label: m.weight_actual(), color: '#2563EB' },
-		movingAvg: { label: m.weight_trend(), color: '#059669' },
+		weightKg: { label: m.weight_actual(), color: CHART_COLORS.tertiary },
+		movingAvg: { label: m.weight_trend(), color: CHART_COLORS.ink },
 		...(projectionDays > 0
-			? { projection: { label: m.weight_projection(), color: '#8B5CF6' } }
+			? { projection: { label: m.weight_projection(), color: CHART_COLORS.secondary } }
 			: {})
 	});
 
+	// Daily values as secondary dots on a thin line, the trend as the ink line, the projection dashed.
 	const series = $derived([
-		{ key: 'weightKg', label: m.weight_actual(), color: '#2563EB' },
-		{ key: 'movingAvg', label: m.weight_trend(), color: '#059669' },
+		{
+			key: 'weightKg',
+			label: m.weight_actual(),
+			color: CHART_COLORS.tertiary,
+			props: { strokeWidth: 1 }
+		},
+		{
+			key: 'movingAvg',
+			label: m.weight_trend(),
+			color: CHART_COLORS.ink,
+			props: { strokeWidth: 2.25 }
+		},
 		...(projectionDays > 0
 			? [
 					{
 						key: 'projection',
 						label: m.weight_projection(),
-						color: '#8B5CF6',
-						props: { 'stroke-dasharray': '6 4' }
+						color: CHART_COLORS.secondary,
+						props: { strokeWidth: 1.5, 'stroke-dasharray': '5 4' }
 					}
 				]
 			: [])
 	]);
-
-	const projectionOptions: { days: ProjectionRange; label: () => string }[] = [
-		{ days: 0, label: () => m.weight_projection_off() },
-		{ days: 14, label: () => m.weight_projection_14d() },
-		{ days: 30, label: () => m.weight_projection_30d() },
-		{ days: 60, label: () => m.weight_projection_60d() }
-	];
 </script>
 
-<div class="space-y-3">
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="space-y-2">
-			<div class="flex items-center gap-2">
-				<div
-					class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400"
-				>
-					<Weight class="size-4" />
-				</div>
-				<div class="flex flex-1 items-center gap-2">
-					<h2 class="text-lg font-semibold tracking-tight">{m.weight_chart()}</h2>
-					{#if rangeDateLabel}
-						<p class="ml-auto text-xs text-muted-foreground">{rangeDateLabel}</p>
-					{/if}
-				</div>
-			</div>
+{#snippet dailyPoints()}
+	<Points seriesKey="weightKg" r={2.5} class="fill-ink-secondary" stroke="none" />
+{/snippet}
 
-			{#if hasData}
-				<div class="flex flex-wrap items-center gap-1.5">
-					<div
-						class="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/80 px-2 py-1 text-[11px] font-medium text-muted-foreground"
-					>
-						<Weight class="size-3.5 text-blue-600 dark:text-blue-400" />
-						<span>{m.weight_actual()}</span>
-						<span class="font-semibold tabular-nums text-foreground"
-							>{formatWeight(latestWeight)}</span
-						>
-					</div>
-					<div
-						class="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/80 px-2 py-1 text-[11px] font-medium text-muted-foreground"
-					>
-						<Sparkles class="size-3.5 text-emerald-600 dark:text-emerald-400" />
-						<span>{m.weight_trend()}</span>
-						<span class="font-semibold tabular-nums text-foreground"
-							>{formatWeight(latestMovingAvg)}</span
-						>
-					</div>
-					<div
-						class="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/80 px-2 py-1 text-[11px] font-medium text-muted-foreground"
-					>
-						<History class="size-3.5" />
-						<span>Δ</span>
-						<span
-							class={`font-semibold tabular-nums ${
-								rangeDelta == null
-									? 'text-foreground'
-									: rangeDelta > 0
-										? 'text-orange-600 dark:text-orange-400'
-										: rangeDelta < 0
-											? 'text-emerald-600 dark:text-emerald-400'
-											: 'text-foreground'
-							}`}
-						>
-							{formatDelta(rangeDelta)}
-						</span>
-					</div>
-					{#if projectedWeight != null}
-						<div
-							class="inline-flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-violet-50/80 px-2 py-1 text-[11px] font-medium text-muted-foreground dark:border-violet-700/60 dark:bg-violet-950/40"
-						>
-							<TrendingUp class="size-3.5 text-violet-600 dark:text-violet-400" />
-							<span>{m.weight_projected()}</span>
-							<span class="font-semibold tabular-nums text-violet-700 dark:text-violet-300"
-								>{formatWeight(projectedWeight)}</span
-							>
-						</div>
-					{/if}
-				</div>
+<div class="flex flex-col gap-3">
+	{#if showRange}
+		<SegmentedRange
+			options={rangeOptions}
+			value={activeRange}
+			onChange={selectRange}
+			label={m.weight_chart()}
+			class="self-start"
+		/>
+	{/if}
+
+	{#if hasData}
+		<div
+			class="h-60 sm:h-72"
+			role="img"
+			aria-label={m.ledger_insights_weight_chart_label({
+				first: Number(firstPoint?.weight_kg ?? 0).toFixed(1),
+				last: Number(latestPoint?.weight_kg ?? 0).toFixed(1),
+				count: data.length
+			})}
+		>
+			<ChartContainer {config} class="aspect-auto h-full w-full">
+				<LineChart
+					data={chartData}
+					x="dateLabel"
+					{series}
+					{yDomain}
+					points={dailyPoints}
+					grid={LEDGER_GRID}
+					rule={false}
+					padding={{ left: 30, bottom: 22, top: 6, right: 6 }}
+					props={{
+						xAxis: { ticks, tickLabelProps: LEDGER_TICK_LABEL },
+						yAxis: {
+							ticks: 4,
+							// The bottom tick would sit on the first date label.
+							format: (v: number) =>
+								v === yDomain[0] ? '' : Number.isInteger(v) ? String(v) : v.toFixed(1),
+							tickLabelProps: LEDGER_TICK_LABEL
+						},
+						tooltip: {
+							...LEDGER_TOOLTIP,
+							hideTotal: true,
+							item: {
+								...LEDGER_TOOLTIP.item,
+								format: (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kg`)
+							}
+						}
+					}}
+				/>
+			</ChartContainer>
+		</div>
+
+		<div class="type-label flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-secondary">
+			<span class="flex items-center gap-1.5"
+				><span class="size-1.5 rounded-full bg-ink-secondary" aria-hidden="true"
+				></span>{m.weight_actual()}</span
+			>
+			<span class="flex items-center gap-1.5"
+				><span class="h-0.5 w-4 rounded-full bg-ink" aria-hidden="true"
+				></span>{m.weight_trend()}</span
+			>
+			{#if projectionDays > 0}
+				<span class="flex items-center gap-1.5"
+					><span class="w-4 border-t-[1.5px] border-dashed border-ink-secondary" aria-hidden="true"
+					></span>{m.weight_projection()}</span
+				>
+			{/if}
+			{#if firstPoint && latestPoint && rangeDelta !== null}
+				<span class="type-meta ml-auto">
+					{rangeLabel(firstPoint.entry_date, latestPoint.entry_date)} · {signed(rangeDelta, 1)} kg
+				</span>
 			{/if}
 		</div>
 
-		<ChartRangeSelector {ranges} activeRange="30d" {onRangeChange} />
-	</div>
-
-	{#if hasData}
 		{#if canProject}
-			<div class="flex items-center gap-2">
-				<span class="text-xs font-medium text-muted-foreground">{m.weight_projection()}</span>
-				<div class="bg-muted inline-flex rounded-full p-0.5">
-					{#each projectionOptions as opt}
-						<button
-							type="button"
-							class="rounded-full px-2.5 py-1 text-xs font-medium transition-all duration-200 {projectionDays ===
-							opt.days
-								? 'bg-background text-foreground shadow-sm'
-								: 'text-muted-foreground hover:text-foreground'}"
-							onclick={() => (projectionDays = opt.days)}
-						>
-							{opt.label()}
-						</button>
-					{/each}
-				</div>
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.weight_projection()}
+					density="default"
+					divider={projectedWeight !== null}
+				>
+					{#snippet valueContent()}
+						<SegmentedRange
+							options={projectionOptions}
+							value={String(projectionDays)}
+							onChange={(v) => (projectionDays = Number(v) as ProjectionRange)}
+							label={m.weight_projection()}
+						/>
+					{/snippet}
+				</LedgerRow>
+				{#if projectedWeight !== null}
+					<LedgerRow
+						label={m.weight_projected()}
+						suffix={m.ledger_insights_in_days({ count: projectionDays })}
+						value="{projectedWeight.toFixed(1)} kg"
+						valueTone="ink"
+						density="dense"
+						divider={false}
+					/>
+				{/if}
 			</div>
 		{/if}
-
-		<div class="relative overflow-hidden rounded-xl border border-border/40 bg-card p-1">
-			<div class="absolute -top-8 right-8 h-20 w-20 rounded-full bg-blue-500/10 blur-2xl"></div>
-			<div
-				class="absolute -bottom-10 left-10 h-24 w-24 rounded-full bg-emerald-500/10 blur-2xl"
-			></div>
-			<div class="relative rounded-[0.8rem] border border-border/60 bg-background/80 p-2 sm:p-3">
-				<div class="h-64 sm:h-[18.5rem]">
-					<ChartContainer {config} class="h-full w-full">
-						<LineChart
-							data={chartData}
-							x="dateLabel"
-							{series}
-							{yDomain}
-							padding={{ left: 36, bottom: 24 }}
-							tooltipContext={true}
-							axis={true}
-							grid={true}
-							points={true}
-							rule={false}
-							props={{
-								spline: { curve: curveMonotoneX },
-								points: { r: 3 },
-								grid: { y: { class: 'stroke-muted/30 [stroke-dasharray:3_6]' } },
-								xAxis: {
-									ticks: filteredTicks,
-									tickLabelProps: { class: 'text-[11px] fill-muted-foreground/70 font-medium' }
-								},
-								yAxis: {
-									format: (v: number) => `${v.toFixed(1)}`,
-									ticks: 5,
-									tickLabelProps: {
-										class: 'text-[11px] fill-muted-foreground/70 font-medium tabular-nums'
-									}
-								},
-								tooltip: {
-									hideTotal: true,
-									root: {
-										variant: 'none',
-										classes: {
-											root: 'bg-background/95 text-foreground border border-border/60 rounded-xl shadow-xl shadow-black/5 text-xs px-3 py-2 backdrop-blur'
-										}
-									},
-									header: { class: 'font-medium text-foreground' },
-									item: {
-										format: (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kg`),
-										classes: {
-											label: 'text-muted-foreground',
-											value: 'text-foreground font-medium tabular-nums'
-										}
-									}
-								}
-							}}
-						/>
-					</ChartContainer>
-				</div>
-			</div>
-		</div>
 	{:else}
-		<div
-			class="flex h-64 items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 text-center text-sm text-muted-foreground"
-		>
-			<div class="flex items-center gap-2">
-				<Weight class="size-4" />
-				<span>{m.weight_no_entries()}</span>
-			</div>
-		</div>
+		<p class="type-body-dense py-6 text-ink-secondary">{m.weight_no_entries()}</p>
 	{/if}
 </div>

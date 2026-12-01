@@ -14,7 +14,7 @@
 	bind:this={ref}
 	aria-hidden="true"
 	data-slot="pagination-ellipsis"
-	class={cn('flex size-9 items-center justify-center', className)}
+	class={cn('flex size-11 items-center justify-center text-ink-secondary', className)}
 	{...restProps}
 >
 	<EllipsisIcon class="size-4" />

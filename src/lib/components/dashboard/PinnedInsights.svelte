@@ -1,9 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import Pin from '@lucide/svelte/icons/pin';
-	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import InsightCardHost from '$lib/components/analytics/InsightCardHost.svelte';
 	import { INSIGHT_CARDS, sourcesForCards } from '$lib/insights/registry';
 	import {
@@ -61,15 +58,16 @@
 </script>
 
 {#if cards.length > 0}
-	<DashboardCard title={m.insights_pinned_section()} Icon={Pin} tone="primary">
-		{#snippet headerRight()}
-			<Button variant="ghost" size="sm" href="/insights" class="gap-1.5">
-				{m.insights_title()}
-				<ArrowRight class="size-3.5" />
-			</Button>
-		{/snippet}
-
-		<div class="grid gap-4 lg:grid-cols-2">
+	<!-- Insights pinned from the Insights page, under one eyebrow; each card is its own ledger group. -->
+	<section class="flex flex-col gap-3" aria-labelledby="pinned-insights-heading">
+		<div class="-mb-1 flex min-h-9 items-center justify-between gap-3">
+			<h2 id="pinned-insights-heading" class="type-eyebrow text-ink-secondary">
+				{m.insights_pinned_section()}
+			</h2>
+			<SectionAction label={m.insights_title()} href="/insights">{m.insights_title()}</SectionAction
+			>
+		</div>
+		<div class="grid gap-x-14 gap-y-[22px] lg:grid-cols-2 xl:grid-cols-1">
 			{#each cards as card (card.id)}
 				<InsightCardHost
 					{card}
@@ -81,5 +79,5 @@
 				/>
 			{/each}
 		</div>
-	</DashboardCard>
+	</section>
 {/if}

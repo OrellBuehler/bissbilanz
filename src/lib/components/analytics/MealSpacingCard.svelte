@@ -1,5 +1,8 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import HourHistogram from '$lib/components/insights/HourHistogram.svelte';
+	import { clockFromMinutes } from '$lib/components/insights/ledger-insights';
 	import { extractMealTimingPatterns } from '$lib/analytics/meal-timing';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
@@ -25,19 +28,23 @@
 		return a.hourlyDistribution.map((count, hour) => ({
 			hour,
 			count,
-			pct: (count / max) * 100,
 			isPeak: count >= max * 0.7
 		}));
 	});
 
-	const peakHours = $derived.by(() =>
-		hourlyData
-			.filter((h) => h.isPeak && h.count > 0)
-			.map((h) => {
-				const d = new Date(2000, 0, 1, h.hour);
-				return d.toLocaleTimeString(undefined, { hour: 'numeric' });
-			})
+	const peakHours = $derived(hourlyData.filter((h) => h.isPeak && h.count > 0));
+
+	// The busiest hour is the one with the most meals; the earliest wins a tie.
+	const busiest = $derived(
+		peakHours.reduce<(typeof peakHours)[number] | null>(
+			(best, h) => (best === null || h.count > best.count ? h : best),
+			null
+		)
 	);
+
+	const hourLabel = (hour: number) => clockFromMinutes(hour * 60);
+	const mealsText = (count: number) =>
+		count === 1 ? m.ledger_insights_spacing_meal_one() : m.ledger_insights_spacing_meals({ count });
 
 	const sampleSize = $derived.by(() => analysis?.dailyWindows.length ?? 0);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
@@ -47,45 +54,32 @@
 	{loading}
 	title={m.analytics_meal_spacing()}
 	headline={m.analytics_meal_spacing_headline()}
+	figure={busiest ? hourLabel(busiest.hour) : undefined}
+	figureLabel={m.ledger_insights_spacing_label()}
 	{confidence}
 	{sampleSize}
-	borderColor="border-amber-500"
 >
 	{#snippet children()}
-		{@const hours = hourlyData}
-		{#if hours.some((h) => h.count > 0)}
-			<div class="space-y-2">
-				<div class="space-y-0.5">
-					{#each hours.filter((h) => h.count > 0) as h (h.hour)}
-						{@const d = new Date(2000, 0, 1, h.hour)}
-						{@const displayHour = d.toLocaleTimeString(undefined, { hour: 'numeric' })}
-						<div class="flex items-center gap-2">
-							<span class="w-10 shrink-0 text-[10px] tabular-nums text-muted-foreground">
-								{displayHour}
-							</span>
-							<div class="relative flex-1 h-4 bg-muted/40 rounded overflow-hidden">
-								<div
-									class="h-full rounded transition-all {h.isPeak
-										? 'bg-amber-500'
-										: 'bg-amber-300/60 dark:bg-amber-700/40'}"
-									style="width: {h.pct}%"
-								></div>
-							</div>
-							<span class="w-6 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
-								{h.count}
-							</span>
-						</div>
-					{/each}
-				</div>
-				{#if peakHours.length > 0}
-					<p class="text-xs text-muted-foreground">
-						{m.analytics_peak_times()}
-						<span class="font-medium text-foreground">{peakHours.join(', ')}</span>
-					</p>
-				{/if}
+		{#if analysis && peakHours.length > 0}
+			<HourHistogram
+				counts={analysis.hourlyDistribution}
+				highlight={(hour) => hourlyData[hour]?.isPeak ?? false}
+				label={m.ledger_insights_spacing_chart({
+					hours: peakHours.map((h) => hourLabel(h.hour)).join(', ')
+				})}
+			/>
+			<p class="type-label text-ink-secondary">{m.analytics_peak_times()}</p>
+			<div class="flex flex-col">
+				{#each peakHours as h (h.hour)}
+					<LedgerRow value={mealsText(h.count)} density="dense">
+						{#snippet labelContent()}
+							<span class="type-row-value-large text-ink">{hourLabel(h.hour)}</span>
+						{/snippet}
+					</LedgerRow>
+				{/each}
 			</div>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

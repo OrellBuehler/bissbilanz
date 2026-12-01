@@ -1,0 +1,19 @@
+{
+	"ledger_foods_log_food": "Log {name}",
+	"ledger_foods_select_foods": "Select foods",
+	"ledger_foods_import_csv": "Import CSV file",
+	"ledger_foods_create": "Create",
+	"ledger_foods_create_recipe": "Create recipe",
+	"ledger_foods_tab_all": "All",
+	"ledger_foods_side_column": "Tips and duplicates",
+	"ledger_foods_choose_image": "Choose photo",
+	"ledger_foods_macros": "Macros",
+	"ledger_foods_edit_food": "Edit food",
+	"ledger_foods_new_foods": "New foods",
+	"ledger_foods_already_yours": "Already in your list",
+	"ledger_foods_what_to_share": "What to share",
+	"ledger_foods_usage_entries": "Food log entries",
+	"ledger_foods_admin_of_budget": "of {budget} this month",
+	"ledger_foods_admin_sign_in": "Sign-in",
+	"ledger_foods_admin_role": "Role"
+}

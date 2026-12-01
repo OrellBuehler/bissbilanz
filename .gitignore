@@ -94,3 +94,4 @@ tests/fixtures/catalog/bad.jsonl
 *.p12
 /store/promo/out/
 coverage/
+project.inlang/cache/

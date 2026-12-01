@@ -1,19 +1,15 @@
 <script lang="ts">
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
 	import RecipeSuggestionRow from '$lib/components/recipe-suggestions/RecipeSuggestionRow.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import MacroColumns, { type MacroColumn } from '$lib/components/ledger/MacroColumns.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import {
-		MACRO_TEXT_CLASS,
-		MACRO_LABEL_CLASS,
-		MACRO_CARD_BG_CLASS,
-		type MacroKey
-	} from '$lib/utils/colors';
 	import { formatKcal, formatGrams } from '$lib/utils/number';
-	import Target from '@lucide/svelte/icons/target';
-	import CookingPot from '@lucide/svelte/icons/cooking-pot';
-	import PartyPopper from '@lucide/svelte/icons/party-popper';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import { DEFAULT_MEAL_TYPES, mergeMealTypes, resolveMealTypeForMinute } from '$lib/utils/meals';
 	import { sumEntries, remainingBudget } from '$lib/utils/nutrition';
 	import {
@@ -113,34 +109,21 @@
 			: []
 	);
 
-	const remainingRows: { key: MacroKey; label: string; value: string; size: string }[] = $derived(
+	// What is left of today's goals: never below zero, like the mobile apps.
+	const remainingColumns = $derived<MacroColumn[]>(
 		remaining
-			? [
-					{
-						key: 'calories',
-						label: m.macro_calories(),
-						value: formatKcal(Math.max(0, remaining.calories)),
-						size: 'text-lg'
-					},
-					{
-						key: 'protein',
-						label: m.macro_protein(),
-						value: `${formatGrams(Math.max(0, remaining.protein))}g`,
-						size: 'text-base'
-					},
-					{
-						key: 'carbs',
-						label: m.macro_carbs(),
-						value: `${formatGrams(Math.max(0, remaining.carbs))}g`,
-						size: 'text-base'
-					},
-					{
-						key: 'fat',
-						label: m.macro_fat(),
-						value: `${formatGrams(Math.max(0, remaining.fat))}g`,
-						size: 'text-base'
-					}
-				]
+			? (
+					[
+						['protein', m.macro_protein(), remaining.protein],
+						['carbs', m.macro_carbs(), remaining.carbs],
+						['fat', m.macro_fat(), remaining.fat]
+					] as const
+				).map(([key, label, value]) => ({
+					key,
+					label,
+					value: formatGrams(Math.max(0, value)),
+					suffix: ' g'
+				}))
 			: []
 	);
 
@@ -174,7 +157,7 @@
 
 		if (error) return;
 
-		toast.info(m.favorites_logged_toast({ name: suggestion.name, meal: mealType }), {
+		toast.info(m.favorites_logged_toast({ name: suggestion.name, meal: mealLabel(mealType) }), {
 			action: data?.entry
 				? {
 						label: m.favorites_undo(),
@@ -228,68 +211,70 @@
 	};
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4">
-	{#if loading}
-		<p class="text-muted-foreground">{m.favorites_loading()}</p>
-	{:else if !goals}
-		<div class="flex flex-col items-center gap-4 py-12 text-center">
-			<Target class="size-16 text-muted-foreground/40" />
-			<p class="text-muted-foreground">{m.recipe_suggestions_no_goals_desc()}</p>
-			<Button variant="outline" href="/goals">{m.recipe_suggestions_set_goals()}</Button>
-		</div>
-	{:else}
-		<DashboardCard
-			title={m.recipe_suggestions_remaining_title()}
-			Icon={Target}
-			tone="primary"
-			class="@container"
-		>
-			<div class="grid grid-cols-2 gap-2 text-sm @lg:grid-cols-4">
-				{#each remainingRows as row (row.key)}
-					<div class="rounded-2xl px-3 py-2.5 {MACRO_CARD_BG_CLASS[row.key]}">
-						<div class="text-[11px] font-medium {MACRO_LABEL_CLASS[row.key]}">
-							{row.label}
-						</div>
-						<div class="mt-1 {row.size} font-bold tabular-nums {MACRO_TEXT_CLASS[row.key]}">
-							{row.value}
-						</div>
-					</div>
-				{/each}
-			</div>
-		</DashboardCard>
+<svelte:head>
+	<title>{m.nav_recipe_suggestions()} — {m.app_title()}</title>
+</svelte:head>
 
-		{#if recipes.length === 0}
-			<div class="flex flex-col items-center gap-4 py-12 text-center">
-				<CookingPot class="size-16 text-muted-foreground/40" />
-				<p class="text-muted-foreground">{m.recipe_suggestions_no_recipes_desc()}</p>
-				<Button variant="outline" href="/recipes">{m.favorites_browse_recipes()}</Button>
-			</div>
-		{:else if goalReached}
-			<div class="flex flex-col items-center gap-4 py-12 text-center">
-				<PartyPopper class="size-16 text-muted-foreground/40" />
-				<p class="font-medium">{m.recipe_suggestions_goal_reached_title()}</p>
-				<p class="text-muted-foreground">{m.recipe_suggestions_goal_reached_desc()}</p>
-			</div>
-		{:else if suggestions.length === 0}
-			<div class="flex flex-col items-center gap-4 py-12 text-center">
-				<CookingPot class="size-16 text-muted-foreground/40" />
-				<p class="text-muted-foreground">{m.recipe_suggestions_no_fit_desc()}</p>
-			</div>
-		{:else}
-			<div class="space-y-2">
-				{#each suggestions as suggestion (suggestion.id)}
-					<RecipeSuggestionRow
-						name={suggestion.name}
-						imageUrl={suggestion.imageUrl}
-						isFavorite={suggestion.isFavorite}
-						servings={suggestion.servings}
-						macros={suggestion.macros}
-						fit={suggestion.fit}
-						onTap={() => handleTap(suggestion)}
+<div class="flex flex-col gap-[22px]">
+	<ScreenHeader
+		eyebrow={m.dashboard_recipe_suggestions_title()}
+		title={m.nav_recipe_suggestions()}
+	/>
+
+	{#if loading}
+		<p class="type-label py-6 text-ink-secondary">{m.favorites_loading()}</p>
+	{:else if !goals}
+		<EmptyState title={m.recipe_suggestions_no_goals_desc()}>
+			{#snippet actions()}
+				<Button variant="outline" href="/goals">{m.recipe_suggestions_set_goals()}</Button>
+			{/snippet}
+		</EmptyState>
+	{:else}
+		<div class="grid gap-x-14 gap-y-[22px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+			<section class="flex min-w-0 flex-col gap-[22px]" aria-labelledby="remaining-heading">
+				<div class="flex flex-col gap-2">
+					<h2 id="remaining-heading" class="type-eyebrow text-ink-secondary">
+						{m.recipe_suggestions_remaining_title()}
+					</h2>
+					<HeroNumber
+						value={formatKcal(Math.max(0, remaining?.calories ?? 0))}
+						unit={m.ledger_kcal()}
+						size="figure"
 					/>
-				{/each}
+				</div>
+				<MacroColumns columns={remainingColumns} />
+			</section>
+
+			<div class="min-w-0">
+				{#if recipes.length === 0}
+					<EmptyState title={m.recipe_suggestions_no_recipes_desc()}>
+						{#snippet actions()}
+							<Button variant="outline" href="/recipes">{m.favorites_browse_recipes()}</Button>
+						{/snippet}
+					</EmptyState>
+				{:else if goalReached}
+					<EmptyState
+						title={m.recipe_suggestions_goal_reached_title()}
+						message={m.recipe_suggestions_goal_reached_desc()}
+					/>
+				{:else if suggestions.length === 0}
+					<EmptyState title={m.recipe_suggestions_no_fit_desc()} />
+				{:else}
+					<LedgerSection title={m.ledger_day_suggestions()} id="recipe-suggestions">
+						{#each suggestions as suggestion (suggestion.id)}
+							<RecipeSuggestionRow
+								name={suggestion.name}
+								isFavorite={suggestion.isFavorite}
+								servings={suggestion.servings}
+								macros={suggestion.macros}
+								fit={suggestion.fit}
+								onTap={() => handleTap(suggestion)}
+							/>
+						{/each}
+					</LedgerSection>
+				{/if}
 			</div>
-		{/if}
+		</div>
 	{/if}
 </div>
 
@@ -308,7 +293,6 @@
 <FavoriteMealPicker
 	bind:open={mealPickerOpen}
 	itemName={pendingLog?.suggestion.name ?? ''}
-	imageUrl={pendingLog?.suggestion.imageUrl}
 	{mealOptions}
 	onConfirm={handleMealConfirm}
 	onClose={() => {

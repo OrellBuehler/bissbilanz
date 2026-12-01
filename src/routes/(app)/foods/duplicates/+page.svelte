@@ -1,20 +1,19 @@
 <script lang="ts">
 	import type { DexieFood } from '$lib/db/types';
-	import { goto } from '$app/navigation';
 	import { browser } from '$app/env';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import GitMerge from '@lucide/svelte/icons/git-merge';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
+	import { duplicateReasonLabel } from '$lib/components/foods/duplicates';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
-	import { formatKcal } from '$lib/utils/number';
+	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
 
 	type DuplicateGroup = components['schemas']['FoodDuplicateGroup'];
 	type Food = components['schemas']['Food'];
@@ -59,73 +58,44 @@
 	}
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4 pb-4">
-	<div class="flex items-center gap-2">
-		<Button variant="ghost" size="icon" onclick={() => goto('/foods')}>
-			<ArrowLeft class="size-4" />
-		</Button>
-		<div class="min-w-0 flex-1">
-			<h1 class="truncate text-lg font-semibold">{m.foods_duplicates_title()}</h1>
-			<p class="text-xs text-muted-foreground">{m.foods_duplicates_description()}</p>
-		</div>
-	</div>
+<!-- Duplicate foods: one Ledger group per suspected duplicate, "Resolve" opens the merge. -->
+<div class="flex flex-col gap-[22px]">
+	<ScreenHeader
+		title={m.foods_duplicates_title()}
+		backHref="/foods"
+		backLabel={m.foods_duplicates_back()}
+	/>
+	<p class="type-label max-w-prose text-ink-secondary">{m.foods_duplicates_description()}</p>
 
 	{#if loading}
-		<div class="space-y-2">
-			<Skeleton class="h-24 w-full" />
-			<Skeleton class="h-24 w-full" />
-		</div>
+		<p class="type-label py-6 text-ink-secondary" role="status">{m.favorites_loading()}</p>
 	{:else if groups.length === 0}
-		<div class="rounded-md border bg-card p-8 text-center">
-			<p class="text-sm text-muted-foreground">{m.foods_duplicates_empty()}</p>
-		</div>
+		<EmptyState title={m.foods_duplicates_empty()} />
 	{:else}
-		<div class="space-y-3">
-			{#each groups as group (group.reason + ':' + group.key)}
-				<Card.Root>
-					<Card.Header class="pb-3">
-						<div class="flex items-center justify-between gap-2">
-							<Badge variant="outline" class="text-[10px]">
-								{group.reason === 'barcode'
-									? m.foods_duplicates_reason_barcode()
-									: group.reason === 'name_brand'
-										? m.foods_duplicates_reason_name_brand()
-										: m.foods_duplicates_reason_similar()}
-							</Badge>
-							<Button size="sm" onclick={() => resolve(group)}>
-								<GitMerge class="mr-2 size-4" />
-								{m.foods_duplicates_resolve()}
-							</Button>
-						</div>
-					</Card.Header>
-					<Card.Content class="space-y-2 pb-4">
-						{#each group.foods as food (food.id)}
-							{@const full = foodById.get(food.id)}
-							<div
-								class="flex items-center justify-between gap-3 rounded-md border bg-background p-2.5"
-							>
-								<div class="min-w-0 flex-1">
-									<div class="flex items-center gap-2">
-										<span class="truncate text-sm font-medium">{food.name}</span>
-										{#if food.barcode}
-											<Badge variant="secondary" class="font-mono text-[10px]">
-												{food.barcode}
-											</Badge>
-										{/if}
-									</div>
-									{#if food.brand}
-										<p class="truncate text-xs text-muted-foreground">{food.brand}</p>
-									{/if}
-								</div>
-								{#if full}
-									<div class="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-										{formatKcal(full.calories)} kcal
-									</div>
-								{/if}
-							</div>
-						{/each}
-					</Card.Content>
-				</Card.Root>
+		<div class="grid gap-x-14 gap-y-[22px] md:grid-cols-2">
+			{#each groups as group, index (group.reason + ':' + group.key)}
+				<LedgerSection id="duplicate-group-{index}" title={duplicateReasonLabel(group.reason)}>
+					{#snippet trailing()}
+						<SectionAction
+							label="{m.foods_duplicates_resolve()}: {group.foods.map((f) => f.name).join(', ')}"
+							onclick={() => resolve(group)}
+						>
+							{m.foods_duplicates_resolve()}
+						</SectionAction>
+					{/snippet}
+					{#each group.foods as food (food.id)}
+						{@const full = foodById.get(food.id)}
+						<PickRow name={food.name} calories={full?.calories} href="/foods/{food.id}">
+							{#snippet detail()}
+								{#if food.brand}{food.brand}{/if}{#if food.barcode}<span class="type-meta"
+										>{food.brand ? ' · ' : ''}{food.barcode}</span
+									>{/if}{#if !food.brand && !food.barcode && full}<span class="type-meta"
+										>{macroLine(full)}</span
+									>{/if}
+							{/snippet}
+						</PickRow>
+					{/each}
+				</LedgerSection>
 			{/each}
 		</div>
 	{/if}

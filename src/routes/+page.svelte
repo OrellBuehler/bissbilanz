@@ -24,6 +24,9 @@
 	import Scissors from '@lucide/svelte/icons/scissors';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import Seo from '$lib/components/Seo.svelte';
+	import PublicShell from '$lib/components/public/PublicShell.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import StripeBuyButton from '$lib/components/StripeBuyButton.svelte';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import {
@@ -128,6 +131,13 @@
 		}
 	];
 
+	// The three screens shown under the hero, left to right.
+	const screens = [
+		{ screen: 'dashboard', alt: m.landing_hero_image_dashboard },
+		{ screen: 'insights-dark', alt: m.landing_hero_image_insights },
+		{ screen: 'weight', alt: m.landing_hero_image_weight }
+	];
+
 	const apps = [
 		{
 			icon: Globe,
@@ -209,220 +219,171 @@
 	jsonLd={structuredData}
 />
 
-<div class="min-h-screen bg-background text-foreground">
-	<!-- Header -->
-	<header
-		class="sticky top-0 z-50 border-b border-outline-variant/15 bg-background/80 backdrop-blur-sm"
-	>
-		<div class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-			<span class="font-heading text-xl font-bold tracking-tight">{m.app_title()}</span>
-			<div class="flex items-center gap-2">
-				<Button variant="ghost" href="#features" class="hidden sm:inline-flex">
-					{m.landing_cta_secondary()}
-				</Button>
-				<Button href="/login">
-					{m.auth_login()}
-				</Button>
-			</div>
-		</div>
-	</header>
+{#snippet betaButtons()}
+	<Button variant="outline" size="lg" href={testflightUrl} target="_blank" rel="noopener">
+		<Apple />
+		{m.landing_cta_beta()}
+	</Button>
+	<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
+		<Smartphone />
+		{m.landing_cta_beta_android()}
+	</Button>
+{/snippet}
 
-	<!-- Hero -->
-	<section class="overflow-hidden px-6 pt-24 text-center">
-		<div class="mx-auto max-w-3xl">
-			<div
-				class="mb-8 inline-flex items-center rounded-full bg-muted px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-			>
-				{m.landing_badge()}
+<PublicShell sticky donateHref="#support">
+	{#snippet nav()}
+		<Button variant="ghost" href="#features" class="hidden sm:inline-flex">
+			{m.landing_cta_secondary()}
+		</Button>
+		<Button href="/login" size="sm">{m.auth_login()}</Button>
+	{/snippet}
+
+	<!-- Hero: a large calm title, the calls to action, then the app in plain frames. -->
+	<section class="pt-16 pb-6 sm:pt-24">
+		<div class="mx-auto flex max-w-5xl flex-col gap-14 px-6">
+			<div class="flex max-w-3xl flex-col gap-6">
+				<p class="type-eyebrow text-ink-secondary">{m.landing_badge()}</p>
+				<h1
+					class="text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-ink sm:text-[4.25rem]"
+				>
+					{m.landing_headline_1()}<br />
+					<span class="text-ink-secondary">{m.landing_headline_2()}</span>
+				</h1>
+				<p class="max-w-xl text-[1.125rem] leading-relaxed text-ink-secondary">
+					<NumText text={m.landing_subheading()} />
+				</p>
+				<div class="flex flex-col gap-2.5 pt-2 sm:flex-row sm:flex-wrap">
+					<Button size="lg" href="/login">
+						{m.landing_cta_primary()}
+						<ArrowRight />
+					</Button>
+					{@render betaButtons()}
+				</div>
+				<p class="type-label text-ink-secondary">{m.landing_hero_platforms()}</p>
 			</div>
-			<h1
-				class="font-heading mb-6 text-5xl font-extrabold leading-[1.1] tracking-tight sm:text-6xl"
-			>
-				{m.landing_headline_1()}<br />
-				<span class="text-primary">{m.landing_headline_2()}</span>
-			</h1>
-			<p class="mx-auto mb-10 max-w-xl text-lg leading-relaxed text-muted-foreground">
-				{m.landing_subheading()}
-			</p>
-			<div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
-				<Button size="lg" href="/login">
-					{m.landing_cta_primary()}
-				</Button>
-				<Button variant="outline" size="lg" href={testflightUrl} target="_blank" rel="noopener">
-					<Apple />
-					{m.landing_cta_beta()}
-				</Button>
-				<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
-					<Smartphone />
-					{m.landing_cta_beta_android()}
-				</Button>
-			</div>
-			<p class="mt-6 text-sm text-muted-foreground">{m.landing_hero_platforms()}</p>
-		</div>
-		<div
-			class="relative mx-auto mt-16 aspect-[10/9] max-w-2xl [mask-image:linear-gradient(to_bottom,black_72%,transparent)] sm:aspect-[10/7]"
-		>
-			<img
-				src={heroImage('insights-dark')}
-				alt={m.landing_hero_image_insights()}
-				width="652"
-				height="1358"
-				decoding="async"
-				class="absolute left-0 top-[9%] h-auto w-[40%] -rotate-6 drop-shadow-xl sm:left-[6%] sm:w-[34%]"
-			/>
-			<img
-				src={heroImage('weight')}
-				alt={m.landing_hero_image_weight()}
-				width="652"
-				height="1358"
-				decoding="async"
-				class="absolute right-0 top-[9%] h-auto w-[40%] rotate-6 drop-shadow-xl sm:right-[6%] sm:w-[34%]"
-			/>
-			<img
-				src={heroImage('dashboard')}
-				alt={m.landing_hero_image_dashboard()}
-				width="652"
-				height="1358"
-				fetchpriority="high"
-				class="absolute left-1/2 top-0 h-auto w-[48%] -translate-x-1/2 drop-shadow-2xl sm:w-[40%]"
-			/>
+
+			<ul class="grid grid-cols-3 gap-3 sm:gap-6">
+				{#each screens as { screen, alt }, i (screen)}
+					<li class="rounded-xl border border-hairline p-2 sm:p-6">
+						<img
+							src={heroImage(screen)}
+							alt={alt()}
+							width="652"
+							height="1358"
+							decoding="async"
+							fetchpriority={i === 0 ? 'high' : undefined}
+							loading={i === 0 ? undefined : 'lazy'}
+							class="mx-auto h-auto w-full max-w-[17rem]"
+						/>
+					</li>
+				{/each}
+			</ul>
 		</div>
 	</section>
 
-	<!-- Features -->
-	<section id="features" class="bg-surface-container/50 px-6 py-24">
-		<div class="mx-auto max-w-5xl">
-			<h2 class="font-heading mb-16 text-center text-3xl font-bold tracking-tight">
+	<!-- Features as a ledger: three columns of hairline-ruled entries. -->
+	<section id="features" class="scroll-mt-20 py-20" aria-labelledby="features-title">
+		<div class="mx-auto flex max-w-5xl flex-col gap-10 px-6">
+			<h2
+				id="features-title"
+				class="max-w-2xl text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[2.25rem]"
+			>
 				{m.landing_features_title()}
 			</h2>
-			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+			<ul class="grid border-t-[1.5px] border-ink sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
 				{#each features as feature (feature.title)}
 					{@const Icon = feature.icon}
-					<div class="rounded-2xl bg-surface-container-low p-6">
-						<Icon class="mb-4 text-primary" size={24} />
-						<h3 class="mb-2 flex flex-wrap items-center gap-2 font-semibold">
-							{feature.title()}
+					<li class="flex gap-3.5 border-b border-hairline py-5">
+						<Icon class="mt-0.5 size-5 shrink-0 text-ink-secondary" strokeWidth={1.8} />
+						<div class="flex min-w-0 flex-col gap-1">
+							<h3 class="type-body font-semibold text-ink">{feature.title()}</h3>
+							<p class="type-body-dense text-ink-secondary">
+								<NumText text={feature.desc()} />
+							</p>
 							{#if feature.platform}
-								<span
-									class="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground"
-								>
-									{feature.platform()}
-								</span>
+								<p class="type-eyebrow pt-1 text-ink-secondary">{feature.platform()}</p>
 							{/if}
-						</h3>
-						<p class="text-sm leading-relaxed text-muted-foreground">
-							{feature.desc()}
-						</p>
-					</div>
+						</div>
+					</li>
 				{/each}
-			</div>
+			</ul>
 		</div>
 	</section>
 
-	<!-- Apps -->
-	<section id="apps" class="px-6 py-24">
-		<div class="mx-auto max-w-5xl">
-			<h2 class="font-heading mb-3 text-center text-3xl font-bold tracking-tight">
-				{m.landing_apps_title()}
-			</h2>
-			<p class="mx-auto mb-16 max-w-xl text-center text-muted-foreground">
-				{m.landing_apps_subtitle()}
-			</p>
-			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+	<!-- Apps: one column per platform, each with its way in. -->
+	<section id="apps" class="py-20" aria-labelledby="apps-title">
+		<div class="mx-auto flex max-w-5xl flex-col gap-10 px-6">
+			<div class="flex max-w-2xl flex-col gap-3">
+				<h2
+					id="apps-title"
+					class="text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] text-ink sm:text-[2.25rem]"
+				>
+					{m.landing_apps_title()}
+				</h2>
+				<p class="text-[1.0625rem] leading-relaxed text-ink-secondary">
+					{m.landing_apps_subtitle()}
+				</p>
+			</div>
+			<ul class="grid gap-x-10 border-t-[1.5px] border-ink sm:grid-cols-3">
 				{#each apps as app (app.title)}
 					{@const Icon = app.icon}
-					<div
-						class="flex flex-col rounded-2xl border border-outline-variant/15 bg-surface-container-low p-6"
-					>
-						<Icon class="mb-4 text-primary" size={24} />
-						<h3 class="mb-2 font-semibold">{app.title()}</h3>
-						<p class="mb-6 text-sm leading-relaxed text-muted-foreground">{app.desc()}</p>
+					<li class="flex flex-col gap-3 border-b border-hairline py-6">
+						<Icon class="size-5 text-ink" strokeWidth={1.8} />
+						<h3 class="type-body font-semibold text-ink">{app.title()}</h3>
+						<p class="type-body-dense flex-1 text-ink-secondary">{app.desc()}</p>
 						<Button
 							variant="outline"
-							class="mt-auto w-full"
+							class="mt-2 w-full sm:w-auto sm:self-start"
 							href={app.href}
 							target={app.external ? '_blank' : undefined}
 							rel={app.external ? 'noopener' : undefined}
 						>
 							{app.cta()}
 						</Button>
-					</div>
+					</li>
 				{/each}
+			</ul>
+		</div>
+	</section>
+
+	<!-- Closing call to action. -->
+	<section class="pt-6 pb-20" aria-labelledby="cta-title">
+		<div class="mx-auto max-w-5xl px-6">
+			<div class="flex flex-col gap-6 border-t-[1.5px] border-ink pt-12">
+				<h2
+					id="cta-title"
+					class="text-[2rem] leading-tight font-semibold tracking-[-0.035em] text-ink sm:text-[2.75rem]"
+				>
+					{m.landing_cta_headline()}
+				</h2>
+				<p class="max-w-xl text-[1.0625rem] leading-relaxed text-ink-secondary">
+					{m.landing_cta_subtext()}
+				</p>
+				<div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+					<Button size="lg" href="/login">
+						{m.landing_cta_primary()}
+						<ArrowRight />
+					</Button>
+					{@render betaButtons()}
+				</div>
 			</div>
 		</div>
 	</section>
 
-	<!-- CTA -->
-	<section class="bg-surface-container/50 px-6 py-24 text-center">
-		<div class="mx-auto max-w-2xl">
-			<h2 class="font-heading mb-4 text-4xl font-bold tracking-tight">
-				{m.landing_cta_headline()}
-			</h2>
-			<p class="mb-8 text-muted-foreground">{m.landing_cta_subtext()}</p>
-			<div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
-				<Button size="lg" href="/login">
-					{m.landing_cta_primary()}
-				</Button>
-				<Button variant="outline" size="lg" href={testflightUrl} target="_blank" rel="noopener">
-					<Apple />
-					{m.landing_cta_beta()}
-				</Button>
-				<Button variant="outline" size="lg" href={playTestingUrl} target="_blank" rel="noopener">
-					<Smartphone />
-					{m.landing_cta_beta_android()}
-				</Button>
+	<!-- Donations. -->
+	<section id="support" class="scroll-mt-20 pb-24" aria-labelledby="support-title">
+		<div class="mx-auto max-w-5xl px-6">
+			<div class="flex flex-col gap-4 border-t border-hairline pt-12">
+				<h2 id="support-title" class="text-[1.375rem] font-semibold tracking-[-0.02em] text-ink">
+					{m.landing_support_headline()}
+				</h2>
+				<p class="max-w-2xl text-base leading-relaxed text-ink-secondary">
+					{m.landing_support_text()}
+				</p>
+				<div class="pt-2">
+					<StripeBuyButton />
+				</div>
 			</div>
 		</div>
 	</section>
-
-	<!-- Support -->
-	<section id="support" class="px-6 py-24 text-center">
-		<div class="mx-auto max-w-2xl">
-			<h2 class="font-heading mb-4 text-3xl font-bold tracking-tight">
-				{m.landing_support_headline()}
-			</h2>
-			<p class="mb-8 text-muted-foreground">{m.landing_support_text()}</p>
-			<div class="flex justify-center">
-				<StripeBuyButton />
-			</div>
-		</div>
-	</section>
-
-	<!-- Footer -->
-	<footer class="border-t border-outline-variant/15 px-6 py-8">
-		<div
-			class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 text-sm text-muted-foreground sm:flex-row"
-		>
-			<span class="font-heading font-bold">{m.app_title()}</span>
-			<Button
-				variant="link"
-				href="/privacy"
-				class="h-auto p-0 text-sm text-muted-foreground hover:text-foreground"
-			>
-				{m.landing_footer_privacy()}
-			</Button>
-			<Button
-				variant="link"
-				href="/help"
-				class="h-auto p-0 text-sm text-muted-foreground hover:text-foreground"
-			>
-				{m.landing_footer_help()}
-			</Button>
-			<Button
-				variant="link"
-				href="/support"
-				class="h-auto p-0 text-sm text-muted-foreground hover:text-foreground"
-			>
-				{m.landing_footer_support()}
-			</Button>
-			<Button
-				variant="link"
-				href="#support"
-				class="h-auto p-0 text-sm text-muted-foreground hover:text-foreground"
-			>
-				{m.landing_footer_donate()}
-			</Button>
-			<span>© {new Date().getFullYear()} {m.app_title()}</span>
-		</div>
-	</footer>
-</div>
+</PublicShell>
