@@ -42,7 +42,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -225,7 +227,14 @@ fun DashboardScreen(navController: NavController) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
-                title = dayLabel(selectedDate),
+                title = {
+                    Text(
+                        dayLabel(selectedDate),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag(DashboardTestTags.DAY_TITLE),
+                    )
+                },
                 eyebrow = dayEyebrow(selectedDate),
                 scrollBehavior = scrollBehavior,
                 actions = {
@@ -455,6 +464,7 @@ fun DashboardScreen(navController: NavController) {
                                                         navController.navigate("daylog/$selectedDate?entry=${entry.id}")
                                                     },
                                                     onAddClick = { openLogFood(meal, selectedDate.toString()) },
+                                                    modifier = Modifier.testTag(DashboardTestTags.meal(meal)),
                                                 )
                                             }
 
@@ -566,6 +576,12 @@ fun DashboardScreen(navController: NavController) {
             }
         }
     }
+}
+
+object DashboardTestTags {
+    const val DAY_TITLE = "dashboardDayTitle"
+
+    fun meal(mealType: String) = "dashboardMeal-$mealType"
 }
 
 /** "MONDAY, 30 NOV" above "Today"; just the weekday when the title is already the date. */

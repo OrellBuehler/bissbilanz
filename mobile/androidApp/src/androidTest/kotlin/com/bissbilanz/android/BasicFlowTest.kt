@@ -3,7 +3,6 @@ package com.bissbilanz.android
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -15,36 +14,25 @@ class BasicFlowTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+    private val today get() = composeTestRule.string(R.string.weight_widget_today)
+    private val yesterday get() = composeTestRule.string(R.string.dashboard_yesterday)
+
     @Test
     fun navigateToPreviousDay() {
-        composeTestRule.waitUntil(timeoutMillis = 30_000) {
-            try {
-                composeTestRule.onNodeWithText("Today").assertIsDisplayed()
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
+        composeTestRule.waitForNode(dayTitle(today))
 
-        composeTestRule.onNodeWithContentDescription("Previous day").performClick()
-        composeTestRule.onNodeWithText("Yesterday").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(composeTestRule.string(R.string.dashboard_previous_day)).performClick()
+        composeTestRule.waitForNode(dayTitle(yesterday)).assertIsDisplayed()
     }
 
     @Test
     fun navigateToNextDayAndBack() {
-        composeTestRule.waitUntil(timeoutMillis = 30_000) {
-            try {
-                composeTestRule.onNodeWithText("Today").assertIsDisplayed()
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
+        composeTestRule.waitForNode(dayTitle(today))
 
-        composeTestRule.onNodeWithContentDescription("Previous day").performClick()
-        composeTestRule.onNodeWithText("Yesterday").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(composeTestRule.string(R.string.dashboard_previous_day)).performClick()
+        composeTestRule.waitForNode(dayTitle(yesterday)).assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Next day").performClick()
-        composeTestRule.onNodeWithText("Today").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(composeTestRule.string(R.string.dashboard_next_day)).performClick()
+        composeTestRule.waitForNode(dayTitle(today)).assertIsDisplayed()
     }
 }
