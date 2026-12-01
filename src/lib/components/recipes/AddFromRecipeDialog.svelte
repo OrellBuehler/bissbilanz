@@ -1,14 +1,15 @@
 <script lang="ts">
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Search from '@lucide/svelte/icons/search';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import BookCopy from '@lucide/svelte/icons/book-copy';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { db } from '$lib/db';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import type { DexieRecipe } from '$lib/db/types';
@@ -30,6 +31,8 @@
 	};
 
 	let { open = $bindable(false), existingCount, excludeRecipeId = null, onAdd }: Props = $props();
+
+	const amountId = $props.id();
 
 	const recipesQuery = useLiveQuery(() => recipeService.allRecipes());
 	const recipes = $derived(recipesQuery.value ?? []);
@@ -72,7 +75,11 @@
 
 	let wasOpen = false;
 	$effect(() => {
-		if (open && !wasOpen) reset();
+		if (open && !wasOpen) {
+			reset();
+			// The list reads the local mirror; make sure every recipe is in it.
+			void recipeService.refresh();
+		}
 		wasOpen = open;
 	});
 
@@ -125,114 +132,140 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>{m.add_from_recipe_title()}</Dialog.Title>
-			<Dialog.Description>{m.add_from_recipe_description()}</Dialog.Description>
-		</Dialog.Header>
-
-		{#if !selected}
-			<div class="relative">
-				<Search class="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-				<Input placeholder={m.recipes_search_placeholder()} bind:value={query} class="pl-8" />
-			</div>
-			{#if recipes.length === 0}
-				<p class="py-6 text-center text-sm text-muted-foreground">{m.recipes_no_recipes()}</p>
-			{:else if visibleRecipes.length === 0}
-				<p class="py-6 text-center text-sm text-muted-foreground">{m.recipes_no_results()}</p>
-			{:else}
-				<ul class="max-h-[50dvh] space-y-1 overflow-y-auto">
-					{#each visibleRecipes as recipe (recipe.id)}
-						<li>
-							<button
-								type="button"
-								class="flex min-h-12 w-full items-center gap-3 rounded-md p-2 text-left transition-colors hover:bg-accent/50"
-								onclick={() => pick(recipe)}
-							>
-								<FoodThumbnail name={recipe.name} imageUrl={recipe.imageUrl} size="sm" />
-								<span class="min-w-0 flex-1">
-									<span class="block truncate font-medium">{recipe.name}</span>
-									<span class="block text-xs text-muted-foreground">
-										{m.recipes_servings({ count: recipe.totalServings })}
-									</span>
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{:else}
-			<div class="space-y-4">
-				<div class="flex items-center gap-2">
-					<Button
+	<Dialog.Content
+		showCloseButton={false}
+		class="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[30rem]"
+	>
+		<div class="flex shrink-0 items-start justify-between gap-2 px-6 pt-5 pb-3">
+			<div class="flex min-w-0 items-start gap-1">
+				{#if selected}
+					<button
 						type="button"
-						variant="ghost"
-						size="icon"
+						class="-ml-3 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-raised"
 						aria-label={m.common_back()}
 						onclick={back}
 					>
-						<ArrowLeft class="size-4" />
-					</Button>
-					<span class="min-w-0 flex-1 truncate font-medium">{selected.name}</span>
-				</div>
-
-				{#if hasCookedWeight}
-					<ToggleGroup.Root
-						type="single"
-						variant="outline"
-						class="w-full"
-						value={mode}
-						onValueChange={(value) => {
-							if (!value) return;
-							mode = value as 'servings' | 'grams';
-							amount = mode === 'servings' ? selected!.totalServings : selected!.cookedWeight;
-						}}
-					>
-						<ToggleGroup.Item value="servings" class="flex-1">
-							{m.add_from_recipe_mode_servings()}
-						</ToggleGroup.Item>
-						<ToggleGroup.Item value="grams" class="flex-1">
-							{m.add_from_recipe_mode_grams()}
-						</ToggleGroup.Item>
-					</ToggleGroup.Root>
+						<ChevronLeft class="size-[22px]" strokeWidth={2} />
+					</button>
 				{/if}
+				<div class="flex min-w-0 flex-col gap-0.5 pt-1.5">
+					<p class="type-eyebrow truncate text-ink-secondary">
+						{selected ? m.add_from_recipe_title() : m.recipe_form_ingredients()}
+					</p>
+					<Dialog.Title class="min-w-0 break-words">
+						{selected ? selected.name : m.add_from_recipe_title()}
+					</Dialog.Title>
+				</div>
+			</div>
+			<HeaderTextAction dismiss class="-mr-3" onclick={() => (open = false)}>
+				{m.ledger_close()}
+			</HeaderTextAction>
+		</div>
 
-				<div class="space-y-1.5">
-					<Label for="add-from-recipe-amount">{m.add_from_recipe_amount()}</Label>
-					<div class="flex items-center gap-3">
-						<NumberInput id="add-from-recipe-amount" class="w-28" min="0" bind:value={amount} />
-						<span class="text-sm text-muted-foreground">
-							{mode === 'servings'
-								? m.add_from_recipe_servings_hint({ count: String(selected.totalServings) })
-								: m.add_from_recipe_grams_hint({ grams: String(selected.cookedWeight) })}
-						</span>
-					</div>
-					{#if factor == null}
-						<p class="text-xs text-destructive">{m.add_from_recipe_invalid_amount()}</p>
-					{:else if previewKcal != null}
-						<p class="text-sm font-medium text-blue-500">
-							{m.add_from_recipe_preview({ kcal: formatKcal(previewKcal) })}
-						</p>
+		<div class="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
+			{#if !selected}
+				<Dialog.Description class="type-label pb-3 text-ink-secondary">
+					{m.add_from_recipe_description()}
+				</Dialog.Description>
+				<OutlinedField
+					icon={Search}
+					type="search"
+					placeholder={m.recipes_search_placeholder()}
+					label={m.recipes_search_placeholder()}
+					bind:value={query}
+				/>
+				<div class="mt-3 flex flex-col">
+					{#if recipes.length === 0}
+						<p class="type-label py-6 text-ink-secondary">{m.recipes_no_recipes()}</p>
+					{:else if visibleRecipes.length === 0}
+						<p class="type-label py-6 text-ink-secondary">{m.recipes_no_results()}</p>
+					{:else}
+						{#each visibleRecipes as recipe (recipe.id)}
+							<LedgerRow
+								density="picker"
+								label={recipe.name}
+								onclick={() => pick(recipe)}
+								value={recipe.calories != null ? formatKcal(recipe.calories) : undefined}
+								valueTone="ink"
+							>
+								{#snippet labelContent()}
+									<span class="type-body min-w-0 break-words text-ink">{recipe.name}</span>
+									<span class="type-label text-ink-secondary">
+										<NumText
+											format={(v) => m.ledger_day_servings_count({ count: v })}
+											value={recipe.totalServings}
+										/>
+									</span>
+								{/snippet}
+							</LedgerRow>
+						{/each}
 					{/if}
 				</div>
+			{:else}
+				<div class="flex flex-col gap-5">
+					{#if hasCookedWeight}
+						<SegmentedRange
+							mono={false}
+							fill
+							label={m.add_from_recipe_amount()}
+							value={mode}
+							options={[
+								{ value: 'servings', label: m.add_from_recipe_mode_servings() },
+								{ value: 'grams', label: m.add_from_recipe_mode_grams() }
+							]}
+							onChange={(value) => {
+								mode = value as 'servings' | 'grams';
+								amount = mode === 'servings' ? selected!.totalServings : selected!.cookedWeight;
+							}}
+						/>
+					{/if}
 
-				{#if loading}
-					<p class="text-sm text-muted-foreground">{m.add_from_recipe_loading()}</p>
-				{/if}
-				{#if error}
-					<p class="text-sm text-destructive" role="alert">{error}</p>
-				{/if}
+					<div class="grid gap-2">
+						<Label for="{amountId}-amount">{m.add_from_recipe_amount()}</Label>
+						<div class="flex items-center gap-3">
+							<NumberInput
+								id="{amountId}-amount"
+								class="w-28 text-right font-mono"
+								min="0"
+								bind:value={amount}
+							/>
+							<span class="type-label text-ink-secondary">
+								{mode === 'servings'
+									? m.add_from_recipe_servings_hint({ count: String(selected.totalServings) })
+									: m.add_from_recipe_grams_hint({ grams: String(selected.cookedWeight) })}
+							</span>
+						</div>
+					</div>
 
-				<Button
-					type="button"
-					class="w-full"
-					disabled={loading || factor == null || sourceIngredients.length === 0}
-					onclick={confirm}
-				>
-					<BookCopy class="size-4" />
-					{m.add_from_recipe_confirm()}
-				</Button>
-			</div>
-		{/if}
+					{#if factor == null}
+						<p class="type-label text-destructive">{m.add_from_recipe_invalid_amount()}</p>
+					{:else if previewKcal != null}
+						<p class="type-label text-ink-secondary">
+							<NumText
+								format={(v) => m.add_from_recipe_preview({ kcal: v })}
+								value={formatKcal(previewKcal)}
+							/>
+						</p>
+					{/if}
+
+					{#if loading}
+						<p class="type-label text-ink-secondary">{m.add_from_recipe_loading()}</p>
+					{/if}
+					{#if error}
+						<p class="type-label text-destructive" role="alert">{error}</p>
+					{/if}
+
+					<Button
+						type="button"
+						size="lg"
+						class="w-full"
+						disabled={loading || factor == null || sourceIngredients.length === 0}
+						onclick={confirm}
+					>
+						{m.add_from_recipe_confirm()}
+					</Button>
+				</div>
+			{/if}
+		</div>
 	</Dialog.Content>
 </Dialog.Root>

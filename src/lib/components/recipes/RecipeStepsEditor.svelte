@@ -1,21 +1,12 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
-	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
-	import Plus from '@lucide/svelte/icons/plus';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import PhotoField from './PhotoField.svelte';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
-	import {
-		MAX_RECIPE_STEPS,
-		MAX_RECIPE_STEP_TEXT,
-		moveStep,
-		newStepDraft,
-		type StepDraft
-	} from '$lib/utils/recipe-steps';
+	import { MAX_RECIPE_STEP_TEXT, moveStep, type StepDraft } from '$lib/utils/recipe-steps';
 
 	type Props = {
 		steps: StepDraft[];
@@ -26,11 +17,6 @@
 	let { steps = $bindable(), onUploadImage }: Props = $props();
 
 	let uploadingKey = $state<string | null>(null);
-
-	const addStep = () => {
-		if (steps.length >= MAX_RECIPE_STEPS) return;
-		steps = [...steps, newStepDraft()];
-	};
 
 	const removeStep = (index: number) => {
 		steps = steps.filter((_, i) => i !== index);
@@ -53,48 +39,42 @@
 	};
 </script>
 
-<div class="space-y-3">
+<!-- One block per step: "STEP 1" with move/remove, the text, an optional photo. Hairlines between. -->
+<ol class="flex flex-col">
 	{#each steps as step, i (step.key)}
-		<div class="space-y-2 rounded-lg border p-3">
-			<div class="flex items-center gap-1">
-				<span
-					class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-					aria-hidden="true"
+		<li class="flex flex-col gap-2.5 border-b border-hairline pt-2 pb-4">
+			<div class="flex min-h-11 items-center gap-1">
+				<span class="type-eyebrow flex-1 text-ink">{m.recipe_form_step_label({ n: i + 1 })}</span>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					disabled={i === 0}
+					aria-label={m.recipe_form_step_move_up({ n: i + 1 })}
+					onclick={() => move(i, -1)}
 				>
-					{i + 1}
-				</span>
-				<span class="ml-1 text-sm font-medium">{m.recipe_form_step_label({ n: i + 1 })}</span>
-				<div class="ml-auto flex items-center">
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						disabled={i === 0}
-						aria-label={m.recipe_form_step_move_up({ n: i + 1 })}
-						onclick={() => move(i, -1)}
-					>
-						<ChevronUp class="size-4" />
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						disabled={i === steps.length - 1}
-						aria-label={m.recipe_form_step_move_down({ n: i + 1 })}
-						onclick={() => move(i, 1)}
-					>
-						<ChevronDown class="size-4" />
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						aria-label={m.recipe_form_step_remove({ n: i + 1 })}
-						onclick={() => removeStep(i)}
-					>
-						<Trash2 class="size-4 text-destructive" />
-					</Button>
-				</div>
+					<ChevronUp class="size-5" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					disabled={i === steps.length - 1}
+					aria-label={m.recipe_form_step_move_down({ n: i + 1 })}
+					onclick={() => move(i, 1)}
+				>
+					<ChevronDown class="size-5" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					class="-mr-2.5 text-destructive hover:text-destructive"
+					aria-label={m.recipe_form_step_remove({ n: i + 1 })}
+					onclick={() => removeStep(i)}
+				>
+					<X class="size-5" />
+				</Button>
 			</div>
 			<Textarea
 				bind:value={step.text}
@@ -104,67 +84,22 @@
 				aria-label={m.recipe_form_step_label({ n: i + 1 })}
 			/>
 			{#if onUploadImage}
-				<div class="flex items-center gap-2">
-					{#if step.imageUrl}
-						<div class="relative">
-							<img
-								src={step.imageUrl}
-								alt={m.recipe_cook_step_image({ n: i + 1 })}
-								class="size-20 rounded-lg border object-cover"
-							/>
-							<Button
-								type="button"
-								variant="secondary"
-								size="icon"
-								class="absolute -right-2 -top-2 size-6 rounded-full shadow"
-								aria-label={m.recipe_form_step_remove_photo({ n: i + 1 })}
-								onclick={() => (step.imageUrl = null)}
-							>
-								<X class="size-3" />
-							</Button>
-						</div>
-					{/if}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={uploadingKey !== null}
-						aria-label={m.recipe_form_step_add_photo({ n: i + 1 })}
-						onclick={(e) => {
-							const input = e.currentTarget.parentElement?.querySelector('input[type=file]');
-							(input as HTMLInputElement | null)?.click();
-						}}
-					>
-						{#if uploadingKey === step.key}
-							<Spinner class="size-4" />
-						{:else}
-							<ImagePlus class="size-4" />
-						{/if}
-						<span class="hidden sm:inline">{m.image_upload_label()}</span>
-					</Button>
-					<input
-						type="file"
-						accept="image/*"
-						class="hidden"
-						tabindex="-1"
-						onchange={async (e) => {
-							const input = e.currentTarget;
-							await pickImage(step.key, input.files?.[0]);
-							input.value = '';
-						}}
-					/>
-				</div>
+				<PhotoField
+					label={m.recipe_cook_step_image({ n: i + 1 })}
+					imageUrl={step.imageUrl}
+					uploading={uploadingKey === step.key}
+					onUpload={(file) => pickImage(step.key, file)}
+					onRemove={() => {
+						step.imageUrl = null;
+					}}
+					addLabel={m.recipe_form_step_add_photo({ n: i + 1 })}
+					removeLabel={m.recipe_form_step_remove_photo({ n: i + 1 })}
+				/>
 			{/if}
-		</div>
+		</li>
+	{:else}
+		<li class="type-label flex min-h-10 items-center border-b border-hairline text-ink-secondary">
+			{m.ledger_day_no_steps()}
+		</li>
 	{/each}
-	<Button
-		variant="outline"
-		size="sm"
-		type="button"
-		disabled={steps.length >= MAX_RECIPE_STEPS}
-		onclick={addStep}
-	>
-		<Plus class="size-4" />
-		{m.recipe_form_add_step()}
-	</Button>
-</div>
+</ol>

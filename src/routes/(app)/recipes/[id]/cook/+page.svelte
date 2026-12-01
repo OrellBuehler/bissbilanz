@@ -7,17 +7,17 @@
 	import { db } from '$lib/db';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
+	import { foodService } from '$lib/services/food-service.svelte';
 	import { pendingIdsFor } from '$lib/stores/offline-queue';
-	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
+	import { openLogFood } from '$lib/stores/log-food.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import X from '@lucide/svelte/icons/x';
+	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import CirclePlus from '@lucide/svelte/icons/circle-plus';
-	import ChefHat from '@lucide/svelte/icons/chef-hat';
 	import * as m from '$lib/paraglide/messages';
+	import { cn } from '$lib/utils';
 	import { resolveSwipe } from '$lib/utils/swipe';
 	import { createScreenWakeLock } from '$lib/utils/wake-lock';
 	import { formatIngredientAmount } from '$lib/utils/recipe-steps';
@@ -63,10 +63,11 @@
 	const next = () => goTo(pageIndex + 1);
 	const previous = () => goTo(pageIndex - 1);
 
-	const close = () => goto('/recipes');
-	const logRecipe = () => {
-		requestQuickAction({ type: 'add-food', recipeId: id });
-		goto('/home');
+	// Back to the recipe; the recipe list when it no longer exists.
+	const close = () => goto(recipe ? `/recipes/${id}` : '/recipes');
+	const logRecipe = async () => {
+		await goto(`/recipes/${id}`);
+		openLogFood({ recipeId: id });
 	};
 
 	let startX = 0;
@@ -104,6 +105,8 @@
 	$effect(() => {
 		if (!browser) return;
 		fetched = false;
+		// Ingredient names come from the foods mirror.
+		void foodService.refresh();
 		void pendingIdsFor('recipes')
 			.then((pending) => (pending.has(id) ? undefined : recipeService.refreshById(id)))
 			.finally(() => (fetched = true));
@@ -117,12 +120,6 @@
 			void wakeLock.release();
 		};
 	});
-
-	const perServingCalories = $derived(
-		recipe?.calories != null && recipe.totalServings > 0
-			? Math.round(recipe.calories / recipe.totalServings)
-			: null
-	);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -130,37 +127,46 @@
 	<title>{recipe?.name ?? m.recipe_start_cooking()}</title>
 </svelte:head>
 
-<div
-	class="fixed inset-0 z-[100] flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
->
-	<header class="flex items-center gap-2 px-3 pt-2">
-		<Button variant="ghost" size="icon-lg" aria-label={m.recipe_cook_close()} onclick={close}>
-			<X class="size-5" />
-		</Button>
-		<div class="min-w-0 flex-1">
-			<p class="truncate text-xs text-muted-foreground">{recipe?.name ?? ''}</p>
-			<h1 class="text-lg font-semibold leading-tight" aria-live="polite">{title}</h1>
-		</div>
-	</header>
+<!-- Cooking mode: a calm full-screen page per step, one action bar at the bottom. -->
+<div class="fixed inset-0 z-[100] flex flex-col bg-ground text-ink pt-[env(safe-area-inset-top)]">
+	<div class="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-4 px-6 pt-3 md:px-10 md:pt-6">
+		<header class="flex min-h-11 items-start gap-3">
+			<HeaderTextAction
+				dismiss
+				class="-ml-3 shrink-0"
+				aria-label={m.recipe_cook_close()}
+				onclick={close}
+			>
+				{m.ledger_close()}
+			</HeaderTextAction>
+			<div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
+				<p class="type-eyebrow truncate text-ink-secondary">{recipe?.name ?? ''}</p>
+				<h1 class="type-title text-ink" aria-live="polite">{title}</h1>
+			</div>
+		</header>
+
+		{#if recipe && steps.length > 0}
+			<div
+				class="flex gap-1.5"
+				role="progressbar"
+				aria-label={m.recipe_cook_page_indicator({ current: pageIndex + 1, total: lastPage + 1 })}
+				aria-valuemin={1}
+				aria-valuemax={lastPage + 1}
+				aria-valuenow={pageIndex + 1}
+			>
+				{#each { length: lastPage + 1 } as _, i (i)}
+					<div
+						class={cn(
+							'h-1.5 flex-1 rounded-[3px] transition-colors',
+							i <= pageIndex ? 'bg-ink' : 'bg-hairline'
+						)}
+					></div>
+				{/each}
+			</div>
+		{/if}
+	</div>
 
 	{#if recipe && steps.length > 0}
-		<div
-			class="flex gap-1 px-4 py-3"
-			role="progressbar"
-			aria-label={m.recipe_cook_page_indicator({ current: pageIndex + 1, total: lastPage + 1 })}
-			aria-valuemin={1}
-			aria-valuemax={lastPage + 1}
-			aria-valuenow={pageIndex + 1}
-		>
-			{#each { length: lastPage + 1 } as _, i}
-				<div
-					class="h-1.5 flex-1 rounded-full transition-colors {i <= pageIndex
-						? 'bg-primary'
-						: 'bg-muted'}"
-				></div>
-			{/each}
-		</div>
-
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<main
 			class="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain"
@@ -170,64 +176,65 @@
 		>
 			{#key pageIndex}
 				<div
-					class="mx-auto flex min-h-full w-full max-w-3xl flex-col px-5 py-4"
+					class="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-6 pb-8 md:px-10"
 					in:fly={{ x: reduceMotion ? 0 : direction * 48, duration: reduceMotion ? 0 : 180 }}
 				>
 					{#if pageIndex === 0}
-						<p class="mb-1 text-sm text-muted-foreground">
-							{m.recipe_cook_servings({ count: recipe.totalServings })}
-							{#if perServingCalories !== null}
-								·
-								<span class="font-medium text-blue-500">{perServingCalories} kcal</span>
-							{/if}
-						</p>
-						<p class="mb-4 text-sm text-muted-foreground">{m.recipe_cook_ingredients_hint()}</p>
-						<ul class="space-y-1">
+						<p class="type-label pb-5 text-ink-secondary">{m.recipe_cook_ingredients_hint()}</p>
+						<SectionHeader title={m.recipe_cook_servings({ count: recipe.totalServings })} />
+						<ul class="flex flex-col">
 							{#each ingredients as ingredient (ingredient.id)}
 								<li>
 									<label
-										class="flex min-h-12 cursor-pointer items-center gap-4 rounded-xl px-2 py-2 text-lg active:bg-accent"
+										class="flex min-h-14 cursor-pointer items-center gap-4 border-b border-hairline py-2"
 									>
 										<Checkbox
-											class="size-6 rounded-md"
+											class="size-6"
 											checked={checked[ingredient.id] ?? false}
 											onCheckedChange={(v) => (checked[ingredient.id] = v === true)}
 										/>
 										<span
-											class="min-w-0 flex-1 {checked[ingredient.id]
-												? 'text-muted-foreground line-through'
-												: ''}"
+											class={cn(
+												'type-body min-w-0 flex-1 break-words',
+												checked[ingredient.id] ? 'text-ink-secondary line-through' : 'text-ink'
+											)}
 										>
-											<span class="font-semibold">
-												{formatIngredientAmount(ingredient.quantity, ingredient.servingUnit)}
-											</span>
 											{foodName(ingredient.foodId)}
+										</span>
+										<span class="type-row-value-large shrink-0 text-ink-secondary">
+											{formatIngredientAmount(ingredient.quantity, ingredient.servingUnit)}
 										</span>
 									</label>
 								</li>
 							{/each}
 						</ul>
 					{:else if step}
+						<p class="type-eyebrow pb-3 text-ink-secondary">
+							{m.recipe_form_step_label({ n: pageIndex })}
+						</p>
+						<p
+							class="text-[1.5rem] leading-[1.45] font-normal tracking-[-0.01em] whitespace-pre-line text-ink sm:text-[1.75rem]"
+						>
+							{step.text}
+						</p>
 						{#if step.imageUrl}
 							<img
 								src={step.imageUrl}
 								alt={m.recipe_cook_step_image({ n: pageIndex })}
-								class="mb-5 max-h-[40dvh] w-full rounded-2xl border bg-muted object-contain"
+								class="mt-6 max-h-[40dvh] w-full rounded-xl object-contain"
 							/>
 						{/if}
-						<p class="whitespace-pre-line text-2xl leading-relaxed sm:text-3xl">{step.text}</p>
 					{:else}
-						<div class="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-							<CircleCheck class="size-16 text-green-500" />
-							<h2 class="text-2xl font-semibold">{m.recipe_cook_finished_title()}</h2>
-							<p class="max-w-sm text-muted-foreground">{m.recipe_cook_finished_body()}</p>
-							<div class="mt-2 flex w-full max-w-xs flex-col gap-3">
-								<Button size="lg" onclick={logRecipe}>
-									<CirclePlus class="size-5" />
+						<!-- "Done" is the bottom bar's action here; the page offers logging. -->
+						<div class="flex flex-col gap-6">
+							<p
+								class="text-[1.5rem] leading-[1.45] font-normal tracking-[-0.01em] text-ink sm:text-[1.75rem]"
+							>
+								{m.recipe_cook_finished_body()}
+							</p>
+							<div>
+								<Button size="lg" variant="outline" onclick={logRecipe}>
 									{m.recipe_cook_log()}
-								</Button>
-								<Button size="lg" variant="outline" onclick={close}>
-									{m.recipe_cook_done()}
 								</Button>
 							</div>
 						</div>
@@ -236,39 +243,44 @@
 			{/key}
 		</main>
 
-		<footer class="flex gap-3 border-t px-4 py-3">
-			<Button
-				variant="outline"
-				size="lg"
-				class="h-12 flex-1"
-				disabled={pageIndex === 0}
-				onclick={previous}
-			>
-				<ChevronLeft class="size-5" />
-				{m.recipe_cook_back()}
-			</Button>
-			{#if pageIndex < lastPage}
-				<Button size="lg" class="h-12 flex-1" onclick={next}>
-					{m.recipe_cook_next()}
-					<ChevronRight class="size-5" />
+		<footer
+			class="shrink-0 border-t border-hairline bg-ground px-6 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:pb-6"
+		>
+			<div class="mx-auto flex w-full max-w-3xl gap-2.5 md:px-4">
+				<Button
+					variant="outline"
+					size="lg"
+					class="min-w-0 flex-1"
+					disabled={pageIndex === 0}
+					onclick={previous}
+				>
+					<ChevronLeft class="size-5" />
+					{m.recipe_cook_back()}
 				</Button>
-			{:else}
-				<Button size="lg" class="h-12 flex-1" onclick={close}>
-					{m.recipe_cook_done()}
-				</Button>
-			{/if}
+				{#if pageIndex < lastPage}
+					<Button size="lg" class="min-w-0 flex-1" onclick={next}>
+						{m.recipe_cook_next()}
+						<ChevronRight class="size-5" />
+					</Button>
+				{:else}
+					<Button size="lg" class="min-w-0 flex-1" onclick={close}>
+						{m.recipe_cook_done()}
+					</Button>
+				{/if}
+			</div>
 		</footer>
 	{:else if detail.loading || (!recipe && !fetched)}
 		<div class="flex-1"></div>
 	{:else}
-		<div class="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-			<ChefHat class="size-12 text-muted-foreground" />
-			<p class="text-lg">
+		<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 pt-8 md:px-10">
+			<p class="type-body text-ink">
 				{recipe ? m.recipe_cook_no_steps() : m.recipe_cook_not_found()}
 			</p>
-			<Button size="lg" variant="outline" onclick={close}>
-				{m.recipe_cook_back_to_recipes()}
-			</Button>
+			<div>
+				<Button variant="outline" onclick={close}>
+					{recipe ? m.common_back() : m.recipe_cook_back_to_recipes()}
+				</Button>
+			</div>
 		</div>
 	{/if}
 </div>

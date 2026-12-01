@@ -1,33 +1,39 @@
 <script lang="ts">
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
-	import FavoriteCard from '$lib/components/favorites/FavoriteCard.svelte';
-	import FavoritesGrid from '$lib/components/favorites/FavoritesGrid.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
-	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import PickRow from '$lib/components/favorites/PickRow.svelte';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { DEFAULT_MEAL_TYPES, mergeMealTypes, resolveMealTypeForMinute } from '$lib/utils/meals';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import { today } from '$lib/utils/dates';
+	import { perServing } from '$lib/utils/recipe-serving';
 	import { api } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
-	import Heart from '@lucide/svelte/icons/heart';
 	import * as m from '$lib/paraglide/messages';
 	import { browser } from '$app/env';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { favoritesService } from '$lib/services/favorites-service.svelte';
+	import { foodService } from '$lib/services/food-service.svelte';
+	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import * as Sentry from '@sentry/sveltekit';
 
 	type FavoriteItem = {
 		id: string;
 		name: string;
+		brand: string | null;
 		imageUrl: string | null;
+		/** Per serving. */
 		calories: number;
 		protein: number;
 		carbs: number;
 		fat: number;
 		type: 'food' | 'recipe';
-		logCount: number;
 	};
 
+	let tab = $state<'foods' | 'recipes'>('foods');
 	let tapAction: 'instant' | 'picker' = $state('instant');
 	let mealAssignmentMode: 'time_based' | 'ask_meal' = $state('time_based');
 	let favoriteMealTimeframes: Array<{ mealType: string; startMinute: number; endMinute: number }> =
@@ -43,38 +49,51 @@
 	const favQuery = useLiveQuery(() => favoritesService.favorites());
 
 	const foods = $derived<FavoriteItem[]>(
-		(favQuery.value?.foods ?? []).map((f) => ({
-			id: f.id,
-			name: f.name,
-			imageUrl: f.imageUrl,
-			calories: f.calories,
-			protein: f.protein,
-			carbs: f.carbs,
-			fat: f.fat,
-			type: 'food' as const,
-			logCount: 0
-		}))
+		(favQuery.value?.foods ?? [])
+			.map((f) => ({
+				id: f.id,
+				name: f.name,
+				brand: f.brand ?? null,
+				imageUrl: f.imageUrl,
+				calories: f.calories,
+				protein: f.protein,
+				carbs: f.carbs,
+				fat: f.fat,
+				type: 'food' as const
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name))
 	);
 
+	// Recipes are cached with whole-recipe totals; a row shows and logs one serving.
 	const recipes = $derived<FavoriteItem[]>(
-		(favQuery.value?.recipes ?? []).map((r) => ({
-			id: r.id,
-			name: r.name,
-			imageUrl: r.imageUrl,
-			calories: r.calories ?? 0,
-			protein: r.protein ?? 0,
-			carbs: r.carbs ?? 0,
-			fat: r.fat ?? 0,
-			type: 'recipe' as const,
-			logCount: 0
-		}))
+		(favQuery.value?.recipes ?? [])
+			.map((r) => {
+				const per = perServing(r);
+				return {
+					id: r.id,
+					name: r.name,
+					brand: null,
+					imageUrl: r.imageUrl,
+					calories: per.calories,
+					protein: per.protein,
+					carbs: per.carbs,
+					fat: per.fat,
+					type: 'recipe' as const
+				};
+			})
+			.sort((a, b) => a.name.localeCompare(b.name))
 	);
 
 	const loading = $derived(!favQuery.value && !prefsLoaded);
+	const items = $derived(tab === 'foods' ? foods : recipes);
 
 	$effect(() => {
 		if (browser) {
-			favoritesService.refresh();
+			// The list reads the local mirror: make sure foods and recipes are in it
+			// (a fresh device may not have opened either list yet).
+			void Promise.all([foodService.refresh(), recipeService.refresh()]).then(() =>
+				favoritesService.refresh()
+			);
 			loadPreferences();
 		}
 	});
@@ -123,7 +142,7 @@
 
 		if (error) return;
 
-		toast.info(m.favorites_logged_toast({ name: item.name, meal }), {
+		toast.info(m.favorites_logged_toast({ name: item.name, meal: mealLabel(meal) }), {
 			action: data?.entry
 				? {
 						label: m.favorites_undo(),
@@ -176,68 +195,64 @@
 		mealPickerOpen = false;
 		pendingLog = null;
 	};
+
+	const tabs = $derived([
+		{ id: 'foods', label: m.favorites_foods_tab(), count: foods.length },
+		{ id: 'recipes', label: m.favorites_recipes_tab(), count: recipes.length }
+	]);
 </script>
 
-<div class="mx-auto max-w-4xl space-y-4">
+<svelte:head>
+	<title>{m.favorites_title()} — {m.app_title()}</title>
+</svelte:head>
+
+<div class="flex flex-col gap-[22px]">
+	<ScreenHeader title={m.favorites_title()} />
+
 	{#if loading}
-		<p class="text-muted-foreground">{m.favorites_loading()}</p>
+		<p class="type-label py-6 text-ink-secondary">{m.favorites_loading()}</p>
 	{:else}
-		<Tabs.Root value="foods">
-			<Tabs.List class="w-full">
-				<Tabs.Trigger value="foods">{m.favorites_foods_tab()}</Tabs.Trigger>
-				<Tabs.Trigger value="recipes">{m.favorites_recipes_tab()}</Tabs.Trigger>
-			</Tabs.List>
-
-			<Tabs.Content value="foods" class="mt-4">
-				{#if foods.length === 0}
-					<div class="flex flex-col items-center gap-4 py-12 text-center">
-						<Heart class="size-16 text-muted-foreground/40" />
-						<p class="text-muted-foreground">{m.favorites_empty()}</p>
-						<Button variant="outline" href="/foods">{m.favorites_browse_foods()}</Button>
-					</div>
+		<div class="flex flex-col">
+			<UnderlineTabs
+				{tabs}
+				value={tab}
+				onChange={(id) => (tab = id as typeof tab)}
+				label={m.favorites_title()}
+				idPrefix="favorites"
+			/>
+			<div role="tabpanel" id="favorites-panel-{tab}" aria-labelledby="favorites-tab-{tab}">
+				{#if items.length === 0}
+					<EmptyState
+						title={tab === 'foods' ? m.favorites_empty() : m.favorites_empty_recipes()}
+						message={m.ledger_day_favorites_hint()}
+					>
+						{#snippet actions()}
+							<Button variant="outline" href={tab === 'foods' ? '/foods' : '/recipes'}>
+								{tab === 'foods' ? m.favorites_browse_foods() : m.favorites_browse_recipes()}
+							</Button>
+						{/snippet}
+					</EmptyState>
 				{:else}
-					<FavoritesGrid>
-						{#each foods as item (item.id)}
-							<FavoriteCard
-								name={item.name}
-								imageUrl={item.imageUrl}
-								calories={item.calories}
-								protein={item.protein}
-								carbs={item.carbs}
-								fat={item.fat}
-								type={item.type}
-								onTap={() => handleTap(item)}
-							/>
+					<ul class="grid xl:grid-cols-2 xl:gap-x-14">
+						{#each items as item (item.id)}
+							<li class="min-w-0">
+								<PickRow
+									name={item.name}
+									prefix={item.brand}
+									macros={item}
+									kcal={item.calories}
+									href={item.type === 'food' ? `/foods/${item.id}` : `/recipes/${item.id}`}
+									onAdd={() => handleTap(item)}
+									addLabel={tapAction === 'picker'
+										? m.ledger_day_log_item({ name: item.name })
+										: m.ledger_add_one({ name: item.name })}
+								/>
+							</li>
 						{/each}
-					</FavoritesGrid>
+					</ul>
 				{/if}
-			</Tabs.Content>
-
-			<Tabs.Content value="recipes" class="mt-4">
-				{#if recipes.length === 0}
-					<div class="flex flex-col items-center gap-4 py-12 text-center">
-						<Heart class="size-16 text-muted-foreground/40" />
-						<p class="text-muted-foreground">{m.favorites_empty_recipes()}</p>
-						<Button variant="outline" href="/recipes">{m.favorites_browse_recipes()}</Button>
-					</div>
-				{:else}
-					<FavoritesGrid>
-						{#each recipes as item (item.id)}
-							<FavoriteCard
-								name={item.name}
-								imageUrl={item.imageUrl}
-								calories={item.calories}
-								protein={item.protein}
-								carbs={item.carbs}
-								fat={item.fat}
-								type={item.type}
-								onTap={() => handleTap(item)}
-							/>
-						{/each}
-					</FavoritesGrid>
-				{/if}
-			</Tabs.Content>
-		</Tabs.Root>
+			</div>
+		</div>
 	{/if}
 </div>
 
@@ -255,7 +270,6 @@
 <FavoriteMealPicker
 	bind:open={mealPickerOpen}
 	itemName={pendingLog?.item.name ?? ''}
-	imageUrl={pendingLog?.item.imageUrl}
 	{mealOptions}
 	onConfirm={handleMealConfirm}
 	onClose={() => {

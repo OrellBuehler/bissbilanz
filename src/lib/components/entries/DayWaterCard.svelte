@@ -1,9 +1,9 @@
 <script lang="ts">
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import { Progress } from '$lib/components/ui/progress/index.js';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
@@ -14,7 +14,7 @@
 		MAX_WATER_ML
 	} from '$lib/utils/day-properties';
 	import { inputText } from '$lib/utils/number';
-	import GlassWater from '@lucide/svelte/icons/glass-water';
+	import LedgerBar from '$lib/components/ledger/LedgerBar.svelte';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
 
@@ -72,58 +72,52 @@
 	};
 </script>
 
-{#snippet waterProgress()}
-	<span class="text-xs tabular-nums text-muted-foreground">
-		{m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
-	</span>
-{/snippet}
-
-<DashboardCard
-	title={m.day_water_title()}
-	Icon={GlassWater}
-	tone="neutral"
-	headerRight={waterProgress}
->
-	<div class="space-y-2">
-		<Progress
-			value={waterPercent}
-			class="h-2 bg-cyan-500/15 [&>[data-slot=progress-indicator]]:bg-cyan-500"
+<!-- Water: the day's millilitres against the goal on a thin bar, quick adds and a field. -->
+<section class="flex flex-col" aria-labelledby="day-water-heading-{date}">
+	<SectionHeader id="day-water-heading-{date}" title={m.day_water_title()}>
+		{#snippet trailing()}
+			<span class="num flex h-9 items-center text-sm font-semibold text-ink">
+				{m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
+			</span>
+			{#if waterMl > 0}
+				<SectionAction label={m.day_water_clear()} icon={X} tone="secondary" onclick={clearWater} />
+			{/if}
+		{/snippet}
+	</SectionHeader>
+	<div class="flex flex-col gap-3 pt-3">
+		<LedgerBar
+			value={waterPercent / 100}
+			fillClass="bg-ink"
+			label={m.day_water_title()}
+			valueText={m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
 		/>
-		<div class="flex flex-wrap items-center gap-2">
-			<Button variant="outline" size="sm" onclick={() => addWater(250)}>
+		<div class="flex items-center gap-2">
+			<Button variant="outline" size="sm" class="font-mono" onclick={() => addWater(250)}>
 				{m.day_water_add({ amount: 250 })}
 			</Button>
-			<Button variant="outline" size="sm" onclick={() => addWater(500)}>
+			<Button variant="outline" size="sm" class="font-mono" onclick={() => addWater(500)}>
 				{m.day_water_add({ amount: 500 })}
 			</Button>
-			<div class="flex items-center gap-1.5">
-				<Label class="sr-only" for="day-water-input">{m.day_water_input_label()}</Label>
+			<Label class="sr-only" for="day-water-input-{date}">{m.day_water_input_label()}</Label>
+			<div class="relative min-w-0 flex-1">
 				<Input
-					id="day-water-input"
+					id="day-water-input-{date}"
 					type="number"
 					inputmode="numeric"
 					min="0"
 					max={MAX_WATER_ML}
 					step="50"
-					class="h-9 w-24"
+					class="h-9 pr-10 text-right font-mono"
 					bind:value={waterDraft}
 					oninput={() => (waterDirty = true)}
 					onblur={commitWater}
 					onkeydown={(e: KeyboardEvent) => e.key === 'Enter' && commitWater()}
 				/>
-				<span class="text-xs text-muted-foreground">{m.day_unit_ml()}</span>
-			</div>
-			{#if waterMl > 0}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="size-9"
-					aria-label={m.day_water_clear()}
-					onclick={clearWater}
+				<span
+					class="type-label pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-secondary"
+					aria-hidden="true">{m.day_unit_ml()}</span
 				>
-					<X class="size-4" />
-				</Button>
-			{/if}
+			</div>
 		</div>
 	</div>
-</DashboardCard>
+</section>

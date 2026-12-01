@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { shortDayLabel } from '$lib/utils/ledger-dates';
+	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
@@ -8,6 +11,7 @@
 	import {
 		RUNNING_TARGET_OPTIONS,
 		formatDuration,
+		localDateOf,
 		fromDateTimeInput,
 		toDateTimeInput,
 		type CompletedFast
@@ -64,21 +68,78 @@
 	};
 </script>
 
-<ResponsiveModal bind:open title={m.fasting_edit_title()}>
-	{#snippet children()}
-		<div class="space-y-4 px-4 pb-4 md:px-0">
-			<div class="space-y-2">
-				<Label for="fasting-edit-start">{m.fasting_field_start()}</Label>
-				<Input id="fasting-edit-start" type="datetime-local" bind:value={startValue} />
-			</div>
-			<div class="space-y-2">
-				<Label for="fasting-edit-end">{m.fasting_field_end()}</Label>
-				<Input id="fasting-edit-end" type="datetime-local" bind:value={endValue} />
-			</div>
-			<div class="space-y-2">
-				<Label for="fasting-edit-target">{m.fasting_field_target()}</Label>
+{#snippet actions()}
+	<DeleteButton
+		onDelete={remove}
+		title={m.fasting_delete_title()}
+		description={m.fasting_delete_description()}
+	/>
+{/snippet}
+
+{#snippet footer()}
+	<Button size="lg" class="w-full" disabled={!valid} onclick={save}>{m.fasting_save()}</Button>
+{/snippet}
+
+<ResponsiveModal
+	bind:open
+	title={m.fasting_edit_title()}
+	eyebrow={fast
+		? shortDayLabel(localDateOf(Date.parse(fast.startedAt), deviceTimeZone()))
+		: undefined}
+	width="narrow"
+	{actions}
+	{footer}
+>
+	<div class="flex flex-col">
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<Label
+					for="fasting-edit-start"
+					class="type-body text-base leading-[1.4] font-normal text-ink"
+				>
+					{m.fasting_field_start()}
+				</Label>
+			{/snippet}
+			{#snippet valueContent()}
+				<Input
+					id="fasting-edit-start"
+					type="datetime-local"
+					class="h-10 w-auto font-mono"
+					bind:value={startValue}
+				/>
+			{/snippet}
+		</LedgerRow>
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<Label
+					for="fasting-edit-end"
+					class="type-body text-base leading-[1.4] font-normal text-ink"
+				>
+					{m.fasting_field_end()}
+				</Label>
+			{/snippet}
+			{#snippet valueContent()}
+				<Input
+					id="fasting-edit-end"
+					type="datetime-local"
+					class="h-10 w-auto font-mono"
+					bind:value={endValue}
+				/>
+			{/snippet}
+		</LedgerRow>
+		<LedgerRow labelSize="body" class="min-h-14">
+			{#snippet labelContent()}
+				<Label
+					for="fasting-edit-target"
+					class="type-body text-base leading-[1.4] font-normal text-ink"
+				>
+					{m.fasting_field_target()}
+				</Label>
+			{/snippet}
+			{#snippet valueContent()}
 				<NativeSelect
 					id="fasting-edit-target"
+					class="h-10 font-mono"
 					value={String(targetHours)}
 					onchange={(e) => (targetHours = Number(e.currentTarget.value))}
 				>
@@ -88,25 +149,18 @@
 						</NativeSelectOption>
 					{/each}
 				</NativeSelect>
-			</div>
-
-			{#if valid && startMs !== null && endMs !== null}
-				<p class="text-muted-foreground text-sm">{formatDuration(endMs - startMs)}</p>
-			{:else}
-				<p class="text-destructive text-sm">{m.fasting_invalid_range()}</p>
-			{/if}
-
-			<div class="flex items-center justify-between gap-2 pt-2">
-				<DeleteButton
-					onDelete={remove}
-					title={m.fasting_delete_title()}
-					description={m.fasting_delete_description()}
-				/>
-				<div class="flex gap-2">
-					<Button variant="outline" onclick={() => (open = false)}>{m.cancel()}</Button>
-					<Button disabled={!valid} onclick={save}>{m.fasting_save()}</Button>
-				</div>
-			</div>
-		</div>
-	{/snippet}
+			{/snippet}
+		</LedgerRow>
+		{#if valid && startMs !== null && endMs !== null}
+			<LedgerRow
+				label={m.ledger_day_duration()}
+				value={formatDuration(endMs - startMs)}
+				labelSize="body"
+				class="min-h-14"
+				valueTone="ink"
+			/>
+		{:else}
+			<p class="type-label py-3 text-destructive" role="alert">{m.fasting_invalid_range()}</p>
+		{/if}
+	</div>
 </ResponsiveModal>

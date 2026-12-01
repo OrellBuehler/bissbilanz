@@ -1,23 +1,22 @@
 <script lang="ts">
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
+	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import Check from '@lucide/svelte/icons/check';
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		open: boolean;
 		itemName: string;
-		imageUrl?: string | null;
 		mealOptions: string[];
 		onConfirm: (mealType: string) => void;
 		onClose: () => void;
 	};
 
-	let { open = $bindable(), itemName, imageUrl, mealOptions, onConfirm, onClose }: Props = $props();
+	let { open = $bindable(), itemName, mealOptions, onConfirm, onClose }: Props = $props();
 
+	const groupId = $props.id();
 	let selectedMeal = $state('');
 
 	$effect(() => {
@@ -41,27 +40,22 @@
 	};
 </script>
 
-<ResponsiveModal bind:open title={itemName}>
-	<div class="grid gap-4">
-		<div class="flex justify-center">
-			<FoodThumbnail name={itemName} {imageUrl} size="lg" />
-		</div>
-		<div class="grid gap-2">
-			<Label>{m.edit_entry_meal()}</Label>
-			<Select.Root type="single" bind:value={selectedMeal}>
-				<Select.Trigger>
-					{selectedMeal || m.edit_entry_select_meal()}
-				</Select.Trigger>
-				<Select.Content>
-					{#each mealOptions as meal}
-						<Select.Item value={meal}>{meal}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-		<Button onclick={handleConfirm} disabled={!selectedMeal}>
-			<Check class="size-4" />
-			{m.favorites_log()}
+<!-- Inline action rather than a pinned footer: the short sheet opens at 70% height. -->
+<ResponsiveModal bind:open title={itemName} eyebrow={m.ledger_log_to()} width="narrow">
+	<div class="flex flex-col">
+		<SectionHeader id="{groupId}-meal" title={m.edit_entry_meal()} level={3} />
+		<RadioGroup.Root bind:value={selectedMeal} aria-labelledby="{groupId}-meal" class="gap-0">
+			{#each mealOptions as meal (meal)}
+				<label
+					class="flex min-h-12 cursor-pointer items-center gap-3 border-b border-hairline transition-colors hover:bg-raised"
+				>
+					<RadioGroup.Item value={meal} />
+					<span class="type-body text-ink">{mealLabel(meal)}</span>
+				</label>
+			{/each}
+		</RadioGroup.Root>
+		<Button size="lg" class="mt-5 w-full" onclick={handleConfirm} disabled={!selectedMeal}>
+			{selectedMeal ? m.ledger_log_to_meal({ meal: mealLabel(selectedMeal) }) : m.favorites_log()}
 		</Button>
 	</div>
 </ResponsiveModal>

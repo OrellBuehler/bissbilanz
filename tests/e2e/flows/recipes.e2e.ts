@@ -16,6 +16,8 @@ test('create a recipe from existing foods', async ({ page }) => {
 	await page.getByRole('option', { name: /Apple/ }).click();
 	await dialog.getByPlaceholder('Qty').fill('200');
 	await dialog.getByRole('button', { name: 'Save recipe' }).dispatchEvent('click');
-	await expect(page.getByText('Apple Porridge')).toBeVisible();
-	await expect(page.getByText('104 kcal')).toBeVisible();
+	// The row shows one serving: its macros and the calories (52 kcal/100 g × 200 g),
+	// and only once, after the server copy replaced the optimistic one.
+	await expect(page.getByRole('link', { name: /^Apple Porridge.*104 kcal$/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Apple Porridge/ })).toHaveCount(1);
 });
