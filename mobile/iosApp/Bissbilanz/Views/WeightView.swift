@@ -1049,7 +1049,7 @@ private struct AddWeightFields: View {
 
     var body: some View {
         LedgerFieldRow(L10n.weight, suffix: L10n.ledgerKgUnit, fieldWidth: 132) {
-            TextField("0.0", text: $weight)
+            TextField(MacroFormat.fixed(0, digits: 1), text: $weight)
                 .keyboardType(.decimalPad)
         }
         .ledgerListRow()
