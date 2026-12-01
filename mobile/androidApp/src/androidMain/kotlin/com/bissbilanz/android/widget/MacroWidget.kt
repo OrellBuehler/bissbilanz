@@ -111,7 +111,7 @@ internal fun macroLayout(
     }
 
 @Composable
-internal fun MacroWidgetContent(
+private fun MacroWidgetContent(
     totals: MacroTotals,
     goals: Goals?,
 ) {
