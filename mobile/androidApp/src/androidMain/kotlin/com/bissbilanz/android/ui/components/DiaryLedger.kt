@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,9 +18,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
-import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.util.formatAsInt
-import kotlin.math.roundToInt
 
 /**
  * A day's totals as the head of its log: the calories as the display figure in the accent
@@ -44,43 +41,11 @@ fun DayTotals(
             style = Ledger.type.display,
         )
         Spacer(Modifier.height(18.dp))
-        val p = protein * 4
-        val c = carbs * 4
-        val f = fat * 9
-        val total = (p + c + f).takeIf { it > 0 } ?: 1.0
-
-        fun pct(v: Double) = (v / total * 100).roundToInt()
-        MacroSplitBar(
-            segments =
-                listOf(
-                    SplitSegment((p / total).toFloat(), Ledger.colors.protein),
-                    SplitSegment((c / total).toFloat(), Ledger.colors.carbs),
-                    SplitSegment((f / total).toFloat(), Ledger.colors.fat),
-                ),
-            contentDescription = stringResource(R.string.food_detail_split_description, pct(p), pct(c), pct(f)),
-        )
+        CalorieSplitBar(protein, carbs, fat)
         Spacer(Modifier.height(12.dp))
-        MacroColumns(
-            columns =
-                listOf(
-                    gramsColumn(stringResource(R.string.macro_protein), protein),
-                    gramsColumn(stringResource(R.string.macro_carbs), carbs),
-                    gramsColumn(stringResource(R.string.macro_fat), fat),
-                    gramsColumn(stringResource(R.string.macro_fiber), fiber),
-                ),
-        )
+        GramsMacroColumns(protein = protein, carbs = carbs, fat = fat, fiber = fiber)
     }
 }
-
-private fun gramsColumn(
-    label: String,
-    grams: Double,
-) = MacroColumn(
-    label = label,
-    value = formatLocalizedNumber(grams, if (grams < 10) 1 else 0),
-    suffix = " g",
-    color = Color.Unspecified,
-)
 
 /** The day log while its entries load: a figure, then two meal ledgers of placeholder rows. */
 @Composable

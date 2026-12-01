@@ -273,7 +273,7 @@ fun CalorieSplitBar(
     )
 }
 
-/** Protein, carbs, fat and fiber in grams as [MacroColumns], without bars (a detail screen's split). */
+/** Protein, carbs, fat and fiber in grams as [MacroColumns], without bars (a day's or a detail screen's split); one decimal under 10 g. */
 @Composable
 fun GramsMacroColumns(
     protein: Double,
@@ -289,7 +289,7 @@ fun GramsMacroColumns(
         color: Color,
     ) = MacroColumn(
         label = stringResource(label),
-        value = formatLocalizedNumber(grams, 1),
+        value = formatLocalizedNumber(grams, if (grams < 10) 1 else 0),
         suffix = " g",
         color = color,
     )
