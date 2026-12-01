@@ -3,9 +3,6 @@ package com.bissbilanz.android.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,9 +20,15 @@ import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.NavTabPrefs
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.TipStore
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SettingNavRow
+import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.util.rememberPreference
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
@@ -110,22 +113,26 @@ fun SettingsScreen(navController: NavController) {
     }
 
     if (showUnsyncedSignOutDialog) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showUnsyncedSignOutDialog = false },
-            title = { Text(stringResource(R.string.bulk_upload_sign_out_title)) },
-            text = { Text(stringResource(R.string.bulk_upload_sign_out_message, formatCount(bulkCounts.unsynced))) },
+            title = stringResource(R.string.bulk_upload_sign_out_title),
+            text = stringResource(R.string.bulk_upload_sign_out_message, formatCount(bulkCounts.unsynced)),
+            dismissButton = {
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showUnsyncedSignOutDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogAction(
+                    stringResource(R.string.bulk_upload_sign_out_confirm),
+                    {
                         showUnsyncedSignOutDialog = false
                         viewModel.logout()
                     },
-                ) {
-                    Text(stringResource(R.string.bulk_upload_sign_out_confirm), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUnsyncedSignOutDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
         )
     }
@@ -175,7 +182,7 @@ fun SettingsScreen(navController: NavController) {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = { AppTopBar(stringResource(R.string.settings_title), scrollBehavior) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { viewModel.refreshAll() },
@@ -186,37 +193,23 @@ fun SettingsScreen(navController: NavController) {
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(SettingsSectionGap),
             ) {
-                SettingsNavigationCard(navController, barRoutes, isLocalMode, healthAvailable)
+                SettingsDestinationSections(navController, barRoutes, isLocalMode, healthAvailable)
 
-                Spacer(modifier = Modifier.height(12.dp))
+                SettingsSection(stringResource(R.string.settings_daily_goals)) {
+                    DailyGoalRows(goals = goals, onSave = { viewModel.setGoals(it) })
+                    WaterGoalRow(waterGoalMl = prefs?.waterGoalMl, onUpdate = { viewModel.updateWaterGoal(it) })
+                    BiologicalSexRow(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) })
+                }
 
-                NavigationTabsCard(
-                    tabs = tabConfig.tabs,
-                    landing = tabConfig.landing,
-                    signedIn = !isLocalMode,
-                    onTabsChange = tabPrefs::setTabs,
-                    onLandingChange = tabPrefs::setLanding,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                DailyGoalsCard(goals = goals, onSave = { viewModel.setGoals(it) })
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                BiologicalSexCard(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) })
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ActivityGoalAdjustmentCard(
+                ActivityGoalAdjustmentSection(
                     prefs = prefs,
                     onAdjustmentChange = { viewModel.updateActivityGoalAdjustment(it) },
                     onCreditPercentChange = { viewModel.updateActivityCreditPercent(it) },
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
 
                 if (!isLocalMode) {
                     AiTaskProcessorCard(
@@ -225,57 +218,40 @@ fun SettingsScreen(navController: NavController) {
                         onAutoLogChange = { viewModel.updateAiTaskAutoLog(it) },
                         claude = claudeCapability,
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                WaterGoalCard(waterGoalMl = prefs?.waterGoalMl, onUpdate = { viewModel.updateWaterGoal(it) })
+                SettingsSection(stringResource(R.string.settings_section_personalization)) {
+                    SettingNavRow(stringResource(R.string.dashboard_layout_title), {
+                        navController.navigate("dashboard-layout") { launchSingleTop = true }
+                    })
+                    LanguageRow()
+                    AppearanceRow()
+                    prefs?.let { p ->
+                        FavoriteLoggingRow(
+                            mode = p.favoriteMealAssignmentMode,
+                            onModeChange = { viewModel.updateFavoriteMealAssignmentMode(it) },
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LanguageCard()
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                AppearanceCard()
-
-                Spacer(modifier = Modifier.height(12.dp))
+                NavigationTabsSection(
+                    tabs = tabConfig.tabs,
+                    landing = tabConfig.landing,
+                    signedIn = !isLocalMode,
+                    onTabsChange = tabPrefs::setTabs,
+                    onLandingChange = tabPrefs::setLanding,
+                )
 
                 // Custom meal types (server-only, hidden in Local mode)
                 if (!isLocalMode) {
-                    CustomMealTypesCard(
+                    CustomMealTypesSection(
                         customMealTypes = customMealTypes,
                         onAddClick = { showMealTypeDialog = true },
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                prefs?.let { p ->
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        SettingsNavItem(stringResource(R.string.dashboard_layout_title), Icons.Outlined.Tune) {
-                            navController.navigate("dashboard-layout") { launchSingleTop = true }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        SettingsNavItem(stringResource(R.string.reminders_title), Icons.Default.NotificationsActive) {
-                            navController.navigate("reminders") { launchSingleTop = true }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    FavoriteLoggingCard(
-                        mode = p.favoriteMealAssignmentMode,
-                        onModeChange = { viewModel.updateFavoriteMealAssignmentMode(it) },
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    VisibleNutrientsCard(
+                if (prefs != null) {
+                    VisibleNutrientsSection(
                         selected = editedNutrients,
                         dirty = nutrientsDirty,
                         onSelectionChange = {
@@ -287,11 +263,9 @@ fun SettingsScreen(navController: NavController) {
                             nutrientsDirty = false
                         },
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                AccountCard(
+                AccountSection(
                     navController = navController,
                     isLocalMode = isLocalMode,
                     authState = authState,
@@ -314,7 +288,7 @@ fun SettingsScreen(navController: NavController) {
                     onDeleteAccount = { showDeleteAccountDialog = true },
                 )
 
-                SettingsFooter(
+                HelpSection(
                     onShowTipsAgain = {
                         tipStore.resetAll()
                         scope.launch { snackbarHostState.showSnackbar(tipsResetMessage) }
@@ -324,3 +298,6 @@ fun SettingsScreen(navController: NavController) {
         }
     }
 }
+
+/** The space between two settings groups: a little more than between blocks elsewhere. */
+private val SettingsSectionGap = Dimens.CardGap + 8.dp

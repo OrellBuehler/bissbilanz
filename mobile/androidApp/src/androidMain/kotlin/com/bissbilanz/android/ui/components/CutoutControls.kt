@@ -3,19 +3,13 @@ package com.bissbilanz.android.ui.components
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -28,13 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.ui.theme.LightLedgerColors
 import com.bissbilanz.android.util.ensureSubjectModel
 import com.bissbilanz.android.util.isSubjectCutoutSupported
 import com.bissbilanz.android.util.segmentSubject
@@ -130,57 +124,50 @@ fun CutoutToggle(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FilterChip(
+        LedgerFilterChip(
             selected = state.active,
             onClick = state::toggle,
             enabled = !state.busy,
-            label = { Text(stringResource(R.string.cutout_remove_background), maxLines = 1) },
+            label = stringResource(R.string.cutout_remove_background),
             leadingIcon = {
                 if (state.busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = Ledger.colors.tertiary,
+                        strokeWidth = 2.dp,
+                    )
                 } else {
-                    Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             },
         )
         val status =
             when {
-                state.phase == CutoutPhase.Downloading -> stringResource(R.string.cutout_downloading) to Color.White
-                state.noSubject -> stringResource(R.string.cutout_no_subject) to Color.White
-                state.failed -> stringResource(R.string.cutout_failed) to MaterialTheme.colorScheme.error
+                state.phase == CutoutPhase.Downloading -> stringResource(R.string.cutout_downloading) to Ledger.colors.ink
+                state.noSubject -> stringResource(R.string.cutout_no_subject) to Ledger.colors.ink
+                state.failed -> stringResource(R.string.cutout_failed) to Ledger.colors.destructive
                 else -> null
             }
-        status?.let { (text, color) ->
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                color = color,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
+        status?.let { (text, color) -> OverlayNote(text, color = color) }
     }
 }
-
-private val CheckerLight = Color(0xFFE6E6E6)
-private val CheckerDark = Color(0xFFC4C4C4)
 
 /** A neutral checkerboard, so the transparent parts of a cut-out read as transparent. */
 @Composable
 fun Checkerboard(modifier: Modifier = Modifier) {
+    // Light squares whatever the theme: a transparent area reads as the familiar grey grid.
+    val checkerLight = LightLedgerColors.hairline
+    val checkerDark = LightLedgerColors.tertiary.copy(alpha = 0.45f)
     Canvas(modifier.clipToBounds()) {
         val cell = 10.dp.toPx()
-        drawRect(CheckerLight)
+        drawRect(checkerLight)
         var row = 0
         var y = 0f
         while (y < size.height) {
             var col = row % 2
             var x = col * cell
             while (x < size.width) {
-                drawRect(CheckerDark, Offset(x, y), Size(cell, cell))
+                drawRect(checkerDark, Offset(x, y), Size(cell, cell))
                 col += 2
                 x = col * cell
             }

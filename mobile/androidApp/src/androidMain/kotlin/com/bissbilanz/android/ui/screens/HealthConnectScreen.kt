@@ -7,16 +7,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
@@ -28,9 +26,23 @@ import com.bissbilanz.android.health.EXTENDED_HEALTH_NUTRIENTS
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.health.HealthSyncPreferences
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.ToggleRow
+import com.bissbilanz.android.ui.components.DestructiveButton
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.NoticeTone
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SettingActionRow
+import com.bissbilanz.android.ui.components.SettingSubheader
+import com.bissbilanz.android.ui.components.SettingToggleRow
+import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -113,13 +125,17 @@ fun HealthConnectScreen(navController: NavController) {
     }
 
     if (showDisconnectConfirm) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDisconnectConfirm = false },
-            title = { Text(stringResource(R.string.health_disconnect_confirm_title)) },
-            text = { Text(stringResource(R.string.health_disconnect_confirm_text)) },
+            title = stringResource(R.string.health_disconnect_confirm_title),
+            text = stringResource(R.string.health_disconnect_confirm_text),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), { showDisconnectConfirm = false }, tone = DialogActionTone.Dismiss)
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogAction(
+                    stringResource(R.string.health_disconnect),
+                    {
                         showDisconnectConfirm = false
                         scope.launch {
                             health.disconnect()
@@ -135,23 +151,24 @@ fun HealthConnectScreen(navController: NavController) {
                             snackbarHostState.showSnackbar(disconnectedMessage)
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.health_disconnect)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisconnectConfirm = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
         )
     }
 
     if (showReimportConfirm) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showReimportConfirm = false },
-            title = { Text(stringResource(R.string.health_reimport_sleep)) },
-            text = { Text(stringResource(R.string.health_reimport_sleep_confirm)) },
+            title = stringResource(R.string.health_reimport_sleep),
+            text = stringResource(R.string.health_reimport_sleep_confirm),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), { showReimportConfirm = false }, tone = DialogActionTone.Dismiss)
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogAction(
+                    stringResource(R.string.health_reimport_sleep),
+                    {
                         showReimportConfirm = false
                         isReimporting = true
                         scope.launch {
@@ -166,11 +183,8 @@ fun HealthConnectScreen(navController: NavController) {
                             )
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.health_reimport_sleep)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReimportConfirm = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
         )
     }
@@ -186,7 +200,7 @@ fun HealthConnectScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             modifier =
@@ -194,252 +208,183 @@ fun HealthConnectScreen(navController: NavController) {
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.CardGap + 8.dp),
         ) {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Favorite,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+            SettingsSection(stringResource(R.string.ledger_status_title)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        when {
+                            !available -> stringResource(R.string.health_unavailable)
+                            isConnected -> stringResource(R.string.health_connected)
+                            else -> stringResource(R.string.health_not_connected)
+                        },
+                        style = Ledger.type.bodyStrong,
+                        color = if (available && isConnected) Ledger.colors.positive else Ledger.colors.ink,
+                    )
+                    prefs.lastSyncedAt?.let { syncedAt ->
+                        val relativeTime =
+                            DateUtils
+                                .getRelativeTimeSpanString(
+                                    syncedAt.toEpochMilli(),
+                                    System.currentTimeMillis(),
+                                    DateUtils.MINUTE_IN_MILLIS,
+                                ).toString()
+                        Text(
+                            stringResource(R.string.health_last_synced, relativeTime),
+                            style = Ledger.type.label,
+                            color = Ledger.colors.secondary,
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.health_connect_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                when {
-                                    !available -> stringResource(R.string.health_unavailable)
-                                    isConnected -> stringResource(R.string.health_connected)
-                                    else -> stringResource(R.string.health_not_connected)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            prefs.lastSyncedAt?.let { syncedAt ->
-                                val relativeTime =
-                                    DateUtils
-                                        .getRelativeTimeSpanString(
-                                            syncedAt.toEpochMilli(),
-                                            System.currentTimeMillis(),
-                                            DateUtils.MINUTE_IN_MILLIS,
-                                        ).toString()
-                                Text(
-                                    stringResource(R.string.health_last_synced, relativeTime),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    }
+                }
+                HairlineRule()
+
+                if (needsUpdate) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LedgerNotice(
+                        text = stringResource(R.string.health_needs_provider_update),
+                        icon = Icons.Outlined.Info,
+                        tone = NoticeTone.Warning,
+                    )
+                }
+
+                if (available) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PrimaryButton(
+                        text =
+                            stringResource(
+                                if (isConnected) R.string.health_manage_permissions else R.string.health_connect_action,
+                            ),
+                        onClick = { permissionLauncher.launch(health.allPermissions) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (available && isConnected) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    DestructiveButton(
+                        text = stringResource(R.string.health_disconnect),
+                        onClick = { showDisconnectConfirm = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (!available) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PrimaryButton(
+                        text = stringResource(R.string.health_install),
+                        onClick = {
+                            // Deep-links to the Health Connect listing so the user can
+                            // install or update the provider app.
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW).setData(
+                                        android.net.Uri.parse(
+                                            "market://details?id=com.google.android.apps.healthdata",
+                                        ),
+                                    ),
                                 )
                             }
-                        }
-                    }
-
-                    if (needsUpdate) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            stringResource(R.string.health_needs_provider_update),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    if (available) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { permissionLauncher.launch(health.allPermissions) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (isConnected) R.string.health_manage_permissions else R.string.health_connect_action,
-                                ),
-                            )
-                        }
-                    }
-
-                    if (available && isConnected) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { showDisconnectConfirm = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.health_disconnect))
-                        }
-                    }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
             if (available && isConnected) {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.health_reading_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(R.string.health_reading_footer),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HealthToggle(stringResource(R.string.weight_widget_title), readWeight) {
-                            readWeight = it
-                            prefs.readWeight = it
-                        }
-                        HealthToggle(stringResource(R.string.sleep_section_title), readSleep) {
-                            readSleep = it
-                            prefs.readSleep = it
-                        }
-                        HealthToggle(stringResource(R.string.settings_activity_goal_adjustment_title), readActivity) {
-                            readActivity = it
-                            prefs.readActivity = it
-                        }
-                        if (readSleep) {
-                            OutlinedButton(
-                                onClick = { showReimportConfirm = true },
-                                enabled = !isReimporting,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                if (isReimporting) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
-                                Text(stringResource(R.string.health_reimport_sleep))
+                SettingsSection(
+                    title = stringResource(R.string.health_reading_section),
+                    description = stringResource(R.string.health_reading_footer),
+                ) {
+                    HealthToggle(stringResource(R.string.weight_widget_title), readWeight) {
+                        readWeight = it
+                        prefs.readWeight = it
+                    }
+                    HealthToggle(stringResource(R.string.sleep_section_title), readSleep) {
+                        readSleep = it
+                        prefs.readSleep = it
+                    }
+                    HealthToggle(stringResource(R.string.settings_activity_goal_adjustment_title), readActivity) {
+                        readActivity = it
+                        prefs.readActivity = it
+                    }
+                    SettingActionRow(
+                        label = stringResource(R.string.health_import_now),
+                        onClick = {
+                            isImporting = true
+                            scope.launch {
+                                val imported = importer.importAllIfEnabled()
+                                isImporting = false
+                                snackbarHostState.showSnackbar(
+                                    if (imported) importedMessage else nothingMessage,
+                                )
                             }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                isImporting = true
-                                scope.launch {
-                                    val imported = importer.importAllIfEnabled()
-                                    isImporting = false
-                                    snackbarHostState.showSnackbar(
-                                        if (imported) importedMessage else nothingMessage,
-                                    )
-                                }
-                            },
-                            enabled = !isImporting && (readWeight || readSleep || readActivity),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (isImporting) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(stringResource(R.string.health_import_now))
-                        }
+                        },
+                        enabled = readWeight || readSleep || readActivity,
+                        busy = isImporting,
+                        color = Ledger.colors.accent,
+                    )
+                    if (readSleep) {
+                        SettingActionRow(
+                            label = stringResource(R.string.health_reimport_sleep),
+                            onClick = { showReimportConfirm = true },
+                            busy = isReimporting,
+                        )
                     }
                 }
 
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.health_writing_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(R.string.health_writing_footer),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HealthToggle(stringResource(R.string.weight_widget_title), writeWeight) {
-                            writeWeight = it
-                            prefs.writeWeight = it
-                        }
-                        HealthToggle(stringResource(R.string.sleep_section_title), writeSleep) {
-                            writeSleep = it
-                            prefs.writeSleep = it
-                        }
-                        HealthToggle(stringResource(R.string.health_nutrition), writeNutrition) {
-                            writeNutrition = it
-                            prefs.writeNutrition = it
-                        }
+                SettingsSection(
+                    title = stringResource(R.string.health_writing_section),
+                    description = stringResource(R.string.health_writing_footer),
+                ) {
+                    HealthToggle(stringResource(R.string.weight_widget_title), writeWeight) {
+                        writeWeight = it
+                        prefs.writeWeight = it
+                    }
+                    HealthToggle(stringResource(R.string.sleep_section_title), writeSleep) {
+                        writeSleep = it
+                        prefs.writeSleep = it
+                    }
+                    HealthToggle(stringResource(R.string.health_nutrition), writeNutrition) {
+                        writeNutrition = it
+                        prefs.writeNutrition = it
                     }
                 }
 
                 if (writeNutrition) {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                stringResource(R.string.health_extended_nutrients_section),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                stringResource(R.string.health_extended_nutrients_footer),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        prefs.setAllNutrientsEnabled(true)
-                                        EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = true }
+                    SettingsSection(
+                        title = stringResource(R.string.health_extended_nutrients_section),
+                        description = stringResource(R.string.health_extended_nutrients_footer),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            LinkAction(stringResource(R.string.settings_select_all), {
+                                prefs.setAllNutrientsEnabled(true)
+                                EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = true }
+                            })
+                            LinkAction(stringResource(R.string.settings_deselect_all), {
+                                prefs.setAllNutrientsEnabled(false)
+                                EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = false }
+                            })
+                        }
+                        extendedNutrientCategories.forEach { (category, nutrients) ->
+                            SettingSubheader(category)
+                            HairlineRule()
+                            nutrients.forEach { (key, label) ->
+                                SettingToggleRow(
+                                    label = label,
+                                    checked = nutrientsEnabled[key] ?: false,
+                                    onCheckedChange = { checked ->
+                                        nutrientsEnabled[key] = checked
+                                        prefs.setNutrientEnabled(key, checked)
                                     },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(stringResource(R.string.settings_select_all)) }
-                                OutlinedButton(
-                                    onClick = {
-                                        prefs.setAllNutrientsEnabled(false)
-                                        EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = false }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(stringResource(R.string.settings_deselect_all)) }
-                            }
-                            extendedNutrientCategories.forEach { (category, nutrients) ->
-                                Text(
-                                    category,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                                 )
-                                nutrients.forEach { (key, label) ->
-                                    ToggleRow(
-                                        label = label,
-                                        checked = nutrientsEnabled[key] ?: false,
-                                        onCheckedChange = { checked ->
-                                            nutrientsEnabled[key] = checked
-                                            prefs.setNutrientEnabled(key, checked)
-                                        },
-                                    )
-                                }
                             }
                         }
                     }
-                }
-            }
-
-            if (!available) {
-                OutlinedButton(
-                    onClick = {
-                        // Deep-links to the Health Connect listing so the user can
-                        // install or update the provider app.
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW).setData(
-                                    android.net.Uri.parse(
-                                        "market://details?id=com.google.android.apps.healthdata",
-                                    ),
-                                ),
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.health_install))
                 }
             }
         }
@@ -452,5 +397,5 @@ private fun HealthToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    ToggleRow(label = label, checked = checked, onCheckedChange = onCheckedChange)
+    SettingToggleRow(label = label, checked = checked, onCheckedChange = onCheckedChange)
 }

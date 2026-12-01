@@ -1,7 +1,5 @@
 package com.bissbilanz.android.ui.components
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
@@ -10,18 +8,16 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,20 +31,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.components.insights.ShadeSwatch
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.displayName
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.android.util.formatMonthYear
@@ -57,10 +52,32 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import java.time.format.TextStyle
-import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Ink opacity of each heatmap step: under half the goal, under, on target (±10%), over. */
+private val HeatAlphas = listOf(0.12f, 0.32f, 0.62f, 1f)
+
+/** Which step a day's calories fall on against [goal], or null when it has nothing logged. */
+internal fun heatStep(
+    day: CalendarDay?,
+    goal: Double,
+): Int? {
+    if (day == null || !day.hasEntries || goal <= 0) return null
+    val ratio = day.calories / goal
+    return when {
+        ratio < 0.5 -> 0
+        ratio < 0.9 -> 1
+        ratio <= 1.1 -> 2
+        else -> 3
+    }
+}
+
+/**
+ * A month of days, each filled with a step of ink by how its calories compare with the goal:
+ * light under it, darker on target, solid ink over it. Days without entries stay empty.
+ * Tapping a day shows its calories and share of the goal.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarHeatmap(
     days: List<CalendarDay>,
@@ -79,27 +96,22 @@ fun CalendarHeatmap(
     }
 
     val monthLabel = formatMonthYear(year, Month(month))
+    val ink = Ledger.colors.ink
+    val onInk = Ledger.colors.onInk
+    val secondary = Ledger.colors.secondary
+    val tertiary = Ledger.colors.tertiary
+    val headerStyle = Ledger.type.caption.copy(color = secondary)
+    val dayStyle = Ledger.type.meta
+    val measurer = rememberTextMeasurer()
 
     Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onPrevMonth) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.calendar_previous_month))
-            }
-            Text(
-                monthLabel,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            IconButton(onClick = onNextMonth) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.calendar_next_month))
-            }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(monthLabel, style = Ledger.type.bodyStrong, color = ink, modifier = Modifier.weight(1f))
+            HeaderIconAction(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous_month), onPrevMonth)
+            HeaderIconAction(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next_month), onNextMonth)
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         val dayMap = remember(days) { days.associateBy { it.date } }
         val firstOfMonth = LocalDate(year, month, 1)
@@ -109,16 +121,13 @@ fun CalendarHeatmap(
                 4, 6, 9, 11 -> 30
                 else -> 31
             }
-        val startDow = firstOfMonth.dayOfWeek
-        val offset = (startDow.ordinal - DayOfWeek.MONDAY.ordinal + 7) % 7
+        val offset = (firstOfMonth.dayOfWeek.ordinal - DayOfWeek.MONDAY.ordinal + 7) % 7
+        val steps = (1..daysInMonth).map { heatStep(dayMap[LocalDate(year, month, it).toString()], calorieGoal) }
 
-        val onSurface = MaterialTheme.colorScheme.onSurface
-        val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
         val density = LocalDensity.current
-
         val dayHeaders = DayOfWeek.entries.map { it.displayName(TextStyle.NARROW) }
         val totalRows = ((offset + daysInMonth + 6) / 7)
-        val headerHeight = with(density) { 20.dp.toPx() }
+        val headerHeight = with(density) { 22.dp.toPx() }
         val cellPadding = with(density) { 2.dp.toPx() }
         val canvasHeight = with(density) { (headerHeight + (totalRows * (36.dp.toPx() + cellPadding))).toDp() }
 
@@ -130,25 +139,15 @@ fun CalendarHeatmap(
             selectedDay = null
         }
 
-        val headerPaint =
-            remember(onSurface) {
-                Paint().apply {
-                    color = onSurface.copy(alpha = 0.5f).toArgb()
-                    textSize = with(density) { 11.sp.toPx() }
-                    textAlign = Paint.Align.CENTER
-                    typeface = Typeface.DEFAULT
-                }
-            }
-        val dayTextPaint =
-            remember {
-                Paint().apply {
-                    textSize = with(density) { 12.sp.toPx() }
-                    textAlign = Paint.Align.CENTER
-                    typeface = Typeface.DEFAULT
-                }
-            }
-
         val noDataText = stringResource(R.string.chart_no_data)
+        val description =
+            stringResource(
+                R.string.insights_heatmap_description,
+                monthLabel,
+                steps.count { it == 2 },
+                steps.count { it == 3 },
+                steps.count { it == 0 || it == 1 },
+            )
 
         Box(modifier = Modifier.fillMaxWidth().onSizeChanged { containerSize = it }) {
             Canvas(
@@ -156,6 +155,7 @@ fun CalendarHeatmap(
                     Modifier
                         .fillMaxWidth()
                         .height(canvasHeight)
+                        .semantics { contentDescription = description }
                         .pointerInput(month, year) {
                             detectTapGestures { tapOffset ->
                                 val cellW = size.width / 7f
@@ -180,65 +180,39 @@ fun CalendarHeatmap(
             ) {
                 val cellW = size.width / 7f
                 val cellH = (size.height - headerHeight) / totalRows.toFloat()
+                val radius = CornerRadius(3.dp.toPx())
+                val reveal = revealFraction.value
 
                 dayHeaders.forEachIndexed { i, label ->
-                    drawContext.canvas.nativeCanvas.drawText(
-                        label,
-                        cellW * i + cellW / 2,
-                        headerHeight - 4f,
-                        headerPaint,
-                    )
+                    val text = measurer.measure(label, headerStyle)
+                    drawText(text, topLeft = Offset(cellW * i + (cellW - text.size.width) / 2, 0f))
                 }
 
                 for (day in 1..daysInMonth) {
                     val idx = offset + day - 1
-                    val row = idx / 7
-                    val col = idx % 7
-                    val x = col * cellW + cellPadding
-                    val y = headerHeight + row * cellH + cellPadding
+                    val x = (idx % 7) * cellW + cellPadding
+                    val y = headerHeight + (idx / 7) * cellH + cellPadding
                     val w = cellW - cellPadding * 2
                     val h = cellH - cellPadding * 2
-
-                    val dateStr = LocalDate(year, month, day).toString()
-                    val calDay = dayMap[dateStr]
-
-                    val bgColor =
-                        if (calDay != null && calDay.hasEntries && calorieGoal > 0) {
-                            val ratio = calDay.calories / calorieGoal
-                            val dist = abs(1.0 - ratio)
-                            if (dist <= 0.10) {
-                                FiberGreen.copy(alpha = 0.9f * revealFraction.value)
-                            } else if (ratio > 1.0) {
-                                val intensity = min(dist / 0.5, 1.0).toFloat()
-                                ProteinRed.copy(alpha = (0.2f + 0.6f * intensity) * revealFraction.value)
-                            } else {
-                                val intensity = min(dist / 0.5, 1.0).toFloat()
-                                CaloriesBlue.copy(alpha = (0.2f + 0.6f * intensity) * revealFraction.value)
-                            }
-                        } else {
-                            surfaceVariant.copy(alpha = 0.3f * revealFraction.value)
-                        }
-
-                    drawRoundRect(
-                        color = bgColor,
-                        topLeft = Offset(x, y),
-                        size = Size(w, h),
-                        cornerRadius = CornerRadius(4f, 4f),
-                    )
-
+                    val step = steps[day - 1]
+                    if (step != null) {
+                        drawRoundRect(
+                            color = ink.copy(alpha = HeatAlphas[step] * reveal),
+                            topLeft = Offset(x, y),
+                            size = Size(w, h),
+                            cornerRadius = radius,
+                        )
+                    }
                     val textColor =
-                        if (calDay != null && calDay.hasEntries && calorieGoal > 0) {
-                            onSurface
-                        } else {
-                            onSurface.copy(alpha = 0.4f)
+                        when {
+                            step == null -> tertiary
+                            step >= 2 -> onInk
+                            else -> ink
                         }
-                    dayTextPaint.color = textColor.toArgb()
-
-                    drawContext.canvas.nativeCanvas.drawText(
-                        "$day",
-                        x + w / 2,
-                        y + h / 2 + dayTextPaint.textSize / 3,
-                        dayTextPaint,
+                    val number = measurer.measure("$day", dayStyle.copy(color = textColor))
+                    drawText(
+                        number,
+                        topLeft = Offset(x + (w - number.size.width) / 2, y + (h - number.size.height) / 2),
                     )
                 }
             }
@@ -252,66 +226,51 @@ fun CalendarHeatmap(
             ) {
                 if (selDay != null) {
                     Column {
-                        Text(
-                            formatIsoDate(selDay),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f),
-                        )
+                        Text(formatIsoDate(selDay))
                         if (calDay != null && calDay.hasEntries) {
-                            Text(
-                                stringResource(R.string.chart_kcal_format, calDay.calories.roundToInt()),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                            )
+                            Text(stringResource(R.string.chart_kcal_format, calDay.calories.roundToInt()), style = Ledger.type.labelStrong)
                             if (calorieGoal > 0) {
                                 val pct = (calDay.calories / calorieGoal * 100).roundToInt()
-                                Text(
-                                    stringResource(R.string.chart_percent_of_goal, pct),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f),
-                                )
+                                Text(stringResource(R.string.chart_percent_of_goal, pct))
                             }
                         } else {
-                            Text(
-                                noDataText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.5f),
-                            )
+                            Text(noDataText)
                         }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendDot(color = FiberGreen, label = stringResource(R.string.calendar_heatmap_on_target))
-            Spacer(modifier = Modifier.width(12.dp))
-            LegendDot(color = ProteinRed, label = stringResource(R.string.calendar_heatmap_over))
-            Spacer(modifier = Modifier.width(12.dp))
-            LegendDot(color = CaloriesBlue, label = stringResource(R.string.calendar_heatmap_under))
-            Spacer(modifier = Modifier.width(12.dp))
-            LegendDot(color = MaterialTheme.colorScheme.outlineVariant, label = stringResource(R.string.chart_no_data))
+            LegendKey(
+                listOf(ink.copy(alpha = HeatAlphas[0]), ink.copy(alpha = HeatAlphas[1])),
+                stringResource(R.string.calendar_heatmap_under),
+            )
+            LegendKey(listOf(ink.copy(alpha = HeatAlphas[2])), stringResource(R.string.calendar_heatmap_on_target))
+            LegendKey(listOf(ink.copy(alpha = HeatAlphas[3])), stringResource(R.string.calendar_heatmap_over))
+            LegendKey(emptyList(), noDataText)
         }
     }
 }
 
 @Composable
-private fun LegendDot(
-    color: Color,
+private fun LegendKey(
+    shades: List<Color>,
     label: String,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            drawCircle(color = color)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (shades.isEmpty()) {
+            ShadeSwatch(Color.Transparent, outlined = true)
+        } else {
+            shades.forEach { ShadeSwatch(it) }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = Ledger.type.caption, color = Ledger.colors.secondary, modifier = Modifier.padding(start = 3.dp))
     }
 }

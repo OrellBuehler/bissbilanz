@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Correlations -->
+    <string name="insights_correlation_strong">Stark</string>
+    <string name="insights_correlation_moderate">Mittel</string>
+    <string name="insights_correlation_weak">Schwach</string>
+    <string name="insights_correlation_scale_description">Korrelation %1$s auf einer Skala von minus 1 bis plus 1</string>
+    <string name="insights_correlation_with_weight">%1$s und Gewicht</string>
+    <string name="insights_correlation_with_sleep">%1$s und Schlafqualität</string>
+
+    <!-- Overview -->
+    <string name="insights_trend_chart_description">%1$s über %2$d Tage, tiefster Wert %3$s, höchster %4$s</string>
+    <string name="insights_grams_avg_value">%1$s g</string>
+    <string name="insights_meal_split_item">%1$s %2$d Prozent</string>
+    <string name="insights_of_goal">des Ziels</string>
+    <string name="insights_radar_axis_description">%1$s %2$d Prozent des Ziels</string>
+    <string name="insights_heatmap_description">%1$s: %2$d Tage im Zielbereich, %3$d darüber, %4$d darunter</string>
+    <string name="insights_macro_sources_share_header">Anteil an der Gesamtmenge</string>
+
+    <!-- Weight -->
+    <string name="insights_plateau_cause_label">Ursache</string>
+    <string name="insights_sodium_next_day_label">Gewicht am Folgetag nach viel Natrium</string>
+    <plurals name="insights_caloric_lag_unit">
+        <item quantity="one">Tag Verzögerung</item>
+        <item quantity="other">Tage Verzögerung</item>
+    </plurals>
+    <string name="insights_eating_window_figure_label">h Ø Essfenster</string>
+    <string name="insights_meal_hours_description">Mahlzeiten nach Tageszeit, die meisten um %1$d Uhr</string>
+    <string name="insights_adequacy_figure_label" formatted="false">Nährstoffe bei 80% oder mehr</string>
+    <string name="insights_of_days">Anteil der Tage</string>
+
+    <!-- Sleep -->
+    <string name="insights_sleep_duration_figure_label">h Ø Schlaf</string>
+    <string name="insights_sleep_row_value">%1$s h · %2$s/10</string>
+    <string name="insights_sleep_quality_scale_description">Schlafqualität %1$s auf einer Skala von 0 bis 10</string>
+    <string name="insights_evening_delta_label">Schlafqualität, leichter vs. schwerer Abend</string>
+    <string name="insights_hours_value">%1$s h</string>
+    <string name="insights_caffeine_cutoff_label">Koffein-Grenze</string>
+    <plurals name="insights_nights">
+        <item quantity="one">%1$d Nacht</item>
+        <item quantity="other">%1$d Nächte</item>
+    </plurals>
+
+    <!-- Assistant -->
+    <string name="chat_suggestions_title">Zum Beispiel</string>
+    <string name="ai_task_photos_header">Fotos</string>
+
+</resources>

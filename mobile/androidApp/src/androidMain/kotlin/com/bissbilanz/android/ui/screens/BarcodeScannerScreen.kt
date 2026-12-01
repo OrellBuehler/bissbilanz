@@ -15,30 +15,32 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,10 +52,18 @@ import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.NAV_KEY_CREATE_FOOD_BARCODE
+import com.bissbilanz.android.ui.components.CameraStatusPanel
+import com.bissbilanz.android.ui.components.CameraTheme
+import com.bissbilanz.android.ui.components.CameraTopBar
+import com.bissbilanz.android.ui.components.CameraUnavailable
+import com.bissbilanz.android.ui.components.InlineSpinner
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SheetActionRow
+import com.bissbilanz.android.ui.components.ViewfinderOverlay
 import com.bissbilanz.android.ui.components.rememberCameraPermission
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.util.openAppSettings
 import com.bissbilanz.repository.FoodRepository
@@ -68,7 +78,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import androidx.compose.ui.geometry.Size as ComposeSize
 
 enum class ScanState { SCANNING, SEARCHING, NOT_FOUND, LOOKUP_FAILED }
 
@@ -121,249 +130,155 @@ fun BarcodeScannerScreen(navController: NavController) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.scan_barcode_title)) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.scan_barcode_close))
-                    }
-                },
-                actions = {
-                    if (hasFlash) {
-                        IconButton(onClick = { torchOn = !torchOn }) {
-                            Icon(
-                                if (torchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
-                                contentDescription =
-                                    if (torchOn) {
-                                        stringResource(R.string.scan_barcode_flash_off)
-                                    } else {
-                                        stringResource(R.string.scan_barcode_flash_on)
-                                    },
-                            )
-                        }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        // The bar floats over the preview, so it needs a scrim of
-                        // its own: fully transparent left white text sitting on the
-                        // light surface colour whenever the camera is not showing.
-                        containerColor = Color.Black.copy(alpha = 0.6f),
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White,
-                        actionIconContentColor = Color.White,
-                    ),
-            )
-        },
-    ) { padding ->
-        // The preview deliberately runs full-bleed behind the top bar, which is
-        // why the bar carries its own scrim rather than a solid background.
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (cameraPermission.granted && !cameraError) {
-                CameraPreview(
-                    lifecycleOwner = lifecycleOwner,
-                    isScanning = { scanState == ScanState.SCANNING },
-                    onCameraReady = { camera = it },
-                    onCameraError = { e ->
-                        errorReporter.captureException(e)
-                        cameraError = true
-                    },
-                    onScanFailure = { e -> errorReporter.captureException(e) },
-                    onScannerUnavailable = { e -> errorReporter.captureException(e) },
-                    onBarcodeScanned = { barcode ->
-                        if (scanState == ScanState.SCANNING) {
-                            haptic(HapticFeedbackType.LongPress)
-                            lookup(barcode)
-                        }
-                    },
+    val cameraOn = cameraPermission.granted && !cameraError
+    CameraTheme(cameraOn = cameraOn, statusBar = true) {
+        Scaffold(
+            topBar = {
+                // The preview runs full-bleed behind the bar, which is why the bar carries a
+                // translucent ground of its own rather than a solid one.
+                CameraTopBar(
+                    title = stringResource(R.string.scan_barcode_title),
+                    onClose = { navController.popBackStack() },
+                    overCamera = cameraOn,
+                    hasFlash = hasFlash,
+                    torchOn = torchOn,
+                    onToggleTorch = { torchOn = !torchOn },
                 )
-
-                // Viewfinder overlay
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val rectWidth = size.width * 0.7f
-                    val rectHeight = rectWidth * 0.6f
-                    val left = (size.width - rectWidth) / 2
-                    val top = (size.height - rectHeight) / 2
-                    val dim = Color.Black.copy(alpha = 0.5f)
-
-                    // Dim around the viewfinder with four solid rects. Filling the
-                    // whole screen and punching the hole with BlendMode.Clear only
-                    // works while the preview lives in its own SurfaceView layer
-                    // underneath the window; where PreviewView draws into the view
-                    // hierarchy instead, Clear erased the camera image and left the
-                    // viewfinder as a black rectangle.
-                    drawRect(color = dim, size = ComposeSize(size.width, top))
-                    drawRect(
-                        color = dim,
-                        topLeft = Offset(0f, top + rectHeight),
-                        size = ComposeSize(size.width, size.height - top - rectHeight),
-                    )
-                    drawRect(
-                        color = dim,
-                        topLeft = Offset(0f, top),
-                        size = ComposeSize(left, rectHeight),
-                    )
-                    drawRect(
-                        color = dim,
-                        topLeft = Offset(left + rectWidth, top),
-                        size = ComposeSize(size.width - left - rectWidth, rectHeight),
-                    )
-
-                    // Viewfinder border
-                    val borderColor =
-                        when (scanState) {
-                            ScanState.SCANNING -> Color.White
-                            ScanState.SEARCHING -> CaloriesBlue
-                            ScanState.NOT_FOUND, ScanState.LOOKUP_FAILED -> ProteinRed
-                        }
-                    drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset(left, top),
-                        size = ComposeSize(rectWidth, rectHeight),
-                        cornerRadius = CornerRadius(16f, 16f),
-                        style = Stroke(width = 3f),
-                    )
-                }
-
-                // Status text
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 80.dp + padding.calculateBottomPadding()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    when (scanState) {
-                        ScanState.SCANNING -> {
-                            Text(
-                                stringResource(R.string.scan_barcode_hint),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                stringResource(R.string.scan_barcode_focus_hint),
-                                color = Color.White.copy(alpha = 0.7f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-
-                        ScanState.SEARCHING -> {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(32.dp))
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                stringResource(R.string.scan_barcode_searching),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-
-                        ScanState.NOT_FOUND -> {
-                            Text(
-                                stringResource(R.string.scan_barcode_not_found),
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(R.string.scan_barcode_value, scannedBarcode ?: ""),
-                                color = Color.White.copy(alpha = 0.7f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            SheetActionRow {
-                                OutlinedButton(
-                                    onClick = {
-                                        scanState = ScanState.SCANNING
-                                        scannedBarcode = null
-                                    },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Button(
-                                    onClick = {
-                                        navController.previousBackStackEntry
-                                            ?.savedStateHandle
-                                            ?.set(NAV_KEY_CREATE_FOOD_BARCODE, scannedBarcode)
-                                        navController.popBackStack()
-                                    },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    Text(stringResource(R.string.scan_barcode_create_food), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+            },
+            containerColor = Ledger.colors.ground,
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (cameraOn) {
+                    CameraPreview(
+                        lifecycleOwner = lifecycleOwner,
+                        isScanning = { scanState == ScanState.SCANNING },
+                        onCameraReady = { camera = it },
+                        onCameraError = { e ->
+                            errorReporter.captureException(e)
+                            cameraError = true
+                        },
+                        onScanFailure = { e -> errorReporter.captureException(e) },
+                        onScannerUnavailable = { e -> errorReporter.captureException(e) },
+                        onBarcodeScanned = { barcode ->
+                            if (scanState == ScanState.SCANNING) {
+                                haptic(HapticFeedbackType.LongPress)
+                                lookup(barcode)
                             }
-                        }
+                        },
+                    )
 
-                        ScanState.LOOKUP_FAILED -> {
-                            Text(
-                                stringResource(R.string.scan_barcode_lookup_failed),
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(R.string.scan_barcode_lookup_failed_hint),
-                                color = Color.White.copy(alpha = 0.7f),
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            SheetActionRow {
-                                OutlinedButton(
-                                    onClick = {
-                                        scanState = ScanState.SCANNING
-                                        scannedBarcode = null
-                                    },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Button(
-                                    onClick = { scannedBarcode?.let { lookup(it) } },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    Text(stringResource(R.string.scan_barcode_retry), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            stringResource(
-                                if (cameraError) {
-                                    R.string.scan_barcode_camera_error
-                                } else {
-                                    R.string.scan_barcode_permission_required
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
+                    ViewfinderOverlay(
+                        frameColor =
+                            when (scanState) {
+                                ScanState.SCANNING -> Ledger.colors.ink
+                                ScanState.SEARCHING -> Ledger.colors.accent
+                                ScanState.NOT_FOUND, ScanState.LOOKUP_FAILED -> Ledger.colors.destructive
+                            },
+                    )
+
+                    CameraStatusPanel(modifier = Modifier.align(Alignment.BottomCenter)) {
+                        ScanStatus(
+                            scanState = scanState,
+                            scannedBarcode = scannedBarcode,
+                            onScanAgain = {
+                                scanState = ScanState.SCANNING
+                                scannedBarcode = null
+                            },
+                            onCreateFood = {
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set(NAV_KEY_CREATE_FOOD_BARCODE, scannedBarcode)
+                                navController.popBackStack()
+                            },
+                            onRetry = { scannedBarcode?.let { lookup(it) } },
                         )
-                        if (!cameraError) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            if (cameraPermission.permanentlyDenied) {
-                                Button(onClick = { context.openAppSettings() }) {
-                                    Text(stringResource(R.string.scan_barcode_open_settings))
+                    }
+                } else {
+                    CameraUnavailable(
+                        message =
+                            stringResource(
+                                if (cameraError) R.string.scan_barcode_camera_error else R.string.scan_barcode_permission_required,
+                            ),
+                        modifier = Modifier.padding(padding),
+                        action =
+                            if (cameraError) {
+                                null
+                            } else if (cameraPermission.permanentlyDenied) {
+                                {
+                                    PrimaryButton(
+                                        stringResource(R.string.scan_barcode_open_settings),
+                                        onClick = { context.openAppSettings() },
+                                    )
                                 }
                             } else {
-                                Button(onClick = cameraPermission::request) {
-                                    Text(stringResource(R.string.scan_barcode_grant_permission))
+                                {
+                                    PrimaryButton(
+                                        stringResource(R.string.scan_barcode_grant_permission),
+                                        onClick = cameraPermission::request,
+                                    )
                                 }
-                            }
-                        }
-                    }
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** What the scanner is doing, and what can be done next, in the panel under the viewfinder. */
+@Composable
+private fun ScanStatus(
+    scanState: ScanState,
+    scannedBarcode: String?,
+    onScanAgain: () -> Unit,
+    onCreateFood: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    when (scanState) {
+        ScanState.SCANNING -> {
+            Text(stringResource(R.string.scan_barcode_hint), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
+            Text(stringResource(R.string.scan_barcode_focus_hint), style = Ledger.type.label, color = Ledger.colors.secondary)
+        }
+
+        ScanState.SEARCHING -> {
+            InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(stringResource(R.string.scan_barcode_searching), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
+        }
+
+        ScanState.NOT_FOUND -> {
+            Text(stringResource(R.string.scan_barcode_not_found), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
+            Text(
+                stringResource(R.string.scan_barcode_value, scannedBarcode ?: ""),
+                style = Ledger.type.meta,
+                color = Ledger.colors.secondary,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            SheetActionRow {
+                SecondaryButton(onClick = onScanAgain, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                PrimaryButton(onClick = onCreateFood, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Text(stringResource(R.string.scan_barcode_create_food), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        ScanState.LOOKUP_FAILED -> {
+            Text(stringResource(R.string.scan_barcode_lookup_failed), style = Ledger.type.bodyStrong, color = Ledger.colors.ink)
+            Text(
+                stringResource(R.string.scan_barcode_lookup_failed_hint),
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            SheetActionRow {
+                SecondaryButton(onClick = onScanAgain, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Text(stringResource(R.string.scan_barcode_scan_again), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                PrimaryButton(onClick = onRetry, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Text(stringResource(R.string.scan_barcode_retry), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -408,21 +323,22 @@ internal fun CameraPreview(
         }
     if (scanner == null) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().background(Ledger.colors.ground).padding(Dimens.ScreenPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 stringResource(R.string.scan_barcode_unavailable),
-                style = MaterialTheme.typography.bodyLarge,
+                style = Ledger.type.body,
+                color = Ledger.colors.ink,
                 textAlign = TextAlign.Center,
             )
             scannerError?.let { e ->
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     e.toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    style = Ledger.type.meta,
+                    color = Ledger.colors.destructive,
                     textAlign = TextAlign.Center,
                 )
             }

@@ -91,7 +91,8 @@ class WeightWidgetTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Weight").assertIsDisplayed()
+        // Section headers are set in capitals.
+        composeTestRule.onNodeWithText("Weight", ignoreCase = true).assertIsDisplayed()
         verify { errorReporter.captureException(any()) }
     }
 }

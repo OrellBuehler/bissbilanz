@@ -10,13 +10,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,25 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,12 +56,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -76,15 +65,27 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.bulk.BulkImportStatus
 import com.bissbilanz.android.navigation.IncomingPackageFiles
 import com.bissbilanz.android.navigation.PendingPackageImport
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.ChoiceDropdown
+import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.ChoiceRow
+import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPickerSheet
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.InlineSpinner
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.NoticeTone
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SettingCaption
+import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.MacroColors
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.FoodPackageAction
 import com.bissbilanz.api.generated.model.FoodPackageConflictNote
 import com.bissbilanz.api.generated.model.FoodPackageConflictReason
@@ -165,20 +166,21 @@ fun FoodPackageImportScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         bottomBar = {
             val preview = state.preview
             if (preview != null && state.result == null) {
-                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
-                    Button(
+                BottomActionBar {
+                    PrimaryButton(
                         onClick = { viewModel.commit() },
                         enabled = !state.importing && !state.analyzing,
-                        modifier = Modifier.fillMaxWidth(),
+                        large = true,
+                        modifier = Modifier.weight(1f),
                     ) {
                         if (state.importing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            InlineSpinner()
                         } else {
-                            Text(stringResource(R.string.food_package_import_button))
+                            Text(stringResource(R.string.food_package_import_button), maxLines = 1)
                         }
                     }
                 }
@@ -210,18 +212,10 @@ fun FoodPackageImportScreen(navController: NavController) {
                 state.bulk != null ->
                     BulkReadyView(viewModel, state, isLocalMode = appModeManager.isLocal, onPickAnother = { picker.launch(mimeTypes) })
                 result != null ->
-                    Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    PackageOutcome(
+                        title = stringResource(R.string.food_package_result_title),
+                        onDone = { navController.popBackStack() },
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.CheckCircle, null, tint = MacroColors.current.fiber)
-                            Text(
-                                stringResource(R.string.food_package_result_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
                         Text(
                             stringResource(
                                 R.string.food_package_result_foods,
@@ -230,6 +224,8 @@ fun FoodPackageImportScreen(navController: NavController) {
                                 result.keptBoth.foods,
                                 result.skipped.foods,
                             ),
+                            style = Ledger.type.bodyDense,
+                            color = Ledger.colors.ink,
                         )
                         Text(
                             stringResource(
@@ -239,58 +235,101 @@ fun FoodPackageImportScreen(navController: NavController) {
                                 result.keptBoth.recipes,
                                 result.skipped.recipes,
                             ),
+                            style = Ledger.type.bodyDense,
+                            color = Ledger.colors.ink,
                         )
-                        result.issues.forEach {
-                            Text(
-                                it.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Button(onClick = { navController.popBackStack() }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.food_package_done))
-                        }
+                        result.issues.forEach { SmallText(it.message) }
                     }
                 state.analyzing ->
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator()
-                        Text(stringResource(R.string.food_package_analyzing), modifier = Modifier.padding(top = 12.dp))
+                        InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
+                        Text(
+                            stringResource(R.string.food_package_analyzing),
+                            style = Ledger.type.bodyDense,
+                            color = Ledger.colors.secondary,
+                        )
                     }
                 preview == null ->
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            stringResource(R.string.food_package_import_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // The pick action sits in a bar like every other screen's main action.
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = Dimens.ScreenPadding)
+                                    .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
+                        ) {
+                            Text(
+                                stringResource(R.string.food_package_import_description),
+                                style = Ledger.type.body,
+                                color = Ledger.colors.secondary,
+                            )
+                            val error = state.error ?: state.errorRes?.let { stringResource(it) }
+                            if (error != null) {
+                                LedgerNotice(
+                                    text = error,
+                                    title = state.fileName,
+                                    icon = Icons.Outlined.ErrorOutline,
+                                    tone = NoticeTone.Problem,
+                                ) {
+                                    if (state.retryable && state.path != null) {
+                                        LinkAction(stringResource(R.string.action_retry), viewModel::retryPreview)
+                                    }
+                                }
+                            }
+                        }
+                        HairlineRule()
+                        PrimaryButton(
+                            text = stringResource(R.string.food_package_choose_file),
+                            onClick = { picker.launch(mimeTypes) },
+                            large = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding, vertical = 14.dp),
                         )
-                        if (state.error != null || state.errorRes != null) {
-                            state.fileName?.let {
-                                Text(it, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        state.errorRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                        if (state.retryable && state.path != null) {
-                            OutlinedButton(onClick = viewModel::retryPreview) {
-                                Text(stringResource(R.string.action_retry), maxLines = 1)
-                            }
-                        }
-                        Button(onClick = { picker.launch(mimeTypes) }) {
-                            Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.food_package_choose_file), modifier = Modifier.padding(start = 8.dp))
-                        }
                     }
                 else -> ReviewList(viewModel, state, onPickAnother = { picker.launch(mimeTypes) })
             }
         }
+    }
+}
+
+/**
+ * The end of an import: a check and the title over the outcome lines, Done at the bottom.
+ * Shared by the reviewed import and the bulk one.
+ */
+@Composable
+internal fun PackageOutcome(
+    title: String,
+    onDone: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = Dimens.ScreenPadding)
+                .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SectionHeader(title) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = Ledger.colors.positive, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(4.dp))
+            content()
+        }
+        PrimaryButton(
+            text = stringResource(R.string.food_package_done),
+            onClick = onDone,
+            large = true,
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.CardGap),
+        )
     }
 }
 
@@ -306,24 +345,26 @@ private fun ReviewList(
     var tab by rememberSaveable { mutableIntStateOf(if (foods.isEmpty() && recipes.isNotEmpty()) 1 else 0) }
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, top = 8.dp, bottom = Dimens.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.CardGap + 8.dp),
     ) {
         item {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionHeader(stringResource(R.string.food_package_summary_title))
+                Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.fileName?.let {
                         Text(
                             it,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = Ledger.type.meta,
+                            color = Ledger.colors.secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Text(
                         stringResource(R.string.food_package_new_counts, preview.newFoods.count, preview.newRecipes.count),
-                        fontWeight = FontWeight.Medium,
+                        style = Ledger.type.bodyStrong,
+                        color = Ledger.colors.ink,
                     )
                     if (preview.newFoods.ingredientOnly > 0) {
                         SmallText(stringResource(R.string.food_package_ingredient_only, preview.newFoods.ingredientOnly))
@@ -336,10 +377,9 @@ private fun ReviewList(
                         },
                     )
                     preview.issues.forEach { SmallText(it.message) }
-                    OutlinedButton(onClick = onPickAnother) {
-                        Text(stringResource(R.string.food_package_choose_file))
-                    }
+                    LinkAction(stringResource(R.string.food_package_choose_file), onPickAnother)
                 }
+                HairlineRule()
             }
         }
         if (preview.newFoods.items.isNotEmpty()) {
@@ -347,50 +387,49 @@ private fun ReviewList(
                 NewFoodsSection(viewModel, preview.newFoods.items, state)
             }
         }
-        if (foods.isNotEmpty() && recipes.isNotEmpty()) {
+        if (foods.isNotEmpty() || recipes.isNotEmpty()) {
             item {
-                PrimaryTabRow(selectedTabIndex = tab) {
-                    Tab(
-                        selected = tab == 0,
-                        onClick = { tab = 0 },
-                        text = { Text(stringResource(R.string.food_package_tab_foods, foods.size)) },
-                    )
-                    Tab(
-                        selected = tab == 1,
-                        onClick = { tab = 1 },
-                        text = { Text(stringResource(R.string.food_package_tab_recipes, recipes.size)) },
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (foods.isNotEmpty() && recipes.isNotEmpty()) {
+                        UnderlineTabs(
+                            tabs =
+                                listOf(
+                                    stringResource(R.string.food_package_tab_foods, foods.size),
+                                    stringResource(R.string.food_package_tab_recipes, recipes.size),
+                                ),
+                            selectedIndex = tab,
+                            onSelect = { tab = it },
+                        )
+                    } else {
+                        SectionHeader(stringResource(R.string.food_package_conflicts_title), value = (foods.size + recipes.size).toString())
+                    }
+                    val showFoodsHere = tab == 0 && foods.isNotEmpty() || recipes.isEmpty()
+                    if (showFoodsHere && foods.size > 1) {
+                        ApplyAllRow(
+                            value = foods.map { state.foods[it.ref] ?: FoodPackageAction.skip }.toSet().singleOrNull(),
+                            onChange = viewModel::applyToAllFoods,
+                        )
+                    } else if (!showFoodsHere && recipes.size > 1) {
+                        ApplyAllRow(
+                            value = recipes.map { state.recipes[it.ref] ?: FoodPackageAction.skip }.toSet().singleOrNull(),
+                            onChange = viewModel::applyToAllRecipes,
+                        )
+                    }
                 }
             }
         }
         val showFoods = tab == 0 && foods.isNotEmpty() || recipes.isEmpty()
         if (showFoods) {
-            if (foods.size > 1) {
-                item {
-                    ApplyAllRow(
-                        value = foods.map { state.foods[it.ref] ?: FoodPackageAction.skip }.toSet().singleOrNull(),
-                        onChange = viewModel::applyToAllFoods,
-                    )
-                }
-            }
             items(foods, key = { it.ref }) { conflict ->
-                FoodConflictCard(
+                FoodConflictBlock(
                     conflict = conflict,
                     value = state.foods[conflict.ref] ?: FoodPackageAction.skip,
                     onChange = { viewModel.setFoodAction(conflict.ref, it) },
                 )
             }
         } else {
-            if (recipes.size > 1) {
-                item {
-                    ApplyAllRow(
-                        value = recipes.map { state.recipes[it.ref] ?: FoodPackageAction.skip }.toSet().singleOrNull(),
-                        onChange = viewModel::applyToAllRecipes,
-                    )
-                }
-            }
             items(recipes, key = { it.ref }) { conflict ->
-                RecipeConflictCard(
+                RecipeConflictBlock(
                     conflict = conflict,
                     value = state.recipes[conflict.ref] ?: FoodPackageAction.skip,
                     onChange = { viewModel.setRecipeAction(conflict.ref, it) },
@@ -416,46 +455,44 @@ private fun NewFoodsSection(
     val count = FoodPackageMappingState.foodsToCreate(items, state.mappings, state.recipes).size
     var limit by rememberSaveable { mutableIntStateOf(NEW_FOODS_PAGE) }
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    if (count == 1) {
-                        stringResource(R.string.food_package_new_foods_title_one)
-                    } else {
-                        stringResource(R.string.food_package_new_foods_title, count)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(
+            if (count == 1) {
+                stringResource(R.string.food_package_new_foods_title_one)
+            } else {
+                stringResource(R.string.food_package_new_foods_title, count)
+            },
+        )
+        SettingCaption(stringResource(R.string.food_package_new_foods_hint), Modifier.padding(top = 10.dp, bottom = 4.dp))
+        items.take(limit).forEach { item ->
+            key(item.ref) {
+                NewFoodRow(
+                    item = item,
+                    mapped = state.mappings[item.ref],
+                    searching = searching == item.ref,
+                    onStartSearch = { searching = item.ref },
+                    onCancelSearch = { searching = null },
+                    onSelect = {
+                        searching = null
+                        viewModel.mapFood(item.ref, it)
                     },
-                    style = MaterialTheme.typography.titleSmall,
+                    onUndo = { viewModel.unmapFood(item.ref) },
                 )
-                SmallText(stringResource(R.string.food_package_new_foods_hint))
             }
-            items.take(limit).forEach { item ->
-                key(item.ref) {
-                    NewFoodCard(
-                        item = item,
-                        mapped = state.mappings[item.ref],
-                        searching = searching == item.ref,
-                        onStartSearch = { searching = item.ref },
-                        onCancelSearch = { searching = null },
-                        onSelect = {
-                            searching = null
-                            viewModel.mapFood(item.ref, it)
-                        },
-                        onUndo = { viewModel.unmapFood(item.ref) },
-                    )
-                }
-            }
-            if (items.size > limit) {
-                OutlinedButton(onClick = { limit += NEW_FOODS_PAGE }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.food_package_show_more))
-                }
-            }
+        }
+        if (items.size > limit) {
+            LinkAction(stringResource(R.string.food_package_show_more), { limit += NEW_FOODS_PAGE })
         }
     }
 }
 
+/**
+ * A food the package would add: name (struck through once one of the user's own foods stands in
+ * for it), its brand, serving and calories as a mono line, its role on the right, and the action
+ * to use an own food instead or to undo that.
+ */
 @Composable
-private fun NewFoodCard(
+private fun NewFoodRow(
     item: FoodPackageNewFoodItem,
     mapped: MappedFood?,
     searching: Boolean,
@@ -464,7 +501,6 @@ private fun NewFoodCard(
     onSelect: (MappedFood) -> Unit,
     onUndo: () -> Unit,
 ) {
-    val colors = MacroColors.current
     val unit = item.servingUnit.value.replace('_', ' ')
     val kcal = stringResource(R.string.format_kcal, fmt(item.calories))
     if (searching) {
@@ -478,87 +514,68 @@ private fun NewFoodCard(
             onFoodSelected = { onSelect(it.toMappedFood()) },
         )
     }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        item.name,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (mapped != null) TextDecoration.LineThrough else null,
-                    )
-                    Text(
-                        buildAnnotatedString {
-                            item.brand?.let { append("$it · ") }
-                            append("${fmt(item.servingSize)} $unit · ")
-                            withStyle(SpanStyle(color = colors.calories)) { append(kcal) }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    if (item.role == FoodPackageFoodRole.selected) {
-                        stringResource(R.string.food_package_role_selected)
-                    } else {
-                        stringResource(R.string.food_package_role_ingredient)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    item.name,
+                    style = Ledger.type.bodyDense,
+                    color = if (mapped != null) Ledger.colors.secondary else Ledger.colors.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (mapped != null) TextDecoration.LineThrough else null,
+                )
+                Text(
+                    listOfNotNull(item.brand, "${fmt(item.servingSize)} $unit", kcal).joinToString(" · "),
+                    style = Ledger.type.meta,
+                    color = Ledger.colors.secondary,
                 )
             }
-            if (item.recipes.isNotEmpty()) {
-                SmallText(stringResource(R.string.food_package_used_in, item.recipes.joinToString { it.name }))
-            }
-            when {
-                mapped != null ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .padding(start = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text(
-                                stringResource(
-                                    R.string.food_package_using,
-                                    mapped.brand?.let { "${mapped.name} ($it)" } ?: mapped.name,
-                                ),
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            SmallText(stringResource(R.string.food_package_using_note))
-                        }
-                        TextButton(onClick = onUndo) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.food_package_undo_mapping), modifier = Modifier.padding(start = 4.dp))
-                        }
-                    }
-                else ->
-                    OutlinedButton(onClick = onStartSearch, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.food_package_use_own), modifier = Modifier.padding(start = 8.dp))
-                    }
-            }
+            Text(
+                if (item.role == FoodPackageFoodRole.selected) {
+                    stringResource(R.string.food_package_role_selected)
+                } else {
+                    stringResource(R.string.food_package_role_ingredient)
+                },
+                style = Ledger.type.caption,
+                color = Ledger.colors.secondary,
+                maxLines = 1,
+            )
         }
+        if (item.recipes.isNotEmpty()) {
+            SmallText(stringResource(R.string.food_package_used_in, item.recipes.joinToString { it.name }))
+        }
+        if (mapped != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Ledger.colors.secondary,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(
+                            R.string.food_package_using,
+                            mapped.brand?.let { "${mapped.name} ($it)" } ?: mapped.name,
+                        ),
+                        style = Ledger.type.bodyDense,
+                        color = Ledger.colors.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    SmallText(stringResource(R.string.food_package_using_note))
+                }
+                LinkAction(stringResource(R.string.food_package_undo_mapping), onUndo)
+            }
+        } else {
+            LinkAction(stringResource(R.string.food_package_use_own), onStartSearch)
+        }
+        HairlineRule()
     }
 }
 
@@ -566,7 +583,7 @@ private fun Food.toMappedFood() = MappedFood(id, name, brand, servingSize, servi
 
 @Composable
 internal fun SmallText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = Ledger.type.label, color = Ledger.colors.secondary)
 }
 
 @Composable
@@ -574,7 +591,7 @@ private fun ApplyAllRow(
     value: FoodPackageAction?,
     onChange: (FoodPackageAction) -> Unit,
 ) {
-    ResolutionButtons(
+    ResolutionRow(
         value = value,
         allowed = FoodPackageAction.entries,
         onChange = onChange,
@@ -582,12 +599,13 @@ private fun ApplyAllRow(
     )
 }
 
+/** What to do with a conflicting item, picked from a Ledger menu. */
 @Composable
-private fun ResolutionButtons(
+private fun ResolutionRow(
     value: FoodPackageAction?,
     allowed: List<FoodPackageAction>,
     onChange: (FoodPackageAction) -> Unit,
-    label: String? = null,
+    label: String = stringResource(R.string.food_package_action_label),
 ) {
     val options =
         FoodPackageAction.entries.map { action ->
@@ -598,42 +616,38 @@ private fun ResolutionButtons(
             } to action
         }
     // Mixed choices (apply-all over differing items) show no value, only the label.
-    ChoiceDropdown(
+    ChoiceRow(
+        label = label,
         selectedLabel = options.firstOrNull { it.second == value }?.first.orEmpty(),
         options = options,
         onSelect = onChange,
-        label = label,
         enabledOf = { it in allowed },
     )
 }
 
+/** A conflicting food: why it matches as the header, the two versions side by side, the choice and its notes. */
 @Composable
-private fun FoodConflictCard(
+private fun FoodConflictBlock(
     conflict: FoodPackageFoodConflict,
     value: FoodPackageAction,
     onChange: (FoodPackageAction) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AssistChip(
-                    onClick = {},
-                    label = {
-                        Text(
-                            when (conflict.reason) {
-                                FoodPackageConflictReason.barcode -> stringResource(R.string.food_package_reason_barcode)
-                                FoodPackageConflictReason.name_brand -> stringResource(R.string.food_package_reason_name)
-                                FoodPackageConflictReason.barcode_and_name ->
-                                    stringResource(R.string.food_package_reason_barcode_and_name)
-                            },
-                        )
-                    },
-                )
-            }
-            if (conflict.alsoMatches.isNotEmpty()) {
-                SmallText(stringResource(R.string.food_package_also_matches, conflict.alsoMatches.joinToString { it.name }))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(
+            when (conflict.reason) {
+                FoodPackageConflictReason.barcode -> stringResource(R.string.food_package_reason_barcode)
+                FoodPackageConflictReason.name_brand -> stringResource(R.string.food_package_reason_name)
+                FoodPackageConflictReason.barcode_and_name -> stringResource(R.string.food_package_reason_barcode_and_name)
+            },
+        )
+        if (conflict.alsoMatches.isNotEmpty()) {
+            SettingCaption(
+                stringResource(R.string.food_package_also_matches, conflict.alsoMatches.joinToString { it.name }),
+                Modifier.padding(top = 10.dp),
+            )
+        }
+        SideBySide(
+            left = {
                 FoodSide(
                     title = stringResource(R.string.food_package_incoming),
                     name = conflict.incoming.name,
@@ -648,8 +662,9 @@ private fun FoodConflictCard(
                         ),
                     barcode = conflict.incoming.barcode,
                     imageUrl = conflict.incoming.imageUrl,
-                    modifier = Modifier.weight(1f),
                 )
+            },
+            right = {
                 FoodSide(
                     title = stringResource(R.string.food_package_existing),
                     name = conflict.existing.name,
@@ -664,10 +679,12 @@ private fun FoodConflictCard(
                         ),
                     barcode = conflict.existing.barcode,
                     imageUrl = conflict.existing.imageUrl,
-                    modifier = Modifier.weight(1f),
                 )
-            }
-            ResolutionButtons(value = value, allowed = conflict.allowed, onChange = onChange)
+            },
+        )
+        HairlineRule()
+        ResolutionRow(value = value, allowed = conflict.allowed, onChange = onChange)
+        Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             conflict.notes.forEach { note ->
                 val text =
                     when (note) {
@@ -705,30 +722,34 @@ private fun FoodConflictCard(
 }
 
 @Composable
-private fun RecipeConflictCard(
+private fun RecipeConflictBlock(
     conflict: FoodPackageRecipeConflict,
     value: FoodPackageAction,
     onChange: (FoodPackageAction) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Dimens.CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(conflict.existing.name)
+        SideBySide(
+            left = {
                 RecipeSide(
                     stringResource(R.string.food_package_incoming),
                     conflict.incoming.name,
                     conflict.incoming.ingredients,
                     conflict.incoming.imageUrl,
-                    Modifier.weight(1f),
                 )
+            },
+            right = {
                 RecipeSide(
                     stringResource(R.string.food_package_existing),
                     conflict.existing.name,
                     conflict.existing.ingredients,
                     conflict.existing.imageUrl,
-                    Modifier.weight(1f),
                 )
-            }
-            ResolutionButtons(value = value, allowed = conflict.allowed, onChange = onChange)
+            },
+        )
+        HairlineRule()
+        ResolutionRow(value = value, allowed = conflict.allowed, onChange = onChange)
+        Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (FoodPackageConflictNote.replace_changes_history in conflict.notes) {
                 NoteText(
                     stringResource(R.string.food_package_note_recipe_history, conflict.existing.entryCount),
@@ -747,38 +768,33 @@ private fun NoteText(
     text: String,
     warn: Boolean,
 ) {
-    Row(verticalAlignment = Alignment.Top) {
+    val color = if (warn) Ledger.colors.destructive else Ledger.colors.secondary
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(
             Icons.Outlined.Info,
             contentDescription = null,
-            modifier = Modifier.size(16.dp).padding(top = 2.dp),
-            tint = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp).size(14.dp),
+            tint = color,
         )
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 6.dp),
-        )
+        Text(text, style = Ledger.type.label, color = color)
     }
 }
 
+/** The package's version and the user's own, as two columns split by a hairline. */
 @Composable
-private fun SideBox(
-    title: String,
-    modifier: Modifier,
-    content: @Composable () -> Unit,
+private fun SideBySide(
+    left: @Composable () -> Unit,
+    right: @Composable () -> Unit,
 ) {
-    Column(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        content()
+    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 12.dp)) {
+        Box(Modifier.weight(1f).padding(end = 12.dp)) { left() }
+        Box(
+            Modifier
+                .width(Dimens.Hairline)
+                .fillMaxHeight()
+                .background(Ledger.colors.hairline),
+        )
+        Box(Modifier.weight(1f).padding(start = 12.dp)) { right() }
     }
 }
 
@@ -791,33 +807,28 @@ private fun FoodSide(
     macros: List<Double>,
     barcode: String?,
     imageUrl: String?,
-    modifier: Modifier,
 ) {
-    SideBox(title, modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Eyebrow(title)
         PackageThumbnail(imageUrl, name)
-        Text(name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(name, style = Ledger.type.bodyDense, color = Ledger.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         brand?.let { SmallText(it) }
-        SmallText(serving)
-        val colors = MacroColors.current
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.format_kcal, fmt(macros[0])), color = colors.calories, style = MaterialTheme.typography.labelSmall)
-            Text(
-                "${fmt(macros[1])}${stringResource(R.string.macro_chip_protein)}",
-                color = colors.protein,
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text(
-                "${fmt(macros[2])}${stringResource(R.string.macro_chip_carbs)}",
-                color = colors.carbs,
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text(
-                "${fmt(macros[3])}${stringResource(R.string.macro_chip_fat)}",
-                color = colors.fat,
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
-        barcode?.let { SmallText(it) }
+        Text(serving, style = Ledger.type.meta, color = Ledger.colors.secondary)
+        Text(
+            stringResource(R.string.format_kcal, fmt(macros[0])),
+            style = Ledger.type.rowValue,
+            color = Ledger.colors.accent,
+        )
+        Text(
+            listOf(
+                "${stringResource(R.string.macro_chip_protein)} ${fmt(macros[1])}",
+                "${stringResource(R.string.macro_chip_carbs)} ${fmt(macros[2])}",
+                "${stringResource(R.string.macro_chip_fat)} ${fmt(macros[3])}",
+            ).joinToString(" · "),
+            style = Ledger.type.meta,
+            color = Ledger.colors.secondary,
+        )
+        barcode?.let { Text(it, style = Ledger.type.meta, color = Ledger.colors.secondary) }
     }
 }
 
@@ -827,16 +838,16 @@ private fun RecipeSide(
     name: String,
     ingredients: List<String>,
     imageUrl: String?,
-    modifier: Modifier,
 ) {
-    SideBox(title, modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Eyebrow(title)
         PackageThumbnail(imageUrl, name)
-        Text(name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(name, style = Ledger.type.bodyDense, color = Ledger.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         SmallText(stringResource(R.string.food_package_ingredients, ingredients.size))
         Text(
             ingredients.joinToString(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
@@ -850,7 +861,7 @@ private fun PackageThumbnail(
     name: String,
 ) {
     if (imageUrl == null) return
-    val modifier = Modifier.size(Dimens.ThumbList).clip(MaterialTheme.shapes.small)
+    val modifier = Modifier.size(Dimens.ThumbList).clip(RoundedCornerShape(Dimens.ControlRadius))
     if (imageUrl.startsWith("data:")) {
         val bitmap =
             remember(imageUrl) {
@@ -863,4 +874,4 @@ private fun PackageThumbnail(
     }
 }
 
-private fun fmt(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else "%.1f".format(value)
+private fun fmt(value: Double): String = formatLocalizedNumber(value, 1)

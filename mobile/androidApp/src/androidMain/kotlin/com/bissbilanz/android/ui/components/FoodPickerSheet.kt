@@ -9,26 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,15 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.screens.FoodListItem
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.model.Food
+import com.bissbilanz.util.formatAsInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
@@ -122,71 +112,51 @@ fun FoodPickerSheet(
             }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Box(modifier = Modifier.height(screenHeight * 0.9f).imePadding()) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Box(modifier = Modifier.height(screenHeight * 0.92f)) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = 20.dp)
+                        .imePadding(),
+            ) {
+                LedgerSheetHeader(title = title, onClose = onDismiss)
+                Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+                LedgerSearchField(
                     value = query,
                     onValueChange = { viewModel.updateQuery(it) },
-                    placeholder = {
-                        Text(stringResource(R.string.food_search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.food_search_icon_desc)) },
-                    trailingIcon =
+                    placeholder = stringResource(R.string.food_search_placeholder),
+                    leadingIcon = Icons.Default.Search,
+                    trailing =
                         if (query.isNotEmpty()) {
                             {
                                 IconButton(onClick = { viewModel.updateQuery("") }) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.daylog_search_clear))
+                                    Icon(Icons.Default.Close, stringResource(R.string.daylog_search_clear), tint = Ledger.colors.secondary)
                                 }
                             }
                         } else {
                             null
                         },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
-                hint?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                val tabLabels =
-                    listOf(
-                        stringResource(R.string.food_search_tab_all),
-                        stringResource(R.string.food_search_tab_recent),
-                        stringResource(R.string.food_search_tab_favorites),
-                    )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    tabLabels.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = selectedTab == index,
-                            onClick = { viewModel.selectTab(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size),
-                            icon = {},
-                        ) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+                hint?.let { FormNote(it, modifier = Modifier.padding(top = 8.dp)) }
+                Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+                UnderlineTabs(
+                    tabs =
+                        listOf(
+                            stringResource(R.string.food_search_tab_all),
+                            stringResource(R.string.food_search_tab_recent),
+                            stringResource(R.string.food_search_tab_favorites),
+                        ),
+                    selectedIndex = selectedTab,
+                    onSelect = { viewModel.selectTab(it) },
+                )
 
                 val offVisible = showOpenFoodFacts && (isSearchingOff || offResults.isNotEmpty())
                 when {
-                    shown.isEmpty() && loading ->
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
+                    shown.isEmpty() && loading -> LedgerLoadingRow()
                     shown.isEmpty() && !offVisible ->
                         EmptyState(
                             when {
@@ -200,10 +170,18 @@ fun FoodPickerSheet(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
+                            contentPadding = PaddingValues(bottom = Dimens.ScreenPadding),
                         ) {
                             items(shown, key = { it.id }) { food ->
-                                FoodListItem(food = food, onClick = { onFoodSelected(food) })
+                                // The whole row adds the food, so the "+" is a mark rather than a button.
+                                LedgerPickRow(
+                                    name = food.name,
+                                    brand = food.brand,
+                                    meta = macroLine(food.protein, food.carbs, food.fat),
+                                    calories = food.calories.formatAsInt(),
+                                    onClick = { onFoodSelected(food) },
+                                    trailing = { PickRowAddMark() },
+                                )
                             }
                             if (showOpenFoodFacts) {
                                 openFoodFactsSection(
@@ -216,7 +194,7 @@ fun FoodPickerSheet(
                         }
                 }
             }
-            SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+            AppSnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }

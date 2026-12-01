@@ -1,78 +1,46 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.MealTimingSummary
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.util.formatLocalizedNumber
 import kotlin.math.roundToInt
 
+/**
+ * Meal timing: the average eating window as the figure, the meals per hour of the day as a
+ * small ink chart, then the average first and last meal and how often a meal came late.
+ */
 @Composable
 fun MealTimingWeightCard(summary: MealTimingSummary?) {
     CollapsibleCard(title = stringResource(R.string.insights_meal_timing_title), sectionId = "meal_timing_weight") {
         if (summary == null || summary.dailyWindows.isEmpty()) {
-            Text(
-                stringResource(R.string.insights_needs_timed_food_entries),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_timed_food_entries))
             return@CollapsibleCard
         }
-        Text(
-            stringResource(R.string.insights_hour_window, (summary.avgWindowMinutes / 60).roundToInt()),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = CaloriesBlue.macroTextTone(),
+        InsightFigure(
+            formatLocalizedNumber(summary.avgWindowMinutes / 60.0, 1),
+            stringResource(R.string.insights_eating_window_figure_label),
         )
-        Text(
-            stringResource(R.string.insights_avg_eating_window),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                stringResource(R.string.insights_first_meal),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                summary.avgFirstMealTime,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
+        if (summary.hourlyDistribution.any { it > 0 }) {
+            InsightGap()
+            val peak = summary.hourlyDistribution.indices.maxBy { summary.hourlyDistribution[it] }
+            HourHistogram(
+                counts = summary.hourlyDistribution,
+                contentDescription = stringResource(R.string.insights_meal_hours_description, peak),
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                stringResource(R.string.insights_last_meal),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                summary.avgLastMealTime,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.insights_late_night_pct, summary.lateNightFrequency.roundToInt()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        InsightGap(8.dp)
+        LedgerRow(label = stringResource(R.string.insights_first_meal), value = summary.avgFirstMealTime, minHeight = 36.dp)
+        LedgerRow(label = stringResource(R.string.insights_last_meal), value = summary.avgLastMealTime, minHeight = 36.dp)
+        LedgerRow(
+            label = stringResource(R.string.insights_late_night_eating),
+            suffix = stringResource(R.string.insights_of_days),
+            value = "${summary.lateNightFrequency.roundToInt()}%",
+            minHeight = 36.dp,
         )
     }
 }

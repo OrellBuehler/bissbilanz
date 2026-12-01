@@ -3,10 +3,9 @@ package com.bissbilanz.android.ui.screens
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -27,9 +26,6 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -40,8 +36,18 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.McpConnectionStore
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SettingCaption
+import com.bissbilanz.android.ui.components.SettingSubheader
+import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.AssistantLinks
 import com.bissbilanz.android.util.QrCodeImage
 import com.bissbilanz.api.BissbilanzApi
@@ -96,7 +102,7 @@ fun ConnectAssistantScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             modifier =
@@ -104,53 +110,42 @@ fun ConnectAssistantScreen(navController: NavController) {
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.CardGap + 8.dp),
         ) {
             Text(
                 stringResource(R.string.connect_assistant_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.secondary,
             )
 
-            ConnectionStatusCard(connected = connection.connected, clientNames = connection.clientNames)
+            ConnectionStatus(connected = connection.connected, clientNames = connection.clientNames)
 
-            SectionCard(title = stringResource(R.string.connect_assistant_claude_title)) {
-                Text(
-                    stringResource(R.string.connect_assistant_claude_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+            SettingsSection(stringResource(R.string.connect_assistant_claude_title)) {
+                Body(stringResource(R.string.connect_assistant_claude_body), Modifier.padding(top = 12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 OpenLinkButton(
                     label = stringResource(R.string.connect_assistant_claude_connect),
                     onClick = { uriHandler.openUri(claudeInstallLink) },
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.connect_assistant_claude_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SettingCaption(stringResource(R.string.connect_assistant_claude_note), Modifier.padding(top = 10.dp))
             }
 
-            SectionCard(title = stringResource(R.string.connect_assistant_chatgpt_title)) {
-                Text(
-                    stringResource(R.string.connect_assistant_chatgpt_requirements),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+            SettingsSection(stringResource(R.string.connect_assistant_chatgpt_title)) {
+                Body(stringResource(R.string.connect_assistant_chatgpt_requirements), Modifier.padding(top = 12.dp, bottom = 8.dp))
                 NumberedStep(1, stringResource(R.string.connect_assistant_chatgpt_step_1))
                 NumberedStep(2, stringResource(R.string.connect_assistant_chatgpt_step_2))
                 NumberedStep(3, stringResource(R.string.connect_assistant_chatgpt_step_3))
                 NumberedStep(4, stringResource(R.string.connect_assistant_chatgpt_step_4))
                 NumberedStep(5, stringResource(R.string.connect_assistant_chatgpt_step_5))
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 OpenLinkButton(
                     label = stringResource(R.string.connect_assistant_chatgpt_open),
                     onClick = { uriHandler.openUri(AssistantLinks.CHATGPT_PLUGINS_URL) },
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
+                Spacer(modifier = Modifier.height(10.dp))
+                SecondaryButton(
                     onClick = { copyToClipboard(serverUrl) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -162,38 +157,22 @@ fun ConnectAssistantScreen(navController: NavController) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.connect_assistant_chatgpt_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SettingCaption(stringResource(R.string.connect_assistant_chatgpt_note), Modifier.padding(top = 10.dp))
             }
 
-            SectionCard(title = stringResource(R.string.connect_assistant_gemini_title)) {
-                Text(
-                    stringResource(R.string.connect_assistant_gemini_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            SettingsSection(stringResource(R.string.connect_assistant_gemini_title)) {
+                Body(stringResource(R.string.connect_assistant_gemini_body), Modifier.padding(top = 12.dp))
             }
 
-            SectionCard(title = stringResource(R.string.connect_assistant_desktop_title)) {
-                Text(
-                    stringResource(R.string.connect_assistant_desktop_body),
-                    style = MaterialTheme.typography.bodyMedium,
+            SettingsSection(stringResource(R.string.connect_assistant_desktop_title)) {
+                Body(stringResource(R.string.connect_assistant_desktop_body), Modifier.padding(top = 12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                QrCodeImage(
+                    content = claudeInstallLink,
+                    description = stringResource(R.string.connect_assistant_qr_description),
+                    modifier = Modifier.clip(RoundedCornerShape(Dimens.ControlRadius)),
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    QrCodeImage(
-                        content = claudeInstallLink,
-                        description = stringResource(R.string.connect_assistant_qr_description),
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.connect_assistant_server_url_title),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                SettingSubheader(stringResource(R.string.connect_assistant_server_url_title))
                 CopyableCode(
                     text = serverUrl,
                     copyLabel = stringResource(R.string.connect_assistant_copy_server_url),
@@ -202,39 +181,31 @@ fun ConnectAssistantScreen(navController: NavController) {
             }
 
             CollapsibleSection(title = stringResource(R.string.connect_assistant_advanced_title)) {
-                Text(
-                    stringResource(R.string.connect_assistant_claude_code_title),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                SettingSubheader(stringResource(R.string.connect_assistant_claude_code_title))
                 CopyableCode(
                     text = claudeCodeCommand,
                     copyLabel = stringResource(R.string.connect_assistant_copy_command),
                     onCopy = { copyToClipboard(claudeCodeCommand) },
                 )
-                Text(
-                    stringResource(R.string.connect_assistant_claude_code_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.connect_assistant_other_clients_title),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.connect_assistant_other_clients_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SettingCaption(stringResource(R.string.connect_assistant_claude_code_hint), Modifier.padding(top = 8.dp))
+                SettingSubheader(stringResource(R.string.connect_assistant_other_clients_title))
+                Body(stringResource(R.string.connect_assistant_other_clients_body))
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun ConnectionStatusCard(
+private fun Body(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, modifier = modifier, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+}
+
+/** Whether an assistant is connected, as the first section: a status line in the positive colour once one is. */
+@Composable
+private fun ConnectionStatus(
     connected: Boolean,
     clientNames: List<String>,
 ) {
@@ -245,87 +216,48 @@ private fun ConnectionStatusCard(
             connected -> stringResource(R.string.connect_assistant_status_connected)
             else -> stringResource(R.string.connect_assistant_status_not_connected)
         }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    SettingsSection(stringResource(R.string.ledger_status_title)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 if (connected) Icons.Default.CheckCircle else Icons.Default.LinkOff,
                 contentDescription = null,
-                tint =
-                    if (connected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                tint = if (connected) Ledger.colors.positive else Ledger.colors.secondary,
+                modifier = Modifier.size(18.dp),
             )
             Text(
                 text,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = Ledger.type.bodyStrong,
+                color = if (connected) Ledger.colors.positive else Ledger.colors.ink,
                 modifier = Modifier.weight(1f),
             )
         }
+        HairlineRule()
     }
 }
 
-@Composable
-private fun SectionCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            content()
-        }
-    }
-}
-
+/** A section whose content folds away under its header, closed until opened. */
 @Composable
 private fun CollapsibleSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { expanded = !expanded }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    Icons.Default.ExpandMore,
-                    contentDescription =
-                        stringResource(if (expanded) R.string.food_detail_collapse else R.string.food_detail_expand),
-                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    content = content,
-                )
-            }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(title = title, onClick = { expanded = !expanded }) {
+            Icon(
+                Icons.Default.ExpandMore,
+                contentDescription =
+                    stringResource(if (expanded) R.string.food_detail_collapse else R.string.food_detail_expand),
+                modifier = Modifier.size(18.dp).rotate(if (expanded) 0f else -90f),
+                tint = Ledger.colors.tertiary,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(content = content)
         }
     }
 }
@@ -335,57 +267,59 @@ private fun OpenLinkButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    PrimaryButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
     }
 }
 
+/** A command or URL to copy: mono text on the raised fill, a copy action beside it. */
 @Composable
 private fun CopyableCode(
     text: String,
     copyLabel: String,
     onCopy: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.ControlRadius))
+                .background(Ledger.colors.raised)
+                .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            style = Ledger.type.meta,
+            color = Ledger.colors.ink,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
-        IconButton(onClick = onCopy) {
-            Icon(Icons.Default.ContentCopy, copyLabel)
-        }
+        HeaderIconAction(icon = Icons.Default.ContentCopy, contentDescription = copyLabel, onClick = onCopy, tint = Ledger.colors.secondary)
     }
 }
 
+/** A numbered instruction: the mono step number in the secondary colour, the step beside it. */
 @Composable
 private fun NumberedStep(
     number: Int,
     text: String,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Box(
-            modifier =
-                Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "$number",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            "$number",
+            style = Ledger.type.rowValueLarge,
+            color = Ledger.colors.secondary,
+            modifier = Modifier.width(16.dp),
+        )
         Text(
             text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = Ledger.type.bodyDense,
+            color = Ledger.colors.ink,
             modifier = Modifier.weight(1f),
         )
     }
