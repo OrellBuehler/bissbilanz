@@ -166,10 +166,7 @@ struct RecipeDetailView: View {
     /// Close on the left, the recipe's actions on the right — the sheet-root
     /// header that stands in for the navigation bar.
     private func headerRow(_ recipe: Recipe) -> some View {
-        HStack(spacing: 4) {
-            Button(L10n.close) { dismiss() }
-                .buttonStyle(.ledgerQuiet)
-            Spacer(minLength: 8)
+        LedgerSheetTopBar(onClose: { dismiss() }) {
             actions(recipe)
         }
     }
