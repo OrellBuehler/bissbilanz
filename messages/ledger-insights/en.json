@@ -96,5 +96,8 @@
 	"ledger_insights_period_weeks": "Analysis period (weeks)",
 	"ledger_insights_energy_split": "Energy from fat {fat} kcal, from muscle {muscle} kcal",
 	"ledger_insights_chart_range": "Chart range",
-	"ledger_insights_macro_chart": "{macros} per day over {days} days, stacked"
+	"ledger_insights_macro_chart": "{macros} per day over {days} days, stacked",
+	"ledger_insights_distribution_even": "Even",
+	"ledger_insights_distribution_mixed": "Mixed",
+	"ledger_insights_distribution_uneven": "Uneven"
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { today, shiftDate } from '$lib/utils/dates';
 	import { shortDateTick } from '$lib/components/charts/ledger-chart';
@@ -58,19 +59,18 @@
 {#if loading}
 	<div class="h-28 rounded-lg bg-raised motion-safe:animate-pulse"></div>
 {:else}
-	<div class="flex items-baseline justify-between gap-4">
-		<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-			<span class="type-figure text-ink">{streaks.currentStreak}</span>
-			<span class="type-body-dense text-ink"
-				>{streaks.currentStreak === 1
-					? m.ledger_insights_streak_day()
-					: m.ledger_insights_streak_days()}</span
-			>
-		</div>
-		<p class="type-row-value shrink-0 text-right text-ink-secondary">
+	<HeroNumber
+		value={streaks.currentStreak}
+		unit={streaks.currentStreak === 1
+			? m.ledger_insights_streak_day()
+			: m.ledger_insights_streak_days()}
+		size="figure"
+		tone="ink"
+	>
+		{#snippet trailing()}
 			{m.ledger_insights_streak_best({ count: streaks.longestStreak })}
-		</p>
-	</div>
+		{/snippet}
+	</HeroNumber>
 	{#if streaks.currentStreak === 0}
 		<p class="type-label text-ink-secondary">{m.streaks_no_streak()}</p>
 	{/if}

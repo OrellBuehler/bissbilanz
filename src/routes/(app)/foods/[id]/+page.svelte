@@ -336,7 +336,7 @@
 				value={servings}
 				onChange={(v) => (servings = v)}
 				step={0.5}
-				min={0.5}
+				min={0.1}
 				max={100}
 				size={52}
 				format={(v) => formatGrams(Math.round(v * food.servingSize * 10) / 10)}

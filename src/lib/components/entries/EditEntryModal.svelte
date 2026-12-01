@@ -321,7 +321,7 @@
 			value={editServings}
 			onChange={(v) => (editServings = v)}
 			step={0.5}
-			min={0.05}
+			min={0.1}
 			max={100}
 			size={52}
 			format={formatServings}

@@ -6,8 +6,6 @@
 	import FoodsToolbar from '$lib/components/foods/FoodsToolbar.svelte';
 	import OffSearchResults from '$lib/components/foods/OffSearchResults.svelte';
 	import FoodFormModal from '$lib/components/foods/FoodFormModal.svelte';
-	import FoodEditDialog from '$lib/components/foods/FoodEditDialog.svelte';
-	import FoodDeleteDialog from '$lib/components/foods/FoodDeleteDialog.svelte';
 	import BulkDeleteDialogs from '$lib/components/foods/BulkDeleteDialogs.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
 	import DuplicatesBanner from '$lib/components/foods/DuplicatesBanner.svelte';
@@ -47,8 +45,6 @@
 	let visibleNutrients = $state<string[]>([...DEFAULT_VISIBLE_NUTRIENTS]);
 	let query = $state('');
 	let showForm = $state(false);
-	let editId = $state<string | null>(null);
-	let deleteTarget = $state<{ id: string; name: string } | null>(null);
 	let formImageUrl: string | null = $state(null);
 	// The create form's image can come from a scanned OFF product rather than an
 	// upload, so "removed" needs its own flag: clearing `formImageUrl` alone
@@ -90,13 +86,6 @@
 			Sentry.captureException(err);
 			duplicateGroups = [];
 		}
-	};
-
-	const openMergeFromMenu = async (id: string) => {
-		const { data } = await foodService.fetchById(id);
-		if (!data) return;
-		mergeCandidates = [data.food];
-		mergeOpen = true;
 	};
 
 	const openMergeFromGroup = async (group: components['schemas']['FoodDuplicateGroup']) => {
@@ -273,10 +262,6 @@
 		foodService.refresh();
 	};
 
-	const deleteFood = (id: string) => {
-		deleteTarget = { id, name: foods.find((food) => food.id === id)?.name ?? '' };
-	};
-
 	const toggleSelect = (id: string) => {
 		selectedIds = selectedIds.includes(id)
 			? selectedIds.filter((selected) => selected !== id)
@@ -381,10 +366,6 @@
 		}
 	};
 
-	const openEdit = (id: string) => {
-		editId = id;
-	};
-
 	const handleImageUpload = async (file: File) => {
 		if (uploading) return;
 		uploading = true;
@@ -475,8 +456,8 @@
 		}
 	});
 
-	// The create form: prefilled from a scanned Open Food Facts product. Editing
-	// an existing food goes through FoodEditDialog, as on the food's own page.
+	// The create form, prefilled from a scanned Open Food Facts product. A food
+	// is edited, merged, enriched and deleted on its own page.
 	const formInitial = $derived(
 		offData
 			? {
@@ -603,10 +584,6 @@
 				{:else}
 					<FoodList
 						{foods}
-						onEdit={openEdit}
-						onDelete={deleteFood}
-						onEnrich={foodService.enrichFromOff}
-						onMerge={openMergeFromMenu}
 						onLog={(id) => openLogFood({ foodId: id })}
 						{selecting}
 						{selectedIds}
@@ -699,16 +676,6 @@
 	onBarcodeScan={handleBarcodeScan}
 	onImageUpload={handleImageUpload}
 	onImageRemove={handleImageRemove}
-/>
-
-<FoodEditDialog foodId={editId} onClose={() => (editId = null)} />
-<FoodDeleteDialog
-	target={deleteTarget}
-	onDone={() => (deleteTarget = null)}
-	onDeleted={(id) => {
-		dropRecent([id]);
-		refreshDuplicates();
-	}}
 />
 
 <MergeFoodDialog

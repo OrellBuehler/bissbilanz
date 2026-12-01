@@ -2,7 +2,12 @@
 	import InsightCard from './InsightCard.svelte';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import LedgerRow, { type LedgerRowTone } from '$lib/components/ledger/LedgerRow.svelte';
-	import { clockFromMinutes } from '$lib/components/insights/ledger-insights';
+	import {
+		clockFromMinutes,
+		scoreBand,
+		scoreTone,
+		SCORE_GOOD_FROM
+	} from '$lib/components/insights/ledger-insights';
 	import { computeMealRegularity } from '$lib/analytics/meal-regularity';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { mealLabel } from '$lib/utils/meal-label';
@@ -28,16 +33,15 @@
 		return m.analytics_regularity_low();
 	};
 
-	const regularityTone = (r: 'high' | 'medium' | 'low'): LedgerRowTone => {
-		if (r === 'high') return 'ink';
-		if (r === 'medium') return 'secondary';
-		return 'warning';
-	};
+	// A meal's average time stays secondary; an irregular one is flagged.
+	const regularityTone = (r: 'high' | 'medium' | 'low'): LedgerRowTone =>
+		r === 'low' ? 'warning' : 'secondary';
 
-	// The overall score has no threshold in the analytics; 70 and up reads as regular
-	// (the same zone the mobile apps mark good).
-	const GOOD_FROM = 70;
+	// The overall score's verdict and bands, as the mobile apps draw them.
 	const score = $derived(Math.round(Math.min(100, Math.max(0, result?.overallScore ?? 0))));
+	const statusLabel = $derived(
+		regularityLabel(({ good: 'high', fair: 'medium', poor: 'low' } as const)[scoreBand(score)])
+	);
 </script>
 
 <InsightCard
@@ -46,6 +50,8 @@
 	headline={m.analytics_regularity_headline({ score: score.toString() })}
 	figure={result ? score.toString() : undefined}
 	figureLabel={m.ledger_insights_regularity_label()}
+	status={result ? statusLabel : undefined}
+	statusTone={scoreTone(score)}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
 >
@@ -53,7 +59,7 @@
 		{#if result}
 			<ScaleBar
 				marker={score / 100}
-				band={[GOOD_FROM / 100, 1]}
+				band={[SCORE_GOOD_FROM / 100, 1]}
 				ticks={[
 					{ at: 0, label: '0' },
 					{ at: 0.5, label: '50' },

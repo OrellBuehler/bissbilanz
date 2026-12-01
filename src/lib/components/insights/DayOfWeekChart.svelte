@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { BarChart } from 'layerchart';
 	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
@@ -80,14 +81,12 @@
 />
 
 {#if hasData}
-	<div class="flex flex-wrap items-baseline gap-x-2.5">
-		<span class="type-figure text-ink"
-			>{metric === 'calories' ? formatKcal(peak.value) : formatGrams(peak.value)}</span
-		>
-		<span class="type-body-dense text-ink"
-			>{m.ledger_insights_dow_peak({ unit, day: weekdayName(peak.index) })}</span
-		>
-	</div>
+	<HeroNumber
+		value={metric === 'calories' ? formatKcal(peak.value) : formatGrams(peak.value)}
+		unit={m.ledger_insights_dow_peak({ unit, day: weekdayName(peak.index) })}
+		size="figure"
+		tone="ink"
+	/>
 	<div
 		class="h-44"
 		role="img"

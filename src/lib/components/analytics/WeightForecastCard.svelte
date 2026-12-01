@@ -63,11 +63,6 @@
 
 	const formatWeight = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} kg`);
 
-	const projectedTone = (projected: number | null, current: number | null): LedgerRowTone => {
-		if (projected === null || current === null) return 'secondary';
-		return TONE[classifyWeightChangeTone(projected - current, goalDirection)];
-	};
-
 	const rateTone = $derived<LedgerRowTone>(
 		forecast ? TONE[classifyWeightChangeTone(forecast.weeklyRate, goalDirection)] : 'secondary'
 	);
@@ -77,36 +72,37 @@
 	{loading}
 	title={m.analytics_forecast()}
 	{headline}
-	figure={forecast && forecast.day30 !== null ? forecast.day30.toFixed(1) : undefined}
-	figureLabel={m.ledger_insights_forecast_kg_in_30()}
+	figure={forecast && forecast.currentWeight !== null
+		? forecast.currentWeight.toFixed(1)
+		: undefined}
+	figureLabel={m.ledger_day_kg()}
 	confidence={forecast?.confidence ?? 'insufficient'}
 	sampleSize={forecast?.sampleSize ?? 0}
 >
 	{#snippet children()}
 		{#if forecast && forecast.currentWeight !== null}
+			<!-- As on the phones: the smoothed weight now, the weekly rate (toned by the
+			     goal's direction), then where that rate leads. -->
 			<div class="flex flex-col">
+				<LedgerRow
+					label={m.analytics_forecast_rate()}
+					value="{signed(forecast.weeklyRate)} {m.analytics_kg_per_week()}"
+					valueTone={rateTone}
+					density="dense"
+				/>
 				<LedgerRow
 					label={m.analytics_forecast_30d()}
 					value={formatWeight(forecast.day30)}
-					valueTone={projectedTone(forecast.day30, forecast.currentWeight)}
 					density="dense"
 				/>
 				<LedgerRow
 					label={m.analytics_forecast_60d()}
 					value={formatWeight(forecast.day60)}
-					valueTone={projectedTone(forecast.day60, forecast.currentWeight)}
 					density="dense"
 				/>
 				<LedgerRow
 					label={m.analytics_forecast_90d()}
 					value={formatWeight(forecast.day90)}
-					valueTone={projectedTone(forecast.day90, forecast.currentWeight)}
-					density="dense"
-				/>
-				<LedgerRow
-					label={m.analytics_forecast_rate()}
-					value="{signed(forecast.weeklyRate)} {m.analytics_kg_per_week()}"
-					valueTone={rateTone}
 					density="dense"
 				/>
 				{#if targetProjection}

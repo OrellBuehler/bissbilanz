@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cn } from '$lib/utils';
+	import { NUTRI_SCORE_CLASS } from '$lib/utils/colors';
 	import * as m from '$lib/paraglide/messages';
 
 	type Grade = 'a' | 'b' | 'c' | 'd' | 'e';
@@ -19,7 +20,7 @@
 	}
 </script>
 
-<!-- A segmented control of the five grades: 1.5 ink outline, the chosen one solid ink. -->
+<!-- A segmented control of the five grades: 1.5 ink outline, the chosen one in its official colour. -->
 <div
 	role="group"
 	aria-label={m.quality_nutriscore()}
@@ -34,7 +35,7 @@
 			onclick={() => select(grade)}
 			class={cn(
 				'flex w-11 items-center justify-center uppercase transition-colors focus-visible:-outline-offset-4',
-				active ? 'bg-ink font-semibold text-on-ink' : 'text-ink hover:bg-raised'
+				active ? cn(NUTRI_SCORE_CLASS[grade], 'font-semibold') : 'text-ink hover:bg-raised'
 			)}
 		>
 			{grade}

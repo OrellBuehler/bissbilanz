@@ -9,6 +9,7 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { formatGrams } from '$lib/utils/number';
+	import { scoreBand, scoreTone, SCORE_GOOD_FROM } from '$lib/components/insights/ledger-insights';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -36,6 +37,14 @@
 	});
 
 	const score = $derived(Math.round(Math.min(100, Math.max(0, result?.score ?? 0))));
+	// Same verdicts and bands as the mobile apps.
+	const statusLabel = $derived(
+		{
+			good: m.ledger_insights_distribution_even,
+			fair: m.ledger_insights_distribution_mixed,
+			poor: m.ledger_insights_distribution_uneven
+		}[scoreBand(score)]()
+	);
 </script>
 
 <InsightCard
@@ -44,15 +53,16 @@
 	headline={m.analytics_protein_dist_headline({ score: score.toString() })}
 	figure={result ? score.toString() : undefined}
 	figureLabel={m.ledger_insights_score_label()}
+	status={result ? statusLabel : undefined}
+	statusTone={scoreTone(score)}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}
 		{#if result}
-			<!-- The score's good zone starts at 70, where the card used to turn green. -->
 			<ScaleBar
 				marker={score / 100}
-				band={[0.7, 1]}
+				band={[SCORE_GOOD_FROM / 100, 1]}
 				ticks={[
 					{ at: 0, label: '0' },
 					{ at: 0.5, label: '50' },

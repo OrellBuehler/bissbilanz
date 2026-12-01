@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { LineChart } from 'layerchart';
 	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
 	import Sparkline from './Sparkline.svelte';
@@ -63,10 +64,12 @@
 {#if active.length === 0}
 	<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 {:else}
-	<div class="flex flex-wrap items-baseline gap-x-2.5">
-		<span class="type-figure text-ink">{formatKcal(avgCalories ?? 0)}</span>
-		<span class="type-body-dense text-ink">{m.ledger_insights_kcal_avg_daily()}</span>
-	</div>
+	<HeroNumber
+		value={formatKcal(avgCalories ?? 0)}
+		unit={m.ledger_insights_kcal_avg_daily()}
+		size="figure"
+		tone="ink"
+	/>
 	<div
 		class="h-44 sm:h-52"
 		role="img"
@@ -118,8 +121,8 @@
 						<span class="type-label text-ink-secondary">{m.ledger_insights_avg_daily()}</span></span
 					>
 					<span class="type-row-value shrink-0 text-ink-secondary"
-						><span class="text-ink">{formatGrams(average)}</span>{#if goals?.[macro.goal]}
-							/ {formatGrams(goals[macro.goal])}{/if} g</span
+						><span class="text-ink">{formatGrams(average)}</span
+						>{#if goals?.[macro.goal]}/{formatGrams(goals[macro.goal])}{/if} g</span
 					>
 				</div>
 				<Sparkline

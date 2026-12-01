@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import LedgerBar from '$lib/components/ledger/LedgerBar.svelte';
 	import { cn } from '$lib/utils';
@@ -70,7 +71,7 @@
 		<span class="flex min-w-0 items-baseline justify-between gap-3">
 			<span class="type-body-dense min-w-0 text-ink">
 				<span class={cn('break-words', labelMono && 'num')}>{label}</span>{#if suffix}<span
-						class="type-label ml-1 text-ink-secondary">{suffix.trim()}</span
+						class="type-label ml-1 text-ink-secondary"><NumText text={suffix.trim()} /></span
 					>{/if}
 			</span>
 			<span class={cn('type-row-value shrink-0 text-right', toneClass[valueTone])}>{value}</span>
@@ -83,7 +84,7 @@
 		/>
 		{#if caption}
 			<span class={cn(captionStyle === 'meta' ? 'type-meta' : 'type-label', 'text-ink-secondary')}
-				>{caption}</span
+				><NumText text={caption} /></span
 			>
 		{/if}
 	</span>

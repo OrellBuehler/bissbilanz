@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { onMount, type Snippet } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -80,7 +81,7 @@
 			</button>
 		</h2>
 		<p class="type-label text-ink-secondary">
-			{subtitle ?? m.insights_section_card_count({ count: cardCount.toString() })}
+			<NumText text={subtitle ?? m.insights_section_card_count({ count: cardCount.toString() })} />
 		</p>
 	</div>
 	{#if open}

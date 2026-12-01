@@ -85,7 +85,7 @@
 				value={servings}
 				onChange={onServingsChange}
 				step={0.5}
-				min={0.25}
+				min={0.1}
 				max={100}
 				suffix=" ×"
 				label={m.ledger_servings()}

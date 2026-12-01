@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { browser } from '$app/env';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -356,10 +357,12 @@
 					<div class="h-56 rounded-lg bg-raised motion-safe:animate-pulse"></div>
 				{:else if mealRows.length > 0}
 					<!-- Meals as a split bar in ink shades with a row per meal, as on mobile. -->
-					<div class="flex flex-wrap items-baseline gap-x-2.5">
-						<span class="type-figure text-ink">{formatKcal(mealTotal)}</span>
-						<span class="type-body-dense text-ink">{m.ledger_insights_kcal_in_range()}</span>
-					</div>
+					<HeroNumber
+						value={formatKcal(mealTotal)}
+						unit={m.ledger_insights_kcal_in_range()}
+						size="figure"
+						tone="ink"
+					/>
 					<MacroSplitBar
 						label={m.ledger_insights_meal_split({
 							values: mealRows

@@ -1,5 +1,8 @@
 import * as m from '$lib/paraglide/messages';
-import { formatKcal, formatKg } from '$lib/utils/number';
+import { formatKcal } from '$lib/utils/number';
+import { signed } from '$lib/components/insights/ledger-insights';
+import { extractMealTimingPatterns } from '$lib/analytics/meal-timing';
+import { deviceTimeZone } from '$lib/analytics/local-time';
 import type { AnalyticsBundle } from './sources';
 
 export const INSIGHT_GROUP_IDS = [
@@ -34,29 +37,11 @@ const avgDailyCalories = (rows: readonly { date: string; calories: number }[]) =
 	return total / byDate.size;
 };
 
-const minutesOfDay = (iso: string | null) => {
-	if (!iso) return null;
-	const date = new Date(iso);
-	if (Number.isNaN(date.getTime())) return null;
-	return date.getHours() * 60 + date.getMinutes();
-};
-
-const avgEatingWindowHours = (rows: readonly { date: string; eatenAt: string | null }[]) => {
-	const byDate = new Map<string, { min: number; max: number }>();
-	for (const row of rows) {
-		const minute = minutesOfDay(row.eatenAt);
-		if (minute === null) continue;
-		const current = byDate.get(row.date);
-		if (!current) byDate.set(row.date, { min: minute, max: minute });
-		else {
-			current.min = Math.min(current.min, minute);
-			current.max = Math.max(current.max, minute);
-		}
-	}
-	if (byDate.size === 0) return null;
-	let total = 0;
-	for (const span of byDate.values()) total += span.max - span.min;
-	return total / byDate.size / 60;
+// The eating window card's own analysis, so the group's teaser and the card
+// show the same hours (both on the 04:00-based day in the device's zone).
+const avgEatingWindowHours = (rows: AnalyticsBundle['mealTiming30']) => {
+	const analysis = extractMealTimingPatterns(rows, deviceTimeZone());
+	return analysis.dailyWindows.length === 0 ? null : analysis.avgWindowMinutes / 60;
 };
 
 const weeklyWeightRate = (rows: readonly { date: string; movingAvg: number | null }[]) => {
@@ -114,8 +99,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 		teaser: (b) => {
 			const rate = weeklyWeightRate(b.weightFood90);
 			if (rate === null) return null;
-			const sign = rate > 0 ? '+' : '';
-			return m.insights_teaser_weight_trend({ value: `${sign}${formatKg(rate)}` });
+			return m.insights_teaser_weight_trend({ value: signed(rate, 1) });
 		}
 	},
 	'weight-correlations': {

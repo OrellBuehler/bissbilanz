@@ -53,3 +53,23 @@ export const MACRO_BAR_CLASS: Record<MacroKey, string> = {
 	fat: 'bg-fat',
 	fiber: 'bg-fiber'
 };
+
+/**
+ * The official Nutri-Score colours with readable text, the food's own grade
+ * filled; the letter keeps the grade readable without colour.
+ */
+export const NUTRI_SCORE_CLASS: Record<'a' | 'b' | 'c' | 'd' | 'e', string> = {
+	a: 'bg-nutri-a text-on-nutri-a',
+	b: 'bg-nutri-b text-on-nutri-b',
+	c: 'bg-nutri-c text-on-nutri-c',
+	d: 'bg-nutri-d text-on-nutri-d',
+	e: 'bg-nutri-e text-on-nutri-e'
+};
+
+/** The NOVA group colours as Open Food Facts draws them, the number on top. */
+export const NOVA_CLASS: Record<1 | 2 | 3 | 4, string> = {
+	1: 'bg-nova-1 text-on-nova-1',
+	2: 'bg-nova-2 text-on-nova-2',
+	3: 'bg-nova-3 text-on-nova-3',
+	4: 'bg-nova-4 text-on-nova-4'
+};

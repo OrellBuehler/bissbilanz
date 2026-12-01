@@ -45,6 +45,28 @@ html {
 	--destructive: #dc2626;
 	--on-destructive: #ffffff;
 
+	/* The official Nutri-Score and NOVA colours: a public scale whose colour
+	   carries meaning, the same in both appearances (like the mobile apps).
+	   Each comes with the text colour that reads on it. */
+	--nutri-a: #038141;
+	--nutri-b: #85bb2f;
+	--nutri-c: #fecb02;
+	--nutri-d: #ee8100;
+	--nutri-e: #e63e11;
+	--on-nutri-a: #ffffff;
+	--on-nutri-b: #0e1116;
+	--on-nutri-c: #0e1116;
+	--on-nutri-d: #0e1116;
+	--on-nutri-e: #ffffff;
+	--nova-1: #038141;
+	--nova-2: #fecb02;
+	--nova-3: #ee8100;
+	--nova-4: #e63e11;
+	--on-nova-1: #ffffff;
+	--on-nova-2: #0e1116;
+	--on-nova-3: #0e1116;
+	--on-nova-4: #ffffff;
+
 	--radius: 10px;
 
 	/* shadcn-svelte roles, mapped onto Ledger. */
@@ -163,6 +185,24 @@ html {
 	--color-fat: var(--fat);
 	--color-fiber: var(--fiber);
 	--color-water: var(--water);
+	--color-nutri-a: var(--nutri-a);
+	--color-nutri-b: var(--nutri-b);
+	--color-nutri-c: var(--nutri-c);
+	--color-nutri-d: var(--nutri-d);
+	--color-nutri-e: var(--nutri-e);
+	--color-on-nutri-a: var(--on-nutri-a);
+	--color-on-nutri-b: var(--on-nutri-b);
+	--color-on-nutri-c: var(--on-nutri-c);
+	--color-on-nutri-d: var(--on-nutri-d);
+	--color-on-nutri-e: var(--on-nutri-e);
+	--color-nova-1: var(--nova-1);
+	--color-nova-2: var(--nova-2);
+	--color-nova-3: var(--nova-3);
+	--color-nova-4: var(--nova-4);
+	--color-on-nova-1: var(--on-nova-1);
+	--color-on-nova-2: var(--on-nova-2);
+	--color-on-nova-3: var(--on-nova-3);
+	--color-on-nova-4: var(--on-nova-4);
 	--color-positive: var(--positive);
 	--color-positive-band: var(--positive-band);
 	--color-warning: var(--warning);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { onMount } from 'svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import SleepLogForm from './SleepLogForm.svelte';
@@ -81,12 +82,12 @@
 	{:else}
 		<div class="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-2 lg:items-start">
 			<LedgerSection title={m.nav_sleep()} trailing={addAction} gap="loose" id="insights-sleep">
-				<div class="flex flex-wrap items-baseline gap-x-2.5">
-					<span class="type-figure text-ink"
-						>{rangeSummary.avgHours === null ? '—' : rangeSummary.avgHours.toFixed(1)}</span
-					>
-					<span class="type-body-dense text-ink">{m.ledger_insights_sleep_avg_label()}</span>
-				</div>
+				<HeroNumber
+					value={rangeSummary.avgHours === null ? '—' : rangeSummary.avgHours.toFixed(1)}
+					unit={m.ledger_insights_sleep_avg_label()}
+					size="figure"
+					tone="ink"
+				/>
 				{#if rangeSummary.avgQuality !== null}
 					<div class="flex flex-col gap-2.5">
 						<div class="flex items-baseline justify-between gap-3">

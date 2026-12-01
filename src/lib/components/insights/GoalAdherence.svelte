@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import InsightBarRow from './InsightBarRow.svelte';
 	import { MACRO_BAR_CLASS } from '$lib/utils/colors';
@@ -59,15 +60,15 @@
 {#if !goals}
 	<p class="type-body-dense text-ink-secondary">{m.insights_no_goals()}</p>
 {:else if summary}
-	<div class="flex flex-wrap items-baseline gap-x-2.5">
-		<span class="type-figure text-ink">{overall}%</span>
-		<span class="type-body-dense text-ink"
-			>{m.insights_goal_checks_met({
-				met: summary.met.toString(),
-				total: summary.eligible.toString()
-			})}</span
-		>
-	</div>
+	<HeroNumber
+		value="{overall}%"
+		unit={m.insights_goal_checks_met({
+			met: summary.met.toString(),
+			total: summary.eligible.toString()
+		})}
+		size="figure"
+		tone="ink"
+	/>
 	<ScaleBar
 		marker={overall / 100}
 		ticks={[

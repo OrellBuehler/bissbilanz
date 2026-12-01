@@ -147,13 +147,13 @@
 			>
 				<span class="break-words">{label}</span>
 				{#if suffix}
-					<span class="type-label ml-0.5 text-ink-secondary">{suffix}</span>
+					<span class="type-label ml-0.5 text-ink-secondary"><NumText text={suffix} /></span>
 				{/if}
 			</svelte:element>
 		{/if}
 		{#if caption}
 			<span class={cn('type-label text-ink-secondary', wrap ? 'break-words' : 'truncate')}
-				>{caption}</span
+				><NumText text={caption} /></span
 			>
 		{/if}
 		{#if meta}

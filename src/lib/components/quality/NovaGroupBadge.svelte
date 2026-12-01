@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { cn } from '$lib/utils';
+	import { NOVA_CLASS } from '$lib/utils/colors';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -17,11 +19,14 @@
 	const label = $derived(labels[group]());
 </script>
 
-<!-- A typographic mark: the group's description, then its number in a 1.5 ink box. -->
+<!-- The group's description, then its number in the group's official colour. -->
 <span class="inline-flex items-center gap-2.5">
 	<span class="type-label text-ink-secondary">{label}</span>
 	<span
-		class="flex size-[22px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px] border-ink font-mono text-xs font-semibold text-ink"
+		class={cn(
+			'flex size-[22px] shrink-0 items-center justify-center rounded-[4px] font-mono text-xs font-semibold',
+			NOVA_CLASS[group]
+		)}
 		aria-label="{m.quality_nova()} {group}"
 		role="img">{group}</span
 	>

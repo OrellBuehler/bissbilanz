@@ -96,5 +96,8 @@
 	"ledger_insights_period_weeks": "Zeitraum (Wochen)",
 	"ledger_insights_energy_split": "Energie aus Fett {fat} kcal, aus Muskeln {muscle} kcal",
 	"ledger_insights_chart_range": "Zeitraum des Diagramms",
-	"ledger_insights_macro_chart": "{macros} pro Tag über {days} Tage, gestapelt"
+	"ledger_insights_macro_chart": "{macros} pro Tag über {days} Tage, gestapelt",
+	"ledger_insights_distribution_even": "Gleichmäßig",
+	"ledger_insights_distribution_mixed": "Gemischt",
+	"ledger_insights_distribution_uneven": "Ungleichmäßig"
 }

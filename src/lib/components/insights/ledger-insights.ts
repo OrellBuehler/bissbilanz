@@ -22,6 +22,18 @@ export const correlationStrength = (r: number): string => {
 export const correlationTone = (r: number): 'ink' | 'secondary' =>
 	Math.abs(r) >= 0.5 ? 'ink' : 'secondary';
 
+/** A 0–100 score's band, as the mobile apps draw it: good from 70, fair from 40. */
+export const SCORE_GOOD_FROM = 70;
+export const SCORE_FAIR_FROM = 40;
+export const scoreBand = (score: number): 'good' | 'fair' | 'poor' =>
+	score >= SCORE_GOOD_FROM ? 'good' : score >= SCORE_FAIR_FROM ? 'fair' : 'poor';
+const SCORE_TONE: Record<ReturnType<typeof scoreBand>, SectionStatusTone> = {
+	good: 'positive',
+	fair: 'warning',
+	poor: 'destructive'
+};
+export const scoreTone = (score: number): SectionStatusTone => SCORE_TONE[scoreBand(score)];
+
 /** Text tone classes for a section status. */
 export const STATUS_TEXT: Record<SectionStatusTone, string> = {
 	secondary: 'text-ink-secondary',
