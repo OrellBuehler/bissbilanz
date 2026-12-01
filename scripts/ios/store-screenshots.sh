@@ -9,7 +9,8 @@
 #
 # By default only the store set is captured. REVIEW=1 captures the
 # design-review screens instead (every screen the store set does not show);
-# LOCALES limits the run to some languages (default "en de").
+# LOCALES limits the run to some languages (default "en de"); SHOTS, a
+# space-separated list of shot names, captures only those.
 set -euo pipefail
 
 DEVICE_ID="$1"
@@ -18,6 +19,7 @@ BUNDLE_ID="com.bissbilanz.ios"
 SETTLE_SECONDS="${SETTLE_SECONDS:-8}"
 LOCALES="${LOCALES:-en de}"
 REVIEW="${REVIEW:-}"
+SHOTS="${SHOTS:-}"
 
 xcrun simctl status_bar "$DEVICE_ID" override \
   --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
@@ -35,8 +37,12 @@ xcrun simctl status_bar "$DEVICE_ID" override \
 #               link reaches); Favorites opens it over itself
 # EXPAND        "date" or "time": the date or time rows start with their
 #               picker open
+# WIDGETS       a WidgetGalleryPage: the debug widget gallery over the app
 capture() {
   local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
+  if [ -n "$SHOTS" ] && [[ " $SHOTS " != *" $name "* ]]; then
+    return 0
+  fi
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
   xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
   local args=(
@@ -66,6 +72,9 @@ capture() {
   if [ -n "${EXPAND:-}" ]; then
     args+=(-store_screenshot_expand "$EXPAND")
   fi
+  if [ -n "${WIDGETS:-}" ]; then
+    args+=(-store_screenshot_widgets "$WIDGETS")
+  fi
   xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null
   sleep "$SETTLE_SECONDS"
   mkdir -p "$OUT_DIR/$locale"
@@ -82,6 +91,11 @@ capture() {
 # capture_logging <locale> <name> <appearance> <screen>
 capture_logging() {
   LOGGING="$4" capture "$1" "$2" "$3" "foods,favorites,insights" favorites
+}
+
+# capture_widgets <locale> <name> <appearance> <gallery page>
+capture_widgets() {
+  WIDGETS="$4" capture "$1" "$2" "$3" "foods,insights,weight" home
 }
 
 store_set() {
@@ -192,6 +206,18 @@ review_set() {
   EXPAND=time SETTINGS_PAGE=reminder-edit capture "$locale" reminder-time dark "foods,insights,weight" settings
   capture_logging "$locale" entry-edit-dark dark entry-edit
   capture_logging "$locale" quick-entry-dark dark quick-entry
+
+  # The Home Screen and Lock Screen widgets and the fasting Live Activity,
+  # from the debug widget gallery (WidgetGallery.swift).
+  capture_widgets "$locale" widgets-small light small
+  capture_widgets "$locale" widgets-small-dark dark small
+  capture_widgets "$locale" widgets-medium light medium
+  capture_widgets "$locale" widgets-medium-dark dark medium
+  capture_widgets "$locale" widgets-large light large
+  capture_widgets "$locale" widgets-large-dark dark large
+  capture_widgets "$locale" widgets-lock dark lock
+  capture_widgets "$locale" widgets-activity light activity
+  capture_widgets "$locale" widgets-activity-dark dark activity
 }
 
 # The first launch after an install is slow enough to be captured blank, so

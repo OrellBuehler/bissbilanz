@@ -2,14 +2,18 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// Lock-screen banner + Dynamic Island for a running fast. All timers are
-/// date-relative (`Text(timerInterval:)` / `ProgressView(timerInterval:)`),
-/// so iOS advances them on-device with no running app process and no push —
-/// see `FastingActivityAttributes`. The "End Fast" button runs
-/// `EndFastIntent` in the app's process straight from the lock screen.
+/// Lock-screen banner + Dynamic Island for a running fast, in the Ledger look of
+/// the app's running fast (the views live in
+/// `PhoneShared/WidgetViews/FastingActivityViews.swift`, so the app's debug
+/// widget gallery can draw them). All timers are date-relative
+/// (`Text(timerInterval:)` / `ProgressView(timerInterval:)`), so iOS advances
+/// them on-device with no running app process and no push — see
+/// `FastingActivityAttributes`. The "End Fast" button runs `EndFastIntent` in
+/// the app's process straight from the lock screen.
 ///
-/// Date-relative `ProgressView`s ignore custom `ProgressViewStyle`s, so only
-/// the built-in `.linear`/`.circular` styles are used here.
+/// The banner sits on the Ledger ground (`activityBackgroundTint`) in the
+/// system's light or dark appearance; the Dynamic Island is always black, so
+/// its views draw with the dark tokens.
 ///
 /// `.supplementalActivityFamilies([.small])` opts the activity into the Apple
 /// Watch Smart Stack. Without it watchOS synthesises a card from the app name
@@ -27,7 +31,8 @@ import WidgetKit
 /// render an icon (`compactLeading`) or a bare, label-less progress ring
 /// (`compactTrailing`/`minimal`) with no text that could overflow, so no
 /// layout branch is needed here — they already satisfy the width-limited
-/// requirement.
+/// requirement. The elapsed time there would not fit, so those keep the
+/// system ring; the expanded island and the banner draw the bar.
 struct FastingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FastingActivityAttributes.self) { context in
@@ -36,72 +41,28 @@ struct FastingLiveActivity: Widget {
             let strings = WidgetStrings(localeCode: WidgetSnapshotStore.currentLocaleCode())
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(strings.elapsed)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Text(timerInterval: context.state.elapsedRange, countsDown: false)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                    }
-                    .padding(.leading, 4)
+                    FastingIslandElapsed(state: context.state, strings: strings)
+                        .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(strings.remaining)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Text(timerInterval: context.state.progressRange, countsDown: true)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 72, alignment: .trailing)
-                    }
-                    .padding(.trailing, 4)
+                    FastingIslandRemaining(state: context.state, strings: strings)
+                        .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        ProgressView(timerInterval: context.state.progressRange, countsDown: false) {
-                            EmptyView()
-                        } currentValueLabel: {
-                            EmptyView()
-                        }
-                        .tint(MacroColors.fasting)
-                        Button(intent: EndFastIntent()) {
-                            Text(strings.endFast)
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(MacroColors.fasting)
-                    }
-                    .padding(.top, 4)
+                    FastingIslandBottom(state: context.state, strings: strings)
+                        .environment(\.colorScheme, .dark)
                 }
             } compactLeading: {
-                Image(systemName: "timer")
-                    .foregroundStyle(MacroColors.fasting)
-                    .accessibilityLabel(strings.fasting)
+                FastingIslandGlyph(strings: strings)
+                    .environment(\.colorScheme, .dark)
             } compactTrailing: {
-                ProgressView(timerInterval: context.state.progressRange, countsDown: false) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-                .progressViewStyle(.circular)
-                .tint(MacroColors.fasting)
+                FastingIslandRing(state: context.state)
+                    .environment(\.colorScheme, .dark)
             } minimal: {
-                ProgressView(timerInterval: context.state.progressRange, countsDown: false) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-                .progressViewStyle(.circular)
-                .tint(MacroColors.fasting)
+                FastingIslandRing(state: context.state)
+                    .environment(\.colorScheme, .dark)
             }
-            .keylineTint(MacroColors.fasting)
+            .keylineTint(Ledger.secondary)
         }
         .supplementalActivityFamilies([.small])
     }
@@ -109,13 +70,6 @@ struct FastingLiveActivity: Widget {
 
 struct FastingLockScreenView: View {
     @Environment(\.activityFamily) private var activityFamily
-    /// Already `iOS 15`/`watchOS 8`+, not iOS 27-specific — WWDC26 session 223
-    /// just newly recommends it for Live Activities: `true` on the regular
-    /// Lock Screen, where the system draws its own card behind our content;
-    /// `false` in StandBy, where the system instead extends
-    /// `activityBackgroundTint` edge-to-edge and expects the view not to draw
-    /// a second, non-edge-to-edge background on top of it.
-    @Environment(\.showsWidgetContainerBackground) private var showsWidgetContainerBackground
 
     let state: FastingActivityAttributes.ContentState
 
@@ -124,116 +78,18 @@ struct FastingLockScreenView: View {
     }
 
     var body: some View {
-        switch activityFamily {
-        case .small:
-            watchLayout
-        default:
-            lockScreenLayout
-        }
-    }
-
-    /// Apple Watch Smart Stack (`ActivityFamily.small`). Far less room than the
-    /// lock screen, so it drops the End Fast button and the end-time footer and
-    /// keeps what the card has to answer at a glance: that a fast is running,
-    /// how long it has been running, and how much is left.
-    private var watchLayout: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: "timer")
-                Text(strings.fasting)
-                    .fontWeight(.semibold)
-                Spacer(minLength: 4)
-                Text(strings.fastingTarget(state.targetHours))
-                    .foregroundStyle(.secondary)
-            }
-            .font(.caption2)
-            .foregroundStyle(MacroColors.fasting)
-            .lineLimit(1)
-            Text(timerInterval: state.elapsedRange, countsDown: false)
-                .font(.system(.title2, design: .rounded))
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            HStack(spacing: 6) {
-                ProgressView(timerInterval: state.progressRange, countsDown: false) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-                .tint(MacroColors.fasting)
-                Text(timerInterval: state.progressRange, countsDown: true)
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 52, alignment: .trailing)
+        Group {
+            switch activityFamily {
+            case .small:
+                FastingSmartStackView(state: state, strings: strings)
+            default:
+                FastingBannerView(state: state, strings: strings)
             }
         }
-        .padding(.horizontal, 4)
-    }
-
-    private var lockScreenLayout: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Label(strings.fasting, systemImage: "timer")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(MacroColors.fasting)
-                Spacer()
-                Text(strings.fastingTarget(state.targetHours))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            HStack {
-                Text(timerInterval: state.elapsedRange, countsDown: false)
-                    .font(.system(.title, design: .rounded))
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer()
-                Button(intent: EndFastIntent()) {
-                    Text(strings.endFast)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(MacroColors.fasting)
-            }
-            ProgressView(timerInterval: state.progressRange, countsDown: false) {
-                EmptyView()
-            } currentValueLabel: {
-                HStack {
-                    Text(strings.fastingEndsAt(state.targetEndDate))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    Text(timerInterval: state.progressRange, countsDown: true)
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 64, alignment: .trailing)
-                }
-            }
-            .tint(MacroColors.fasting)
-        }
-        .padding()
-        // StandBy scales this same lock-screen presentation up (iOS 27 renders
-        // it at 200%); without a background of our own it stays the plain
-        // system material card floating in the middle of the much larger
-        // StandBy frame instead of reading as edge-to-edge. `.opacity(0.08)`
-        // stays subtle enough not to fight the actual lock-screen card, and is
-        // skipped entirely in StandBy since `activityBackgroundTint` below
-        // already fills that edge-to-edge on its own.
-        .background {
-            if showsWidgetContainerBackground {
-                MacroColors.fasting.opacity(0.08)
-            }
-        }
-        .activityBackgroundTint(MacroColors.fasting.opacity(0.22))
+        .widgetTypeLimit()
+        // The Ledger ground behind the banner, edge to edge on the Lock Screen
+        // and in StandBy (iOS 27 scales this presentation up to 200% there).
+        .activityBackgroundTint(Ledger.ground)
+        .activitySystemActionForegroundColor(Ledger.ink)
     }
 }

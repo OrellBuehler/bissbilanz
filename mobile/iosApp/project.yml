@@ -34,8 +34,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      # Shared/ also compiles into the watch targets — snapshot model, macro
-      # colors, WCSession payload types only (no App Group access, the watch
+      # Shared/ also compiles into the watch targets — snapshot model, the
+      # Ledger tokens and fonts, WCSession payload types only (no App Group access, the watch
       # has its own). PhoneShared/ is the phone-only counterpart: App Group
       # SwiftData store, sync queue, domain models and QuickAddFoodIntent,
       # compiled into the app and the widget extension but NOT the watch.
@@ -71,9 +71,10 @@ targets:
         NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep and workout data to track trends'
         NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, weight and sleep data to Health'
         SentryDSN: $(SENTRY_DSN)
-        # Geist and Geist Mono (SIL OFL 1.1, licence in Resources/Fonts/OFL.txt),
-        # the Ledger design's typefaces. The files are bundle resources picked up
-        # from the Bissbilanz source folder; these names register them.
+        # Geist and Geist Mono (SIL OFL 1.1, licence in Shared/Fonts/OFL.txt),
+        # the Ledger design's typefaces. The files are bundle resources of every
+        # target that compiles Shared/ (app, widgets, watch app, watch widgets);
+        # these names register them, and each of those targets lists them too.
         UIAppFonts:
           - Geist-Regular.ttf
           - Geist-Medium.ttf
@@ -197,6 +198,17 @@ targets:
       properties:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        # The Ledger faces from Shared/Fonts. Home Screen, Lock Screen and Live
+        # Activity views draw them; the system ignores them in accessoryInline
+        # and in Control Center controls, which always use its own font.
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - GeistMono-SemiBold.ttf
     entitlements:
       path: BissbilanzWidgets/BissbilanzWidgets.entitlements
       properties:
@@ -227,7 +239,7 @@ targets:
 
   # Apple Watch companion app (Phase 1). Modern SwiftUI App lifecycle — a
   # single watchOS application target (not the legacy WatchKit storyboard
-  # two-target form). Compiles Shared/ for models/colors and a separate
+  # two-target form). Compiles Shared/ for models/tokens and a separate
   # BissbilanzWatchShared/ for code shared with its complication extension.
   BissbilanzWatch:
     type: application
@@ -237,8 +249,8 @@ targets:
       - path: BissbilanzWatch
       - path: BissbilanzWatchShared
       # Shares CODE, not data: App Groups never cross devices, so the watch
-      # gets WidgetSnapshot/MacroColors and the WCSession payload types this
-      # way — never the phone's App Group.
+      # gets WidgetSnapshot, the Ledger tokens and fonts and the WCSession
+      # payload types this way — never the phone's App Group.
       - path: Shared
     settings:
       base:
@@ -255,6 +267,15 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - bissbilanz
+        # The Ledger faces from Shared/Fonts.
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - GeistMono-SemiBold.ttf
     entitlements:
       path: BissbilanzWatch/BissbilanzWatch.entitlements
       properties:
@@ -287,6 +308,16 @@ targets:
       properties:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        # The Ledger faces from Shared/Fonts (the inline and corner labels stay
+        # in the watch face's own font).
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - GeistMono-SemiBold.ttf
     entitlements:
       path: BissbilanzWatchWidgets/BissbilanzWatchWidgets.entitlements
       properties:

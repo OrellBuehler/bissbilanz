@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The card shown under Siri's spoken answer for the last seven days: the daily
 /// averages over the days that were actually logged, plus how many that was.
+/// Ledger type: values in Geist Mono, labels secondary.
 struct WeeklyStatsSnippetView: View {
     let stats: WeeklyNutritionStats
 
@@ -13,33 +14,34 @@ struct WeeklyStatsSnippetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.intentWeekAverage)
-                .font(.headline)
+                .ledgerType(.bodyStrong)
+                .foregroundStyle(Ledger.ink)
 
-            HStack(spacing: 16) {
-                macro(label: "Cal", value: stats.averageCalories, color: MacroColors.calories)
-                macro(label: "P", value: stats.averageProtein, color: MacroColors.protein)
-                macro(label: "C", value: stats.averageCarbs, color: MacroColors.carbs)
-                macro(label: "F", value: stats.averageFat, color: MacroColors.fat)
+            HStack(alignment: .top, spacing: 14) {
+                macro(label: "Cal", value: stats.averageCalories)
+                macro(label: "P", value: stats.averageProtein)
+                macro(label: "C", value: stats.averageCarbs)
+                macro(label: "F", value: stats.averageFat)
             }
 
             Text("\(L10n.intentWeekDaysLogged): \(stats.daysLogged)/7")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
         .padding()
     }
 
-    private func macro(label: String, value: Double, color: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(DaySummaryFormat.number(value, locale: locale))
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .foregroundStyle(color)
+    private func macro(label: String, value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .ledgerType(.caption)
+                .foregroundStyle(Ledger.secondary)
+            Text(DaySummaryFormat.number(value, locale: locale))
+                .ledgerType(.rowValueStrong)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

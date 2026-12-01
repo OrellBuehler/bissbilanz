@@ -544,6 +544,7 @@ struct BissbilanzApp: App {
             // Light/dark override from Settings, on the whole window.
             .appTheme()
             .ledgerTheme()
+            .widgetGallery()
             .environment(updateGate)
             .environment(authManager)
             .environment(api)
