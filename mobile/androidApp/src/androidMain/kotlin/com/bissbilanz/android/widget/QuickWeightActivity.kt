@@ -8,12 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,13 +19,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.MainActivity
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.AppLanguage
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerTextField
+import com.bissbilanz.android.ui.components.NumberFieldRow
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.model.WeightEntry
@@ -153,54 +153,36 @@ private fun WeightDialog(
     var notes by rememberSaveable { mutableStateOf(existingEntry?.notes ?: "") }
     var invalid by rememberSaveable { mutableStateOf(false) }
 
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (existingEntry != null) R.string.weight_edit_title else R.string.weight_log_title,
-                ),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        text = {
+        title = stringResource(if (existingEntry != null) R.string.weight_edit_title else R.string.weight_log_title),
+        body = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                NumberFieldRow(
+                    label = stringResource(R.string.weight_input_label),
                     value = weightText,
                     onValueChange = {
                         weightText = it
                         invalid = false
                     },
-                    label = { Text(stringResource(R.string.weight_input_label)) },
                     isError = invalid,
-                    supportingText =
-                        if (invalid) {
-                            { Text(stringResource(R.string.weight_input_invalid)) }
-                        } else {
-                            null
-                        },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                    note = if (invalid) stringResource(R.string.weight_input_invalid) else null,
+                    divider = false,
                 )
-                OutlinedTextField(
+                LedgerTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.weight_notes_label)) },
+                    label = stringResource(R.string.weight_notes_label),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
                 if (saveError != null) {
-                    Text(
-                        stringResource(saveError),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(saveError), color = Ledger.colors.destructive, style = Ledger.type.label)
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            DialogAction(
+                stringResource(R.string.weight_save),
                 enabled = !saving,
                 onClick = {
                     val weight = weightText.toLocalizedDoubleOrNull()
@@ -210,10 +192,10 @@ private fun WeightDialog(
                         invalid = true
                     }
                 },
-            ) { Text(stringResource(R.string.weight_save), maxLines = 1) }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.weight_cancel), maxLines = 1) }
+            DialogAction(stringResource(R.string.weight_cancel), onDismiss, enabled = !saving, tone = DialogActionTone.Dismiss)
         },
     )
 }
