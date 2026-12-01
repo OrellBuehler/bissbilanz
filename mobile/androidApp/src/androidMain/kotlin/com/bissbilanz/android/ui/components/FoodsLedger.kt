@@ -239,6 +239,34 @@ fun LedgerTextField(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    // The supporting line sits flush with the field's edge, like every other note in a form,
+    // rather than indented the way Material draws it.
+    if (supportingText != null) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LedgerTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = label,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
+                readOnly = readOnly,
+                numeric = numeric,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                suffix = suffix,
+                isError = isError,
+                singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                interactionSource = source,
+            )
+            FormNote(supportingText, isError = isError)
+        }
+        return
+    }
     val colors = ledgerFieldColors()
     val textStyle = (if (numeric) Ledger.type.rowValueLarge else Ledger.type.body)
     val textColor = if (enabled) Ledger.colors.ink else Ledger.colors.tertiary
@@ -270,7 +298,6 @@ fun LedgerTextField(
             leadingIcon = leadingIcon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
             trailingIcon = trailingIcon,
             suffix = suffix?.let { { Text(it, style = Ledger.type.rowValue) } },
-            supportingText = supportingText?.let { { Text(it, style = Ledger.type.label) } },
             colors = colors,
             contentPadding = OutlinedTextFieldDefaults.contentPadding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
             container = {
@@ -426,24 +453,22 @@ fun <T> LedgerCompactSelect(
     }
 }
 
-/** "P 34 · C 0 · F 2" with the localised macro letters, optionally after a [prefix] (a brand). */
+/** "P 34 · C 0 · F 2" with the localised macro letters. */
 @Composable
 fun macroLine(
     protein: Double,
     carbs: Double,
     fat: Double,
-    prefix: String? = null,
 ): String {
     val p = stringResource(R.string.macro_chip_protein)
     val c = stringResource(R.string.macro_chip_carbs)
     val f = stringResource(R.string.macro_chip_fat)
-    val macros = "$p ${protein.roundToInt()} · $c ${carbs.roundToInt()} · $f ${fat.roundToInt()}"
-    return listOfNotNull(prefix?.takeIf { it.isNotBlank() }, macros).joinToString(" · ")
+    return "$p ${protein.roundToInt()} · $c ${carbs.roundToInt()} · $f ${fat.roundToInt()}"
 }
 
 /**
  * The 60dp two-line picker row of Log food, for lists of foods and recipes: [name] over a
- * mono [meta] line, the mono [calories] on the right and, with [onAdd], the accent "+" that
+ * mono [meta] line (after an optional [metaPrefix] such as the brand, in Geist), the mono [calories] on the right and, with [onAdd], the accent "+" that
  * logs one serving. [onLongClick] opens a row's menu; [trailing] replaces the "+" (a
  * decorative mark, a chevron).
  */
@@ -462,8 +487,10 @@ fun LedgerPickRow(
     addDescription: String? = null,
     enabled: Boolean = true,
     nameBadge: (@Composable () -> Unit)? = null,
+    metaPrefix: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val prefixFamily = Ledger.type.caption.fontFamily
     Column(modifier = modifier) {
         Row(
             modifier =
@@ -498,8 +525,22 @@ fun LedgerPickRow(
                     )
                     nameBadge?.invoke()
                 }
-                if (!meta.isNullOrEmpty()) {
-                    Text(meta, style = Ledger.type.meta, color = Ledger.colors.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val prefix = metaPrefix?.takeIf { it.isNotBlank() }
+                if (!meta.isNullOrEmpty() || prefix != null) {
+                    // A brand is a name, set in Geist; the figures after it in mono.
+                    Text(
+                        buildAnnotatedString {
+                            if (prefix != null) {
+                                withStyle(SpanStyle(fontFamily = prefixFamily)) { append(prefix) }
+                                if (!meta.isNullOrEmpty()) append(" · ")
+                            }
+                            if (!meta.isNullOrEmpty()) append(meta)
+                        },
+                        style = Ledger.type.meta,
+                        color = Ledger.colors.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (calories != null) {

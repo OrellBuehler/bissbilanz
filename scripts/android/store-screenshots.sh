@@ -250,6 +250,21 @@ scroll_to_nutrients() {
   adb shell input swipe 100 1750 100 300 1800
 }
 
+# Foods and recipes (Ledger group 1): scroll a form sheet's content, page cooking mode on.
+scroll_sheet() {
+  adb shell input swipe 540 1450 540 450 1500
+}
+
+scroll_sheet_twice() {
+  scroll_sheet
+  sleep 1
+  scroll_sheet
+}
+
+next_cook_page() {
+  adb shell input swipe 900 1000 150 1000 300
+}
+
 prepare_device
 failed=0
 
@@ -276,6 +291,11 @@ for locale in en de; do
     recipe_edit_ready="Edit Recipe"
     details_ready="DETAILS"
     cook_ready="Next"
+    cook_step_ready="Step 1 of 3"
+    whole_recipe_ready="WHOLE RECIPE"
+    calories_field_ready="Calories (kcal) *"
+    ingredient_ready="Rolled oats"
+    step_ready="STEP 1"
   else
     breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
@@ -296,6 +316,11 @@ for locale in en de; do
     recipe_edit_ready="Rezept bearbeiten"
     details_ready="DETAILS"
     cook_ready="Weiter"
+    cook_step_ready="Schritt 1 von 3"
+    whole_recipe_ready="GANZES REZEPT"
+    calories_field_ready="Kalorien (kcal) *"
+    ingredient_ready="Haferflocken"
+    step_ready="SCHRITT 1"
   fi
 
   reset_app "$locale"
@@ -325,6 +350,11 @@ for locale in en de; do
     shoot "$locale" review/recipe-edit recipe-edit "" "$recipe_edit_ready" || failed=1
     shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
     shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
+    shoot "$locale" review/recipe-cook-step recipe-cook "" "$cook_ready" next_cook_page "$cook_step_ready" || failed=1
+    shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_to_nutrients "$whole_recipe_ready" || failed=1
+    shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
+    shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
+    shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
   fi
 
   adb shell cmd uimode night yes

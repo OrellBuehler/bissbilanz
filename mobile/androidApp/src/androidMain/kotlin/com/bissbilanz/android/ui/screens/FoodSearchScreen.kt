@@ -434,7 +434,8 @@ fun FoodListItem(
     Box(modifier = modifier) {
         LedgerPickRow(
             name = food.name,
-            meta = macroLine(food.protein, food.carbs, food.fat, prefix = food.brand),
+            meta = macroLine(food.protein, food.carbs, food.fat),
+            metaPrefix = food.brand,
             calories = food.calories.formatAsInt(),
             onClick = onClick,
             onLongClick = if (onEdit != null || onToggleFavorite != null) ({ showMenu = true }) else null,

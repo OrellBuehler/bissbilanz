@@ -191,7 +191,8 @@ fun FavoritesScreen(
                                 items(favorites, key = { it.id }) { food ->
                                     FavoriteRow(
                                         name = food.name,
-                                        meta = macroLine(food.protein, food.carbs, food.fat, prefix = food.brand),
+                                        meta = macroLine(food.protein, food.carbs, food.fat),
+                                        metaPrefix = food.brand,
                                         calories = food.calories.formatAsInt(),
                                         logLabel = logLabel,
                                         onQuickLog = {
@@ -305,6 +306,7 @@ fun FavoriteRow(
     logLabel: String,
     onQuickLog: () -> Unit,
     modifier: Modifier = Modifier,
+    metaPrefix: String? = null,
 ) {
     LedgerPickRow(
         name = name,
@@ -313,6 +315,7 @@ fun FavoriteRow(
         onClick = onQuickLog,
         onClickLabel = logLabel,
         modifier = modifier,
+        metaPrefix = metaPrefix,
         trailing = { PickRowAddMark() },
     )
 }
