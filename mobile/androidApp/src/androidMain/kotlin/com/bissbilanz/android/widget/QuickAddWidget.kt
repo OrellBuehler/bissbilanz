@@ -1,15 +1,12 @@
 package com.bissbilanz.android.widget
 
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
@@ -20,24 +17,16 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
 import com.bissbilanz.android.MainActivity
 import com.bissbilanz.android.R
 import com.bissbilanz.userdata.UserDataDatabase
@@ -47,29 +36,27 @@ import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
-private data class QuickAddRow(
+internal data class QuickAddRow(
     val id: String,
     val name: String,
     val calories: Double,
-    val imageProvider: ImageProvider?,
     val logged: Boolean,
 )
 
-private data class QuickAddData(
+internal data class QuickAddData(
     val rows: List<QuickAddRow>,
-    val plusProvider: ImageProvider,
-    val checkProvider: ImageProvider,
     val askForMeal: Boolean,
 )
 
-/** Also the number of foods the image worker pre-scales thumbnails for. */
+/** The most rows the widget lists. */
 internal const val QUICK_ADD_MAX_ROWS = 5
 
 /**
  * Rows, not tiles: every row *is* the log button, which is what separates this from
  * [FavoritesWidget]'s grid. It lists the foods this device logs most often rather
  * than the favorites — the favorites widget already covers those — so the two
- * surfaces stay worth their home-screen space independently.
+ * surfaces stay worth their home-screen space independently. The rows are the app's
+ * Log food rows: name, calories in mono, and the accent "+" that adds one serving.
  */
 class QuickAddWidget : GlanceAppWidget() {
     override val sizeMode =
@@ -86,14 +73,8 @@ class QuickAddWidget : GlanceAppWidget() {
         context: Context,
         id: GlanceId,
     ) {
-        provideWidgetData(context, id, { loadQuickAdd(context) }) { data ->
-            GlanceTheme {
-                if (data == null) {
-                    SignedOutWidgetContent()
-                } else {
-                    QuickAddContent(data.rows, data.plusProvider, data.checkProvider, data.askForMeal)
-                }
-            }
+        provideWidgetData(context, id, { loadQuickAdd() }) { data ->
+            if (data == null) SignedOutWidgetContent() else QuickAddContent(data)
         }
     }
 
@@ -103,7 +84,7 @@ class QuickAddWidget : GlanceAppWidget() {
 }
 
 /** Null when signed out. */
-private suspend fun loadQuickAdd(context: Context): QuickAddData? {
+private suspend fun loadQuickAdd(): QuickAddData? {
     if (!widgetsSignedIn()) return null
     val koin =
         org.koin.java.KoinJavaComponent
@@ -115,81 +96,59 @@ private suspend fun loadQuickAdd(context: Context): QuickAddData? {
     val rows =
         RecentFoods
             .load(db, json, today, QUICK_ADD_MAX_ROWS)
-            .map { food ->
-                // Decoded here rather than in the composable: a widget renders with
-                // no chance to load anything, so the bitmap has to be in hand.
-                val thumbnail =
-                    WidgetFoodImages
-                        .cached(context, food.id)
-                        ?.let { BitmapFactory.decodeFile(it.absolutePath) }
-                        ?.let { ImageProvider(it) }
-                QuickAddRow(food.id, food.name, food.calories, thumbnail, LogFavoriteFoodAction.isRecentlyLogged(food.id))
-            }
+            .map { food -> QuickAddRow(food.id, food.name, food.calories, LogFavoriteFoodAction.isRecentlyLogged(food.id)) }
+    return QuickAddData(rows, tilesAlwaysAskForMeal(db, json))
+}
 
-    val density = context.resources.displayMetrics.density
-    val iconPx = (24 * density).toInt()
-    val isDark =
-        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
+/** How many rows a Quick add of a given height lists, and whether its eyebrow fits above them. */
+internal data class QuickAddPlan(
+    val header: Boolean,
+    val rows: Int,
+)
 
-    val askForMeal = tilesAlwaysAskForMeal(db, json)
+private const val QUICK_ADD_PADDING_DP = 20f
+private const val QUICK_ADD_HEADER_DP = 21f
+private const val QUICK_ADD_ROW_FIXED_DP = 7f
+private const val QUICK_ADD_ROW_TEXT_DP = 35f
 
-    val plusProvider = ImageProvider(PlusPlaceholderRenderer.render(iconPx, isDark))
-    val checkProvider = ImageProvider(CheckmarkRenderer.render(iconPx))
-
-    return QuickAddData(rows, plusProvider, checkProvider, askForMeal)
+/** As many rows as fit (at least one, at most [QUICK_ADD_MAX_ROWS]); the eyebrow only takes space no row needs. */
+internal fun planQuickAdd(
+    heightDp: Float,
+    fontScale: Float,
+): QuickAddPlan {
+    val available = heightDp - QUICK_ADD_PADDING_DP
+    val row = QUICK_ADD_ROW_FIXED_DP + QUICK_ADD_ROW_TEXT_DP * fontScale
+    val rows = (available / row).toInt().coerceIn(1, QUICK_ADD_MAX_ROWS)
+    return QuickAddPlan(header = available - rows * row >= QUICK_ADD_HEADER_DP * fontScale, rows = rows)
 }
 
 @Composable
-private fun QuickAddContent(
-    rows: List<QuickAddRow>,
-    plusProvider: ImageProvider,
-    checkProvider: ImageProvider,
-    askForMeal: Boolean,
-) {
+internal fun QuickAddContent(data: QuickAddData) {
     val context = localizedContext()
-    val height = LocalSize.current.height
-    val visible =
-        when {
-            height >= 240.dp -> QUICK_ADD_MAX_ROWS
-            height >= 170.dp -> 3
-            else -> 2
-        }
-
-    if (rows.isEmpty()) {
-        Box(
-            modifier =
-                GlanceModifier
-                    .fillMaxSize()
-                    .cornerRadius(16.dp)
-                    .background(GlanceTheme.colors.background)
-                    .clickable(actionStartActivity<MainActivity>())
-                    .padding(12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = context.getString(R.string.quick_add_widget_empty),
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    ),
-            )
-        }
+    if (data.rows.isEmpty()) {
+        WidgetMessage(context.getString(R.string.quick_add_widget_empty), actionStartActivity<MainActivity>())
         return
     }
+    val plan = planQuickAdd(LocalSize.current.height.value, context.resources.configuration.fontScale)
 
-    Column(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .padding(8.dp),
+    WidgetSurface(
+        onClick = null,
+        modifier = GlanceModifier.padding(horizontal = WidgetDimens.PaddingH, vertical = 10.dp),
     ) {
-        rows.take(visible).forEachIndexed { index, row ->
-            if (index > 0) Spacer(modifier = GlanceModifier.height(4.dp))
-            QuickAddRowItem(row, plusProvider, checkProvider, askForMeal, context)
+        // One block per row: Glance keeps at most ten children per column.
+        if (plan.header) {
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+                WidgetEyebrow(context, context.getString(R.string.quick_add_widget_title))
+                Spacer(modifier = GlanceModifier.height(6.dp))
+                WidgetHairline()
+            }
+        }
+        val shown = data.rows.take(plan.rows)
+        shown.forEachIndexed { index, row ->
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+                QuickAddRowItem(row, data.askForMeal, context)
+                if (index < shown.size - 1) WidgetHairline()
+            }
         }
     }
 }
@@ -197,18 +156,14 @@ private fun QuickAddContent(
 @Composable
 private fun QuickAddRowItem(
     row: QuickAddRow,
-    plusProvider: ImageProvider,
-    checkProvider: ImageProvider,
     askForMeal: Boolean,
     context: Context,
 ) {
-    val logged = row.logged
     Row(
         modifier =
             GlanceModifier
                 .fillMaxWidth()
-                .cornerRadius(10.dp)
-                .background(GlanceTheme.colors.surfaceVariant)
+                .padding(vertical = 3.dp)
                 .clickable(
                     if (askForMeal) {
                         actionStartActivity(openAppIntent(context, "food/${row.id}"))
@@ -220,48 +175,28 @@ private fun QuickAddRowItem(
                             ),
                         )
                     },
-                ).padding(horizontal = 8.dp, vertical = 6.dp),
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Text(text = row.name, style = WidgetType.body(), maxLines = 1)
+            Text(
+                text = context.getString(R.string.format_kcal, row.calories.formatAsInt()),
+                style = WidgetType.rowValue().copy(fontSize = WidgetType.label().fontSize),
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = GlanceModifier.width(8.dp))
         Image(
-            provider =
-                when {
-                    logged -> checkProvider
-                    else -> row.imageProvider ?: plusProvider
-                },
+            provider = ImageProvider(if (row.logged) R.drawable.ic_widget_check else R.drawable.ic_widget_add),
             contentDescription =
-                if (logged) {
+                if (row.logged) {
                     context.getString(R.string.quick_add_widget_logged)
                 } else {
                     context.getString(R.string.quick_add_widget_log, row.name)
                 },
-            contentScale = if (logged || row.imageProvider == null) ContentScale.Fit else ContentScale.Crop,
-            modifier =
-                GlanceModifier
-                    .size(24.dp)
-                    .cornerRadius(6.dp),
+            colorFilter = ColorFilter.tint(if (row.logged) WidgetColors.positive else WidgetColors.accent),
+            modifier = GlanceModifier.size(WidgetDimens.Glyph),
         )
-        Spacer(modifier = GlanceModifier.width(8.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = row.name,
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                maxLines = 1,
-            )
-            Text(
-                text = context.getString(R.string.format_kcal, row.calories.formatAsInt()),
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 10.sp,
-                    ),
-                maxLines = 1,
-            )
-        }
     }
 }

@@ -37,7 +37,7 @@
 
     <!-- Macro widget configuration -->
     <string name="macro_widget_config_title">Configure widget</string>
-    <string name="macro_widget_config_subtitle">Select which macros to display:</string>
+    <string name="macro_widget_config_subtitle">Shown on the widget</string>
     <string name="macro_widget_config_save">Save</string>
 
     <!--

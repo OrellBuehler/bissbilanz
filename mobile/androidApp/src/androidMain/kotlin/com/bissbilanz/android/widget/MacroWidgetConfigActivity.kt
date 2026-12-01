@@ -7,30 +7,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -38,12 +31,15 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.AppLanguage
+import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.CheckboxRow
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.ScreenHeader
+import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.SystemBarsForTheme
 import com.bissbilanz.android.ui.theme.isAppInDarkTheme
 import kotlinx.coroutines.launch
@@ -102,63 +98,44 @@ class MacroWidgetConfigActivity : ComponentActivity() {
                     }
                 }
 
-                Scaffold { padding ->
+                val enabled = showCalories || showProtein || showCarbs || showFat || showFiber
+                Scaffold(
+                    containerColor = Ledger.colors.ground,
+                    bottomBar = {
+                        BottomActionBar {
+                            PrimaryButton(
+                                text = stringResource(R.string.macro_widget_config_save),
+                                onClick = {
+                                    scope.launch {
+                                        saveAndFinish(showCalories, showProtein, showCarbs, showFat, showFiber)
+                                    }
+                                },
+                                enabled = enabled,
+                                large = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    },
+                ) { padding ->
                     Column(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .padding(padding)
-                                .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SheetTopPadding),
                     ) {
-                        Text(
-                            text = stringResource(R.string.macro_widget_config_title),
-                            style = MaterialTheme.typography.headlineMedium,
+                        ScreenHeader(
+                            title = stringResource(R.string.macro_widget_config_title),
+                            eyebrow = stringResource(R.string.macro_widget_title),
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.macro_widget_config_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        MacroCheckbox(stringResource(R.string.macro_calories), showCalories, CaloriesBlue) {
-                            showCalories = it
-                        }
-                        MacroCheckbox(stringResource(R.string.macro_protein), showProtein, ProteinRed) {
-                            showProtein = it
-                        }
-                        MacroCheckbox(stringResource(R.string.macro_carbs), showCarbs, CarbsOrange) {
-                            showCarbs = it
-                        }
-                        MacroCheckbox(stringResource(R.string.macro_fat), showFat, FatYellow) {
-                            showFat = it
-                        }
-                        MacroCheckbox(stringResource(R.string.macro_fiber), showFiber, FiberGreen) {
-                            showFiber = it
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
-
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    saveAndFinish(
-                                        showCalories,
-                                        showProtein,
-                                        showCarbs,
-                                        showFat,
-                                        showFiber,
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled =
-                                showCalories || showProtein || showCarbs || showFat || showFiber,
-                        ) {
-                            Text(stringResource(R.string.macro_widget_config_save))
-                        }
+                        Spacer(modifier = Modifier.height(Dimens.HeaderGap))
+                        SectionHeader(title = stringResource(R.string.macro_widget_config_subtitle))
+                        MacroCheckbox(stringResource(R.string.macro_calories), showCalories) { showCalories = it }
+                        MacroCheckbox(stringResource(R.string.macro_protein), showProtein) { showProtein = it }
+                        MacroCheckbox(stringResource(R.string.macro_carbs), showCarbs) { showCarbs = it }
+                        MacroCheckbox(stringResource(R.string.macro_fat), showFat) { showFat = it }
+                        MacroCheckbox(stringResource(R.string.macro_fiber), showFiber) { showFiber = it }
                     }
                 }
             }
@@ -192,30 +169,13 @@ class MacroWidgetConfigActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
+/** A checkbox row with the hairline below it, as rows sit in a Ledger section. */
+@Composable
 private fun MacroCheckbox(
     label: String,
     checked: Boolean,
-    color: androidx.compose.ui.graphics.Color,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors =
-                CheckboxDefaults.colors(
-                    checkedColor = color,
-                ),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = color,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-    }
+    CheckboxRow(label = label, checked = checked, onCheckedChange = onCheckedChange)
+    HairlineRule()
 }

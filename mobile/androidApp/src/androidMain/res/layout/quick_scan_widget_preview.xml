@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The picker's preview of the Scan widget, also its initialLayout: Log food's scan button,
+     solid ink with the plain barcode glyph, on the ground. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
-    android:gravity="center">
+    tools:ignore="UseAppTint"
+    android:background="@color/widget_ground">
 
     <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="center"
-        android:src="@drawable/ic_barcode_scan"
-        android:contentDescription="@string/scan_widget_content_desc" />
-
+        android:background="@drawable/widget_button_primary_large"
+        android:contentDescription="@string/scan_widget_content_desc"
+        android:padding="12dp"
+        android:src="@drawable/ic_barcode"
+        android:tint="@color/widget_on_ink" />
 </FrameLayout>

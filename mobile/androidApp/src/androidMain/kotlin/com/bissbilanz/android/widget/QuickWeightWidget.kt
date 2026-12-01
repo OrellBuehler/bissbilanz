@@ -5,30 +5,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.util.formatLocalizedNumber
@@ -47,9 +42,7 @@ class QuickWeightWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         provideWidgetData(context, id, { loadWeights() }) { data ->
-            GlanceTheme {
-                if (data == null) SignedOutWidgetContent() else QuickWeightContent(data.today, data.latest)
-            }
+            if (data == null) SignedOutWidgetContent() else QuickWeightContent(data.today, data.latest)
         }
     }
 
@@ -85,7 +78,7 @@ internal val QUICK_WEIGHT_COMPACT_SIZE = DpSize(57.dp, 57.dp)
 internal val QUICK_WEIGHT_WIDE_SIZE = DpSize(120.dp, 57.dp)
 
 @Composable
-private fun QuickWeightContent(
+internal fun QuickWeightContent(
     todayEntry: WeightEntry?,
     latestEntry: WeightEntry?,
 ) {
@@ -93,95 +86,93 @@ private fun QuickWeightContent(
     val shown = todayEntry ?: latestEntry
     // In the widget's own language: "72,5" in German, not "72.5".
     val value = shown?.let { formatLocalizedNumber(it.weightKg, 1, context.resources.configuration.locales[0], minDecimals = 1) }
-    val caption =
-        context.getString(
-            if (todayEntry != null) R.string.weight_widget_today else R.string.weight_widget_tap_to_log,
-        )
 
     if (LocalSize.current.width < QUICK_WEIGHT_WIDE_SIZE.width) {
-        QuickWeightCompact(value)
+        QuickWeightCompact(context, value)
     } else {
-        QuickWeightWide(
-            value?.let { context.getString(R.string.weight_kg_value, it) } ?: context.getString(R.string.weight_widget_title),
-            caption,
-        )
+        QuickWeightWide(context, value, loggedToday = todayEntry != null)
     }
 }
 
+/** One cell: the latest weight in mono over "kg", or the accent "+" when there is none. */
 @Composable
-private fun QuickWeightCompact(value: String?) {
-    Column(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .clickable(actionStartActivity<QuickWeightActivity>())
-                .padding(4.dp),
+private fun QuickWeightCompact(
+    context: Context,
+    value: String?,
+) {
+    WidgetSurface(
+        onClick = actionStartActivity<QuickWeightActivity>(),
+        modifier = GlanceModifier.padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_scale),
-            contentDescription = null,
-            modifier = GlanceModifier.size(if (value == null) 28.dp else 18.dp),
-        )
-        if (value != null) {
+        if (value == null) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_add),
+                contentDescription = context.getString(R.string.weight_widget_tap_to_log),
+                colorFilter = ColorFilter.tint(WidgetColors.accent),
+                modifier = GlanceModifier.size(24.dp),
+            )
+        } else {
             Text(
                 text = value,
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onBackground,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    ),
+                style = WidgetType.value(17.sp).copy(textAlign = TextAlign.Center),
+                maxLines = 1,
+            )
+            Text(
+                text = context.getString(R.string.widget_unit_kg),
+                style = WidgetType.label(align = TextAlign.Center).copy(fontSize = 11.sp),
                 maxLines = 1,
             )
         }
     }
 }
 
+/**
+ * Two cells: the eyebrow ("Today" once today's weight is in, "Weight" before), the weight in
+ * mono with its unit, and the outlined "+" that logs today's.
+ */
 @Composable
 private fun QuickWeightWide(
-    headline: String,
-    caption: String,
+    context: Context,
+    value: String?,
+    loggedToday: Boolean,
 ) {
-    Row(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(16.dp)
-                .background(GlanceTheme.colors.background)
-                .clickable(actionStartActivity<QuickWeightActivity>())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+    WidgetSurface(
+        onClick = actionStartActivity<QuickWeightActivity>(),
+        modifier = GlanceModifier.padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_scale),
-            contentDescription = null,
-            modifier = GlanceModifier.size(28.dp),
-        )
-        Spacer(modifier = GlanceModifier.width(8.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = headline,
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onBackground,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                maxLines = 1,
-            )
-            Text(
-                text = caption,
-                style =
-                    TextStyle(
-                        color = GlanceTheme.colors.onBackground,
-                        fontSize = 12.sp,
-                    ),
-                maxLines = 1,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                WidgetEyebrow(context, context.getString(if (loggedToday) R.string.weight_widget_today else R.string.weight_widget_title))
+                Spacer(modifier = GlanceModifier.height(2.dp))
+                if (value == null) {
+                    // Two lines: "Tippen zum Erfassen" does not fit one beside the button.
+                    Text(
+                        text = context.getString(R.string.weight_widget_tap_to_log),
+                        style = WidgetType.body(WidgetColors.secondary).copy(fontSize = 13.sp),
+                        maxLines = 2,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(text = value, style = WidgetType.value(22.sp), maxLines = 1)
+                        Spacer(modifier = GlanceModifier.width(4.dp))
+                        Text(
+                            text = context.getString(R.string.widget_unit_kg),
+                            style = WidgetType.label(),
+                            maxLines = 1,
+                            modifier = GlanceModifier.padding(bottom = baselineLift(context, 22f, 12f)),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            WidgetIconButton(
+                icon = R.drawable.ic_widget_add,
+                contentDescription = context.getString(R.string.weight_log_title),
+                size = WidgetDimens.SmallButton,
+                primary = false,
             )
         }
     }

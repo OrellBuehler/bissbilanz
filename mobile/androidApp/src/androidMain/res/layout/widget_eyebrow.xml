@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ledger's eyebrow in a widget: Glance's own text has no letter spacing, so this one is a
+     plain RemoteViews TextView. The text arrives upper-cased in the app's language. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_eyebrow_text"
+    style="@style/WidgetText.Eyebrow" />

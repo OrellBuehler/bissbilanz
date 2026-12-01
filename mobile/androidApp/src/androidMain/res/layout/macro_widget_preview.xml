@@ -1,53 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Also used as android:initialLayout, so every element here must be a class
-     RemoteViews accepts (@RemoteView-annotated). A plain <View> is not one, and
-     the host silently falls back to its "Problem loading widget" error view. -->
+<!-- The picker's preview of the Macros widget at its 4x1 size: calories left as the first
+     column, then the four macros. Only classes RemoteViews accepts (no plain <View>). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
-    android:gravity="center"
+    android:background="@color/widget_ground"
+    android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
-    <ImageView
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/widget_preview_ring"
-        android:backgroundTint="#3B82F6"
-        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.4"
+        android:orientation="vertical">
 
-    <ImageView
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/widget_preview_ring"
-        android:backgroundTint="#EF4444"
-        android:importantForAccessibility="no" />
+        <TextView
+            style="@style/WidgetText.Label"
+            android:text="@string/dashboard_kcal_left" />
 
-    <ImageView
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/widget_preview_ring"
-        android:backgroundTint="#F97316"
-        android:importantForAccessibility="no" />
+        <TextView
+            style="@style/WidgetText.Value"
+            android:layout_marginTop="2dp"
+            android:text="@string/widget_preview_kcal_left"
+            android:textColor="@color/widget_accent" />
 
-    <ImageView
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/widget_preview_ring"
-        android:backgroundTint="#EAB308"
-        android:importantForAccessibility="no" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp">
 
-    <ImageView
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/widget_preview_ring"
-        android:backgroundTint="#22C55E"
-        android:importantForAccessibility="no" />
+            <ImageView style="@style/WidgetPreviewBar" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:weightSum="1">
+
+                <ImageView
+                    style="@style/WidgetPreviewBar"
+                    android:layout_width="0dp"
+                    android:layout_weight="0.66"
+                    android:backgroundTint="@color/widget_accent" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <include
+        layout="@layout/widget_preview_macros"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="4.3" />
 </LinearLayout>

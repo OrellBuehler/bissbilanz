@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A favorites tile without a photo: the raised fill, radius 10. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_raised" />
+    <corners android:radius="10dp" />
+</shape>
