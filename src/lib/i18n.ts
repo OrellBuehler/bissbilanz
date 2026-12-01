@@ -55,8 +55,9 @@ export function installLocalizedLinks(): () => void {
 		'contextmenu'
 	] as const;
 	const localize = (event: Event) => {
+		// SVG <a> elements match too; `closest` keeps the nearest one.
 		const anchor = (event.target as Element | null)?.closest?.('a[href]');
-		if (!(anchor instanceof HTMLAnchorElement)) return;
+		if (!anchor) return;
 		// `hreflang` marks a deliberate link to another language (the switcher).
 		if (anchor.hasAttribute('hreflang') || anchor.hasAttribute('download')) return;
 		const href = anchor.getAttribute('href');
