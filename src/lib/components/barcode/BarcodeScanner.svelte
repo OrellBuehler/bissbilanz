@@ -77,11 +77,14 @@
 	});
 </script>
 
-<div class="space-y-4">
-	<div class="relative mx-auto w-full max-w-md overflow-hidden rounded-lg">
+<!-- The camera keeps a dark area in both themes; the frame is drawn in the light ink of the dark theme. -->
+<div class="flex flex-col gap-4">
+	<div
+		class="relative mx-auto aspect-[4/3] w-full max-w-md overflow-hidden rounded-xl bg-ink dark:bg-raised"
+	>
 		<video
 			bind:this={videoEl}
-			class="w-full"
+			class="h-full w-full object-cover"
 			muted
 			playsinline
 			autoplay
@@ -90,12 +93,12 @@
 		{#if scannerReady}
 			<div class="pointer-events-none absolute inset-0 flex items-center justify-center">
 				<div
-					class="border-primary h-24 w-64 rounded-lg border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]"
+					class="h-24 w-64 max-w-[80%] rounded-[10px] border-2 border-on-ink outline-[100vmax] outline-ink/45 outline-solid dark:border-ink dark:outline-ground/55"
 				></div>
 			</div>
 		{/if}
 	</div>
 	{#if !scannerReady && !error}
-		<p class="text-center text-neutral-500">{m.barcode_starting()}</p>
+		<p class="type-label text-center text-ink-secondary" role="status">{m.barcode_starting()}</p>
 	{/if}
 </div>

@@ -4,13 +4,10 @@
 	import { browser } from '$app/env';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Progress } from '$lib/components/ui/progress/index.js';
-	import * as Alert from '$lib/components/ui/alert/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
-	import NumberInput from '$lib/components/shared/NumberInput.svelte';
-	import AlertCircle from '@lucide/svelte/icons/alert-circle';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import NumberFieldRow from '$lib/components/foods/NumberFieldRow.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
@@ -73,10 +70,17 @@
 	const fieldUnit = (key: ParsedNutritionKey): string =>
 		key === 'calories' ? 'kcal' : (NUTRIENT_BY_KEY.get(key)?.unit ?? 'g');
 
+	const SCAN_UNITS = ['g', 'ml'] as const;
+
 	const unitLabel = (unit: 'g' | 'ml') =>
 		unit === 'g' ? m.food_form_unit_g() : m.food_form_unit_ml();
 
 	let reviewKeys = $derived(PARSED_NUTRITION_KEYS.filter((key) => key in values));
+
+	const basisOptions = $derived([
+		{ value: 'hundred', label: m.label_scan_basis_hundred() },
+		{ value: 'serving', label: m.label_scan_basis_serving() }
+	]);
 
 	const releaseCamera = () => {
 		stopCamera(stream);
@@ -194,26 +198,66 @@
 	};
 </script>
 
-<ResponsiveModal bind:open title={m.label_scan_title()} openFull>
-	<div class="space-y-4">
+{#snippet stageFooter()}
+	{#if stage === 'capture'}
+		<div class="flex w-full flex-col gap-2 sm:flex-row">
+			<Button size="lg" class="sm:flex-1" onclick={() => fileInput?.click()}>
+				<ImagePlus />
+				{m.label_scan_choose_image()}
+			</Button>
+			<Button variant="outline" size="lg" class="sm:flex-1" onclick={openCamera}>
+				<Camera />
+				{m.label_scan_use_camera()}
+			</Button>
+		</div>
+	{:else if stage === 'camera'}
+		<Button size="lg" class="w-full" onclick={handleCapture}>
+			<Camera />
+			{m.label_scan_capture()}
+		</Button>
+	{:else if stage === 'review'}
+		<Button variant="outline" size="lg" onclick={reset}>
+			<RotateCcw />
+			<span class="hidden sm:inline">{m.label_scan_retry()}</span>
+			<span class="sr-only sm:hidden">{m.label_scan_retry()}</span>
+		</Button>
+		<Button size="lg" class="min-w-0 flex-1" onclick={apply}>
+			<Check />
+			{m.label_scan_apply()}
+		</Button>
+	{/if}
+{/snippet}
+
+<ResponsiveModal
+	bind:open
+	title={m.label_scan_title()}
+	openFull
+	footer={stage === 'scanning' ? undefined : stageFooter}
+>
+	<div class="flex flex-col gap-5 pt-2">
 		{#if error}
-			<Alert.Root variant="destructive">
-				<AlertCircle class="size-4" />
-				<Alert.Title>{m.barcode_error()}</Alert.Title>
-				<Alert.Description>{error}</Alert.Description>
-			</Alert.Root>
+			<div class="flex flex-col gap-1 border-b border-hairline pb-4" role="alert">
+				<p class="type-body-dense font-semibold text-destructive">{m.barcode_error()}</p>
+				<p class="type-label text-ink-secondary">{error}</p>
+			</div>
 		{/if}
 
 		{#if notFound}
-			<Alert.Root>
-				<AlertCircle class="size-4" />
-				<Alert.Title>{m.label_scan_failed()}</Alert.Title>
-				<Alert.Description>{m.label_scan_failed_desc()}</Alert.Description>
-			</Alert.Root>
+			<div class="flex flex-col gap-1 border-b border-hairline pb-4" role="status">
+				<p class="type-body-dense font-semibold text-warning">{m.label_scan_failed()}</p>
+				<p class="type-label text-ink-secondary">{m.label_scan_failed_desc()}</p>
+				<button
+					type="button"
+					class="type-label -ml-2 h-9 self-start rounded-lg px-2 font-medium text-ledger-accent hover:bg-raised"
+					onclick={() => (open = false)}
+				>
+					{m.label_scan_manual()}
+				</button>
+			</div>
 		{/if}
 
 		{#if stage === 'capture'}
-			<p class="text-muted-foreground text-sm">{m.label_scan_hint()}</p>
+			<p class="type-body-dense text-ink">{m.label_scan_hint()}</p>
 			<input
 				bind:this={fileInput}
 				type="file"
@@ -222,26 +266,16 @@
 				class="hidden"
 				onchange={handleFile}
 			/>
-			<div class="grid gap-2 sm:grid-cols-2">
-				<Button onclick={() => fileInput?.click()}>
-					<ImagePlus class="size-4" />
-					{m.label_scan_choose_image()}
-				</Button>
-				<Button variant="outline" onclick={openCamera}>
-					<Camera class="size-4" />
-					{m.label_scan_use_camera()}
-				</Button>
-				{#if notFound}
-					<Button variant="ghost" onclick={() => (open = false)}>{m.label_scan_manual()}</Button>
-				{/if}
-			</div>
-			<p class="text-muted-foreground text-xs">{m.label_scan_assets_note()}</p>
+			<p class="type-label text-ink-secondary">{m.label_scan_assets_note()}</p>
 		{:else if stage === 'camera'}
-			<div class="relative mx-auto w-full max-w-md overflow-hidden rounded-lg">
+			<!-- The camera keeps a dark area in both themes. -->
+			<div
+				class="relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-xl bg-ink sm:aspect-[4/3] dark:bg-raised"
+			>
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video
 					bind:this={videoEl}
-					class="w-full"
+					class="h-full w-full object-cover"
 					muted
 					playsinline
 					autoplay
@@ -249,78 +283,65 @@
 				></video>
 				<div class="pointer-events-none absolute inset-0 flex items-center justify-center">
 					<div
-						class="border-primary h-2/3 w-11/12 rounded-lg border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]"
+						class="h-2/3 w-11/12 rounded-[10px] border-2 border-on-ink outline-[100vmax] outline-ink/45 outline-solid dark:border-ink dark:outline-ground/55"
 					></div>
 				</div>
 			</div>
-			<p class="text-muted-foreground text-center text-sm">{m.label_scan_hint()}</p>
-			<Button class="w-full" onclick={handleCapture}>
-				<Camera class="size-4" />
-				{m.label_scan_capture()}
-			</Button>
+			<p class="type-label text-center text-ink-secondary">{m.label_scan_hint()}</p>
 		{:else if stage === 'scanning'}
-			<div class="space-y-3 py-6" role="status" aria-live="polite">
-				<p class="text-center text-sm">
+			<div class="flex flex-col gap-3 py-6" role="status" aria-live="polite">
+				<p class="type-body-dense text-ink">
 					{phase === 'recognizing' ? m.label_scan_recognizing() : m.label_scan_loading()}
 				</p>
 				<Progress value={Math.round(progress * 100)} />
 			</div>
 		{:else}
-			<p class="text-muted-foreground text-sm">{m.label_scan_review_hint()}</p>
+			<p class="type-label text-ink-secondary">{m.label_scan_review_hint()}</p>
 
-			<div class="grid gap-1.5">
-				<Label>{m.label_scan_basis()}</Label>
-				<div class="flex min-w-0 flex-wrap items-center gap-2">
-					<ToggleGroup.Root
-						type="single"
-						variant="outline"
-						value={basis}
-						onValueChange={(value) => {
-							if (value) basis = value as 'hundred' | 'serving';
-						}}
-					>
-						<ToggleGroup.Item value="hundred">{m.label_scan_basis_hundred()}</ToggleGroup.Item>
-						<ToggleGroup.Item value="serving">{m.label_scan_basis_serving()}</ToggleGroup.Item>
-					</ToggleGroup.Root>
-					<Select.Root type="single" bind:value={servingUnit}>
-						<Select.Trigger class="w-24">{unitLabel(servingUnit)}</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="g">{m.food_form_unit_g()}</Select.Item>
-							<Select.Item value="ml">{m.food_form_unit_ml()}</Select.Item>
-						</Select.Content>
-					</Select.Root>
-				</div>
-			</div>
-
-			{#if basis === 'serving'}
-				<div class="grid gap-1.5">
-					<Label for="label-scan-serving">{m.food_form_serving_size()}</Label>
-					<NumberInput id="label-scan-serving" bind:value={servingSize} />
-				</div>
-			{/if}
-
-			<div class="grid gap-2 sm:grid-cols-2">
-				{#each reviewKeys as key (key)}
-					<div class="grid gap-1.5">
-						<Label for={`label-scan-${key}`}>{fieldLabel(key)} ({fieldUnit(key)})</Label>
-						<NumberInput
-							id={`label-scan-${key}`}
-							bind:value={() => values[key] ?? null, (value) => (values[key] = value)}
+			<section class="flex flex-col">
+				<div
+					class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-hairline py-2"
+				>
+					<p class="type-body-dense text-ink" id="label-scan-basis">{m.label_scan_basis()}</p>
+					<div class="flex items-center gap-2">
+						<SegmentedRange
+							options={basisOptions}
+							value={basis}
+							onChange={(value) => (basis = value as 'hundred' | 'serving')}
+							label={m.label_scan_basis()}
+							mono={false}
 						/>
+						<Select.Root type="single" bind:value={servingUnit}>
+							<Select.Trigger class="h-9 w-[4.5rem] px-3 font-mono" aria-label={m.food_form_unit()}>
+								{servingUnit}
+							</Select.Trigger>
+							<Select.Content>
+								{#each SCAN_UNITS as unit (unit)}
+									<Select.Item value={unit} label={unitLabel(unit)}>{unitLabel(unit)}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
-				{/each}
-			</div>
+				</div>
 
-			<div class="flex flex-wrap gap-2">
-				<Button onclick={apply}>
-					<Check class="size-4" />
-					{m.label_scan_apply()}
-				</Button>
-				<Button variant="outline" onclick={reset}>
-					<RotateCcw class="size-4" />
-					{m.label_scan_retry()}
-				</Button>
-			</div>
+				{#if basis === 'serving'}
+					<NumberFieldRow
+						id="label-scan-serving"
+						label={m.food_form_serving_size()}
+						unit={servingUnit}
+						bind:value={servingSize}
+					/>
+				{/if}
+
+				{#each reviewKeys as key (key)}
+					<NumberFieldRow
+						id={`label-scan-${key}`}
+						label={fieldLabel(key)}
+						unit={fieldUnit(key)}
+						bind:value={() => values[key] ?? null, (value) => (values[key] = value)}
+					/>
+				{/each}
+			</section>
 		{/if}
 	</div>
 </ResponsiveModal>

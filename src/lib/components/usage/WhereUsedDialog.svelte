@@ -1,11 +1,14 @@
 <script lang="ts">
+	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/generated/schema';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { formatDateLabel } from '$lib/utils/dates';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import { dayLabel } from '$lib/components/shared/day-label';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import * as Sentry from '@sentry/sveltekit';
 	import { round2 } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
@@ -82,91 +85,81 @@
 			usage.recipes.length === 0 &&
 			usage.supplements.length === 0
 	);
-
-	const rowClass = 'h-auto w-full justify-between gap-3 px-2 py-2 text-left font-normal';
 </script>
 
 <ResponsiveModal
 	bind:open
 	title={kind === 'recipe' ? m.usage_where_logged() : m.usage_where_used()}
-	description={name}
+	eyebrow={name}
 >
-	<div class="space-y-4 pb-2">
+	<div class="flex flex-col gap-6 pt-2 pb-2">
 		{#if loading}
-			<p class="text-sm text-muted-foreground">{m.usage_loading()}</p>
+			<p class="type-label text-ink-secondary" role="status">{m.usage_loading()}</p>
 		{:else if failed}
-			<p class="text-sm text-destructive">{m.usage_load_failed()}</p>
+			<p class="type-label text-destructive" role="alert">{m.usage_load_failed()}</p>
 		{:else if isEmpty}
-			<p class="text-sm text-muted-foreground">{m.usage_empty()}</p>
+			<p class="type-label text-ink-secondary">{m.usage_empty()}</p>
 		{:else if usage}
 			{#if usage.recipes.length > 0}
-				<section class="space-y-1">
-					<h3 class="text-sm font-medium">
-						{m.usage_recipes_heading({ count: usage.recipes.length })}
-					</h3>
-					<ul>
-						{#each usage.recipes as recipe (recipe.id)}
-							<li>
-								<Button variant="ghost" class={rowClass} onclick={() => openRecipe(recipe.id)}>
-									<span class="min-w-0 truncate">{recipe.name}</span>
-									<span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-										{#if recipe.isLastIngredient}
-											{m.usage_last_ingredient()}
-										{/if}
-										<ChevronRight class="size-4" />
-									</span>
-								</Button>
-							</li>
-						{/each}
-					</ul>
-				</section>
+				<LedgerSection id="usage-recipes" title={m.food_package_recipes()} level={3}>
+					{#snippet trailing()}
+						<SectionCount value={usage?.recipes.length ?? 0} />
+					{/snippet}
+					{#each usage.recipes as recipe (recipe.id)}
+						<LedgerRow
+							label={recipe.name}
+							value={recipe.isLastIngredient ? m.usage_last_ingredient() : undefined}
+							valueTone="warning"
+							labelSize="body"
+							chevron
+							onclick={() => openRecipe(recipe.id)}
+						/>
+					{/each}
+				</LedgerSection>
 			{/if}
 
 			{#if usage.supplements.length > 0}
-				<section class="space-y-1">
-					<h3 class="text-sm font-medium">
-						{m.usage_supplements_heading({ count: usage.supplements.length })}
-					</h3>
-					<ul>
-						{#each usage.supplements as supplement (supplement.id)}
-							<li>
-								<Button variant="ghost" class={rowClass} onclick={openSupplements}>
-									<span class="min-w-0 truncate">{supplement.name}</span>
-									<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
-								</Button>
-							</li>
-						{/each}
-					</ul>
-				</section>
+				<LedgerSection id="usage-supplements" title={m.nav_supplements()} level={3}>
+					{#snippet trailing()}
+						<SectionCount value={usage?.supplements.length ?? 0} />
+					{/snippet}
+					{#each usage.supplements as supplement (supplement.id)}
+						<LedgerRow label={supplement.name} labelSize="body" chevron onclick={openSupplements} />
+					{/each}
+				</LedgerSection>
 			{/if}
 
 			{#if usage.totalEntries > 0}
-				<section class="space-y-1">
-					<h3 class="text-sm font-medium">
-						{m.usage_entries_heading({ count: usage.totalEntries })}
-					</h3>
-					<ul>
-						{#each usage.entries as entry (entry.id)}
-							<li>
-								<Button variant="ghost" class={rowClass} onclick={() => openEntry(entry)}>
-									<span class="min-w-0 truncate">
-										<span class="font-medium">{formatDateLabel(entry.date)}</span>
-										<span class="text-muted-foreground"> · {entry.mealType}</span>
-									</span>
-									<span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-										{m.usage_servings({ count: round2(entry.servings) })}
-										<ChevronRight class="size-4" />
-									</span>
-								</Button>
-							</li>
-						{/each}
-					</ul>
+				<LedgerSection id="usage-entries" title={m.ledger_foods_usage_entries()} level={3}>
+					{#snippet trailing()}
+						<SectionCount value={usage?.totalEntries ?? 0} />
+					{/snippet}
+					{#each usage.entries as entry (entry.id)}
+						<LedgerRow
+							label={dayLabel(entry.date)}
+							suffix={mealLabel(entry.mealType)}
+							labelSize="body"
+							chevron
+							onclick={() => openEntry(entry)}
+						>
+							{#snippet valueContent()}
+								<span class="type-label text-ink-secondary"
+									><MonoText text={m.usage_servings({ count: round2(entry.servings) })} /></span
+								>
+							{/snippet}
+						</LedgerRow>
+					{/each}
 					{#if usage.totalEntries > usage.entries.length}
-						<p class="px-2 text-xs text-muted-foreground">
-							{m.usage_showing_newest({ shown: usage.entries.length, total: usage.totalEntries })}
+						<p class="type-label pt-2.5 text-ink-secondary">
+							<MonoText
+								text={m.usage_showing_newest({
+									shown: usage.entries.length,
+									total: usage.totalEntries
+								})}
+							/>
 						</p>
 					{/if}
-				</section>
+				</LedgerSection>
 			{/if}
 		{/if}
 	</div>

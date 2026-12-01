@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -31,61 +29,53 @@
 	const candidates = $derived(mappingCandidates(results.value, item, LIMIT));
 </script>
 
-<div class="space-y-2 rounded-md bg-muted/40 p-2">
-	<div class="flex items-center gap-2">
-		<div class="relative min-w-0 flex-1">
-			<Search
-				class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-			/>
-			<Input
-				type="text"
-				enterkeyhint="search"
-				class="pl-8"
-				bind:value={query}
-				placeholder={m.food_package_search_own()}
-				aria-label={m.food_package_search_own()}
-			/>
-		</div>
-		<Button
-			variant="ghost"
-			size="icon"
+<!-- Search the user's own foods in place: an outlined field, then picker rows. -->
+<div class="flex flex-col gap-2">
+	<div class="flex items-center gap-1">
+		<OutlinedField
+			class="min-w-0 flex-1"
+			icon={Search}
+			type="text"
+			enterkeyhint="search"
+			bind:value={query}
+			placeholder={m.food_package_search_own()}
+			label={m.food_package_search_own()}
+		/>
+		<button
+			type="button"
+			class="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink"
 			onclick={onCancel}
 			aria-label={m.food_package_search_cancel()}
 			title={m.food_package_search_cancel()}
 		>
-			<X class="size-4" />
-		</Button>
+			<X class="size-5" />
+		</button>
 	</div>
-	<p class="text-xs text-muted-foreground">
+	<p class="type-label text-ink-secondary">
 		{m.food_package_search_own_hint({ unit: item.servingUnit.replace('_', ' ') })}
 	</p>
 	{#if candidates.length === 0}
-		<p class="py-2 text-center text-sm text-muted-foreground">
-			{m.food_package_search_own_empty()}
-		</p>
+		<p class="type-label py-2 text-ink-secondary">{m.food_package_search_own_empty()}</p>
 	{:else}
-		<ul class="space-y-1">
+		<ul class="flex flex-col">
 			{#each candidates as food (food.id)}
 				<li>
-					<Button
-						variant="ghost"
-						class="h-auto w-full justify-start gap-2 px-2 py-1.5 text-left"
+					<button
+						type="button"
+						class="flex min-h-14 w-full items-center gap-3 border-b border-hairline py-2 text-left transition-colors hover:bg-raised"
 						onclick={() => onSelect(food)}
 					>
-						<FoodThumbnail name={food.name} imageUrl={food.imageUrl} size="xs" />
-						<span class="min-w-0 flex-1">
-							<span class="block truncate text-sm font-medium">{food.name}</span>
+						<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+							<span class="type-body-dense truncate text-ink">{food.name}</span>
 							{#if food.brand}
-								<span class="block truncate text-xs font-normal text-muted-foreground">
-									{food.brand}
-								</span>
+								<span class="type-label truncate text-ink-secondary">{food.brand}</span>
 							{/if}
 						</span>
-						<span class="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+						<span class="type-row-value shrink-0 text-ink-secondary">
 							{food.servingSize}
 							{food.servingUnit.replace('_', ' ')}
 						</span>
-					</Button>
+					</button>
 				</li>
 			{/each}
 		</ul>

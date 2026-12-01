@@ -1,10 +1,7 @@
 <script lang="ts">
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import Barcode from '@lucide/svelte/icons/barcode';
 	import Info from '@lucide/svelte/icons/info';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { MACRO_TEXT_CLASS } from '$lib/utils/colors';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import ResolutionToggle from './ResolutionToggle.svelte';
 	import type { FoodConflict, PackageAction } from './foodPackage';
@@ -34,6 +31,9 @@
 	);
 	const macroLabel = (key: (typeof macros)[number]) =>
 		key === 'calories' ? 'kcal' : key === 'fiber' ? 'Fi' : key[0].toUpperCase();
+	// "402 kcal", "P 27": the calorie unit follows the number, the macro letters lead.
+	const macroText = (key: (typeof macros)[number], value: number) =>
+		key === 'calories' ? `${value} kcal` : `${macroLabel(key)} ${value}`;
 
 	const notes = $derived(
 		conflict.notes
@@ -64,69 +64,59 @@
 </script>
 
 {#snippet side(title: string, item: FoodConflict['incoming'], highlight: boolean)}
-	<div class="min-w-0 space-y-1.5 rounded-md bg-muted/40 p-2">
-		<p class="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
-		<div class="flex min-w-0 items-center gap-2">
-			<FoodThumbnail name={item.name} imageUrl={item.imageUrl} size="sm" />
-			<div class="min-w-0">
-				<p class="truncate text-sm font-medium">{item.name}</p>
-				{#if item.brand}<p class="truncate text-xs text-muted-foreground">{item.brand}</p>{/if}
-			</div>
-		</div>
-		<p
-			class="text-xs text-muted-foreground tabular-nums"
-			class:font-semibold={highlight && servingDiffers}
-		>
-			{item.servingSize}
-			{item.servingUnit.replace('_', ' ')}
-		</p>
-		<div class="flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums">
+	<div class="flex min-w-0 flex-col gap-1">
+		<p class="type-eyebrow text-ink-secondary">{title}</p>
+		<p class="type-body truncate font-semibold text-ink">{item.name}</p>
+		{#if item.brand}<p class="type-label truncate text-ink-secondary">{item.brand}</p>{/if}
+		<p class="type-meta flex flex-wrap gap-x-2 gap-y-0.5 text-ink-secondary">
+			<span class={cn(highlight && servingDiffers && 'font-semibold text-ink')}
+				>{item.servingSize} {item.servingUnit.replace('_', ' ')}</span
+			>
 			{#each macros as key (key)}
-				<span class={MACRO_TEXT_CLASS[key]} class:font-semibold={highlight && differs(key)}>
-					{item[key]}
-					<span class="opacity-70">{macroLabel(key)}</span>
-				</span>
+				<span class={cn(highlight && differs(key) && 'font-semibold text-ink')}
+					>{macroText(key, item[key])}</span
+				>
 			{/each}
-		</div>
+		</p>
 		{#if item.barcode}
-			<p class="flex items-center gap-1 truncate text-xs text-muted-foreground">
-				<Barcode class="size-3" />{item.barcode}
-			</p>
+			<p class="type-meta truncate text-ink-secondary">{item.barcode}</p>
 		{/if}
 		{#if item.labels.length > 0}
-			<p class="truncate text-xs text-muted-foreground">{item.labels.join(', ')}</p>
+			<p class="type-label truncate text-ink-secondary">{item.labels.join(', ')}</p>
 		{/if}
 	</div>
 {/snippet}
 
-<div class="space-y-2 rounded-lg border p-3">
-	<div class="flex items-center gap-2">
-		<Badge variant="secondary">{reasonLabel}</Badge>
+<!-- One conflict as a Ledger group: why it matched, both sides, the choice, notes. -->
+<article class="flex flex-col gap-3.5 border-b border-hairline py-4">
+	<p class="type-label min-w-0">
+		<span class="font-semibold text-ink">{reasonLabel}</span>
 		{#if conflict.alsoMatches.length > 0}
-			<span class="truncate text-xs text-muted-foreground">
-				{m.food_package_also_matches({
+			<span class="text-ink-secondary">
+				· {m.food_package_also_matches({
 					names: conflict.alsoMatches.map((match) => match.name).join(', ')
 				})}
 			</span>
 		{/if}
-	</div>
-	<div class="grid gap-2 sm:grid-cols-2">
+	</p>
+	<div class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
 		{@render side(m.food_package_incoming(), conflict.incoming, true)}
 		{@render side(m.food_package_existing(), conflict.existing, false)}
 	</div>
-	<ResolutionToggle {value} allowed={conflict.allowed} {onChange} />
+	<ResolutionToggle {value} allowed={conflict.allowed} {onChange} label={conflict.incoming.name} />
 	{#each notes as note (note.text)}
 		<p
-			class="flex items-start gap-1.5 text-xs {note.warn
-				? 'text-amber-600 dark:text-amber-400'
-				: 'text-muted-foreground'}"
+			class={cn(
+				'type-label flex items-start gap-1.5',
+				note.warn ? 'font-medium text-warning' : 'text-ink-secondary'
+			)}
 		>
 			{#if note.warn}
-				<TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+				<TriangleAlert class="mt-px size-3.5 shrink-0" />
 			{:else}
-				<Info class="mt-0.5 size-3.5 shrink-0" />
+				<Info class="mt-px size-3.5 shrink-0" />
 			{/if}
 			{note.text}
 		</p>
 	{/each}
-</div>
+</article>
