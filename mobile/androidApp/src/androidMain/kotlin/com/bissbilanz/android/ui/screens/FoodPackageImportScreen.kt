@@ -85,6 +85,7 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.api.generated.model.FoodPackageAction
 import com.bissbilanz.api.generated.model.FoodPackageConflictNote
 import com.bissbilanz.api.generated.model.FoodPackageConflictReason
@@ -870,4 +871,4 @@ private fun PackageThumbnail(
     }
 }
 
-private fun fmt(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else "%.1f".format(value)
+private fun fmt(value: Double): String = formatLocalizedNumber(value, 1)

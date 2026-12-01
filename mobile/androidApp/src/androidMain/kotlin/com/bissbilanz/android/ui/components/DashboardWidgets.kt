@@ -42,6 +42,7 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
 import com.bissbilanz.android.ui.viewmodels.SuggestedRecipe
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
@@ -53,7 +54,6 @@ import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.normalizeMealType
 import com.bissbilanz.util.resolveDefaultMeal
 import com.bissbilanz.util.resolvedCalories
-import com.bissbilanz.util.toDisplayString
 import com.bissbilanz.util.totalMacros
 import kotlinx.coroutines.launch
 import kotlinx.datetime.minus
@@ -527,7 +527,7 @@ fun RecipeSuggestionsWidget(
                             suffix =
                                 stringResource(
                                     R.string.recipe_suggestions_servings_chip,
-                                    suggested.suggestion.servings.toDisplayString(),
+                                    formatLocalizedNumber(suggested.suggestion.servings, 2),
                                 ),
                             value =
                                 suggested.suggestion.macros.calories

@@ -45,13 +45,11 @@ import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.EntryField
 import com.bissbilanz.util.RecipeServingAmount
 import com.bissbilanz.util.formatAsInt
-import com.bissbilanz.util.formatNutrient
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.normalizeMealType
 import com.bissbilanz.util.recipeServingAmount
 import com.bissbilanz.util.resolvedName
-import com.bissbilanz.util.toDisplayString
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import com.bissbilanz.util.toNutrientDoubles
 import kotlinx.coroutines.Dispatchers
@@ -571,10 +569,10 @@ internal fun servingAmountText(
     amount: RecipeServingAmount,
     servings: Double?,
 ): String {
-    val format: (Double) -> String = if (amount.isEstimated) ({ it.formatAsInt() }) else ({ it.formatNutrient() })
+    val format: (Double) -> String = if (amount.isEstimated) ({ it.formatAsInt() }) else ({ formatLocalizedNumber(it, 1) })
     val perServing = "${format(amount.amount)} ${amount.unit}"
     if (servings == null || servings <= 0.0) return perServing
-    return "${servings.toDisplayString()} × $perServing = ${format(amount.amount * servings)} ${amount.unit}"
+    return "${formatLocalizedNumber(servings, 2)} × $perServing = ${format(amount.amount * servings)} ${amount.unit}"
 }
 
 /** Locale-aware short time-of-day (e.g. "1:30 PM" / "13:30"), or a placeholder when unset. */

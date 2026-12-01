@@ -98,7 +98,6 @@ import com.bissbilanz.api.generated.model.SleepCreate
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.SleepUpdate
 import com.bissbilanz.util.SleepField
-import com.bissbilanz.util.formatNutrient
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -400,7 +399,7 @@ private fun sleepDetail(entry: SleepEntry): String {
     val bed = entry.bedtime?.let { formatTimeOfDay(it) }
     val wake = entry.wakeTime?.let { formatTimeOfDay(it) }
     return listOfNotNull(
-        stringResource(R.string.sleep_quality_value, entry.quality.formatNutrient()),
+        stringResource(R.string.sleep_quality_value, formatLocalizedNumber(entry.quality, 1)),
         if (bed != null && wake != null) stringResource(R.string.sleep_bed_wake_summary, bed, wake) else null,
         entry.wakeUps?.takeIf { it > 0 }?.let { stringResource(R.string.sleep_wake_ups_summary, it) },
         entry.notes?.takeIf { it.isNotBlank() },

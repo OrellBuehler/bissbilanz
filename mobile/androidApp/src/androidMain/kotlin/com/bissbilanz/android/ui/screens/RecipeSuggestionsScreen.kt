@@ -69,9 +69,9 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
 import com.bissbilanz.android.ui.viewmodels.SuggestedRecipe
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.util.cookedWeightServingSize
 import com.bissbilanz.util.formatAsInt
-import com.bissbilanz.util.toDisplayString
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -258,7 +258,10 @@ private fun SuggestionRow(
                         append(" ")
                         withStyle(SpanStyle(fontSize = suffixSize, color = secondary)) {
                             append(
-                                stringResource(R.string.recipe_suggestions_servings_chip, suggested.suggestion.servings.toDisplayString()),
+                                stringResource(
+                                    R.string.recipe_suggestions_servings_chip,
+                                    formatLocalizedNumber(suggested.suggestion.servings, 2),
+                                ),
                             )
                         }
                     },

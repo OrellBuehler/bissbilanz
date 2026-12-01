@@ -40,6 +40,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.RecipeRepository
@@ -47,7 +48,6 @@ import com.bissbilanz.util.RecipeScaleMode
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.recipeScaleFactor
 import com.bissbilanz.util.scaleSourceIngredients
-import com.bissbilanz.util.toDisplayString
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -160,16 +160,11 @@ fun RecipeSourceSheet(
                             items(visibleRecipes, key = { it.id }) { recipe ->
                                 LedgerPickRow(
                                     name = recipe.name,
-                                    meta =
-                                        stringResource(
-                                            R.string.recipe_list_item_summary,
-                                            formatLocalizedNumber(recipe.totalServings, 2),
-                                            recipe.ingredients.size,
-                                        ),
+                                    meta = macroLine(recipe.protein, recipe.carbs, recipe.fat),
                                     calories = recipe.calories.formatAsInt(),
                                     onClick = {
                                         selected = recipe
-                                        amountText = recipe.totalServings.toDisplayString()
+                                        amountText = recipe.totalServings.toEditableString()
                                         mode = RecipeScaleMode.Servings
                                         errorMessage = null
                                     },
@@ -254,9 +249,9 @@ fun RecipeSourceSheet(
                                         mode = option
                                         amountText =
                                             if (option == RecipeScaleMode.Servings) {
-                                                source.totalServings.toDisplayString()
+                                                source.totalServings.toEditableString()
                                             } else {
-                                                cookedWeight.toDisplayString()
+                                                cookedWeight.toEditableString()
                                             }
                                     },
                                     index = index,
@@ -278,9 +273,9 @@ fun RecipeSourceSheet(
                     onValueChange = { amountText = it },
                     note =
                         if (mode == RecipeScaleMode.Servings || cookedWeight == null) {
-                            stringResource(R.string.recipe_source_of_servings, source.totalServings.toDisplayString())
+                            stringResource(R.string.recipe_source_of_servings, formatLocalizedNumber(source.totalServings, 2))
                         } else {
-                            stringResource(R.string.recipe_source_of_grams, cookedWeight.toDisplayString())
+                            stringResource(R.string.recipe_source_of_grams, formatLocalizedNumber(cookedWeight, 1))
                         },
                     modifier = Modifier.padding(top = 8.dp),
                 )

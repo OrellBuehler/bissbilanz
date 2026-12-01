@@ -13,8 +13,8 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [31], application = ChoiceDropdownTest.TestApp::class)
-class ChoiceDropdownTest {
+@Config(sdk = [31], application = ChoiceRowTest.TestApp::class)
+class ChoiceRowTest {
     class TestApp : Application()
 
     @get:Rule
@@ -25,7 +25,8 @@ class ChoiceDropdownTest {
         val picked = mutableListOf<Int>()
         composeTestRule.setContent {
             BissbilanzTheme {
-                ChoiceDropdown(
+                ChoiceRow(
+                    label = "Geschlecht",
                     selectedLabel = "Nicht gesetzt",
                     options = listOf("Nicht gesetzt" to 0, "Männlich" to 1, "Weiblich" to 2),
                     onSelect = { picked += it },

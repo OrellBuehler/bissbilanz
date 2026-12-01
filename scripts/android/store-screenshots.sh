@@ -8,7 +8,8 @@
 # Usage: store-screenshots.sh <output dir>
 # Needs: adb with exactly one emulator running and the Debug APK installed.
 # REVIEW_SHOTS=1 also captures more screens into <output dir>/<locale>/review/ for design
-# review; they are not store screenshots.
+# review; they are not store screenshots. REVIEW_PART=a|b captures one half of them,
+# REVIEW_ONLY=1 leaves out the store set, LOCALES picks the languages (default "en de").
 set -euo pipefail
 
 OUT_DIR="$1"
@@ -176,7 +177,8 @@ system_dialog_showing() {
 save_debug() {
   local locale="$1" name="$2" attempt="$3"
   local dir="$OUT_DIR/failed"
-  mkdir -p "$dir"
+  # A review shot's name holds a folder ("review/food"), so make that one too.
+  mkdir -p "$(dirname "$dir/$locale-$name")"
   adb exec-out screencap -p >"$dir/$locale-$name-$attempt.png" || true
   dump_ui >"$dir/$locale-$name-$attempt.xml" || true
   cp "$WORK_DIR/dump.log" "$dir/$locale-$name-$attempt.dump.log" || true
@@ -378,10 +380,127 @@ tap_log_time() {
   adb shell input tap 540 1308
 }
 
+# --- The store set and the review shots, per locale ----------------------------------------
+# REVIEW_SHOTS=1 adds the review shots; REVIEW_PART=a or b takes only one half of them (the
+# workflow runs the halves side by side), REVIEW_ONLY=1 skips the store set.
+review_part() {
+  [ -n "${REVIEW_SHOTS:-}" ] && { [ -z "${REVIEW_PART:-}" ] || [ "$REVIEW_PART" = "$1" ]; }
+}
+
+store_light() {
+  shoot "$locale" dashboard home "" "$breakfast" || failed=1
+  LAUNCH_QUERY="$SEARCH_QUERY"
+  shoot "$locale" log-food log-food "" "$log_food_result" || failed=1
+  LAUNCH_QUERY=""
+  shoot "$locale" foods foods "" "$foods_ready" || failed=1
+  shoot "$locale" weight weight "" "$weight_ready" || failed=1
+  shoot "$locale" recipe recipe "" "$recipe_ready" || failed=1
+  shoot "$locale" nutrients nutrients "" "$nutrients_ready" scroll_to_nutrients "$vitamins" || failed=1
+}
+
+store_dark() {
+  shoot "$locale" dashboard-dark home "" "$breakfast" || failed=1
+  shoot "$locale" insights-dark insights overview "$insights_ready" || failed=1
+}
+
+review_base() {
+  shoot "$locale" review/food nutrients "" "$nutrients_ready" || failed=1
+  shoot "$locale" review/insights-nutrition insights nutrition "$nutrition_tab" || failed=1
+  shoot "$locale" review/settings settings "" "$settings_ready" || failed=1
+  shoot "$locale" review/favorites favorites "" "$favorites_ready" || failed=1
+  shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
+}
+
+# Diary and body tracking (Ledger group 2).
+review_g2_light() {
+  shoot "$locale" review/daylog daylog "" "$g2_daylog" || failed=1
+  shoot "$locale" review/entry-edit entry-edit "" "$g2_entry" || failed=1
+  shoot "$locale" review/weight-log weight-log "" "$g2_weight_log" || failed=1
+  shoot "$locale" review/sleep sleep "" "$g2_sleep" || failed=1
+  shoot "$locale" review/sleep-log sleep-log "" "$g2_sleep_log" || failed=1
+  shoot "$locale" review/fasting fasting "" "$g2_fasting" || failed=1
+  shoot "$locale" review/fasting-start fasting-start "" "$g2_fasting_start" || failed=1
+  shoot "$locale" review/supplements supplements "" "$g2_supplements" || failed=1
+  shoot "$locale" review/supplement-add supplement-add "" "$g2_supplement_add" || failed=1
+  shoot "$locale" review/supplement-history supplement-history "" "$g2_supplement_history" || failed=1
+  shoot "$locale" review/history-date-picker history-from "" "$g2_dialog" || failed=1
+  shoot "$locale" review/recipe-suggestions recipe-suggestions "" "$g2_suggestions" || failed=1
+  shoot "$locale" review/calendar calendar-previous "" "$g2_calendar" || failed=1
+}
+
+# Foods and recipes (Ledger group 1): the forms, the log sheet and cooking mode.
+review_g1_light() {
+  shoot "$locale" review/food-edit food-edit "" "$food_edit_ready" || failed=1
+  shoot "$locale" review/recipe-edit recipe-edit "" "$recipe_edit_ready" || failed=1
+  shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
+  shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
+  shoot "$locale" review/recipe-cook-step recipe-cook "" "$cook_ready" next_cook_page "$cook_step_ready" || failed=1
+  shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_detail "$whole_recipe_ready" || failed=1
+  shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
+  shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
+  shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
+  shoot "$locale" review/food-picker recipe-picker "" "$picker_ready" || failed=1
+  shoot "$locale" review/recipe-source recipe-source "" "$source_ready" || failed=1
+  shoot "$locale" review/food-export food-export "" "$export_ready" || failed=1
+  shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
+  shoot "$locale" review/log-date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
+  shoot "$locale" review/log-time-picker recipe-log "" "$details_ready" tap_log_time 'text="OK"' || failed=1
+}
+
+review_dark() {
+  LAUNCH_QUERY="$SEARCH_QUERY"
+  shoot "$locale" review/log-food-dark log-food "" "$log_food_result" || failed=1
+  LAUNCH_QUERY=""
+  shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
+  shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
+  shoot "$locale" review/daylog-dark daylog "" "$g2_daylog" || failed=1
+  shoot "$locale" review/weight-dark weight "" "$weight_ready" || failed=1
+  shoot "$locale" review/sleep-dark sleep "" "$g2_sleep" || failed=1
+  shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
+  shoot "$locale" review/fasting-start-dark fasting-start "" "$g2_fasting_start" || failed=1
+  g3_review_dark "$locale"
+  shoot "$locale" review/foods-dark foods "" "$foods_ready" || failed=1
+  shoot "$locale" review/recipe-dark recipe "" "$recipe_ready" || failed=1
+  shoot "$locale" review/food-edit-dark food-edit "" "$food_edit_ready" || failed=1
+  shoot "$locale" review/recipe-delete-dark recipe-delete "" "$delete_ready" || failed=1
+}
+
+# scroll_pages <n>: n slow 1400px swipes between the top bar and the tab bar, about a screen
+# each, slow enough not to fling.
+scroll_pages() {
+  local i
+  for i in $(seq 1 "$1"); do
+    adb shell input swipe 540 1550 540 150 1500
+    sleep 1
+  done
+}
+
+# g4_pages <tab> <ready text> <pages>: the top of an Insights tab, then each page below it.
+# After a scroll the top bar title proves the screen is still there.
+g4_pages() {
+  local tab="$1" ready="$2" pages="$3" page
+  shoot "$locale" "review/insights-$tab" insights "$tab" "$ready" || failed=1
+  for page in $(seq 1 "$pages"); do
+    shoot "$locale" "review/insights-$tab-$page" insights "$tab" "$ready" "scroll_pages $page" "$g4_title" || failed=1
+  done
+}
+
+# Expects night mode on; leaves it off. The assistant only shows its account notice in Local
+# mode, so it has no shot.
+review_g4() {
+  shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
+  shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
+  shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
+  adb shell cmd uimode night no
+  g4_pages overview "$g4_trends" 3
+  g4_pages weight "$g4_weight" 3
+  g4_pages sleep "$g4_sleep" 2
+}
+
 prepare_device
 failed=0
 
-for locale in en de; do
+for locale in ${LOCALES:-en de}; do
   if [ "$locale" = "en" ]; then
     # Meal names are section headers, which are set in capitals.
     breakfast="BREAKFAST"
@@ -397,8 +516,6 @@ for locale in en de; do
     settings_ready="Settings"
     favorites_ready="Favorites"
     recipes_ready="Recipes"
-    sleep_ready="Sleep"
-    calendar_ready="History"
     # Foods and recipes (Ledger group 1); section headers are set in capitals.
     food_edit_ready="Edit Food"
     recipe_edit_ready="Edit Recipe"
@@ -427,8 +544,6 @@ for locale in en de; do
     settings_ready="Einstellungen"
     favorites_ready="Favoriten"
     recipes_ready="Rezepte"
-    sleep_ready="Schlaf"
-    calendar_ready="Verlauf"
     food_edit_ready="Lebensmittel bearbeiten"
     recipe_edit_ready="Rezept bearbeiten"
     details_ready="DETAILS"
@@ -444,153 +559,74 @@ for locale in en de; do
     delete_ready="Rezept löschen"
   fi
 
+  # Diary and body tracking (Ledger G2). Ready texts are ones only that screen shows;
+  # content descriptions count too, since the whole accessibility dump is searched.
+  if [ "$locale" = "en" ]; then
+    g2_daylog="Quick add"
+    g2_entry="EDIT ENTRY"
+    g2_weight_log="Log Weight"
+    g2_sleep="LAST NIGHT"
+    g2_sleep_log="Wake-ups"
+    g2_fasting="THIS FAST"
+    g2_supplements="taken today"
+    g2_supplement_add="SCHEDULE"
+    g2_supplement_history="PERIOD"
+    g2_suggestions="WHAT FITS TODAY"
+    g2_calendar="HISTORY"
+    g2_fasting_start="Adjust start"
+    g2_dialog="Cancel"
+  else
+    g2_daylog="Schnell hinzufügen"
+    g2_entry="EINTRAG BEARBEITEN"
+    g2_weight_log="Gewicht erfassen"
+    g2_sleep="LETZTE NACHT"
+    g2_sleep_log="Aufwachvorgänge"
+    g2_fasting="DIESES FASTEN"
+    g2_supplements="heute eingenommen"
+    g2_supplement_add="ZEITPLAN"
+    g2_supplement_history="ZEITRAUM"
+    g2_suggestions="WAS HEUTE NOCH PASST"
+    g2_calendar="VERLAUF"
+    g2_fasting_start="Start anpassen"
+    g2_dialog="Abbrechen"
+  fi
+  # Ready texts are the first section of each tab: the UI dump only lists what is on screen.
+  if [ "$locale" = "en" ]; then
+    g4_title="Insights"
+    g4_trends="TRENDS"
+    g4_weight="ADAPTIVE TDEE|PLATEAU DETECTION|WEIGHT FORECAST"
+    g4_sleep="SLEEP"
+  else
+    g4_title="Auswertungen"
+    g4_trends="TRENDS"
+    g4_weight="ADAPTIVER GESAMTENERGIEBEDARF|PLATEAU-ERKENNUNG|GEWICHTSPROGNOSE"
+    g4_sleep="SCHLAF"
+  fi
+
   reset_app "$locale"
   adb shell cmd uimode night no
   # The first launch after the wipe seeds the demo data, which takes a while.
   launch home "" 240 || failed=1
   wait_for_text 60 "$breakfast" || failed=1
 
-  shoot "$locale" dashboard home "" "$breakfast" || failed=1
-  LAUNCH_QUERY="$SEARCH_QUERY"
-  shoot "$locale" log-food log-food "" "$log_food_result" || failed=1
-  LAUNCH_QUERY=""
-  shoot "$locale" foods foods "" "$foods_ready" || failed=1
-  shoot "$locale" weight weight "" "$weight_ready" || failed=1
-  shoot "$locale" recipe recipe "" "$recipe_ready" || failed=1
-  shoot "$locale" nutrients nutrients "" "$nutrients_ready" scroll_to_nutrients "$vitamins" || failed=1
-  if [ -n "${REVIEW_SHOTS:-}" ]; then
-    shoot "$locale" review/food nutrients "" "$nutrients_ready" || failed=1
-    shoot "$locale" review/insights-nutrition insights nutrition "$nutrition_tab" || failed=1
-    shoot "$locale" review/settings settings "" "$settings_ready" || failed=1
-    shoot "$locale" review/favorites favorites "" "$favorites_ready" || failed=1
-    shoot "$locale" review/recipes recipes "" "$recipes_ready" || failed=1
-    # Diary and body tracking (Ledger G2). Ready texts are ones only that screen shows;
-    # content descriptions count too, since the whole accessibility dump is searched.
-    if [ "$locale" = "en" ]; then
-      g2_daylog="Quick add"
-      g2_entry="EDIT ENTRY"
-      g2_weight_log="Log Weight"
-      g2_sleep="LAST NIGHT"
-      g2_sleep_log="Wake-ups"
-      g2_fasting="THIS FAST"
-      g2_supplements="taken today"
-      g2_supplement_add="SCHEDULE"
-      g2_supplement_history="PERIOD"
-      g2_suggestions="WHAT FITS TODAY"
-      g2_calendar="HISTORY"
-      g2_fasting_start="Adjust start"
-      g2_dialog="Cancel"
-    else
-      g2_daylog="Schnell hinzufügen"
-      g2_entry="EINTRAG BEARBEITEN"
-      g2_weight_log="Gewicht erfassen"
-      g2_sleep="LETZTE NACHT"
-      g2_sleep_log="Aufwachvorgänge"
-      g2_fasting="DIESES FASTEN"
-      g2_supplements="heute eingenommen"
-      g2_supplement_add="ZEITPLAN"
-      g2_supplement_history="ZEITRAUM"
-      g2_suggestions="WAS HEUTE NOCH PASST"
-      g2_calendar="VERLAUF"
-      g2_fasting_start="Start anpassen"
-      g2_dialog="Abbrechen"
-    fi
-    shoot "$locale" review/daylog daylog "" "$g2_daylog" || failed=1
-    shoot "$locale" review/entry-edit entry-edit "" "$g2_entry" || failed=1
-    shoot "$locale" review/weight-log weight-log "" "$g2_weight_log" || failed=1
-    shoot "$locale" review/sleep sleep "" "$g2_sleep" || failed=1
-    shoot "$locale" review/sleep-log sleep-log "" "$g2_sleep_log" || failed=1
-    shoot "$locale" review/fasting fasting "" "$g2_fasting" || failed=1
-    shoot "$locale" review/fasting-start fasting-start "" "$g2_fasting_start" || failed=1
-    shoot "$locale" review/supplements supplements "" "$g2_supplements" || failed=1
-    shoot "$locale" review/supplement-add supplement-add "" "$g2_supplement_add" || failed=1
-    shoot "$locale" review/supplement-history supplement-history "" "$g2_supplement_history" || failed=1
-    shoot "$locale" review/history-date-picker history-from "" "$g2_dialog" || failed=1
-    shoot "$locale" review/recipe-suggestions recipe-suggestions "" "$g2_suggestions" || failed=1
-    shoot "$locale" review/calendar calendar-previous "" "$g2_calendar" || failed=1
+  [ -n "${REVIEW_ONLY:-}" ] || store_light
+  if review_part a; then
+    review_base
+    review_g2_light
     g3_review_light "$locale"
-    # Foods and recipes (Ledger group 1): the forms, the log sheet and cooking mode.
-    shoot "$locale" review/food-edit food-edit "" "$food_edit_ready" || failed=1
-    shoot "$locale" review/recipe-edit recipe-edit "" "$recipe_edit_ready" || failed=1
-    shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
-    shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
-    shoot "$locale" review/recipe-cook-step recipe-cook "" "$cook_ready" next_cook_page "$cook_step_ready" || failed=1
-    shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_detail "$whole_recipe_ready" || failed=1
-    shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
-    shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
-    shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
-    shoot "$locale" review/food-picker recipe-picker "" "$picker_ready" || failed=1
-    shoot "$locale" review/recipe-source recipe-source "" "$source_ready" || failed=1
-    shoot "$locale" review/food-export food-export "" "$export_ready" || failed=1
-    shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
-    shoot "$locale" review/log-date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
-    shoot "$locale" review/log-time-picker recipe-log "" "$details_ready" tap_log_time 'text="OK"' || failed=1
+  fi
+  if review_part b; then
+    review_g1_light
   fi
 
   adb shell cmd uimode night yes
-  shoot "$locale" dashboard-dark home "" "$breakfast" || failed=1
-  shoot "$locale" insights-dark insights overview "$insights_ready" || failed=1
-  if [ -n "${REVIEW_SHOTS:-}" ]; then
-    LAUNCH_QUERY="$SEARCH_QUERY"
-    shoot "$locale" review/log-food-dark log-food "" "$log_food_result" || failed=1
-    LAUNCH_QUERY=""
-    shoot "$locale" review/food-dark nutrients "" "$nutrients_ready" || failed=1
-    shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
-    # Diary and body tracking (Ledger G2), dark.
-    shoot "$locale" review/daylog-dark daylog "" "$g2_daylog" || failed=1
-    shoot "$locale" review/weight-dark weight "" "$weight_ready" || failed=1
-    shoot "$locale" review/sleep-dark sleep "" "$g2_sleep" || failed=1
-    shoot "$locale" review/fasting-dark fasting "" "$g2_fasting" || failed=1
-    shoot "$locale" review/fasting-start-dark fasting-start "" "$g2_fasting_start" || failed=1
-    g3_review_dark "$locale"
-    # Foods and recipes (Ledger group 1).
-    shoot "$locale" review/foods-dark foods "" "$foods_ready" || failed=1
-    shoot "$locale" review/recipe-dark recipe "" "$recipe_ready" || failed=1
-    shoot "$locale" review/food-edit-dark food-edit "" "$food_edit_ready" || failed=1
-    shoot "$locale" review/recipe-delete-dark recipe-delete "" "$delete_ready" || failed=1
+  [ -n "${REVIEW_ONLY:-}" ] || store_dark
+  if review_part b; then
+    review_dark
   fi
-
-  # Review shots of the Insights overview, weight and sleep tabs (Ledger group 4). The
-  # assistant only shows its account notice in Local mode, so it has none. Night mode is
-  # still on here: the dark ones first, then the light ones.
-  if [ -n "${REVIEW_SHOTS:-}" ]; then
-    # scroll_pages <n>: n slow 1400px swipes between the top bar and the tab bar, about a
-    # screen each, slow enough not to fling.
-    scroll_pages() {
-      local i
-      for i in $(seq 1 "$1"); do
-        adb shell input swipe 540 1550 540 150 1500
-        sleep 1
-      done
-    }
-    # g4_pages <tab> <ready text> <pages>: the top of an Insights tab, then each page below it.
-    # After a scroll the top bar title proves the screen is still there.
-    g4_pages() {
-      local tab="$1" ready="$2" pages="$3" page
-      shoot "$locale" "review/insights-$tab" insights "$tab" "$ready" || failed=1
-      for page in $(seq 1 "$pages"); do
-        shoot "$locale" "review/insights-$tab-$page" insights "$tab" "$ready" "scroll_pages $page" "$g4_title" || failed=1
-      done
-    }
-    # Ready texts are the first section of each tab: the UI dump only lists what is on screen.
-    if [ "$locale" = "en" ]; then
-      g4_title="Insights"
-      g4_trends="TRENDS"
-      g4_weight="ADAPTIVE TDEE|PLATEAU DETECTION|WEIGHT FORECAST"
-      g4_sleep="SLEEP"
-    else
-      g4_title="Auswertungen"
-      g4_trends="TRENDS"
-      g4_weight="ADAPTIVER GESAMTENERGIEBEDARF|PLATEAU-ERKENNUNG|GEWICHTSPROGNOSE"
-      g4_sleep="SCHLAF"
-    fi
-    shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
-    shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
-    shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
-    adb shell cmd uimode night no
-    g4_pages overview "$g4_trends" 3
-    g4_pages weight "$g4_weight" 3
-    g4_pages sleep "$g4_sleep" 2
+  # Insights overview, weight and sleep (Ledger group 4): the dark ones first, then light.
+  if review_part a; then
+    review_g4
   fi
 done
 
