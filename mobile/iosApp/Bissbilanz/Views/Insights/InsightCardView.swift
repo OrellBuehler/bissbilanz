@@ -119,10 +119,7 @@ struct InsightFootnote: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .ledgerType(.label)
-            .foregroundStyle(Ledger.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        LedgerFormNote(text)
     }
 }
 

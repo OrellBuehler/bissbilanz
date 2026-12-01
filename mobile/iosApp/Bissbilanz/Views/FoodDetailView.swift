@@ -397,9 +397,6 @@ private struct FoodDetailActions: View {
                 onTipLearnMore()
             }
 
-            Button(L10n.edit, action: onEdit)
-                .buttonStyle(.ledgerTertiary)
-
             Menu {
                 Button(action: onLogWithDetails) {
                     Label(L10n.ledgerLogWithDetails, systemImage: "square.and.pencil")
@@ -434,6 +431,10 @@ private struct FoodDetailActions: View {
                 LedgerIconGlyph(systemImage: "ellipsis")
             }
             .accessibilityLabel(L10n.more)
+
+            // Favourite, more, then Edit, as on Android.
+            Button(L10n.edit, action: onEdit)
+                .buttonStyle(.ledgerTertiary)
         }
     }
 }

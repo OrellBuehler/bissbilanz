@@ -334,9 +334,6 @@ private struct RecipeDetailActions: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Button(L10n.edit, action: onEdit)
-                .buttonStyle(.ledgerTertiary)
-
             Menu {
                 Button(action: onLogWithDetails) {
                     Label(L10n.ledgerLogWithDetails, systemImage: "square.and.pencil")
@@ -356,6 +353,10 @@ private struct RecipeDetailActions: View {
                 LedgerIconGlyph(systemImage: "ellipsis")
             }
             .accessibilityLabel(L10n.more)
+
+            // More, then Edit, as on Android.
+            Button(L10n.edit, action: onEdit)
+                .buttonStyle(.ledgerTertiary)
         }
     }
 }
