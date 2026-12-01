@@ -254,9 +254,8 @@ fun InsightsScreen(
                                 valueColor = Ledger.colors.ink,
                                 valueStyle = Ledger.type.rowValueLarge,
                             )
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
-
-                        Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                         // 1. Trends
                         if (dailyStats.isNotEmpty()) {
@@ -635,8 +634,8 @@ private fun MacroTrendRow(
             unit = "g",
             contentDescription = trendDescription(label, data, "g"),
         )
-        Spacer(Modifier.height(8.dp))
-        HairlineRule()
+        // The sparkline's own hairline baseline closes the row.
+        Spacer(Modifier.height(10.dp))
     }
 }
 

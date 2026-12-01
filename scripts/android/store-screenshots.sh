@@ -345,24 +345,25 @@ for locale in en de; do
         shoot "$locale" "review/insights-$tab-$page" insights "$tab" "$ready" "scroll_pages $page" "$g4_title" || failed=1
       done
     }
+    # Ready texts are the first section of each tab: the UI dump only lists what is on screen.
     if [ "$locale" = "en" ]; then
       g4_title="Insights"
       g4_trends="TRENDS"
-      g4_weight="MEAL TIMING"
-      g4_sleep="CAFFEINE"
+      g4_weight="ADAPTIVE TDEE|PLATEAU DETECTION|WEIGHT FORECAST"
+      g4_sleep="SLEEP"
       g4_chat="needs an account"
     else
       g4_title="Auswertungen"
       g4_trends="TRENDS"
-      g4_weight="MAHLZEITENZEITPUNKT"
-      g4_sleep="KOFFEIN"
+      g4_weight="ADAPTIVER GESAMTENERGIEBEDARF|PLATEAU-ERKENNUNG|GEWICHTSPROGNOSE"
+      g4_sleep="SCHLAF"
       g4_chat="braucht ein Konto"
     fi
     shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
     shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
     shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
     adb shell cmd uimode night no
-    g4_pages overview "$g4_trends" 4
+    g4_pages overview "$g4_trends" 3
     g4_pages weight "$g4_weight" 4
     g4_pages sleep "$g4_sleep" 3
     shoot "$locale" review/chat chat "" "$g4_chat" || failed=1
