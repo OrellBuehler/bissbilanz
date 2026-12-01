@@ -3,6 +3,8 @@ package com.bissbilanz.wear
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Resources
+import androidx.compose.ui.graphics.toArgb
+import androidx.wear.watchface.complications.data.ColorRamp
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
@@ -11,6 +13,7 @@ import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import com.bissbilanz.wear.ui.WearLedger
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -100,7 +103,14 @@ class CalorieComplicationService : SuspendingComplicationDataSourceService() {
                         max = if (goal > 0) goal.toFloat() else 1f,
                         contentDescription = description,
                     ).setText(PlainComplicationText.Builder(text).build())
-                    .setTapAction(tap)
+                    // The Ledger calorie colour for faces that draw the ring in the data
+                    // source's colours: the accent, or the destructive tone once over the goal.
+                    .setColorRamp(
+                        ColorRamp(
+                            intArrayOf((if (goal > 0 && consumed > goal) WearLedger.destructive else WearLedger.accent).toArgb()),
+                            false,
+                        ),
+                    ).setTapAction(tap)
                     .build()
             }
 

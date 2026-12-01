@@ -1,20 +1,31 @@
 package com.bissbilanz.wear.screens
 
 import android.content.Context
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.CompactChip
-import androidx.wear.compose.material.ListHeader
-import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.Text
 import com.bissbilanz.wear.R
 import com.bissbilanz.wear.WearFoodRef
@@ -24,6 +35,15 @@ import com.bissbilanz.wear.WearState
 import com.bissbilanz.wear.WearStateRepository
 import com.bissbilanz.wear.defaultMeal
 import com.bissbilanz.wear.mealName
+import com.bissbilanz.wear.ui.WearEyebrow
+import com.bissbilanz.wear.ui.WearLedger
+import com.bissbilanz.wear.ui.WearLedgerRow
+import com.bissbilanz.wear.ui.WearOutlinedIconButton
+import com.bissbilanz.wear.ui.WearPrimaryChip
+import com.bissbilanz.wear.ui.WearSecondaryChip
+import com.bissbilanz.wear.ui.WearStatusLine
+import com.bissbilanz.wear.ui.WearStepper
+import com.bissbilanz.wear.ui.WearType
 import com.bissbilanz.wear.wearString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,20 +125,21 @@ fun LogScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         outcome?.let { result ->
-            item { StatusLine(outcomeMessage(result)) }
+            item { WearStatusLine(outcomeMessage(result), outcomeColor(result)) }
         }
 
         // The user made these logs; saying nothing about writes still sitting on
         // the watch would leave them believing the phone already has them.
         if (pending > 0) {
-            item { StatusLine(wearString(R.string.pending_writes, pending)) }
+            item { WearStatusLine(wearString(R.string.pending_writes, pending)) }
         }
 
         if (state.favorites.isEmpty() && state.recents.isEmpty()) {
             item {
                 Text(
                     wearString(R.string.no_favorites),
-                    style = MaterialTheme.typography.body2,
+                    style = WearType.label,
+                    color = WearLedger.secondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
@@ -126,16 +147,16 @@ fun LogScreen(
         }
 
         if (state.favorites.isNotEmpty()) {
-            item { ListHeader { Text(wearString(R.string.favorites)) } }
+            item { WearEyebrow(wearString(R.string.favorites), modifier = Modifier.padding(bottom = 4.dp)) }
             items(state.favorites) { food ->
-                FoodChip(food) { selected = food }
+                FoodRow(food) { selected = food }
             }
         }
 
         if (state.recents.isNotEmpty()) {
-            item { ListHeader { Text(wearString(R.string.recents)) } }
+            item { WearEyebrow(wearString(R.string.recents), modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)) }
             items(state.recents) { food ->
-                FoodChip(food) { selected = food }
+                FoodRow(food) { selected = food }
             }
         }
     }
@@ -154,32 +175,29 @@ internal fun outcomeMessage(result: WearSendResult): String =
         WearSendResult.FAILED -> wearString(R.string.log_failed)
     }
 
-@Composable
-internal fun StatusLine(message: String) {
-    Text(
-        message,
-        style = MaterialTheme.typography.caption2,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+/** Logged reads as done, a failure as an error, a queued write stays neutral. */
+internal fun outcomeColor(result: WearSendResult): Color =
+    when (result) {
+        WearSendResult.SENT -> WearLedger.positive
+        WearSendResult.QUEUED -> WearLedger.secondary
+        WearSendResult.FAILED -> WearLedger.destructive
+    }
 
+/** A food as a ledger row: its name, and the calories of one serving in mono beneath. */
 @Composable
-private fun FoodChip(
+private fun FoodRow(
     food: WearFoodRef,
     onClick: () -> Unit,
 ) {
-    Chip(
+    WearLedgerRow(
+        label = food.name,
+        secondaryLabel = wearString(R.string.kcal_value, food.calories.roundToInt()),
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ChipDefaults.secondaryChipColors(),
-        label = { Text(food.name, maxLines = 1) },
-        secondaryLabel = { Text(wearString(R.string.kcal_value, food.calories.roundToInt())) },
     )
 }
 
 @Composable
-private fun LogDetailScreen(
+internal fun LogDetailScreen(
     food: WearFoodRef,
     mealTypes: List<String>,
     sending: Boolean,
@@ -208,92 +226,83 @@ private fun LogDetailScreen(
     val listState = rememberScalingLazyListState()
     // The crown steps the servings, as on the Apple Watch, so the list leaves it alone.
     ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize(), rotaryScrollableBehavior = null) {
-        item { ListHeader { Text(food.name, maxLines = 2) } }
-
-        item {
-            Chip(
-                onClick = { pickingMeal = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ChipDefaults.secondaryChipColors(),
-                label = { Text(wearString(R.string.meal)) },
-                secondaryLabel = { Text(mealName(meal)) },
-            )
-        }
-
         item {
             Text(
-                wearString(R.string.servings),
-                style = MaterialTheme.typography.caption2,
+                food.name,
+                style = WearType.title,
+                color = WearLedger.ink,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             )
         }
 
         item {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .rotaryStepper { steps -> servings = stepServings(servings, steps) },
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CompactChip(
-                    onClick = { servings = stepServings(servings, -1) },
-                    label = { Text("−") },
-                )
-                Text(
-                    formatServings(servings),
-                    style = MaterialTheme.typography.title3,
-                )
-                CompactChip(
-                    onClick = { servings = stepServings(servings, 1) },
-                    label = { Text("+") },
-                )
-            }
+            WearSecondaryChip(
+                label = wearString(R.string.meal),
+                secondaryLabel = mealName(meal),
+                onClick = { pickingMeal = true },
+            )
+        }
+
+        item { WearEyebrow(wearString(R.string.servings), modifier = Modifier.padding(top = 6.dp)) }
+
+        item {
+            WearStepper(
+                value = formatServings(servings),
+                onDecrement = { servings = stepServings(servings, -1) },
+                onIncrement = { servings = stepServings(servings, 1) },
+                decrementDescription = wearString(R.string.decrease),
+                incrementDescription = wearString(R.string.increase),
+                modifier = Modifier.rotaryStepper { steps -> servings = stepServings(servings, steps) },
+            )
         }
 
         item {
-            Chip(
+            WearPrimaryChip(
+                label = wearString(if (sending) R.string.sending else R.string.log),
                 onClick = { onConfirm(meal, servings) },
                 enabled = !sending,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ChipDefaults.primaryChipColors(),
-                label = { Text(wearString(if (sending) R.string.sending else R.string.log)) },
             )
         }
 
         item {
-            CompactChip(
-                onClick = onCancel,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("✕") },
-            )
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WearOutlinedIconButton(R.drawable.ic_wear_close, wearString(R.string.cancel), onCancel)
+            }
         }
     }
 }
 
 /** Every meal the phone knows about, the current one marked — a list beats cycling a chip. */
 @Composable
-private fun MealPicker(
+internal fun MealPicker(
     meals: List<String>,
     selected: String,
     onPick: (String) -> Unit,
 ) {
     val listState = rememberScalingLazyListState()
     ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-        item { ListHeader { Text(wearString(R.string.meal)) } }
+        item { WearEyebrow(wearString(R.string.meal), modifier = Modifier.padding(bottom = 4.dp)) }
         items(meals) { candidate ->
-            Chip(
+            val current = candidate.equals(selected, ignoreCase = true)
+            WearLedgerRow(
+                label = mealName(candidate),
                 onClick = { onPick(candidate) },
-                modifier = Modifier.fillMaxWidth(),
-                colors =
-                    if (candidate.equals(selected, ignoreCase = true)) {
-                        ChipDefaults.primaryChipColors()
+                trailing =
+                    if (current) {
+                        {
+                            Icon(
+                                painterResource(R.drawable.ic_wear_check),
+                                contentDescription = null,
+                                tint = WearLedger.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     } else {
-                        ChipDefaults.secondaryChipColors()
+                        null
                     },
-                label = { Text(mealName(candidate), maxLines = 1) },
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.bissbilanz.wear
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,12 +16,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.hierarchicalFocusGroup
-import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.bissbilanz.wear.screens.LogScreen
 import com.bissbilanz.wear.screens.SleepScreen
 import com.bissbilanz.wear.screens.TodayScreen
 import com.bissbilanz.wear.screens.WeightScreen
+import com.bissbilanz.wear.ui.WearLedger
+import com.bissbilanz.wear.ui.WearLedgerTheme
+import com.bissbilanz.wear.ui.WearType
 import java.time.LocalDate
 
 /** The four horizontal pages, matching the Apple Watch app's tabs. */
@@ -50,20 +53,21 @@ fun WearApp(pageRequest: WearPageRequest? = null) {
     val context = LocalContext.current
 
     ProvideAppLocale(state?.localeCode) {
-        MaterialTheme {
+        WearLedgerTheme {
             val current = state
             if (current == null) {
                 Box(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    modifier = Modifier.fillMaxSize().background(WearLedger.ground).padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         wearString(R.string.waiting_for_phone),
                         textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.body2,
+                        style = WearType.body,
+                        color = WearLedger.secondary,
                     )
                 }
-                return@MaterialTheme
+                return@WearLedgerTheme
             }
 
             // Totals are day-bound; a state captured yesterday must not read as today's.
@@ -73,7 +77,7 @@ fun WearApp(pageRequest: WearPageRequest? = null) {
             LaunchedEffect(pageRequest) {
                 pageRequest?.let { pagerState.scrollToPage(it.page) }
             }
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().background(WearLedger.ground)) { page ->
                 // The pager keeps neighbouring pages composed; only the one on
                 // screen may take the crown, or it scrolls or steps a page the
                 // user can't see.

@@ -25,8 +25,11 @@
     <string name="kcal_value">%1$d kcal</string>
     <string name="calorie_progress">%1$d / %2$d kcal</string>
     <string name="macro_line">P%1$d · K%2$d · F%3$d</string>
-    <string name="of_goal">von %1$d</string>
-    <string name="weight_kg">%1$s kg</string>
+    <string name="kcal_left">kcal übrig</string>
+    <string name="kcal_over">kcal zu viel</string>
+    <string name="decrease">Weniger</string>
+    <string name="increase">Mehr</string>
+    <string name="cancel">Abbrechen</string>
     <string name="no_weight">Kein Gewicht erfasst</string>
     <string name="delta_7d">%1$s kg / 7 T</string>
     <string name="log_weight">Gewicht erfassen</string>
