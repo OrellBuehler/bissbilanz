@@ -145,6 +145,8 @@ fun FoodDetailScreen(
     var showLogDialog by rememberSaveable { mutableStateOf(false) }
     // The amount the screen shows and logs, in servings; the stepper shows it in the food's unit.
     var servings by rememberSaveable { mutableDoubleStateOf(1.0) }
+    // What is typed into the stepper, kept as typed ("1," or empty) until it is a number again.
+    var typedAmount by rememberSaveable { mutableStateOf<String?>(null) }
     var showMore by remember { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var deleteConflict by remember { mutableStateOf<DeleteOutcome.Blocked?>(null) }
@@ -472,13 +474,20 @@ fun FoodDetailScreen(
                 val step = 0.5
                 BottomActionBar {
                     Stepper(
-                        value = formatLocalizedNumber(servings * f.servingSize, 1),
+                        value = typedAmount ?: formatLocalizedNumber(servings * f.servingSize, 1),
                         suffix = " " + unitLabel(f.servingUnit.value),
                         onValueChange = { text ->
+                            typedAmount = text
                             text.toLocalizedDoubleOrNull()?.takeIf { it > 0 && f.servingSize > 0 }?.let { servings = it / f.servingSize }
                         },
-                        onDecrement = { servings = (servings - step).coerceAtLeast(step) },
-                        onIncrement = { servings += step },
+                        onDecrement = {
+                            typedAmount = null
+                            servings = (servings - step).coerceAtLeast(step)
+                        },
+                        onIncrement = {
+                            typedAmount = null
+                            servings += step
+                        },
                         decrementEnabled = servings > step,
                         decrementDescription = stringResource(R.string.log_food_less),
                         incrementDescription = stringResource(R.string.log_food_more),

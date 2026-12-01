@@ -146,6 +146,8 @@ fun RecipeDetailScreen(
     var showMore by remember { mutableStateOf(false) }
     // The amount the screen shows and logs, in servings.
     var servings by rememberSaveable { mutableDoubleStateOf(1.0) }
+    // What is typed into the stepper, kept as typed ("1," or empty) until it is a number again.
+    var typedServings by rememberSaveable { mutableStateOf<String?>(null) }
     // A recipe opened right after it was created (e.g. a duplicate) still has its temp id;
     // once loaded, its row carries the server id the create got.
     val currentId = recipe?.id ?: recipeId
@@ -467,11 +469,20 @@ fun RecipeDetailScreen(
             if (r != null) {
                 BottomActionBar {
                     Stepper(
-                        value = formatLocalizedNumber(servings, 2),
+                        value = typedServings ?: formatLocalizedNumber(servings, 2),
                         suffix = " ×",
-                        onValueChange = { text -> text.toLocalizedDoubleOrNull()?.takeIf { it > 0 }?.let { servings = it } },
-                        onDecrement = { servings = (servings - SERVING_STEP).coerceAtLeast(SERVING_STEP) },
-                        onIncrement = { servings += SERVING_STEP },
+                        onValueChange = { text ->
+                            typedServings = text
+                            text.toLocalizedDoubleOrNull()?.takeIf { it > 0 }?.let { servings = it }
+                        },
+                        onDecrement = {
+                            typedServings = null
+                            servings = (servings - SERVING_STEP).coerceAtLeast(SERVING_STEP)
+                        },
+                        onIncrement = {
+                            typedServings = null
+                            servings += SERVING_STEP
+                        },
                         decrementEnabled = servings > SERVING_STEP,
                         decrementDescription = stringResource(R.string.log_food_less),
                         incrementDescription = stringResource(R.string.log_food_more),
