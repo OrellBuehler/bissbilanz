@@ -197,7 +197,7 @@ extension LedgerFullScreenState where Extra == EmptyView {
 /// The app's mark (`AppLogo`): ink on light, light on dark once the new logo
 /// lands; the rounded clip only matters for the older full-bleed icon.
 struct LedgerAppMark: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
 
     var body: some View {
         Image("AppLogo")
