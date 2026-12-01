@@ -1205,7 +1205,7 @@
 	"analytics_late_night_eating": "Late night eating on {pct}% of days",
 	"analytics_peak_times": "Peak times:",
 	"analytics_window_vs_weight": "Window vs weight change correlation: ",
-	"analytics_window_vs_weight_hint": "(negative = smaller window correlates with weight loss)",
+	"analytics_window_vs_weight_hint": "(positive = a longer eating window went with a weight rise the next morning)",
 	"analytics_error_loading": "Failed to load data",
 	"analytics_kg_per_week": "kg/week",
 	"analytics_caloric_lag_fluid_note": "A 1–3 day response is glycogen and water, not fat — fat mass responds over months",

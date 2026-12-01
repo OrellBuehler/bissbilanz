@@ -1,6 +1,9 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeCalorieCycling } from '$lib/analytics/calorie-patterns';
+	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -37,50 +40,57 @@
 		return m.analytics_cycling_high_variance();
 	});
 
-	const patternColor = $derived.by(() => {
+	const patternTone = $derived.by((): SectionStatusTone => {
 		const p = result?.pattern;
-		if (p === 'consistent')
-			return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (p === 'moderate')
-			return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
-		return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+		if (p === 'consistent') return 'positive';
+		if (p === 'moderate') return 'secondary';
+		return 'warning';
 	});
+
+	// computeCalorieCycling calls a CV under 15% consistent and under 30% moderate; the
+	// scale runs to twice the upper threshold so a high-variance day-to-day CV still fits.
+	const CONSISTENT_BELOW = 15;
+	const MODERATE_BELOW = 30;
+	const SCALE_MAX = MODERATE_BELOW * 2;
+	const position = (cv: number) => cv / SCALE_MAX;
+	const cvPct = $derived(Math.round(result?.cv ?? 0));
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_cycling()}
 	headline={m.analytics_cycling_headline({ pattern: patternLabel })}
+	figure={result ? `${cvPct}%` : undefined}
+	figureLabel={m.ledger_insights_cycling_label()}
+	status={result ? patternLabel : undefined}
+	statusTone={patternTone}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-cyan-500"
 >
 	{#snippet children()}
 		{#if result}
-			<div class="space-y-3">
-				<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {patternColor}">
-					{patternLabel}
-				</span>
-				<div class="grid grid-cols-3 gap-3">
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">
-							{m.analytics_cycling_cv()}
-						</p>
-						<p class="text-sm font-semibold tabular-nums">{Math.round(result.cv)}%</p>
-					</div>
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">
-							{m.analytics_cycling_high_days()}
-						</p>
-						<p class="text-sm font-semibold tabular-nums">{result.highDays}</p>
-					</div>
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">
-							{m.analytics_cycling_low_days()}
-						</p>
-						<p class="text-sm font-semibold tabular-nums">{result.lowDays}</p>
-					</div>
-				</div>
+			<ScaleBar
+				marker={position(result.cv)}
+				band={[0, position(CONSISTENT_BELOW)]}
+				ticks={[
+					{ at: 0, label: '0%' },
+					{ at: position(CONSISTENT_BELOW), label: `${CONSISTENT_BELOW}%` },
+					{ at: position(MODERATE_BELOW), label: `${MODERATE_BELOW}%` },
+					{ at: 1, label: `${SCALE_MAX}%` }
+				]}
+				label={m.ledger_insights_cycling_scale({
+					value: cvPct,
+					max: SCALE_MAX,
+					limit: CONSISTENT_BELOW
+				})}
+			/>
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.analytics_cycling_high_days()}
+					value={result.highDays}
+					density="dense"
+				/>
+				<LedgerRow label={m.analytics_cycling_low_days()} value={result.lowDays} density="dense" />
 			</div>
 		{/if}
 	{/snippet}

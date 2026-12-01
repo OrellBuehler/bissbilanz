@@ -2,6 +2,9 @@
 	import InsightCard from './InsightCard.svelte';
 	import { computeAdaptiveTDEE, windowInputs } from '$lib/analytics/tdee';
 	import { formatKcal } from '$lib/utils/number';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint } from './types';
 
@@ -54,26 +57,18 @@
 		return m.analytics_tdee_headline({ kcal: formatKcal(t.estimatedTDEE) });
 	});
 
-	const trendArrow = $derived.by(() => {
+	const trendLabel = $derived.by(() => {
 		const t = tdee;
-		if (!t) return '→';
-		if (t.trend === 'loss') return '↓';
-		if (t.trend === 'gain') return '↑';
-		return '→';
+		if (!t || t.estimatedTDEE === null) return undefined;
+		if (t.trend === 'loss') return m.ledger_insights_tdee_trend_loss();
+		if (t.trend === 'gain') return m.ledger_insights_tdee_trend_gain();
+		return m.ledger_insights_tdee_trend_stable();
 	});
 
-	const trendColor = $derived.by(() => {
-		const t = tdee;
-		if (!t) return 'text-muted-foreground';
-		if (t.trend === 'loss') return 'text-green-600 dark:text-green-400';
-		if (t.trend === 'gain') return 'text-red-600 dark:text-red-400';
-		return 'text-muted-foreground';
-	});
-
-	const intakePct = $derived.by(() => {
+	const intakeShare = $derived.by(() => {
 		const t = tdee;
 		if (!t || t.estimatedTDEE === null || t.estimatedTDEE === 0) return 0;
-		return Math.min(100, Math.round((t.avgIntake / t.estimatedTDEE) * 100));
+		return t.avgIntake / t.estimatedTDEE;
 	});
 </script>
 
@@ -81,53 +76,36 @@
 	{loading}
 	title={m.analytics_tdee()}
 	{headline}
+	figure={tdee && tdee.estimatedTDEE !== null ? formatKcal(tdee.estimatedTDEE) : undefined}
+	figureLabel={m.ledger_insights_kcal_per_day()}
+	status={trendLabel}
 	confidence={tdee?.confidence ?? 'insufficient'}
 	sampleSize={tdee?.sampleSize ?? 0}
 	sampleUnit="weigh-ins"
 	{insufficientReason}
-	borderColor="border-blue-500"
 >
 	{#snippet children()}
 		{#if tdee && tdee.estimatedTDEE !== null}
-			<div class="space-y-3">
-				<div class="flex items-center gap-2">
-					<span class="text-2xl font-bold tabular-nums text-blue-600 dark:text-blue-400">
-						{formatKcal(tdee.estimatedTDEE)}
-					</span>
-					<span class="text-sm text-muted-foreground">kcal</span>
-					<span class="ml-auto text-lg font-semibold {trendColor}">{trendArrow}</span>
-				</div>
-
-				<div class="space-y-2">
-					<div class="flex justify-between text-xs text-muted-foreground">
-						<span>{m.analytics_tdee_intake()}</span>
-						<span class="tabular-nums">{formatKcal(tdee.avgIntake)} kcal</span>
-					</div>
-					<div class="h-2 w-full overflow-hidden rounded-full bg-muted/40">
-						<div
-							class="h-full rounded-full bg-blue-500 transition-all"
-							style="width: {intakePct}%"
-						></div>
-					</div>
-					<div class="flex justify-between text-xs text-muted-foreground">
-						<span>{m.analytics_tdee_expenditure()}</span>
-						<span class="tabular-nums">{formatKcal(tdee.estimatedTDEE)} kcal</span>
-					</div>
-				</div>
-
-				<div class="flex items-center justify-between border-t pt-2">
-					<span class="text-xs text-muted-foreground">{m.analytics_tdee_rate()}</span>
-					<span
-						class="text-sm font-semibold tabular-nums {tdee.weeklyRate < -0.05
-							? 'text-green-600 dark:text-green-400'
-							: tdee.weeklyRate > 0.05
-								? 'text-red-600 dark:text-red-400'
-								: 'text-muted-foreground'}"
-					>
-						{tdee.weeklyRate >= 0 ? '+' : ''}{tdee.weeklyRate.toFixed(2)}
-						{m.analytics_kg_per_week()}
-					</span>
-				</div>
+			<div class="flex flex-col">
+				<InsightBarRow
+					label={m.analytics_tdee_intake()}
+					value="{formatKcal(tdee.avgIntake)} {m.ledger_insights_kcal_per_day()}"
+					progress={intakeShare}
+					fillClass="bg-calories"
+					barText={m.ledger_insights_intake_of_expenditure({
+						pct: Math.round(intakeShare * 100)
+					})}
+				/>
+				<LedgerRow
+					label={m.analytics_tdee_expenditure()}
+					value="{formatKcal(tdee.estimatedTDEE)} {m.ledger_insights_kcal_per_day()}"
+					density="dense"
+				/>
+				<LedgerRow
+					label={m.analytics_tdee_rate()}
+					value="{signed(tdee.weeklyRate)} {m.analytics_kg_per_week()}"
+					density="dense"
+				/>
 			</div>
 		{/if}
 	{/snippet}

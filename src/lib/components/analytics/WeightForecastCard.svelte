@@ -1,18 +1,14 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow, { type LedgerRowTone } from '$lib/components/ledger/LedgerRow.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
 	import { computeAdaptiveTDEE, projectWeight } from '$lib/analytics/tdee';
 	import { computeGoalProjection } from '$lib/analytics/weight-goal';
-	import {
-		classifyWeightChangeTone,
-		DIRECTION_TONE_TEXT_CLASS
-	} from '$lib/analytics/weight-direction';
+	import { classifyWeightChangeTone, type DirectionTone } from '$lib/analytics/weight-direction';
 	import { today } from '$lib/utils/dates';
 	import { formatDateLabel } from '$lib/utils/dates';
 	import { formatKg } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
-	import TrendingUp from '@lucide/svelte/icons/trending-up';
-	import TrendingDown from '@lucide/svelte/icons/trending-down';
-	import Minus from '@lucide/svelte/icons/minus';
 	import type { WeightFoodPoint } from './types';
 
 	let {
@@ -59,33 +55,21 @@
 	// weight loss is not assumed to be the objective.
 	const goalDirection = $derived(targetProjection?.direction ?? null);
 
-	const formatWeight = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} kg`);
-
-	type BoxDisplay = { icon: 'up' | 'down' | 'flat'; class: string };
-
-	const boxDisplay = (projected: number | null, current: number | null): BoxDisplay => {
-		if (projected === null || current === null) {
-			return { icon: 'flat', class: DIRECTION_TONE_TEXT_CLASS.neutral };
-		}
-		const delta = projected - current;
-		const tone = classifyWeightChangeTone(delta, goalDirection);
-		const icon = Math.abs(delta) < 0.05 ? 'flat' : delta < 0 ? 'down' : 'up';
-		return { icon, class: DIRECTION_TONE_TEXT_CLASS[tone] };
+	const TONE: Record<DirectionTone, LedgerRowTone> = {
+		favorable: 'positive',
+		unfavorable: 'warning',
+		neutral: 'secondary'
 	};
 
-	const day30Display = $derived(
-		boxDisplay(forecast?.day30 ?? null, forecast?.currentWeight ?? null)
-	);
-	const day60Display = $derived(
-		boxDisplay(forecast?.day60 ?? null, forecast?.currentWeight ?? null)
-	);
-	const day90Display = $derived(
-		boxDisplay(forecast?.day90 ?? null, forecast?.currentWeight ?? null)
-	);
-	const rateClass = $derived(
-		forecast
-			? DIRECTION_TONE_TEXT_CLASS[classifyWeightChangeTone(forecast.weeklyRate, goalDirection)]
-			: DIRECTION_TONE_TEXT_CLASS.neutral
+	const formatWeight = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} kg`);
+
+	const projectedTone = (projected: number | null, current: number | null): LedgerRowTone => {
+		if (projected === null || current === null) return 'secondary';
+		return TONE[classifyWeightChangeTone(projected - current, goalDirection)];
+	};
+
+	const rateTone = $derived<LedgerRowTone>(
+		forecast ? TONE[classifyWeightChangeTone(forecast.weeklyRate, goalDirection)] : 'secondary'
 	);
 </script>
 
@@ -93,91 +77,60 @@
 	{loading}
 	title={m.analytics_forecast()}
 	{headline}
+	figure={forecast && forecast.day30 !== null ? forecast.day30.toFixed(1) : undefined}
+	figureLabel={m.ledger_insights_forecast_kg_in_30()}
 	confidence={forecast?.confidence ?? 'insufficient'}
 	sampleSize={forecast?.sampleSize ?? 0}
-	borderColor="border-emerald-500"
 >
 	{#snippet children()}
 		{#if forecast && forecast.currentWeight !== null}
-			<div class="space-y-3">
-				<div class="grid grid-cols-3 gap-2">
-					<div class="rounded-lg bg-muted/30 p-2 text-center">
-						<p class="text-[11px] text-muted-foreground">{m.analytics_forecast_30d()}</p>
-						<p
-							class="mt-0.5 flex items-center justify-center gap-1 text-sm font-semibold tabular-nums {day30Display.class}"
-						>
-							{#if day30Display.icon === 'up'}
-								<TrendingUp class="size-3" />
-							{:else if day30Display.icon === 'down'}
-								<TrendingDown class="size-3" />
-							{:else}
-								<Minus class="size-3" />
-							{/if}
-							{formatWeight(forecast.day30)}
-						</p>
-					</div>
-					<div class="rounded-lg bg-muted/30 p-2 text-center">
-						<p class="text-[11px] text-muted-foreground">{m.analytics_forecast_60d()}</p>
-						<p
-							class="mt-0.5 flex items-center justify-center gap-1 text-sm font-semibold tabular-nums {day60Display.class}"
-						>
-							{#if day60Display.icon === 'up'}
-								<TrendingUp class="size-3" />
-							{:else if day60Display.icon === 'down'}
-								<TrendingDown class="size-3" />
-							{:else}
-								<Minus class="size-3" />
-							{/if}
-							{formatWeight(forecast.day60)}
-						</p>
-					</div>
-					<div class="rounded-lg bg-muted/30 p-2 text-center">
-						<p class="text-[11px] text-muted-foreground">{m.analytics_forecast_90d()}</p>
-						<p
-							class="mt-0.5 flex items-center justify-center gap-1 text-sm font-semibold tabular-nums {day90Display.class}"
-						>
-							{#if day90Display.icon === 'up'}
-								<TrendingUp class="size-3" />
-							{:else if day90Display.icon === 'down'}
-								<TrendingDown class="size-3" />
-							{:else}
-								<Minus class="size-3" />
-							{/if}
-							{formatWeight(forecast.day90)}
-						</p>
-					</div>
-				</div>
-
-				<div class="flex items-center justify-between border-t pt-2">
-					<span class="text-xs text-muted-foreground">{m.analytics_forecast_rate()}</span>
-					<span class="text-sm font-semibold tabular-nums {rateClass}">
-						{forecast.weeklyRate >= 0 ? '+' : ''}{forecast.weeklyRate.toFixed(2)}
-						{m.analytics_kg_per_week()}
-					</span>
-				</div>
-
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.analytics_forecast_30d()}
+					value={formatWeight(forecast.day30)}
+					valueTone={projectedTone(forecast.day30, forecast.currentWeight)}
+					density="dense"
+				/>
+				<LedgerRow
+					label={m.analytics_forecast_60d()}
+					value={formatWeight(forecast.day60)}
+					valueTone={projectedTone(forecast.day60, forecast.currentWeight)}
+					density="dense"
+				/>
+				<LedgerRow
+					label={m.analytics_forecast_90d()}
+					value={formatWeight(forecast.day90)}
+					valueTone={projectedTone(forecast.day90, forecast.currentWeight)}
+					density="dense"
+				/>
+				<LedgerRow
+					label={m.analytics_forecast_rate()}
+					value="{signed(forecast.weeklyRate)} {m.analytics_kg_per_week()}"
+					valueTone={rateTone}
+					density="dense"
+				/>
 				{#if targetProjection}
-					<div class="flex items-center justify-between border-t pt-2">
-						<span class="text-xs text-muted-foreground">
-							{m.analytics_forecast_target_eta()} · {formatKg(targetProjection.targetWeightKg)} kg
-						</span>
-						<span class="text-sm font-semibold tabular-nums">
-							{targetProjection.reached
-								? m.weight_target_reached()
-								: targetProjection.projectedDate
-									? formatDateLabel(targetProjection.projectedDate)
-									: m.analytics_forecast_target_none()}
-						</span>
-					</div>
-					{#if targetProjection.projectedDate && !targetProjection.reached}
-						<p class="text-[11px] text-muted-foreground">{m.analytics_forecast_target_basis()}</p>
-					{/if}
+					<LedgerRow
+						label={m.analytics_forecast_target_eta()}
+						suffix="{formatKg(targetProjection.targetWeightKg)} kg"
+						value={targetProjection.reached
+							? m.weight_target_reached()
+							: targetProjection.projectedDate
+								? formatDateLabel(targetProjection.projectedDate)
+								: '—'}
+						caption={!targetProjection.reached && !targetProjection.projectedDate
+							? m.analytics_forecast_target_none()
+							: undefined}
+						density="dense"
+					/>
 				{/if}
-
-				<p class="text-[11px] text-muted-foreground">
-					{m.analytics_forecast_anchor()} · {m.analytics_forecast_disclaimer()}
-				</p>
 			</div>
+			{#if targetProjection && targetProjection.projectedDate && !targetProjection.reached}
+				<p class="type-label text-ink-secondary">{m.analytics_forecast_target_basis()}</p>
+			{/if}
+			<p class="type-label text-ink-secondary">
+				{m.analytics_forecast_anchor()} · {m.analytics_forecast_disclaimer()}
+			</p>
 		{/if}
 	{/snippet}
 </InsightCard>

@@ -1,5 +1,14 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import DayWindowBar from '$lib/components/insights/DayWindowBar.svelte';
+	import {
+		signed,
+		correlationStrength,
+		correlationTone,
+		minutesFromClock
+	} from '$lib/components/insights/ledger-insights';
 	import { extractMealTimingPatterns } from '$lib/analytics/meal-timing';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { pearsonCorrelation, getConfidenceLevel } from '$lib/analytics/correlation';
@@ -59,17 +68,12 @@
 	);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
 
-	const firstMealHour = $derived.by(() => {
-		const analysis = timingAnalysis;
-		if (!analysis) return 8;
-		return parseInt(analysis.avgFirstMealTime.split(':')[0]);
-	});
+	const bound = (value: number) => value.toFixed(2).replace('-', '−');
 
-	const lastMealHour = $derived.by(() => {
+	const windowHours = $derived.by(() => {
 		const analysis = timingAnalysis;
-		if (!analysis) return 20;
-		const h = parseInt(analysis.avgLastMealTime.split(':')[0]);
-		return h < firstMealHour ? h + 24 : h;
+		if (!analysis) return 0;
+		return Math.round((analysis.avgWindowMinutes / 60) * 10) / 10;
 	});
 </script>
 
@@ -77,63 +81,48 @@
 	{loading}
 	title={m.analytics_meal_timing_weight()}
 	headline={m.analytics_meal_timing_headline({ hours: avgWindowHours.toString() })}
+	figure={timingAnalysis ? windowHours.toFixed(1) : undefined}
+	figureLabel={m.ledger_insights_window_label()}
+	status={correlationResult ? correlationStrength(correlationResult.r) : undefined}
 	{confidence}
 	{sampleSize}
-	borderColor="border-amber-500"
 >
 	{#snippet children()}
 		{@const analysis = timingAnalysis}
 		{#if analysis}
-			{@const startPct = (firstMealHour / 24) * 100}
-			{@const widthPct = ((lastMealHour - firstMealHour) / 24) * 100}
-			<div class="space-y-3">
-				<div class="space-y-1">
-					<p class="text-xs text-muted-foreground">{m.analytics_avg_eating_window_24h()}</p>
-					<div class="relative h-6 bg-muted/40 rounded overflow-hidden">
-						<div
-							class="absolute h-full rounded bg-amber-400/70 dark:bg-amber-600/50"
-							style="left: {startPct}%; width: {Math.min(100 - startPct, Math.max(widthPct, 2))}%"
-						></div>
-					</div>
-					<div class="flex justify-between text-[10px] text-muted-foreground tabular-nums">
-						<span>0h</span>
-						<span class="text-amber-600 dark:text-amber-400 font-medium">
-							{analysis.avgFirstMealTime} – {analysis.avgLastMealTime}
-							({avgWindowHours}h window)
-						</span>
-						<span>24h</span>
-					</div>
+			<DayWindowBar
+				startMinutes={minutesFromClock(analysis.avgFirstMealTime)}
+				endMinutes={minutesFromClock(analysis.avgLastMealTime)}
+				label={m.ledger_insights_window_bar({
+					start: analysis.avgFirstMealTime,
+					end: analysis.avgLastMealTime
+				})}
+			/>
+			<p class="type-meta text-ink-secondary">
+				{analysis.avgFirstMealTime} – {analysis.avgLastMealTime}
+			</p>
+			{#if correlationResult}
+				<CorrelationScale r={correlationResult.r} />
+				<div class="flex flex-col">
+					<LedgerRow
+						label={m.ledger_insights_meal_timing_window_vs_weight()}
+						value={signed(correlationResult.r)}
+						valueTone={correlationTone(correlationResult.r)}
+						density="dense"
+					/>
 				</div>
-
-				{#if correlationResult}
-					<div class="rounded-lg bg-muted/30 p-3 text-xs space-y-0.5">
-						<div>
-							<span class="text-muted-foreground">{m.analytics_window_vs_weight()}</span>
-							<span
-								class="font-semibold tabular-nums {correlationResult.r < 0
-									? 'text-green-600 dark:text-green-400'
-									: 'text-red-600 dark:text-red-400'}"
-							>
-								r = {correlationResult.r.toFixed(2)}
-							</span>
-							<span class="text-muted-foreground ml-1 text-[10px]">
-								{m.analytics_window_vs_weight_hint()}
-							</span>
-						</div>
-						<p class="text-[10px] text-muted-foreground tabular-nums">
-							{m.analytics_ci95({
-								low: correlationResult.ciLow.toFixed(2),
-								high: correlationResult.ciHigh.toFixed(2)
-							})} · {m.analytics_p_value({ p: correlationResult.pValue.toFixed(3) })}
-						</p>
-					</div>
-				{/if}
-
-				<p class="text-[11px] text-muted-foreground">{m.analytics_meal_timing_evidence()}</p>
-				<p class="text-[11px] text-muted-foreground">{m.analytics_correlation_disclaimer()}</p>
-			</div>
+				<p class="type-label text-ink-secondary">{m.analytics_window_vs_weight_hint()}</p>
+				<p class="type-meta text-ink-secondary">
+					{m.analytics_ci95({
+						low: bound(correlationResult.ciLow),
+						high: bound(correlationResult.ciHigh)
+					})} · {m.analytics_p_value({ p: correlationResult.pValue.toFixed(3) })}
+				</p>
+			{/if}
+			<p class="type-label text-ink-secondary">{m.analytics_meal_timing_evidence()}</p>
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

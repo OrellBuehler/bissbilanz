@@ -1,10 +1,11 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InkBars from '$lib/components/insights/InkBars.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { shortDateTick } from '$lib/components/charts/ledger-chart';
 	import { computeFoodDiversity } from '$lib/analytics/food-diversity';
+	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import TrendingUp from '@lucide/svelte/icons/trending-up';
-	import TrendingDown from '@lucide/svelte/icons/trending-down';
-	import Minus from '@lucide/svelte/icons/minus';
 
 	type DiversityEntry = {
 		date: string;
@@ -33,17 +34,14 @@
 		return m.analytics_diversity_trend_stable();
 	});
 
-	const trendColor = $derived.by(() => {
+	const trendTone = $derived.by((): SectionStatusTone => {
 		const t = result?.trend;
-		if (t === 'increasing') return 'text-green-600 dark:text-green-400';
-		if (t === 'decreasing') return 'text-red-600 dark:text-red-400';
-		return 'text-muted-foreground';
+		if (t === 'increasing') return 'positive';
+		if (t === 'decreasing') return 'warning';
+		return 'secondary';
 	});
 
-	const maxWeeklyCount = $derived.by(() => {
-		if (!result || result.weeklyData.length === 0) return 1;
-		return Math.max(...result.weeklyData.map((w) => w.uniqueCount), 1);
-	});
+	const recentWeeks = $derived(result?.weeklyData.slice(-12) ?? []);
 </script>
 
 <InsightCard
@@ -52,46 +50,38 @@
 	headline={m.analytics_diversity_headline({
 		count: Math.round(result?.avgUniqueFoodsPerWeek ?? 0).toString()
 	})}
+	figure={result ? Math.round(result.avgUniqueFoodsPerWeek).toString() : undefined}
+	figureLabel={m.ledger_insights_diversity_label()}
+	status={result ? trendLabel : undefined}
+	statusTone={trendTone}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.weeklyData.length ?? 0}
 	sampleUnit="weeks"
-	borderColor="border-teal-500"
 >
 	{#snippet children()}
 		{#if result}
-			<div class="space-y-3">
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">
-							{m.analytics_diversity_current()}
-						</p>
-						<p class="text-base font-bold tabular-nums">{result.currentWeekUnique}</p>
-					</div>
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">Trend</p>
-						<div class="flex items-center gap-1 {trendColor}">
-							{#if result.trend === 'increasing'}
-								<TrendingUp class="size-3.5" />
-							{:else if result.trend === 'decreasing'}
-								<TrendingDown class="size-3.5" />
-							{:else}
-								<Minus class="size-3.5" />
-							{/if}
-							<span class="text-xs font-medium">{trendLabel}</span>
-						</div>
-					</div>
-				</div>
-				{#if result.weeklyData.length > 0}
-					<div class="flex items-end gap-0.5 h-8">
-						{#each result.weeklyData.slice(-12) as week (week.weekStart)}
-							<div
-								class="flex-1 bg-teal-400/60 dark:bg-teal-600/40 rounded-t"
-								style="height: {(week.uniqueCount / maxWeeklyCount) * 100}%"
-								title="{week.weekStart}: {week.uniqueCount}"
-							></div>
-						{/each}
-					</div>
-				{/if}
+			{#if recentWeeks.length > 0}
+				<InkBars
+					label={m.ledger_insights_diversity_chart({ weeks: recentWeeks.length })}
+					bars={recentWeeks.map((week) => ({
+						key: week.weekStart,
+						value: week.uniqueCount,
+						title: `${shortDateTick(week.weekStart)}: ${week.uniqueCount}`
+					}))}
+					ticks={recentWeeks.length > 1
+						? [
+								{ at: 0, label: shortDateTick(recentWeeks[0].weekStart) },
+								{ at: 1, label: shortDateTick(recentWeeks[recentWeeks.length - 1].weekStart) }
+							]
+						: [{ at: 0, label: shortDateTick(recentWeeks[0].weekStart) }]}
+				/>
+			{/if}
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.analytics_diversity_current()}
+					value={result.currentWeekUnique}
+					density="dense"
+				/>
 			</div>
 		{/if}
 	{/snippet}

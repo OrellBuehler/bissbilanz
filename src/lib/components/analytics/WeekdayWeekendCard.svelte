@@ -1,5 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
 	import { computeWeekdayWeekendSplit } from '$lib/analytics/weekday-weekend';
 	import { formatKcal } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
@@ -49,11 +51,23 @@
 		return computeWeekdayWeekendSplit(dailyAggregates);
 	});
 
-	const deltaAbsPct = $derived.by(() => Math.abs(result?.calorieDeltaPct ?? 0));
-	const deltaColor = $derived.by(() =>
-		deltaAbsPct > 10 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'
+	// Past 10% apart the two kinds of day are called uneven (the old red/green split).
+	const uneven = $derived(Math.abs(result?.calorieDeltaPct ?? 0) > 10);
+
+	const top = $derived(
+		result ? Math.max(result.weekday.avgCalories, result.weekend.avgCalories) : 0
 	);
-	const deltaSign = $derived.by(() => ((result?.calorieDelta ?? 0) > 0 ? '+' : ''));
+	const share = (avgCalories: number) => (top > 0 ? avgCalories / top : 0);
+
+	const statLine = $derived.by(() => {
+		if (!result) return '';
+		const parts = [
+			`${signed(result.calorieDeltaPct, 0)}%`,
+			m.analytics_weekend_days({ n: result.weekend.days.toString() })
+		];
+		if (result.pValue !== null) parts.push(m.analytics_p_value({ p: result.pValue.toFixed(3) }));
+		return parts.join(' · ');
+	});
 </script>
 
 <InsightCard
@@ -62,45 +76,36 @@
 	headline={m.analytics_weekday_weekend_headline({
 		delta: formatKcal(Math.abs(result?.calorieDelta ?? 0))
 	})}
+	figure={result ? signed(result.calorieDelta, 0) : undefined}
+	figureLabel={m.ledger_insights_weekend_label()}
+	status={result
+		? uneven
+			? m.ledger_insights_weekend_uneven()
+			: m.ledger_insights_weekend_even()
+		: undefined}
+	statusTone={uneven ? 'warning' : 'positive'}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-purple-500"
 >
 	{#snippet children()}
 		{#if result}
-			<div class="space-y-3">
-				<div class="grid grid-cols-2 gap-3">
-					<div class="rounded-lg border p-3">
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide mb-1">
-							{m.analytics_weekday_label()}
-						</p>
-						<p class="text-base font-bold tabular-nums">
-							{formatKcal(result.weekday.avgCalories)}
-						</p>
-						<p class="text-[10px] text-muted-foreground">kcal · {result.weekday.days}d</p>
-					</div>
-					<div class="rounded-lg border p-3">
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide mb-1">
-							{m.analytics_weekend_label()}
-						</p>
-						<p class="text-base font-bold tabular-nums">
-							{formatKcal(result.weekend.avgCalories)}
-						</p>
-						<p class="text-[10px] text-muted-foreground">kcal · {result.weekend.days}d</p>
-					</div>
-				</div>
-				<p class="text-xs {deltaColor} font-medium tabular-nums">
-					{deltaSign}{formatKcal(result.calorieDelta)} kcal ({deltaSign}{Math.round(
-						result.calorieDeltaPct
-					)}%)
-				</p>
-				<p class="text-[11px] text-muted-foreground tabular-nums">
-					{m.analytics_weekend_days({ n: result.weekend.days.toString() })}
-					{#if result.pValue !== null}
-						· {m.analytics_p_value({ p: result.pValue.toFixed(3) })}
-					{/if}
-				</p>
+			<div class="flex flex-col">
+				<InsightBarRow
+					label={m.analytics_weekday_label()}
+					suffix=" {m.analytics_adequacy_days({ days: result.weekday.days.toString() })}"
+					value="{formatKcal(result.weekday.avgCalories)} {m.ledger_kcal()}"
+					progress={share(result.weekday.avgCalories)}
+					fillClass="bg-calories"
+				/>
+				<InsightBarRow
+					label={m.analytics_weekend_label()}
+					suffix=" {m.analytics_adequacy_days({ days: result.weekend.days.toString() })}"
+					value="{formatKcal(result.weekend.avgCalories)} {m.ledger_kcal()}"
+					progress={share(result.weekend.avgCalories)}
+					fillClass="bg-calories"
+				/>
 			</div>
+			<p class="type-meta text-ink-secondary">{statLine}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

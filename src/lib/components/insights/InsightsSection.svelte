@@ -84,7 +84,10 @@
 		</p>
 	</div>
 	{#if open}
-		<div id="insights-group-{sectionId}-content" class="grid gap-x-14 gap-y-9 lg:grid-cols-2">
+		<div
+			id="insights-group-{sectionId}-content"
+			class="grid grid-cols-1 gap-x-14 gap-y-9 lg:grid-cols-2"
+		>
 			{#if error}
 				<div
 					class="col-span-full flex flex-wrap items-center justify-between gap-2 rounded-[10px] border-[1.5px] border-destructive px-4 py-3"

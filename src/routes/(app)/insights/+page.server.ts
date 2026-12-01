@@ -18,11 +18,10 @@ import { getDayPropertiesRange } from '$lib/server/day-properties';
 export const load: PageServerLoad = async ({ locals }) => {
 	const userId = locals.user!.id;
 	const endDate = todayInTimeZone(await getUserTimeZone(userId));
-	const start7 = shiftDate(endDate, -6);
-	// The headline covers the 7 completed days before today, so today's
-	// partial log never drags down an average or adherence rate.
-	const headlineStart = shiftDate(endDate, -7);
-	const headlineEnd = shiftDate(endDate, -1);
+	// The overview follows the page's 7/30/90-day range, so the daily rows cover
+	// the longest range plus the day before it (the headline counts completed
+	// days only) and the page slices them client-side.
+	const start90 = shiftDate(endDate, -90);
 	const start28 = shiftDate(endDate, -27);
 	// Calendar month follows the user's local "today" (derived from endDate).
 	const [year, monthNum] = endDate.split('-').map(Number);
@@ -46,16 +45,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 		dayProps,
 		preferences
 	] = await Promise.all([
-		getDailyBreakdown(userId, headlineStart, endDate),
+		getDailyBreakdown(userId, start90, endDate),
 		getGoals(userId),
-		getMealBreakdown(userId, endDate, endDate),
-		getTopFoods(userId, 7, 10),
+		// The page's default range is 30 days; other ranges are fetched client-side.
+		getMealBreakdown(userId, shiftDate(endDate, -29), endDate),
+		getTopFoods(userId, 30, 10),
 		getWeightWithTrend(userId, shiftDate(endDate, -29), endDate),
 		getStreaks(userId),
 		listEntriesByDateRange(userId, calendarRangeStart, calendarRangeEnd),
 		listFastsTouchingRange(userId, calendarRangeStart, calendarRangeEnd),
 		getUserTimeZone(userId),
-		getDayPropertiesRange(userId, headlineStart, endDate),
+		getDayPropertiesRange(userId, start90, endDate),
 		getPreferences(userId)
 	]);
 
@@ -88,18 +88,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}));
 
 	return {
+		endDate,
 		dailyStatus: {
-			data: dailyDataWithActivity.filter((day) => day.date >= start7),
+			data: dailyDataWithActivity,
 			goals: goalsData,
 			activityGoalAdjustment:
 				preferences?.activityGoalAdjustment ?? DEFAULT_PREFERENCES.activityGoalAdjustment,
 			activityCreditPercent:
 				preferences?.activityCreditPercent ?? DEFAULT_PREFERENCES.activityCreditPercent
-		},
-		headline: {
-			start: headlineStart,
-			end: headlineEnd,
-			days: dailyDataWithActivity.filter((day) => day.date <= headlineEnd)
 		},
 		calendarDays,
 		streakDays,

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { today, daysAgo } from '$lib/utils/dates';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type RangeOption = { key: string; label: () => string; from?: string };
@@ -55,36 +57,33 @@
 	};
 </script>
 
+<!-- The Ledger segmented range; "custom" reveals two outlined date fields. -->
 <div class="flex flex-wrap items-center gap-3">
-	<div class="bg-muted inline-flex rounded-full p-1">
-		{#each ranges as range}
-			<button
-				class="relative rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 {activeRange ===
-				range.key
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground hover:text-foreground'}"
-				onclick={() => selectRange(range.key)}
-			>
-				{range.label()}
-			</button>
-		{/each}
-	</div>
+	<SegmentedRange
+		options={ranges.map((r) => ({ value: r.key, label: r.label() }))}
+		value={activeRange}
+		onChange={selectRange}
+		label={m.ledger_insights_chart_range()}
+		mono={ranges.every((r) => r.key !== 'custom')}
+	/>
 
 	{#if activeRange === 'custom'}
-		<div class="flex items-center gap-2">
-			<input
+		<div class="flex min-w-0 items-center gap-2">
+			<Input
 				type="date"
-				class="border-input bg-background min-w-0 flex-1 rounded-lg border px-3 py-1.5 text-sm"
+				class="num min-w-0 flex-1"
 				max={customEnd || maxDate}
+				aria-label={m.maintenance_start()}
 				bind:value={customStart}
 				onchange={applyCustomRange}
 			/>
-			<span class="text-muted-foreground text-sm">–</span>
-			<input
+			<span class="type-label text-ink-secondary" aria-hidden="true">–</span>
+			<Input
 				type="date"
-				class="border-input bg-background min-w-0 flex-1 rounded-lg border px-3 py-1.5 text-sm"
+				class="num min-w-0 flex-1"
 				min={customStart}
 				max={maxDate}
+				aria-label={m.maintenance_end()}
 				bind:value={customEnd}
 				onchange={applyCustomRange}
 			/>

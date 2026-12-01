@@ -1,7 +1,10 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
 	import type { components } from '$lib/api/generated/schema';
 	import * as m from '$lib/paraglide/messages';
 
@@ -22,7 +25,16 @@
 	const sampleSize = $derived(report?.days ?? 0);
 	const confidence = $derived(getConfidenceLevel(sampleSize));
 
+	const adequate = $derived(nutrients.filter((n) => n.verdict === 'likely_adequate').length);
+
 	const round = (value: number) => Math.round(value * 10) / 10;
+
+	// The server labels are English-only; the app's own nutrient names follow the locale.
+	const displayName = (n: { key: string; label: string }) => {
+		if (n.key === 'fiber') return m.macro_fiber();
+		const def = NUTRIENT_BY_KEY.get(n.key);
+		return def ? nutrientName(def) : n.label;
+	};
 
 	const verdictLabel = (v: AdequacyVerdict) => {
 		switch (v) {
@@ -41,35 +53,25 @@
 		}
 	};
 
-	const barColor = (v: AdequacyVerdict) => {
+	const verdictTone = (v: AdequacyVerdict) => {
 		switch (v) {
 			case 'likely_adequate':
-				return 'bg-green-500';
+				return 'ink' as const;
 			case 'uncertain':
 			case 'depends_on_sex':
 			case 'above_limit':
-				return 'bg-amber-400';
+				return 'warning' as const;
 			case 'likely_inadequate':
-				return 'bg-red-500';
+				return 'destructive' as const;
 			case 'no_conclusion':
-				return 'bg-muted-foreground/40';
+				return 'secondary' as const;
 		}
 	};
 
-	const textColor = (v: AdequacyVerdict) => {
-		switch (v) {
-			case 'likely_adequate':
-				return 'text-green-600 dark:text-green-400';
-			case 'uncertain':
-			case 'depends_on_sex':
-			case 'above_limit':
-				return 'text-amber-600 dark:text-amber-400';
-			case 'likely_inadequate':
-				return 'text-red-600 dark:text-red-400';
-			case 'no_conclusion':
-				return 'text-muted-foreground';
-		}
-	};
+	const pctText = (n: { pct: number; pctLow: number; pctHigh: number }) =>
+		Math.round(n.pctLow) !== Math.round(n.pctHigh)
+			? `${Math.round(n.pctLow)}–${Math.round(n.pctHigh)}%`
+			: `${Math.round(n.pct)}%`;
 
 	const sexLabel = $derived.by(() => {
 		if (sex === 'male') return m.analytics_sex_male();
@@ -82,79 +84,58 @@
 	{loading}
 	title={m.analytics_nutrient_adequacy()}
 	headline={m.analytics_nutrient_adequacy_headline()}
+	figure={nutrients.length > 0 ? `${adequate}/${nutrients.length}` : undefined}
+	figureLabel={m.ledger_insights_adequacy_label()}
 	{confidence}
 	{sampleSize}
-	borderColor="border-green-500"
 	skeletonClass="h-48"
 >
 	{#snippet children()}
 		{#if nutrients.length > 0 || unmeasured.length > 0}
-			<div class="space-y-2">
-				{#each nutrients as nutrient (nutrient.key)}
-					<div class="space-y-0.5">
-						<div class="flex items-center gap-2">
-							<span
-								class="w-28 shrink-0 text-xs truncate text-muted-foreground"
-								title={nutrient.label}
-							>
-								{nutrient.label}
-							</span>
-							<div class="relative flex-1 h-3 bg-muted/40 rounded overflow-hidden">
-								<div
-									class="h-full rounded {barColor(nutrient.verdict)} opacity-70"
-									style="width: {Math.min(nutrient.pct, 100)}%"
-								></div>
-								{#if nutrient.pct > 100}
-									<div class="absolute right-0 top-0 h-full w-0.5 bg-border"></div>
-								{/if}
-							</div>
-							<span
-								class="w-16 shrink-0 text-right text-xs tabular-nums {textColor(nutrient.verdict)}"
-							>
-								{#if Math.round(nutrient.pctLow) !== Math.round(nutrient.pctHigh)}
-									{Math.round(nutrient.pctLow)}–{Math.round(nutrient.pctHigh)}%
-								{:else}
-									{Math.round(nutrient.pct)}%
-								{/if}
-							</span>
-						</div>
-						<div class="flex justify-between pl-30 text-[10px] text-muted-foreground">
-							<span class={textColor(nutrient.verdict)}>{verdictLabel(nutrient.verdict)}</span>
-							<span class="tabular-nums">
-								{round(nutrient.avgIntake)}
-								{nutrient.unit} · {m.analytics_adequacy_days({
-									days: nutrient.daysMeasured.toString()
-								})}
-							</span>
-						</div>
-					</div>
-				{/each}
+			{#if nutrients.length > 0}
+				<div class="flex flex-col">
+					{#each nutrients as nutrient (nutrient.key)}
+						{@const text = pctText(nutrient)}
+						<InsightBarRow
+							label={displayName(nutrient)}
+							value={text}
+							valueTone={verdictTone(nutrient.verdict)}
+							progress={Math.min(nutrient.pct, 100) / 100}
+							fillClass={nutrient.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
+							barText={text}
+							captionStyle="label"
+							caption="{verdictLabel(nutrient.verdict)} · {round(
+								nutrient.avgIntake
+							)} {nutrient.unit} · {m.analytics_adequacy_days({
+								days: nutrient.daysMeasured.toString()
+							})}"
+						/>
+					{/each}
+				</div>
+			{/if}
 
-				{#if unmeasured.length > 0}
-					<!-- Shown rather than filtered away: a nutrient nothing measured is unknown,
-					     not adequate, and hiding it reads as a clean bill of health. -->
-					<div class="pt-2 border-t space-y-1">
-						<p class="text-[11px] font-medium text-muted-foreground">
-							{m.analytics_adequacy_unmeasured({ count: unmeasured.length.toString() })}
-						</p>
-						<p class="text-[10px] text-muted-foreground">
-							{unmeasured.map((n) => n.label).join(', ')}
-						</p>
-						<p class="text-[10px] text-muted-foreground">
-							{m.analytics_adequacy_unmeasured_hint()}
-						</p>
-					</div>
-				{/if}
+			{#if unmeasured.length > 0}
+				<!-- Shown rather than filtered away: a nutrient nothing measured is unknown,
+				     not adequate, and hiding it reads as a clean bill of health. -->
+				<div class="flex flex-col gap-1.5 pt-1">
+					<p class="type-eyebrow text-ink-secondary">
+						{m.analytics_adequacy_unmeasured({ count: unmeasured.length.toString() })}
+					</p>
+					<p class="type-label text-ink-secondary">
+						{unmeasured.map((n) => displayName(n)).join(', ')}
+					</p>
+					<p class="type-label text-ink-secondary">
+						{m.analytics_adequacy_unmeasured_hint()}
+					</p>
+				</div>
+			{/if}
 
-				<p class="text-[11px] text-muted-foreground pt-1">
-					{m.analytics_rda_basis({ sex: sexLabel })}
-				</p>
-				{#if sex === null}
-					<p class="text-[11px] text-muted-foreground">{m.analytics_adequacy_set_sex()}</p>
-				{/if}
-			</div>
+			<p class="type-label text-ink-secondary">{m.analytics_rda_basis({ sex: sexLabel })}</p>
+			{#if sex === null}
+				<p class="type-label text-ink-secondary">{m.analytics_adequacy_set_sex()}</p>
+			{/if}
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>
