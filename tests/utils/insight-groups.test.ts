@@ -28,7 +28,9 @@ describe('insight group teasers', () => {
 				foodName: 'Bowl'
 			}
 		]).flat();
-		const teaser = INSIGHT_GROUPS['nutrition-correlations'].teaser(bundle({ mealTiming30: meals }));
+		const teaser = INSIGHT_GROUPS['nutrition-correlations'].teaser(
+			bundle({ mealTiming30: meals as never })
+		);
 		expect(teaser).toMatch(/11 h/);
 		expect(INSIGHT_GROUPS['nutrition-correlations'].teaser(bundle({}))).toBeNull();
 	});
