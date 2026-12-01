@@ -2,7 +2,6 @@ package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -844,11 +845,15 @@ fun LedgerAlertDialog(
 }
 
 /**
- * A hairline round a bottom sheet's rounded top, so the sheet stays distinct from the dimmed
- * screen behind it in dark mode, where the ground and the scrim are nearly the same.
+ * A hairline along the top of a bottom sheet's content, so the sheet stays distinct from the
+ * dimmed screen behind it in dark mode, where the ground and the scrim are nearly the same.
+ * Goes on the sheet's first content element; the sheet's rounded corners clip its ends.
  */
-fun Modifier.sheetEdge(color: Color): Modifier =
-    border(BorderStroke(Dimens.Hairline, color), RoundedCornerShape(topStart = Dimens.LargeRadius, topEnd = Dimens.LargeRadius))
+fun Modifier.sheetTopEdge(color: Color): Modifier =
+    drawBehind {
+        val stroke = Dimens.Hairline.toPx()
+        drawLine(color, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), strokeWidth = stroke)
+    }
 
 /** The surface of a Ledger dialog: ground, radius 12, hairline edge, no tint or shadow. */
 @Composable

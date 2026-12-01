@@ -207,11 +207,10 @@ fun ReminderEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.sheetEdge(Ledger.colors.hairline),
         dragHandle = null,
         containerColor = Ledger.colors.ground,
     ) {
-        Column(modifier = Modifier.padding(top = 20.dp)) {
+        Column(modifier = Modifier.sheetTopEdge(Ledger.colors.hairline).padding(top = 20.dp)) {
             ScreenHeader(
                 title = stringResource(if (isEditing) R.string.reminders_edit else R.string.reminders_add),
                 eyebrow = stringResource(R.string.reminders_title),

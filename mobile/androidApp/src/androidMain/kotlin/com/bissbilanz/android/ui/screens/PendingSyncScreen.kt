@@ -119,11 +119,13 @@ fun PendingSyncScreen(navController: NavController) {
 
                 if (parked.isNotEmpty()) {
                     item(key = "parked-header") {
-                        SectionHeader(stringResource(R.string.pending_sync_parked_title), value = parked.size.toString())
-                        SettingCaption(
-                            stringResource(R.string.pending_sync_parked_detail),
-                            Modifier.padding(top = 10.dp, bottom = 4.dp),
-                        )
+                        Column {
+                            SectionHeader(stringResource(R.string.pending_sync_parked_title), value = parked.size.toString())
+                            SettingCaption(
+                                stringResource(R.string.pending_sync_parked_detail),
+                                Modifier.padding(top = 10.dp, bottom = 4.dp),
+                            )
+                        }
                     }
                     items(parked, key = { "parked-${it.id}" }) { request ->
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
