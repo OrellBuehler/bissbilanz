@@ -29,6 +29,7 @@
 	import { removeImage, uploadImage } from '$lib/utils/image-upload';
 	import { round2, formatGrams, formatKcal, parseDecimalInput } from '$lib/utils/number';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
 	import { CATEGORY_ORDER, NUTRIENTS_BY_CATEGORY } from '$lib/nutrients';
 	import { categoryLabel, nutrientName } from '$lib/nutrients-i18n';
@@ -184,6 +185,12 @@
 	);
 
 	// ── Actions ────────────────────────────────────────────────────────
+	// Back to wherever the food was opened from; the foods list for a deep link.
+	const close = () => {
+		if (history.length > 1) history.back();
+		else void goto('/foods');
+	};
+
 	const logFoodNow = async () => {
 		if (!food || logging) return;
 		logging = true;
@@ -196,7 +203,7 @@
 				date,
 				eatenAt: timeToIsoString(currentTime24h(), date) ?? undefined
 			});
-			toast.success(m.ledger_logged({ name: food.name, meal }));
+			toast.success(m.ledger_logged({ name: food.name, meal: mealLabel(meal) }));
 		} catch (err) {
 			Sentry.captureException(err, { extra: { foodId: food.id } });
 			toast.error(m.ledger_log_failed({ name: food.name }));
@@ -385,7 +392,8 @@
 	<div class="mx-auto flex max-w-[40rem] flex-col gap-5 md:max-w-none">
 		<ScreenHeader size="large" {eyebrow} title={food.name}>
 			{#snippet leading()}
-				<HeaderTextAction dismiss href="/foods" class="-ml-3">{m.ledger_close()}</HeaderTextAction>
+				<HeaderTextAction dismiss class="-ml-3" onclick={close}>{m.ledger_close()}</HeaderTextAction
+				>
 			{/snippet}
 			{#snippet actions()}
 				<HeaderAction
@@ -494,7 +502,7 @@
 				valueText={amountText}
 			/>
 			<Button size="lg" class="min-w-0 flex-1" disabled={logging} onclick={logFoodNow}>
-				<span class="truncate">{m.ledger_log_to_meal({ meal })}</span>
+				<span class="truncate">{m.ledger_log_to_meal({ meal: mealLabel(meal) })}</span>
 			</Button>
 		</BottomActionBar>
 	</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
 	import { entryAmountSuffix } from '$lib/utils/entries-ui';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import SwipeableEntry from '$lib/components/entries/SwipeableEntry.svelte';
@@ -56,6 +57,8 @@
 		onDelete
 	}: Props = $props();
 
+	// `title` is the stored meal type; shown in the app language.
+	const label = $derived(mealLabel(title));
 	const kcal = (entry: Entry) => (entry.calories ?? 0) * entry.servings;
 	const total = $derived(entries.reduce((sum, entry) => sum + kcal(entry), 0));
 
@@ -94,11 +97,11 @@
 {/snippet}
 
 <!-- A meal is a Ledger group: name and total on an ink rule, one row per entry. -->
-<section class="flex flex-col" aria-label={title}>
-	<SectionHeader {title} total={entries.length > 0 ? formatKcal(total) : undefined}>
+<section class="flex flex-col" aria-label={label}>
+	<SectionHeader title={label} total={entries.length > 0 ? formatKcal(total) : undefined}>
 		{#snippet trailing()}
 			{#if !readonly && onAdd}
-				<SectionAction label={m.ledger_add_to_meal({ meal: title })} icon={Plus} onclick={onAdd} />
+				<SectionAction label={m.ledger_add_to_meal({ meal: label })} icon={Plus} onclick={onAdd} />
 			{/if}
 		{/snippet}
 	</SectionHeader>

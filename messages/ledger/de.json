@@ -78,8 +78,8 @@
 	"ledger_quick_entry": "Schnelleintrag",
 	"ledger_clear_search": "Suche leeren",
 	"ledger_unknown_food": "Unbekannt",
-	"ledger_day_log": "Tagesprotokoll",
 	"ledger_set_goal": "Ziel festlegen",
 	"ledger_log_with_details": "Mit Details erfassen…",
-	"ledger_dii_label": "DII-Wert"
+	"ledger_dii_label": "DII-Wert",
+	"ledger_nutrients": "Nährwerte"
 }

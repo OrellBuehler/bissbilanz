@@ -21,7 +21,7 @@
 					{tile.value}
 				</dd>
 				{#if tile.hint}
-					<dd class="truncate text-xs text-ink-secondary">{tile.hint}</dd>
+					<dd class="text-xs text-ink-secondary">{tile.hint}</dd>
 				{/if}
 			</div>
 		{/each}

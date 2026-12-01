@@ -78,8 +78,8 @@
 	"ledger_quick_entry": "Quick entry",
 	"ledger_clear_search": "Clear search",
 	"ledger_unknown_food": "Unknown",
-	"ledger_day_log": "Day log",
 	"ledger_set_goal": "Set a goal",
 	"ledger_log_with_details": "Log with details…",
-	"ledger_dii_label": "DII score"
+	"ledger_dii_label": "DII score",
+	"ledger_nutrients": "Nutrients"
 }

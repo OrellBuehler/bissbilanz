@@ -20,6 +20,8 @@
 		onQuickAdd: () => void;
 		onServingsChange: (servings: number) => void;
 		onAdd: () => void;
+		/** Opening the food's detail page (the sheet closes). */
+		onDetails?: () => void;
 	};
 
 	let {
@@ -31,7 +33,8 @@
 		onToggle,
 		onQuickAdd,
 		onServingsChange,
-		onAdd
+		onAdd,
+		onDetails
 	}: Props = $props();
 
 	const known = $derived(item.calories !== null);
@@ -93,13 +96,25 @@
 				</span>
 			</Button>
 		</div>
-		{#if known}
-			<MacroLine
-				protein={(item.protein ?? 0) * servings}
-				carbs={(item.carbs ?? 0) * servings}
-				fat={(item.fat ?? 0) * servings}
-				extra={leaves}
-			/>
+		{#if known || item.kind === 'food'}
+			<div class="flex items-baseline justify-between gap-3">
+				{#if known}
+					<MacroLine
+						protein={(item.protein ?? 0) * servings}
+						carbs={(item.carbs ?? 0) * servings}
+						fat={(item.fat ?? 0) * servings}
+						extra={leaves}
+					/>
+				{/if}
+				{#if item.kind === 'food' && onDetails}
+					<a
+						href="/foods/{item.id}"
+						class="type-label shrink-0 font-medium text-ledger-accent hover:underline"
+						aria-label={m.ledger_food_details({ name: item.name })}
+						onclick={onDetails}>{m.ledger_nutrients()}</a
+					>
+				{/if}
+			</div>
 		{/if}
 	</ExpandedRow>
 {:else}

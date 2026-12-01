@@ -41,6 +41,7 @@
 	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import type { DexieFood, DexieRecipe, DexieFoodEntry } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
 
@@ -348,7 +349,7 @@
 				date,
 				eatenAt: timeToIsoString(currentTime24h(), date) ?? undefined
 			});
-			toast.success(m.ledger_logged({ name: resolved.name, meal: mealType }));
+			toast.success(m.ledger_logged({ name: resolved.name, meal: mealLabel(mealType) }));
 			if (expandedKey === item.key || expandedKey === resolved.key) expandedKey = null;
 			if (pinned && (pinned.key === item.key || pinned.key === resolved.key)) pinned = null;
 		} catch (err) {
@@ -369,7 +370,10 @@
 				...payload
 			});
 			toast.success(
-				m.ledger_logged({ name: payload.quickName ?? m.add_food_tab_quick(), meal: mealType })
+				m.ledger_logged({
+					name: payload.quickName ?? m.add_food_tab_quick(),
+					meal: mealLabel(mealType)
+				})
 			);
 			view = 'list';
 		} catch (err) {
@@ -463,6 +467,7 @@
 		onQuickAdd={() => log(item, 1)}
 		onServingsChange={(v) => (servings = v)}
 		onAdd={() => log(item, servings)}
+		onDetails={() => (logFood.open = false)}
 	/>
 {/snippet}
 
@@ -470,7 +475,7 @@
 	<div class="flex items-start justify-between gap-2">
 		<div class="flex min-w-0 flex-col gap-0.5">
 			<p class="type-eyebrow truncate text-ink-secondary">
-				{view === 'quick' ? `${eyebrow} · ${mealType}` : eyebrow}
+				{view === 'quick' ? `${eyebrow} · ${mealLabel(mealType)}` : eyebrow}
 			</p>
 			{#if view === 'quick'}
 				<p class="type-title truncate text-ink">{m.ledger_quick_entry()}</p>
@@ -482,9 +487,9 @@
 								{...props}
 								type="button"
 								class="type-title -ml-1 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1 text-ink hover:bg-raised"
-								aria-label="{m.ledger_pick_meal()}: {mealType}"
+								aria-label="{m.ledger_pick_meal()}: {mealLabel(mealType)}"
 							>
-								<span class="truncate">{mealType}</span>
+								<span class="truncate">{mealLabel(mealType)}</span>
 								<ChevronDown class="size-[18px] shrink-0" strokeWidth={2} />
 							</button>
 						{/snippet}
@@ -492,7 +497,7 @@
 					<DropdownMenu.Content align="start" class="min-w-48">
 						<DropdownMenu.RadioGroup bind:value={mealType}>
 							{#each mealOptions as option (option)}
-								<DropdownMenu.RadioItem value={option}>{option}</DropdownMenu.RadioItem>
+								<DropdownMenu.RadioItem value={option}>{mealLabel(option)}</DropdownMenu.RadioItem>
 							{/each}
 						</DropdownMenu.RadioGroup>
 					</DropdownMenu.Content>

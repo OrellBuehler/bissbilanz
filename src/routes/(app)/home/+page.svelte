@@ -2,7 +2,7 @@
 	import DayLog from '$lib/components/entries/DayLog.svelte';
 	import { type MacroTotals } from '$lib/utils/nutrition';
 	import { today, shiftDate } from '$lib/utils/dates';
-	import { headerDayLabel } from '$lib/utils/ledger-dates';
+	import { headerDayLabel, shortDate } from '$lib/utils/ledger-dates';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
 	import { parseDate, type DateValue } from '@internationalized/date';
@@ -78,7 +78,7 @@
 		if (activeDate === t) return m.dashboard_today();
 		if (activeDate === shiftDate(t, -1)) return m.dashboard_yesterday();
 		if (activeDate === shiftDate(t, 1)) return m.dashboard_tomorrow();
-		return m.ledger_day_log();
+		return shortDate(activeDate);
 	});
 
 	const order = $derived(
@@ -259,9 +259,6 @@
 	<div class="flex flex-col gap-[22px]">
 		<ScreenHeader eyebrow={headerDayLabel(activeDate)} title={dayTitle}>
 			{#snippet actions()}
-				{#if !isToday}
-					<HeaderTextAction onclick={goToday}>{m.dashboard_go_to_today()}</HeaderTextAction>
-				{/if}
 				<HeaderAction
 					label={m.dashboard_previous_day()}
 					icon={ChevronLeft}
@@ -285,6 +282,16 @@
 							value={parseDate(activeDate)}
 							onValueChange={onCalendarChange}
 						/>
+						{#if !isToday}
+							<div class="flex justify-end border-t border-hairline px-2 py-1">
+								<HeaderTextAction
+									onclick={() => {
+										calendarOpen = false;
+										void goToday();
+									}}>{m.dashboard_go_to_today()}</HeaderTextAction
+								>
+							</div>
+						{/if}
 					</Popover.Content>
 				</Popover.Root>
 			{/snippet}

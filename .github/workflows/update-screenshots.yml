@@ -88,5 +88,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add tests/e2e/__screenshots__/
-          git diff --staged --quiet || git commit -m "test: update playwright screenshot baselines"
+          # --no-verify: `bun install` installed the prek hooks, whose tools are not on the runner.
+          git diff --staged --quiet || git commit --no-verify -m "test: update playwright screenshot baselines"
           git push

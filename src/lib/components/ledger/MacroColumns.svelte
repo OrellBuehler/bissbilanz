@@ -26,24 +26,39 @@
 	};
 
 	let { columns, class: className }: Props = $props();
+
+	const withBars = $derived(columns.some((c) => c.progress !== undefined && c.progress !== null));
 </script>
 
-<dl class={cn('grid grid-cols-4 gap-3.5', className)}>
+<!--
+	Four equal columns: label, mono value with its suffix, a 4-high bar in the
+	macro colour. One grid filled column by column, so a label that wraps
+	(German "Kohlenhydrate" on a phone) keeps the values and bars aligned.
+-->
+<dl
+	class={cn(
+		'grid grid-flow-col grid-cols-4 gap-x-3.5 gap-y-1.5',
+		withBars ? 'grid-rows-[auto_auto_auto]' : 'grid-rows-[auto_auto]',
+		className
+	)}
+>
 	{#each columns as column (column.key)}
-		<div class="flex min-w-0 flex-col gap-1.5">
-			<dt class="truncate text-xs text-ink-secondary">{column.label}</dt>
-			<dd class="flex min-w-0 flex-col gap-1.5">
-				<span class="type-value min-w-0 truncate text-ink">
-					<span aria-hidden={column.valueText ? 'true' : undefined}
-						>{column.value}{#if column.suffix}<span class="text-xs font-normal text-ink-secondary"
-								>{column.suffix}</span
-							>{/if}</span
-					>{#if column.valueText}<span class="sr-only">{column.valueText}</span>{/if}
-				</span>
-				{#if column.progress !== undefined && column.progress !== null}
-					<LedgerBar value={column.progress} fillClass={MACRO_BAR_CLASS[column.key]} />
-				{/if}
+		<div class="contents">
+			<dt class="self-end text-xs break-words hyphens-auto text-ink-secondary">{column.label}</dt>
+			<dd class="type-value min-w-0 truncate text-ink">
+				<span aria-hidden={column.valueText ? 'true' : undefined}
+					>{column.value}{#if column.suffix}<span class="text-xs font-normal text-ink-secondary"
+							>{column.suffix}</span
+						>{/if}</span
+				>{#if column.valueText}<span class="sr-only">{column.valueText}</span>{/if}
 			</dd>
+			{#if withBars}
+				<dd aria-hidden="true">
+					{#if column.progress !== undefined && column.progress !== null}
+						<LedgerBar value={column.progress} fillClass={MACRO_BAR_CLASS[column.key]} />
+					{/if}
+				</dd>
+			{/if}
 		</div>
 	{/each}
 </dl>

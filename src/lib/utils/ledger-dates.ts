@@ -47,3 +47,12 @@ export function shortDayLabel(iso: string): string {
 		timeZone: 'UTC'
 	}).format(parseIso(iso));
 }
+
+/** "15 Mar" / "15. März": a day as a screen title when it is not today. */
+export function shortDate(iso: string): string {
+	return new Intl.DateTimeFormat(intlLocale(), {
+		day: 'numeric',
+		month: 'long',
+		timeZone: 'UTC'
+	}).format(parseIso(iso));
+}
