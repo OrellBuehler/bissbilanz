@@ -65,13 +65,13 @@ struct FavoritesContent: View {
             WidgetMessage(text: strings.noFavorites, tone: tone)
         } else {
             FoodRowsGrid(count: shown.count, columns: 2, tone: tone) { index in
-                FavoriteRow(food: shown[index], strings: strings, tone: tone)
+                FavoriteWidgetRow(food: shown[index], strings: strings, tone: tone)
             }
         }
     }
 }
 
-private struct FavoriteRow: View {
+private struct FavoriteWidgetRow: View {
     let food: WidgetSnapshot.FavoriteFood
     let strings: WidgetStrings
     let tone: WidgetTone
@@ -117,13 +117,13 @@ struct QuickAddContent: View {
             WidgetMessage(text: strings.noFavorites, tone: tone)
         } else {
             FoodRowsGrid(count: shown.count, columns: columns, tone: tone) { index in
-                QuickAddRow(food: shown[index], mealType: mealType, strings: strings, tone: tone)
+                QuickAddWidgetRow(food: shown[index], mealType: mealType, strings: strings, tone: tone)
             }
         }
     }
 }
 
-private struct QuickAddRow: View {
+private struct QuickAddWidgetRow: View {
     let food: WidgetSnapshot.FavoriteFood
     let mealType: MealTypeAppEnum?
     let strings: WidgetStrings
