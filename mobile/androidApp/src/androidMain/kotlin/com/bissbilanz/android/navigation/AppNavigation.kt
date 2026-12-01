@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -24,8 +23,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -40,10 +37,9 @@ import com.bissbilanz.android.tips.AnchoredTip
 import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.SyncConflictBanner
 import com.bissbilanz.android.ui.theme.Motion
-import com.bissbilanz.android.ui.theme.cardSurface
-import com.bissbilanz.android.ui.theme.hairline
 import com.bissbilanz.android.ui.util.rememberPreference
 import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.mode.AppMode
@@ -57,8 +53,10 @@ sealed class Screen(
     val route: String,
     @param:StringRes val titleRes: Int,
     val icon: ImageVector,
+    /** What the bottom bar calls the destination, where that differs from its title. */
+    @param:StringRes val tabLabelRes: Int = titleRes,
 ) {
-    data object Dashboard : Screen(NavTabs.HOME, R.string.nav_home, Icons.Default.Home)
+    data object Dashboard : Screen(NavTabs.HOME, R.string.nav_home, Icons.Default.Home, R.string.ledger_tab_today)
 
     data object Foods : Screen("foods", R.string.food_search_title, Icons.Default.Restaurant)
 
@@ -68,10 +66,11 @@ sealed class Screen(
 
     data object Weight : Screen("weight", R.string.weight_widget_title, Icons.Default.MonitorWeight)
 
-    data object Supplements : Screen("supplements", R.string.chart_supplements, Icons.Default.Medication)
+    data object Supplements :
+        Screen("supplements", R.string.chart_supplements, Icons.Default.Medication, R.string.ledger_tab_supplements)
 
     data object RecipeSuggestions :
-        Screen("recipe-suggestions", R.string.recipe_suggestions_title, Icons.Default.Lightbulb)
+        Screen("recipe-suggestions", R.string.recipe_suggestions_title, Icons.Default.Lightbulb, R.string.ledger_tab_suggestions)
 
     data object Recipes : Screen("recipes", R.string.recipe_list_title, Icons.AutoMirrored.Filled.MenuBook)
 
@@ -85,7 +84,7 @@ sealed class Screen(
 
     data object Fasting : Screen("fasting", R.string.fasting_title, Icons.Default.Timer)
 
-    data object Settings : Screen(NavTabs.SETTINGS, R.string.settings_title, Icons.Default.Settings)
+    data object Settings : Screen(NavTabs.SETTINGS, R.string.settings_title, Icons.Default.Settings, R.string.ledger_tab_more)
 }
 
 private val tabScreens =
@@ -178,9 +177,20 @@ fun AppNavigation() {
     PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landing)
 
     val bottomNavItems = listOf(Screen.Dashboard) + visibleTabs.map(::tabScreen) + Screen.Settings
+    val snackbarHostState = remember { SnackbarHostState() }
 
     CompositionLocalProvider(LocalBarRoutes provides barRoutes) {
-        AppScaffold(navController, landing, bottomNavItems, visibleTabs = { visibleTabs })
+        val openLogFood = rememberLogFoodHost(navController, barRoutes = { barRoutes }, snackbarHostState = snackbarHostState)
+        CompositionLocalProvider(LocalLogFood provides openLogFood) {
+            AppScaffold(
+                navController,
+                landing,
+                bottomNavItems,
+                visibleTabs = { visibleTabs },
+                snackbarHostState = snackbarHostState,
+                onLogFood = { openLogFood(null, null) },
+            )
+        }
     }
 }
 
@@ -191,8 +201,11 @@ private fun AppScaffold(
     landing: LandingTab,
     bottomNavItems: List<Screen>,
     visibleTabs: () -> List<String>,
+    snackbarHostState: SnackbarHostState,
+    onLogFood: () -> Unit,
 ) {
     Scaffold(
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         // Kept invisible until the landing tab is on screen, so a cold start does not show
         // Home for a frame before switching. Home still composes underneath: its view model
         // loads today's data on launch whichever tab the app opens on.
@@ -244,61 +257,50 @@ private fun AppScaffold(
                 val aiTaskRepo: AiTaskRepository = koinInject()
                 val aiTasks by aiTaskRepo.tasks.collectAsStateWithLifecycle()
                 val aiTaskAttention = remember(aiTasks) { aiTaskAttentionCount(aiTasks) }
-                Column {
-                    HorizontalDivider(color = MaterialTheme.hairline)
-                    NavigationBar(containerColor = MaterialTheme.cardSurface, tonalElevation = 0.dp) {
-                        bottomNavItems.forEach { screen ->
-                            NavigationBarItem(
-                                icon = {
-                                    if (screen == Screen.Favorites) {
-                                        // One-tap logging is only worth advertising once someone
-                                        // has logged enough to feel the friction of typing every time.
-                                        AnchoredTip(
-                                            tipId = TipIds.FAVORITES,
-                                            title = stringResource(R.string.tip_favorites_title),
-                                            text = stringResource(R.string.tip_favorites_text),
-                                            helpSlug = HelpSlugs.LOGGING,
-                                            eligible = foodLoggedCount >= 5,
-                                        ) {
-                                            Icon(screen.icon, contentDescription = null)
-                                        }
-                                    } else if (screen == Screen.AiTasks && aiTaskAttention > 0) {
-                                        val badgeDescription =
-                                            pluralStringResource(R.plurals.nav_ai_tasks_badge, aiTaskAttention, aiTaskAttention)
-                                        BadgedBox(
-                                            badge = {
-                                                Badge(modifier = Modifier.semantics { contentDescription = badgeDescription }) {
-                                                    Text(aiTaskAttention.toString())
-                                                }
-                                            },
-                                        ) {
-                                            Icon(screen.icon, contentDescription = null)
-                                        }
-                                    } else {
-                                        Icon(screen.icon, contentDescription = null)
-                                    }
-                                },
-                                label = {
-                                    // Five equal slots leave ~80dp each, which "Einstellungen" and
-                                    // "Auswertungen" overflow in German; shrink instead of wrapping.
-                                    Text(
-                                        stringResource(screen.titleRes),
-                                        maxLines = 1,
-                                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                                    )
-                                },
+                val badgeDescription =
+                    if (aiTaskAttention > 0) pluralStringResource(R.plurals.nav_ai_tasks_badge, aiTaskAttention, aiTaskAttention) else ""
+                val tipTitle = stringResource(R.string.tip_favorites_title)
+                val tipText = stringResource(R.string.tip_favorites_text)
+                LedgerTabBar(
+                    tabs =
+                        bottomNavItems.map { screen ->
+                            LedgerTab(
+                                key = screen.route,
+                                label = stringResource(screen.tabLabelRes),
                                 selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                                 onClick = { navController.selectTab(screen.route) },
-                                colors =
-                                    NavigationBarItemDefaults.colors(
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    ),
+                                decorate =
+                                    when {
+                                        // One-tap logging is only worth advertising once someone
+                                        // has logged enough to feel the friction of typing every time.
+                                        screen == Screen.Favorites -> { label ->
+                                            AnchoredTip(
+                                                tipId = TipIds.FAVORITES,
+                                                title = tipTitle,
+                                                text = tipText,
+                                                helpSlug = HelpSlugs.LOGGING,
+                                                eligible = foodLoggedCount >= 5,
+                                                anchorPosition = TooltipAnchorPosition.Above,
+                                            ) { label() }
+                                        }
+
+                                        screen == Screen.AiTasks && aiTaskAttention > 0 -> { label ->
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge(modifier = Modifier.semantics { contentDescription = badgeDescription }) {
+                                                        Text(aiTaskAttention.toString())
+                                                    }
+                                                },
+                                            ) { label() }
+                                        }
+
+                                        else -> null
+                                    },
                             )
-                        }
-                    }
-                }
+                        },
+                    onPlus = { onLogFood() },
+                    plusDescription = stringResource(R.string.ledger_log_food),
+                )
             }
         },
     ) { innerPadding ->

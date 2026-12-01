@@ -1,77 +1,56 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.FoodSleepResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.ScaleBar
+import com.bissbilanz.android.ui.components.ScaleTick
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.util.formatLocalizedNumber
 
+/**
+ * Food and sleep: the average sleep quality as the figure on a 0 to 10 scale, then the late
+ * foods that went with clearly better or worse nights, each with the difference in quality
+ * (positive or destructive) and how many nights it is based on.
+ */
 @Composable
 fun FoodSleepCard(result: FoodSleepResult?) {
     CollapsibleCard(title = stringResource(R.string.insights_food_sleep_title), sectionId = "food_sleep") {
         if (result == null || result.foodImpacts.isEmpty()) {
-            Text(
-                stringResource(R.string.insights_needs_late_food_nights),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_late_food_nights))
             return@CollapsibleCard
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                stringResource(R.string.insights_overall_avg_quality),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.insights_quality_out_of_10, "%.1f".format(result.overallAvgQuality)),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = CaloriesBlue.macroTextTone(),
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
+        val quality = formatLocalizedNumber(result.overallAvgQuality, 1, minDecimals = 1)
+        InsightFigure(quality, stringResource(R.string.insights_overall_avg_quality))
+        InsightGap()
+        SleepQualityScale(result.overallAvgQuality, quality)
+        InsightGap(8.dp)
         result.foodImpacts.take(5).forEach { impact ->
-            val delta = impact.delta
-            val deltaColor = if (delta >= 0) FiberGreen else ProteinRed
-            val deltaText = if (delta >= 0) "+${"%.1f".format(delta)}" else "${"%.1f".format(delta)}"
-            val label = stringResource(if (delta >= 0) R.string.insights_better_sleep else R.string.insights_worse_sleep)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    impact.foodName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                Row {
-                    Text(
-                        deltaText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = deltaColor,
-                    )
-                    Text(
-                        " · ${stringResource(R.string.insights_nights_count, label, impact.occurrences)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            LedgerRow(
+                label = impact.foodName,
+                suffix = pluralStringResource(R.plurals.insights_nights, impact.occurrences, impact.occurrences),
+                value = signedNumber(impact.delta, 1),
+                valueColor = if (impact.delta >= 0) Ledger.colors.positive else Ledger.colors.destructive,
+                minHeight = 36.dp,
+            )
         }
     }
+}
+
+/** A 0 to 10 sleep quality on its scale, the marker at [quality]. */
+@Composable
+fun SleepQualityScale(
+    quality: Double,
+    qualityText: String,
+) {
+    ScaleBar(
+        marker = (quality / 10.0).toFloat(),
+        ticks = listOf(ScaleTick(0f, "0"), ScaleTick(0.5f, "5"), ScaleTick(1f, "10")),
+        contentDescription = stringResource(R.string.insights_sleep_quality_scale_description, qualityText),
+    )
 }

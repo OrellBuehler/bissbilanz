@@ -1,26 +1,22 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,11 +26,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.screens.ALL_NUTRIENT_KEYS
 import com.bissbilanz.android.ui.screens.nutrientCategories
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 
+/**
+ * The extra nutrients of a quick entry: a "More nutrients" line that folds out the added
+ * nutrients as ledger lines (each removable) and an accent "Add nutrient" that offers the
+ * visible nutrients not yet on the list, grouped by category.
+ */
 @Composable
 fun QuickNutrientInputs(
     nutrients: Map<String, String>,
@@ -47,44 +53,66 @@ fun QuickNutrientInputs(
     val catalog = nutrientCategories()
     val labels = remember(catalog) { catalog.flatMap { (_, entries) -> entries }.toMap() }
     val allowedKeys = visibleNutrientKeys?.takeIf { it.isNotEmpty() } ?: ALL_NUTRIENT_KEYS.toSet()
+    val expandedState = stringResource(if (expanded) R.string.ledger_expanded else R.string.ledger_collapsed)
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { expanded = !expanded }, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Dimens.TouchTarget)
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics { stateDescription = expandedState },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(R.string.quick_add_more_nutrients),
+                style = Ledger.type.labelMedium,
+                color = Ledger.colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (nutrients.isNotEmpty()) {
+                Text(nutrients.size.toString(), style = Ledger.type.meta, color = Ledger.colors.secondary)
+            }
             Icon(
                 Icons.Default.ExpandMore,
                 contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.IconSize).rotate(if (expanded) 180f else 0f),
+                tint = Ledger.colors.secondary,
+                modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
             )
-            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.quick_add_more_nutrients))
         }
         AnimatedVisibility(visible = expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 nutrients.keys.sorted().forEach { key ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f)) {
                             NutrientTextField(labels[key] ?: key, nutrients[key] ?: "") { value ->
                                 onNutrientsChange(nutrients + (key to value))
                             }
                         }
-                        IconButton(onClick = { onNutrientsChange(nutrients - key) }) {
-                            Icon(
-                                Icons.Default.Close,
-                                stringResource(R.string.food_form_remove_nutrient),
-                            )
-                        }
+                        HeaderIconAction(
+                            Icons.Default.Close,
+                            stringResource(R.string.food_form_remove_nutrient),
+                            { onNutrientsChange(nutrients - key) },
+                            tint = Ledger.colors.secondary,
+                        )
                     }
                 }
                 Box {
-                    TextButton(onClick = { showNutrientPicker = true }, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-                        Icon(Icons.Default.Add, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.food_form_add_nutrient))
+                    Row(
+                        modifier =
+                            Modifier
+                                .heightIn(min = Dimens.TouchTarget)
+                                .clickable(role = Role.Button) { showNutrientPicker = true }
+                                .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = Ledger.colors.accent, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.food_form_add_nutrient), style = Ledger.type.labelMedium, color = Ledger.colors.accent)
                     }
-                    DropdownMenu(
+                    LedgerDropdownMenu(
                         expanded = showNutrientPicker,
                         onDismissRequest = { showNutrientPicker = false },
                     ) {
@@ -93,15 +121,10 @@ fun QuickNutrientInputs(
                                 entries.filter { (key, _) -> key in allowedKeys && key !in nutrients }
                             if (available.isEmpty()) return@forEach
                             DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        category,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
+                                text = { Eyebrow(category) },
                                 onClick = {},
                                 enabled = false,
+                                colors = ledgerMenuItemColors(),
                             )
                             available.forEach { (key, label) ->
                                 DropdownMenuItem(
@@ -110,6 +133,7 @@ fun QuickNutrientInputs(
                                         onNutrientsChange(nutrients + (key to ""))
                                         showNutrientPicker = false
                                     },
+                                    colors = ledgerMenuItemColors(),
                                 )
                             }
                         }

@@ -3,17 +3,19 @@ package com.bissbilanz.android.ui
 import android.util.Base64
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.navigation.AppNavigation
+import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.screens.LoginScreen
 import com.bissbilanz.android.ui.screens.MigrationScreen
 import com.bissbilanz.android.ui.screens.UpdateRequiredScreen
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.SystemBarsForTheme
 import com.bissbilanz.android.ui.theme.isAppInDarkTheme
 import com.bissbilanz.api.UpdateGate
@@ -111,7 +113,7 @@ fun BissbilanzApp() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator()
+                        InlineSpinner(color = Ledger.colors.ink, size = 22.dp)
                     }
                 }
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Labels for the Ledger foods and recipes screens (recipe detail ledgers, the log sheet's
+  details, the recipe list header). Android merges every file in values/, so these resolve
+  exactly like the ones in strings.xml.
+-->
+<resources>
+
+    <plurals name="ledger_foods_recipe_count">
+        <item quantity="one">%1$d recipe</item>
+        <item quantity="other">%1$d recipes</item>
+    </plurals>
+
+    <!-- Recipe detail: the eyebrow over the name, for the amount on the stepper. -->
+    <string name="ledger_foods_per_serving">per serving</string>
+    <string name="ledger_foods_per_servings">per %1$s servings</string>
+
+    <!-- Recipe detail: the ledger of the whole batch. -->
+    <string name="ledger_foods_whole_recipe">Whole recipe</string>
+    <string name="ledger_foods_cooked_weight">Cooked weight</string>
+    <string name="ledger_foods_per_100_g">Per 100 g</string>
+
+    <!-- The log sheet's meal, day, time and note. -->
+    <string name="ledger_foods_details">Details</string>
+
+    <!-- Share foods: the field choosing all, a brand or label filter, or the selection. -->
+    <string name="ledger_foods_export_what">What to share</string>
+
+</resources>

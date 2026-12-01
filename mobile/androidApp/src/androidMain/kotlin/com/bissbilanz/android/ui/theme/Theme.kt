@@ -1,12 +1,12 @@
 package com.bissbilanz.android.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,13 +14,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
 
-// Macro colors matching web app. These are the *graphic* tones: rings, chart
-// series, progress fills — surfaces large enough that saturation reads well.
-// For text and small labels use LocalMacroPalette, whose light-mode tones are
-// darkened to stay legible on a white card (#EAB308 on white is 2:1).
+// The app's fixed graphic colours, kept as constants because many call sites pass them
+// around as data (a macro's colour, a chart series) and the home-screen widgets draw with
+// them. In the app, [ledgerTone] resolves the Ledger tone of the active theme for drawing
+// and [macroTextTone] a text-safe one; new code reads Ledger.colors directly.
 val CaloriesBlue = Color(0xFF3B82F6)
 val ProteinRed = Color(0xFFEF4444)
 val CarbsOrange = Color(0xFFF97316)
@@ -39,13 +38,21 @@ val FastingIndigo = Color(0xFF6366F1)
 val WaterCyan = Color(0xFF06B6D4)
 val ActivityViolet = Color(0xFF8B5CF6)
 
+/** The official Nutri-Score letter colours, A to E. */
+val NutriScoreColors =
+    listOf(Color(0xFF038141), Color(0xFF85BB2F), Color(0xFFFECB02), Color(0xFFEE8100), Color(0xFFE63E11))
+
+/** The NOVA group colours, 1 to 4, as Open Food Facts draws them. */
+val NovaColors = listOf(Color(0xFF038141), Color(0xFFFECB02), Color(0xFFEE8100), Color(0xFFE63E11))
+
+/** Readable text on one of the scale colours above. */
+fun onScaleColor(background: Color): Color = if (background.luminance() > 0.3f) LightLedgerColors.ink else Color.White
+
 /**
  * Text-safe equivalents of the macro colours, resolved per theme.
  *
- * The graphic tones above are tuned for filled shapes and fail WCAG AA as text
- * on a light surface, which is where the app renders most of them (macro chips,
- * ring counters, kcal totals). Every tone here clears 4.5:1 against the card
- * colour of its own scheme.
+ * Ledger keeps macro colours to bars, but screens not yet converted still colour some text
+ * with them. Every tone here clears 4.5:1 against the ground of its own scheme.
  */
 @Immutable
 data class MacroPalette(
@@ -61,23 +68,23 @@ data class MacroPalette(
 
 private val LightMacroPalette =
     MacroPalette(
-        calories = Color(0xFF2563EB),
-        protein = Color(0xFFDC2626),
+        calories = LightLedgerColors.accent,
+        protein = LightLedgerColors.protein,
         carbs = Color(0xFFC2410C),
         fat = Color(0xFFA16207),
-        fiber = Color(0xFF15803D),
+        fiber = LightLedgerColors.positive,
         fasting = Color(0xFF4F46E5),
-        water = Color(0xFF0891B2),
+        water = Color(0xFF0E7490),
         activity = Color(0xFF7C3AED),
     )
 
 private val DarkMacroPalette =
     MacroPalette(
-        calories = Color(0xFF93C5FD),
-        protein = Color(0xFFFCA5A5),
-        carbs = Color(0xFFFDBA74),
-        fat = Color(0xFFFDE047),
-        fiber = Color(0xFF86EFAC),
+        calories = DarkLedgerColors.accent,
+        protein = DarkLedgerColors.protein,
+        carbs = DarkLedgerColors.carbs,
+        fat = DarkLedgerColors.fat,
+        fiber = DarkLedgerColors.fiber,
         fasting = Color(0xFFA5B4FC),
         water = Color(0xFF22D3EE),
         activity = Color(0xFFA78BFA),
@@ -89,12 +96,8 @@ val LocalMacroPalette = staticCompositionLocalOf { LightMacroPalette }
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 /**
- * The readable counterpart of a macro tone, for use as text or icon colour.
- *
- * The graphic constants are tuned for filled arcs and chart series. As small text
- * on a light card several of them fail badly — [FatYellow] lands near 2:1 — so text
- * call sites map through here and get the palette tone for the active theme. Any
- * colour that isn't part of the macro language is returned unchanged.
+ * The readable counterpart of a macro tone, for use as text or icon colour. Any colour that
+ * isn't part of the macro language is returned unchanged.
  */
 @Composable
 @ReadOnlyComposable
@@ -120,141 +123,127 @@ object MacroColors {
         get() = LocalMacroPalette.current
 }
 
-private val DarkColorScheme =
-    darkColorScheme(
-        primary = Color(0xFF93C5FD),
-        onPrimary = Color(0xFF0B2545),
-        primaryContainer = Color(0xFF1D4ED8),
-        onPrimaryContainer = Color(0xFFDBEAFE),
-        inversePrimary = Color(0xFF2563EB),
-        secondary = Color(0xFFB4C5DA),
-        onSecondary = Color(0xFF1E2E3F),
-        secondaryContainer = Color(0xFF35455A),
-        onSecondaryContainer = Color(0xFFD3E1F2),
-        tertiary = Color(0xFF86EFAC),
-        onTertiary = Color(0xFF04371A),
-        tertiaryContainer = Color(0xFF15803D),
-        onTertiaryContainer = Color(0xFFDCFCE7),
-        error = Color(0xFFFCA5A5),
-        onError = Color(0xFF5C1010),
-        errorContainer = Color(0xFFB91C1C),
-        onErrorContainer = Color(0xFFFEE2E2),
-        background = Color(0xFF0B0E11),
-        onBackground = Color(0xFFE4E9ED),
-        surface = Color(0xFF0B0E11),
-        onSurface = Color(0xFFE4E9ED),
-        surfaceVariant = Color(0xFF3F484F),
-        onSurfaceVariant = Color(0xFFBEC8D2),
-        surfaceTint = Color(0xFF93C5FD),
-        inverseSurface = Color(0xFFE4E9ED),
-        inverseOnSurface = Color(0xFF1B2329),
-        outline = Color(0xFF8A939D),
-        outlineVariant = Color(0xFF3F484F),
-        scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFF313941),
-        surfaceDim = Color(0xFF0B0E11),
-        surfaceContainerLowest = Color(0xFF05070A),
-        surfaceContainerLow = Color(0xFF161A1E),
-        surfaceContainer = Color(0xFF1A1F24),
-        surfaceContainerHigh = Color(0xFF242A30),
-        surfaceContainerHighest = Color(0xFF2F363D),
+/**
+ * The Material roles derived from the Ledger tokens: ink on ground, no tonal surface
+ * containers (every container is the ground, the highest one the raised fill), no
+ * elevation tint, hairline dividers and ink outlines.
+ */
+private fun ledgerColorScheme(c: LedgerColors): ColorScheme {
+    val other = if (c.isDark) LightLedgerColors else DarkLedgerColors
+    val base = if (c.isDark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = c.ink,
+        onPrimary = c.onInk,
+        primaryContainer = c.ink,
+        onPrimaryContainer = c.onInk,
+        inversePrimary = other.accent,
+        secondary = c.secondary,
+        onSecondary = c.onInk,
+        secondaryContainer = c.hairline,
+        onSecondaryContainer = c.ink,
+        tertiary = c.positive,
+        onTertiary = c.onInk,
+        tertiaryContainer = c.hairline,
+        onTertiaryContainer = c.ink,
+        background = c.ground,
+        onBackground = c.ink,
+        surface = c.ground,
+        onSurface = c.ink,
+        surfaceVariant = c.raised,
+        onSurfaceVariant = c.secondary,
+        surfaceTint = Color.Transparent,
+        inverseSurface = c.ink,
+        inverseOnSurface = c.ground,
+        error = c.destructive,
+        onError = c.onInk,
+        errorContainer = c.raised,
+        onErrorContainer = c.destructiveOnRaised,
+        outline = c.ink,
+        outlineVariant = c.hairline,
+        scrim = Color.Black,
+        surfaceBright = c.ground,
+        surfaceDim = c.raised,
+        surfaceContainer = c.ground,
+        surfaceContainerHigh = c.ground,
+        surfaceContainerHighest = c.raised,
+        surfaceContainerLow = c.ground,
+        surfaceContainerLowest = c.ground,
+        primaryFixed = c.ink,
+        primaryFixedDim = c.ink,
+        onPrimaryFixed = c.onInk,
+        onPrimaryFixedVariant = c.onInk,
+        secondaryFixed = c.hairline,
+        secondaryFixedDim = c.hairline,
+        onSecondaryFixed = c.ink,
+        onSecondaryFixedVariant = c.ink,
+        tertiaryFixed = c.hairline,
+        tertiaryFixedDim = c.hairline,
+        onTertiaryFixed = c.ink,
+        onTertiaryFixedVariant = c.ink,
     )
+}
 
-private val LightColorScheme =
-    lightColorScheme(
-        primary = Color(0xFF2563EB),
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFDBEAFE),
-        onPrimaryContainer = Color(0xFF1E3A8A),
-        inversePrimary = Color(0xFF93C5FD),
-        secondary = Color(0xFF4A5D72),
-        onSecondary = Color(0xFFFFFFFF),
-        secondaryContainer = Color(0xFFDAE4F0),
-        onSecondaryContainer = Color(0xFF0E1B29),
-        tertiary = Color(0xFF15803D),
-        onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFDCFCE7),
-        onTertiaryContainer = Color(0xFF052E16),
-        error = Color(0xFFDC2626),
-        onError = Color(0xFFFFFFFF),
-        errorContainer = Color(0xFFFEE2E2),
-        onErrorContainer = Color(0xFF7F1D1D),
-        background = Color(0xFFF7F9FB),
-        onBackground = Color(0xFF1B2329),
-        surface = Color(0xFFF7F9FB),
-        onSurface = Color(0xFF1B2329),
-        surfaceVariant = Color(0xFFE2E8EF),
-        onSurfaceVariant = Color(0xFF4A5560),
-        surfaceTint = Color(0xFF2563EB),
-        inverseSurface = Color(0xFF2C343B),
-        inverseOnSurface = Color(0xFFF0F3F6),
-        outline = Color(0xFF79838D),
-        outlineVariant = Color(0xFFC9D1D9),
-        scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFFF9FBFC),
-        surfaceDim = Color(0xFFD9DFE4),
-        surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFFFFFFF),
-        surfaceContainer = Color(0xFFF1F4F7),
-        surfaceContainerHigh = Color(0xFFEAEEF2),
-        surfaceContainerHighest = Color(0xFFE4E9EE),
-    )
+private val LightColorScheme = ledgerColorScheme(LightLedgerColors)
+private val DarkColorScheme = ledgerColorScheme(DarkLedgerColors)
 
+private val Control = RoundedCornerShape(Dimens.ControlRadius)
+private val Large = RoundedCornerShape(Dimens.LargeRadius)
+
+/**
+ * Radius 10 for controls (text fields, menus, chips, snackbars), 12 for everything larger
+ * (sheets, dialogs, date pickers, FABs). Buttons and segmented buttons are pill-shaped in
+ * Material regardless of this; [com.bissbilanz.android.ui.components.PrimaryButton] and
+ * friends set their own.
+ */
 private val BissbilanzShapes =
     Shapes(
-        extraSmall = RoundedCornerShape(8.dp),
-        small = RoundedCornerShape(12.dp),
-        medium = RoundedCornerShape(16.dp),
-        large = RoundedCornerShape(24.dp),
-        extraLarge = RoundedCornerShape(28.dp),
+        extraSmall = Control,
+        small = Control,
+        medium = Large,
+        large = Large,
+        extraLarge = Large,
+        largeIncreased = Large,
+        extraLargeIncreased = Large,
+        extraExtraLarge = Large,
     )
 
-private val LightCardSurface = Color(0xFFFFFFFF)
-private val DarkCardSurface = Color(0xFF242A30)
-private val LightHairline = Color(0xFFDDE3EA)
-private val DarkHairline = Color(0xFF353D45)
-
+/** Cards are flat in Ledger: what used to be a card surface is the ground. */
 val MaterialTheme.cardSurface: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (LocalIsDarkTheme.current) DarkCardSurface else LightCardSurface
+    get() = Ledger.colors.ground
 
 val MaterialTheme.hairline: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (LocalIsDarkTheme.current) DarkHairline else LightHairline
+    get() = Ledger.colors.hairline
 
+/**
+ * The app theme. Dynamic (wallpaper) colour is deliberately not supported: the app looks the
+ * same on every phone and matches iOS.
+ */
 @Composable
 fun BissbilanzTheme(
     darkTheme: Boolean = isAppInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme =
-        when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                val context = LocalContext.current
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-
-            darkTheme -> {
-                DarkColorScheme
-            }
-
-            else -> {
-                LightColorScheme
-            }
-        }
-
+    val ledger = if (darkTheme) DarkLedgerColors else LightLedgerColors
     CompositionLocalProvider(
         LocalIsDarkTheme provides darkTheme,
         LocalMacroPalette provides if (darkTheme) DarkMacroPalette else LightMacroPalette,
+        LocalLedgerColors provides ledger,
+        LocalLedgerTypography provides LedgerTypography(),
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
             shapes = BissbilanzShapes,
             typography = BissbilanzTypography,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                LocalTextSelectionColors provides
+                    TextSelectionColors(handleColor = ledger.ink, backgroundColor = ledger.accent.copy(alpha = 0.3f)),
+                content = content,
+            )
+        }
     }
 }

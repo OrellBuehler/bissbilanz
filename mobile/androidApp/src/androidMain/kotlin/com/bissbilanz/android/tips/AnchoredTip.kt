@@ -2,6 +2,7 @@ package com.bissbilanz.android.tips
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
@@ -17,8 +18,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Ledger
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -70,14 +73,25 @@ fun AnchoredTip(
         onDismissRequest = { tipStore.dismiss(tipId) },
         tooltip = {
             RichTooltip(
+                colors =
+                    TooltipDefaults.richTooltipColors(
+                        containerColor = Ledger.colors.ink,
+                        contentColor = Ledger.colors.ground,
+                        titleContentColor = Ledger.colors.ground,
+                        actionContentColor = Ledger.colors.ground,
+                    ),
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
                 title = { Text(title) },
                 action = {
                     Row(horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = {
+                        TextButton(colors = ButtonDefaults.textButtonColors(contentColor = Ledger.colors.ground), onClick = {
                             openHelp(context, helpSlug)
                             dismiss()
                         }) { Text(stringResource(R.string.tip_learn_more)) }
-                        TextButton(onClick = { dismiss() }) { Text(stringResource(R.string.tip_got_it)) }
+                        TextButton(colors = ButtonDefaults.textButtonColors(contentColor = Ledger.colors.ground), onClick = {
+                            dismiss()
+                        }) { Text(stringResource(R.string.tip_got_it)) }
                     }
                 },
             ) { Text(text) }

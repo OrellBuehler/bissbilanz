@@ -4,12 +4,24 @@ import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.util.RecipeServingAmount
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class EntryServingAmountTest {
+    private val previousLocale = Locale.getDefault()
+
+    // The amounts are set in the UI locale; these expectations are the English ones.
+    @BeforeTest
+    fun useEnglish() = Locale.setDefault(Locale.US)
+
+    @AfterTest
+    fun restoreLocale() = Locale.setDefault(previousLocale)
+
     private fun entry(
         servingSize: Double? = null,
         servingUnit: String? = null,
@@ -89,6 +101,13 @@ class EntryServingAmountTest {
         val amount = recipeServingAmount195()
 
         assertEquals("1.5 × 195 g = 293 g", servingAmountText(amount, servings = 1.5))
+    }
+
+    @Test
+    fun aGermanAmountUsesTheDecimalComma() {
+        Locale.setDefault(Locale.GERMANY)
+
+        assertEquals("0,75 × 50 g = 37,5 g", servingAmountText(RecipeServingAmount(50.0, "g", isEstimated = false), servings = 0.75))
     }
 
     @Test

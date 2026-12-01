@@ -1,89 +1,75 @@
 package com.bissbilanz.android.ui.components.insights
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.ProteinDistributionResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.ScaleBar
+import com.bissbilanz.android.ui.components.ScaleTick
+import com.bissbilanz.android.ui.components.SectionStatus
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.util.formatLocalizedNumber
 import kotlin.math.roundToInt
 
+private const val DISTRIBUTION_EVEN_SCORE = 70.0
+private const val DISTRIBUTION_MIXED_SCORE = 40.0
+
+/**
+ * Protein distribution: the 0 to 100 evenness score as the figure, drawn on a scale whose good
+ * zone starts at 70, then the average protein per meal and how many meals fell short.
+ */
 @Composable
 fun ProteinDistributionCard(result: ProteinDistributionResult) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_protein_distribution_title), sectionId = "protein_dist") {
-            Text(
-                stringResource(R.string.insights_needs_food_days_7),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_food_days_7))
         }
         return
     }
-    CollapsibleCard(title = stringResource(R.string.insights_protein_distribution_title), sectionId = "protein_dist") {
-        val scoreColor =
-            when {
-                result.score >= 70 -> FiberGreen
-                result.score >= 40 -> CarbsOrange
-                else -> ProteinRed
-            }
-        Text(
-            "${result.score.roundToInt()}/100",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = scoreColor,
-        )
-        Text(
-            stringResource(R.string.insights_distribution_score),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    "${"%.1f".format(result.avgPerMeal)} g",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = ProteinRed.macroTextTone(),
-                )
-                Text(
-                    stringResource(R.string.insights_avg_per_meal),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column {
-                Text(
-                    "${result.mealsBelowThreshold} / ${result.totalMeals}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CarbsOrange.macroTextTone(),
-                )
-                Text(
-                    stringResource(R.string.insights_meals_below_threshold),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    val statusLabel =
+        when {
+            result.score >= DISTRIBUTION_EVEN_SCORE -> stringResource(R.string.insights_distribution_even)
+            result.score >= DISTRIBUTION_MIXED_SCORE -> stringResource(R.string.insights_distribution_mixed)
+            else -> stringResource(R.string.insights_distribution_uneven)
         }
+    val statusColor =
+        when {
+            result.score >= DISTRIBUTION_EVEN_SCORE -> Ledger.colors.positive
+            result.score >= DISTRIBUTION_MIXED_SCORE -> Ledger.colors.warning
+            else -> Ledger.colors.destructive
+        }
+    val scoreText = result.score.roundToInt().toString()
+    CollapsibleCard(
+        title = stringResource(R.string.insights_protein_distribution_title),
+        sectionId = "protein_dist",
+        status = { SectionStatus(statusLabel, color = statusColor) },
+    ) {
+        InsightFigure(scoreText, stringResource(R.string.insights_distribution_score))
+        Spacer(Modifier.height(10.dp))
+        ScaleBar(
+            marker = (result.score / 100.0).toFloat(),
+            bandStart = (DISTRIBUTION_EVEN_SCORE / 100.0).toFloat(),
+            bandEnd = 1f,
+            ticks = listOf(ScaleTick(0f, "0"), ScaleTick(0.5f, "50"), ScaleTick(1f, "100")),
+            contentDescription = stringResource(R.string.insights_protein_distribution_scale_description, scoreText),
+        )
+        Spacer(Modifier.height(8.dp))
+        LedgerRow(
+            label = stringResource(R.string.insights_avg_per_meal_label),
+            value = "${formatLocalizedNumber(result.avgPerMeal, 1)} g",
+            minHeight = 36.dp,
+        )
+        LedgerRow(
+            label = stringResource(R.string.insights_meals_below_threshold_label),
+            value = "${result.mealsBelowThreshold} / ${result.totalMeals}",
+            minHeight = 36.dp,
+        )
     }
 }

@@ -1,30 +1,25 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -35,18 +30,34 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.CalendarHeatmap
 import com.bissbilanz.android.ui.components.CollapsibleCard
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.Eyebrow
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerLoadingRow
+import com.bissbilanz.android.ui.components.LedgerProgressBar
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.MacroRadarChart
 import com.bissbilanz.android.ui.components.MacroSource
 import com.bissbilanz.android.ui.components.MacroSourcesSheet
-import com.bissbilanz.android.ui.components.MealColors
+import com.bissbilanz.android.ui.components.MacroSplitBar
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RadarAxis
+import com.bissbilanz.android.ui.components.ScaleBar
+import com.bissbilanz.android.ui.components.ScaleTick
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SectionIconAction
+import com.bissbilanz.android.ui.components.SectionStatus
+import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.SimpleLineChart
-import com.bissbilanz.android.ui.components.SimplePieChart
+import com.bissbilanz.android.ui.components.SplitSegment
+import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.insights.AdaptiveTDEECard
 import com.bissbilanz.android.ui.components.insights.CaffeineSleepCard
 import com.bissbilanz.android.ui.components.insights.CaloricLagCard
@@ -55,6 +66,10 @@ import com.bissbilanz.android.ui.components.insights.CalorieFrontLoadingCard
 import com.bissbilanz.android.ui.components.insights.DIIScoreCard
 import com.bissbilanz.android.ui.components.insights.FoodDiversityCard
 import com.bissbilanz.android.ui.components.insights.FoodSleepCard
+import com.bissbilanz.android.ui.components.insights.InsightBarRow
+import com.bissbilanz.android.ui.components.insights.InsightFigure
+import com.bissbilanz.android.ui.components.insights.InsightGap
+import com.bissbilanz.android.ui.components.insights.InsightNote
 import com.bissbilanz.android.ui.components.insights.MacroImpactCard
 import com.bissbilanz.android.ui.components.insights.MealRegularityCard
 import com.bissbilanz.android.ui.components.insights.MealTimingWeightCard
@@ -65,34 +80,36 @@ import com.bissbilanz.android.ui.components.insights.OmegaRatioCard
 import com.bissbilanz.android.ui.components.insights.PlateauDetectionCard
 import com.bissbilanz.android.ui.components.insights.PreSleepWindowCard
 import com.bissbilanz.android.ui.components.insights.ProteinDistributionCard
+import com.bissbilanz.android.ui.components.insights.ShadeSwatch
+import com.bissbilanz.android.ui.components.insights.SleepQualityScale
 import com.bissbilanz.android.ui.components.insights.SodiumWeightCard
 import com.bissbilanz.android.ui.components.insights.TEFCard
 import com.bissbilanz.android.ui.components.insights.WeekdayWeekendCard
 import com.bissbilanz.android.ui.components.insights.WeightForecastCard
+import com.bissbilanz.android.ui.components.insights.inkShade
+import com.bissbilanz.android.ui.components.insights.signedNumber
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.GentleSpring
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatDayRange
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.DailyStatsEntry
 import com.bissbilanz.model.Goals
 import com.bissbilanz.model.MealBreakdownEntry
 import com.bissbilanz.model.Preferences
 import com.bissbilanz.model.SleepEntry
+import com.bissbilanz.model.SleepFoodCorrelationEntry
+import com.bissbilanz.model.TopFoodEntry
 import com.bissbilanz.util.formatAsInt
-import com.bissbilanz.util.formatDecimal1
-import com.bissbilanz.util.formatNutrient
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,6 +151,12 @@ fun InsightsScreen(
             stringResource(R.string.insights_range_30_days),
             stringResource(R.string.insights_range_90_days),
         )
+    val shortRanges =
+        listOf(
+            stringResource(R.string.insights_range_7_short),
+            stringResource(R.string.insights_range_30_short),
+            stringResource(R.string.insights_range_90_short),
+        )
 
     // Nutrition, Weight and Sleep analytics are now computed on-device from the
     // local DB (AnalyticsRepository -> LocalAnalytics), so every tab works in both
@@ -165,14 +188,28 @@ fun InsightsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            val rangeDays =
+                when (selectedRange) {
+                    0 -> 7
+                    1 -> 30
+                    else -> 90
+                }
             AppTopBar(
                 stringResource(R.string.settings_nav_insights),
                 scrollBehavior,
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
-            )
+                eyebrow = formatDayRange(Clock.System.todayIn(TimeZone.currentSystemDefault()), rangeDays),
+            ) {
+                SegmentedRange(
+                    options = shortRanges,
+                    descriptions = ranges,
+                    selectedIndex = selectedRange,
+                    onSelect = { viewModel.selectRange(it) },
+                )
+            }
         },
     ) { padding ->
         PullToRefreshWrapper(
@@ -187,144 +224,46 @@ fun InsightsScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    ranges.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = selectedRange == index,
-                            onClick = { viewModel.selectRange(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, ranges.size),
-                        ) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
-                    modifier = Modifier.fillMaxWidth(),
-                    edgePadding = 0.dp,
-                ) {
-                    tabs.forEach { (index, title) ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { viewModel.selectTab(index) },
-                            text = { Text(title) },
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+                UnderlineTabs(
+                    tabs = tabs.map { it.second },
+                    selectedIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
+                    onSelect = { viewModel.selectTab(tabs[it].first) },
+                )
+                Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                 when (selectedTab) {
                     0 -> {
                         // Streaks
                         streaks?.let { s ->
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        stringResource(R.string.insights_streaks),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                "${s.currentStreak}",
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                color = CaloriesBlue.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_streaks_current),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                "${s.longestStreak}",
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                color = FiberGreen.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_streaks_longest),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            SectionHeader(stringResource(R.string.insights_streaks))
+                            LedgerRow(
+                                label = stringResource(R.string.insights_streaks_current),
+                                value = "${s.currentStreak}",
+                                valueColor = Ledger.colors.ink,
+                                valueStyle = Ledger.type.rowValueLarge,
+                            )
+                            LedgerRow(
+                                label = stringResource(R.string.insights_streaks_longest),
+                                value = "${s.longestStreak}",
+                                valueColor = Ledger.colors.ink,
+                                valueStyle = Ledger.type.rowValueLarge,
+                            )
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
-
-                        Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                         // 1. Trends
                         if (dailyStats.isNotEmpty()) {
-                            CollapsibleCard(title = stringResource(R.string.insights_trends), sectionId = "trends") {
-                                Text(
-                                    stringResource(R.string.insights_calorie_trend),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                SimpleLineChart(
-                                    data = dailyStats.map { it.calories.toFloat() },
-                                    color = CaloriesBlue,
-                                    modifier = Modifier.fillMaxWidth().height(120.dp),
-                                    unit = stringResource(R.string.insights_cal_unit),
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    val avgCal = dailyStats.map { it.calories }.average()
-                                    val calUnit = stringResource(R.string.insights_cal_unit)
-                                    Text(
-                                        stringResource(R.string.insights_avg_value_unit, avgCal.formatAsInt(), calUnit),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        pluralStringResource(R.plurals.insights_days_count, dailyStats.size, dailyStats.size),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    stringResource(R.string.insights_macro_trends),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                MacroTrendRow(
-                                    stringResource(R.string.macro_protein),
-                                    dailyStats.map { it.protein.toFloat() },
-                                    "g",
-                                    ProteinRed,
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                MacroTrendRow(stringResource(R.string.macro_carbs), dailyStats.map { it.carbs.toFloat() }, "g", CarbsOrange)
-                                Spacer(modifier = Modifier.height(12.dp))
-                                MacroTrendRow(stringResource(R.string.macro_fat), dailyStats.map { it.fat.toFloat() }, "g", FatYellow)
-                                Spacer(modifier = Modifier.height(12.dp))
-                                MacroTrendRow(stringResource(R.string.macro_fiber), dailyStats.map { it.fiber.toFloat() }, "g", FiberGreen)
-                            }
+                            TrendsSection(dailyStats)
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
-
-                        Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                         // 2. Goal Adherence
                         if (goals != null && dailyStats.isNotEmpty()) {
                             GoalAdherenceCard(dailyStats, goals!!, prefs)
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 3. Calendar Heatmap
@@ -340,132 +279,34 @@ fun InsightsScreen(
                                     onDayClick = { },
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 4. Macro Balance Radar
                         if (goals != null && dailyStats.isNotEmpty()) {
-                            CollapsibleCard(title = stringResource(R.string.insights_macro_balance), sectionId = "radar") {
-                                val g = goals!!
-                                val avgPro = dailyStats.map { it.protein }.average()
-                                val avgCarb = dailyStats.map { it.carbs }.average()
-                                val avgFat = dailyStats.map { it.fat }.average()
-                                val avgFib = dailyStats.map { it.fiber }.average()
-
-                                val radarAxes =
-                                    listOf(
-                                        RadarAxis(
-                                            stringResource(R.string.macro_protein),
-                                            (avgPro / g.proteinGoal.coerceAtLeast(1.0)).toFloat(),
-                                            ProteinRed,
-                                        ),
-                                        RadarAxis(
-                                            stringResource(R.string.macro_carbs),
-                                            (avgCarb / g.carbGoal.coerceAtLeast(1.0)).toFloat(),
-                                            CarbsOrange,
-                                        ),
-                                        RadarAxis(
-                                            stringResource(R.string.macro_fat),
-                                            (avgFat / g.fatGoal.coerceAtLeast(1.0)).toFloat(),
-                                            FatYellow,
-                                        ),
-                                        RadarAxis(
-                                            stringResource(R.string.macro_fiber),
-                                            (avgFib / g.fiberGoal.coerceAtLeast(1.0)).toFloat(),
-                                            FiberGreen,
-                                        ),
-                                    )
-                                MacroRadarChart(axes = radarAxes)
-                                // The radar says how far off a macro is, not why: each
-                                // button lists the foods that contributed the most of it.
-                                if (!isLocalMode) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    MacroSource.entries.chunked(2).forEach { pair ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            pair.forEach { source ->
-                                                OutlinedButton(
-                                                    onClick = { macroSources = source },
-                                                    modifier = Modifier.weight(1f),
-                                                    colors =
-                                                        ButtonDefaults.outlinedButtonColors(
-                                                            contentColor = source.color.macroTextTone(),
-                                                        ),
-                                                ) {
-                                                    Text(
-                                                        stringResource(source.label),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f, fill = false),
-                                                    )
-                                                    Icon(
-                                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            MacroBalanceSection(
+                                dailyStats = dailyStats,
+                                goals = goals!!,
+                                // The radar says how far off a macro is, not why: each row
+                                // lists the foods that contributed the most of it.
+                                onSources = if (isLocalMode) null else ({ macroSources = it }),
+                            )
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
 
                         // 5. Meal Distribution
                         if (mealBreakdown.isNotEmpty()) {
                             val totalCalories = mealBreakdown.sumOf { it.calories }
-                            if (totalCalories > 0) {
-                                CollapsibleCard(title = stringResource(R.string.insights_meal_distribution), sectionId = "meals") {
-                                    SimplePieChart(
-                                        entries = mealBreakdown,
-                                        modifier = Modifier.fillMaxWidth().height(180.dp),
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    MealBreakdownLegend(mealBreakdown, totalCalories)
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
+                            if (totalCalories > 0 && totalCalories.isFinite()) {
+                                MealDistributionSection(mealBreakdown, totalCalories)
+                                Spacer(modifier = Modifier.height(Dimens.CardGap))
                             }
                         }
 
                         // 6. Top Foods
                         if (topFoods.isNotEmpty()) {
                             CollapsibleCard(title = stringResource(R.string.insights_top_foods), sectionId = "topfoods") {
-                                topFoods.forEachIndexed { i, f ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "${i + 1}",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.width(28.dp),
-                                            )
-                                            Text(f.foodName, modifier = Modifier.weight(1f))
-                                        }
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                stringResource(R.string.insights_count_x, f.count),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.format_kcal, f.calories.formatAsInt()),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                    if (i < topFoods.lastIndex) {
-                                        HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                    }
-                                }
+                                topFoods.forEachIndexed { i, f -> TopFoodRow(rank = i + 1, food = f) }
                             }
                         }
                     }
@@ -498,43 +339,43 @@ fun InsightsScreen(
                         if (hasNutritionContent || !nutritionLoading) {
                             novaResult?.let {
                                 NOVAScoreCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             omegaResult?.let {
                                 OmegaRatioCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             diiResult?.let {
                                 DIIScoreCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             tefResult?.let {
                                 TEFCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             proteinDistResult?.let {
                                 ProteinDistributionCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             frontLoadResult?.let {
                                 CalorieFrontLoadingCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             calorieCyclingResult?.let {
                                 CalorieCyclingCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             weekdayWeekendResult?.let {
                                 WeekdayWeekendCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             mealRegularityResult?.let {
                                 MealRegularityCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             foodDiversityResult?.let {
                                 FoodDiversityCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                         }
                     }
@@ -557,30 +398,30 @@ fun InsightsScreen(
                         if (hasWeightContent || !weightLoading) {
                             tdeeResult?.let {
                                 AdaptiveTDEECard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             plateauResult?.let {
                                 PlateauDetectionCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             weightForecastResult?.let {
                                 WeightForecastCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             sodiumWeightResult?.let {
                                 SodiumWeightCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             caloricLagResult?.let {
                                 CaloricLagCard(it)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             if (macroImpactResult.isNotEmpty()) {
                                 MacroImpactCard(macroImpactResult)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(Dimens.CardGap))
                             }
                             MealTimingWeightCard(mealTimingSummary)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             if (nutrientAdequacyResult.isNotEmpty()) {
                                 NutrientAdequacyCard(nutrientAdequacyResult)
                             }
@@ -590,247 +431,21 @@ fun InsightsScreen(
                     3 -> {
                         val sleepEntries by viewModel.sleepEntries.collectAsStateWithLifecycle()
                         val sleepFoodCorrelation by viewModel.sleepFoodCorrelation.collectAsStateWithLifecycle()
-                        val sleepByDate = remember(sleepEntries) { sleepEntries.sortedBy { it.entryDate } }
-                        val recentSleep = remember(sleepEntries) { sleepEntries.sortedByDescending { it.entryDate }.take(5) }
                         var sleepEntryToDelete by remember { mutableStateOf<SleepEntry?>(null) }
 
-                        CollapsibleCard(title = stringResource(R.string.sleep_section_title), sectionId = "sleep") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(R.string.sleep_recent),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(onClick = { navController.openDestination("sleep", barRoutes) }) {
-                                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.sleep_log_content_desc))
-                                }
-                            }
-
-                            if (sleepEntries.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.sleep_no_entries),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                // Sleep quality trend chart
-                                if (sleepEntries.size >= 3) {
-                                    Text(
-                                        stringResource(R.string.sleep_quality_trend),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    SimpleLineChart(
-                                        data = sleepByDate.map { it.quality.toFloat() },
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.fillMaxWidth().height(80.dp),
-                                        unit = "",
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        stringResource(R.string.sleep_duration_trend),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    SimpleLineChart(
-                                        data = sleepByDate.map { it.durationMinutes.toFloat() / 60f },
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.fillMaxWidth().height(80.dp),
-                                        unit = "h",
-                                        decimals = 1,
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                }
-
-                                // Summary stats
-                                val avgQuality = sleepEntries.map { it.quality }.average()
-                                val avgDuration = sleepEntries.map { it.durationMinutes }.average()
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            avgQuality.formatDecimal1(),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text(
-                                            stringResource(R.string.sleep_avg_quality),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "${(avgDuration / 60.0).formatDecimal1()}h",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text(
-                                            stringResource(R.string.sleep_avg_duration),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Recent entries list (last 5)
-                                recentSleep.forEach { entry ->
-                                    val qStr = entry.quality.formatNutrient()
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                            Icon(
-                                                Icons.Default.Bedtime,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.tertiary,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column {
-                                                Text(formatIsoDate(entry.entryDate), style = MaterialTheme.typography.bodySmall)
-                                                Text(
-                                                    stringResource(
-                                                        R.string.insights_sleep_entry_summary,
-                                                        (entry.durationMinutes / 60.0).formatDecimal1(),
-                                                        qStr,
-                                                    ),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                        IconButton(
-                                            onClick = { sleepEntryToDelete = entry },
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = stringResource(R.string.sleep_delete_content_desc),
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                    HorizontalDivider()
-                                }
-                            }
-                        }
+                        SleepSection(
+                            sleepEntries = sleepEntries,
+                            onLogSleep = { navController.openDestination("sleep", barRoutes) },
+                            onDelete = { sleepEntryToDelete = it },
+                        )
 
                         // Sleep-Food Correlation
-                        if (sleepFoodCorrelation.isNotEmpty() && sleepFoodCorrelation.size >= 3) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            CollapsibleCard(title = stringResource(R.string.sleep_evening_eating_title), sectionId = "sleepfood") {
-                                Text(
-                                    stringResource(R.string.sleep_evening_eating_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                val withCalories = sleepFoodCorrelation.filter { it.eveningCalories != null }
-                                if (withCalories.size >= 3) {
-                                    val avgCalories = withCalories.map { it.eveningCalories!! }.average()
-                                    val highCalDays = withCalories.filter { it.eveningCalories!! > avgCalories }
-                                    val lowCalDays = withCalories.filter { it.eveningCalories!! <= avgCalories }
-
-                                    val highCalAvgQuality =
-                                        if (highCalDays.isNotEmpty()) {
-                                            highCalDays
-                                                .map {
-                                                    it.sleepQuality
-                                                }.average()
-                                        } else {
-                                            0.0
-                                        }
-                                    val lowCalAvgQuality =
-                                        if (lowCalDays.isNotEmpty()) {
-                                            lowCalDays
-                                                .map {
-                                                    it.sleepQuality
-                                                }.average()
-                                        } else {
-                                            0.0
-                                        }
-
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                lowCalAvgQuality.formatDecimal1(),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = FiberGreen.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.sleep_light_evening),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_below_avg_cal, avgCalories.formatAsInt()),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                highCalAvgQuality.formatDecimal1(),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = CarbsOrange.macroTextTone(),
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                stringResource(R.string.sleep_heavy_evening),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                stringResource(R.string.insights_above_avg_cal, avgCalories.formatAsInt()),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-
-                                    val delta = lowCalAvgQuality - highCalAvgQuality
-                                    if (kotlin.math.abs(delta) > 0.3) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        val lighterTemplate = stringResource(R.string.insights_lighter_evening_correlation)
-                                        val heavierTemplate = stringResource(R.string.insights_heavier_evening_correlation)
-                                        val message =
-                                            if (delta > 0) {
-                                                lighterTemplate.format(delta)
-                                            } else {
-                                                heavierTemplate.format(-delta)
-                                            }
-                                        Text(
-                                            message,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        stringResource(R.string.insights_need_more_evening_data),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                        if (sleepFoodCorrelation.size >= 3) {
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
+                            EveningEatingSection(sleepFoodCorrelation)
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(Dimens.CardGap))
 
                         // Sleep analytics cards are now computed on-device from the local DB.
                         val foodSleepResult by viewModel.foodSleepResult.collectAsStateWithLifecycle()
@@ -845,32 +460,35 @@ fun InsightsScreen(
                         AnalyticsLoadingIndicator(sleepLoading, hasSleepContent)
                         if (hasSleepContent || !sleepLoading) {
                             FoodSleepCard(foodSleepResult)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             NutrientSleepCard(nutrientSleepCorrelations)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             PreSleepWindowCard(preSleepTimingSummary)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(Dimens.CardGap))
                             CaffeineSleepCard(caffeineSleepResult)
                         }
 
                         sleepEntryToDelete?.let { entry ->
-                            AlertDialog(
+                            LedgerAlertDialog(
                                 onDismissRequest = { sleepEntryToDelete = null },
-                                title = { Text(stringResource(R.string.sleep_delete_dialog_title)) },
-                                text = { Text(stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate))) },
+                                title = stringResource(R.string.sleep_delete_dialog_title),
+                                text = stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate)),
                                 confirmButton = {
-                                    TextButton(
+                                    DialogAction(
+                                        text = stringResource(R.string.action_delete),
                                         onClick = {
                                             viewModel.deleteSleepEntry(entry.id)
                                             sleepEntryToDelete = null
                                         },
-                                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                    ) { Text(stringResource(R.string.action_delete)) }
+                                        tone = DialogActionTone.Destructive,
+                                    )
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { sleepEntryToDelete = null }) {
-                                        Text(stringResource(R.string.dialog_cancel))
-                                    }
+                                    DialogAction(
+                                        stringResource(R.string.dialog_cancel),
+                                        { sleepEntryToDelete = null },
+                                        tone = DialogActionTone.Dismiss,
+                                    )
                                 },
                             )
                         }
@@ -881,8 +499,8 @@ fun InsightsScreen(
                     Spacer(modifier = Modifier.height(Dimens.CardGap))
                     Text(
                         stringResource(R.string.insights_more_with_account),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = Ledger.type.label,
+                        color = Ledger.colors.secondary,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
                     )
@@ -904,167 +522,249 @@ private fun AnalyticsLoadingIndicator(
     hasContent: Boolean,
 ) {
     if (loading && !hasContent) {
-        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        LedgerLoadingRow(Modifier.padding(vertical = 8.dp))
     } else {
-        Box(Modifier.fillMaxWidth().height(4.dp)) {
-            if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth().height(Dimens.MacroBarHeight)) {
+            if (loading) LedgerProgressBar(progress = null)
         }
     }
 }
 
+/** A small secondary eyebrow that opens a sub-block inside a section ("Macro trends"). */
 @Composable
-private fun ComparisonRow(
-    label: String,
-    weekly: Double,
-    monthly: Double,
-    unit: String,
-    color: Color,
-) {
-    val diff = weekly - monthly
-    val diffPercent = if (monthly > 0) (diff / monthly * 100) else 0.0
-    val trendUp = diff > 0
-    val trendArrow =
-        if (trendUp) {
-            "\u2191"
-        } else if (diff < 0) {
-            "\u2193"
-        } else {
-            "\u2192"
-        }
-    val trendColor =
-        if (trendUp) {
-            FiberGreen
-        } else if (diff < 0) {
-            ProteinRed
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
-    val maxVal = maxOf(weekly, monthly).coerceAtLeast(1.0)
+private fun SubLabel(text: String) {
+    Eyebrow(text, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+}
 
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = color, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("${weekly.formatAsInt()} $unit", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("${monthly.formatAsInt()} $unit", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "$trendArrow ${abs(diffPercent).formatAsInt()}%",
-                color = trendColor,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(52.dp),
-                textAlign = TextAlign.End,
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth().height(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth((weekly / maxVal).toFloat().coerceIn(0f, 1f))
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(color.copy(alpha = 0.7f)),
-                )
-            }
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth((monthly / maxVal).toFloat().coerceIn(0f, 1f))
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(color.copy(alpha = 0.4f)),
-                )
-            }
-        }
+/**
+ * Trends: the average daily calories as the figure, their line over the range with its
+ * highest and lowest day, then a small line per macro with its daily average.
+ */
+@Composable
+private fun TrendsSection(dailyStats: List<DailyStatsEntry>) {
+    val kcal = stringResource(R.string.insights_kcal_unit)
+    CollapsibleCard(
+        title = stringResource(R.string.insights_trends),
+        sectionId = "trends",
+        status = { SectionStatus(pluralStringResource(R.plurals.insights_days_count, dailyStats.size, dailyStats.size)) },
+    ) {
+        val calories = dailyStats.map { it.calories.toFloat() }
+        InsightFigure(dailyStats.map { it.calories }.average().formatAsInt(), stringResource(R.string.insights_kcal_avg_daily))
+        InsightGap(12.dp)
+        SimpleLineChart(
+            data = calories,
+            color = Ledger.colors.accent,
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            unit = kcal,
+            showRange = true,
+            contentDescription = trendDescription(stringResource(R.string.insights_calorie_trend), calories, kcal),
+        )
+        SubLabel(stringResource(R.string.insights_macro_trends))
+        MacroTrendRow(stringResource(R.string.macro_protein), dailyStats.map { it.protein.toFloat() }, Ledger.colors.protein)
+        MacroTrendRow(stringResource(R.string.macro_carbs), dailyStats.map { it.carbs.toFloat() }, Ledger.colors.carbs)
+        MacroTrendRow(stringResource(R.string.macro_fat), dailyStats.map { it.fat.toFloat() }, Ledger.colors.fat)
+        MacroTrendRow(stringResource(R.string.macro_fiber), dailyStats.map { it.fiber.toFloat() }, Ledger.colors.fiber)
     }
+}
+
+@Composable
+private fun trendDescription(
+    label: String,
+    data: List<Float>,
+    unit: String,
+): String {
+    val suffix = if (unit.isEmpty()) "" else " $unit"
+    val decimals = if ((data.maxOrNull() ?: 0f) < 20f) 1 else 0
+    return stringResource(
+        R.string.insights_trend_chart_description,
+        label,
+        data.size,
+        formatLocalizedNumber(data.minOrNull()?.toDouble() ?: 0.0, decimals) + suffix,
+        formatLocalizedNumber(data.maxOrNull()?.toDouble() ?: 0.0, decimals) + suffix,
+    )
 }
 
 @Composable
 private fun MacroTrendRow(
     label: String,
     data: List<Float>,
-    unit: String,
-    color: Color,
+    color: androidx.compose.ui.graphics.Color,
 ) {
-    Column {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    val avg = if (data.isNotEmpty()) data.average() else 0.0
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val secondary = Ledger.colors.secondary
+            val suffixSize = Ledger.type.label.fontSize
+            val avgDaily = stringResource(R.string.insights_avg_daily)
             Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = color,
-                fontWeight = FontWeight.SemiBold,
+                buildAnnotatedString {
+                    append(label)
+                    append(" ")
+                    withStyle(SpanStyle(fontSize = suffixSize, color = secondary)) { append(avgDaily) }
+                },
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
                 modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            val avg = if (data.isNotEmpty()) data.average() else 0.0
             Text(
-                stringResource(R.string.insights_avg_value_unit, avg.formatAsInt(), unit),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                stringResource(R.string.insights_grams_avg_value, avg.formatAsInt()),
+                style = Ledger.type.rowValue,
+                color = Ledger.colors.secondary,
+                maxLines = 1,
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
         SimpleLineChart(
             data = data,
             color = color,
-            modifier = Modifier.fillMaxWidth().height(60.dp),
-            unit = unit,
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            unit = "g",
+            contentDescription = trendDescription(label, data, "g"),
         )
+        // The sparkline's own hairline baseline closes the row.
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+/**
+ * Meal distribution: the biggest meal's share as the figure, every meal's share of the
+ * calories as a split bar in steps of ink, then each meal with its calories and share.
+ */
+@Composable
+private fun MealDistributionSection(
+    entries: List<MealBreakdownEntry>,
+    totalCalories: Double,
+) {
+    val valid = entries.filter { it.calories.isFinite() && it.calories >= 0 }
+    val shades = valid.indices.map { inkShade(it) }
+    CollapsibleCard(title = stringResource(R.string.insights_meal_distribution), sectionId = "meals") {
+        val biggest = valid.maxByOrNull { it.calories }
+        if (biggest != null) {
+            InsightFigure("${(biggest.calories / totalCalories * 100).roundToInt()}%", mealTypeDisplayName(biggest.mealType))
+            InsightGap()
+        }
+        val description =
+            valid
+                .map {
+                    stringResource(
+                        R.string.insights_meal_split_item,
+                        mealTypeDisplayName(it.mealType),
+                        (it.calories / totalCalories * 100).roundToInt(),
+                    )
+                }.joinToString(", ")
+        MacroSplitBar(
+            segments = valid.mapIndexed { i, entry -> SplitSegment((entry.calories / totalCalories).toFloat(), shades[i]) },
+            contentDescription = description,
+        )
+        InsightGap(8.dp)
+        valid.forEachIndexed { index, entry ->
+            LedgerRow(
+                label = mealTypeDisplayName(entry.mealType),
+                value =
+                    stringResource(
+                        R.string.insights_meal_pct_format,
+                        entry.calories.formatAsInt(),
+                        (entry.calories / totalCalories * 100).formatAsInt(),
+                    ),
+                minHeight = 36.dp,
+                leading = { ShadeSwatch(shades[index]) },
+            )
+        }
+    }
+}
+
+/**
+ * Macro balance: the radar of each macro's average against its goal, then the same shares as
+ * rows that open the foods behind them ([onSources] is null where that list is unavailable).
+ */
+@Composable
+private fun MacroBalanceSection(
+    dailyStats: List<DailyStatsEntry>,
+    goals: Goals,
+    onSources: ((MacroSource) -> Unit)?,
+) {
+    CollapsibleCard(title = stringResource(R.string.insights_macro_balance), sectionId = "radar") {
+        val shares =
+            MacroSource.entries.associateWith { source ->
+                val goal =
+                    when (source) {
+                        MacroSource.PROTEIN -> goals.proteinGoal
+                        MacroSource.CARBS -> goals.carbGoal
+                        MacroSource.FAT -> goals.fatGoal
+                        MacroSource.FIBER -> goals.fiberGoal
+                    }
+                (dailyStats.map { source.of(it) }.average() / goal.coerceAtLeast(1.0)).toFloat()
+            }
+        MacroRadarChart(axes = MacroSource.entries.map { RadarAxis(stringResource(it.label), shares.getValue(it), it.color) })
+        InsightGap(8.dp)
+        val sourcesLabel = stringResource(R.string.insights_macro_sources_title)
+        MacroSource.entries.forEach { source ->
+            LedgerRow(
+                label = stringResource(source.label),
+                suffix = stringResource(R.string.insights_of_goal),
+                value = "${(shares.getValue(source) * 100).roundToInt()}%",
+                valueColor = Ledger.colors.ink,
+                minHeight = 40.dp,
+                onClick = onSources?.let { { it(source) } },
+                leading = { ShadeSwatch(source.color) },
+                trailing =
+                    onSources?.let {
+                        {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = sourcesLabel,
+                                tint = Ledger.colors.tertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+            )
+        }
     }
 }
 
 @Composable
-private fun MealBreakdownLegend(
-    entries: List<MealBreakdownEntry>,
-    totalCalories: Double,
+private fun TopFoodRow(
+    rank: Int,
+    food: TopFoodEntry,
 ) {
-    if (!totalCalories.isFinite() || totalCalories <= 0) return
-    entries.forEachIndexed { index, entry ->
-        if (!entry.calories.isFinite()) return@forEachIndexed
-        val pct = (entry.calories / totalCalories * 100).formatAsInt()
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.TouchTarget).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(MealColors[index % MealColors.size]),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            Text("$rank", style = Ledger.type.rowValue, color = Ledger.colors.secondary, modifier = Modifier.width(20.dp))
             Text(
-                mealTypeDisplayName(entry.mealType),
-                style = MaterialTheme.typography.bodySmall,
+                food.foodName,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                stringResource(R.string.insights_meal_pct_format, entry.calories.formatAsInt(), pct),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(stringResource(R.string.insights_count_x, food.count), style = Ledger.type.rowTotal, color = Ledger.colors.ink)
+                Text(
+                    stringResource(R.string.format_kcal, food.calories.formatAsInt()),
+                    style = Ledger.type.meta,
+                    color = Ledger.colors.secondary,
+                )
+            }
         }
+        HairlineRule()
     }
 }
 
+/**
+ * Goal adherence: the share of daily goal checks met as the figure on a 0 to 100 scale, then
+ * each macro's days met as a bar in its colour with the rule it is held to and the misses.
+ */
 @Composable
 private fun GoalAdherenceCard(
     dailyStats: List<DailyStatsEntry>,
@@ -1085,36 +785,28 @@ private fun GoalAdherenceCard(
     val eligibleTotal = rows.sumOf { it.eligible }
     val overallPct = if (eligibleTotal > 0) (metTotal * 100f / eligibleTotal).roundToInt() else 0
 
-    CollapsibleCard(title = stringResource(R.string.insights_goal_adherence), sectionId = "goals") {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                "$overallPct%",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                stringResource(R.string.insights_goal_checks_met, metTotal, eligibleTotal),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            pluralStringResource(R.plurals.insights_days_with_entries, daysWithEntries, daysWithEntries),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    CollapsibleCard(
+        title = stringResource(R.string.insights_goal_adherence),
+        sectionId = "goals",
+        status = { SectionStatus(pluralStringResource(R.plurals.insights_days_with_entries, daysWithEntries, daysWithEntries)) },
+    ) {
+        InsightFigure("$overallPct%", stringResource(R.string.insights_goal_checks_met, metTotal, eligibleTotal))
+        InsightGap()
+        ScaleBar(
+            marker = overallPct / 100f,
+            ticks = listOf(ScaleTick(0f, "0%"), ScaleTick(0.5f, "50%"), ScaleTick(1f, "100%")),
+            contentDescription = stringResource(R.string.insights_score_scale_description, "$overallPct"),
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        InsightGap(8.dp)
 
         rows.forEach { row ->
             val (label, color) =
                 when (row.macro) {
-                    GoalMacro.CALORIES -> stringResource(R.string.macro_calories) to CaloriesBlue
-                    GoalMacro.PROTEIN -> stringResource(R.string.macro_protein) to ProteinRed
-                    GoalMacro.CARBS -> stringResource(R.string.macro_carbs) to CarbsOrange
-                    GoalMacro.FAT -> stringResource(R.string.macro_fat) to FatYellow
-                    GoalMacro.FIBER -> stringResource(R.string.macro_fiber) to FiberGreen
+                    GoalMacro.CALORIES -> stringResource(R.string.macro_calories) to Ledger.colors.accent
+                    GoalMacro.PROTEIN -> stringResource(R.string.macro_protein) to Ledger.colors.protein
+                    GoalMacro.CARBS -> stringResource(R.string.macro_carbs) to Ledger.colors.carbs
+                    GoalMacro.FAT -> stringResource(R.string.macro_fat) to Ledger.colors.fat
+                    GoalMacro.FIBER -> stringResource(R.string.macro_fiber) to Ledger.colors.fiber
                 }
             val goalValue = row.macro.goalOf(goals)
             val goalText =
@@ -1129,68 +821,164 @@ private fun GoalAdherenceCard(
                     GoalRule.MAXIMUM -> stringResource(R.string.insights_goal_rule_maximum, goalText)
                     GoalRule.RANGE -> stringResource(R.string.insights_goal_rule_range, goalText)
                 }
-            val metPct = if (row.eligible > 0) row.met.toFloat() / row.eligible else 0f
-            val animatedPct by animateFloatAsState(
-                targetValue = metPct.coerceIn(0f, 1f),
-                animationSpec = GentleSpring,
-                label = "goal-${row.macro.name}",
+            val misses =
+                listOfNotNull(
+                    if (row.below > 0) stringResource(R.string.insights_goal_days_below, row.below) else null,
+                    if (row.above > 0) stringResource(R.string.insights_goal_days_above, row.above) else null,
+                )
+            InsightBarRow(
+                label = label,
+                suffix = ruleText,
+                value = stringResource(R.string.insights_goal_days_met, row.met, row.eligible),
+                progress = if (row.eligible > 0) row.met.toFloat() / row.eligible else 0f,
+                color = color,
+                caption = misses.takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                captionStyle = Ledger.type.caption,
             )
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = color,
-                        fontWeight = FontWeight.SemiBold,
+        }
+    }
+}
+
+/**
+ * Sleep: the average duration as the figure, the average quality on its 0 to 10 scale, the
+ * quality and duration lines once there are three nights, then the last five nights as a
+ * ledger with a delete action each. The header's "+" logs a night.
+ */
+@Composable
+private fun SleepSection(
+    sleepEntries: List<SleepEntry>,
+    onLogSleep: () -> Unit,
+    onDelete: (SleepEntry) -> Unit,
+) {
+    val sleepByDate = remember(sleepEntries) { sleepEntries.sortedBy { it.entryDate } }
+    val recentSleep = remember(sleepEntries) { sleepEntries.sortedByDescending { it.entryDate }.take(5) }
+    val hours = stringResource(R.string.insights_hours_unit)
+    CollapsibleCard(
+        title = stringResource(R.string.sleep_section_title),
+        sectionId = "sleep",
+        status = {
+            SectionIconAction(
+                Icons.Default.Add,
+                stringResource(R.string.sleep_log_content_desc),
+                onLogSleep,
+                tint = Ledger.colors.accent,
+            )
+        },
+    ) {
+        if (sleepEntries.isEmpty()) {
+            InsightNote(stringResource(R.string.sleep_no_entries))
+            return@CollapsibleCard
+        }
+        val avgQuality = sleepEntries.map { it.quality }.average()
+        val avgDuration = sleepEntries.map { it.durationMinutes }.average()
+        val qualityText = formatLocalizedNumber(avgQuality, 1, minDecimals = 1)
+        InsightFigure(
+            formatLocalizedNumber(avgDuration / 60.0, 1, minDecimals = 1),
+            stringResource(R.string.insights_sleep_duration_figure_label),
+        )
+        InsightGap(8.dp)
+        LedgerRow(
+            label = stringResource(R.string.sleep_avg_quality),
+            value = stringResource(R.string.insights_quality_out_of_10, qualityText),
+            valueColor = Ledger.colors.ink,
+            divider = false,
+            minHeight = 32.dp,
+        )
+        SleepQualityScale(avgQuality, qualityText)
+
+        if (sleepEntries.size >= 3) {
+            SubLabel(stringResource(R.string.sleep_quality_trend))
+            val quality = sleepByDate.map { it.quality.toFloat() }
+            SimpleLineChart(
+                data = quality,
+                color = Ledger.colors.ink,
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                decimals = 1,
+                showRange = true,
+                contentDescription = trendDescription(stringResource(R.string.sleep_quality_trend), quality, ""),
+            )
+            SubLabel(stringResource(R.string.sleep_duration_trend))
+            val duration = sleepByDate.map { it.durationMinutes.toFloat() / 60f }
+            SimpleLineChart(
+                data = duration,
+                color = Ledger.colors.ink,
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                unit = hours,
+                decimals = 1,
+                showRange = true,
+                contentDescription = trendDescription(stringResource(R.string.sleep_duration_trend), duration, hours),
+            )
+        }
+
+        SubLabel(stringResource(R.string.sleep_recent))
+        recentSleep.forEach { entry ->
+            LedgerRow(
+                label = formatIsoDate(entry.entryDate),
+                labelStyle = Ledger.type.rowValueLarge,
+                value =
+                    stringResource(
+                        R.string.insights_sleep_row_value,
+                        formatLocalizedNumber(entry.durationMinutes / 60.0, 1, minDecimals = 1),
+                        formatLocalizedNumber(entry.quality, 1),
+                    ),
+                minHeight = Dimens.TouchTarget,
+                trailing = {
+                    HeaderIconAction(
+                        Icons.Default.Delete,
+                        stringResource(R.string.sleep_delete_content_desc),
+                        { onDelete(entry) },
+                        tint = Ledger.colors.secondary,
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        ruleText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        stringResource(R.string.insights_goal_days_met, row.met, row.eligible),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Sleep and evening eating: how much better (or worse) nights were after a light evening as
+ * the figure, then the light and heavy evenings' average quality as bars on the 0 to 10 scale.
+ */
+@Composable
+private fun EveningEatingSection(correlation: List<SleepFoodCorrelationEntry>) {
+    CollapsibleCard(title = stringResource(R.string.sleep_evening_eating_title), sectionId = "sleepfood") {
+        InsightNote(stringResource(R.string.sleep_evening_eating_description))
+        InsightGap()
+        val withCalories = correlation.filter { it.eveningCalories != null }
+        if (withCalories.size < 3) {
+            InsightNote(stringResource(R.string.insights_need_more_evening_data))
+            return@CollapsibleCard
+        }
+        val avgCalories = withCalories.map { it.eveningCalories!! }.average()
+        val highCalDays = withCalories.filter { it.eveningCalories!! > avgCalories }
+        val lowCalDays = withCalories.filter { it.eveningCalories!! <= avgCalories }
+        val highCalAvgQuality = if (highCalDays.isNotEmpty()) highCalDays.map { it.sleepQuality }.average() else 0.0
+        val lowCalAvgQuality = if (lowCalDays.isNotEmpty()) lowCalDays.map { it.sleepQuality }.average() else 0.0
+        val delta = lowCalAvgQuality - highCalAvgQuality
+
+        InsightFigure(signedNumber(delta, 1), stringResource(R.string.insights_evening_delta_label))
+        InsightGap(8.dp)
+        InsightBarRow(
+            label = stringResource(R.string.sleep_light_evening),
+            suffix = stringResource(R.string.insights_below_avg_cal, avgCalories.formatAsInt()),
+            value = stringResource(R.string.insights_quality_out_of_10, formatLocalizedNumber(lowCalAvgQuality, 1, minDecimals = 1)),
+            progress = (lowCalAvgQuality / 10.0).toFloat(),
+        )
+        InsightBarRow(
+            label = stringResource(R.string.sleep_heavy_evening),
+            suffix = stringResource(R.string.insights_above_avg_cal, avgCalories.formatAsInt()),
+            value = stringResource(R.string.insights_quality_out_of_10, formatLocalizedNumber(highCalAvgQuality, 1, minDecimals = 1)),
+            progress = (highCalAvgQuality / 10.0).toFloat(),
+        )
+        if (kotlin.math.abs(delta) > 0.3) {
+            InsightGap(8.dp)
+            val message =
+                if (delta > 0) {
+                    stringResource(R.string.insights_lighter_evening_correlation).format(delta)
+                } else {
+                    stringResource(R.string.insights_heavier_evening_correlation).format(-delta)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animatedPct)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(color),
-                    )
-                }
-                val misses =
-                    listOfNotNull(
-                        if (row.below > 0) stringResource(R.string.insights_goal_days_below, row.below) else null,
-                        if (row.above > 0) stringResource(R.string.insights_goal_days_above, row.above) else null,
-                    )
-                if (misses.isNotEmpty()) {
-                    Text(
-                        misses.joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
+            InsightNote(message, color = Ledger.colors.ink)
         }
     }
 }

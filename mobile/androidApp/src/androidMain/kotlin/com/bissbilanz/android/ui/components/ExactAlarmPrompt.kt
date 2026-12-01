@@ -7,10 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +44,12 @@ fun rememberExactAlarmsAllowed(): Boolean {
 fun ExactAlarmPrompt() {
     val context = LocalContext.current
     if (rememberExactAlarmsAllowed()) return
-    Column {
-        Text(
-            stringResource(R.string.settings_reminders_exact_missing),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-        )
-        TextButton(onClick = { openExactAlarmSettings(context) }) {
-            Text(stringResource(R.string.settings_reminders_exact_grant))
-        }
+    LedgerNotice(
+        text = stringResource(R.string.settings_reminders_exact_missing),
+        icon = Icons.Outlined.Alarm,
+        tone = NoticeTone.Warning,
+    ) {
+        LinkAction(stringResource(R.string.settings_reminders_exact_grant), { openExactAlarmSettings(context) })
     }
 }
 

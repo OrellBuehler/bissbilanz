@@ -27,6 +27,22 @@ class DateFormatUtilsTest {
     }
 
     @Test
+    fun headerDaySpellsOutWeekdayAndShortMonthWithoutTheCurrentYear() {
+        val monday = LocalDate(2026, 11, 30)
+        val sameYear = LocalDate(2026, 12, 1)
+        assertEquals("Monday, 30 Nov", formatHeaderDay(monday, sameYear, Locale.US))
+        assertEquals("Montag, 30. Nov.", formatHeaderDay(monday, sameYear, Locale.GERMANY))
+    }
+
+    @Test
+    fun headerDayAddsTheYearOfAnotherYear() {
+        val monday = LocalDate(2026, 11, 30)
+        val nextYear = LocalDate(2027, 1, 2)
+        assertEquals("Monday, 30 Nov 2026", formatHeaderDay(monday, nextYear, Locale.US))
+        assertEquals("Montag, 30. Nov. 2026", formatHeaderDay(monday, nextYear, Locale.GERMANY))
+    }
+
+    @Test
     fun isoStringsAreFormattedAndTimestampsUseTheirDatePart() {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.GERMANY)

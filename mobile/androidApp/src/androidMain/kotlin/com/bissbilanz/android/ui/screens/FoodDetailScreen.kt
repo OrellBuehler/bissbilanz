@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -13,9 +12,10 @@ import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,22 +37,47 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.ErrorState
+import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodEditSheet
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPickerSheet
 import com.bissbilanz.android.ui.components.ForceDeleteDialog
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.HeaderTextAction
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerProgressBar
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.MacroColumn
+import com.bissbilanz.android.ui.components.MacroColumns
+import com.bissbilanz.android.ui.components.MacroSplitBar
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.MergeConfirmDialog
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SplitSegment
+import com.bissbilanz.android.ui.components.Stepper
+import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.WhereUsedSheet
+import com.bissbilanz.android.ui.components.ledgerMenuItemColors
+import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.ui.components.servingLabel
+import com.bissbilanz.android.ui.components.unitLabel
 import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.viewmodels.UiMessage
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
 import com.bissbilanz.repository.DeleteOutcome
@@ -63,23 +87,15 @@ import com.bissbilanz.repository.FoodEnrichmentException
 import com.bissbilanz.repository.FoodMergeUnavailableException
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.PreferencesRepository
-import com.bissbilanz.util.formatNutrient
-import com.bissbilanz.util.toDisplayString
+import com.bissbilanz.util.formatAsInt
+import com.bissbilanz.util.mealForCurrentTime
+import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.compose.koinInject
-
-private val NutriScoreA = Color(0xFF038141)
-private val NutriScoreB = Color(0xFF85BB2F)
-private val NutriScoreC = Color(0xFFFECB02)
-private val NutriScoreD = Color(0xFFEE8100)
-private val NutriScoreE = Color(0xFFE63E11)
-
-private val NovaGreen = Color(0xFF038141)
-private val NovaYellow = Color(0xFFFECB02)
-private val NovaOrange = Color(0xFFEE8100)
-private val NovaRed = Color(0xFFE63E11)
-
-private fun onBadgeColor(background: Color): Color = if (background.luminance() > 0.3f) Color(0xFF1B2329) else Color.White
+import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 private fun FoodEnrichOutcome.messageRes() =
     when (this) {
@@ -127,6 +143,11 @@ fun FoodDetailScreen(
     var isLoading by remember { mutableStateOf(true) }
     var loadAttempt by remember { mutableIntStateOf(0) }
     var showLogDialog by rememberSaveable { mutableStateOf(false) }
+    // The amount the screen shows and logs, in servings; the stepper shows it in the food's unit.
+    var servings by rememberSaveable { mutableDoubleStateOf(1.0) }
+    // What is typed into the stepper, kept as typed ("1," or empty) until it is a number again.
+    var typedAmount by rememberSaveable { mutableStateOf<String?>(null) }
+    var showMore by remember { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var deleteConflict by remember { mutableStateOf<DeleteOutcome.Blocked?>(null) }
     var showUsage by rememberSaveable { mutableStateOf(false) }
@@ -191,6 +212,7 @@ fun FoodDetailScreen(
             },
             macros = food?.let { MealPickerMacros(it.calories, it.protein, it.carbs, it.fat, it.fiber) },
             imageUrl = food?.imageUrl,
+            initialServings = servings,
         )
     }
 
@@ -206,12 +228,13 @@ fun FoodDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.food_detail_delete_title)) },
-            text = { Text(stringResource(R.string.food_detail_delete_text, food?.name ?: "")) },
+            title = stringResource(R.string.food_detail_delete_title),
+            text = stringResource(R.string.food_detail_delete_text, food?.name ?: ""),
             confirmButton = {
-                TextButton(
+                DialogAction(
+                    stringResource(R.string.action_delete),
                     onClick = {
                         showDeleteDialog = false
                         scope.launch {
@@ -227,11 +250,11 @@ fun FoodDetailScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                DialogAction(stringResource(R.string.dialog_cancel), { showDeleteDialog = false }, tone = DialogActionTone.Dismiss)
             },
         )
     }
@@ -324,92 +347,162 @@ fun FoodDetailScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val meal = remember { mealForCurrentTime() }
+
+    fun enrich() {
+        val barcode = food?.barcode ?: return
+        if (isEnriching) return
+        isEnriching = true
+        scope.launch {
+            enrichMessage =
+                try {
+                    val result = foodRepo.enrichFood(foodId, barcode)
+                    food = result.food
+                    UiMessage(result.outcome.messageRes())
+                } catch (e: FoodEnrichmentException) {
+                    e.toUiMessage()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    errorReporter.captureException(e)
+                    UiMessage(R.string.food_detail_enrich_failed)
+                }
+            isEnriching = false
+        }
+    }
+
+    // The bar's button logs the shown amount to the meal for the time of day, today; the
+    // menu's "Log with details" keeps the full sheet (meal, day, time, note).
+    fun logNow(f: Food) {
+        scope.launch {
+            try {
+                entryRepo.createEntry(
+                    EntryCreate(
+                        foodId = f.id,
+                        mealType = meal,
+                        servings = servings,
+                        date = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString(),
+                    ),
+                    food = f,
+                )
+                snackbarHostState.showSnackbar(String.format(loggedMessageTemplate, f.name))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                snackbarHostState.showSnackbar(logFailedMessage)
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
                 scrollBehavior = scrollBehavior,
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (food?.isFavorite == true) {
-                            Icon(
-                                Icons.Default.Star,
-                                contentDescription = stringResource(R.string.action_favorite),
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Text(
-                            food?.name ?: stringResource(R.string.food_detail_default_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                title = {},
+                navigationIcon = {
+                    TopBarCloseAction({ navController.popBackStack() })
                 },
-                onBack = { navController.popBackStack() },
                 actions = {
-                    if (food != null) {
-                        if (food?.barcode != null) {
-                            IconButton(
-                                onClick = {
-                                    if (!isEnriching) {
-                                        isEnriching = true
-                                        scope.launch {
-                                            enrichMessage =
-                                                try {
-                                                    val result = foodRepo.enrichFood(foodId, food!!.barcode!!)
-                                                    food = result.food
-                                                    UiMessage(result.outcome.messageRes())
-                                                } catch (e: FoodEnrichmentException) {
-                                                    e.toUiMessage()
-                                                } catch (e: Exception) {
-                                                    if (e is kotlinx.coroutines.CancellationException) throw e
-                                                    errorReporter.captureException(e)
-                                                    UiMessage(R.string.food_detail_enrich_failed)
-                                                }
-                                            isEnriching = false
-                                        }
+                    val f = food
+                    if (f != null) {
+                        HeaderIconAction(
+                            if (f.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            stringResource(R.string.action_favorite),
+                            {
+                                scope.launch {
+                                    try {
+                                        food = foodRepo.toggleFavorite(f.id, !f.isFavorite) ?: f.copy(isFavorite = !f.isFavorite)
+                                    } catch (e: Exception) {
+                                        if (e is kotlinx.coroutines.CancellationException) throw e
+                                        errorReporter.captureException(e)
                                     }
-                                },
-                                enabled = !isEnriching,
-                            ) {
-                                if (isEnriching) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(Icons.Default.AutoAwesome, stringResource(R.string.food_detail_enrich))
                                 }
+                            },
+                        )
+                        Box {
+                            HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.food_detail_more_actions), { showMore = true })
+                            LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.food_detail_log_details)) },
+                                    leadingIcon = { Icon(Icons.Default.Add, null) },
+                                    onClick = {
+                                        showMore = false
+                                        showLogDialog = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                                if (f.barcode != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.food_detail_enrich)) },
+                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
+                                        enabled = !isEnriching,
+                                        onClick = {
+                                            showMore = false
+                                            enrich()
+                                        },
+                                        colors = ledgerMenuItemColors(),
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.food_detail_merge)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CallMerge, null) },
+                                    onClick = {
+                                        showMore = false
+                                        showMergeTargetPicker = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_delete), color = Ledger.colors.destructive) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = Ledger.colors.destructive) },
+                                    onClick = {
+                                        showMore = false
+                                        showDeleteDialog = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
                             }
                         }
-                        IconButton(onClick = { showMergeTargetPicker = true }) {
-                            Icon(Icons.AutoMirrored.Filled.CallMerge, stringResource(R.string.food_detail_merge))
-                        }
-                        IconButton(onClick = { showEditSheet = true }) {
-                            Icon(Icons.Default.Edit, stringResource(R.string.action_edit))
-                        }
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                        }
+                        HeaderTextAction(stringResource(R.string.action_edit), { showEditSheet = true })
                     }
                 },
             )
         },
-        floatingActionButton = {
-            if (food != null) {
-                ExtendedFloatingActionButton(
-                    onClick = { showLogDialog = true },
-                    icon = { Icon(Icons.Default.Add, stringResource(R.string.food_detail_log)) },
-                    text = { Text(stringResource(R.string.food_detail_log_this_food)) },
-                )
+        bottomBar = {
+            val f = food
+            if (f != null) {
+                val step = 0.5
+                BottomActionBar {
+                    Stepper(
+                        value = typedAmount ?: formatLocalizedNumber(servings * f.servingSize, 1),
+                        suffix = " " + unitLabel(f.servingUnit.value),
+                        onValueChange = { text ->
+                            typedAmount = text
+                            text.toLocalizedDoubleOrNull()?.takeIf { it > 0 && f.servingSize > 0 }?.let { servings = it / f.servingSize }
+                        },
+                        onDecrement = {
+                            typedAmount = null
+                            servings = (servings - step).coerceAtLeast(step)
+                        },
+                        onIncrement = {
+                            typedAmount = null
+                            servings += step
+                        },
+                        decrementEnabled = servings > step,
+                        decrementDescription = stringResource(R.string.log_food_less),
+                        incrementDescription = stringResource(R.string.log_food_more),
+                        height = Dimens.BarButtonHeight,
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.food_detail_log_to, mealTypeDisplayName(meal)),
+                        onClick = { logNow(f) },
+                        large = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (isLoading) {
             LoadingScreen()
@@ -437,70 +530,36 @@ fun FoodDetailScreen(
                             Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(16.dp),
+                                .padding(horizontal = Dimens.ScreenPadding)
+                                .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
                     ) {
-                        f.imageUrl?.let { url ->
-                            FoodImage(
-                                imageUrl = url,
-                                contentDescription = f.name,
-                                // Square, the shape the photo was cropped to.
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .size(200.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                            )
+                        if (isEnriching) {
+                            LedgerProgressBar(progress = null)
                             Spacer(modifier = Modifier.height(12.dp))
                         }
-
-                        f.brand?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
-
-                        Text(
-                            stringResource(
-                                R.string.food_detail_serving_size,
-                                f.servingSize.toDisplayString(),
-                                f.servingUnit.name.lowercase(),
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        FoodHeading(f, servings)
+                        Spacer(modifier = Modifier.height(20.dp))
+                        HeroFigure(
+                            value = (f.calories * servings).formatAsInt(),
+                            unit = stringResource(R.string.unit_kcal),
+                            style = Ledger.type.display,
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        MacroSplit(f.protein, f.carbs, f.fat)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        MacroColumns(
+                            columns =
+                                listOf(
+                                    gramsColumn(R.string.macro_protein, f.protein * servings, Ledger.colors.protein),
+                                    gramsColumn(R.string.macro_carbs, f.carbs * servings, Ledger.colors.carbs),
+                                    gramsColumn(R.string.macro_fat, f.fat * servings, Ledger.colors.fat),
+                                    gramsColumn(R.string.macro_fiber, f.fiber * servings, Ledger.colors.fiber),
+                                ),
                         )
 
-                        f.barcode?.let {
-                            Text(
-                                stringResource(R.string.scan_barcode_value, it),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        ExtendedNutrientSections(food = f, visibleNutrients = visibleNutrients, servings = servings)
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Main macros card
-                        AppCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    stringResource(R.string.food_form_macros),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                MacroRow(stringResource(R.string.macro_calories), f.calories, "kcal", CaloriesBlue)
-                                MacroRow(stringResource(R.string.macro_protein), f.protein, "g", ProteinRed)
-                                MacroRow(stringResource(R.string.macro_carbs), f.carbs, "g", CarbsOrange)
-                                MacroRow(stringResource(R.string.macro_fat), f.fat, "g", FatYellow)
-                                MacroRow(stringResource(R.string.macro_fiber), f.fiber, "g", FiberGreen)
-                            }
-                        }
-
-                        ExtendedNutrientSections(food = f, visibleNutrients = visibleNutrients)
-
-                        // Food Quality
                         FoodQualityCard(f)
-
-                        Spacer(modifier = Modifier.height(80.dp))
                     }
                 }
             }
@@ -508,18 +567,78 @@ fun FoodDetailScreen(
     }
 }
 
+/** Brand and the amount shown as the eyebrow, the name below at 30sp, the photo beside them. */
+@Composable
+private fun FoodHeading(
+    food: Food,
+    servings: Double,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val amount =
+                stringResource(
+                    R.string.food_detail_per_amount,
+                    servingLabel(food.servingSize * servings, unitLabel(food.servingUnit.value)),
+                )
+            Eyebrow(listOfNotNull(food.brand?.takeIf { it.isNotBlank() }, amount).joinToString(" · "), maxLines = 2)
+            Text(food.name, style = Ledger.type.titleLarge, color = Ledger.colors.ink)
+        }
+        food.imageUrl?.let { url ->
+            FoodImage(
+                imageUrl = url,
+                contentDescription = food.name,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
+            )
+        }
+    }
+}
+
+/** Calories by macro (protein and carbs at 4 kcal/g, fat at 9) as a split bar. */
+@Composable
+private fun MacroSplit(
+    protein: Double,
+    carbs: Double,
+    fat: Double,
+) {
+    val p = protein * 4
+    val c = carbs * 4
+    val f = fat * 9
+    val total = (p + c + f).takeIf { it > 0 } ?: 1.0
+
+    fun pct(v: Double) = (v / total * 100).roundToInt()
+    MacroSplitBar(
+        segments =
+            listOf(
+                SplitSegment((p / total).toFloat(), Ledger.colors.protein),
+                SplitSegment((c / total).toFloat(), Ledger.colors.carbs),
+                SplitSegment((f / total).toFloat(), Ledger.colors.fat),
+            ),
+        contentDescription = stringResource(R.string.food_detail_split_description, pct(p), pct(c), pct(f)),
+    )
+}
+
+@Composable
+private fun gramsColumn(
+    labelRes: Int,
+    grams: Double,
+    color: Color,
+) = MacroColumn(
+    label = stringResource(labelRes),
+    value = formatLocalizedNumber(grams, 1),
+    suffix = " g",
+    color = color,
+)
+
+/** A group of nutrients as a ledger: section header, then one row per nutrient. */
 @Composable
 fun NutrientCategoryCard(
     title: String,
     nutrients: List<Pair<String, Pair<Double, String>>>,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(8.dp))
-            nutrients.forEach { (label, valueUnit) ->
-                MacroRow(label, valueUnit.first, valueUnit.second)
-            }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(title)
+        nutrients.forEach { (label, valueUnit) ->
+            MacroRow(label, valueUnit.first, valueUnit.second)
         }
     }
 }
@@ -603,7 +722,7 @@ fun ExtendedNutrientSections(
         )
     val filteredFatNutrients = fatNutrients.filterVisible()
     if (filteredFatNutrients.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.CardGap))
         NutrientCategoryCard(stringResource(R.string.nutrient_category_fat_breakdown), filteredFatNutrients)
     }
 
@@ -617,7 +736,7 @@ fun ExtendedNutrientSections(
         )
     val filteredSugarNutrients = sugarNutrients.filterVisible()
     if (filteredSugarNutrients.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.CardGap))
         NutrientCategoryCard(stringResource(R.string.nutrient_category_sugar_carb), filteredSugarNutrients)
     }
 
@@ -642,7 +761,7 @@ fun ExtendedNutrientSections(
         )
     val filteredMineralNutrients = mineralNutrients.filterVisible()
     if (filteredMineralNutrients.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.CardGap))
         NutrientCategoryCard(stringResource(R.string.nutrient_category_mineral), filteredMineralNutrients)
     }
 
@@ -665,7 +784,7 @@ fun ExtendedNutrientSections(
         )
     val filteredVitaminNutrients = vitaminNutrients.filterVisible()
     if (filteredVitaminNutrients.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.CardGap))
         NutrientCategoryCard(stringResource(R.string.nutrient_category_vitamin), filteredVitaminNutrients)
     }
 
@@ -679,29 +798,24 @@ fun ExtendedNutrientSections(
         )
     val filteredOtherNutrients = otherNutrients.filterVisible()
     if (filteredOtherNutrients.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.CardGap))
         NutrientCategoryCard(stringResource(R.string.nutrient_category_other), filteredOtherNutrients)
     }
 }
 
+/** A nutrient line: label, mono amount and unit in the secondary colour, hairline below. */
 @Composable
 fun MacroRow(
     label: String,
     value: Double,
     unit: String,
-    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    @Suppress("UNUSED_PARAMETER") color: Color = Ledger.colors.ink,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, color = color, modifier = Modifier.weight(1f))
-        Text(
-            "${value.formatNutrient()} $unit",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-    }
+    LedgerRow(
+        label = label,
+        value = "${formatLocalizedNumber(value, if (value < 10) 1 else 0)} $unit",
+        minHeight = 38.dp,
+    )
 }
 
 @Composable
@@ -710,173 +824,101 @@ fun FoodQualityCard(food: Food) {
         food.nutriScore != null ||
             food.novaGroup != null ||
             !food.additives.isNullOrEmpty() ||
-            !food.ingredientsText.isNullOrBlank()
+            !food.ingredientsText.isNullOrBlank() ||
+            food.barcode != null
 
     if (!hasQualityInfo) return
 
-    Spacer(modifier = Modifier.height(12.dp))
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.food_detail_quality),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            food.nutriScore?.let { score ->
-                NutriScoreBadge(score)
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            food.novaGroup?.let { group ->
-                NovaGroupBadge(group)
-                if (!food.additives.isNullOrEmpty() || !food.ingredientsText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
-
-            if (!food.additives.isNullOrEmpty()) {
-                AdditivesSection(food.additives!!)
-                if (!food.ingredientsText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
-
-            food.ingredientsText?.takeIf { it.isNotBlank() }?.let { text ->
-                IngredientsSection(text)
-            }
-        }
+    Spacer(modifier = Modifier.height(Dimens.CardGap))
+    SectionHeader(stringResource(R.string.food_detail_quality))
+    food.nutriScore?.let { score ->
+        LedgerRow(label = stringResource(R.string.food_detail_nutriscore), trailing = { NutriScoreLetters(score) })
+    }
+    food.novaGroup?.let { group -> NovaGroupRow(group) }
+    if (!food.additives.isNullOrEmpty()) {
+        AdditivesSection(food.additives!!)
+    }
+    food.ingredientsText?.takeIf { it.isNotBlank() }?.let { text ->
+        IngredientsSection(text)
+    }
+    food.barcode?.let { barcode ->
+        LedgerRow(label = stringResource(R.string.food_detail_barcode), value = barcode)
     }
 }
 
+/** The five Nutri-Score letters, the food's own one on its official colour. */
 @Composable
-private fun NutriScoreBadge(score: String) {
+private fun NutriScoreLetters(score: String) {
     val letters = listOf("A", "B", "C", "D", "E")
-    val colors = listOf(NutriScoreA, NutriScoreB, NutriScoreC, NutriScoreD, NutriScoreE)
     val activeIndex = letters.indexOfFirst { it.equals(score, ignoreCase = true) }
-
-    Column {
-        Text(
-            stringResource(R.string.food_detail_nutriscore),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            letters.forEachIndexed { index, letter ->
-                val isActive = index == activeIndex
-                val bgColor = if (isActive) colors[index] else colors[index].copy(alpha = 0.15f)
-                val textColor = if (isActive) onBadgeColor(colors[index]) else colors[index].copy(alpha = 0.5f)
-                val size = if (isActive) 40.dp else 32.dp
-
-                Box(
-                    modifier =
-                        Modifier
-                            .size(size)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(bgColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        letter,
-                        color = textColor,
-                        style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NovaGroupBadge(group: Int) {
-    val novaInfo =
-        when (group) {
-            1 -> Pair(stringResource(R.string.food_detail_nova_1), NovaGreen)
-            2 -> Pair(stringResource(R.string.food_detail_nova_2), NovaYellow)
-            3 -> Pair(stringResource(R.string.food_detail_nova_3), NovaOrange)
-            4 -> Pair(stringResource(R.string.food_detail_nova_4), NovaRed)
-            else -> return
-        }
-
-    Column {
-        Text(
-            stringResource(R.string.food_detail_nova_group),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        letters.forEachIndexed { index, letter ->
+            val active = index == activeIndex
             Box(
                 modifier =
                     Modifier
-                        .size(36.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(novaInfo.second),
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(Dimens.BarRadius * 2))
+                        .background(if (active) NutriScoreColors[index] else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    letter,
+                    style = Ledger.type.meta,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) onScaleColor(NutriScoreColors[index]) else Ledger.colors.tertiary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NovaGroupRow(group: Int) {
+    val description =
+        when (group) {
+            1 -> stringResource(R.string.food_detail_nova_1)
+            2 -> stringResource(R.string.food_detail_nova_2)
+            3 -> stringResource(R.string.food_detail_nova_3)
+            4 -> stringResource(R.string.food_detail_nova_4)
+            else -> return
+        }
+    LedgerRow(
+        label = stringResource(R.string.food_detail_nova_group),
+        suffix = description,
+        trailing = {
+            Box(
+                modifier =
+                    Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(Dimens.BarRadius * 2))
+                        .background(NovaColors[group - 1]),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     group.toString(),
-                    color = onBadgeColor(novaInfo.second),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = Ledger.type.meta,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onScaleColor(NovaColors[group - 1]),
                 )
             }
-            Text(
-                novaInfo.first,
-                style = MaterialTheme.typography.bodyMedium,
-                color = novaInfo.second,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun AdditivesSection(additives: List<String>) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(R.string.food_detail_additives),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.errorContainer,
-            ) {
-                Text(
-                    additives.size.toString(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            additives.forEach { additive ->
-                val cleaned = formatAdditive(additive)
-                Text(
-                    cleaned,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    LedgerRow(
+        label = stringResource(R.string.food_detail_additives),
+        value = additives.size.toString(),
+        divider = false,
+    )
+    Column(modifier = Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        additives.forEach { additive ->
+            Text(formatAdditive(additive), style = Ledger.type.label, color = Ledger.colors.secondary)
         }
     }
+    HairlineRule()
 }
 
 private fun formatAdditive(raw: String): String {
@@ -898,46 +940,38 @@ private fun IngredientsSection(text: String) {
     var expanded by remember { mutableStateOf(false) }
     val isLong = text.length > 150
 
-    Column {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (isLong) Modifier.clickable { expanded = !expanded }.heightIn(min = 48.dp) else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(if (isLong) Modifier.clickable { expanded = !expanded } else Modifier)
+                .padding(vertical = 10.dp)
+                .animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.food_detail_ingredients),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                modifier = Modifier.weight(1f),
             )
             if (isLong) {
                 Icon(
                     Icons.Default.ExpandMore,
                     contentDescription = stringResource(if (expanded) R.string.food_detail_collapse else R.string.food_detail_expand),
-                    modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+                    tint = Ledger.colors.tertiary,
                 )
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Surface(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(),
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ) {
-            Text(
-                text,
-                modifier = Modifier.padding(10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (isLong && !expanded) 3 else Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text,
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
+            maxLines = if (isLong && !expanded) 3 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
+    HairlineRule()
 }

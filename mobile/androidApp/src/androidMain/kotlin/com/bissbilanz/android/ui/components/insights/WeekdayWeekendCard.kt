@@ -1,105 +1,129 @@
 package com.bissbilanz.android.ui.components.insights
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
-import com.bissbilanz.analytics.DayStats
 import com.bissbilanz.analytics.WeekdayWeekendResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.util.formatAsInt
+import kotlin.math.roundToInt
 
+private const val LABEL_WEIGHT = 1.3f
+
+/**
+ * Weekday vs weekend: the weekend's kcal difference as the figure with its percentage beside
+ * it, then a two-column table of the average calories and macros on weekdays and weekends.
+ */
 @Composable
 fun WeekdayWeekendCard(result: WeekdayWeekendResult) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_weekday_weekend_title), sectionId = "weekday_weekend") {
-            Text(
-                stringResource(R.string.insights_needs_weekday_weekend),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            InsightNote(stringResource(R.string.insights_needs_weekday_weekend))
         }
         return
     }
     CollapsibleCard(title = stringResource(R.string.insights_weekday_weekend_title), sectionId = "weekday_weekend") {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            DayStatsColumn(label = stringResource(R.string.insights_weekday), stats = result.weekday, modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(16.dp))
-            DayStatsColumn(label = stringResource(R.string.insights_weekend), stats = result.weekend, modifier = Modifier.weight(1f))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        val deltaSign = if (result.calorieDelta > 0) "+" else ""
-        Text(
-            stringResource(
-                R.string.insights_weekend_delta,
-                deltaSign,
-                result.calorieDelta.formatAsInt(),
-                deltaSign,
-                result.calorieDeltaPct.formatAsInt(),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        InsightFigure(
+            value = signedNumber(result.calorieDelta.roundToInt().toDouble(), 0),
+            label = stringResource(R.string.insights_kcal_on_weekends),
+            aside = listOf("${signedNumber(result.calorieDeltaPct.roundToInt().toDouble(), 0)}%"),
         )
+        Spacer(Modifier.height(10.dp))
+        ComparisonHeader(stringResource(R.string.insights_weekday), stringResource(R.string.insights_weekend))
+        ComparisonRow(
+            label = stringResource(R.string.macro_calories),
+            weekday = stringResource(R.string.format_kcal, result.weekday.avgCalories.formatAsInt()),
+            weekend = stringResource(R.string.format_kcal, result.weekend.avgCalories.formatAsInt()),
+        )
+        ComparisonRow(stringResource(R.string.macro_protein), grams(result.weekday.avgProtein), grams(result.weekend.avgProtein))
+        ComparisonRow(stringResource(R.string.macro_carbs), grams(result.weekday.avgCarbs), grams(result.weekend.avgCarbs))
+        ComparisonRow(stringResource(R.string.macro_fat), grams(result.weekday.avgFat), grams(result.weekend.avgFat))
+    }
+}
+
+private fun grams(value: Double): String = "${value.formatAsInt()} g"
+
+@Composable
+private fun ComparisonHeader(
+    weekday: String,
+    weekend: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(Modifier.weight(LABEL_WEIGHT))
+        ColumnLabel(weekday)
+        ColumnLabel(weekend)
     }
 }
 
 @Composable
-private fun DayStatsColumn(
+private fun RowScope.ColumnLabel(text: String) {
+    Text(
+        text,
+        modifier = Modifier.weight(1f),
+        style = Ledger.type.caption,
+        color = Ledger.colors.secondary,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun ComparisonRow(
     label: String,
-    stats: DayStats,
-    modifier: Modifier = Modifier,
+    weekday: String,
+    weekend: String,
 ) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.Start) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        MacroStatRow(value = stats.avgCalories.formatAsInt(), unit = stringResource(R.string.insights_kcal_unit), color = CaloriesBlue)
-        MacroStatRow(value = stats.avgProtein.formatAsInt(), unit = stringResource(R.string.insights_g_protein), color = ProteinRed)
-        MacroStatRow(value = stats.avgCarbs.formatAsInt(), unit = stringResource(R.string.insights_g_carbs), color = CarbsOrange)
-        MacroStatRow(value = stats.avgFat.formatAsInt(), unit = stringResource(R.string.insights_g_fat), color = FatYellow)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                label,
+                modifier = Modifier.weight(LABEL_WEIGHT),
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ComparisonValue(weekday)
+            ComparisonValue(weekend)
+        }
+        HairlineRule()
     }
 }
 
 @Composable
-private fun MacroStatRow(
-    value: String,
-    unit: String,
-    color: Color,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = color.macroTextTone(),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            unit,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+private fun RowScope.ComparisonValue(text: String) {
+    Text(
+        text,
+        modifier = Modifier.weight(1f),
+        style = Ledger.type.rowValue,
+        color = Ledger.colors.ink,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+    )
 }

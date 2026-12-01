@@ -1,18 +1,11 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.repository.DeleteOutcome
 
 /**
@@ -53,35 +46,25 @@ fun ForceDeleteDialog(
             supplementCount > 0 -> pluralStringResource(R.plurals.delete_conflict_supplements, supplementCount, supplementCount)
             else -> null
         }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.delete_conflict_title)) },
-        text = {
-            Column {
-                Text(message)
-                if (reason != null) {
-                    Text(
-                        reason,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                TextButton(onClick = onShowUsage, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(stringResource(R.string.where_used_title_used))
-                }
+        title = stringResource(R.string.delete_conflict_title),
+        body = {
+            Text(message)
+            if (reason != null) {
+                Text(reason, color = Ledger.colors.destructive)
             }
+            LinkAction(text = stringResource(R.string.where_used_title_used), icon = null, onClick = onShowUsage)
         },
         confirmButton = {
-            TextButton(
+            DialogAction(
+                text = stringResource(R.string.action_delete_anyway),
                 onClick = onConfirm,
                 enabled = !outcome.forceUnavailable,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.action_delete_anyway)) }
+                tone = DialogActionTone.Destructive,
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.dialog_cancel)) }
-        },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onCancel, tone = DialogActionTone.Dismiss) },
     )
 }
 
@@ -95,15 +78,11 @@ fun RecipeDeleteBlockedDialog(
     onShowUsage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recipe_delete_blocked_title)) },
-        text = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },
-        confirmButton = {
-            TextButton(onClick = onShowUsage) { Text(stringResource(R.string.where_used_title_logged)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_ok)) }
-        },
+        title = stringResource(R.string.recipe_delete_blocked_title),
+        body = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },
+        confirmButton = { DialogAction(text = stringResource(R.string.where_used_title_logged), onClick = onShowUsage) },
+        dismissButton = { DialogAction(stringResource(R.string.dialog_ok), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }

@@ -1,24 +1,21 @@
 package com.bissbilanz.android.ui.components
 
 import android.Manifest
-import android.app.TimePickerDialog
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -27,7 +24,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.health.HealthSyncPreferences
 import com.bissbilanz.android.reminders.ReminderNotifier
 import com.bissbilanz.android.ui.openNotificationSettings
-import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.api.generated.model.Reminder
 import com.bissbilanz.api.generated.model.ReminderCreate
 import com.bissbilanz.api.generated.model.ReminderUpdate
@@ -65,6 +62,7 @@ fun ReminderEditSheet(
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val isEditing = reminderId != null
 
     var kind by rememberSaveable { mutableStateOf(Reminder.Kind.weight) }
@@ -109,13 +107,17 @@ fun ReminderEditSheet(
     val isValid = weekdays.isNotEmpty() && (kind != Reminder.Kind.meal || mealType.isNotBlank())
 
     if (showDeleteDialog && reminderId != null) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.reminders_delete_title)) },
-            text = { Text(stringResource(R.string.reminders_delete_text)) },
+            title = stringResource(R.string.reminders_delete_title),
+            text = stringResource(R.string.reminders_delete_text),
+            dismissButton = {
+                DialogAction(stringResource(R.string.dialog_cancel), { showDeleteDialog = false }, tone = DialogActionTone.Dismiss)
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogAction(
+                    stringResource(R.string.action_delete),
+                    {
                         scope.launch {
                             try {
                                 reminderRepo.deleteReminder(reminderId)
@@ -130,232 +132,193 @@ fun ReminderEditSheet(
                             }
                         }
                     },
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                ) { Text(stringResource(R.string.action_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                    tone = DialogActionTone.Destructive,
+                )
             },
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            Column(
-                modifier =
-                    Modifier
-                        .padding(horizontal = Dimens.SheetHorizontalPadding)
-                        .padding(bottom = Dimens.SheetBottomPadding)
-                        .imePadding()
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        if (isEditing) stringResource(R.string.reminders_edit) else stringResource(R.string.reminders_add),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+    val parsedTime = SupplementSchedule.parseReminderTime(time)
+    if (showTimePicker) {
+        LedgerTimePickerDialog(
+            initialHour = parsedTime?.hour ?: 8,
+            initialMinute = parsedTime?.minute ?: 0,
+            title = stringResource(R.string.reminders_time),
+            is24Hour = true,
+            onConfirm = { hour, minute ->
+                time = "%02d:%02d".format(hour, minute)
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false },
+        )
+    }
+
+    fun save() {
+        if (!isValid) return
+        isSaving = true
+        scope.launch {
+            try {
+                if (isEditing) {
+                    val id = reminderId ?: return@launch
+                    reminderRepo.updateReminder(
+                        id,
+                        ReminderUpdate(
+                            kind = ReminderUpdate.Kind.valueOf(kind.name),
+                            mealType = if (kind == Reminder.Kind.meal) mealType else null,
+                            time = time,
+                            weekdays = weekdays.sorted(),
+                            enabled = enabled,
+                        ),
                     )
-                    if (isEditing) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                Icons.Default.Delete,
-                                stringResource(R.string.action_delete),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
+                } else {
+                    // Adding the first reminder is the moment of intent for
+                    // POST_NOTIFICATIONS — asking at launch, before any
+                    // expressed interest, is the surest way to a permanent
+                    // deny. Reminder times save regardless of the
+                    // permission; only this phone's delivery is gated.
+                    if (!hasExistingReminders &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !ReminderNotifier.hasPermission(context)
+                    ) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    reminderRepo.createReminder(
+                        ReminderCreate(
+                            kind = ReminderCreate.Kind.valueOf(kind.name),
+                            time = time,
+                            mealType = if (kind == Reminder.Kind.meal) mealType else null,
+                            weekdays = weekdays.sorted(),
+                            enabled = enabled,
+                        ),
+                    )
+                }
+                sheetState.hide()
+                onSaved()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                errorMessage = saveFailedMessage
+            }
+            isSaving = false
+        }
+    }
+
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = stringResource(if (isEditing) R.string.reminders_edit else R.string.reminders_add),
+            onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+            eyebrow = stringResource(R.string.reminders_title),
+            actions = {
+                if (isEditing) {
+                    HeaderIconAction(
+                        icon = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
+                        onClick = { showDeleteDialog = true },
+                        tint = Ledger.colors.destructive,
+                    )
+                }
+            },
+            bottomBar =
+                if (isLoading) {
+                    null
+                } else {
+                    {
+                        PrimaryButton(
+                            onClick = { save() },
+                            enabled = !isSaving && isValid,
+                            large = true,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (isSaving) {
+                                InlineSpinner()
+                            } else {
+                                Text(stringResource(R.string.reminders_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
-                }
-
+                },
+        ) {
+            if (isLoading) {
+                LedgerLoadingRow(Modifier.padding(vertical = 24.dp))
+            } else {
+                HairlineRule()
                 val kindOptions =
                     listOf(
                         stringResource(R.string.reminders_kind_weight) to Reminder.Kind.weight,
                         stringResource(R.string.reminders_kind_meal) to Reminder.Kind.meal,
                         stringResource(R.string.reminders_kind_sleep) to Reminder.Kind.sleep,
                     )
-                ChoiceDropdown(
+                val healthHint =
+                    when {
+                        kind == Reminder.Kind.weight && healthPrefs.readWeight -> stringResource(R.string.reminders_health_hint_weight)
+                        kind == Reminder.Kind.sleep && healthPrefs.readSleep -> stringResource(R.string.reminders_health_hint_sleep)
+                        else -> null
+                    }
+                ChoiceRow(
                     label = stringResource(R.string.reminders_kind),
+                    supportingText = healthHint,
                     selectedLabel = kindOptions.first { it.second == kind }.first,
                     options = kindOptions,
                     onSelect = { kind = it },
                 )
 
-                if (kind == Reminder.Kind.weight && healthPrefs.readWeight) {
-                    Text(
-                        stringResource(R.string.reminders_health_hint_weight),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (kind == Reminder.Kind.sleep && healthPrefs.readSleep) {
-                    Text(
-                        stringResource(R.string.reminders_health_hint_sleep),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
                 if (kind == Reminder.Kind.meal) {
-                    Text(stringResource(R.string.reminders_meal_type), style = MaterialTheme.typography.labelLarge)
-                    ChoiceDropdown(
+                    ChoiceRow(
+                        label = stringResource(R.string.reminders_meal_type),
                         selectedLabel = mealTypeDisplayName(mealType),
                         options = mealTypeOptions.map { mealTypeDisplayName(it) to it },
                         onSelect = { mealType = it },
                     )
                 }
 
-                Text(stringResource(R.string.reminders_time), style = MaterialTheme.typography.labelLarge)
-                val parsedTime = SupplementSchedule.parseReminderTime(time)
-                OutlinedButton(
-                    onClick = {
-                        TimePickerDialog(
-                            context,
-                            { _, hour, minute -> time = "%02d:%02d".format(hour, minute) },
-                            parsedTime?.hour ?: 8,
-                            parsedTime?.minute ?: 0,
-                            true,
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(time) }
+                PickerRow(
+                    label = stringResource(R.string.reminders_time),
+                    value = time,
+                    onClick = { showTimePicker = true },
+                    icon = Icons.Default.Schedule,
+                )
 
-                Text(stringResource(R.string.reminders_weekdays), style = MaterialTheme.typography.labelLarge)
-                val dayLabels = weekdayLabels()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    dayLabels.forEachIndexed { day, label ->
-                        FilterChip(
-                            selected = day in weekdays,
-                            onClick = {
-                                weekdays = if (day in weekdays) weekdays - day else (weekdays + day).sorted()
-                            },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                SettingSubheader(stringResource(R.string.reminders_weekdays))
+                LedgerWeekdayPicker(
+                    labels = weekdayLabels(),
+                    selected = weekdays,
+                    onToggle = { day ->
+                        weekdays = if (day in weekdays) weekdays - day else (weekdays + day).sorted()
+                    },
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
                 if (weekdays.isEmpty()) {
-                    Text(
+                    SettingCaption(
                         stringResource(R.string.reminders_days_required),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        Modifier.padding(bottom = 10.dp),
+                        color = Ledger.colors.destructive,
                     )
                 }
+                HairlineRule()
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.reminders_enabled))
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
-                }
+                SettingToggleRow(
+                    label = stringResource(R.string.reminders_enabled),
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                )
 
                 if (!notificationsEnabled) {
-                    Text(
-                        stringResource(R.string.settings_reminders_permission_missing),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    TextButton(onClick = { openNotificationSettings(context) }) {
-                        Text(stringResource(R.string.settings_reminders_permission_grant))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LedgerNotice(
+                        text = stringResource(R.string.settings_reminders_permission_missing),
+                        icon = Icons.Outlined.NotificationsOff,
+                        tone = NoticeTone.Warning,
+                    ) {
+                        LinkAction(stringResource(R.string.settings_reminders_permission_grant), { openNotificationSettings(context) })
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
                 ExactAlarmPrompt()
 
                 errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    SettingCaption(it, Modifier.padding(top = 12.dp), color = Ledger.colors.destructive)
                 }
-
-                if (isSaving) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-
-                SheetActionRow {
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Button(
-                        onClick = {
-                            if (!isValid) return@Button
-                            isSaving = true
-                            scope.launch {
-                                try {
-                                    if (isEditing) {
-                                        val id = reminderId ?: return@launch
-                                        reminderRepo.updateReminder(
-                                            id,
-                                            ReminderUpdate(
-                                                kind = ReminderUpdate.Kind.valueOf(kind.name),
-                                                mealType = if (kind == Reminder.Kind.meal) mealType else null,
-                                                time = time,
-                                                weekdays = weekdays.sorted(),
-                                                enabled = enabled,
-                                            ),
-                                        )
-                                    } else {
-                                        // Adding the first reminder is the moment of intent for
-                                        // POST_NOTIFICATIONS — asking at launch, before any
-                                        // expressed interest, is the surest way to a permanent
-                                        // deny. Reminder times save regardless of the
-                                        // permission; only this phone's delivery is gated.
-                                        if (!hasExistingReminders &&
-                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                            !ReminderNotifier.hasPermission(context)
-                                        ) {
-                                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                        reminderRepo.createReminder(
-                                            ReminderCreate(
-                                                kind = ReminderCreate.Kind.valueOf(kind.name),
-                                                time = time,
-                                                mealType = if (kind == Reminder.Kind.meal) mealType else null,
-                                                weekdays = weekdays.sorted(),
-                                                enabled = enabled,
-                                            ),
-                                        )
-                                    }
-                                    sheetState.hide()
-                                    onSaved()
-                                } catch (e: Exception) {
-                                    if (e is kotlinx.coroutines.CancellationException) throw e
-                                    errorReporter.captureException(e)
-                                    errorMessage = saveFailedMessage
-                                }
-                                isSaving = false
-                            }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        enabled = !isSaving && isValid,
-                    ) {
-                        Text(stringResource(R.string.reminders_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

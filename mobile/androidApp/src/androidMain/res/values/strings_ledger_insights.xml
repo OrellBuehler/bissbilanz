@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Row labels, verdicts and scale descriptions for the Ledger insight cards (TEF, protein
+  distribution, front-loading, calorie cycling, weekday vs weekend, meal regularity).
+  Android merges every file in values/, so these resolve exactly like the ones in strings.xml.
+-->
+<resources>
+
+    <!-- Thermic effect of food -->
+    <string name="insights_kcal_per_day_unit">kcal/day</string>
+    <string name="insights_tef_share_label">Share of calories burned in digestion</string>
+
+    <!-- Protein distribution -->
+    <string name="insights_distribution_even">Even</string>
+    <string name="insights_distribution_mixed">Mixed</string>
+    <string name="insights_distribution_uneven">Uneven</string>
+    <string name="insights_protein_distribution_scale_description">Protein distribution score %1$s of 100</string>
+    <string name="insights_avg_per_meal_label">Average per meal</string>
+    <string name="insights_meals_below_threshold_label">Meals below threshold</string>
+
+    <!-- Calorie front-loading -->
+    <string name="insights_front_loading_before">Before 2pm</string>
+    <string name="insights_front_loading_after">After 2pm</string>
+    <string name="insights_front_loading_split_description">%1$d percent of calories before 2pm, %2$d percent after</string>
+    <string name="insights_front_loading_days_label">Front-loaded days</string>
+
+    <!-- Calorie cycling -->
+    <string name="insights_kcal_avg_daily">kcal avg daily</string>
+    <string name="insights_std_deviation_label">Standard deviation</string>
+    <string name="insights_high_days_label">High days</string>
+    <string name="insights_low_days_label">Low days</string>
+
+    <!-- Weekday vs weekend -->
+    <string name="insights_kcal_on_weekends">kcal on weekends</string>
+
+    <!-- Meal regularity -->
+    <string name="insights_meal_regularity_scale_description">Meal regularity score %1$s of 100</string>
+
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added by the Ledger redesign of settings, account, sync and tools. -->
+<resources>
+    <string name="settings_section_food">Lebensmittel &amp; Rezepte</string>
+    <string name="settings_section_tracking">Erfassung</string>
+    <string name="settings_section_analysis">Auswertung</string>
+    <string name="settings_section_integrations">Integrationen</string>
+    <string name="settings_section_personalization">Personalisierung</string>
+    <string name="settings_section_help">Hilfe</string>
+    <string name="settings_ai_task_processor_label">Verarbeitung durch</string>
+    <string name="settings_activity_credit_label">Anrechnung</string>
+    <string name="pending_sync_waiting_title">Wartet auf Upload</string>
+    <string name="maintenance_weeks">%1$d Wo.</string>
+    <string name="maintenance_muscle">Muskeln</string>
+    <string name="maintenance_fat">Fett</string>
+    <string name="food_package_summary_title">In diesem Paket</string>
+    <string name="food_package_conflicts_title">Konflikte</string>
+    <string name="reminders_list_title">Deine Erinnerungen</string>
+    <string name="dashboard_layout_widgets">Dashboard-Widgets</string>
+    <string name="ledger_status_title">Status</string>
+    <string name="food_package_action_label">Aktion</string>
+</resources>
