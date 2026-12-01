@@ -16,8 +16,16 @@ func formatSleepQuality(_ quality: Double) -> String {
     MacroFormat.nutrient(quality)
 }
 
+/// Hours with one decimal, the figure style of a sleep duration ("7.5").
+func formatSleepHours(_ minutes: Int) -> String {
+    String(format: "%.1f", Double(minutes) / 60)
+}
+
 struct SleepView: View {
     @Environment(SleepRepository.self) private var sleepRepository
+    /// Pushed (dashboard, Settings) or in a sheet rather than a tab root: the
+    /// native bar stays then, with its back button.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var entries: [SleepEntry] = []
     @State private var isLoading = true
@@ -26,27 +34,10 @@ struct SleepView: View {
     @State private var selectedRange = 30
     @State private var errorMessage: String?
     @State private var showTipHelp = false
+    @State private var showsHistory = false
     private let healthImportTip = HealthImportSleepTip()
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
-    private enum RangeOption: Int, CaseIterable, Identifiable {
-        case week = 7
-        case month = 30
-        case quarter = 90
-
-        var id: Int {
-            rawValue
-        }
-
-        var label: String {
-            switch self {
-            case .week: "7d"
-            case .month: "30d"
-            case .quarter: "90d"
-            }
-        }
-    }
+    private static let historyPreviewCount = 5
 
     /// Compares the day strings instead of parsing them; see `DateFormatting.chronological`.
     private var chartEntries: [SleepEntry] {
@@ -56,39 +47,85 @@ struct SleepView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if isLoading {
-                    LoadingView()
-                } else if entries.isEmpty {
-                    ContentUnavailableView(
-                        L10n.sleep,
-                        systemImage: "bed.double",
-                        description: Text(L10n.noEntriesYet)
-                    )
-                } else {
-                    List {
-                        TipView(healthImportTip) { action in
-                            guard action.id == "learn_more" else { return }
-                            showTipHelp = true
+            List {
+                if !isPresented {
+                    LedgerScreenHeader(title: L10n.sleep) {
+                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logSleep) {
+                            showAddSheet = true
                         }
-                        statsSection
-                        if chartEntries.count >= 2 { chartSection }
-                        historySection
                     }
-                    .brandForm()
-                    .listStyle(.insetGrouped)
+                    .ledgerBlockRow(top: 8)
+                }
+                if isLoading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                        .ledgerBlockRow()
+                } else if entries.isEmpty {
+                    LedgerEmptyState(title: L10n.sleep, message: L10n.noEntriesYet) {
+                        Button(L10n.logSleep) { showAddSheet = true }
+                            .buttonStyle(.ledgerPrimary)
+                    }
+                    .ledgerBlockRow()
+                } else {
+                    TipView(healthImportTip) { action in
+                        guard action.id == "learn_more" else { return }
+                        showTipHelp = true
+                    }
+                    .ledgerTip()
+                    .ledgerBlockRow(top: 8)
+                    if let latest = entries.first {
+                        SleepHeadline(latest: latest, entries: entries)
+                            .ledgerBlockRow(top: isPresented ? 12 : 18)
+                    }
+                    LedgerSegmentedRange(
+                        selection: $selectedRange,
+                        options: [7, 30, 90],
+                        label: { L10n.ledgerRangeShort($0) },
+                        accessibilityLabel: L10n.range
+                    )
+                    .ledgerBlockRow(top: 24)
+                    SleepCharts(entries: chartEntries)
+                        .ledgerBlockRow(top: 22)
+                    LedgerSectionHeader(L10n.history) {
+                        LedgerSectionTotal("\(entries.count)")
+                    }
+                    .ledgerBlockRow(top: 26)
+                    ForEach(entries.prefix(Self.historyPreviewCount)) { entry in
+                        SleepEntryRow(entry: entry) {
+                            editingEntry = entry
+                        } onDelete: {
+                            Task { await deleteEntry(entry) }
+                        }
+                        .ledgerListRow()
+                    }
+                    if entries.count > Self.historyPreviewCount {
+                        LedgerShowAllRow(count: entries.count) { showsHistory = true }
+                            .ledgerListRow()
+                    }
+                }
+                Color.clear
+                    .ledgerListEnd()
+            }
+            .ledgerList()
+            .environment(\.defaultMinListRowHeight, 0)
+            .ledgerStatusBarBackground()
+            .navigationTitle(L10n.sleep)
+            .ledgerNavigationBar(isRoot: !isPresented)
+            .toolbar {
+                if isPresented {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showAddSheet = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel(L10n.logSleep)
+                    }
                 }
             }
-            .navigationTitle(L10n.sleep)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showAddSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel(L10n.logSleep)
-                }
+            .navigationDestination(isPresented: $showsHistory) {
+                SleepHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
                 AddSleepSheet {
@@ -112,6 +149,9 @@ struct SleepView: View {
                 HealthImportSleepTip.isImportDisabled = !UserDefaults.standard.bool(
                     forKey: HealthKitService.readSleepEnabledKey
                 )
+                #if DEBUG
+                if StoreScreenshotSeed.presents("sleep-add") { showAddSheet = true }
+                #endif
             }
             .alert(
                 L10n.error,
@@ -124,181 +164,11 @@ struct SleepView: View {
         }
     }
 
-    // MARK: - Summary Cards
-
-    /// Entries from the last 7 calendar days, backing the average card.
-    private var recentEntries: [SleepEntry] {
-        let cutoffDay = DateFormatting.isoDay(daysBefore: 7)
-        return entries.filter { $0.entryDate > cutoffDay }
-    }
-
-    private var statsSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                lastNightCard
-                averageCard
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-        }
-    }
-
-    private var lastNightCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.lastNight)
-                .font(.ledger(.caption))
-                .foregroundStyle(.secondary)
-            Text(formatSleepDuration(entries.first?.durationMinutes ?? 0))
-                .font(.ledger(.title2))
-                .fontWeight(.bold)
-                .foregroundStyle(Color.indigo.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(latestDateText)
-                .font(.ledger(.caption2))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.lastNight)
-        .accessibilityValue("\(formatSleepDuration(entries.first?.durationMinutes ?? 0)), \(latestDateText)")
-    }
-
-    private var latestDateText: String {
-        guard let latest = entries.first else { return "" }
-        if let date = DateFormatting.date(from: latest.entryDate) {
-            return DateFormatting.displayString(from: date)
-        }
-        return latest.entryDate
-    }
-
-    private var averageCard: some View {
-        let recent = recentEntries
-        let avgMinutes = recent.isEmpty
-            ? 0
-            : recent.map(\.durationMinutes).reduce(0, +) / recent.count
-        let avgQuality = recent.isEmpty
-            ? 0
-            : Double(recent.map(\.quality).reduce(0, +)) / Double(recent.count)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.sevenDayAverage)
-                .font(.ledger(.caption))
-                .foregroundStyle(.secondary)
-            Text(recent.isEmpty ? "—" : formatSleepDuration(avgMinutes))
-                .font(.ledger(.title2))
-                .fontWeight(.bold)
-                .foregroundStyle(Color.purple.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(recent.isEmpty ? "" : "\(L10n.sleepQuality) \(String(format: "%.1f", avgQuality))/10")
-                .font(.ledger(.caption2))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.sevenDayAverage)
-        .accessibilityValue(
-            recent.isEmpty
-                ? L10n.noEntries
-                : "\(formatSleepDuration(avgMinutes)), \(L10n.sleepQuality) \(String(format: "%.1f", avgQuality))/10"
-        )
-    }
-
-    // MARK: - Chart Section
-
-    private var chartSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.trend)
-                    .font(.ledger(.headline))
-
-                Picker(L10n.range, selection: $selectedRange) {
-                    ForEach(RangeOption.allCases) { option in
-                        Text(option.label).tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                Chart {
-                    ForEach(chartEntries) { entry in
-                        if let date = DateFormatting.date(from: entry.entryDate) {
-                            BarMark(
-                                x: .value("Date", date, unit: .day),
-                                y: .value(L10n.sleepDuration, Double(entry.durationMinutes) / 60)
-                            )
-                            .foregroundStyle(.indigo)
-                            .cornerRadius(2)
-                        }
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisValueLabel {
-                            if let hours = value.as(Double.self) {
-                                Text("\(hours, specifier: "%.0f")h")
-                                    .font(.ledger(.caption2))
-                            }
-                        }
-                        AxisGridLine()
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
-                        AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                        AxisGridLine()
-                    }
-                }
-                .frame(height: 200)
-                .accessibilityLabel(L10n.trend)
-                .accessibilityValue(sleepChartAccessibilitySummary)
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
-    /// Read before a VoiceOver user swipes through each night.
-    private var sleepChartAccessibilitySummary: String {
-        let chartEntries = chartEntries
-        guard !chartEntries.isEmpty else { return L10n.noEntries }
-        let avgMinutes = chartEntries.map(\.durationMinutes).reduce(0, +) / chartEntries.count
-        return "\(L10n.average): \(formatSleepDuration(avgMinutes))"
-    }
-
-    // MARK: - History Section
-
-    private static let historyPreviewCount = 5
-
-    private var historySection: some View {
-        Section(L10n.history) {
-            ForEach(entries.prefix(Self.historyPreviewCount)) { entry in
-                SleepEntryRow(entry: entry) {
-                    editingEntry = entry
-                } onDelete: {
-                    Task { await deleteEntry(entry) }
-                }
-            }
-            if entries.count > Self.historyPreviewCount {
-                NavigationLink {
-                    SleepHistoryView()
-                } label: {
-                    HStack {
-                        Text(L10n.showAll)
-                        Spacer()
-                        Text("\(entries.count)")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: - Data Loading
 
     /// showSpinner only on first load: flipping isLoading during pull-to-refresh
-    /// swaps the List out for LoadingView, which kills the refresh gesture and
-    /// leaves the spinner stuck.
+    /// swaps the rows out for the spinner, which kills the refresh gesture and
+    /// leaves it stuck.
     private func loadEntries(showSpinner: Bool = false) async {
         entries = sleepRepository.entries()
         if showSpinner { isLoading = entries.isEmpty }
@@ -324,49 +194,244 @@ struct SleepView: View {
     }
 }
 
+// MARK: - Headline
+
+/// Last night's duration as the display figure under "Last night · day", its
+/// quality, then the 7-day averages as columns.
+private struct SleepHeadline: View {
+    let latest: SleepEntry
+    let entries: [SleepEntry]
+
+    /// Entries from the last 7 calendar days, backing the averages.
+    private var recentEntries: [SleepEntry] {
+        let cutoffDay = DateFormatting.isoDay(daysBefore: 7)
+        return entries.filter { $0.entryDate > cutoffDay }
+    }
+
+    private var eyebrow: String {
+        "\(L10n.lastNight) \u{00B7} \(LedgerDayLabel.text(for: latest.entryDate))"
+    }
+
+    private var averageColumns: [LedgerMacroColumn] {
+        let recent = recentEntries
+        guard !recent.isEmpty else { return [] }
+        let avgMinutes = recent.map(\.durationMinutes).reduce(0, +) / recent.count
+        let avgQuality = recent.map(\.quality).reduce(0, +) / Double(recent.count)
+        return [
+            LedgerMacroColumn(
+                id: "duration",
+                label: L10n.sevenDayAverage,
+                value: formatSleepHours(avgMinutes),
+                suffix: " h",
+                accessibilityValue: formatSleepDuration(avgMinutes)
+            ),
+            LedgerMacroColumn(
+                id: "quality",
+                label: L10n.ledgerBodyAvgQuality,
+                value: String(format: "%.1f", avgQuality),
+                suffix: "/10"
+            ),
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(eyebrow)
+                .ledgerType(.eyebrow)
+                .foregroundStyle(Ledger.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            LedgerHeroNumber(
+                value: formatSleepHours(latest.durationMinutes),
+                unit: L10n.ledgerBodyHoursUnit,
+                valueColor: Ledger.ink,
+                type: .display
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.lastNight)
+            .accessibilityValue(formatSleepDuration(latest.durationMinutes))
+            Text(L10n.ledgerBodyQualityValue(formatSleepQuality(latest.quality)))
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+            let columns = averageColumns
+            if !columns.isEmpty {
+                LedgerMacroColumns(columns: columns)
+                    .padding(.top, 14)
+            }
+        }
+    }
+}
+
+// MARK: - Charts
+
+/// Hours slept per night as ink bars, then the quality per night as an ink
+/// line on its 0–10 axis.
+private struct SleepCharts: View {
+    let entries: [SleepEntry]
+
+    private var chartPoints: [(date: Date, hours: Double, quality: Double)] {
+        entries.compactMap { entry in
+            guard let date = DateFormatting.date(from: entry.entryDate) else { return nil }
+            return (date: date, hours: Double(entry.durationMinutes) / 60, quality: entry.quality)
+        }
+    }
+
+    /// Read before a VoiceOver user swipes through each night.
+    private var durationSummary: String {
+        guard !entries.isEmpty else { return L10n.noEntries }
+        let avgMinutes = entries.map(\.durationMinutes).reduce(0, +) / entries.count
+        return "\(L10n.average): \(formatSleepDuration(avgMinutes))"
+    }
+
+    var body: some View {
+        let points = chartPoints
+        VStack(alignment: .leading, spacing: 12) {
+            LedgerSectionHeader(L10n.ledgerBodyDurationTrend)
+            if points.count >= 2 {
+                SleepDurationChart(points: points.map { (date: $0.date, hours: $0.hours) })
+                    .frame(height: 180)
+                    .accessibilityLabel(L10n.ledgerBodyDurationTrend)
+                    .accessibilityValue(durationSummary)
+                LedgerSectionHeader(L10n.ledgerBodyQualityTrend)
+                    .padding(.top, 16)
+                SleepQualityChart(points: points.map { (date: $0.date, quality: $0.quality) })
+                    .frame(height: 140)
+                    .accessibilityLabel(L10n.ledgerBodyQualityTrend)
+            } else {
+                Text(L10n.insightsNotEnoughData)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .padding(.vertical, 8)
+            }
+        }
+    }
+}
+
+private struct SleepDurationChart: View {
+    let points: [(date: Date, hours: Double)]
+
+    var body: some View {
+        let dateFormat = LedgerDayLabel.axisDateFormat
+        Chart {
+            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                BarMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value(L10n.sleepDuration, point.hours)
+                )
+                .foregroundStyle(Ledger.ink)
+                .cornerRadius(Ledger.Radius.segment)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(Ledger.hairline)
+                AxisValueLabel {
+                    if let hours = value.as(Double.self) {
+                        Text(String(format: "%.0f", hours))
+                            .font(.ledgerMono(.caption2))
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisValueLabel(format: dateFormat)
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        // Room for the last date label, which starts at the last bar.
+        .chartXScale(range: .plotDimension(endPadding: 28))
+    }
+}
+
+private struct SleepQualityChart: View {
+    let points: [(date: Date, quality: Double)]
+
+    var body: some View {
+        let dateFormat = LedgerDayLabel.axisDateFormat
+        Chart {
+            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                LineMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value(L10n.sleepQuality, point.quality)
+                )
+                .foregroundStyle(Ledger.ink)
+                .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                PointMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value(L10n.sleepQuality, point.quality)
+                )
+                .foregroundStyle(Ledger.ink)
+                .symbolSize(14)
+            }
+        }
+        .chartYScale(domain: 0 ... 10)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0.0, 5.0, 10.0]) { _ in
+                AxisGridLine().foregroundStyle(Ledger.hairline)
+                AxisValueLabel()
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisValueLabel(format: dateFormat)
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .chartXScale(range: .plotDimension(endPadding: 28))
+    }
+}
+
 // MARK: - Entry Row
 
-/// One history row — shared by the preview list on the sleep page and the
-/// full history subpage.
+/// One history row — shared by the preview ledger on the sleep page and the
+/// full history subpage: the day in mono with any note under it, then the
+/// duration and the quality out of 10.
 struct SleepEntryRow: View {
     let entry: SleepEntry
     let onEdit: () -> Void
     let onDelete: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
+
+    private var dateText: String {
+        LedgerDayLabel.medium(isoDay: entry.entryDate)
+    }
 
     var body: some View {
         Button(action: onEdit) {
-            HStack {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if let date = DateFormatting.date(from: entry.entryDate) {
-                        Text(DateFormatting.displayString(from: date))
-                            .font(.ledger(.body))
-                            .foregroundStyle(.primary)
-                    } else {
-                        Text(entry.entryDate)
-                            .font(.ledger(.body))
-                            .foregroundStyle(.primary)
-                    }
+                    Text(dateText)
+                        .ledgerType(.rowValueLarge)
+                        .foregroundStyle(Ledger.ink)
                     if let notes = entry.notes, !notes.isEmpty {
                         Text(notes)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.tertiary)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
                             .lineLimit(1)
                     }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(formatSleepDuration(entry.durationMinutes))
-                        .foregroundStyle(.secondary)
+                        .ledgerType(.rowValueLarge)
+                        .foregroundStyle(Ledger.ink)
                     Text("\(formatSleepQuality(entry.quality))/10")
-                        .font(.ledger(.caption))
-                        .foregroundStyle(Color.purple.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.secondary)
                 }
             }
+            .padding(.vertical, 8)
+            .frame(minHeight: minHeight)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .combine)
         // Lets Siri resolve "this entry" against the row on screen (iOS 18.4+;
         // a no-op before).
@@ -402,14 +467,17 @@ struct SleepHistoryView: View {
                 } onDelete: {
                     Task { await deleteEntry(entry) }
                 }
+                .ledgerListRow()
                 .onAppear {
                     if entry.id == entries.last?.id {
                         loadNextPage()
                     }
                 }
             }
+            Color.clear
+                .ledgerListEnd()
         }
-        .brandForm()
+        .ledgerList()
         .navigationTitle(L10n.history)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -481,9 +549,6 @@ struct AddSleepSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
     init(existingEntry: SleepEntry? = nil, onSaved: @escaping () -> Void) {
         self.existingEntry = existingEntry
         self.onSaved = onSaved
@@ -499,92 +564,42 @@ struct AddSleepSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(L10n.sleepDuration) {
-                    // Clock-style hour/minute wheels (like the Apple Clock timer)
-                    // instead of free-text fields.
-                    HStack(spacing: 0) {
-                        Picker(L10n.hours, selection: $hours) {
-                            ForEach(0 ..< 24, id: \.self) { hour in
-                                Text("\(hour) \(L10n.hoursShort)").tag(hour)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-
-                        Picker(L10n.minutes, selection: $minutes) {
-                            ForEach(0 ..< 60, id: \.self) { minute in
-                                Text("\(minute) \(L10n.minutesShort)").tag(minute)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-                    }
-                    .frame(height: 160)
+            List {
+                LedgerScreenHeader(
+                    eyebrow: L10n.sleep,
+                    title: existingEntry != nil ? L10n.edit : L10n.logSleep
+                ) {
+                    Button(L10n.close) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
-
-                Section {
-                    HStack {
-                        Text(L10n.sleepQuality)
-                        Spacer()
-                        Text("\(Int(quality))/10")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color.purple.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-                    }
-                    .accessibilityElement(children: .combine)
-                    HStack(spacing: 8) {
-                        Text(L10n.sleepQualityPoor)
-                            .font(.ledger(.caption2))
-                            .foregroundStyle(.secondary)
-                        Slider(value: $quality, in: 1 ... 10, step: 1)
-                            .accessibilityLabel(L10n.sleepQuality)
-                        Text(L10n.sleepQualityGreat)
-                            .font(.ledger(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section {
-                    DatePicker(L10n.today, selection: $date, displayedComponents: .date)
-                }
-
-                Section {
-                    Toggle(L10n.bedAndWakeTimes, isOn: $timesEnabled)
-                    if timesEnabled {
-                        TimePickerRow(L10n.bedtime, selection: $bedtimeTime)
-                        TimePickerRow(L10n.wakeTime, selection: $wakeTimeTime)
-                    }
-                }
-
-                Section {
-                    HStack {
-                        Text(L10n.wakeUps)
-                        Spacer()
-                        TextField("0", text: $wakeUpsText)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 80)
-                            .accessibilityLabel(L10n.wakeUps)
-                    }
-                    TextField(L10n.notes, text: $notes)
-                }
+                .padding(.bottom, 10)
+                .ledgerBlockRow(top: 20)
+                AddSleepFields(
+                    hours: $hours,
+                    minutes: $minutes,
+                    quality: $quality,
+                    date: $date,
+                    timesEnabled: $timesEnabled,
+                    bedtime: $bedtimeTime,
+                    wakeTime: $wakeTimeTime,
+                    wakeUps: $wakeUpsText,
+                    notes: $notes
+                )
             }
-            .brandForm()
-            .keyboardDismissable()
-            .navigationTitle(existingEntry != nil ? L10n.edit : L10n.logSleep)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerList()
+            .environment(\.defaultMinListRowHeight, 0)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.save) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(!isValid || isSaving)
-                    .fontWeight(.semibold)
                 }
             }
+            .keyboardDismissable()
             .onAppear { prefill() }
             .onChange(of: timesEnabled) { _, enabled in
                 if enabled { syncDurationFromTimes() }
@@ -604,6 +619,7 @@ struct AddSleepSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
+        .ledgerSheetBackground()
     }
 
     // MARK: - Time helpers
@@ -699,5 +715,113 @@ struct AddSleepSheet: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+}
+
+/// The sleep sheet's rows: the day, the duration as hours and minutes in
+/// outlined mono fields, the quality on a stepper, bed and wake times, the
+/// wake-ups and a note.
+private struct AddSleepFields: View {
+    @Binding var hours: Int
+    @Binding var minutes: Int
+    @Binding var quality: Double
+    @Binding var date: Date
+    @Binding var timesEnabled: Bool
+    @Binding var bedtime: Date
+    @Binding var wakeTime: Date
+    @Binding var wakeUps: String
+    @Binding var notes: String
+
+    var body: some View {
+        LedgerDateRow(label: L10n.date, selection: $date)
+            .ledgerListRow()
+        SleepDurationRow(hours: $hours, minutes: $minutes)
+            .ledgerListRow()
+        HStack(spacing: 12) {
+            Text(L10n.sleepQuality)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            LedgerStepper(
+                value: "\(Int(quality))/10",
+                accessibilityLabel: L10n.sleepQuality,
+                canDecrement: quality > 1,
+                canIncrement: quality < 10,
+                onDecrement: { quality = max(quality.rounded() - 1, 1) },
+                onIncrement: { quality = min(quality.rounded() + 1, 10) }
+            )
+        }
+        .padding(.vertical, 8)
+        .ledgerListRow()
+        Toggle(L10n.bedAndWakeTimes, isOn: $timesEnabled)
+            .ledgerType(.bodyDense)
+            .frame(minHeight: 48)
+            .ledgerListRow()
+        if timesEnabled {
+            LedgerTimePickerRow(L10n.bedtime, selection: $bedtime)
+                .ledgerListRow()
+            LedgerTimePickerRow(L10n.wakeTime, selection: $wakeTime)
+                .ledgerListRow()
+        }
+        LedgerInputRow(label: L10n.wakeUps, fieldWidth: 80) {
+            TextField("0", text: $wakeUps)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .ledgerType(.rowValueLarge)
+                .accessibilityLabel(L10n.wakeUps)
+        }
+        .ledgerListRow()
+        TextField(L10n.notes, text: $notes, axis: .vertical)
+            .lineLimit(1 ... 4)
+            .ledgerOutlinedField()
+            .ledgerBlockRow(top: 16)
+    }
+}
+
+/// "Duration" with the hours and minutes in two outlined mono fields.
+private struct SleepDurationRow: View {
+    @Binding var hours: Int
+    @Binding var minutes: Int
+
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 76
+
+    /// Digits only, clamped to the field's range; an emptied field reads 0.
+    private func digits(_ binding: Binding<Int>, max upper: Int) -> Binding<String> {
+        Binding(
+            get: { "\(binding.wrappedValue)" },
+            set: { text in
+                let value = Int(text.filter(\.isNumber).prefix(3)) ?? 0
+                binding.wrappedValue = min(max(value, 0), upper)
+            }
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(L10n.sleepDuration)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            field(digits($hours, max: 23), unit: L10n.ledgerBodyHoursUnit, label: L10n.hours)
+            field(digits($minutes, max: 59), unit: L10n.minutesShort, label: L10n.minutes)
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func field(_ text: Binding<String>, unit: String, label: String) -> some View {
+        LedgerFieldChrome {
+            HStack(spacing: 4) {
+                TextField("0", text: text)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .ledgerType(.rowValueLarge)
+                    .accessibilityLabel(label)
+                Text(unit)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .controlSize(.small)
+        .frame(width: fieldWidth)
     }
 }

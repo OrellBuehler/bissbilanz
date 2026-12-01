@@ -1,7 +1,9 @@
 import shared
 import SwiftUI
 
-// The Weight tab's eight cards, mirroring `ui/components/insights/` on Android.
+// The Weight tab's eight sections, mirroring `ui/components/insights/` on
+// Android: a status word where there is a verdict, one figure, a scale, bar
+// or small ink chart, then a short ledger.
 //
 // Several results carry a second level of nullability past the confidence check —
 // a TDEE estimate needs weights the calorie series may not have, a forecast needs
@@ -19,40 +21,55 @@ struct AdaptiveTDEECard: View {
         }
     }
 
-    private var trendTint: Color {
-        switch result.trend {
-        case "gain": MacroColors.carbs
-        case "loss": MacroColors.fiber
-        default: MacroColors.calories
-        }
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
     }
 
     var body: some View {
-        InsightCardView(title: L10n.insightsTdeeTitle, sectionId: "adaptive_tdee") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsTdeeTitle,
+            sectionId: "adaptive_tdee",
+            status: isInsufficient ? nil : trendLabel
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsTdeeData)
             } else {
-                if let tdee = result.estimatedTDEE?.doubleValue {
-                    Text(L10n.formatKcal("\(tdee.rounded0)"))
-                        .font(.ledger(.title, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(MacroColors.calories)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                AdaptiveTDEEBody(result: result)
+            }
+        }
+    }
+}
+
+/// The estimated daily expenditure as the figure, the average intake as a bar
+/// against it, then the weekly rate.
+private struct AdaptiveTDEEBody: View {
+    let result: TDEEResult
+
+    var body: some View {
+        let tdee = result.estimatedTDEE?.doubleValue
+        let intake = L10n.insightsKcalPerDay(result.avgIntake.rounded0)
+        VStack(alignment: .leading, spacing: 10) {
+            if let tdee {
+                InsightHeadline(value: "\(tdee.rounded0)", caption: L10n.ledgerInsightKcalPerDayUnit)
+            } else {
+                // Enough logged days for a trend, too few weigh-ins to divide by.
+                InsightEmptyState(message: L10n.insightsTdeeInsufficientWeightData)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if let tdee, tdee > 0 {
+                    InsightBarRow(
+                        label: L10n.insightsAvgIntake,
+                        value: intake,
+                        progress: result.avgIntake / tdee,
+                        tint: Ledger.accent,
+                        valueColor: Ledger.secondary
+                    )
                 } else {
-                    // Enough logged days for a trend, too few weigh-ins to divide by.
-                    InsightEmptyState(message: L10n.insightsTdeeInsufficientWeightData)
+                    InsightRow(label: L10n.insightsAvgIntake, value: intake)
                 }
-                Text(trendLabel)
-                    .font(.ledger(.caption, weight: .semibold))
-                    .foregroundStyle(trendTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                InsightRow(
-                    label: L10n.insightsAvgIntake,
-                    value: L10n.insightsKcalPerDay(result.avgIntake.rounded0)
-                )
                 InsightRow(
                     label: L10n.insightsWeeklyRate,
-                    value: L10n.insightsKgPerWeek(result.weeklyRate.plusSign, result.weeklyRate.rounded2)
+                    value: L10n.insightsKgPerWeek("", result.weeklyRate.ledgerSigned(decimals: 2))
                 )
             }
         }
@@ -60,6 +77,31 @@ struct AdaptiveTDEECard: View {
 }
 
 struct PlateauDetectionCard: View {
+    let result: PlateauResult
+
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
+    }
+
+    var body: some View {
+        InsightCardView(
+            title: L10n.insightsPlateauTitle,
+            sectionId: "plateau_detect",
+            status: isInsufficient ? nil : (result.isPlateaued ? L10n.insightsPlateauDetected : L10n.insightsPlateauNone),
+            statusTint: result.isPlateaued ? Ledger.warning : Ledger.positive
+        ) {
+            if isInsufficient {
+                InsightEmptyState(message: L10n.insightsNeedsWeighIns7)
+            } else {
+                PlateauDetectionBody(result: result)
+            }
+        }
+    }
+}
+
+/// The days the test covered as the figure, then the likely cause and the
+/// estimated deficit.
+private struct PlateauDetectionBody: View {
     let result: PlateauResult
 
     private var causeLabel: String {
@@ -72,19 +114,15 @@ struct PlateauDetectionCard: View {
     }
 
     var body: some View {
-        InsightCardView(title: L10n.insightsPlateauTitle, sectionId: "plateau_detect") {
-            if result.confidence == .insufficient {
-                InsightEmptyState(message: L10n.insightsNeedsWeighIns7)
-            } else {
-                Text(result.isPlateaued ? L10n.insightsPlateauDetected : L10n.insightsPlateauNone)
-                    .font(.ledger(.title, weight: .bold))
-                    .foregroundStyle(result.isPlateaued ? MacroColors.carbs : MacroColors.fiber)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(causeLabel)
-                    .font(.ledger(.caption, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                InsightRow(label: L10n.insightsPlateauDays, value: "\(result.plateauDays)")
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(result.plateauDays)", caption: L10n.insightsPlateauDays)
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerRow(
+                    label: L10n.ledgerInsightPlateauCause,
+                    value: causeLabel,
+                    minHeight: Ledger.Metric.compactRowHeight,
+                    valueType: .labelMedium
+                )
                 if let deficit = result.estimatedDeficit?.doubleValue {
                     InsightRow(
                         label: L10n.insightsPlateauEstDeficit,
@@ -104,20 +142,31 @@ struct WeightForecastCard: View {
             if result.confidence == .insufficient {
                 InsightEmptyState(message: L10n.insightsNeedsTdeeData)
             } else if let current = result.currentWeight?.doubleValue {
-                Text(L10n.weightKgValue(current.rounded1))
-                    .font(.ledger(.title, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(MacroColors.calories)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(L10n.insightsKgPerWeek(result.weeklyRate.plusSign, result.weeklyRate.rounded2))
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                WeightForecastBody(result: result, current: current)
+            } else {
+                InsightEmptyState(message: L10n.insightsNoRecentWeightEntries)
+            }
+        }
+    }
+}
+
+/// The smoothed current weight as the figure, then the weekly rate and where
+/// it leads in 30, 60 and 90 days.
+private struct WeightForecastBody: View {
+    let result: WeightForecast
+    let current: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: current.rounded1, caption: L10n.ledgerKgUnit)
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(
+                    label: L10n.insightsWeeklyRate,
+                    value: L10n.insightsKgPerWeek("", result.weeklyRate.ledgerSigned(decimals: 2))
+                )
                 forecastRow(L10n.insightsForecast30Days, result.day30)
                 forecastRow(L10n.insightsForecast60Days, result.day60)
                 forecastRow(L10n.insightsForecast90Days, result.day90)
-            } else {
-                InsightEmptyState(message: L10n.insightsNoRecentWeightEntries)
             }
         }
     }
@@ -125,7 +174,7 @@ struct WeightForecastCard: View {
     private func forecastRow(_ label: String, _ value: KotlinDouble?) -> some View {
         InsightRow(
             label: label,
-            value: value.map { L10n.weightKgValue($0.doubleValue.rounded1) } ?? "—"
+            value: value.map { L10n.weightKgValue($0.doubleValue.rounded1) } ?? "\u{2014}"
         )
     }
 }
@@ -133,38 +182,47 @@ struct WeightForecastCard: View {
 struct SodiumWeightCard: View {
     let result: SodiumWeightResult
 
-    /// Weak correlations stay neutral; past 0.5 the sign is what matters — sodium
-    /// tracking *up* with weight is the unwelcome direction.
-    private var correlationTint: Color {
-        let r = result.correlation.r
-        switch abs(r) {
-        case ..<0.3: return .primary
-        case ..<0.5: return MacroColors.carbs
-        default: return r > 0 ? MacroColors.protein : MacroColors.fiber
-        }
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient
     }
 
     var body: some View {
-        InsightCardView(title: L10n.insightsSodiumWeightTitle, sectionId: "sodium_weight") {
-            if result.confidence == .insufficient {
+        InsightCardView(
+            title: L10n.insightsSodiumWeightTitle,
+            sectionId: "sodium_weight",
+            status: isInsufficient ? nil : insightCorrelationStrength(result.correlation.r)
+        ) {
+            if isInsufficient {
                 InsightEmptyState(message: L10n.insightsNeedsSodiumWeightDays7)
             } else {
-                InsightHeadline(
-                    value: result.correlation.r.rounded2,
-                    caption: L10n.insightsSodiumCorrelationLabel,
-                    tint: correlationTint
-                )
-                InsightRow(
-                    label: L10n.insightsSodiumAvg,
-                    value: L10n.insightsMgPerDay(result.avgSodium.rounded0)
-                )
+                SodiumWeightBody(result: result)
+            }
+        }
+    }
+}
+
+/// The correlation between a day's sodium and the next day's weight on its
+/// −1…+1 scale, then the average sodium, the high-sodium days and what the
+/// scale did after them.
+private struct SodiumWeightBody: View {
+    let result: SodiumWeightResult
+
+    var body: some View {
+        let r = result.correlation.r
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: r.ledgerSigned(decimals: 2), caption: L10n.insightsSodiumCorrelationLabel)
+            InsightCorrelationScale(r: r)
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(label: L10n.insightsSodiumAvg, value: L10n.insightsMgPerDay(result.avgSodium.rounded0))
                 InsightRow(label: L10n.insightsSodiumHighDays, value: "\(result.highSodiumDays)")
                 if let delta = result.avgWeightDeltaAfterHighSodium?.doubleValue {
-                    InsightFootnote(
-                        text: L10n.insightsSodiumWeightDelta(delta.plusSign, delta.rounded2)
+                    InsightRow(
+                        label: L10n.ledgerInsightSodiumNextDay,
+                        value: L10n.weightKgValue(delta.ledgerSigned(decimals: 2))
                     )
                 }
             }
+            .padding(.top, 4)
         }
     }
 }
@@ -172,33 +230,51 @@ struct SodiumWeightCard: View {
 struct CaloricLagCard: View {
     let result: CaloricLagResult
 
+    private var best: CorrelationResult? {
+        guard let bestLag = result.bestLag.map({ Int(truncating: $0) }) else { return nil }
+        return result.results.first { Int($0.lag) == bestLag }?.correlation
+    }
+
     var body: some View {
-        InsightCardView(title: L10n.insightsCaloricLagTitle, sectionId: "caloric_lag") {
-            if let bestLag = result.bestLag?.intValue {
-                Text(L10n.insightsCaloricLagDays(Int(bestLag)))
-                    .font(.ledger(.title, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(MacroColors.calories)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        InsightCardView(
+            title: L10n.insightsCaloricLagTitle,
+            sectionId: "caloric_lag",
+            status: best.map { insightCorrelationStrength($0.r) }
+        ) {
+            if let bestLag = result.bestLag.map({ Int(truncating: $0) }) {
+                CaloricLagBody(result: result, bestLag: bestLag)
+            } else {
+                InsightEmptyState(message: L10n.insightsCaloricLagNone)
+            }
+        }
+        .insightScrollAnchor("caloric_lag")
+    }
+}
+
+/// How many days after a day's intake the scale moves as the figure, then
+/// every tested lag with its correlation, the winning one in ink.
+private struct CaloricLagBody: View {
+    let result: CaloricLagResult
+    let bestLag: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(bestLag)", caption: L10n.ledgerInsightDayLag(bestLag))
+            VStack(alignment: .leading, spacing: 0) {
                 // Lags without enough paired days carry no correlation and are
                 // left out entirely rather than shown as a blank row.
                 ForEach(result.results, id: \.lag) { lagResult in
                     if let correlation = lagResult.correlation {
-                        let isBest = lagResult.lag == bestLag
-                        HStack {
-                            Text(L10n.insightsCaloricLagDay(Int(lagResult.lag)))
-                                .foregroundStyle(isBest ? .primary : .secondary)
-                            Spacer()
-                            Text("r = \(correlation.r.rounded2)")
-                                .monospacedDigit()
-                                .foregroundStyle(isBest ? MacroColors.calories : .secondary)
-                        }
-                        .font(.ledger(.subheadline, weight: isBest ? .semibold : .regular))
-                        .accessibilityElement(children: .combine)
+                        let isBest = Int(lagResult.lag) == bestLag
+                        LedgerRow(
+                            label: L10n.insightsCaloricLagDay(Int(lagResult.lag)),
+                            value: correlation.r.ledgerSigned(decimals: 2),
+                            valueColor: isBest ? Ledger.ink : Ledger.secondary,
+                            minHeight: Ledger.Metric.compactRowHeight,
+                            valueType: isBest ? .rowValueStrong : .rowValue
+                        )
                     }
                 }
-            } else {
-                InsightEmptyState(message: L10n.insightsCaloricLagNone)
             }
         }
     }
@@ -216,28 +292,18 @@ struct MacroImpactCard: View {
     }
 
     var body: some View {
-        InsightCardView(title: L10n.insightsMacroImpactTitle, sectionId: "macro_impact") {
-            if ranked.isEmpty {
+        let strongestFirst = ranked
+        InsightCardView(
+            title: L10n.insightsMacroImpactTitle,
+            sectionId: "macro_impact",
+            status: strongestFirst.first.map { insightCorrelationStrength($0.correlation.r) }
+        ) {
+            if strongestFirst.isEmpty {
                 InsightEmptyState(message: L10n.insightsNeedsMacroWeightDays7)
             } else {
-                ForEach(ranked, id: \.nutrientKey) { item in
-                    let r = item.correlation.r
-                    InsightRow(
-                        label: nutrientDisplayName(item.nutrientKey),
-                        value: "\(r.rounded2) \(r > 0 ? "↑" : "↓") \(L10n.insightsImpactWeightSuffix)",
-                        tint: impactTint(r)
-                    )
-                }
+                // A plus means more of it went with a higher weight.
+                InsightCorrelationLedger(correlations: strongestFirst) { L10n.ledgerInsightCorrelationWithWeight($0) }
             }
-        }
-    }
-
-    /// Strength, not direction: a weak correlation stays muted whichever way it points.
-    private func impactTint(_ r: Double) -> Color {
-        switch abs(r) {
-        case ..<0.3: .secondary
-        case ..<0.5: MacroColors.carbs
-        default: MacroColors.protein
         }
     }
 }
@@ -248,16 +314,40 @@ struct MealTimingWeightCard: View {
     var body: some View {
         InsightCardView(title: L10n.insightsMealTimingTitle, sectionId: "meal_timing_weight") {
             if let summary, !summary.dailyWindows.isEmpty {
-                InsightHeadline(
-                    value: L10n.insightsHourWindow((summary.avgWindowMinutes / 60).rounded0),
-                    caption: L10n.insightsAvgEatingWindow,
-                    tint: MacroColors.calories
-                )
-                InsightRow(label: L10n.insightsFirstMeal, value: summary.avgFirstMealTime)
-                InsightRow(label: L10n.insightsLastMeal, value: summary.avgLastMealTime)
-                InsightFootnote(text: L10n.insightsLateNightPct(summary.lateNightFrequency.rounded0))
+                MealTimingWeightBody(summary: summary)
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsTimedFoodEntries)
+            }
+        }
+        .insightScrollAnchor("meal_timing_weight")
+    }
+}
+
+/// The average eating window as the figure, the meals per hour of the day as
+/// a small ink chart, then the first and last meal and how often one came late.
+private struct MealTimingWeightBody: View {
+    let summary: MealTimingSummary
+
+    var body: some View {
+        let hours = insightInts(summary.hourlyDistribution)
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(
+                value: (summary.avgWindowMinutes / 60).rounded1,
+                caption: L10n.ledgerInsightEatingWindowFigure
+            )
+            if hours.contains(where: { $0 > 0 }) {
+                InsightHourHistogram(counts: hours)
+                    .padding(.top, 4)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(label: L10n.insightsFirstMeal, value: summary.avgFirstMealTime)
+                InsightRow(label: L10n.insightsLastMeal, value: summary.avgLastMealTime)
+                LedgerRow(
+                    label: L10n.insightsLateNightEating,
+                    suffix: L10n.ledgerInsightOfDays,
+                    value: "\(summary.lateNightFrequency.rounded0)%",
+                    minHeight: Ledger.Metric.compactRowHeight
+                )
             }
         }
     }
@@ -271,25 +361,43 @@ struct NutrientAdequacyCard: View {
             if items.isEmpty {
                 InsightEmptyState()
             } else {
+                NutrientAdequacyBody(items: items)
+            }
+        }
+    }
+}
+
+/// How many nutrients reach 80% of their recommended intake as the figure,
+/// then each nutrient with its share as a bar; under 80% in the warning tone,
+/// under half in the destructive one.
+private struct NutrientAdequacyBody: View {
+    let items: [NutrientAdequacyItem]
+
+    private static let adequate = 0.8
+    private static let low = 0.5
+
+    var body: some View {
+        let adequateCount = items.count { $0.ratio >= Self.adequate }
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: "\(adequateCount)/\(items.count)", caption: L10n.ledgerInsightAdequacyFigure)
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(items, id: \.rda.nutrientKey) { item in
-                    let tint = adequacyTint(item.ratio)
-                    InsightRow(
+                    InsightBarRow(
                         label: nutrientDisplayName(item.rda.nutrientKey),
                         value: "\((item.ratio * 100).rounded0)%",
-                        tint: tint
+                        progress: min(max(item.ratio, 0), 1),
+                        valueColor: Self.tint(item.ratio)
                     )
-                    ProgressView(value: min(max(item.ratio, 0), 1))
-                        .tint(tint)
                 }
             }
         }
     }
 
-    private func adequacyTint(_ ratio: Double) -> Color {
+    private static func tint(_ ratio: Double) -> Color {
         switch ratio {
-        case ..<0.5: MacroColors.protein
-        case ..<0.8: MacroColors.carbs
-        default: MacroColors.fiber
+        case ..<low: Ledger.destructive
+        case ..<adequate: Ledger.warning
+        default: Ledger.ink
         }
     }
 }

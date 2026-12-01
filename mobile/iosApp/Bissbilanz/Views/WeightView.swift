@@ -17,7 +17,7 @@ private extension [KotlinDouble] {
     }
 }
 
-/// Direction of the recent weight development shown in the trend card.
+/// Direction of the recent weight development shown under the headline.
 enum WeightTrend: Equatable {
     case rising(Double)
     case falling(Double)
@@ -87,14 +87,6 @@ extension WeightTrend {
         case .rising: L10n.trendRising
         case .falling: L10n.trendFalling
         case .steady: L10n.trendSteady
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .rising: .red
-        case .falling: .green
-        case .steady: .secondary
         }
     }
 }
@@ -211,6 +203,9 @@ struct WeightView: View {
     @Environment(BissbilanzAPI.self) private var api
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(GoalsRepository.self) private var goalsRepository
+    /// Pushed (dashboard, Settings) or in a sheet rather than a tab root: the
+    /// native bar stays then, with its back button.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var entries: [WeightEntry] = []
     @State private var weightStats: WeightStats?
@@ -223,38 +218,19 @@ struct WeightView: View {
     @State private var showProjection = false
     @State private var projectionDays = 30
     @State private var showTipHelp = false
+    @State private var showsHistory = false
     private let healthImportTip = HealthImportWeightTip()
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     /// X-position the user is touching on the chart, used to surface the nearest
     /// data point (Apple Health-style scrubbing).
     @State private var selectedDate: Date?
-
-    private enum RangeOption: Int, CaseIterable, Identifiable {
-        case week = 7
-        case month = 30
-        case quarter = 90
-        case all = 0
-
-        var id: Int {
-            rawValue
-        }
-
-        var label: String {
-            switch self {
-            case .week: "7d"
-            case .month: "30d"
-            case .quarter: "90d"
-            case .all: L10n.history
-            }
-        }
-    }
 
     /// Rebuilt by `onChange(of: chartInputs)`, so a body evaluation (every
     /// frame while scrubbing the chart) only reads it.
     @State private var chart = WeightChartData()
     /// Rebuilt by `onChange(of: entries)`: the 7-day delta parses every entry.
     @State private var trend: WeightTrend = .steady(nil)
+
+    private static let historyPreviewCount = 5
 
     private var chartInputs: WeightChartData.Inputs {
         WeightChartData.Inputs(
@@ -265,51 +241,117 @@ struct WeightView: View {
         )
     }
 
-    /// The charted entry closest to the touched x-position, or nil when the
-    /// user isn't scrubbing.
-    private var selectedEntry: (date: Date, weightKg: Double)? {
-        guard let selectedDate else { return nil }
-        return chart.points
-            .min { abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate)) }
-            .map { (date: $0.date, weightKg: $0.weightKg) }
+    /// Off (0) or the projected days, one control for the chart's projection.
+    private var projectionSelection: Binding<Int> {
+        Binding(
+            get: { showProjection ? projectionDays : 0 },
+            set: { days in
+                if days > 0 {
+                    projectionDays = days
+                    showProjection = true
+                } else {
+                    showProjection = false
+                }
+            }
+        )
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if isLoading {
-                    LoadingView()
-                } else if entries.isEmpty {
-                    ContentUnavailableView(
-                        L10n.weight,
-                        systemImage: "scalemass",
-                        description: Text(L10n.noEntriesYet)
-                    )
-                } else {
-                    List {
-                        TipView(healthImportTip) { action in
-                            guard action.id == "learn_more" else { return }
-                            showTipHelp = true
+            List {
+                if !isPresented {
+                    LedgerScreenHeader(title: L10n.weight) {
+                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logWeight) {
+                            showAddSheet = true
                         }
-                        statsChipsSection
-                        if goals.targetWeightKg != nil { targetSection }
-                        if chart.entries.count >= 2 { chartSection }
-                        historySection
                     }
-                    .brandForm()
-                    .listStyle(.insetGrouped)
+                    .ledgerBlockRow(top: 8)
+                }
+                if isLoading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                        .ledgerBlockRow()
+                } else if entries.isEmpty {
+                    LedgerEmptyState(title: L10n.weight, message: L10n.noEntriesYet) {
+                        Button(L10n.logWeight) { showAddSheet = true }
+                            .buttonStyle(.ledgerPrimary)
+                    }
+                    .ledgerBlockRow()
+                } else {
+                    TipView(healthImportTip) { action in
+                        guard action.id == "learn_more" else { return }
+                        showTipHelp = true
+                    }
+                    .ledgerTip()
+                    .ledgerBlockRow(top: 8)
+                    if let latest = entries.first {
+                        WeightHeadline(latest: latest, trend: trend)
+                            .ledgerBlockRow(top: isPresented ? 12 : 18)
+                    }
+                    if let stats = weightStats,
+                       stats.projected14d != nil || stats.projected30d != nil || stats.projected60d != nil
+                    {
+                        WeightProjectionColumns(stats: stats)
+                            .ledgerBlockRow(top: 26)
+                    }
+                    if let target = goals.targetWeightKg {
+                        WeightTargetSection(
+                            targetKg: target,
+                            targetDate: goals.targetDate,
+                            latestKg: entries.first?.weightKg
+                        )
+                        .ledgerBlockRow(top: 26)
+                    }
+                    if entries.count >= 2 {
+                        WeightChartSection(
+                            chart: chart,
+                            showProjection: showProjection,
+                            selectedRange: $selectedRange,
+                            projection: projectionSelection,
+                            selectedDate: $selectedDate
+                        )
+                        .ledgerBlockRow(top: 26)
+                    }
+                    LedgerSectionHeader(L10n.history) {
+                        LedgerSectionTotal("\(entries.count)")
+                    }
+                    .ledgerBlockRow(top: 26)
+                    ForEach(entries.prefix(Self.historyPreviewCount)) { entry in
+                        WeightEntryRow(entry: entry) {
+                            editingEntry = entry
+                        } onDelete: {
+                            Task { await deleteEntry(entry) }
+                        }
+                        .ledgerListRow()
+                    }
+                    if entries.count > Self.historyPreviewCount {
+                        LedgerShowAllRow(count: entries.count) { showsHistory = true }
+                            .ledgerListRow()
+                    }
+                }
+                Color.clear
+                    .ledgerListEnd()
+            }
+            .ledgerList()
+            .environment(\.defaultMinListRowHeight, 0)
+            .ledgerStatusBarBackground()
+            .navigationTitle(L10n.weight)
+            .ledgerNavigationBar(isRoot: !isPresented)
+            .toolbar {
+                if isPresented {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showAddSheet = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel(L10n.logWeight)
+                    }
                 }
             }
-            .navigationTitle(L10n.weight)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showAddSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel(L10n.logWeight)
-                }
+            .navigationDestination(isPresented: $showsHistory) {
+                WeightHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
                 AddWeightSheet {
@@ -339,6 +381,9 @@ struct WeightView: View {
                 HealthImportWeightTip.isImportDisabled = !UserDefaults.standard.bool(
                     forKey: HealthKitService.syncEnabledKey
                 )
+                #if DEBUG
+                if StoreScreenshotSeed.presents("weight-add") { showAddSheet = true }
+                #endif
             }
             .onChange(of: chartInputs, initial: true) { _, inputs in
                 chart = WeightChartData(inputs)
@@ -357,381 +402,11 @@ struct WeightView: View {
         }
     }
 
-    // MARK: - Summary Cards
-
-    /// Top row: latest weight and trend direction side by side as floating
-    /// cards (no list container). Server projections follow as equal-width
-    /// chips. Row separators are hidden so the cards float with a plain gap
-    /// between the rows instead of a divider line.
-    private var statsChipsSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                latestCard
-                trendCard
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-
-            if let stats = weightStats,
-               stats.projected14d != nil || stats.projected30d != nil || stats.projected60d != nil
-            {
-                HStack(spacing: 12) {
-                    if let p14 = stats.projected14d {
-                        statChip(L10n.projection14d, value: MacroFormat.kg(p14), color: .purple)
-                    }
-                    if let p30 = stats.projected30d {
-                        statChip(L10n.projection30d, value: MacroFormat.kg(p30), color: .purple)
-                    }
-                    if let p60 = stats.projected60d {
-                        statChip(L10n.projection60d, value: MacroFormat.kg(p60), color: .purple)
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
-                .listRowSeparator(.hidden)
-            }
-        }
-    }
-
-    /// A single row surfacing the goal-editor's optional weight target (see
-    /// `SettingsView`'s goals sheet) and how far the latest entry sits from
-    /// it. No forecast math — that's `WeightChartData.projection`'s job for the chart.
-    private var targetSection: some View {
-        Section {
-            HStack {
-                Image(systemName: "target")
-                    .foregroundStyle(.blue)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.weightTargetValue(targetWeightText, date: targetDateText))
-                        .font(.ledger(.subheadline))
-                    if let targetDeltaText {
-                        Text("\(L10n.weightTargetRemaining): \(targetDeltaText)")
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private var targetWeightText: String {
-        String(format: "%.1f", goals.targetWeightKg ?? 0)
-    }
-
-    private var targetDateText: String? {
-        goals.targetDate.flatMap(DateFormatting.date(from:)).map(DateFormatting.displayString(from:))
-    }
-
-    /// Signed distance from the latest weight to the target, or nil when
-    /// there's no target or no logged weight yet.
-    private var targetDeltaText: String? {
-        guard let target = goals.targetWeightKg, let latest = entries.first?.weightKg else { return nil }
-        return MacroFormat.kg(latest - target, signed: true)
-    }
-
-    private var latestCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "scalemass")
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.blue)
-                    .accessibilityHidden(true)
-                Text(L10n.latestWeight)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Text(MacroFormat.kg(entries.first?.weightKg ?? 0))
-                .font(.ledger(.title2))
-                .fontWeight(.bold)
-                .monospacedDigit()
-                .contentTransition(.numericText(value: entries.first?.weightKg ?? 0))
-                .foregroundStyle(Color.blue.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(latestDateText)
-                .font(.ledger(.caption2))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.latestWeight)
-        .accessibilityValue("\(MacroFormat.kg(entries.first?.weightKg ?? 0)), \(latestDateText)")
-    }
-
-    private var latestDateText: String {
-        guard let latest = entries.first else { return "" }
-        if let date = DateFormatting.date(from: latest.entryDate) {
-            return DateFormatting.displayString(from: date)
-        }
-        return latest.entryDate
-    }
-
-    private var trendCard: some View {
-        let tint = trend.color.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.ledger(.caption))
-                    .foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                Text(L10n.trendWeight)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 6) {
-                // The direction is also carried by a distinct arrow glyph
-                // (up-right/down-right/right) and the text label, not color alone.
-                Image(systemName: trend.icon)
-                    .accessibilityHidden(true)
-                Text(trend.label)
-            }
-            .font(.ledger(.title2))
-            .fontWeight(.bold)
-            .foregroundStyle(tint)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            Text(trend.delta.map { L10n.deltaPerWeek(MacroFormat.kg($0, signed: true)) } ?? "—")
-                .font(.ledger(.caption2))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Brand.Spacing.compact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.trendWeight)
-        .accessibilityValue(
-            "\(trend.label), \(trend.delta.map { L10n.deltaPerWeek(MacroFormat.kg($0, signed: true)) } ?? "—")"
-        )
-    }
-
-    private func statChip(_ label: String, value: String, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(label)
-                .font(.ledger(.caption2))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.ledger(.subheadline))
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .foregroundStyle(color.accessibleForeground(colorScheme: colorScheme, contrast: colorSchemeContrast))
-        }
-        .frame(maxWidth: .infinity)
-        .card(padding: Brand.Spacing.tight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(value)
-    }
-
-    /// Read before a VoiceOver user swipes through each weigh-in.
-    private var weightChartAccessibilitySummary: String {
-        guard let first = chart.entries.first?.weightKg, let last = chart.entries.last?.weightKg else {
-            return L10n.noEntries
-        }
-        var summary = MacroFormat.kg(last)
-        if chart.entries.count > 1 {
-            summary += ", " + (last >= first ? L10n.chartTrendingUp : L10n.chartTrendingDown)
-        }
-        return summary
-    }
-
-    // MARK: - Chart Section
-
-    private var chartSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.trend)
-                    .font(.ledger(.headline))
-
-                Picker(L10n.range, selection: $selectedRange) {
-                    ForEach(RangeOption.allCases) { option in
-                        Text(option.label).tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                Chart {
-                    ForEach(chart.points) { point in
-                        LineMark(
-                            x: .value("Date", point.date),
-                            y: .value(L10n.weight, point.weightKg)
-                        )
-                        .foregroundStyle(.blue)
-                        .interpolationMethod(.catmullRom)
-
-                        PointMark(
-                            x: .value("Date", point.date),
-                            y: .value(L10n.weight, point.weightKg)
-                        )
-                        .foregroundStyle(.blue)
-                        .symbolSize(30)
-                    }
-
-                    ForEach(Array(chart.movingAverage.enumerated()), id: \.offset) { _, dataPoint in
-                        LineMark(
-                            x: .value("Date", dataPoint.date),
-                            y: .value("Avg", dataPoint.average),
-                            series: .value("Series", "moving_avg")
-                        )
-                        .foregroundStyle(.orange.opacity(0.8))
-                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 3]))
-                        .interpolationMethod(.catmullRom)
-                    }
-
-                    if showProjection {
-                        ForEach(Array(chart.projection.enumerated()), id: \.offset) { _, dataPoint in
-                            LineMark(
-                                x: .value("Date", dataPoint.date),
-                                y: .value("Proj", dataPoint.weight),
-                                series: .value("Series", "projection")
-                            )
-                            .foregroundStyle(.purple.opacity(0.6))
-                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
-                            .interpolationMethod(.linear)
-                        }
-                    }
-
-                    if let selected = selectedEntry {
-                        RuleMark(x: .value("Date", selected.date))
-                            .foregroundStyle(.secondary.opacity(0.4))
-                            .annotation(
-                                position: .top,
-                                spacing: 0,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
-                            ) {
-                                VStack(spacing: 2) {
-                                    Text(DateFormatting.displayString(from: selected.date))
-                                        .font(.ledger(.caption2))
-                                        .foregroundStyle(.secondary)
-                                    Text(MacroFormat.kg(selected.weightKg))
-                                        .font(.ledger(.caption))
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(.blue)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                // Solid background instead of a glass material so
-                                // the values stay legible over the chart lines.
-                                .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(.quaternary, lineWidth: 0.5)
-                                }
-                                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-                            }
-
-                        PointMark(
-                            x: .value("Date", selected.date),
-                            y: .value(L10n.weight, selected.weightKg)
-                        )
-                        .foregroundStyle(.blue)
-                        .symbolSize(80)
-                    }
-                }
-                .chartXSelection(value: $selectedDate)
-                .chartYScale(domain: chart.weightRange)
-                .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisValueLabel {
-                            if let kg = value.as(Double.self) {
-                                Text("\(kg, specifier: "%.1f")")
-                                    .font(.ledger(.caption2))
-                            }
-                        }
-                        AxisGridLine()
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
-                        AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                        AxisGridLine()
-                    }
-                }
-                .frame(height: 200)
-                .accessibilityLabel(L10n.trend)
-                .accessibilityValue(weightChartAccessibilitySummary)
-
-                // Projection toggle
-                HStack {
-                    Toggle(L10n.projected, isOn: $showProjection)
-                        .font(.ledger(.caption))
-
-                    if showProjection {
-                        Picker("", selection: $projectionDays) {
-                            Text(L10n.projection14d).tag(14)
-                            Text(L10n.projection30d).tag(30)
-                            Text(L10n.projection60d).tag(60)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 180)
-                    }
-                }
-
-                // Legend
-                HStack(spacing: 16) {
-                    HStack(spacing: 4) {
-                        Circle().fill(.blue).frame(width: 8, height: 8)
-                            .accessibilityHidden(true)
-                        Text(L10n.weight).font(.ledger(.caption2)).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(.orange)
-                            .frame(width: 16, height: 2)
-                            .accessibilityHidden(true)
-                        Text(L10n.movingAverage7d).font(.ledger(.caption2)).foregroundStyle(.secondary)
-                    }
-                    if showProjection {
-                        HStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 1)
-                                .fill(.purple)
-                                .frame(width: 16, height: 2)
-                                .accessibilityHidden(true)
-                            Text(L10n.projected).font(.ledger(.caption2)).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
-    // MARK: - History Section
-
-    private static let historyPreviewCount = 5
-
-    private var historySection: some View {
-        Section(L10n.history) {
-            ForEach(entries.prefix(Self.historyPreviewCount)) { entry in
-                WeightEntryRow(entry: entry) {
-                    editingEntry = entry
-                } onDelete: {
-                    Task { await deleteEntry(entry) }
-                }
-            }
-            if entries.count > Self.historyPreviewCount {
-                NavigationLink {
-                    WeightHistoryView()
-                } label: {
-                    HStack {
-                        Text(L10n.showAll)
-                        Spacer()
-                        Text("\(entries.count)")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: - Data Loading
 
     /// showSpinner only on first load: flipping isLoading during pull-to-refresh
-    /// swaps the List out for LoadingView, which kills the refresh gesture and
-    /// leaves the spinner stuck.
+    /// swaps the rows out for the spinner, which kills the refresh gesture and
+    /// leaves it stuck.
     private func loadEntries(showSpinner: Bool = false) async {
         entries = weightRepository.entries()
         if showSpinner { isLoading = entries.isEmpty }
@@ -759,44 +434,403 @@ struct WeightView: View {
     }
 }
 
+// MARK: - Headline
+
+/// The latest weight as the display figure under its day, then the trend
+/// direction and the change over the last week.
+private struct WeightHeadline: View {
+    let latest: WeightEntry
+    let trend: WeightTrend
+
+    private var deltaText: String {
+        trend.delta.map { L10n.deltaPerWeek(L10n.weightKgValue($0.ledgerSigned(decimals: 1))) } ?? "\u{2014}"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(LedgerDayLabel.text(for: latest.entryDate))
+                .ledgerType(.eyebrow)
+                .foregroundStyle(Ledger.secondary)
+            LedgerHeroNumber(
+                value: String(format: "%.1f", latest.weightKg),
+                unit: L10n.ledgerKgUnit,
+                valueColor: Ledger.ink,
+                type: .display
+            )
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                // The direction is carried by the arrow glyph and the word,
+                // not by colour.
+                Image(systemName: trend.icon)
+                    .font(.ledger(.footnote, weight: .semibold))
+                    .foregroundStyle(Ledger.ink)
+                    .accessibilityHidden(true)
+                Text(trend.label)
+                    .ledgerType(.labelMedium)
+                    .foregroundStyle(Ledger.ink)
+                Text(deltaText)
+                    .ledgerType(.metaLarge)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.trendWeight)
+            .accessibilityValue("\(trend.label), \(deltaText)")
+        }
+    }
+}
+
+/// The weights the regression over the last 90 days projects, as columns.
+private struct WeightProjectionColumns: View {
+    let stats: WeightStats
+
+    private var columns: [LedgerMacroColumn] {
+        var columns: [LedgerMacroColumn] = []
+        let items: [(String, String, Double?)] = [
+            ("p14", L10n.projection14d, stats.projected14d),
+            ("p30", L10n.projection30d, stats.projected30d),
+            ("p60", L10n.projection60d, stats.projected60d),
+        ]
+        for (id, label, value) in items {
+            guard let value else { continue }
+            columns.append(
+                LedgerMacroColumn(
+                    id: id,
+                    label: label,
+                    value: String(format: "%.1f", value),
+                    suffix: " " + L10n.ledgerKgUnit,
+                    accessibilityValue: MacroFormat.kg(value)
+                )
+            )
+        }
+        return columns
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LedgerSectionHeader(L10n.projected)
+            LedgerMacroColumns(columns: columns)
+        }
+    }
+}
+
+/// The goal editor's optional weight target and how far the latest weight
+/// sits from it. No forecast math — that's the chart's projection.
+private struct WeightTargetSection: View {
+    let targetKg: Double
+    let targetDate: String?
+    let latestKg: Double?
+
+    private var targetDateText: String? {
+        targetDate.map { LedgerDayLabel.medium(isoDay: $0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.weightTarget)
+            LedgerRow(
+                label: L10n.ledgerBodyTarget,
+                value: MacroFormat.kg(targetKg),
+                valueColor: Ledger.ink,
+                valueType: .rowValueLarge
+            )
+            if let targetDateText {
+                LedgerRow(label: L10n.ledgerBodyTargetDate, value: targetDateText, valueType: .rowValueLarge)
+            }
+            if let latestKg {
+                LedgerRow(
+                    label: L10n.weightTargetRemaining,
+                    value: L10n.weightKgValue((latestKg - targetKg).ledgerSigned(decimals: 1)),
+                    valueType: .rowValueLarge
+                )
+            }
+        }
+    }
+}
+
+// MARK: - Chart
+
+/// The range, the chart in ink (weigh-ins as secondary dots on a thin line,
+/// the 7-day average as the ink line, the projection dashed), its legend and
+/// the projection control.
+private struct WeightChartSection: View {
+    let chart: WeightChartData
+    let showProjection: Bool
+    @Binding var selectedRange: Int
+    @Binding var projection: Int
+    @Binding var selectedDate: Date?
+
+    private static let ranges = [7, 30, 90, 0]
+    private static let projections = [0, 14, 30, 60]
+
+    private static func rangeLabel(_ days: Int) -> String {
+        days > 0 ? L10n.ledgerRangeShort(days) : L10n.all
+    }
+
+    private static func projectionLabel(_ days: Int) -> String {
+        days > 0 ? L10n.ledgerRangeShort(days) : L10n.ledgerBodyOff
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LedgerSectionHeader(L10n.trend)
+            LedgerSegmentedRange(
+                selection: $selectedRange,
+                options: Self.ranges,
+                label: { Self.rangeLabel($0) },
+                accessibilityLabel: L10n.range
+            )
+            if chart.entries.count >= 2 {
+                WeightChart(chart: chart, showProjection: showProjection, selectedDate: $selectedDate)
+                    .frame(height: 220)
+                HStack(spacing: 16) {
+                    LedgerLegendKey(mark: .dot, label: L10n.weight, tint: Ledger.secondary)
+                    LedgerLegendKey(mark: .line, label: L10n.movingAverage7d)
+                    if showProjection {
+                        LedgerLegendKey(mark: .dashed, label: L10n.projected)
+                    }
+                }
+            } else {
+                Text(L10n.insightsNotEnoughData)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .padding(.vertical, 12)
+            }
+            if chart.entries.count >= 3 {
+                HStack(spacing: 12) {
+                    Text(L10n.projected)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    LedgerSegmentedRange(
+                        selection: $projection,
+                        options: Self.projections,
+                        label: { Self.projectionLabel($0) },
+                        accessibilityLabel: L10n.projected
+                    )
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+}
+
+private struct WeightChart: View {
+    let chart: WeightChartData
+    let showProjection: Bool
+    @Binding var selectedDate: Date?
+
+    /// The charted entry closest to the touched x-position, or nil when the
+    /// user isn't scrubbing.
+    private var selectedEntry: (date: Date, weightKg: Double)? {
+        guard let selectedDate else { return nil }
+        return chart.points
+            .min { abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate)) }
+            .map { (date: $0.date, weightKg: $0.weightKg) }
+    }
+
+    /// Read before a VoiceOver user swipes through each weigh-in.
+    private var accessibilitySummary: String {
+        guard let first = chart.entries.first?.weightKg, let last = chart.entries.last?.weightKg else {
+            return L10n.noEntries
+        }
+        var summary = MacroFormat.kg(last)
+        if chart.entries.count > 1 {
+            summary += ", " + (last >= first ? L10n.chartTrendingUp : L10n.chartTrendingDown)
+        }
+        return summary
+    }
+
+    var body: some View {
+        // Formatted outside the chart builder, which is not main-actor bound.
+        let calloutCaption = selectedEntry.map { LedgerDayLabel.medium($0.date) } ?? ""
+        let dateFormat = LedgerDayLabel.axisDateFormat
+        Chart {
+            ForEach(chart.points) { point in
+                LineMark(
+                    x: .value("Date", point.date),
+                    y: .value(L10n.weight, point.weightKg),
+                    series: .value("Series", "weight")
+                )
+                .foregroundStyle(Ledger.tertiary)
+                .lineStyle(StrokeStyle(lineWidth: 1))
+
+                PointMark(
+                    x: .value("Date", point.date),
+                    y: .value(L10n.weight, point.weightKg)
+                )
+                .foregroundStyle(Ledger.secondary)
+                .symbolSize(16)
+            }
+
+            ForEach(Array(chart.movingAverage.enumerated()), id: \.offset) { _, dataPoint in
+                LineMark(
+                    x: .value("Date", dataPoint.date),
+                    y: .value("Avg", dataPoint.average),
+                    series: .value("Series", "moving_avg")
+                )
+                .foregroundStyle(Ledger.ink)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .interpolationMethod(.monotone)
+            }
+
+            if showProjection {
+                ForEach(Array(chart.projection.enumerated()), id: \.offset) { _, dataPoint in
+                    LineMark(
+                        x: .value("Date", dataPoint.date),
+                        y: .value("Proj", dataPoint.weight),
+                        series: .value("Series", "projection")
+                    )
+                    .foregroundStyle(Ledger.ink)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .interpolationMethod(.linear)
+                }
+            }
+
+            if let selected = selectedEntry {
+                RuleMark(x: .value("Date", selected.date))
+                    .foregroundStyle(Ledger.hairline)
+                    .annotation(
+                        position: .top,
+                        spacing: 0,
+                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
+                    ) {
+                        LedgerChartCallout(
+                            caption: calloutCaption,
+                            value: MacroFormat.kg(selected.weightKg)
+                        )
+                    }
+
+                PointMark(
+                    x: .value("Date", selected.date),
+                    y: .value(L10n.weight, selected.weightKg)
+                )
+                .foregroundStyle(Ledger.ink)
+                .symbolSize(60)
+            }
+        }
+        .chartXSelection(value: $selectedDate)
+        .chartYScale(domain: chart.weightRange)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine().foregroundStyle(Ledger.hairline)
+                AxisValueLabel {
+                    if let kg = value.as(Double.self) {
+                        Text(String(format: "%.1f", kg))
+                            .font(.ledgerMono(.caption2))
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisValueLabel(format: dateFormat)
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .accessibilityLabel(L10n.trend)
+        .accessibilityValue(accessibilitySummary)
+    }
+}
+
+/// The value under the finger while scrubbing a chart: date caption over a
+/// mono figure, on the ground with a hairline frame, no shadow.
+struct LedgerChartCallout: View {
+    let caption: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(caption)
+                .ledgerType(.meta)
+                .foregroundStyle(Ledger.secondary)
+            Text(value)
+                .ledgerType(.metaLargeStrong)
+                .foregroundStyle(Ledger.ink)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Ledger.ground, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                .strokeBorder(Ledger.hairline, lineWidth: Ledger.Metric.hairline)
+        }
+    }
+}
+
+/// "Show all" under a preview ledger, with the full count in mono.
+struct LedgerShowAllRow: View {
+    let count: Int
+    let action: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(L10n.showAll)
+                    .ledgerType(.labelMedium)
+                    .foregroundStyle(Ledger.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(count)")
+                    .ledgerType(.rowValue)
+                    .foregroundStyle(Ledger.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.ledger(.caption, weight: .semibold))
+                    .foregroundStyle(Ledger.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: minHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityValue("\(count)")
+    }
+}
+
 // MARK: - Entry Row
 
-/// One history row — shared by the preview list on the weight page and the
-/// full history subpage.
+/// One history row — shared by the preview ledger on the weight page and the
+/// full history subpage: the day in mono with any note under it, the weight
+/// right.
 struct WeightEntryRow: View {
     let entry: WeightEntry
     let onEdit: () -> Void
     let onDelete: () -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
+
+    private var dateText: String {
+        LedgerDayLabel.medium(isoDay: entry.entryDate)
+    }
+
     var body: some View {
         Button(action: onEdit) {
-            HStack {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if let date = DateFormatting.date(from: entry.entryDate) {
-                        Text(DateFormatting.displayString(from: date))
-                            .font(.ledger(.body))
-                            .foregroundStyle(.primary)
-                    } else {
-                        Text(entry.entryDate)
-                            .font(.ledger(.body))
-                            .foregroundStyle(.primary)
-                    }
+                    Text(dateText)
+                        .ledgerType(.rowValueLarge)
+                        .foregroundStyle(Ledger.ink)
                     if let notes = entry.notes, !notes.isEmpty {
                         Text(notes)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.tertiary)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
                             .lineLimit(1)
                     }
                 }
-                Spacer()
-                Text("\(entry.weightKg, specifier: "%.1f") kg")
-                    .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(MacroFormat.kg(entry.weightKg))
+                    .ledgerType(.rowValueLarge)
+                    .foregroundStyle(Ledger.ink)
             }
+            .padding(.vertical, 8)
+            .frame(minHeight: minHeight)
             // A plain-style button only hit-tests its opaque content, so
-            // without this the Spacer gap between date and weight ignores taps.
+            // without this the gap between date and weight ignores taps.
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .combine)
         // Lets Siri resolve "this entry" against the row on screen (iOS 18.4+;
         // a no-op before).
@@ -809,13 +843,13 @@ struct WeightEntryRow: View {
             Button(action: onEdit) {
                 Label(L10n.edit, systemImage: "pencil")
             }
-            .tint(Brand.accent)
+            .tint(Ledger.accent)
         }
         .swipeActions(edge: .leading) {
             Button(action: onEdit) {
                 Label(L10n.edit, systemImage: "pencil")
             }
-            .tint(Brand.accent)
+            .tint(Ledger.accent)
         }
     }
 }
@@ -843,14 +877,17 @@ struct WeightHistoryView: View {
                 } onDelete: {
                     Task { await deleteEntry(entry) }
                 }
+                .ledgerListRow()
                 .onAppear {
                     if entry.id == entries.last?.id {
                         loadNextPage()
                     }
                 }
             }
+            Color.clear
+                .ledgerListEnd()
         }
-        .brandForm()
+        .ledgerList()
         .navigationTitle(L10n.history)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -919,40 +956,32 @@ struct AddWeightSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(L10n.weight) {
-                    HStack {
-                        TextField(L10n.weight, text: $weight)
-                            .keyboardType(.decimalPad)
-                        Text("kg")
-                            .foregroundStyle(.secondary)
-                    }
+            List {
+                LedgerScreenHeader(
+                    eyebrow: L10n.weight,
+                    title: existingEntry != nil ? L10n.edit : L10n.logWeight
+                ) {
+                    Button(L10n.close) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
-
-                Section {
-                    DatePicker(L10n.today, selection: $date, displayedComponents: .date)
-                }
-
-                Section {
-                    TextField(L10n.notes, text: $notes)
-                }
+                .padding(.bottom, 10)
+                .ledgerBlockRow(top: 20)
+                AddWeightFields(weight: $weight, date: $date, notes: $notes)
             }
-            .brandForm()
-            .keyboardDismissable()
-            .navigationTitle(existingEntry != nil ? L10n.edit : L10n.logWeight)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .ledgerList()
+            .environment(\.defaultMinListRowHeight, 0)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
                     Button(L10n.save) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(weight.isEmpty || isSaving)
-                    .fontWeight(.semibold)
                 }
             }
+            .keyboardDismissable()
             .onAppear { prefill() }
             .alert(
                 L10n.error,
@@ -963,6 +992,7 @@ struct AddWeightSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
+        .ledgerSheetBackground()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -1008,5 +1038,35 @@ struct AddWeightSheet: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+}
+
+/// The weight sheet's rows: the weight in an outlined mono field, the day,
+/// and an optional note.
+private struct AddWeightFields: View {
+    @Binding var weight: String
+    @Binding var date: Date
+    @Binding var notes: String
+
+    var body: some View {
+        LedgerInputRow(label: L10n.weight, fieldWidth: 132) {
+            HStack(spacing: 6) {
+                TextField("0.0", text: $weight)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .ledgerType(.rowValueLarge)
+                    .accessibilityLabel(L10n.weight)
+                Text(L10n.ledgerKgUnit)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .ledgerListRow()
+        LedgerDateRow(label: L10n.date, selection: $date)
+            .ledgerListRow()
+        TextField(L10n.notes, text: $notes, axis: .vertical)
+            .lineLimit(1 ... 4)
+            .ledgerOutlinedField()
+            .ledgerBlockRow(top: 16)
     }
 }
