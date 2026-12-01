@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Label } from '$lib/components/ui/label/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -74,25 +74,19 @@
 </script>
 
 {#if visible}
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_ai_assistant_title()}</Card.Title>
-			<Card.Description>{m.settings_ai_assistant_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-3">
-			{#each rows as row (row.key)}
-				<div class="flex items-center justify-between gap-3 rounded-md border p-3">
-					<div class="space-y-0.5">
-						<Label for={row.id}>{row.label}</Label>
-						<p class="text-xs text-muted-foreground">{row.hint}</p>
-					</div>
-					<Switch
-						id={row.id}
-						checked={row.checked}
-						onCheckedChange={(checked) => toggle(row.key, checked)}
-					/>
-				</div>
-			{/each}
-		</Card.Content>
-	</Card.Root>
+	<SettingsSubheader
+		title={m.settings_ai_assistant_title()}
+		description={m.settings_ai_assistant_desc()}
+	/>
+	{#each rows as row (row.key)}
+		<SettingRow label={row.label} description={row.hint} labelFor={row.id}>
+			{#snippet control()}
+				<Switch
+					id={row.id}
+					checked={row.checked}
+					onCheckedChange={(checked) => toggle(row.key, checked)}
+				/>
+			{/snippet}
+		</SettingRow>
+	{/each}
 {/if}

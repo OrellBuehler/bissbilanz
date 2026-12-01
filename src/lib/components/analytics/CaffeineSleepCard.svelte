@@ -1,5 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import { clockFromMinutes } from '$lib/components/insights/ledger-insights';
 	import { computeCaffeineSleepCutoff } from '$lib/analytics/caffeine-sleep';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { DEFAULT_CAFFEINE_CUTOFF_HOUR } from '$lib/analytics/constants.generated';
@@ -58,8 +60,9 @@
 	const sampleSize = $derived(result?.sampleSize ?? 0);
 	const hourlyImpact = $derived(result?.hourlyImpact ?? []);
 
-	const maxQuality = $derived(
-		hourlyImpact.length > 0 ? Math.max(...hourlyImpact.map((h) => h.avgQuality)) : 5
+	const cutoffHour = $derived(result?.estimatedCutoffHour ?? null);
+	const figureHour = $derived(
+		cutoffHour ?? result?.defaultCutoffHour ?? DEFAULT_CAFFEINE_CUTOFF_HOUR
 	);
 </script>
 
@@ -67,55 +70,42 @@
 	{loading}
 	title={m.analytics_caffeine_sleep()}
 	{headline}
+	figure={result ? clockFromMinutes(figureHour * 60) : undefined}
+	figureLabel={cutoffHour !== null
+		? m.ledger_insights_caffeine_cutoff()
+		: m.ledger_insights_caffeine_default()}
 	{confidence}
 	{sampleSize}
 	sampleUnit="nights"
-	borderColor="border-amber-600"
 >
 	{#snippet children()}
 		{#if hourlyImpact.length > 0}
-			<div class="space-y-1.5">
-				<p class="text-[11px] font-medium text-muted-foreground mb-2">
-					{m.analytics_caffeine_quality()}
-				</p>
+			<p class="type-label text-ink-secondary">{m.analytics_caffeine_quality()}</p>
+			<div class="flex flex-col">
 				{#each hourlyImpact as bucket (bucket.hour)}
-					{@const pct = maxQuality > 0 ? (bucket.avgQuality / maxQuality) * 100 : 0}
-					{@const isAfterCutoff =
-						result?.estimatedCutoffHour !== null &&
-						result?.estimatedCutoffHour !== undefined &&
-						bucket.hour >= result.estimatedCutoffHour}
-					<div class="flex items-center gap-2">
-						<span class="w-10 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
-							{m.analytics_caffeine_hour({ hour: bucket.hour.toString() })}
-						</span>
-						<div class="flex-1 rounded-full bg-muted h-2 overflow-hidden">
-							<div
-								class="h-2 rounded-full transition-all {isAfterCutoff
-									? 'bg-amber-500'
-									: 'bg-green-500'}"
-								style="width: {pct}%"
-							></div>
-						</div>
-						<span class="w-8 shrink-0 text-[11px] tabular-nums text-muted-foreground">
-							{bucket.avgQuality.toFixed(1)}
-						</span>
-					</div>
+					{@const isAfterCutoff = cutoffHour !== null && bucket.hour >= cutoffHour}
+					<InsightBarRow
+						label={clockFromMinutes(bucket.hour * 60)}
+						labelMono
+						suffix={isAfterCutoff ? m.ledger_insights_caffeine_after_cutoff() : undefined}
+						value={bucket.avgQuality.toFixed(1)}
+						progress={bucket.avgQuality / 10}
+						fillClass={isAfterCutoff ? 'bg-ink-tertiary' : 'bg-ink'}
+					/>
 				{/each}
-				<p class="text-[11px] text-muted-foreground mt-2">
-					{#if result && result.pValue !== null}
-						{m.analytics_caffeine_tested({
-							n: result.comparisons.toString(),
-							p: result.pValue.toFixed(3)
-						})} ·
-					{/if}
-					{m.analytics_caffeine_evidence()}
-				</p>
-				<p class="text-[11px] text-muted-foreground">
-					{m.analytics_correlation_disclaimer()}
-				</p>
 			</div>
+			<p class="type-label text-ink-secondary">
+				{#if result && result.pValue !== null}
+					{m.analytics_caffeine_tested({
+						n: result.comparisons.toString(),
+						p: result.pValue.toFixed(3)
+					})} ·
+				{/if}
+				{m.analytics_caffeine_evidence()}
+			</p>
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

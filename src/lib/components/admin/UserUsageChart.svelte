@@ -38,32 +38,32 @@
 				rule={false}
 				bandPadding={0.25}
 				props={{
-					bars: { radius: 4, strokeWidth: 0, stroke: 'none' },
-					grid: { y: { class: 'stroke-muted/30 [stroke-dasharray:3_6]' } },
+					bars: { radius: 2, strokeWidth: 0, stroke: 'none' },
+					grid: { y: { class: 'stroke-hairline' } },
 					xAxis: {
 						ticks: xTicks,
-						tickLabelProps: { class: 'text-[11px] fill-muted-foreground/70 font-medium' }
+						tickLabelProps: { class: 'font-mono text-[11px] fill-ink-secondary' }
 					},
 					yAxis: {
 						format: (value: number) => formatUsd(value),
 						ticks: 4,
 						tickLabelProps: {
-							class: 'text-[11px] fill-muted-foreground/70 font-medium tabular-nums'
+							class: 'font-mono text-[11px] fill-ink-secondary'
 						}
 					},
 					tooltip: {
 						root: {
 							variant: 'none',
 							classes: {
-								root: 'bg-background text-foreground border border-border/50 rounded-lg shadow-xl text-xs px-3 py-2'
+								root: 'bg-ink text-on-ink rounded-md text-xs px-3 py-2'
 							}
 						},
-						header: { class: 'font-medium text-foreground' },
+						header: { class: 'font-medium text-on-ink' },
 						item: {
 							format: (value: number) => formatUsd(value),
 							classes: {
-								label: 'text-muted-foreground',
-								value: 'text-foreground font-medium tabular-nums'
+								label: 'text-on-ink/75',
+								value: 'text-on-ink font-mono'
 							}
 						}
 					}
@@ -73,7 +73,7 @@
 	</div>
 {:else}
 	<div
-		class="text-muted-foreground flex h-[220px] items-center justify-center text-sm sm:h-[260px]"
+		class="type-label flex h-[220px] items-center justify-center text-ink-secondary sm:h-[260px]"
 	>
 		{m.admin_user_calls_empty()}
 	</div>

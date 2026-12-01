@@ -265,7 +265,12 @@ export type AnalyticsLoadResult = {
  */
 export const loadAnalyticsSources = async (
 	sources: readonly AnalyticsSourceId[],
-	signal: AbortSignal
+	signal: AbortSignal,
+	/**
+	 * The Insights range (7/30/90 days). When set, every dated source loads that
+	 * window instead of its own default, as the mobile apps do.
+	 */
+	rangeDays?: number
 ): Promise<AnalyticsLoadResult> => {
 	const unique = [...new Set(sources)];
 	const bundle: AnalyticsBundle = { ...EMPTY_ANALYTICS_BUNDLE };
@@ -274,7 +279,7 @@ export const loadAnalyticsSources = async (
 	const settled = await Promise.all(
 		unique.map(async (id) => {
 			const spec = ANALYTICS_SOURCES[id];
-			const { startDate, endDate } = range(spec.days);
+			const { startDate, endDate } = range(rangeDays && spec.days > 1 ? rangeDays : spec.days);
 			try {
 				return { id, value: await spec.load(startDate, endDate, signal) };
 			} catch (err) {

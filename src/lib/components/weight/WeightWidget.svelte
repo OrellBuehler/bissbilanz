@@ -7,8 +7,11 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { today } from '$lib/utils/dates';
 	import { formatKg } from '$lib/utils/number';
+	import { shortDayLabel } from '$lib/utils/ledger-dates';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { toast } from 'svelte-sonner';
-	import Weight from '@lucide/svelte/icons/weight';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
 
@@ -48,39 +51,52 @@
 	};
 </script>
 
-<DashboardCard title={m.dashboard_weight()} Icon={Weight} tone="primary">
+<!-- The latest weigh-in as the figure, its date and the distance to the target beside it. -->
+<DashboardCard title={m.dashboard_weight()} contentClass="flex flex-col gap-2.5 pt-2.5">
 	{#snippet headerRight()}
-		{#if weightKg != null}
-			<span class="text-muted-foreground text-xs sm:text-sm">{entryDate}</span>
-		{/if}
+		<SectionAction label={m.dashboard_weight_view_all()} href="/weight">
+			{m.insights_see_more()}
+		</SectionAction>
 	{/snippet}
 	{#if weightKg != null}
-		<p class="text-3xl font-bold tabular-nums">
-			{m.dashboard_weight_latest({ value: formatKg(weightKg) })}
-		</p>
+		<HeroNumber value={formatKg(weightKg)} unit={m.ledger_day_kg()} size="figure" tone="ink">
+			{#snippet trailing()}
+				{#if entryDate}
+					<span class="num block">{shortDayLabel(entryDate)}</span>
+				{/if}
+				{#if distanceToTarget != null}
+					<span class="block">
+						{#if Math.abs(distanceToTarget) <= 0.25}
+							{m.dashboard_weight_target_reached()}
+						{:else}
+							<NumText
+								format={(v) => m.dashboard_weight_to_target({ value: v })}
+								value={formatKg(Math.abs(distanceToTarget))}
+							/>
+						{/if}
+					</span>
+				{/if}
+			{/snippet}
+		</HeroNumber>
 	{:else}
-		<p class="text-muted-foreground text-sm">{m.dashboard_weight_no_entries()}</p>
-	{/if}
-	{#if distanceToTarget != null}
-		<p class="text-muted-foreground mt-1 text-xs tabular-nums">
-			{Math.abs(distanceToTarget) <= 0.25
-				? m.dashboard_weight_target_reached()
-				: m.dashboard_weight_to_target({ value: formatKg(Math.abs(distanceToTarget)) })}
-		</p>
+		<p class="type-label text-ink-secondary">{m.dashboard_weight_no_entries()}</p>
 	{/if}
 	{#if !isToday}
-		<form onsubmit={logWeight} class="mt-3 flex gap-2">
-			<NumberInput
-				placeholder={m.dashboard_weight_placeholder()}
-				bind:value={inputValue}
-				class="min-w-0 h-9"
-			/>
-			<Button type="submit" size="sm" disabled={saving || inputValue == null}>
+		<form onsubmit={logWeight} class="flex gap-2 pt-1">
+			<div class="relative min-w-0 flex-1">
+				<NumberInput
+					aria-label={m.ledger_day_weight_today()}
+					bind:value={inputValue}
+					class="pr-10 text-right font-mono"
+				/>
+				<span
+					class="type-label pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-secondary"
+					aria-hidden="true">{m.ledger_day_kg()}</span
+				>
+			</div>
+			<Button type="submit" disabled={saving || inputValue == null}>
 				{m.dashboard_weight_log()}
 			</Button>
 		</form>
 	{/if}
-	<Button variant="outline" size="sm" href="/weight" class="mt-3 w-full">
-		{m.dashboard_weight_view_all()}
-	</Button>
 </DashboardCard>

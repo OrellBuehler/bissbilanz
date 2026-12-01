@@ -1,71 +1,74 @@
 <script lang="ts">
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
-	import MacroChip from '$lib/components/shared/MacroChip.svelte';
-	import { Progress } from '$lib/components/ui/progress/index.js';
 	import Star from '@lucide/svelte/icons/star';
+	import LedgerBar from '$lib/components/ledger/LedgerBar.svelte';
+	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
+	import { formatGrams, formatKcal } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		name: string;
-		imageUrl?: string | null;
 		isFavorite?: boolean;
 		servings: number;
-		macros: { calories: number; protein: number; carbs: number; fat: number };
+		macros: { calories: number; protein: number; carbs: number; fat: number; fiber?: number };
 		fit: number;
+		/** Today's widget: name and macros only, no fit bar. */
 		compact?: boolean;
 		onTap: () => void;
 	};
 
-	let {
-		name,
-		imageUrl,
-		isFavorite = false,
-		servings,
-		macros,
-		fit,
-		compact = false,
-		onTap
-	}: Props = $props();
+	let { name, isFavorite = false, servings, macros, fit, compact = false, onTap }: Props = $props();
 
-	const servingsLabel = $derived(`${servings}×`);
+	const servingsLabel = $derived(`${Math.round(servings * 100) / 100}×`);
+	const withFiber = $derived(macros.fiber !== undefined);
+	const spoken = $derived(
+		[
+			name,
+			m.ledger_day_servings_count({ count: String(Math.round(servings * 100) / 100) }),
+			`${formatKcal(macros.calories)} ${m.ledger_kcal()}`,
+			`${m.macro_protein()} ${formatGrams(macros.protein)} g`,
+			`${m.macro_carbs()} ${formatGrams(macros.carbs)} g`,
+			`${m.macro_fat()} ${formatGrams(macros.fat)} g`,
+			compact ? null : m.recipe_suggestions_fit({ percent: String(fit) })
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
 </script>
 
-<button
-	class="flex w-full items-center gap-3 rounded-xl border bg-card p-2.5 text-left shadow-sm transition-all hover:shadow-md active:scale-[0.99]"
-	onclick={onTap}
->
-	{#if !compact}
-		<div class="relative shrink-0">
-			<FoodThumbnail {name} {imageUrl} size="sm" />
-			{#if isFavorite}
-				<Star class="absolute -top-1 -right-1 size-3.5 fill-amber-400 text-amber-400" />
-			{/if}
-		</div>
-	{/if}
-	<div class="min-w-0 flex-1">
-		<div class="flex items-center gap-2">
-			<p class="truncate text-sm font-medium">{name}</p>
-			<span
-				class="text-muted-foreground bg-muted shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-			>
-				{servingsLabel}
+<!-- A suggestion as a ledger row: name with the portion, macros in mono, kcal, how well it fits. -->
+<div class="border-b border-hairline">
+	<button
+		type="button"
+		class="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-raised {compact
+			? 'min-h-15'
+			: 'min-h-[4.5rem]'}"
+		aria-label={spoken}
+		onclick={onTap}
+	>
+		<span class="flex min-w-0 flex-1 flex-col gap-[5px]" aria-hidden="true">
+			<span class="flex min-w-0 items-baseline gap-1.5">
+				<span class="type-body truncate text-ink">{name}</span>
+				<span class="type-label num shrink-0 text-ink-secondary">{servingsLabel}</span>
+				{#if isFavorite}
+					<Star
+						class="size-3.5 shrink-0 self-center text-ink-secondary"
+						fill="currentColor"
+						strokeWidth={1.6}
+					/>
+				{/if}
 			</span>
-		</div>
-		{#if compact}
-			<MacroChip macro="calories" value={macros.calories} class="mt-1" />
-		{:else}
-			<div class="mt-1 flex flex-wrap gap-1">
-				<MacroChip macro="calories" value={macros.calories} />
-				<MacroChip macro="protein" value={macros.protein} />
-				<MacroChip macro="carbs" value={macros.carbs} />
-				<MacroChip macro="fat" value={macros.fat} />
-			</div>
-			<div class="mt-1.5 flex items-center gap-2">
-				<Progress value={fit} class="h-1.5 flex-1" />
-				<span class="text-muted-foreground shrink-0 text-[10px] tabular-nums">
-					{m.recipe_suggestions_fit({ percent: String(fit) })}
+			<span class="type-meta truncate text-ink-secondary">{macroLine(macros, { withFiber })}</span>
+			{#if !compact}
+				<span class="flex items-center gap-3 pt-0.5">
+					<LedgerBar value={fit / 100} fillClass="bg-ink" class="flex-1" />
+					<span class="type-meta shrink-0 text-right whitespace-nowrap text-ink-secondary">
+						{m.recipe_suggestions_fit({ percent: String(fit) })}
+					</span>
 				</span>
-			</div>
-		{/if}
-	</div>
-</button>
+			{/if}
+		</span>
+		<span class="type-row-value-large shrink-0 self-start pt-0.5 text-ink" aria-hidden="true">
+			{formatKcal(macros.calories)}
+		</span>
+	</button>
+</div>

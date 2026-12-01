@@ -3,6 +3,7 @@
 	import { PUBLIC_STRIPE_BUY_BUTTON_ID, PUBLIC_STRIPE_PUBLISHABLE_KEY } from '$app/env/public';
 	import { DONATION_URL } from '$lib/seo';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import * as m from '$lib/paraglide/messages';
 
 	// A publishable key can only create payments — never read or move money — so
@@ -47,5 +48,6 @@
 	     hosted payment link, which needs neither Stripe's script nor a key. -->
 	<Button size="lg" href={DONATION_URL} target="_blank" rel="noopener">
 		{m.landing_footer_donate()}
+		<ExternalLink />
 	</Button>
 {/if}

@@ -21,11 +21,8 @@ export async function prepare(page: Page, options: { fixedClock?: boolean } = {}
 	await page.addInitScript((ids) => {
 		localStorage.setItem('bissbilanz_hints_v1', JSON.stringify(ids));
 	}, HINT_IDS);
-	await page.addInitScript(() => {
-		if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-			document.documentElement.classList.add('dark');
-		}
-	});
+	// The app follows the colour scheme itself (System appearance); the
+	// visual-*-dark projects only set prefers-color-scheme.
 	if (options.fixedClock) {
 		await page.clock.setFixedTime(FIXED_NOW);
 	}

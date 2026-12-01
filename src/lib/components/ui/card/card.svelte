@@ -13,10 +13,7 @@
 <div
 	bind:this={ref}
 	data-slot="card"
-	class={cn(
-		'bg-card text-card-foreground flex flex-col gap-6 rounded-2xl border-0 py-4 shadow-none',
-		className
-	)}
+	class={cn('text-ink flex flex-col gap-4', className)}
 	{...restProps}
 >
 	{@render children?.()}

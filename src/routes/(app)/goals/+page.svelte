@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
 	import MacroSliders from '$lib/components/MacroSliders.svelte';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
-	import { round2, parseDecimalInput, inputText } from '$lib/utils/number';
-	import { MACRO_TEXT_CLASS } from '$lib/utils/colors';
-	import Target from '@lucide/svelte/icons/target';
-	import Flame from '@lucide/svelte/icons/flame';
+	import { round2, parseDecimalInput, inputText, formatGrams } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	let form = $state({
@@ -115,118 +115,126 @@
 	};
 </script>
 
-<div class="mx-auto max-w-xl space-y-6">
-	<Card.Root>
-		<Card.Content class="grid gap-6 pt-6">
-			<div class="grid gap-2">
-				<Label for="calories">{m.goals_calories()}</Label>
-				<Input id="calories" type="number" bind:value={form.calorieGoal} />
+<svelte:head>
+	<title>{m.goals_title()}</title>
+</svelte:head>
+
+<div class="mx-auto flex min-h-[calc(100dvh-1.75rem)] w-full max-w-[40rem] flex-col gap-8">
+	<ScreenHeader title={m.goals_title()} />
+
+	<LedgerSection title={m.ledger_insights_daily_goals()} id="daily-goals">
+		<FieldRow id="calories" label={m.goals_calories()} unit="kcal">
+			{#snippet control()}
+				<Input
+					id="calories"
+					type="number"
+					bind:value={form.calorieGoal}
+					class="num h-10 w-28 text-right text-ledger-accent"
+				/>
+			{/snippet}
+		</FieldRow>
+
+		<MacroSliders
+			calorieGoal={form.calorieGoal}
+			bind:proteinGoal={form.proteinGoal}
+			bind:carbGoal={form.carbGoal}
+			bind:fatGoal={form.fatGoal}
+			onValidChange={(v) => (macroValid = v)}
+		/>
+
+		<div class="flex touch-none flex-col gap-3 border-b border-hairline py-3">
+			<div class="flex items-baseline justify-between gap-3">
+				<label for="fiber-goal" class="type-body text-ink">{m.macro_fiber()}</label>
+				<span class="type-row-value-large text-ink">{formatGrams(form.fiberGoal)} g</span>
 			</div>
-
-			<MacroSliders
-				calorieGoal={form.calorieGoal}
-				bind:proteinGoal={form.proteinGoal}
-				bind:carbGoal={form.carbGoal}
-				bind:fatGoal={form.fatGoal}
-				onValidChange={(v) => (macroValid = v)}
+			<Slider
+				id="fiber-goal"
+				type="single"
+				value={form.fiberGoal}
+				min={0}
+				max={form.carbGoal}
+				step={1}
+				class="[&_[data-slot=slider-range]]:bg-fiber"
+				onValueChange={(v: number) => (form.fiberGoal = v)}
 			/>
+		</div>
+	</LedgerSection>
 
-			<div class="touch-none space-y-2">
-				<div class="flex items-center justify-between text-sm">
-					<span class={MACRO_TEXT_CLASS.fiber}>{m.goals_fiber()}</span>
-					<span class="text-muted-foreground">{form.fiberGoal}g</span>
+	<LedgerSection title={m.goals_weight_target()} id="weight-target">
+		<p class="type-label pt-2.5 pb-1 text-ink-secondary">{m.goals_weight_target_desc()}</p>
+		<FieldRow id="target-weight" label={m.goals_target_weight_label()}>
+			{#snippet control()}
+				<Input
+					id="target-weight"
+					type="text"
+					inputmode="decimal"
+					placeholder="75.0"
+					bind:value={targetWeight}
+					class="num h-10 w-28 text-right"
+				/>
+			{/snippet}
+		</FieldRow>
+		<FieldRow
+			id="target-date"
+			label={m.goals_target_date_label()}
+			disabled={targetWeightText === ''}
+		>
+			{#snippet control()}
+				<Input
+					id="target-date"
+					type="date"
+					bind:value={targetDate}
+					disabled={targetWeightText === ''}
+					class="num h-10 w-44"
+				/>
+			{/snippet}
+		</FieldRow>
+		{#if targetWeightText !== '' || targetDate !== ''}
+			<Button variant="ghost" size="sm" class="-ml-3 self-start" onclick={clearTarget}>
+				{m.goals_target_clear()}
+			</Button>
+		{/if}
+	</LedgerSection>
+
+	<LedgerSection title={m.ledger_insights_activity()} id="activity-goals">
+		<SettingRow
+			label={m.goals_activity_adjust()}
+			description={m.goals_activity_adjust_desc()}
+			labelFor="activity-adjust"
+		>
+			{#snippet control()}
+				<Switch
+					id="activity-adjust"
+					checked={activityGoalAdjustment}
+					onCheckedChange={toggleActivityAdjustment}
+				/>
+			{/snippet}
+		</SettingRow>
+
+		{#if activityGoalAdjustment}
+			<div class="flex touch-none flex-col gap-3 border-b border-hairline py-3">
+				<div class="flex items-baseline justify-between gap-3">
+					<label for="activity-credit" class="type-body text-ink"
+						>{m.goals_activity_credit_percent()}</label
+					>
+					<span class="type-row-value-large text-ink">{activityCreditPercent}%</span>
 				</div>
 				<Slider
+					id="activity-credit"
 					type="single"
-					value={form.fiberGoal}
+					value={activityCreditPercent}
 					min={0}
-					max={form.carbGoal}
-					step={1}
-					class="[&_[data-slot=slider-range]]:bg-green-500 [&_[data-slot=slider-thumb]]:border-green-500"
-					onValueChange={(v: number) => (form.fiberGoal = v)}
+					max={100}
+					step={5}
+					onValueChange={commitActivityCreditPercent}
 				/>
 			</div>
+		{/if}
+	</LedgerSection>
 
-			<div class="grid gap-3 border-t pt-6">
-				<div class="flex items-center gap-2">
-					<div
-						class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400"
-					>
-						<Target class="size-4" />
-					</div>
-					<div>
-						<p class="text-sm font-medium">{m.goals_weight_target()}</p>
-						<p class="text-xs text-muted-foreground">{m.goals_weight_target_desc()}</p>
-					</div>
-				</div>
-
-				<div class="grid gap-3 sm:grid-cols-2">
-					<div class="grid gap-2">
-						<Label for="target-weight">{m.goals_target_weight_label()}</Label>
-						<Input
-							id="target-weight"
-							type="text"
-							inputmode="decimal"
-							placeholder="75.0"
-							bind:value={targetWeight}
-						/>
-					</div>
-					<div class="grid gap-2">
-						<Label for="target-date">{m.goals_target_date_label()}</Label>
-						<Input
-							id="target-date"
-							type="date"
-							bind:value={targetDate}
-							disabled={targetWeightText === ''}
-						/>
-					</div>
-				</div>
-
-				{#if targetWeightText !== '' || targetDate !== ''}
-					<div>
-						<Button variant="ghost" size="sm" onclick={clearTarget}>
-							{m.goals_target_clear()}
-						</Button>
-					</div>
-				{/if}
-			</div>
-
-			<div class="grid gap-3 border-t pt-6">
-				<div class="flex items-center gap-3">
-					<div
-						class="flex size-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400"
-					>
-						<Flame class="size-4" />
-					</div>
-					<div class="flex-1">
-						<p class="text-sm font-medium">{m.goals_activity_adjust()}</p>
-						<p class="text-xs text-muted-foreground">{m.goals_activity_adjust_desc()}</p>
-					</div>
-					<Switch checked={activityGoalAdjustment} onCheckedChange={toggleActivityAdjustment} />
-				</div>
-
-				{#if activityGoalAdjustment}
-					<div class="space-y-2 pl-11">
-						<div class="flex items-center justify-between text-sm">
-							<span class="text-muted-foreground">{m.goals_activity_credit_percent()}</span>
-							<span class="text-muted-foreground">{activityCreditPercent}%</span>
-						</div>
-						<Slider
-							type="single"
-							value={activityCreditPercent}
-							min={0}
-							max={100}
-							step={5}
-							onValueChange={commitActivityCreditPercent}
-						/>
-					</div>
-				{/if}
-			</div>
-		</Card.Content>
-		<Card.Footer>
-			<Button onclick={saveGoals} disabled={saving || !macroValid}>
-				{saving ? m.goals_saving() : m.goals_save()}
-			</Button>
-		</Card.Footer>
-	</Card.Root>
+	<BottomActionBar class="mt-auto">
+		<Button size="lg" class="min-w-0 flex-1" onclick={saveGoals} disabled={saving || !macroValid}>
+			{saving ? m.goals_saving() : m.goals_save()}
+		</Button>
+	</BottomActionBar>
 </div>

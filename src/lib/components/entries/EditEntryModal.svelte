@@ -1,24 +1,29 @@
 <script lang="ts">
+	import { liveQuery } from 'dexie';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import NumberInput from '$lib/components/shared/NumberInput.svelte';
 	import AmountInput from '$lib/components/entries/AmountInput.svelte';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
-	import Check from '@lucide/svelte/icons/check';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
+	import MacroColumns, { type MacroColumn } from '$lib/components/ledger/MacroColumns.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
+	import FormField from '$lib/components/ledger/FormField.svelte';
+	import Stepper from '$lib/components/ledger/Stepper.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
-	import X from '@lucide/svelte/icons/x';
-	import { round2 } from '$lib/utils/number';
+	import { formatGrams, formatKcal, round2 } from '$lib/utils/number';
 	import { timeToIsoString, formatTime24h } from '$lib/utils/dates';
+	import { mealLabel } from '$lib/utils/meal-label';
+	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
+	import { cn } from '$lib/utils';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
-	import FoodThumbnail from '$lib/components/shared/FoodThumbnail.svelte';
 	import NutrientCategoryInputs from '$lib/components/foods/NutrientCategoryInputs.svelte';
+	import { db } from '$lib/db';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
@@ -96,6 +101,11 @@
 	let visibleNutrients = $derived(cachedPrefs.value?.visibleNutrients ?? DEFAULT_VISIBLE_NUTRIENTS);
 
 	const recipeQuery = useLiveQuery(() => recipeService.recipeById(entry?.recipeId ?? ''));
+	// The cached row carries the per-serving macros the day log does not pass in.
+	const storedQuery = useLiveQuery(() => {
+		const id = entry?.id ?? '';
+		return liveQuery(() => (id ? db.foodEntries.get(id) : undefined));
+	});
 
 	// The recipe list is cached without ingredients; without a cooked weight the
 	// serving amount needs them, so fetch the detail once per opened entry.
@@ -166,14 +176,71 @@
 				editQuickCarbs = entry.quickCarbs ?? null;
 				editQuickFat = entry.quickFat ?? null;
 				editQuickFiber = entry.quickFiber ?? null;
-				editQuickNutrients = entry.quickNutrients ? { ...entry.quickNutrients } : {};
-				editNutrientsOpen = Object.keys(editQuickNutrients).length > 0;
+				// A local copy: reading the state back here would make the effect depend on it.
+				const nutrients = entry.quickNutrients ? { ...entry.quickNutrients } : {};
+				editQuickNutrients = nutrients;
+				editNutrientsOpen = Object.keys(nutrients).length > 0;
 			}
 		}
 	});
 
+	// ── The figure and macro columns for what is being edited ───────────
+	const figures = $derived.by(() => {
+		if (isQuickEntry) {
+			return {
+				calories: editQuickCalories ?? 0,
+				protein: editQuickProtein ?? 0,
+				carbs: editQuickCarbs ?? 0,
+				fat: editQuickFat ?? 0,
+				fiber: editQuickFiber ?? 0
+			};
+		}
+		const stored = storedQuery.value;
+		const s = editServings;
+		return {
+			calories: (entry?.calories ?? stored?.calories ?? 0) * s,
+			protein: (stored?.protein ?? 0) * s,
+			carbs: (stored?.carbs ?? 0) * s,
+			fat: (stored?.fat ?? 0) * s,
+			fiber: (stored?.fiber ?? 0) * s
+		};
+	});
+
+	const split = $derived.by(() => {
+		const p = figures.protein * 4;
+		const c = figures.carbs * 4;
+		const f = figures.fat * 9;
+		const total = p + c + f;
+		if (total <= 0) return { protein: 0, carbs: 0, fat: 0 };
+		return {
+			protein: Math.round((p / total) * 100),
+			carbs: Math.round((c / total) * 100),
+			fat: Math.round((f / total) * 100)
+		};
+	});
+
+	const columns = $derived<MacroColumn[]>([
+		{ key: 'protein', label: m.macro_protein(), value: formatGrams(figures.protein), suffix: ' g' },
+		{ key: 'carbs', label: m.macro_carbs(), value: formatGrams(figures.carbs), suffix: ' g' },
+		{ key: 'fat', label: m.macro_fat(), value: formatGrams(figures.fat), suffix: ' g' },
+		{ key: 'fiber', label: m.macro_fiber(), value: formatGrams(figures.fiber), suffix: ' g' }
+	]);
+
+	const title = $derived(
+		isQuickEntry
+			? editQuickName.trim() || entry?.quickName || entry?.foodName || m.ledger_unknown_food()
+			: (entry?.foodName ?? m.ledger_unknown_food())
+	);
+
+	const canSave = $derived(
+		!!editDate &&
+			editDate >= '1900-01-01' &&
+			editDate <= '2100-12-31' &&
+			!(isQuickEntry && (editQuickCalories == null || editQuickCalories <= 0))
+	);
+
 	const handleSave = () => {
-		if (!entry) return;
+		if (!entry || !canSave) return;
 		const eatenAt = timeToIsoString(editTime, editDate) ?? undefined;
 		if (isQuickEntry) {
 			const cal = editQuickCalories;
@@ -209,77 +276,135 @@
 		}
 	};
 
+	// The four meals, plus the entry's own meal when it is a custom one.
 	const mealOptions = $derived([
-		{ value: 'Breakfast', label: m.meal_breakfast() },
-		{ value: 'Lunch', label: m.meal_lunch() },
-		{ value: 'Dinner', label: m.meal_dinner() },
-		{ value: 'Snacks', label: m.meal_snacks() }
+		...DEFAULT_MEAL_TYPES,
+		...(entry && !DEFAULT_MEAL_TYPES.includes(entry.mealType as never) ? [entry.mealType] : [])
+	]);
+
+	const formatServings = (v: number) => String(Math.round(v * 100) / 100);
+	const quickFields = $derived([
+		{
+			id: 'protein',
+			label: m.quick_log_protein(),
+			get: () => editQuickProtein,
+			set: (v: number | null) => (editQuickProtein = v)
+		},
+		{
+			id: 'carbs',
+			label: m.quick_log_carbs(),
+			get: () => editQuickCarbs,
+			set: (v: number | null) => (editQuickCarbs = v)
+		},
+		{
+			id: 'fat',
+			label: m.quick_log_fat(),
+			get: () => editQuickFat,
+			set: (v: number | null) => (editQuickFat = v)
+		},
+		{
+			id: 'fiber',
+			label: m.quick_log_fiber(),
+			get: () => editQuickFiber,
+			set: (v: number | null) => (editQuickFiber = v)
+		}
 	]);
 </script>
 
-<ResponsiveModal bind:open title={m.edit_entry_title()} description={entry?.foodName} openFull>
-	<div class="grid gap-4">
-		{#if !isQuickEntry && entry?.imageUrl}
-			<div class="mx-auto size-32 overflow-hidden rounded-xl">
-				<FoodThumbnail name={entry.foodName ?? ''} imageUrl={entry.imageUrl} size="fill" />
+{#snippet actions()}
+	<DeleteButton onDelete={handleDelete} title={m.edit_entry_delete()} />
+{/snippet}
+
+{#snippet footer()}
+	{#if !isQuickEntry}
+		<Stepper
+			value={editServings}
+			onChange={(v) => (editServings = v)}
+			step={0.5}
+			min={0.1}
+			max={100}
+			size={52}
+			format={formatServings}
+			suffix=" ×"
+			label={m.ledger_servings()}
+			decrementLabel={m.ledger_less()}
+			incrementLabel={m.ledger_more()}
+		/>
+	{/if}
+	<Button size="lg" class="min-w-0 flex-1" disabled={!canSave} onclick={handleSave}>
+		{m.edit_entry_save()}
+	</Button>
+{/snippet}
+
+<ResponsiveModal bind:open {title} eyebrow={m.edit_entry_title()} openFull {actions} {footer}>
+	<div class="flex flex-col gap-[22px]">
+		<!-- What the entry adds up to, first: the calorie figure, its split and the macros. -->
+		<div class="flex flex-col gap-3">
+			<div class="flex items-end justify-between gap-4">
+				<HeroNumber value={formatKcal(figures.calories)} unit={m.ledger_kcal()} size="figure" />
+				{#if !isQuickEntry && entry?.imageUrl}
+					<img
+						src={entry.imageUrl}
+						alt=""
+						class="size-14 shrink-0 rounded-[10px] object-cover"
+						loading="lazy"
+					/>
+				{/if}
 			</div>
-		{/if}
+			<MacroSplitBar
+				label={m.ledger_split_description(split)}
+				segments={[
+					{ share: figures.protein * 4, fillClass: 'bg-protein' },
+					{ share: figures.carbs * 4, fillClass: 'bg-carbs' },
+					{ share: figures.fat * 9, fillClass: 'bg-fat' }
+				]}
+			/>
+			<MacroColumns {columns} />
+		</div>
+
 		{#if isQuickEntry}
-			<div class="grid gap-3">
-				<div class="grid gap-1.5">
-					<Label for={`${formId}-field-1`}>{m.quick_log_name_placeholder()}</Label>
-					<Input id={`${formId}-field-1`} bind:value={editQuickName} />
-				</div>
-				<div class="grid gap-1.5">
-					<Label for={`${formId}-input-1`}>{m.quick_log_calories()}</Label>
-					<NumberInput id={`${formId}-input-1`} bind:value={editQuickCalories} />
-				</div>
-				<div class="grid grid-cols-2 gap-3">
-					<div class="grid gap-1.5">
-						<Label class="text-xs" for={`${formId}-input-2`}>{m.quick_log_protein()}</Label>
-						<NumberInput id={`${formId}-input-2`} bind:value={editQuickProtein} />
-					</div>
-					<div class="grid gap-1.5">
-						<Label class="text-xs" for={`${formId}-input-3`}>{m.quick_log_carbs()}</Label>
-						<NumberInput id={`${formId}-input-3`} bind:value={editQuickCarbs} />
-					</div>
-					<div class="grid gap-1.5">
-						<Label class="text-xs" for={`${formId}-input-4`}>{m.quick_log_fat()}</Label>
-						<NumberInput id={`${formId}-input-4`} bind:value={editQuickFat} />
-					</div>
-					<div class="grid gap-1.5">
-						<Label class="text-xs" for={`${formId}-input-5`}>{m.quick_log_fiber()}</Label>
-						<NumberInput id={`${formId}-input-5`} bind:value={editQuickFiber} />
-					</div>
-				</div>
+			<section class="flex flex-col" aria-labelledby="{formId}-quick">
+				<SectionHeader id="{formId}-quick" title={m.ledger_quick_entry()} level={3} />
+				<FormField
+					id="{formId}-quick-name"
+					label={m.quick_log_name_placeholder()}
+					class="border-b border-hairline py-3"
+				>
+					<Input id="{formId}-quick-name" bind:value={editQuickName} />
+				</FormField>
+				<FieldRow
+					id="{formId}-quick-calories"
+					label={m.quick_log_calories()}
+					bind:value={editQuickCalories}
+				/>
+				{#each quickFields as field (field.id)}
+					<FieldRow
+						id="{formId}-quick-{field.id}"
+						label={field.label}
+						bind:value={field.get, field.set}
+					/>
+				{/each}
 				{#if editHasMacros}
-					<div
-						class="flex items-center gap-1.5 text-xs {editMacrosMatch
-							? 'text-green-600 dark:text-green-400'
-							: 'text-amber-600 dark:text-amber-400'}"
-					>
-						{#if editMacrosMatch}
-							<CircleCheck class="size-3.5" />
-						{:else}
-							<TriangleAlert class="size-3.5" />
-						{/if}
-						{m.quick_log_macro_calories({ calories: Math.round(editMacroCalories) })}
-					</div>
+					<p class={cn('type-label pt-2.5', editMacrosMatch ? 'text-positive' : 'text-warning')}>
+						<NumText
+							format={(v) => m.quick_log_macro_calories({ calories: v })}
+							value={Math.round(editMacroCalories)}
+						/>
+					</p>
 				{/if}
 				<button
 					type="button"
-					class="flex items-center gap-1 text-sm text-muted-foreground"
+					class="type-label -ml-1 flex items-center gap-1 self-start rounded-md px-1 py-2 font-medium text-ledger-accent hover:underline"
+					aria-expanded={editNutrientsOpen}
 					onclick={() => (editNutrientsOpen = !editNutrientsOpen)}
 				>
-					{#if editNutrientsOpen}
-						<ChevronUp class="size-4" />
-					{:else}
-						<ChevronDown class="size-4" />
-					{/if}
+					<ChevronDown
+						class={cn('size-4 transition-transform', editNutrientsOpen && 'rotate-180')}
+					/>
 					{m.quick_log_nutrients()}
 				</button>
 				{#if editNutrientsOpen}
-					<div class="space-y-2">
+					<div class="flex flex-col gap-2">
 						<NutrientCategoryInputs
 							values={editQuickNutrients}
 							onChange={setQuickNutrient}
@@ -288,78 +413,56 @@
 						/>
 					</div>
 				{/if}
-			</div>
-		{:else}
-			<AmountInput
-				servings={editServings}
-				servingSize={servingInfo?.size}
-				servingUnit={servingInfo?.unit}
-				estimated={servingInfo?.estimated}
-				caloriesPerServing={entry?.calories}
-				onServingsChange={(v) => (editServings = v)}
-			/>
+			</section>
 		{/if}
 
-		<div class="grid gap-2">
-			<Label for={`${formId}-field-2`}>{m.edit_entry_meal()}</Label>
-			<Select.Root type="single" bind:value={editMealType}>
-				<Select.Trigger id={`${formId}-field-2`}>
-					{mealOptions.find((o) => o.value === editMealType)?.label || m.edit_entry_select_meal()}
-				</Select.Trigger>
-				<Select.Content>
-					{#each mealOptions as meal}
-						<Select.Item value={meal.value}>{meal.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-
-		<div class="grid grid-cols-2 gap-3">
-			<div class="grid gap-2">
-				<Label for={`${formId}-field-3`}>{m.edit_entry_date()}</Label>
-				<Input
-					id={`${formId}-field-3`}
-					type="date"
-					min="1900-01-01"
-					max="2100-12-31"
-					bind:value={editDate}
+		<section class="flex flex-col" aria-labelledby="{formId}-details">
+			<SectionHeader id="{formId}-details" title={m.ledger_day_details()} level={3} />
+			<FieldRow id="{formId}-meal" label={m.edit_entry_meal()}>
+				{#snippet control()}
+					<Select.Root type="single" bind:value={editMealType}>
+						<Select.Trigger id="{formId}-meal" class="h-10 min-w-36">
+							{editMealType ? mealLabel(editMealType) : m.edit_entry_select_meal()}
+						</Select.Trigger>
+						<Select.Content align="end">
+							{#each mealOptions as meal (meal)}
+								<Select.Item value={meal}>{mealLabel(meal)}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				{/snippet}
+			</FieldRow>
+			<FieldRow id="{formId}-date" label={m.edit_entry_date()}>
+				{#snippet control()}
+					<Input
+						id="{formId}-date"
+						type="date"
+						min="1900-01-01"
+						max="2100-12-31"
+						class="h-10 w-auto font-mono"
+						bind:value={editDate}
+					/>
+				{/snippet}
+			</FieldRow>
+			<FieldRow id="{formId}-time" label={m.edit_entry_time()}>
+				{#snippet control()}
+					<Input
+						id="{formId}-time"
+						type="time"
+						class="h-10 w-auto font-mono"
+						bind:value={editTime}
+					/>
+				{/snippet}
+			</FieldRow>
+			{#if !isQuickEntry}
+				<AmountInput
+					servings={editServings}
+					servingSize={servingInfo?.size}
+					servingUnit={servingInfo?.unit}
+					estimated={servingInfo?.estimated}
+					onServingsChange={(v) => (editServings = v)}
 				/>
-			</div>
-			<div class="grid gap-2">
-				<Label for={`${formId}-field-4`}>{m.edit_entry_time()}</Label>
-				<Input id={`${formId}-field-4`} type="time" bind:value={editTime} />
-			</div>
-		</div>
-
-		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-			<DeleteButton
-				onDelete={handleDelete}
-				title={m.edit_entry_delete()}
-				class="self-start sm:self-auto"
-			/>
-			<div class="flex w-full gap-2 sm:w-auto">
-				<Button
-					variant="outline"
-					class="flex-1 sm:flex-none"
-					aria-label={m.edit_entry_cancel()}
-					onclick={() => (open = false)}
-				>
-					<X class="size-4" />
-					<span class="hidden sm:inline">{m.edit_entry_cancel()}</span>
-				</Button>
-				<Button
-					class="flex-1 sm:flex-none"
-					aria-label={m.edit_entry_save()}
-					disabled={!editDate ||
-						editDate < '1900-01-01' ||
-						editDate > '2100-12-31' ||
-						(isQuickEntry && (editQuickCalories == null || editQuickCalories <= 0))}
-					onclick={handleSave}
-				>
-					<Check class="size-4" />
-					<span class="hidden sm:inline">{m.edit_entry_save()}</span>
-				</Button>
-			</div>
-		</div>
+			{/if}
+		</section>
 	</div>
 </ResponsiveModal>

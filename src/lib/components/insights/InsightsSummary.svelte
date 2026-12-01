@@ -1,30 +1,32 @@
 <script lang="ts">
-	import { MACRO_TEXT_CLASS } from '$lib/utils/colors';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { SummaryTile } from '$lib/insights/summary';
 
 	let { tiles, caption }: { tiles: SummaryTile[]; caption?: string } = $props();
 
-	const accentClass = (accent: SummaryTile['accent']) =>
-		!accent || accent === 'neutral' ? 'text-foreground' : MACRO_TEXT_CLASS[accent];
+	const columns = $derived(tiles.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4');
 </script>
 
-<div class="space-y-2">
+<!-- Headline figures as columns: label, mono value, hint. No tiles. -->
+<section class="flex flex-col gap-3" aria-label={caption}>
 	{#if caption}
-		<p class="text-muted-foreground text-xs">{caption}</p>
+		<p class="type-label text-ink-secondary">{caption}</p>
 	{/if}
-	<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+	<dl class="grid grid-cols-2 gap-x-6 gap-y-5 {columns}">
 		{#each tiles as tile (tile.label)}
-			<div class="rounded-xl border bg-card p-3">
-				<div class="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-					{tile.label}
-				</div>
-				<div class="mt-1 text-lg font-semibold tabular-nums {accentClass(tile.accent)}">
+			<div class="flex min-w-0 flex-col gap-1 border-t border-hairline pt-2.5">
+				<dt class="type-label text-ink-secondary">{tile.label}</dt>
+				<dd
+					class="type-value {tile.accent === 'calories'
+						? 'text-ledger-accent'
+						: 'text-ink'} break-words"
+				>
 					{tile.value}
-				</div>
+				</dd>
 				{#if tile.hint}
-					<div class="text-muted-foreground mt-0.5 truncate text-[11px]">{tile.hint}</div>
+					<dd class="type-label text-ink-secondary"><NumText text={tile.hint} /></dd>
 				{/if}
 			</div>
 		{/each}
-	</div>
-</div>
+	</dl>
+</section>

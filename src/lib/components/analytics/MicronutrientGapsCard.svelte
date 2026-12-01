@@ -1,11 +1,15 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import { signed, correlationStrength } from '$lib/components/insights/ledger-insights';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
 	import { computeNutrientOutcomeCorrelations } from '$lib/analytics/nutrient-correlation';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import { RDA_VALUES } from '$lib/analytics/rda';
-	import { assessAdequacy } from '$lib/analytics/nutrient-reference';
+	import { assessAdequacy, type AdequacyVerdict } from '$lib/analytics/nutrient-reference';
 	import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
-	import { DIRECTION_TONE_TEXT_CLASS } from '$lib/analytics/weight-direction';
 	import { shiftDate } from '$lib/utils/dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
@@ -76,6 +80,14 @@
 		return avgs;
 	});
 
+	const bound = (value: number) => value.toFixed(2).replace('-', '−');
+
+	const displayName = (key: string, fallback: string) => {
+		if (key === 'fiber') return m.macro_fiber();
+		const def = NUTRIENT_BY_KEY.get(key);
+		return def ? nutrientName(def) : fallback;
+	};
+
 	const displayNutrients = $derived.by(() => {
 		const corrs = nutrientCorrelations;
 		const avgs = avgNutrients;
@@ -88,7 +100,7 @@
 				const assessment = assessAdequacy(rda, avg, sex, avgCalories);
 				return {
 					key: nc.nutrientKey,
-					label: rda.label,
+					label: displayName(nc.nutrientKey, rda.label),
 					unit: rda.unit,
 					pct: Math.round(Math.min(assessment.pct, 200)),
 					verdict: assessment.verdict,
@@ -103,6 +115,15 @@
 			.filter((n): n is NonNullable<typeof n> => n !== null);
 	});
 
+	const VERDICT_TONE: Partial<
+		Record<AdequacyVerdict, 'ink' | 'secondary' | 'warning' | 'destructive'>
+	> = {
+		likely_adequate: 'ink',
+		likely_inadequate: 'destructive',
+		uncertain: 'warning',
+		no_conclusion: 'secondary'
+	};
+
 	const comparisons = $derived.by(() => nutrientCorrelations[0]?.comparisons ?? 0);
 
 	const sampleSize = $derived.by(() => Math.min(weightDeltas.length, nutrientDailyData.length));
@@ -113,64 +134,37 @@
 	{loading}
 	title={m.analytics_micronutrient_gaps()}
 	headline={m.analytics_micronutrient_gaps_headline()}
+	figure={displayNutrients.length > 0 ? signed(displayNutrients[0].r) : undefined}
+	figureLabel={displayNutrients.length > 0
+		? m.ledger_insights_corr_with_weight({ name: displayNutrients[0].label })
+		: undefined}
+	status={displayNutrients.length > 0 ? correlationStrength(displayNutrients[0].r) : undefined}
 	{confidence}
 	{sampleSize}
-	borderColor="border-green-500"
 >
 	{#snippet children()}
 		{@const nutrients = displayNutrients}
 		{#if nutrients.length > 0}
-			<div class="space-y-2">
+			<CorrelationScale r={nutrients[0].r} />
+			<div class="flex flex-col">
 				{#each nutrients as nutrient (nutrient.key)}
-					{@const isShort =
-						nutrient.verdict === 'likely_inadequate' || nutrient.verdict === 'uncertain'}
-					{@const trafficColor =
-						nutrient.verdict === 'likely_adequate'
-							? 'bg-green-500'
-							: nutrient.verdict === 'likely_inadequate'
-								? 'bg-red-500'
-								: nutrient.verdict === 'no_conclusion'
-									? 'bg-muted-foreground/40'
-									: 'bg-amber-400'}
-					<div class="space-y-0.5">
-						<div class="flex items-center gap-2">
-							<div class="w-3 h-3 rounded-full shrink-0 {trafficColor}"></div>
-							<span
-								class="w-28 shrink-0 text-xs truncate {isShort
-									? 'font-medium'
-									: 'text-muted-foreground'}"
-							>
-								{nutrient.label}
-							</span>
-							<div class="relative flex-1 h-3 bg-muted/40 rounded overflow-hidden">
-								<div
-									class="h-full rounded {trafficColor} opacity-60"
-									style="width: {Math.min(nutrient.pct, 100)}%"
-								></div>
-							</div>
-							<span class="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-								{nutrient.pct}%
-							</span>
-							<span
-								class="w-12 shrink-0 text-right text-[10px] tabular-nums {DIRECTION_TONE_TEXT_CLASS.neutral}"
-							>
-								r={nutrient.r.toFixed(2)}
-							</span>
-						</div>
-						<p class="pl-5 text-[10px] text-muted-foreground tabular-nums">
-							{m.analytics_ci95({
-								low: nutrient.ciLow.toFixed(2),
-								high: nutrient.ciHigh.toFixed(2)
-							})} · {m.analytics_q_value({ q: nutrient.qValue.toFixed(3) })}
-						</p>
-					</div>
+					<InsightBarRow
+						label={nutrient.label}
+						value="{nutrient.pct}%"
+						valueTone={VERDICT_TONE[nutrient.verdict] ?? 'warning'}
+						progress={Math.min(nutrient.pct, 100) / 100}
+						caption="r = {signed(nutrient.r)} · {m.analytics_ci95({
+							low: bound(nutrient.ciLow),
+							high: bound(nutrient.ciHigh)
+						})} · {m.analytics_q_value({ q: nutrient.qValue.toFixed(3) })}"
+					/>
 				{/each}
-				<p class="text-[11px] text-muted-foreground pt-1">
-					{m.analytics_screened({ n: comparisons.toString() })} · {m.analytics_correlation_disclaimer()}
-				</p>
 			</div>
+			<p class="type-label text-ink-secondary">
+				{m.analytics_screened({ n: comparisons.toString() })} · {m.analytics_correlation_disclaimer()}
+			</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

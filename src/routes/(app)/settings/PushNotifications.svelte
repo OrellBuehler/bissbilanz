@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import { toast } from 'svelte-sonner';
@@ -142,45 +141,42 @@
 </script>
 
 {#if status !== 'loading' && status !== 'unavailable'}
-	<Card.Root>
-		<Card.Header>
-			<Card.Title class="flex items-center gap-2">
-				<BellRing class="size-4" />
-				{m.settings_notifications()}
-			</Card.Title>
-			<Card.Description>{m.settings_notifications_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-4">
-			{#if status === 'unsupported'}
-				<p class="text-muted-foreground text-sm">{m.settings_notifications_unsupported()}</p>
+	<LedgerSection title={m.settings_notifications()} id="reminders-notifications">
+		<p class="type-body-dense pt-3 pb-1 text-ink-secondary">{m.settings_notifications_desc()}</p>
+		{#if status === 'unsupported'}
+			<p class="type-body-dense border-b border-hairline py-3 text-ink-secondary">
+				{m.settings_notifications_unsupported()}
 				{#if iosNeedsInstall}
-					<p class="text-muted-foreground text-sm">{m.settings_notifications_ios_hint()}</p>
+					<span class="mt-2 block">{m.settings_notifications_ios_hint()}</span>
 				{/if}
-			{:else}
-				<div class="flex items-center justify-between gap-4">
-					<Label for="push-toggle" class="text-sm font-medium">
-						{m.settings_notifications_toggle()}
-					</Label>
+			</p>
+		{:else}
+			<SettingRow
+				label={m.settings_notifications_toggle()}
+				description={status === 'blocked'
+					? m.settings_notifications_blocked()
+					: subscribed
+						? m.settings_notifications_on()
+						: m.settings_notifications_off()}
+				labelFor="push-toggle"
+			>
+				{#snippet control()}
 					<Switch
 						id="push-toggle"
 						checked={subscribed}
 						disabled={busy || status === 'blocked'}
 						onCheckedChange={toggle}
 					/>
-				</div>
-				{#if status === 'blocked'}
-					<p class="text-muted-foreground text-sm">{m.settings_notifications_blocked()}</p>
-				{:else}
-					<p class="text-muted-foreground text-sm">
-						{subscribed ? m.settings_notifications_on() : m.settings_notifications_off()}
-					</p>
-				{/if}
-				{#if subscribed}
-					<Button variant="outline" size="sm" disabled={testing} onclick={sendTest}>
-						{m.settings_notifications_test()}
-					</Button>
-				{/if}
+				{/snippet}
+			</SettingRow>
+			{#if subscribed}
+				<SettingRow
+					label={m.settings_notifications_test()}
+					icon={BellRing}
+					busy={testing}
+					onclick={sendTest}
+				/>
 			{/if}
-		</Card.Content>
-	</Card.Root>
+		{/if}
+	</LedgerSection>
 {/if}

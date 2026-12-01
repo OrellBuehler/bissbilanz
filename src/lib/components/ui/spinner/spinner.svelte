@@ -9,6 +9,6 @@
 <Loader2Icon
 	role="status"
 	aria-label="Loading"
-	class={cn('size-4 animate-spin', className)}
+	class={cn('size-4 animate-spin text-ink-secondary', className)}
 	{...restProps}
 />

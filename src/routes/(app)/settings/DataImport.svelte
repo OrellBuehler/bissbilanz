@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Upload from '@lucide/svelte/icons/upload';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -78,102 +78,102 @@
 	};
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{m.settings_import_data()}</Card.Title>
-		<p class="text-muted-foreground text-sm">{m.settings_import_data_desc()}</p>
-	</Card.Header>
-	<Card.Content class="space-y-4">
-		<Input
-			bind:ref={fileInput}
-			type="file"
-			accept=".zip,.json,.csv,text/csv,application/json,application/zip"
-			disabled={busy}
-			onchange={onFileChange}
-			aria-label={m.settings_import_choose_file()}
-		/>
+<SettingRow
+	label={m.settings_import_data()}
+	description={preview || busy
+		? m.settings_import_data_desc()
+		: `${m.settings_import_data_desc()} ${m.settings_import_formats_hint()}`}
+	icon={Upload}
+	busy={busy && !preview}
+	onclick={() => fileInput?.click()}
+	divider={!preview && !(busy && !preview)}
+/>
+<input
+	bind:this={fileInput}
+	type="file"
+	class="sr-only"
+	tabindex="-1"
+	accept=".zip,.json,.csv,text/csv,application/json,application/zip"
+	disabled={busy}
+	onchange={onFileChange}
+	aria-label={m.settings_import_choose_file()}
+/>
 
-		{#if busy && !preview}
-			<div class="text-muted-foreground flex items-center gap-2 text-sm">
-				<LoaderCircle class="size-4 animate-spin" />
-				{m.settings_import_analyzing()}
-			</div>
-		{/if}
+{#if busy && !preview}
+	<p
+		class="type-label flex items-center gap-2 border-b border-hairline pb-3 text-ink-secondary"
+		role="status"
+	>
+		{m.settings_import_analyzing()}
+	</p>
+{/if}
 
-		{#if preview}
-			<div class="space-y-3 rounded-lg border border-border/60 p-3">
-				<p class="text-sm font-medium">
-					{m.settings_import_preview_title({ rows: String(preview.totalRows) })}
-				</p>
+{#if preview}
+	<div class="flex flex-col border-b border-hairline pb-3" aria-live="polite">
+		<p class="type-label pb-1 font-medium text-ink">
+			<NumText text={m.settings_import_preview_title({ rows: String(preview.totalRows) })} />
+			{#if selected}<span class="text-ink-secondary"> · {selected.name}</span>{/if}
+		</p>
 
-				{#if preview.sections.length > 0}
-					<ul class="space-y-1 text-sm">
-						{#each preview.sections as section (section.name)}
-							<li class="flex items-center justify-between gap-2">
-								<span class="text-muted-foreground">{sectionLabel(section.name)}</span>
-								<span class="tabular-nums">
-									{m.settings_import_section_counts({
-										add: String(section.toImport),
-										skip: String(section.skipped)
-									})}
-								</span>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<p class="text-muted-foreground text-sm">{m.settings_import_nothing_to_import()}</p>
-				{/if}
-
-				{#if preview.samples.length > 0}
-					<div>
-						<p class="text-muted-foreground mb-1 text-xs font-medium">
-							{m.settings_import_samples()}
-						</p>
-						<ul class="text-muted-foreground space-y-0.5 text-xs">
-							{#each preview.samples as sample (sample)}
-								<li class="truncate">{sample}</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-
-				{#if preview.issues.length > 0}
-					<div>
-						<p
-							class="mb-1 flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400"
-						>
-							<TriangleAlert class="size-3.5" />
-							{m.settings_import_issues({ count: String(preview.issues.length) })}
-						</p>
-						<ul class="text-muted-foreground space-y-0.5 text-xs">
-							{#each preview.issues.slice(0, 10) as issue, index (index)}
-								<li class="truncate">
-									{issue.row > 0
-										? `${m.settings_import_row({ row: String(issue.row) })}: `
-										: ''}{issue.message}
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-
-				<div class="flex flex-wrap gap-2">
-					<Button
-						disabled={busy || preview.sections.every((section) => section.toImport === 0)}
-						onclick={commit}
+		{#if preview.sections.length > 0}
+			<ul class="flex flex-col">
+				{#each preview.sections as section (section.name)}
+					<li
+						class="flex min-h-9 items-center justify-between gap-3 border-b border-hairline last:border-b-0"
 					>
-						{#if busy}
-							<LoaderCircle class="size-4 animate-spin" />
-						{:else}
-							<Upload class="size-4" />
-						{/if}
-						{m.settings_import_confirm()}
-					</Button>
-					<Button variant="outline" disabled={busy} onclick={reset}>{m.cancel()}</Button>
-				</div>
-			</div>
+						<span class="type-body-dense text-ink">{sectionLabel(section.name)}</span>
+						<span class="type-row-value text-right text-ink-secondary">
+							{m.settings_import_section_counts({
+								add: String(section.toImport),
+								skip: String(section.skipped)
+							})}
+						</span>
+					</li>
+				{/each}
+			</ul>
 		{:else}
-			<p class="text-muted-foreground text-xs">{m.settings_import_formats_hint()}</p>
+			<p class="type-label py-2 text-ink-secondary">{m.settings_import_nothing_to_import()}</p>
 		{/if}
-	</Card.Content>
-</Card.Root>
+
+		{#if preview.samples.length > 0}
+			<p class="type-eyebrow pt-3 pb-1 text-ink-secondary">{m.settings_import_samples()}</p>
+			<ul class="type-meta flex flex-col gap-0.5 text-ink-secondary">
+				{#each preview.samples as sample (sample)}
+					<li class="truncate">{sample}</li>
+				{/each}
+			</ul>
+		{/if}
+
+		{#if preview.issues.length > 0}
+			<p class="type-label flex items-center gap-1.5 pt-3 pb-1 font-medium text-warning">
+				<TriangleAlert class="size-3.5 shrink-0" />
+				<NumText text={m.settings_import_issues({ count: String(preview.issues.length) })} />
+			</p>
+			<ul class="type-label flex flex-col gap-0.5 text-ink-secondary">
+				{#each preview.issues.slice(0, 10) as issue, index (index)}
+					<li class="truncate">
+						{#if issue.row > 0}<NumText
+								text={`${m.settings_import_row({ row: String(issue.row) })}: `}
+							/>{/if}{issue.message}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+		<div class="flex flex-wrap gap-2 pt-4">
+			<Button
+				size="sm"
+				disabled={busy || preview.sections.every((section) => section.toImport === 0)}
+				onclick={commit}
+			>
+				{#if busy}
+					<LoaderCircle class="animate-spin" />
+				{:else}
+					<Upload />
+				{/if}
+				{m.settings_import_confirm()}
+			</Button>
+			<Button size="sm" variant="outline" disabled={busy} onclick={reset}>{m.cancel()}</Button>
+		</div>
+	</div>
+{/if}

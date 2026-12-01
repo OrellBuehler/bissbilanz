@@ -1,11 +1,11 @@
 <script lang="ts">
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import Target from '@lucide/svelte/icons/target';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import Settings2 from '@lucide/svelte/icons/settings-2';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
 	import { formatKg } from '$lib/utils/number';
-	import { formatDateLabel } from '$lib/utils/dates';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 	import type { GoalProjection } from '$lib/analytics/weight-goal';
 
@@ -26,93 +26,73 @@
 		}
 	});
 
-	const statusClass = $derived.by(() => {
+	const statusTone = $derived.by((): SectionStatusTone => {
 		switch (projection?.status) {
 			case 'reached':
 			case 'on_track':
-				return 'bg-green-500/10 text-green-700 dark:text-green-400';
+				return 'positive';
 			case 'behind':
-				return 'bg-orange-500/10 text-orange-700 dark:text-orange-400';
 			case 'stalled':
-				return 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+				return 'warning';
 			default:
-				return 'bg-muted text-muted-foreground';
+				return 'secondary';
 		}
 	});
 </script>
 
-<DashboardCard title={m.weight_target()} Icon={Target} tone="primary">
-	{#snippet headerRight()}
-		<Button variant="ghost" size="sm" href="/goals" class="gap-1.5">
-			<Settings2 class="size-3.5" />
+<LedgerSection
+	title={m.weight_target()}
+	status={projection ? statusLabel : undefined}
+	statusTone={projection ? statusTone : 'secondary'}
+	id="weight-target"
+>
+	{#snippet trailing()}
+		<SectionAction
+			label={projection ? m.weight_target_edit() : m.weight_target_set()}
+			href="/goals"
+		>
 			{projection ? m.weight_target_edit() : m.weight_target_set()}
-		</Button>
+		</SectionAction>
 	{/snippet}
 
 	{#if !projection}
-		<p class="text-sm text-muted-foreground">{m.weight_target_none()}</p>
+		<p class="type-body-dense py-3 text-ink-secondary">{m.weight_target_none()}</p>
 	{:else}
-		<div class="space-y-3">
-			<div class="flex flex-wrap items-center gap-2">
-				<span
-					class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {statusClass}"
-				>
-					{#if projection.reached}
-						<CircleCheck class="size-3.5" />
-					{/if}
-					{statusLabel}
-				</span>
-				{#if projection.daysUntilTargetDate != null}
-					<span class="text-xs text-muted-foreground">
-						{projection.daysUntilTargetDate > 0
-							? m.weight_target_days_left({ days: String(projection.daysUntilTargetDate) })
-							: m.weight_target_date_passed()}
-					</span>
-				{/if}
-			</div>
-
-			<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-				<div class="rounded-lg bg-muted/30 p-2">
-					<p class="text-[11px] text-muted-foreground">{m.weight_target_value()}</p>
-					<p class="mt-0.5 text-sm font-semibold tabular-nums">
-						{formatKg(projection.targetWeightKg)} kg
-					</p>
-				</div>
-				<div class="rounded-lg bg-muted/30 p-2">
-					<p class="text-[11px] text-muted-foreground">{m.weight_target_remaining()}</p>
-					<p class="mt-0.5 text-sm font-semibold tabular-nums">
-						{projection.reached ? '—' : `${formatKg(Math.abs(projection.remainingKg))} kg`}
-					</p>
-				</div>
-				<div class="rounded-lg bg-muted/30 p-2">
-					<p class="text-[11px] text-muted-foreground">{m.weight_target_projected()}</p>
-					<p class="mt-0.5 text-sm font-semibold tabular-nums">
-						{projection.projectedDate ? formatDateLabel(projection.projectedDate) : '—'}
-					</p>
-				</div>
-				<div class="rounded-lg bg-muted/30 p-2">
-					<p class="text-[11px] text-muted-foreground">{m.weight_target_by_date()}</p>
-					<p class="mt-0.5 text-sm font-semibold tabular-nums">
-						{projection.targetDate ? formatDateLabel(projection.targetDate) : '—'}
-					</p>
-				</div>
-			</div>
-
-			{#if projection.requiredRatePerWeekKg != null}
-				<div class="flex items-center justify-between border-t pt-2">
-					<span class="text-xs text-muted-foreground">{m.weight_target_required_rate()}</span>
-					<span class="text-sm font-semibold tabular-nums">
-						{projection.requiredRatePerWeekKg >= 0
-							? '+'
-							: ''}{projection.requiredRatePerWeekKg.toFixed(2)}
-						{m.analytics_kg_per_week()}
-					</span>
-				</div>
-			{/if}
-
-			{#if !projection.reached && projection.projectedDate === null}
-				<p class="text-[11px] text-muted-foreground">{m.weight_target_no_projection()}</p>
-			{/if}
-		</div>
+		<LedgerRow
+			label={m.weight_target_value()}
+			value="{formatKg(projection.targetWeightKg)} kg"
+			valueTone="ink"
+			density="dense"
+		/>
+		<LedgerRow
+			label={m.weight_target_remaining()}
+			value={projection.reached ? '—' : `${formatKg(Math.abs(projection.remainingKg))} kg`}
+			density="dense"
+		/>
+		<LedgerRow
+			label={m.weight_target_projected()}
+			value={projection.projectedDate ? dayLabel(projection.projectedDate) : '—'}
+			density="dense"
+		/>
+		<LedgerRow
+			label={m.weight_target_by_date()}
+			caption={projection.daysUntilTargetDate != null
+				? projection.daysUntilTargetDate > 0
+					? m.weight_target_days_left({ days: String(projection.daysUntilTargetDate) })
+					: m.weight_target_date_passed()
+				: undefined}
+			value={projection.targetDate ? dayLabel(projection.targetDate) : '—'}
+			density="dense"
+		/>
+		{#if projection.requiredRatePerWeekKg != null}
+			<LedgerRow
+				label={m.weight_target_required_rate()}
+				value="{signed(projection.requiredRatePerWeekKg)} {m.analytics_kg_per_week()}"
+				density="dense"
+			/>
+		{/if}
+		{#if !projection.reached && projection.projectedDate === null}
+			<p class="type-label pt-2.5 text-ink-secondary">{m.weight_target_no_projection()}</p>
+		{/if}
 	{/if}
-</DashboardCard>
+</LedgerSection>

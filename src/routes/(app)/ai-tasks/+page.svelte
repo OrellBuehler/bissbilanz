@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Alert from '$lib/components/ui/alert/index.js';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
 	import AiTaskList from '$lib/components/ai-tasks/AiTaskList.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -116,7 +117,19 @@
 	});
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4">
+<div class="flex max-w-3xl flex-col gap-[22px]">
+	<ScreenHeader title={m.nav_ai_tasks()}>
+		{#snippet actions()}
+			<HeaderAction
+				label={m.ai_tasks_capture_title()}
+				icon={Plus}
+				tone="accent"
+				onclick={() => (captureOpen = true)}
+			/>
+		{/snippet}
+		<p class="type-body-dense max-w-prose text-ink-secondary">{pageDescription}</p>
+	</ScreenHeader>
+
 	{#if !isDismissed('ai-assistant')}
 		<HintCard
 			id="ai-assistant"
@@ -127,38 +140,37 @@
 	{/if}
 
 	{#if aiTaskProcessor === 'assistant' && mcpConnected === false}
-		<Alert.Root class="border-amber-500/40 bg-amber-500/5" data-testid="ai-tasks-not-connected">
-			<Plug class="text-amber-600 dark:text-amber-400" />
-			<Alert.Title>{m.ai_tasks_not_connected_title()}</Alert.Title>
-			<Alert.Description>
-				<p>{m.ai_tasks_not_connected_body()}</p>
-				<Button href="/settings/mcp" size="sm" variant="outline" class="mt-2">
-					{m.ai_tasks_not_connected_action()}
-				</Button>
-			</Alert.Description>
-		</Alert.Root>
+		<section
+			class="flex flex-col gap-1 border-y border-hairline py-3.5"
+			data-testid="ai-tasks-not-connected"
+			aria-labelledby="ai-tasks-not-connected-title"
+		>
+			<p
+				id="ai-tasks-not-connected-title"
+				class="type-body flex items-center gap-2 font-semibold text-ink"
+			>
+				<Plug class="size-[18px] shrink-0 text-warning" strokeWidth={2} />
+				{m.ai_tasks_not_connected_title()}
+			</p>
+			<p class="type-label text-ink-secondary">{m.ai_tasks_not_connected_body()}</p>
+			<Button href="/settings/mcp" size="sm" variant="outline" class="mt-2 self-start">
+				{m.ai_tasks_not_connected_action()}
+			</Button>
+		</section>
 	{/if}
-
-	<div class="flex items-center justify-between gap-2">
-		<p class="text-sm text-muted-foreground">{pageDescription}</p>
-		<Button size="sm" onclick={() => (captureOpen = true)}>
-			<Plus class="mr-1.5 size-4" />
-			{m.ai_tasks_capture_button()}
-		</Button>
-	</div>
 
 	{#if notificationPermission === 'default'}
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border/60 px-3 py-2"
+			class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-hairline py-3"
 		>
-			<p class="text-sm text-muted-foreground">{m.ai_tasks_notifications_hint()}</p>
+			<p class="type-label min-w-0 flex-1 text-ink-secondary">{m.ai_tasks_notifications_hint()}</p>
 			<Button size="sm" variant="outline" onclick={requestNotifications}>
-				<Bell class="mr-1.5 size-4" />
+				<Bell />
 				{m.ai_tasks_enable_notifications()}
 			</Button>
 		</div>
 	{:else if notificationPermission === 'denied'}
-		<p class="text-xs text-muted-foreground">{m.ai_tasks_notifications_blocked()}</p>
+		<p class="type-label text-ink-secondary">{m.ai_tasks_notifications_blocked()}</p>
 	{/if}
 
 	<AiTaskList

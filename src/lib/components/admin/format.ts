@@ -1,8 +1,8 @@
-import { getLocale } from '$lib/paraglide/runtime';
+import { appLocale } from '$lib/utils/ledger-dates';
 
 export const MAX_BUDGET_USD = 1000;
 
-export function formatUsd(value: number, locale: string = getLocale()): string {
+export function formatUsd(value: number, locale: string = appLocale()): string {
 	return new Intl.NumberFormat(locale, {
 		style: 'currency',
 		currency: 'USD',
@@ -12,7 +12,7 @@ export function formatUsd(value: number, locale: string = getLocale()): string {
 }
 
 // Prices per 1M tokens of cheap models need more than cents (0.075).
-export function formatPrice(value: number, locale: string = getLocale()): string {
+export function formatPrice(value: number, locale: string = appLocale()): string {
 	return new Intl.NumberFormat(locale, {
 		style: 'currency',
 		currency: 'USD',
@@ -21,7 +21,7 @@ export function formatPrice(value: number, locale: string = getLocale()): string
 	}).format(value);
 }
 
-export function formatTokens(value: number, locale: string = getLocale()): string {
+export function formatTokens(value: number, locale: string = appLocale()): string {
 	return new Intl.NumberFormat(locale).format(value);
 }
 
@@ -55,17 +55,17 @@ const MODEL_PROVIDER_LABELS: Record<string, string> = {
 export const modelProviderLabel = (provider: string): string =>
 	MODEL_PROVIDER_LABELS[provider] ?? provider;
 
-export function formatDateTime(value: string, locale: string = getLocale()): string {
+export function formatDateTime(value: string, locale: string = appLocale()): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
 		new Date(value)
 	);
 }
 
-export function formatDate(value: string, locale: string = getLocale()): string {
+export function formatDate(value: string, locale: string = appLocale()): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
 }
 
-export function formatDayLabel(isoDay: string, locale: string = getLocale()): string {
+export function formatDayLabel(isoDay: string, locale: string = appLocale()): string {
 	return new Intl.DateTimeFormat(locale, {
 		month: 'short',
 		day: 'numeric',

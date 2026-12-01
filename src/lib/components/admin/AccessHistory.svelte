@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { AdminUserDetail } from './admin-api';
 	import { formatDateTime, formatUsd, modelLabel, type ModelLabel } from './format';
 
@@ -65,18 +66,21 @@
 </script>
 
 {#if entries.length === 0}
-	<p class="text-muted-foreground py-6 text-center text-sm">{m.admin_user_history_empty()}</p>
+	<p class="type-label py-4 text-ink-secondary">{m.admin_user_history_empty()}</p>
 {:else}
-	<ol class="divide-y rounded-xl border" data-testid="admin-audit-list">
+	<!-- The audit log as ledger rows: action and time, who did it, what changed. -->
+	<ol class="flex flex-col" data-testid="admin-audit-list">
 		{#each entries as entry (entry.id)}
-			<li class="space-y-0.5 px-3 py-2.5 text-sm">
+			<li class="flex flex-col gap-0.5 border-b border-hairline py-3">
 				<div class="flex flex-wrap items-baseline justify-between gap-x-3">
-					<span class="font-medium">{actionLabels[entry.action]?.() ?? entry.action}</span>
-					<span class="text-muted-foreground text-xs">{formatDateTime(entry.createdAt)}</span>
+					<span class="type-body-dense font-medium text-ink"
+						>{actionLabels[entry.action]?.() ?? entry.action}</span
+					>
+					<span class="type-meta text-ink-secondary">{formatDateTime(entry.createdAt)}</span>
 				</div>
-				<div class="text-muted-foreground text-xs">{entry.actorLabel}</div>
+				<div class="type-label text-ink-secondary">{entry.actorLabel}</div>
 				{#each details(entry) as line (line)}
-					<div class="text-xs">{line}</div>
+					<div class="type-label text-ink"><NumText text={line} /></div>
 				{/each}
 			</li>
 		{/each}

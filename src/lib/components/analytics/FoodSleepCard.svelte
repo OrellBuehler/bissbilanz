@@ -1,5 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
 	import { detectFoodSleepPatterns } from '$lib/analytics/food-sleep';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import { localMinutesOfDay, deviceTimeZone } from '$lib/analytics/local-time';
@@ -69,68 +71,74 @@
 	const worseSleep = $derived.by(() =>
 		(patterns?.foodImpacts ?? []).filter((f) => f.delta < 0).slice(0, 5)
 	);
+
+	// The largest effect among the foods listed below leads the card.
+	const topImpact = $derived.by(() => {
+		let top: (typeof betterSleep)[number] | null = null;
+		for (const f of [...betterSleep, ...worseSleep]) {
+			if (top === null || Math.abs(f.delta) > Math.abs(top.delta)) top = f;
+		}
+		return top;
+	});
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_food_sleep()}
 	headline={m.analytics_food_sleep_headline()}
+	figure={topImpact ? signed(topImpact.delta, 1) : undefined}
+	figureLabel={topImpact
+		? m.ledger_insights_food_sleep_figure({ food: topImpact.foodName })
+		: undefined}
 	{confidence}
 	{sampleSize}
 	sampleUnit="nights"
-	borderColor="border-purple-500"
 >
 	{#snippet children()}
 		{@const better = betterSleep}
 		{@const worse = worseSleep}
 		{#if better.length > 0 || worse.length > 0}
-			<div class="space-y-3">
-				{#if better.length > 0}
-					<div>
-						<p class="text-xs font-medium text-green-600 dark:text-green-400 mb-1.5">
-							{m.analytics_food_sleep_helps()}
-						</p>
-						<div class="flex flex-wrap gap-1.5">
-							{#each better as food (food.foodId)}
-								<span
-									class="rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2.5 py-0.5 text-xs font-medium"
-								>
-									{food.foodName}
-									<span class="opacity-70">(+{food.delta.toFixed(1)})</span>
-								</span>
-							{/each}
-						</div>
+			{#if better.length > 0}
+				<div class="flex flex-col gap-1">
+					<p class="type-eyebrow text-ink-secondary">{m.analytics_food_sleep_helps()}</p>
+					<div class="flex flex-col">
+						{#each better as food (food.foodId)}
+							<LedgerRow
+								label={food.foodName}
+								value={signed(food.delta, 1)}
+								valueTone="positive"
+								density="dense"
+							/>
+						{/each}
 					</div>
-				{/if}
-				{#if worse.length > 0}
-					<div>
-						<p class="text-xs font-medium text-red-600 dark:text-red-400 mb-1.5">
-							{m.analytics_food_sleep_hurts()}
-						</p>
-						<div class="flex flex-wrap gap-1.5">
-							{#each worse as food (food.foodId)}
-								<span
-									class="rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 px-2.5 py-0.5 text-xs font-medium"
-								>
-									{food.foodName}
-									<span class="opacity-70">({food.delta.toFixed(1)})</span>
-								</span>
-							{/each}
-						</div>
+				</div>
+			{/if}
+			{#if worse.length > 0}
+				<div class="flex flex-col gap-1">
+					<p class="type-eyebrow text-ink-secondary">{m.analytics_food_sleep_hurts()}</p>
+					<div class="flex flex-col">
+						{#each worse as food (food.foodId)}
+							<LedgerRow
+								label={food.foodName}
+								value={signed(food.delta, 1)}
+								valueTone="warning"
+								density="dense"
+							/>
+						{/each}
 					</div>
-				{/if}
-				<p class="text-[11px] text-muted-foreground">
-					{m.analytics_food_sleep_screened({ n: (patterns?.comparisons ?? 0).toString() })}
-				</p>
-				<p class="text-[11px] text-muted-foreground">{m.analytics_correlation_disclaimer()}</p>
-			</div>
+				</div>
+			{/if}
+			<p class="type-label text-ink-secondary">
+				{m.analytics_food_sleep_screened({ n: (patterns?.comparisons ?? 0).toString() })}
+			</p>
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{:else if patterns && patterns.comparisons > 0}
-			<p class="text-sm text-muted-foreground">{m.analytics_food_sleep_none()}</p>
-			<p class="text-[11px] text-muted-foreground">
+			<p class="type-body-dense text-ink-secondary">{m.analytics_food_sleep_none()}</p>
+			<p class="type-label text-ink-secondary">
 				{m.analytics_food_sleep_screened({ n: patterns.comparisons.toString() })}
 			</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

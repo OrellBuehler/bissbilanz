@@ -18,5 +18,5 @@
 	)}
 	{...restProps}
 >
-	<div class="bg-border rounded-ts-sm relative top-[60%] h-2 w-2 rotate-45 shadow-md"></div>
+	<div class="rounded-ts-sm relative top-[60%] h-2 w-2 rotate-45 bg-ink"></div>
 </NavigationMenuPrimitive.Indicator>

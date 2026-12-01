@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import { getLocale, setLocale } from '$lib/paraglide/runtime';
+	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
 		savePreference: (key: string, value: string) => Promise<void>;
@@ -18,13 +18,13 @@
 	};
 </script>
 
-<RadioGroup.Root value={currentLocale} onValueChange={handleChange} class="flex flex-col gap-3">
-	<div class="flex items-center gap-2">
-		<RadioGroup.Item value="en" id="lang-en" />
-		<Label for="lang-en">English</Label>
-	</div>
-	<div class="flex items-center gap-2">
-		<RadioGroup.Item value="de" id="lang-de" />
-		<Label for="lang-de">Deutsch</Label>
-	</div>
-</RadioGroup.Root>
+<!-- Language names stay in their own language so each is findable in either locale. -->
+<ChoiceRow
+	label={m.settings_language()}
+	value={currentLocale}
+	options={[
+		{ value: 'en', label: 'English' },
+		{ value: 'de', label: 'Deutsch' }
+	]}
+	onChange={handleChange}
+/>

@@ -13,7 +13,7 @@
 <div
 	bind:this={ref}
 	data-slot="drawer-header"
-	class={cn('flex flex-col gap-1.5 p-4', className)}
+	class={cn('flex flex-col gap-1 px-6 pt-5 pb-2', className)}
 	{...restProps}
 >
 	{@render children?.()}

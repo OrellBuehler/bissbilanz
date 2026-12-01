@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { CircleAlert } from '@lucide/svelte';
+	import AppMark from '$lib/components/ledger/AppMark.svelte';
+	import CodeBlock from '$lib/components/settings/CodeBlock.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	const errorCode = $derived(page.url.searchParams.get('code') ?? 'unknown');
@@ -22,38 +22,32 @@
 	const message = $derived((errorMessages[errorCode] ?? errorMessages.unknown)());
 </script>
 
-<div class="h-full overflow-y-auto bg-background flex items-center justify-center p-4">
-	<div class="w-full max-w-md">
-		<Card.Root>
-			<Card.Header>
-				<div class="flex items-center gap-3 mb-2">
-					<CircleAlert class="size-6 text-destructive flex-shrink-0" />
-					<div>
-						<Card.Title class="text-xl">{m.oauth_error_title()}</Card.Title>
-						<Card.Description>{m.oauth_error_description()}</Card.Description>
-					</div>
-				</div>
-			</Card.Header>
+<main
+	class="flex min-h-dvh w-full items-center justify-center bg-ground px-6 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]"
+>
+	<div class="flex w-full max-w-md flex-col gap-8">
+		<span class="text-ink"><AppMark width={40} label={m.app_title()} /></span>
+		<div class="flex flex-col gap-3">
+			<h1
+				class="text-[1.875rem] leading-[1.1] font-semibold tracking-[-0.035em] text-balance text-ink"
+			>
+				{m.oauth_error_title()}
+			</h1>
+			<p class="text-[1.0625rem] text-ink-secondary">{m.oauth_error_description()}</p>
+		</div>
 
-			<Card.Content>
-				<div class="space-y-4">
-					<p class="text-sm text-foreground">{message}</p>
+		<div class="flex flex-col gap-4">
+			<p class="type-body border-t-[1.5px] border-ink pt-4 text-ink">{message}</p>
+			{#if detail}
+				<CodeBlock value={detail} label={m.oauth_error_description()} />
+			{/if}
+			<p class="type-label text-ink-secondary">
+				{m.oauth_error_code_label()} <code class="type-meta text-ink">{errorCode}</code>
+			</p>
+		</div>
 
-					{#if detail}
-						<div class="rounded-md bg-muted px-3 py-2">
-							<p class="text-xs font-mono text-muted-foreground break-all">{detail}</p>
-						</div>
-					{/if}
-
-					<p class="text-xs text-muted-foreground">
-						{m.oauth_error_code_label()} <code class="font-mono">{errorCode}</code>
-					</p>
-				</div>
-			</Card.Content>
-
-			<div class="px-6 pb-6">
-				<Button href="/home" variant="outline" class="w-full">{m.oauth_error_go_home()}</Button>
-			</div>
-		</Card.Root>
+		<Button href="/home" variant="outline" size="lg" class="w-full sm:w-auto sm:self-start">
+			{m.oauth_error_go_home()}
+		</Button>
 	</div>
-</div>
+</main>

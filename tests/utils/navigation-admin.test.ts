@@ -1,5 +1,39 @@
 import { describe, expect, test } from 'vitest';
-import { getNavGroups, getNavItems } from '$lib/config/navigation';
+import {
+	getNavGroups,
+	getNavItems,
+	isNavActive,
+	TAB_BAR_LEADING,
+	TAB_BAR_TRAILING
+} from '$lib/config/navigation';
+
+describe('navigation destinations', () => {
+	test('every destination has a title', () => {
+		for (const item of getNavItems({ isAdmin: true })) {
+			expect(item.title().length).toBeGreaterThan(0);
+		}
+		for (const group of getNavGroups()) {
+			if (group.label) expect(group.label().length).toBeGreaterThan(0);
+		}
+		for (const tab of [...TAB_BAR_LEADING, ...TAB_BAR_TRAILING]) {
+			expect(tab.title().length).toBeGreaterThan(0);
+		}
+	});
+
+	test('the tab bar shows Today and Foods before the +, Insights after it', () => {
+		expect(TAB_BAR_LEADING.map((t) => t.href)).toEqual(['/home', '/foods']);
+		expect(TAB_BAR_TRAILING.map((t) => t.href)).toEqual(['/insights']);
+	});
+
+	test('a destination is current on its own path and below it', () => {
+		expect(isNavActive('/home', '/home')).toBe(true);
+		expect(isNavActive('/home', '/')).toBe(true);
+		expect(isNavActive('/home', '/history')).toBe(false);
+		expect(isNavActive('/foods', '/foods/abc')).toBe(true);
+		expect(isNavActive('/foods', '/foodsearch')).toBe(false);
+		expect(isNavActive('/settings', '/settings')).toBe(true);
+	});
+});
 
 describe('admin navigation item', () => {
 	test('is hidden by default and for non-admins', () => {

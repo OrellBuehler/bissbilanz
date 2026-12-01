@@ -2,18 +2,15 @@
 	import { today, shiftDate } from '$lib/utils/dates';
 	import { DEFAULT_MUSCLE_RATIO } from '$lib/utils/maintenance';
 	import { api } from '$lib/api/client';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
-	import Calculator from '@lucide/svelte/icons/calculator';
-	import Flame from '@lucide/svelte/icons/flame';
-	import TrendingDown from '@lucide/svelte/icons/trending-down';
-	import TrendingUp from '@lucide/svelte/icons/trending-up';
-	import Scale from '@lucide/svelte/icons/scale';
-	import Info from '@lucide/svelte/icons/info';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import Loader from '@lucide/svelte/icons/loader';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
+	import { signed } from '$lib/components/insights/ledger-insights';
+	import { rangeLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 	import type { PageData } from './$types';
 	import * as Sentry from '@sentry/sveltekit';
@@ -60,15 +57,21 @@
 	const fatRatio = $derived(100 - muscleRatio);
 	const dailyDeficit = $derived(result?.dailyDeficit ?? 0);
 	const isDeficit = $derived(dailyDeficit > 0);
-	const isGain = $derived(dailyDeficit < 0);
 	const lowCoverage = $derived(meta != null && meta.coverage < 0.7);
 
 	const presets = [
-		{ label: () => m.maintenance_2_weeks(), days: 13 },
-		{ label: () => m.maintenance_4_weeks(), days: 27 },
-		{ label: () => m.maintenance_8_weeks(), days: 55 },
-		{ label: () => m.maintenance_12_weeks(), days: 83 }
+		{ label: () => m.maintenance_2_weeks(), weeks: 2, days: 13 },
+		{ label: () => m.maintenance_4_weeks(), weeks: 4, days: 27 },
+		{ label: () => m.maintenance_8_weeks(), weeks: 8, days: 55 },
+		{ label: () => m.maintenance_12_weeks(), weeks: 12, days: 83 }
 	];
+	// The segment that matches the dates, or none once they are edited by hand.
+	const activePreset = $derived(
+		String(
+			presets.find((p) => endDate === today() && startDate === shiftDate(endDate, -p.days))?.days ??
+				''
+		)
+	);
 
 	let initialized = !!data.initialResult;
 
@@ -116,7 +119,7 @@
 	}
 
 	function formatKcal(value: number): string {
-		return Math.abs(value).toLocaleString();
+		return String(Math.round(Math.abs(value)));
 	}
 
 	function formatKg(value: number): string {
@@ -124,7 +127,18 @@
 	}
 </script>
 
-<div class="mx-auto max-w-2xl space-y-6 pb-8">
+<svelte:head>
+	<title>{m.maintenance_title()}</title>
+</svelte:head>
+
+<div class="flex flex-col gap-6 pb-8">
+	<ScreenHeader
+		title={m.maintenance_title()}
+		eyebrow={startDate && endDate && startDate <= endDate
+			? rangeLabel(startDate, endDate)
+			: undefined}
+	/>
+
 	{#if !isDismissed('goals-maintenance')}
 		<HintCard
 			id="goals-maintenance"
@@ -134,73 +148,53 @@
 		/>
 	{/if}
 
-	<Card.Root class="overflow-hidden">
-		<Card.Header class="pb-3">
-			<div class="flex items-center gap-2">
-				<div
-					class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400"
-				>
-					<Calculator class="size-4" />
-				</div>
-				<Card.Title class="text-base tracking-tight">
-					{m.maintenance_title()}
-				</Card.Title>
-			</div>
-			<Card.Description>
-				{m.maintenance_description()}
-			</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-5 p-4 pt-0 sm:p-5 sm:pt-0">
-			<div class="space-y-3">
-				<Label class="text-sm font-medium">{m.maintenance_date_range()}</Label>
-				<div class="flex flex-wrap gap-2">
-					{#each presets as preset}
-						<Button
-							variant="outline"
-							size="sm"
-							class="text-xs"
-							onclick={() => selectPreset(preset.days)}
-						>
-							{preset.label()}
-						</Button>
-					{/each}
-				</div>
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<Label for="start-date" class="text-muted-foreground text-xs">
-							{m.maintenance_start()}
-						</Label>
-						<input
-							id="start-date"
-							type="date"
-							bind:value={startDate}
-							class="border-input bg-background mt-1 block w-full rounded-md border px-3 py-2 text-sm"
-						/>
-					</div>
-					<div>
-						<Label for="end-date" class="text-muted-foreground text-xs">
-							{m.maintenance_end()}
-						</Label>
-						<input
-							id="end-date"
-							type="date"
-							bind:value={endDate}
-							class="border-input bg-background mt-1 block w-full rounded-md border px-3 py-2 text-sm"
-						/>
-					</div>
-				</div>
-			</div>
+	<p class="type-label max-w-prose text-ink-secondary">{m.maintenance_description()}</p>
 
-			<div class="space-y-3">
-				<Label class="text-sm font-medium">
-					{m.maintenance_body_composition()}
-				</Label>
-				<div class="touch-none space-y-2">
-					<div class="flex justify-between text-xs text-muted-foreground">
-						<span>{m.maintenance_muscle()}: {muscleRatio}%</span>
-						<span>{m.maintenance_fat()}: {fatRatio}%</span>
+	<!-- The calculator's inputs as ledgers on the left, its result as a figure on the right. -->
+	<div class="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-2 lg:items-start">
+		<div class="flex min-w-0 flex-col gap-8">
+			<LedgerSection title={m.ledger_insights_period_weeks()} gap="loose" id="maintenance-period">
+				<SegmentedRange
+					options={presets.map((preset) => ({
+						value: String(preset.days),
+						label: String(preset.weeks),
+						description: preset.label()
+					}))}
+					value={activePreset}
+					onChange={(v) => selectPreset(Number(v))}
+					label={m.maintenance_date_range()}
+					fill
+				/>
+				<div class="flex flex-col">
+					<LedgerRow density="picker" labelSize="body">
+						{#snippet labelContent()}
+							<label for="start-date" class="type-body text-ink">{m.maintenance_start()}</label>
+						{/snippet}
+						{#snippet valueContent()}
+							<Input id="start-date" type="date" bind:value={startDate} class="num w-44" />
+						{/snippet}
+					</LedgerRow>
+					<LedgerRow density="picker" labelSize="body">
+						{#snippet labelContent()}
+							<label for="end-date" class="type-body text-ink">{m.maintenance_end()}</label>
+						{/snippet}
+						{#snippet valueContent()}
+							<Input id="end-date" type="date" bind:value={endDate} class="num w-44" />
+						{/snippet}
+					</LedgerRow>
+				</div>
+			</LedgerSection>
+
+			<LedgerSection title={m.maintenance_body_composition()} id="maintenance-composition">
+				<div class="flex touch-none flex-col gap-3 border-b border-hairline py-3">
+					<div class="flex items-baseline justify-between gap-3">
+						<label for="muscle-ratio" class="type-body text-ink"
+							>{m.maintenance_muscle()} / {m.maintenance_fat()}</label
+						>
+						<span class="type-row-value-large text-ink">{muscleRatio}% / {fatRatio}%</span>
 					</div>
 					<Slider
+						id="muscle-ratio"
 						type="single"
 						bind:value={muscleRatio}
 						min={0}
@@ -208,177 +202,123 @@
 						step={5}
 						class="w-full"
 					/>
-					<p class="text-xs text-muted-foreground">
-						{m.maintenance_ratio_hint()}
-					</p>
 				</div>
-			</div>
+				<p class="type-label pt-2.5 text-ink-secondary">{m.maintenance_ratio_hint()}</p>
+			</LedgerSection>
+		</div>
+
+		<div class="flex min-w-0 flex-col gap-8" aria-live="polite">
+			{#if error}
+				<p
+					class="type-body-dense rounded-[10px] border-[1.5px] border-destructive px-4 py-3 text-destructive"
+					role="alert"
+				>
+					{error}
+				</p>
+			{/if}
 
 			{#if loading}
-				<div class="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
-					<Loader class="size-4 animate-spin" />
-				</div>
-			{/if}
-		</Card.Content>
-	</Card.Root>
-
-	{#if error}
-		<Card.Root class="border-destructive/50">
-			<Card.Content class="flex items-start gap-3 p-4">
-				<Info class="mt-0.5 size-4 shrink-0 text-destructive" />
-				<p class="text-sm text-destructive">{error}</p>
-			</Card.Content>
-		</Card.Root>
-	{/if}
-
-	{#if result && meta}
-		{#if lowCoverage}
-			<Card.Root class="border-amber-500/50 bg-amber-50/50 dark:bg-amber-950/10">
-				<Card.Content class="flex items-start gap-3 p-4">
-					<TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-					<p class="text-sm text-amber-700 dark:text-amber-300">
-						{m.maintenance_low_coverage_warning({
-							days: meta.foodEntryDays,
-							total: meta.totalDays
-						})}
-					</p>
-				</Card.Content>
-			</Card.Root>
-		{/if}
-
-		<Card.Root
-			class="overflow-hidden border-border/60 bg-linear-to-br from-blue-50/80 via-background to-emerald-50/60 dark:from-blue-950/20 dark:via-background dark:to-emerald-950/10"
-		>
-			<Card.Content class="relative p-4 sm:p-6">
-				<div
-					class="absolute -top-14 -right-10 h-36 w-36 rounded-full bg-blue-500/10 blur-2xl"
-				></div>
-				<div class="relative space-y-4">
-					<div class="text-center">
-						<p class="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wider">
-							{m.maintenance_estimated()}
+				<div class="h-72 rounded-lg bg-raised motion-safe:animate-pulse"></div>
+			{:else if result && meta}
+				<LedgerSection title={m.maintenance_estimated()} gap="loose" id="maintenance-result">
+					<div class="flex flex-wrap items-baseline gap-x-2.5">
+						<span class="type-display text-ledger-accent"
+							>{Math.round(Math.abs(result.maintenanceCalories))}</span
+						>
+						<span class="type-unit text-ink">{m.maintenance_kcal_day()}</span>
+					</div>
+					{#if lowCoverage}
+						<p class="type-label text-warning">
+							{m.maintenance_low_coverage_warning({
+								days: meta.foodEntryDays,
+								total: meta.totalDays
+							})}
 						</p>
-						<p class="text-4xl font-bold tabular-nums text-blue-600 dark:text-blue-400">
-							{formatKcal(result.maintenanceCalories)}
-						</p>
-						<p class="text-muted-foreground text-sm">{m.maintenance_kcal_day()}</p>
+					{/if}
+					<div class="flex flex-col">
+						<LedgerRow
+							label={m.maintenance_avg_intake()}
+							value="{formatKcal(result.avgDailyCalories)} kcal"
+							density="dense"
+						/>
+						<LedgerRow
+							label={isDeficit ? m.maintenance_deficit() : m.maintenance_surplus()}
+							value="{formatKcal(result.dailyDeficit)} {m.ledger_insights_kcal_per_day()}"
+							density="dense"
+						/>
+						<LedgerRow
+							label={m.maintenance_weight_change()}
+							value="{signed(result.weightChangeKg, 1)} kg"
+							density="dense"
+						/>
 					</div>
+				</LedgerSection>
 
-					<div class="grid grid-cols-3 gap-2">
-						<div
-							class="rounded-xl border border-border/60 bg-background/85 p-3 text-center backdrop-blur"
+				<LedgerSection title={m.maintenance_breakdown()} gap="tight" id="maintenance-breakdown">
+					{#if result.fatCalories + result.muscleCalories > 0}
+						<MacroSplitBar
+							label={m.ledger_insights_energy_split({
+								fat: formatKcal(result.fatCalories),
+								muscle: formatKcal(result.muscleCalories)
+							})}
+							segments={[
+								{ share: Math.abs(result.fatCalories), color: 'var(--ink)' },
+								{ share: Math.abs(result.muscleCalories), color: 'var(--ink-tertiary)' }
+							]}
+						/>
+					{/if}
+					<div class="flex flex-col">
+						<LedgerRow
+							label={m.maintenance_fat_component()}
+							suffix="{formatKg(result.fatMassKg)} kg"
+							value="{formatKcal(result.fatCalories)} kcal"
+							density="dense"
 						>
-							<div
-								class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-							>
-								{m.maintenance_avg_intake()}
-							</div>
-							<div class="text-sm font-semibold tabular-nums">
-								{formatKcal(result.avgDailyCalories)}
-							</div>
-						</div>
-						<div
-							class="rounded-xl border border-border/60 bg-background/85 p-3 text-center backdrop-blur"
+							{#snippet leading()}
+								<span class="size-2.5 shrink-0 rounded-[2px] bg-ink" aria-hidden="true"></span>
+							{/snippet}
+						</LedgerRow>
+						<LedgerRow
+							label={m.maintenance_muscle_component()}
+							suffix="{formatKg(result.muscleMassKg)} kg"
+							value="{formatKcal(result.muscleCalories)} kcal"
+							density="dense"
 						>
-							<div
-								class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-							>
-								{isDeficit ? m.maintenance_deficit() : m.maintenance_surplus()}
-							</div>
-							<div
-								class="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums"
-							>
-								{#if isDeficit}
-									<TrendingDown class="size-3.5 text-emerald-500" />
-								{:else if isGain}
-									<TrendingUp class="size-3.5 text-amber-500" />
-								{/if}
-								{formatKcal(result.dailyDeficit)}/d
-							</div>
-						</div>
-						<div
-							class="rounded-xl border border-border/60 bg-background/85 p-3 text-center backdrop-blur"
-						>
-							<div
-								class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-							>
-								{m.maintenance_weight_change()}
-							</div>
-							<div
-								class="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums"
-							>
-								<Scale class="size-3.5" />
-								{result.weightChangeKg > 0 ? '+' : ''}{result.weightChangeKg.toFixed(1)} kg
-							</div>
-						</div>
+							{#snippet leading()}
+								<span class="size-2.5 shrink-0 rounded-[2px] bg-ink-tertiary" aria-hidden="true"
+								></span>
+							{/snippet}
+						</LedgerRow>
+						<LedgerRow
+							label={m.maintenance_total_energy()}
+							value={result.totalEnergyBalance > 0
+								? m.maintenance_energy_balance_deficit({
+										value: formatKcal(result.totalEnergyBalance)
+									})
+								: result.totalEnergyBalance < 0
+									? m.maintenance_energy_balance_surplus({
+											value: formatKcal(result.totalEnergyBalance)
+										})
+									: `${formatKcal(result.totalEnergyBalance)} kcal`}
+							strong
+							density="dense"
+						/>
 					</div>
-				</div>
-			</Card.Content>
-		</Card.Root>
-
-		<Card.Root class="overflow-hidden">
-			<Card.Header class="pb-3">
-				<div class="flex items-center gap-2">
-					<div
-						class="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
-					>
-						<Flame class="size-4" />
-					</div>
-					<Card.Title class="text-base tracking-tight">
-						{m.maintenance_breakdown()}
-					</Card.Title>
-				</div>
-			</Card.Header>
-			<Card.Content class="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
-				<div class="space-y-2">
-					<div class="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2">
-						<span class="text-sm">{m.maintenance_fat_component()}</span>
-						<span class="font-mono text-sm font-semibold">
-							{formatKg(result.fatMassKg)} kg = {formatKcal(result.fatCalories)} kcal
-						</span>
-					</div>
-					<div class="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2">
-						<span class="text-sm">{m.maintenance_muscle_component()}</span>
-						<span class="font-mono text-sm font-semibold">
-							{formatKg(result.muscleMassKg)} kg = {formatKcal(result.muscleCalories)} kcal
-						</span>
-					</div>
-					<div
-						class="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2"
-					>
-						<span class="text-sm font-medium">{m.maintenance_total_energy()}</span>
-						<span class="font-mono text-sm font-bold">
-							{#if result.totalEnergyBalance > 0}
-								{m.maintenance_energy_balance_deficit({
-									value: formatKcal(result.totalEnergyBalance)
-								})}
-							{:else if result.totalEnergyBalance < 0}
-								{m.maintenance_energy_balance_surplus({
-									value: formatKcal(result.totalEnergyBalance)
-								})}
-							{:else}
-								{formatKcal(result.totalEnergyBalance)} kcal
-							{/if}
-						</span>
-					</div>
-				</div>
-
-				<div class="mt-4 space-y-1 text-xs text-muted-foreground">
-					<p>
+					<p class="type-label pt-1 text-ink-secondary">
 						{m.maintenance_data_note({
 							weightEntries: meta.weightEntries,
 							foodDays: meta.foodEntryDays,
 							days: meta.totalDays
 						})}
 					</p>
-					<p>
+					<p class="type-label text-ink-secondary">
 						{m.maintenance_weight_range({
 							first: meta.firstWeight.toFixed(1),
 							last: meta.lastWeight.toFixed(1)
 						})}
 					</p>
-				</div>
-			</Card.Content>
-		</Card.Root>
-	{/if}
+				</LedgerSection>
+			{/if}
+		</div>
+	</div>
 </div>

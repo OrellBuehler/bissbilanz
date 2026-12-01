@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { dateTimeLabel } from '$lib/utils/ledger-dates';
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { Progress } from '$lib/components/ui/progress/index.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
@@ -36,14 +38,7 @@
 	const percent = $derived(
 		job && job.total > 0 ? Math.min(100, Math.round((job.processed / job.total) * 100)) : 0
 	);
-	const finishedAt = $derived(
-		job?.finishedAt
-			? new Date(job.finishedAt).toLocaleString(undefined, {
-					dateStyle: 'medium',
-					timeStyle: 'short'
-				})
-			: ''
-	);
+	const finishedAt = $derived(job?.finishedAt ? dateTimeLabel(job.finishedAt) : '');
 
 	function report(error: unknown) {
 		if (error instanceof FoodEnrichmentRequestError) {
@@ -120,112 +115,125 @@
 	});
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{m.settings_enrich_foods_title()}</Card.Title>
-		<Card.Description>{m.settings_enrich_foods_desc()}</Card.Description>
-	</Card.Header>
-	<Card.Content class="space-y-4">
-		{#if stalled}
-			<div class="flex items-center justify-between gap-3">
-				<p class="text-destructive text-sm">{m.settings_enrich_foods_load_failed()}</p>
-				<Button variant="outline" size="sm" onclick={retry}>
-					<RotateCw class="size-4" />
-					{m.settings_enrich_foods_retry()}
-				</Button>
-			</div>
-		{/if}
-		{#if !status}
-			{#if !stalled}
-				<div class="text-muted-foreground flex items-center gap-2 text-sm">
-					<LoaderCircle class="size-4 animate-spin" />
-					{m.settings_enrich_foods_loading()}
-				</div>
+<SettingsSubheader
+	title={m.settings_enrich_foods_title()}
+	description={m.settings_enrich_foods_desc()}
+/>
+
+{#if stalled}
+	<div class="flex min-h-12 items-center justify-between gap-3 border-b border-hairline py-2">
+		<p class="type-label text-destructive">{m.settings_enrich_foods_load_failed()}</p>
+		<Button variant="outline" size="sm" onclick={retry}>
+			<RotateCw />
+			{m.settings_enrich_foods_retry()}
+		</Button>
+	</div>
+{/if}
+{#if !status}
+	{#if !stalled}
+		<div
+			class="type-label flex min-h-12 items-center gap-2 border-b border-hairline text-ink-secondary"
+		>
+			<LoaderCircle class="size-4 animate-spin" />
+			{m.settings_enrich_foods_loading()}
+		</div>
+	{/if}
+{:else if active && job}
+	<div class="flex flex-col gap-2 border-b border-hairline py-3" role="status">
+		<div class="flex items-center justify-between gap-3">
+			<span class="type-body flex min-w-0 items-center gap-2 text-ink">
+				<LoaderCircle class="size-4 shrink-0 animate-spin text-ink-secondary" />
+				<span class="min-w-0">
+					{#if job.state === 'queued'}
+						{m.settings_enrich_foods_queued()}
+					{:else}
+						<NumText
+							text={m.settings_enrich_foods_progress({
+								processed: String(job.processed),
+								total: String(job.total)
+							})}
+						/>
+					{/if}
+				</span>
+			</span>
+			<span class="type-row-value shrink-0 text-ink-secondary">{percent}%</span>
+		</div>
+		<Progress value={percent} aria-label={m.settings_enrich_foods_title()} />
+		<p class="type-meta text-ink-secondary">
+			{m.settings_enrich_foods_counts({
+				updated: String(job.updated),
+				notFound: String(job.notFound),
+				failed: String(job.failed)
+			})}
+		</p>
+		<p class="type-label text-ink-secondary">{m.settings_enrich_foods_background()}</p>
+	</div>
+	<div class="pt-3">
+		<Button
+			variant="outline"
+			size="sm"
+			disabled={busy}
+			onclick={() => run(foodService.cancelEnrichment)}
+		>
+			<CircleStop />
+			{m.settings_enrich_foods_stop()}
+		</Button>
+	</div>
+{:else}
+	<div class="flex min-h-12 flex-col justify-center gap-1 border-b border-hairline py-3">
+		<p class="type-body text-ink">
+			{#if status.candidates > 0}
+				<NumText
+					format={(count) => m.settings_enrich_foods_candidates({ count })}
+					value={status.candidates}
+				/>
+			{:else}
+				{m.settings_enrich_foods_none()}
 			{/if}
-		{:else if active && job}
-			<div class="space-y-2">
-				<div class="flex items-center justify-between gap-3 text-sm">
-					<span class="flex min-w-0 items-center gap-2">
-						<LoaderCircle class="size-4 shrink-0 animate-spin" />
-						<span class="truncate">
-							{job.state === 'queued'
-								? m.settings_enrich_foods_queued()
-								: m.settings_enrich_foods_progress({
-										processed: String(job.processed),
-										total: String(job.total)
-									})}
-						</span>
-					</span>
-					<span class="text-muted-foreground tabular-nums">{percent}%</span>
-				</div>
-				<Progress value={percent} aria-label={m.settings_enrich_foods_title()} />
-				<p class="text-muted-foreground text-xs tabular-nums">
-					{m.settings_enrich_foods_counts({
-						updated: String(job.updated),
-						notFound: String(job.notFound),
-						failed: String(job.failed)
-					})}
-				</p>
-				<p class="text-muted-foreground text-xs">{m.settings_enrich_foods_background()}</p>
-			</div>
-			<Button
-				variant="outline"
-				class="w-full sm:w-auto"
-				disabled={busy}
-				onclick={() => run(foodService.cancelEnrichment)}
-			>
-				<CircleStop class="size-4" />
-				{m.settings_enrich_foods_stop()}
-			</Button>
-		{:else}
-			<p class="text-sm">
-				{status.candidates > 0
-					? m.settings_enrich_foods_candidates({ count: String(status.candidates) })
-					: m.settings_enrich_foods_none()}
+		</p>
+		{#if job}
+			<p class="type-label text-ink-secondary">
+				<NumText
+					text={job.state === 'cancelled'
+						? m.settings_enrich_foods_last_cancelled({
+								date: finishedAt,
+								processed: String(job.processed),
+								total: String(job.total)
+							})
+						: job.state === 'failed'
+							? m.settings_enrich_foods_last_failed({
+									date: finishedAt,
+									processed: String(job.processed),
+									total: String(job.total)
+								})
+							: m.settings_enrich_foods_last_completed({
+									date: finishedAt,
+									processed: String(job.processed)
+								})}
+				/>
 			</p>
-			{#if job}
-				<div class="space-y-1 rounded-lg border border-border/60 p-3 text-sm">
-					<p>
-						{#if job.state === 'cancelled'}
-							{m.settings_enrich_foods_last_cancelled({
-								date: finishedAt,
-								processed: String(job.processed),
-								total: String(job.total)
-							})}
-						{:else if job.state === 'failed'}
-							{m.settings_enrich_foods_last_failed({
-								date: finishedAt,
-								processed: String(job.processed),
-								total: String(job.total)
-							})}
-						{:else}
-							{m.settings_enrich_foods_last_completed({
-								date: finishedAt,
-								processed: String(job.processed)
-							})}
-						{/if}
-					</p>
-					<p class="text-muted-foreground text-xs tabular-nums">
-						{m.settings_enrich_foods_counts({
-							updated: String(job.updated),
-							notFound: String(job.notFound),
-							failed: String(job.failed)
-						})}
-					</p>
-				</div>
-			{/if}
-			<Button
-				class="w-full sm:w-auto"
-				disabled={busy || status.candidates === 0}
-				onclick={() => run(foodService.startEnrichment)}
-			>
-				{#if busy}
-					<LoaderCircle class="size-4 animate-spin" />
-				{:else}
-					<Sparkles class="size-4" />
-				{/if}
-				{m.settings_enrich_foods_start()}
-			</Button>
+			<p class="type-meta text-ink-secondary">
+				{m.settings_enrich_foods_counts({
+					updated: String(job.updated),
+					notFound: String(job.notFound),
+					failed: String(job.failed)
+				})}
+			</p>
 		{/if}
-	</Card.Content>
-</Card.Root>
+	</div>
+	<div class="pt-3">
+		<Button
+			variant="outline"
+			size="sm"
+			disabled={busy || status.candidates === 0}
+			onclick={() => run(foodService.startEnrichment)}
+		>
+			{#if busy}
+				<LoaderCircle class="animate-spin" />
+			{:else}
+				<Sparkles />
+			{/if}
+			{m.settings_enrich_foods_start()}
+		</Button>
+	</div>
+{/if}

@@ -42,7 +42,7 @@
 			class={cn(
 				'text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden',
 				'bg-sidebar border-sidebar-border',
-				side === 'left' ? 'rounded-r-2xl border-e' : 'rounded-l-2xl border-s'
+				side === 'left' ? 'border-e' : 'border-s'
 			)}
 			style="--sidebar-width: min(22rem, calc(100vw - 0.75rem));"
 			{side}
@@ -75,9 +75,7 @@
 				'relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear',
 				'group-data-[collapsible=offcanvas]:w-0',
 				'group-data-[side=right]:rotate-180',
-				variant === 'floating' || variant === 'inset'
-					? 'group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
-					: 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)'
+				'group-data-[collapsible=icon]:w-(--sidebar-width-icon)'
 			)}
 		></div>
 		<div
@@ -87,10 +85,8 @@
 				side === 'left'
 					? 'start-0 group-data-[collapsible=offcanvas]:start-[calc(var(--sidebar-width)*-1)]'
 					: 'end-0 group-data-[collapsible=offcanvas]:end-[calc(var(--sidebar-width)*-1)]',
-				// Adjust the padding for floating and inset variants.
-				variant === 'floating' || variant === 'inset'
-					? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
-					: 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-e group-data-[side=right]:border-s',
+				// Ledger is flat: every variant is a plain column with a hairline edge.
+				'border-sidebar-border group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-e group-data-[side=right]:border-s',
 				className
 			)}
 			{...restProps}
@@ -98,11 +94,7 @@
 			<div
 				data-sidebar="sidebar"
 				data-slot="sidebar-inner"
-				class={cn(
-					'bg-sidebar flex h-full w-full flex-col',
-					'group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm',
-					'group-data-[variant=inset]:border-sidebar-border group-data-[variant=inset]:bg-sidebar'
-				)}
+				class="flex h-full w-full flex-col bg-sidebar"
 			>
 				{@render children?.()}
 			</div>

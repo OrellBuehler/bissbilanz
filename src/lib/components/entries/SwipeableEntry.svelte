@@ -58,14 +58,10 @@
 	}
 </script>
 
-<div
-	{id}
-	class="relative overflow-hidden rounded-lg transition-shadow duration-500"
-	class:ring-2={highlighted}
-	class:ring-primary={highlighted}
->
+<div {id} class="relative overflow-hidden" data-highlighted={highlighted || undefined}>
 	<div
-		class="absolute inset-y-0 right-0 flex w-20 items-center justify-center bg-destructive text-destructive-foreground"
+		class="absolute inset-y-0 right-0 flex w-20 items-center justify-center text-destructive"
+		aria-hidden="true"
 	>
 		<Trash2 class="size-5" />
 	</div>
@@ -73,7 +69,7 @@
 	<div
 		use:panAction
 		style="transform: translateX({$offsetX}px); will-change: transform"
-		class="relative overflow-hidden bg-card"
+		class="relative overflow-hidden bg-ground"
 		class:transition-transform={!swiping}
 	>
 		{@render children()}

@@ -1,28 +1,41 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { goto } from '$app/navigation';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import { goto } from '$lib/i18n';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
-	import { getMonthName } from '$lib/utils/dates';
+	import { getMonthName, today } from '$lib/utils/dates';
+	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { heatmapStatus, type HeatmapStatus } from '$lib/utils/insights';
+	import { inkShade } from '$lib/colors';
 	import * as m from '$lib/paraglide/messages';
+	import { cn } from '$lib/utils';
 
 	type CalendarDay = { calories: number; hasEntries: boolean; hasFast?: boolean };
 
-	let { initialDays }: { initialDays?: Record<string, CalendarDay> } = $props();
+	let {
+		initialDays,
+		fallbackGoal = null
+	}: {
+		initialDays?: Record<string, CalendarDay>;
+		/** The page's calorie goal, used until the cached goals have loaded. */
+		fallbackGoal?: number | null;
+	} = $props();
 
 	let currentYear = $state(new Date().getFullYear());
 	let currentMonth = $state(new Date().getMonth());
+	// svelte-ignore state_referenced_locally
 	let days: Record<string, CalendarDay> = $state(initialDays ?? {});
+	// svelte-ignore state_referenced_locally
 	let loading = $state(!initialDays);
 	let refreshing = $state(false);
 
 	const goalsQuery = useLiveQuery(() => goalsService.goals(), undefined);
-	const calorieGoal = $derived(goalsQuery.value?.calorieGoal ?? 0);
+	const calorieGoal = $derived(goalsQuery.value?.calorieGoal ?? fallbackGoal ?? 0);
+	const todayStr = today();
 
 	const monthStr = $derived(`${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`);
 
@@ -30,11 +43,7 @@
 		refreshing = true;
 		try {
 			const result = await statsService.getCalendarStats(ms);
-			if (result) {
-				days = result.days;
-			} else {
-				days = {};
-			}
+			days = result ? result.days : {};
 		} catch (e) {
 			if (navigator.onLine)
 				Sentry.captureException(e, { extra: { context: 'CalendarHeatmap.load' } });
@@ -45,6 +54,7 @@
 		}
 	};
 
+	// svelte-ignore state_referenced_locally
 	let initialized = !!initialDays;
 	$effect(() => {
 		const ms = monthStr;
@@ -76,46 +86,67 @@
 		}
 	}
 
-	const firstDayOfMonth = $derived(new Date(currentYear, currentMonth, 1));
 	const daysInMonth = $derived(new Date(currentYear, currentMonth + 1, 0).getDate());
 	const startDow = $derived.by(() => {
-		const dow = firstDayOfMonth.getDay();
+		const dow = new Date(currentYear, currentMonth, 1).getDay();
 		return dow === 0 ? 6 : dow - 1;
 	});
 
 	const calendarCells = $derived.by(() => {
 		const cells: Array<{ date: string | null; day: number | null }> = [];
-		for (let i = 0; i < startDow; i++) {
-			cells.push({ date: null, day: null });
-		}
+		for (let i = 0; i < startDow; i++) cells.push({ date: null, day: null });
 		for (let d = 1; d <= daysInMonth; d++) {
-			const date = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+			const date = `${monthStr}-${String(d).padStart(2, '0')}`;
 			cells.push({ date, day: d });
 		}
 		return cells;
 	});
 
-	const STATUS_COLORS: Record<HeatmapStatus, string> = {
-		'on-target': 'bg-green-500/60',
-		over: 'bg-red-500/40',
-		'over-high': 'bg-red-500/70',
-		under: 'bg-blue-500/40',
-		'under-high': 'bg-blue-500/70',
-		none: 'bg-muted/30',
-		'no-goal': 'bg-blue-500/30'
+	// Steps of ink instead of colours: lighter under the goal, mid on target, darker over it.
+	const STEP: Record<HeatmapStatus, number | null> = {
+		'under-high': 3,
+		under: 2,
+		'on-target': 1,
+		over: -1,
+		'over-high': 0,
+		'no-goal': 2,
+		none: null
+	};
+	const fill = (step: number | null) =>
+		step === null
+			? undefined
+			: step === -1
+				? 'color-mix(in oklab, var(--ink) 82%, transparent)'
+				: inkShade(step);
+
+	const statusOf = (date: string): HeatmapStatus => {
+		const entry = days[date];
+		if (!entry) return 'none';
+		return heatmapStatus(entry.calories, entry.hasEntries, calorieGoal);
+	};
+	const isDark = (status: HeatmapStatus) =>
+		status === 'on-target' || status === 'over' || status === 'over-high';
+
+	const statusLabel: Record<HeatmapStatus, () => string> = {
+		'under-high': () => m.insights_under(),
+		under: () => m.insights_under(),
+		'on-target': () => m.insights_on_target(),
+		over: () => m.insights_over(),
+		'over-high': () => m.insights_over(),
+		'no-goal': () => m.insights_no_goals(),
+		none: () => m.insights_no_entries()
 	};
 
-	function cellColor(date: string | null): string {
-		if (!date || !days[date]) return STATUS_COLORS.none;
-		const entry = days[date];
-		return STATUS_COLORS[heatmapStatus(entry.calories, entry.hasEntries, calorieGoal)];
-	}
-
-	function cellTitle(date: string | null): string {
-		if (!date || !days[date]) return m.insights_no_entries();
+	function cellLabel(date: string): string {
 		const day = days[date];
-		const calories = day.hasEntries ? `${Math.round(day.calories)} kcal` : m.insights_no_entries();
-		return day.hasFast ? `${calories} · ${m.insights_fast_logged()}` : calories;
+		const parts = [shortDayLabel(date)];
+		if (day?.hasEntries) {
+			parts.push(`${Math.round(day.calories)} kcal`, statusLabel[statusOf(date)]());
+		} else {
+			parts.push(m.insights_no_entries());
+		}
+		if (day?.hasFast) parts.push(m.insights_fast_logged());
+		return parts.join(' · ');
 	}
 
 	const dayHeaders = [
@@ -129,75 +160,81 @@
 	];
 </script>
 
-<div class="space-y-3">
-	<div class="flex items-center justify-between">
-		<Button
-			variant="ghost"
-			size="icon"
-			onclick={prevMonth}
-			aria-label={m.calendar_previous_month()}
-		>
-			<ChevronLeft class="size-4" />
-		</Button>
-		<span class="text-sm font-medium">{getMonthName(currentMonth)} {currentYear}</span>
-		<Button variant="ghost" size="icon" onclick={nextMonth} aria-label={m.calendar_next_month()}>
-			<ChevronRight class="size-4" />
-		</Button>
+<div class="flex items-center justify-between gap-2">
+	<p class="type-unit text-ink">
+		{getMonthName(currentMonth)} <span class="num">{currentYear}</span>
+	</p>
+	<div class="-mr-3 flex items-center">
+		<HeaderAction label={m.calendar_previous_month()} icon={ChevronLeft} onclick={prevMonth} />
+		<HeaderAction label={m.calendar_next_month()} icon={ChevronRight} onclick={nextMonth} />
+	</div>
+</div>
+
+{#if loading}
+	<div class="h-64 rounded-lg bg-raised motion-safe:animate-pulse"></div>
+{:else}
+	<div class="grid grid-cols-7 gap-1 transition-opacity" class:opacity-60={refreshing}>
+		{#each dayHeaders as header, i (i)}
+			<div class="type-label pb-1 text-center text-ink-secondary" aria-hidden="true">
+				{header()}
+			</div>
+		{/each}
+
+		{#each calendarCells as cell, i (cell.date ?? `pad-${i}`)}
+			{#if cell.date}
+				{@const status = statusOf(cell.date)}
+				{@const dark = isDark(status)}
+				<button
+					type="button"
+					class={cn(
+						'relative flex aspect-square min-h-9 items-center justify-center rounded-[3px] font-mono text-[0.8125rem] transition-opacity hover:opacity-80',
+						dark ? 'text-on-ink' : status === 'none' ? 'text-ink-secondary' : 'text-ink',
+						cell.date === todayStr && 'outline-[1.5px] outline-offset-1 outline-ink outline-solid'
+					)}
+					style:background-color={fill(STEP[status])}
+					aria-label={cellLabel(cell.date)}
+					title={cellLabel(cell.date)}
+					onclick={() => goto(`/?date=${cell.date}`)}
+				>
+					{cell.day}
+					{#if days[cell.date]?.hasFast}
+						<span
+							class={cn(
+								'absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full',
+								dark ? 'bg-on-ink' : 'bg-ink'
+							)}
+							aria-hidden="true"
+						></span>
+					{/if}
+				</button>
+			{:else}
+				<div aria-hidden="true"></div>
+			{/if}
+		{/each}
 	</div>
 
-	{#if loading}
-		<div class="text-muted-foreground flex h-[200px] items-center justify-center text-sm">
-			{m.add_food_loading()}
-		</div>
-	{:else}
-		<div class="grid grid-cols-7 gap-1 transition-opacity" class:opacity-60={refreshing}>
-			{#each dayHeaders as header}
-				<div class="text-muted-foreground text-center text-xs font-medium">{header()}</div>
-			{/each}
-
-			{#each calendarCells as cell}
-				{#if cell.date}
-					<button
-						class="relative flex aspect-square items-center justify-center rounded-md text-xs tabular-nums transition-colors {cellColor(
-							cell.date
-						)}"
-						title={cellTitle(cell.date)}
-						onclick={() => goto(`/?date=${cell.date}`)}
-					>
-						{cell.day}
-						{#if days[cell.date]?.hasFast}
-							<span
-								class="absolute bottom-0.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-indigo-500 dark:bg-indigo-400"
-							></span>
-						{/if}
-					</button>
-				{:else}
-					<div></div>
-				{/if}
-			{/each}
-		</div>
-
-		<div class="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
-			<div class="flex items-center gap-1">
-				<div class="h-3 w-3 rounded bg-green-500/60"></div>
-				<span>{m.insights_on_target()}</span>
-			</div>
-			<div class="flex items-center gap-1">
-				<div class="h-3 w-3 rounded bg-red-500/40"></div>
-				<span>{m.insights_over()}</span>
-			</div>
-			<div class="flex items-center gap-1">
-				<div class="h-3 w-3 rounded bg-blue-500/40"></div>
-				<span>{m.insights_under()}</span>
-			</div>
-			<div class="flex items-center gap-1">
-				<div class="h-3 w-3 rounded bg-muted/30"></div>
-				<span>{m.insights_no_entries()}</span>
-			</div>
-			<div class="flex items-center gap-1">
-				<div class="size-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400"></div>
-				<span>{m.insights_fast_logged()}</span>
-			</div>
-		</div>
-	{/if}
-</div>
+	<div class="type-label flex flex-wrap items-center gap-x-4 gap-y-2 text-ink-secondary">
+		<span class="flex items-center gap-1.5">
+			<span class="size-2.5 rounded-[2px]" style:background-color={inkShade(3)}></span>
+			<span class="size-2.5 rounded-[2px]" style:background-color={inkShade(2)}></span>
+			{m.insights_under()}
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span class="size-2.5 rounded-[2px]" style:background-color={inkShade(1)}></span>
+			{m.insights_on_target()}
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span class="size-2.5 rounded-[2px]" style:background-color={fill(-1)}></span>
+			<span class="size-2.5 rounded-[2px] bg-ink"></span>
+			{m.insights_over()}
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span class="size-2.5 rounded-[2px] border border-ink-tertiary"></span>
+			{m.insights_no_entries()}
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span class="size-1.5 rounded-full bg-ink"></span>
+			{m.insights_fast_logged()}
+		</span>
+	</div>
+{/if}

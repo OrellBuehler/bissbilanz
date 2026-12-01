@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { shiftDate, today, todayInTimeZone } from '../../src/lib/utils/dates';
+import {
+	formatTime24h,
+	getMonthDays,
+	shiftDate,
+	today,
+	todayInTimeZone
+} from '../../src/lib/utils/dates';
 
 describe('shiftDate', () => {
 	test('shifts date by days', () => {
@@ -43,5 +49,41 @@ describe('todayInTimeZone', () => {
 		vi.setSystemTime(new Date('2026-06-20T12:00:00Z'));
 		const runtimeTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		expect(today()).toBe(todayInTimeZone(runtimeTz));
+	});
+});
+
+describe('getMonthDays', () => {
+	const originalTz = process.env.TZ;
+
+	afterEach(() => {
+		process.env.TZ = originalTz;
+	});
+
+	test('lists every day of the month in a zone east of UTC', () => {
+		// Local midnight in Zurich is still the previous day in UTC: building the
+		// dates from local midnights shifted every day back by one.
+		process.env.TZ = 'Europe/Zurich';
+		expect(new Date(2026, 2, 1).getTimezoneOffset()).toBe(-60);
+		const { days, firstDay, lastDay } = getMonthDays(2026, 2);
+		expect(days).toHaveLength(31);
+		expect(days[0]).toBe('2026-03-01');
+		expect(days[30]).toBe('2026-03-31');
+		expect(firstDay.getUTCDate()).toBe(1);
+		expect(lastDay.getUTCDate()).toBe(31);
+	});
+
+	test('handles February in a leap year west of UTC', () => {
+		process.env.TZ = 'America/New_York';
+		const { days } = getMonthDays(2028, 1);
+		expect(days).toHaveLength(29);
+		expect(days.at(-1)).toBe('2028-02-29');
+	});
+});
+
+describe('formatTime24h', () => {
+	test('is zero-padded 24-hour local time', () => {
+		expect(formatTime24h(new Date(2026, 2, 15, 7, 5).toISOString())).toBe('07:05');
+		expect(formatTime24h(new Date(2026, 2, 15, 0, 30).toISOString())).toBe('00:30');
+		expect(formatTime24h(null)).toBe('');
 	});
 });

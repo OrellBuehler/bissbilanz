@@ -1,11 +1,10 @@
 <script lang="ts">
-	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import NumberInput from '$lib/components/shared/NumberInput.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
+	import { cn } from '$lib/utils';
 	import { CATEGORY_ORDER, NUTRIENTS_BY_CATEGORY, DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
-	import { nutrientLabel, categoryLabel } from '$lib/nutrients-i18n';
+	import { nutrientName, categoryLabel } from '$lib/nutrients-i18n';
 	import { untrack } from 'svelte';
 
 	type Props = {
@@ -48,36 +47,46 @@
 	});
 </script>
 
-{#each visibleCategories as category}
-	{@const nutrients = NUTRIENTS_BY_CATEGORY[category].filter((n) => visibleSet.has(n.key))}
-	{#if nutrients.length > 0}
-		<Collapsible.Root bind:open={openCategories[category]}>
-			<Collapsible.Trigger
-				class="flex w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-accent"
-			>
-				{#if openCategories[category]}
-					<ChevronDown class="size-3.5" />
-				{:else}
-					<ChevronRight class="size-3.5" />
-				{/if}
-				{categoryLabel(category)}
-			</Collapsible.Trigger>
-			<Collapsible.Content>
-				<div class="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-2">
-					{#each nutrients as nutrient}
-						<div class="grid gap-1.5">
-							<Label for={idPrefix + nutrient.key}>{nutrientLabel(nutrient)}</Label>
-							<NumberInput
-								id={idPrefix + nutrient.key}
-								bind:value={
-									() => (values[nutrient.key] ?? null) as number | null,
-									(v) => onChange(nutrient.key, v)
-								}
+<!-- One Ledger section per nutrient category; the header opens and closes it. -->
+<div class="flex flex-col gap-5">
+	{#each visibleCategories as category (category)}
+		{@const nutrients = NUTRIENTS_BY_CATEGORY[category].filter((n) => visibleSet.has(n.key))}
+		{#if nutrients.length > 0}
+			<section class="flex flex-col">
+				<SectionHeader
+					title={categoryLabel(category)}
+					level={3}
+					onTitleClick={() => (openCategories[category] = !openCategories[category])}
+					titleExpanded={openCategories[category]}
+				>
+					{#snippet trailing()}
+						<button
+							type="button"
+							tabindex="-1"
+							aria-hidden="true"
+							class="flex size-9 items-center justify-center text-ink-secondary"
+							onclick={() => (openCategories[category] = !openCategories[category])}
+						>
+							<ChevronDown
+								class={cn('size-4 transition-transform', openCategories[category] && 'rotate-180')}
 							/>
-						</div>
+						</button>
+					{/snippet}
+				</SectionHeader>
+				{#if openCategories[category]}
+					{#each nutrients as nutrient (nutrient.key)}
+						<FieldRow
+							id={idPrefix + nutrient.key}
+							label={nutrientName(nutrient)}
+							unit={nutrient.unit}
+							bind:value={
+								() => (values[nutrient.key] ?? null) as number | null,
+								(v) => onChange(nutrient.key, v)
+							}
+						/>
 					{/each}
-				</div>
-			</Collapsible.Content>
-		</Collapsible.Root>
-	{/if}
-{/each}
+				{/if}
+			</section>
+		{/if}
+	{/each}
+</div>

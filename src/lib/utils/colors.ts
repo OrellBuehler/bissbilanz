@@ -1,56 +1,75 @@
 export type MacroKey = 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber';
 
 /**
- * Tailwind utility classes per macro, matching the app's color coding
- * (Calories=Blue, Protein=Red, Carbs=Orange, Fat=Yellow, Fiber=Green).
- * Tailwind needs literal class strings, so these are kept as full string
- * literals rather than built from a color name at runtime.
+ * Tailwind utility classes per macro in the Ledger language: the macro colours
+ * (Calories=Blue accent, Protein=Red, Carbs=Orange, Fat=Yellow, Fiber=Green)
+ * appear only on bars; numbers are ink, the calorie figure is the accent, and
+ * nothing gets a tinted tile. Tailwind needs literal class strings.
  *
- * For hex colors (used by charts/SVG that need a CSS color value, e.g.
- * layerchart's `cRange`), see `$lib/colors` (`MACRO_COLORS`) instead.
+ * For a CSS colour value (charts, inline styles), see `$lib/colors`.
  */
 
-/** Bold/medium-emphasis value text, e.g. a macro number in a summary card. */
+/** A macro value set as text: ink, with the calorie figure in the accent. */
 export const MACRO_TEXT_CLASS: Record<MacroKey, string> = {
-	calories: 'text-blue-600 dark:text-blue-400',
-	protein: 'text-red-600 dark:text-red-400',
-	carbs: 'text-orange-600 dark:text-orange-400',
-	fat: 'text-yellow-700 dark:text-yellow-300',
-	fiber: 'text-green-600 dark:text-green-400'
+	calories: 'text-ledger-accent',
+	protein: 'text-ink',
+	carbs: 'text-ink',
+	fat: 'text-ink',
+	fiber: 'text-ink'
 };
 
-/** Muted label text, e.g. the macro name above its value. */
+/** The macro name above or beside its value. */
 export const MACRO_LABEL_CLASS: Record<MacroKey, string> = {
-	calories: 'text-blue-700/80 dark:text-blue-300/80',
-	protein: 'text-red-700/80 dark:text-red-300/80',
-	carbs: 'text-orange-700/80 dark:text-orange-300/80',
-	fat: 'text-yellow-700/80 dark:text-yellow-300/80',
-	fiber: 'text-green-700/80 dark:text-green-300/80'
+	calories: 'text-ink-secondary',
+	protein: 'text-ink-secondary',
+	carbs: 'text-ink-secondary',
+	fat: 'text-ink-secondary',
+	fiber: 'text-ink-secondary'
 };
 
-/** Soft background for a macro's stat block/card. */
+/** Ledger has no tinted stat tiles; kept so older call sites render flat. */
 export const MACRO_CARD_BG_CLASS: Record<MacroKey, string> = {
-	calories: 'bg-blue-50/60 dark:bg-blue-950/20',
-	protein: 'bg-red-50/60 dark:bg-red-950/20',
-	carbs: 'bg-orange-50/60 dark:bg-orange-950/20',
-	fat: 'bg-yellow-50/60 dark:bg-yellow-950/20',
-	fiber: 'bg-green-50/60 dark:bg-green-950/20'
+	calories: '',
+	protein: '',
+	carbs: '',
+	fat: '',
+	fiber: ''
 };
 
-/** Badge/chip background+text combo, e.g. a compact macro pill in a card. */
+/** A compact macro "chip": plain secondary text, no fill. */
 export const MACRO_BADGE_CLASS: Record<MacroKey, string> = {
-	calories: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-	protein: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
-	carbs: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
-	fat: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
-	fiber: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+	calories: 'text-ink-secondary',
+	protein: 'text-ink-secondary',
+	carbs: 'text-ink-secondary',
+	fat: 'text-ink-secondary',
+	fiber: 'text-ink-secondary'
 };
 
-/** Solid fill for a macro bar segment, e.g. a stacked macro breakdown bar. */
+/** Solid fill for a macro bar or split-bar segment. */
 export const MACRO_BAR_CLASS: Record<MacroKey, string> = {
-	calories: 'bg-blue-400 dark:bg-blue-500',
-	protein: 'bg-red-400 dark:bg-red-500',
-	carbs: 'bg-orange-400 dark:bg-orange-500',
-	fat: 'bg-yellow-400 dark:bg-yellow-500',
-	fiber: 'bg-green-400 dark:bg-green-500'
+	calories: 'bg-calories',
+	protein: 'bg-protein',
+	carbs: 'bg-carbs',
+	fat: 'bg-fat',
+	fiber: 'bg-fiber'
+};
+
+/**
+ * The official Nutri-Score colours with readable text, the food's own grade
+ * filled; the letter keeps the grade readable without colour.
+ */
+export const NUTRI_SCORE_CLASS: Record<'a' | 'b' | 'c' | 'd' | 'e', string> = {
+	a: 'bg-nutri-a text-on-nutri-a',
+	b: 'bg-nutri-b text-on-nutri-b',
+	c: 'bg-nutri-c text-on-nutri-c',
+	d: 'bg-nutri-d text-on-nutri-d',
+	e: 'bg-nutri-e text-on-nutri-e'
+};
+
+/** The NOVA group colours as Open Food Facts draws them, the number on top. */
+export const NOVA_CLASS: Record<1 | 2 | 3 | 4, string> = {
+	1: 'bg-nova-1 text-on-nova-1',
+	2: 'bg-nova-2 text-on-nova-2',
+	3: 'bg-nova-3 text-on-nova-3',
+	4: 'bg-nova-4 text-on-nova-4'
 };

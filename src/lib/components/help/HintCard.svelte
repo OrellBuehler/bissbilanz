@@ -1,7 +1,4 @@
 <script lang="ts">
-	import * as Alert from '$lib/components/ui/alert/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import X from '@lucide/svelte/icons/x';
 	import { dismiss } from '$lib/stores/hints.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -18,22 +15,22 @@
 	let { id, title, text, href }: Props = $props();
 </script>
 
-<Alert.Root class="relative border-border/60 bg-muted/30 pr-10">
-	<Lightbulb class="text-amber-500 dark:text-amber-400" />
-	<Alert.Title>{title}</Alert.Title>
-	<Alert.Description>
+<!-- A tip is a raised block (the one filled surface in Ledger), dismissible. -->
+<aside
+	class="relative flex flex-col gap-1 rounded-xl bg-raised py-3.5 pr-12 pl-4"
+	aria-label={title}
+>
+	<p class="text-[0.9375rem] font-semibold text-ink">{title}</p>
+	<p class="type-label text-ink-secondary">
 		{text}
-		<a {href} class="font-medium text-foreground underline underline-offset-2">
-			{m.hint_learn_more()}
-		</a>
-	</Alert.Description>
-	<Button
-		variant="ghost"
-		size="icon"
-		class="absolute right-1.5 top-1.5 size-7 text-muted-foreground hover:text-foreground"
+		<a {href} class="font-medium text-ledger-accent hover:underline">{m.hint_learn_more()}</a>
+	</p>
+	<button
+		type="button"
+		class="absolute top-1 right-1 flex size-11 items-center justify-center rounded-lg text-ink-secondary hover:text-ink"
 		aria-label={m.hint_dismiss()}
 		onclick={() => dismiss(id)}
 	>
 		<X class="size-4" />
-	</Button>
-</Alert.Root>
+	</button>
+</aside>

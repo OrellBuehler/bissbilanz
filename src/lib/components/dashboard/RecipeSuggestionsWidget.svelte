@@ -1,10 +1,10 @@
 <script lang="ts">
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import RecipeSuggestionRow from '$lib/components/recipe-suggestions/RecipeSuggestionRow.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import ChefHat from '@lucide/svelte/icons/chef-hat';
 	import { DEFAULT_MEAL_TYPES, mergeMealTypes, resolveMealTypeForMinute } from '$lib/utils/meals';
 	import { remainingBudget, type MacroTotals } from '$lib/utils/nutrition';
 	import {
@@ -116,7 +116,7 @@
 
 		if (error) return;
 
-		toast.info(m.favorites_logged_toast({ name: suggestion.name, meal: mealType }), {
+		toast.info(m.favorites_logged_toast({ name: suggestion.name, meal: mealLabel(mealType) }), {
 			action: data?.entry
 				? {
 						label: m.favorites_undo(),
@@ -176,27 +176,23 @@
 </script>
 
 {#if suggestions.length > 0}
-	<DashboardCard title={m.dashboard_recipe_suggestions_title()} Icon={ChefHat} tone="tertiary">
+	<DashboardCard title={m.dashboard_recipe_suggestions_title()} contentClass="pt-0">
 		{#snippet headerRight()}
-			<Button variant="ghost" size="sm" href="/recipe-suggestions" class="text-xs">
+			<SectionAction label={m.recipe_suggestions_see_all()} href="/recipe-suggestions">
 				{m.recipe_suggestions_see_all()}
-			</Button>
+			</SectionAction>
 		{/snippet}
-
-		<div class="space-y-2">
-			{#each suggestions as suggestion (suggestion.id)}
-				<RecipeSuggestionRow
-					name={suggestion.name}
-					imageUrl={suggestion.imageUrl}
-					isFavorite={suggestion.isFavorite}
-					servings={suggestion.servings}
-					macros={suggestion.macros}
-					fit={suggestion.fit}
-					compact
-					onTap={() => handleTap(suggestion)}
-				/>
-			{/each}
-		</div>
+		{#each suggestions as suggestion (suggestion.id)}
+			<RecipeSuggestionRow
+				name={suggestion.name}
+				isFavorite={suggestion.isFavorite}
+				servings={suggestion.servings}
+				macros={suggestion.macros}
+				fit={suggestion.fit}
+				compact
+				onTap={() => handleTap(suggestion)}
+			/>
+		{/each}
 	</DashboardCard>
 {/if}
 
@@ -215,7 +211,6 @@
 <FavoriteMealPicker
 	bind:open={mealPickerOpen}
 	itemName={pendingLog?.suggestion.name ?? ''}
-	imageUrl={pendingLog?.suggestion.imageUrl}
 	{mealOptions}
 	onConfirm={handleMealConfirm}
 	onClose={() => {

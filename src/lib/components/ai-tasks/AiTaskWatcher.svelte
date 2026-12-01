@@ -5,7 +5,7 @@
 	// infrastructure, so this polls on the same signals the rest of the app
 	// already refreshes on: mount and tab refocus.
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { toast } from 'svelte-sonner';
 	import { aiTaskService } from '$lib/services/ai-task-service.svelte';
 	import * as m from '$lib/paraglide/messages';

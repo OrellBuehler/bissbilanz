@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
+	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import { budgetToInput, formatUsd, parseBudgetInput } from './format';
 
@@ -42,7 +43,7 @@
 		? undefined
 		: m.admin_users_budget_default({ amount: formatUsd(defaultBudget) })}
 	{disabled}
-	class={className}
+	class={cn('num', className)}
 	onblur={commit}
 	onkeydown={(event) => {
 		if (event.key === 'Enter') {

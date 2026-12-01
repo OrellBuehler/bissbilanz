@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getAdditiveInfo, getRiskColor } from '../../src/lib/utils/additives';
+import { getAdditiveInfo } from '../../src/lib/utils/additives';
 
 describe('getAdditiveInfo', () => {
 	test('returns info for known low-risk additive e100', () => {
@@ -74,22 +74,5 @@ describe('getAdditiveInfo', () => {
 		const withPrefix = getAdditiveInfo('en:e100');
 		const withoutPrefix = getAdditiveInfo('e100');
 		expect(withoutPrefix.name).not.toBe(withPrefix.name);
-	});
-});
-
-describe('getRiskColor', () => {
-	test('returns green classes for low risk', () => {
-		const color = getRiskColor('low');
-		expect(color).toBe('text-green-600 bg-green-50 border-green-200');
-	});
-
-	test('returns amber classes for moderate risk', () => {
-		const color = getRiskColor('moderate');
-		expect(color).toBe('text-amber-600 bg-amber-50 border-amber-200');
-	});
-
-	test('returns red classes for high risk', () => {
-		const color = getRiskColor('high');
-		expect(color).toBe('text-red-600 bg-red-50 border-red-200');
 	});
 });

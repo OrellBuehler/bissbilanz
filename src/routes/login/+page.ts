@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch, data }) => {
@@ -9,7 +10,7 @@ export const load: PageLoad = async ({ fetch, data }) => {
 	const body = await response.json();
 
 	if (body.user) {
-		throw redirect(302, '/');
+		throw redirect(302, localizeHref('/'));
 	}
 
 	return data;

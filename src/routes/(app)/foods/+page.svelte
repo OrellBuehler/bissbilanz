@@ -1,14 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import FoodList from '$lib/components/foods/FoodList.svelte';
 	import FoodsToolbar from '$lib/components/foods/FoodsToolbar.svelte';
 	import OffSearchResults from '$lib/components/foods/OffSearchResults.svelte';
 	import FoodFormModal from '$lib/components/foods/FoodFormModal.svelte';
-	import FoodDeleteConflictDialog, {
-		type FoodDeleteConflict
-	} from '$lib/components/foods/FoodDeleteConflictDialog.svelte';
 	import BulkDeleteDialogs from '$lib/components/foods/BulkDeleteDialogs.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
 	import DuplicatesBanner from '$lib/components/foods/DuplicatesBanner.svelte';
@@ -19,31 +16,35 @@
 	import FoodPackageImportDialog from '$lib/components/food-package/FoodPackageImportDialog.svelte';
 	import type { BulkLabelMode } from '$lib/components/foods/bulkActions';
 	import type { FoodCsvFood } from '$lib/foods/csv';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import ListPagination from '$lib/components/shared/ListPagination.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import Plus from '@lucide/svelte/icons/plus';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import type { components } from '$lib/api/generated/schema';
+	import { api } from '$lib/api/client';
+	import { openLogFood } from '$lib/stores/log-food.svelte';
+	import { cn } from '$lib/utils';
 
 	import type { DexieFood } from '$lib/db/types';
 	import { toast } from 'svelte-sonner';
 	import { browser } from '$app/env';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
-	import { removeImage, uploadImage, uploadImageFile } from '$lib/utils/image-upload';
+	import { uploadImageFile } from '$lib/utils/image-upload';
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
-	import { consumeQuickAction } from '$lib/stores/command-palette.svelte';
+	import { consumeQuickAction, requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
 
 	let visibleNutrients = $state<string[]>([...DEFAULT_VISIBLE_NUTRIENTS]);
 	let query = $state('');
 	let showForm = $state(false);
-	let editingFood = $state<components['schemas']['Food'] | null>(null);
 	let formImageUrl: string | null = $state(null);
 	// The create form's image can come from a scanned OFF product rather than an
 	// upload, so "removed" needs its own flag: clearing `formImageUrl` alone
@@ -59,7 +60,6 @@
 	let offSearchLoading = $state(false);
 	// Below this many local matches, offer Open Food Facts results to fill the gap.
 	const OFF_FALLBACK_THRESHOLD = 5;
-	let deleteConflict = $state<FoodDeleteConflict | null>(null);
 	let qualityOpen = $state(false);
 
 	let selecting = $state(false);
@@ -86,13 +86,6 @@
 			Sentry.captureException(err);
 			duplicateGroups = [];
 		}
-	};
-
-	const openMergeFromMenu = async (id: string) => {
-		const { data } = await foodService.fetchById(id);
-		if (!data) return;
-		mergeCandidates = [data.food];
-		mergeOpen = true;
 	};
 
 	const openMergeFromGroup = async (group: components['schemas']['FoodDuplicateGroup']) => {
@@ -130,7 +123,71 @@
 	});
 	const searchResults = useLiveQuery(() => foodService.search(debouncedQuery), [] as DexieFood[]);
 
-	const foods = $derived(debouncedQuery ? searchResults.value : pageQuery.value.foods);
+	// All / Recent / Favorites, as on mobile. A search covers everything and
+	// replaces the tabs while it is typed.
+	type Tab = 'all' | 'recent' | 'favorites';
+	let tab = $state<Tab>('all');
+	const favoritesQuery = useLiveQuery(() => foodService.favorites(), [] as DexieFood[]);
+	let recentFoods = $state<components['schemas']['FoodRecent'][]>([]);
+	let recentLoaded = $state(false);
+
+	const loadRecent = async () => {
+		try {
+			const { data } = await api.GET('/api/foods/recent');
+			recentFoods = data?.foods ?? [];
+		} catch (err) {
+			if (navigator.onLine) Sentry.captureException(err, { extra: { context: 'foods.recent' } });
+		} finally {
+			recentLoaded = true;
+		}
+	};
+
+	$effect(() => {
+		if (browser && tab === 'recent') untrack(() => void loadRecent());
+	});
+
+	const searching = $derived(query.trim().length > 0);
+	let searchField = $state<HTMLInputElement | null>(null);
+	const showHint = $derived(!isDismissed('scanning') || !isDismissed('food-database'));
+	const foods = $derived(
+		debouncedQuery
+			? searchResults.value
+			: tab === 'recent'
+				? recentFoods
+				: tab === 'favorites'
+					? favoritesQuery.value
+					: pageQuery.value.foods
+	);
+
+	const tabs = $derived([
+		{ id: 'all', label: m.ledger_foods_tab_all(), count: pageQuery.value.total || undefined },
+		{ id: 'recent', label: m.add_food_tab_recent() },
+		{
+			id: 'favorites',
+			label: m.add_food_tab_favorites(),
+			count: favoritesQuery.value.length || undefined
+		}
+	]);
+
+	const setTab = (next: string) => {
+		tab = next as Tab;
+		if (selecting) selectedIds = [];
+	};
+
+	// The Recent tab is a server list, not the live mirror: drop deleted foods from it.
+	const dropRecent = (ids: string[]) => {
+		recentFoods = recentFoods.filter((food) => !ids.includes(food.id));
+	};
+
+	const createRecipe = () => {
+		requestQuickAction({ type: 'new-recipe' });
+		void goto('/recipes');
+	};
+
+	const openCreate = () => {
+		resetFormState();
+		showForm = true;
+	};
 
 	// Online Open Food Facts fallback when the personal DB has few matches.
 	$effect(() => {
@@ -205,79 +262,6 @@
 		foodService.refresh();
 	};
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- FoodFormData is local to FoodForm.svelte
-	const updateFood = async (payload: any) => {
-		if (!editingFood) return;
-		const { labels, ...fields } = payload as { labels?: string[] };
-		const { error } = await foodService.updateOnline(editingFood.id, {
-			...fields,
-			imageUrl: formImageUrl
-		});
-		if (error) {
-			if (error.error === 'duplicate_barcode') {
-				toast.error(m.detail_duplicate_barcode());
-			} else {
-				toast.error(m.detail_save_failed());
-			}
-			return;
-		}
-		// Labels live in their own table: only an actual edit is sent, because a
-		// user write is authoritative and replaces whatever a labeller had seeded.
-		// It goes through the food service so it is optimistic and queues offline.
-		const before = editingFood.labels ?? [];
-		if (
-			labels &&
-			(labels.length !== before.length || labels.some((label, i) => label !== before[i]))
-		) {
-			try {
-				const dropped = await foodService.setLabels(editingFood.id, labels);
-				if (dropped.length > 0) {
-					toast.info(m.detail_labels_dropped({ labels: dropped.join(', ') }));
-				}
-			} catch (err) {
-				Sentry.captureException(err, { extra: { foodId: editingFood.id } });
-				toast.error(m.detail_save_failed());
-				return;
-			}
-		}
-		toast.success(m.detail_saved());
-		const updatedId = editingFood.id;
-		resetFormState();
-		foodService.refreshById(updatedId);
-	};
-
-	const deleteFood = async (id: string) => {
-		const { error, response } = await foodService.deleteOnline(id);
-		if (response.status === 409 && error) {
-			const conflict = error as {
-				entryCount?: number;
-				recipeCount?: number;
-				supplementIngredientCount?: number;
-				lastIngredientRecipes?: { id: string; name: string }[];
-			};
-			deleteConflict = {
-				id,
-				name: foods.find((food) => food.id === id)?.name ?? '',
-				entryCount: conflict.entryCount ?? 0,
-				recipeCount: conflict.recipeCount ?? 0,
-				supplementCount: conflict.supplementIngredientCount ?? 0,
-				lastRecipes: conflict.lastIngredientRecipes ?? []
-			};
-			return;
-		}
-		// A delete leaves no trace in the delta feed, so drop the row here.
-		if (!error) await foodService.removeLocal([id]);
-		foodService.refresh();
-	};
-
-	const confirmForceDelete = async () => {
-		if (!deleteConflict) return;
-		const { error } = await foodService.deleteOnline(deleteConflict.id, true);
-		if (!error) await foodService.removeLocal([deleteConflict.id]);
-		deleteConflict = null;
-		foodService.refresh();
-	};
-
 	const toggleSelect = (id: string) => {
 		selectedIds = selectedIds.includes(id)
 			? selectedIds.filter((selected) => selected !== id)
@@ -336,6 +320,7 @@
 		// Foods still referenced by diary entries come back untouched, exactly as
 		// a single delete does; deleting their entries stays an explicit choice.
 		const blocked = result.results.filter((row) => row.error === 'has_entries');
+		dropRecent(result.results.filter((row) => !row.error).map((row) => row.id));
 		if (!force && blocked.length > 0) {
 			selectedIds = blocked.map((row) => row.id);
 			blockedIds = selectedIds;
@@ -370,7 +355,6 @@
 
 	const resetFormState = () => {
 		showForm = false;
-		editingFood = null;
 		formImageUrl = null;
 		formImageCleared = false;
 		offData = null;
@@ -382,25 +366,13 @@
 		}
 	};
 
-	const openEdit = async (id: string) => {
-		const { data, error } = await foodService.fetchById(id);
-		if (error || !data) return;
-		resetFormState();
-		editingFood = data.food;
-		formImageUrl = data.food.imageUrl;
-		formImageCleared = false;
-		showForm = true;
-	};
-
 	const handleImageUpload = async (file: File) => {
 		if (uploading) return;
 		uploading = true;
 		try {
 			// Creating: there is no row to attach to yet, so the URL rides along in
 			// the create body instead of a PATCH.
-			const newUrl = editingFood
-				? await uploadImage(file, { type: 'food', id: editingFood.id })
-				: await uploadImageFile(file, 'food-create');
+			const newUrl = await uploadImageFile(file, 'food-create');
 			if (newUrl) {
 				formImageUrl = newUrl;
 				formImageCleared = false;
@@ -411,24 +383,11 @@
 	};
 
 	const handleImageRemove = async () => {
-		if (uploading) return;
 		// Creating: nothing is attached yet, so dropping the pending URL is the
 		// whole removal. The flag also suppresses the scanned OFF image, which
 		// would otherwise fill straight back in.
-		if (!editingFood) {
-			formImageUrl = null;
-			formImageCleared = true;
-			return;
-		}
-		uploading = true;
-		try {
-			if (await removeImage({ type: 'food', id: editingFood.id })) {
-				formImageUrl = null;
-				formImageCleared = true;
-			}
-		} finally {
-			uploading = false;
-		}
+		formImageUrl = null;
+		formImageCleared = true;
 	};
 
 	const handleBarcodeScan = (barcode: string) => {
@@ -489,8 +448,6 @@
 		if (browser) {
 			const urlBarcode = page.url.searchParams.get('barcode');
 			if (urlBarcode && !untrack(() => showForm)) {
-				// A dismissed edit form leaves `editingFood`/`formImageUrl` behind,
-				// which would turn the scanner's create into an edit of that food.
 				resetFormState();
 				activeBarcode = urlBarcode;
 				fetchFromOFF(urlBarcode);
@@ -499,139 +456,189 @@
 		}
 	});
 
+	// The create form, prefilled from a scanned Open Food Facts product. A food
+	// is edited, merged, enriched and deleted on its own page.
 	const formInitial = $derived(
-		editingFood
+		offData
 			? {
-					name: editingFood.name,
-					brand: editingFood.brand ?? '',
-					servingSize: editingFood.servingSize,
-					servingUnit: editingFood.servingUnit,
-					calories: editingFood.calories,
-					protein: editingFood.protein,
-					carbs: editingFood.carbs,
-					fat: editingFood.fat,
-					fiber: editingFood.fiber,
-					barcode: editingFood.barcode ?? '',
-					isFavorite: editingFood.isFavorite,
-					nutriScore: editingFood.nutriScore as 'a' | 'b' | 'c' | 'd' | 'e' | null,
-					labels: editingFood.labels ?? [],
-					...pickNutrients(editingFood)
+					name: offData.name,
+					brand: offData.brand ?? '',
+					servingSize: offData.servingSize ?? 100,
+					servingUnit: (offData.servingUnit ?? 'g') as import('$lib/units').ServingUnit,
+					calories: offData.calories,
+					protein: offData.protein,
+					carbs: offData.carbs,
+					fat: offData.fat,
+					fiber: offData.fiber,
+					nutriScore: offData.nutriScore,
+					barcode: activeBarcode,
+					isFavorite: false,
+					...pickNutrients(offData)
 				}
-			: offData
-				? {
-						name: offData.name,
-						brand: offData.brand ?? '',
-						servingSize: offData.servingSize ?? 100,
-						servingUnit: (offData.servingUnit ?? 'g') as import('$lib/units').ServingUnit,
-						calories: offData.calories,
-						protein: offData.protein,
-						carbs: offData.carbs,
-						fat: offData.fat,
-						fiber: offData.fiber,
-						nutriScore: offData.nutriScore,
-						barcode: activeBarcode,
-						isFavorite: false,
-						...pickNutrients(offData)
-					}
-				: { barcode: activeBarcode }
+			: { barcode: activeBarcode }
 	);
 </script>
 
-<div class="mx-auto max-w-2xl space-y-4 pb-4">
-	{#if !query && duplicateGroups.length > 0}
-		<DuplicatesBanner groups={duplicateGroups} onResolve={openMergeFromGroup} />
-	{/if}
+<!--
+	Foods: a Ledger screen. Header with the list's tools and the accent "+",
+	the outlined search, All / Recent / Favorites tabs, then picker rows that
+	open the food. From lg up the tips and possible duplicates sit in a side
+	column so the list keeps a readable width.
+-->
+<div
+	class={cn(
+		'flex flex-col gap-[22px]',
+		selecting && 'min-h-[calc(100dvh-1.75rem)] md:min-h-[calc(100dvh-4rem)]'
+	)}
+>
+	<ScreenHeader title={m.nav_foods()}>
+		{#snippet actions()}
+			<FoodsToolbar
+				{selecting}
+				allSelected={selectedIds.length > 0 && selectedIds.length === foods.length}
+				onSelectAll={() => (selectedIds = foods.map((food) => food.id))}
+				onClearSelection={() => (selectedIds = [])}
+				onImportCsv={() => (importOpen = true)}
+				onImportPackage={() => (packageImportOpen = true)}
+				onShare={() => {
+					packageExportIds = [];
+					packageExportOpen = true;
+				}}
+				onToggleSelecting={() => (selecting ? exitSelection() : (selecting = true))}
+				onCreateFood={openCreate}
+				onCreateRecipe={createRecipe}
+			/>
+		{/snippet}
+	</ScreenHeader>
 
-	{#if !isDismissed('scanning')}
-		<HintCard
-			id="scanning"
-			title={m.hint_scanning_title()}
-			text={m.hint_scanning_body()}
-			href="/help/scanning"
-		/>
-	{:else if !isDismissed('food-database')}
-		<HintCard
-			id="food-database"
-			title={m.hint_food_database_title()}
-			text={m.hint_food_database_body()}
-			href="/help/food-database"
-		/>
-	{/if}
-
-	<FoodsToolbar
-		{selecting}
-		onImportCsv={() => (importOpen = true)}
-		onImportPackage={() => (packageImportOpen = true)}
-		onShare={() => {
-			packageExportIds = [];
-			packageExportOpen = true;
-		}}
-		onToggleSelecting={() => (selecting ? exitSelection() : (selecting = true))}
-	/>
-
-	<div class="relative">
-		<Search
-			class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-		/>
-		<Input
-			class="w-full min-w-0 pl-9"
+	<div
+		class="grid grid-cols-1 gap-[22px] lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14"
+	>
+		<OutlinedField
+			class="lg:col-start-1"
+			icon={Search}
+			type="search"
 			placeholder={m.foods_search_placeholder()}
+			label={m.foods_search_placeholder()}
 			bind:value={query}
-		/>
+			bind:ref={searchField}
+		></OutlinedField>
+
+		{#if showHint || (!searching && duplicateGroups.length > 0)}
+			<aside
+				class="flex flex-col gap-[22px] lg:col-start-2 lg:row-span-2 lg:row-start-1"
+				aria-label={m.ledger_foods_side_column()}
+			>
+				{#if !isDismissed('scanning')}
+					<HintCard
+						id="scanning"
+						title={m.hint_scanning_title()}
+						text={m.hint_scanning_body()}
+						href="/help/scanning"
+					/>
+				{:else if !isDismissed('food-database')}
+					<HintCard
+						id="food-database"
+						title={m.hint_food_database_title()}
+						text={m.hint_food_database_body()}
+						href="/help/food-database"
+					/>
+				{/if}
+				{#if !searching && duplicateGroups.length > 0}
+					<DuplicatesBanner groups={duplicateGroups} onResolve={openMergeFromGroup} />
+				{/if}
+			</aside>
+		{/if}
+
+		<div class="flex min-w-0 flex-col lg:col-start-1">
+			{#if !searching}
+				<UnderlineTabs
+					{tabs}
+					value={tab}
+					onChange={setTab}
+					label={m.nav_foods()}
+					idPrefix="foods"
+				/>
+			{/if}
+
+			<div
+				class="flex flex-col"
+				role={searching ? undefined : 'tabpanel'}
+				id={searching ? undefined : `foods-panel-${tab}`}
+				aria-labelledby={searching ? undefined : `foods-tab-${tab}`}
+			>
+				{#if debouncedQuery && foods.length === 0}
+					<EmptyState
+						class={offSearchLoading || offResults.length > 0 ? 'pb-2' : undefined}
+						title={m.ledger_no_matches({ query: debouncedQuery.trim() })}
+						message={offSearchLoading || offResults.length > 0 ? undefined : m.foods_no_results()}
+					>
+						{#snippet actions()}
+							<Button variant="outline" size="sm" onclick={openCreate}>
+								{m.ledger_create_food()}
+							</Button>
+						{/snippet}
+					</EmptyState>
+				{:else if !debouncedQuery && tab === 'recent' && !recentLoaded}
+					<p class="type-label py-6 text-ink-secondary">{m.add_food_loading()}</p>
+				{:else}
+					<FoodList
+						{foods}
+						onLog={(id) => openLogFood({ foodId: id })}
+						{selecting}
+						{selectedIds}
+						onToggleSelect={toggleSelect}
+					>
+						{#snippet empty()}
+							{#if tab === 'recent'}
+								<EmptyState title={m.foods_recent_empty()} />
+							{:else if tab === 'favorites'}
+								<EmptyState title={m.add_food_no_favorites()} />
+							{:else}
+								<EmptyState title={m.foods_empty()}>
+									{#snippet actions()}
+										<Button variant="outline" size="sm" onclick={openCreate}>
+											{m.ledger_create_food()}
+										</Button>
+									{/snippet}
+								</EmptyState>
+							{/if}
+						{/snippet}
+					</FoodList>
+				{/if}
+
+				{#if !debouncedQuery && tab === 'all'}
+					<ListPagination count={pageQuery.value.total} perPage={PER_PAGE} bind:page={listPage} />
+				{/if}
+			</div>
+
+			{#if debouncedQuery && (offSearchLoading || offResults.length > 0)}
+				<div class="mt-[22px]">
+					<OffSearchResults
+						loading={offSearchLoading}
+						results={offResults}
+						onPick={prefillFromOff}
+					/>
+				</div>
+			{/if}
+		</div>
 	</div>
 
-	{#if query && foods.length === 0 && !offSearchLoading && offResults.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">{m.foods_no_results()}</p>
-	{:else}
-		<FoodList
-			{foods}
-			onEdit={openEdit}
-			onDelete={deleteFood}
-			onEnrich={foodService.enrichFromOff}
-			onMerge={openMergeFromMenu}
-			{selecting}
-			{selectedIds}
-			onToggleSelect={toggleSelect}
+	{#if selecting}
+		<BulkActionBar
+			class="mt-auto"
+			count={selectedIds.length}
+			busy={bulkBusy}
+			onFavorite={bulkFavorite}
+			onLabels={() => (bulkLabelsOpen = true)}
+			onExport={() => {
+				packageExportIds = [...selectedIds];
+				packageExportOpen = true;
+			}}
+			onDelete={() => (bulkDeleteOpen = true)}
 		/>
 	{/if}
-
-	{#if !debouncedQuery}
-		<ListPagination count={pageQuery.value.total} perPage={PER_PAGE} bind:page={listPage} />
-	{/if}
-
-	{#if debouncedQuery && (offSearchLoading || offResults.length > 0)}
-		<OffSearchResults loading={offSearchLoading} results={offResults} onPick={prefillFromOff} />
-	{/if}
 </div>
-
-{#if selecting}
-	<BulkActionBar
-		count={selectedIds.length}
-		allSelected={selectedIds.length > 0 && selectedIds.length === foods.length}
-		busy={bulkBusy}
-		onSelectAll={() => (selectedIds = foods.map((food) => food.id))}
-		onClear={() => (selectedIds = [])}
-		onFavorite={bulkFavorite}
-		onLabels={() => (bulkLabelsOpen = true)}
-		onExport={() => {
-			packageExportIds = [...selectedIds];
-			packageExportOpen = true;
-		}}
-		onDelete={() => (bulkDeleteOpen = true)}
-	/>
-{:else}
-	<Button
-		size="icon"
-		class="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 z-50 size-14 rounded-full shadow-lg md:bottom-6"
-		aria-label={m.foods_new()}
-		onclick={() => {
-			resetFormState();
-			showForm = true;
-		}}
-	>
-		<Plus class="size-6" />
-	</Button>
-{/if}
 
 <BulkLabelsDialog bind:open={bulkLabelsOpen} count={selectedIds.length} onApply={bulkLabels} />
 
@@ -656,7 +663,7 @@
 <FoodFormModal
 	bind:open={showForm}
 	bind:qualityOpen
-	{editingFood}
+	editingFood={null}
 	{offData}
 	{offLoading}
 	{offNotFound}
@@ -665,16 +672,10 @@
 	imageUrl={formImageCleared ? null : (formImageUrl ?? offData?.imageUrl ?? null)}
 	{uploading}
 	{visibleNutrients}
-	onSave={editingFood ? updateFood : createFood}
-	onBarcodeScan={!editingFood ? handleBarcodeScan : undefined}
+	onSave={createFood}
+	onBarcodeScan={handleBarcodeScan}
 	onImageUpload={handleImageUpload}
 	onImageRemove={handleImageRemove}
-/>
-
-<FoodDeleteConflictDialog
-	conflict={deleteConflict}
-	onConfirm={confirmForceDelete}
-	onCancel={() => (deleteConflict = null)}
 />
 
 <MergeFoodDialog

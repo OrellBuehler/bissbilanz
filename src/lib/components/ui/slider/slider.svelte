@@ -22,7 +22,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 	data-slot="slider"
 	{orientation}
 	class={cn(
-		'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
+		'relative flex w-full touch-none items-center select-none data-[disabled]:cursor-not-allowed data-[orientation=horizontal]:min-h-6 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:min-w-6 data-[orientation=vertical]:flex-col',
 		className
 	)}
 	{...restProps}
@@ -32,13 +32,13 @@ get along, so we shut typescript up by casting `value` to `never`.
 			data-orientation={orientation}
 			data-slot="slider-track"
 			class={cn(
-				'bg-muted relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5'
+				'relative grow overflow-hidden rounded-[2px] bg-hairline data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1'
 			)}
 		>
 			<SliderPrimitive.Range
 				data-slot="slider-range"
 				class={cn(
-					'bg-primary absolute data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full'
+					'absolute bg-ink data-[disabled]:bg-ink-tertiary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full'
 				)}
 			/>
 		</span>
@@ -47,7 +47,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 				data-slot="slider-thumb"
 				index={thumb}
 				id={thumbs.length === 1 ? id : undefined}
-				class="border-primary ring-ring/50 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+				class="block shrink-0 rounded-[1px] bg-ink after:absolute after:-inset-x-[11px] after:-inset-y-[3px] after:content-[''] data-[disabled]:pointer-events-none data-[disabled]:bg-ink-tertiary data-[orientation=horizontal]:h-[18px] data-[orientation=horizontal]:w-[3px] data-[orientation=vertical]:h-[3px] data-[orientation=vertical]:w-[18px] data-[orientation=vertical]:after:-inset-x-[3px] data-[orientation=vertical]:after:-inset-y-[11px]"
 			/>
 		{/each}
 	{/snippet}

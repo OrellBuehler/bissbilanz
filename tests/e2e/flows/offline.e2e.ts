@@ -14,11 +14,15 @@ test('logging offline queues the entry and syncs it after reconnecting', async (
 	await gotoReady(page, `/home?date=${FIXED_DATE}`);
 	await context.setOffline(true);
 
-	await page.getByRole('button', { name: 'Add Food' }).nth(2).click();
+	await page.getByRole('button', { name: 'Add to Lunch' }).click();
 	await page.getByPlaceholder('Search foods...').fill('Apple');
-	await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByText('Apple × 100 g')).toBeVisible();
+	await page
+		.getByRole('button', { name: /^Apple/ })
+		.first()
+		.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Add 100 g' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+	await expect(page.getByRole('button', { name: /^Apple\s*100\s*g/ })).toBeVisible();
 	expect(await listEntryNames(FIXED_DATE)).not.toContain('Apple');
 
 	await context.setOffline(false);
@@ -26,6 +30,6 @@ test('logging offline queues the entry and syncs it after reconnecting', async (
 
 	await page.reload();
 	await page.waitForLoadState('networkidle');
-	await expect(page.getByText('Apple × 100 g')).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Apple\s*100\s*g/ })).toBeVisible();
 	expect((await listEntryNames(FIXED_DATE)).filter((n) => n === 'Apple')).toHaveLength(1);
 });

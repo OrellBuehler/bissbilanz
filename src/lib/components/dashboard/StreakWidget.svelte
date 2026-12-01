@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import Flame from '@lucide/svelte/icons/flame';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let {
@@ -12,32 +13,28 @@
 	} = $props();
 
 	const isPersonalBest = $derived(currentStreak === longestStreak && currentStreak > 0);
-	const longestLabel = $derived(m.streaks_longest({ count: String(longestStreak) }));
 </script>
 
-<DashboardCard title={m.streaks_title()} Icon={Flame} tone="primary">
-	<div class="flex items-baseline gap-2">
-		<span class="text-3xl font-bold tabular-nums">{currentStreak}</span>
-		<span class="text-muted-foreground text-sm">
-			{currentStreak === 1 ? m.streaks_day() : m.streaks_days_unit()}
-		</span>
-		{#if isPersonalBest}
-			<span
-				class="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400"
-			>
-				{m.streaks_personal_best()}
-			</span>
-		{/if}
-	</div>
-	{#if currentStreak === 0}
-		<p class="text-muted-foreground mt-1 text-sm">
-			{#if longestStreak > 0}
-				{longestLabel}
-			{:else}
-				{m.streaks_no_streak()}
+<!-- The logging streak: the current run of days as the figure, the longest beside it. -->
+<DashboardCard
+	title={m.streaks_title()}
+	status={isPersonalBest ? m.streaks_personal_best() : undefined}
+	statusTone="positive"
+	contentClass="flex flex-col gap-2.5 pt-2.5"
+>
+	<HeroNumber
+		value={currentStreak}
+		unit={currentStreak === 1 ? m.ledger_day_day() : m.streaks_days_unit()}
+		size="figure"
+		tone="ink"
+	>
+		{#snippet trailing()}
+			{#if !isPersonalBest && longestStreak > 0}
+				<NumText format={(v) => m.streaks_longest({ count: v })} value={String(longestStreak)} />
 			{/if}
-		</p>
-	{:else if !isPersonalBest && longestStreak > 0}
-		<p class="text-muted-foreground mt-1 text-sm">{longestLabel}</p>
+		{/snippet}
+	</HeroNumber>
+	{#if currentStreak === 0 && longestStreak === 0}
+		<p class="type-label text-ink-secondary">{m.streaks_no_streak()}</p>
 	{/if}
 </DashboardCard>

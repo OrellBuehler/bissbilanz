@@ -1,229 +1,143 @@
 <script lang="ts">
-	import { BarChart } from 'layerchart';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import { LineChart } from 'layerchart';
 	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import Sparkline from './Sparkline.svelte';
 	import { MACRO_COLORS } from '$lib/colors';
-	import { today, shiftDate } from '$lib/utils/dates';
-	import { statsService } from '$lib/services/stats-service.svelte';
-	import * as Sentry from '@sentry/sveltekit';
+	import {
+		LEDGER_GRID,
+		LEDGER_TICK_LABEL,
+		LEDGER_TOOLTIP,
+		goalLine,
+		shortDateTick,
+		sparseTicks
+	} from '$lib/components/charts/ledger-chart';
+	import { filterDaysWithEntries, type DayRow, type Goals } from '$lib/utils/insights';
+	import { formatKcal, formatGrams } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
-	type MacroKey = 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber';
-	type DayRow = {
-		date: string;
-		calories: number;
-		protein: number;
-		carbs: number;
-		fat: number;
-		fiber: number;
-	};
-	type Goals = {
-		calorieGoal: number;
-		proteinGoal: number;
-		carbGoal: number;
-		fatGoal: number;
-		fiberGoal: number;
-	} | null;
+	let { rows, goals }: { rows: DayRow[]; goals: Goals | null } = $props();
 
-	let { initialData }: { initialData?: { data: DayRow[]; goals: Goals | null } } = $props();
+	type MacroKey = 'protein' | 'carbs' | 'fat' | 'fiber';
+	const MACROS: { key: MacroKey; label: () => string; goal: keyof Goals }[] = [
+		{ key: 'protein', label: () => m.macro_protein(), goal: 'proteinGoal' },
+		{ key: 'carbs', label: () => m.macro_carbs(), goal: 'carbGoal' },
+		{ key: 'fat', label: () => m.macro_fat(), goal: 'fatGoal' },
+		{ key: 'fiber', label: () => m.macro_fiber(), goal: 'fiberGoal' }
+	];
 
-	type RangeKey = '7d' | '30d' | '90d';
-	let range: RangeKey = $state('7d');
-	let metric: MacroKey = $state('calories');
-	let data: DayRow[] = $state(initialData?.data ?? []);
-	let goals = $state<Goals>(initialData?.goals ?? null);
-	let loading = $state(!initialData);
-	let refreshing = $state(false);
-
-	const macroLabels: Record<MacroKey, () => string> = {
-		calories: () => m.macro_calories(),
-		protein: () => m.macro_protein(),
-		carbs: () => m.macro_carbs(),
-		fat: () => m.macro_fat(),
-		fiber: () => m.macro_fiber()
-	};
-
-	const rangeLabels: Record<RangeKey, () => string> = {
-		'7d': () => m.insights_7d(),
-		'30d': () => m.insights_30d(),
-		'90d': () => m.insights_90d()
-	};
-
-	const rangeDays: Record<RangeKey, number> = { '7d': 6, '30d': 29, '90d': 89 };
-
-	const goalMap = $derived<Record<MacroKey, number>>(
-		goals
-			? {
-					calories: goals.calorieGoal,
-					protein: goals.proteinGoal,
-					carbs: goals.carbGoal,
-					fat: goals.fatGoal,
-					fiber: goals.fiberGoal
-				}
-			: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
-	);
-	const goalForMetric = $derived(goalMap[metric]);
-
-	const fetchData = async (r: RangeKey) => {
-		refreshing = true;
-		try {
-			const end = today();
-			const start = shiftDate(end, -rangeDays[r]);
-			const result = await statsService.getDailyStatus(start, end);
-			if (result) {
-				data = result.data;
-				goals = result.goals;
-			}
-		} catch (err) {
-			Sentry.captureException(err, { extra: { range: r } });
-			data = [];
-		} finally {
-			loading = false;
-			refreshing = false;
-		}
-	};
-
-	let initialized = !!initialData;
-	$effect(() => {
-		const r = range;
-		if (initialized && r === '7d') {
-			initialized = false;
-			return;
-		}
-		initialized = false;
-		fetchData(r);
-	});
-
-	const shortLabels = $derived(data.length > 10);
+	const withWeekday = $derived(rows.length <= 10);
+	// Days without entries leave a gap in the lines instead of a dive to zero.
 	const chartData = $derived(
-		data.map((d) => ({
-			...d,
-			dateLabel: new Date(d.date + 'T00:00:00Z').toLocaleDateString(
-				undefined,
-				shortLabels ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }
-			)
-		}))
+		rows.map((d) => {
+			const logged = d.calories > 0;
+			return {
+				label: shortDateTick(d.date, withWeekday),
+				calories: logged ? d.calories : null,
+				protein: logged ? d.protein : null,
+				carbs: logged ? d.carbs : null,
+				fat: logged ? d.fat : null,
+				fiber: logged ? d.fiber : null
+			};
+		})
 	);
+	const active = $derived(filterDaysWithEntries(rows));
+	const avg = (key: keyof DayRow) =>
+		active.length > 0 ? active.reduce((s, d) => s + Number(d[key] ?? 0), 0) / active.length : null;
+	const avgCalories = $derived(avg('calories'));
+	const maxCalories = $derived(Math.max(0, ...rows.map((d) => d.calories)));
+	const calorieGoal = $derived(goals?.calorieGoal ?? 0);
+	const yMax = $derived(Math.max(maxCalories, calorieGoal) * 1.08 || 100);
 
 	const config = $derived<ChartConfig>({
-		[metric]: { label: macroLabels[metric](), color: MACRO_COLORS[metric] }
+		calories: { label: m.macro_calories(), color: MACRO_COLORS.calories }
 	});
-
-	const series = $derived([
-		{ key: metric, label: macroLabels[metric](), color: MACRO_COLORS[metric] }
-	]);
-
-	const maxVal = $derived(Math.max(...data.map((d) => d[metric]), 0));
-	const hasData = $derived(maxVal > 0);
-	const yMax = $derived(Math.max(maxVal, goalForMetric || 0) * 1.15 || 100);
-
-	const tickStep = $derived(data.length > 14 ? Math.ceil(data.length / 7) : 1);
-	const filteredTicks = $derived(
-		chartData.filter((_, i) => i % tickStep === 0).map((d) => d.dateLabel)
+	const ticks = $derived(
+		sparseTicks(
+			chartData.map((d) => d.label),
+			4
+		)
 	);
-
-	const annotations = $derived(
-		goalForMetric
-			? [
-					{
-						type: 'line' as const,
-						y: goalForMetric,
-						stroke: 'hsl(var(--muted-foreground) / 0.4)',
-						strokeWidth: 1.5,
-						'stroke-dasharray': '6 4'
-					}
-				]
-			: []
-	);
-
-	const isUnit = $derived(metric === 'calories' ? 'kcal' : 'g');
+	const kTick = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
 </script>
 
-<div class="space-y-3">
-	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-		<div class="flex flex-wrap gap-1">
-			{#each ['calories', 'protein', 'carbs', 'fat', 'fiber'] as const as key (key)}
-				<Button
-					variant={metric === key ? 'default' : 'outline'}
-					size="sm"
-					onclick={() => (metric = key)}
-					style={metric === key
-						? `background-color: ${MACRO_COLORS[key]}; border-color: ${MACRO_COLORS[key]}`
-						: `color: ${MACRO_COLORS[key]}; border-color: ${MACRO_COLORS[key]}`}
-				>
-					{macroLabels[key]()}
-				</Button>
-			{/each}
-		</div>
-		<div class="flex gap-1">
-			{#each ['7d', '30d', '90d'] as const as r (r)}
-				<Button variant={range === r ? 'default' : 'outline'} size="sm" onclick={() => (range = r)}>
-					{rangeLabels[r]()}
-				</Button>
-			{/each}
-		</div>
+{#if active.length === 0}
+	<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
+{:else}
+	<HeroNumber
+		value={formatKcal(avgCalories ?? 0)}
+		unit={m.ledger_insights_kcal_avg_daily()}
+		size="figure"
+		tone="ink"
+	/>
+	<div
+		class="h-44 sm:h-52"
+		role="img"
+		aria-label={m.ledger_insights_trend_chart({
+			avg: formatKcal(avgCalories ?? 0),
+			max: formatKcal(maxCalories)
+		})}
+	>
+		<ChartContainer {config} class="aspect-auto h-full w-full">
+			<LineChart
+				data={chartData}
+				x="label"
+				series={[{ key: 'calories', label: m.macro_calories(), color: MACRO_COLORS.calories }]}
+				yDomain={[0, yMax]}
+				annotations={calorieGoal ? [goalLine(calorieGoal)] : []}
+				grid={LEDGER_GRID}
+				rule={false}
+				padding={{ left: 34, bottom: 22, top: 6, right: 6 }}
+				props={{
+					spline: { strokeWidth: 2 },
+					xAxis: { ticks, tickLabelProps: LEDGER_TICK_LABEL },
+					yAxis: {
+						ticks: 3,
+						format: (v: number) => (v === 0 ? '' : kTick(v)),
+						tickLabelProps: LEDGER_TICK_LABEL
+					},
+					tooltip: {
+						...LEDGER_TOOLTIP,
+						item: { ...LEDGER_TOOLTIP.item, format: (v: number) => `${formatKcal(v)} kcal` }
+					}
+				}}
+			/>
+		</ChartContainer>
 	</div>
-
-	{#if loading}
-		<div class="text-muted-foreground flex h-[250px] items-center justify-center text-sm">
-			{m.add_food_loading()}
-		</div>
-	{:else if hasData}
-		<div class="h-[250px] sm:h-[300px] transition-opacity" class:opacity-60={refreshing}>
-			<ChartContainer {config} class="h-full w-full aspect-auto">
-				<BarChart
-					data={chartData}
-					x="dateLabel"
-					{series}
-					{annotations}
-					yDomain={[0, yMax]}
-					tooltipContext={true}
-					axis={true}
-					grid={true}
-					legend={false}
-					rule={false}
-					bandPadding={0.28}
-					props={{
-						bars: { radius: 6, strokeWidth: 0, stroke: 'none' },
-						grid: { y: { class: 'stroke-muted/30 [stroke-dasharray:3_6]' } },
-						xAxis: {
-							ticks: filteredTicks,
-							tickLabelProps: { class: 'text-[11px] fill-muted-foreground/70 font-medium' }
-						},
-						yAxis: {
-							format: (v: number) =>
-								metric === 'calories' && v >= 1000
-									? `${(v / 1000).toFixed(1)}k`
-									: `${Math.round(v)}${isUnit}`,
-							ticks: 4,
-							tickLabelProps: {
-								class: 'text-[11px] fill-muted-foreground/70 font-medium tabular-nums'
-							}
-						},
-						tooltip: {
-							root: {
-								variant: 'none',
-								classes: {
-									root: 'bg-background text-foreground border border-border/50 rounded-lg shadow-xl text-xs px-3 py-2'
-								}
-							},
-							header: { class: 'font-medium text-foreground' },
-							item: {
-								classes: {
-									label: 'text-muted-foreground',
-									value: 'text-foreground font-medium tabular-nums'
-								}
-							}
-						}
-					}}
-				/>
-			</ChartContainer>
-		</div>
-	{:else}
-		<div
-			class="text-muted-foreground flex h-[250px] items-center justify-center text-sm sm:h-[300px]"
-		>
-			{m.insights_no_data()}
-		</div>
+	{#if calorieGoal}
+		<p class="type-label text-ink-secondary">
+			{m.ledger_insights_goal_dashed_unit({ value: formatKcal(calorieGoal), unit: 'kcal' })}
+		</p>
 	{/if}
-</div>
+
+	<p class="type-eyebrow mt-3 text-ink-secondary">{m.ledger_insights_macro_trends()}</p>
+	<div class="flex flex-col">
+		{#each MACROS as macro (macro.key)}
+			{@const average = avg(macro.key) ?? 0}
+			<div class="flex flex-col gap-1 border-b border-hairline py-2.5">
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="type-body-dense min-w-0 text-ink"
+						>{macro.label()}
+						<span class="type-label text-ink-secondary">{m.ledger_insights_avg_daily()}</span></span
+					>
+					<span class="type-row-value shrink-0 text-ink-secondary"
+						><span class="text-ink">{formatGrams(average)}</span
+						>{#if goals?.[macro.goal]}/{formatGrams(goals[macro.goal])}{/if} g</span
+					>
+				</div>
+				<Sparkline
+					data={chartData}
+					x="label"
+					y={macro.key}
+					name={macro.label()}
+					color={MACRO_COLORS[macro.key]}
+					label={m.ledger_insights_macro_trend_label({
+						macro: macro.label(),
+						avg: formatGrams(average)
+					})}
+					format={(v) => `${formatGrams(v)} g`}
+				/>
+			</div>
+		{/each}
+	</div>
+{/if}

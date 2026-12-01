@@ -1,8 +1,14 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import {
+		signed,
+		correlationStrength,
+		correlationTone
+	} from '$lib/components/insights/ledger-insights';
 	import { pearsonCorrelation, getConfidenceLevel } from '$lib/analytics/correlation';
 	import * as m from '$lib/paraglide/messages';
-	import { MACRO_COLORS } from '$lib/colors';
 	import type { WeightFoodPoint, DailyNutrient } from './types';
 
 	type Props = {
@@ -13,11 +19,19 @@
 
 	let { weightFoodData, nutrientDailyData, loading }: Props = $props();
 
+	type MacroKey = 'protein' | 'carbs' | 'fat' | 'fiber';
+
 	type MacroCorrelation = {
-		key: keyof typeof MACRO_COLORS;
+		key: MacroKey;
 		label: string;
 		r: number;
-		color: string;
+	};
+
+	const SWATCH: Record<MacroKey, string> = {
+		protein: 'bg-protein',
+		carbs: 'bg-carbs',
+		fat: 'bg-fat',
+		fiber: 'bg-fiber'
 	};
 
 	const macroCorrelations = $derived.by((): MacroCorrelation[] => {
@@ -42,30 +56,30 @@
 
 		if (weightChanges.length < 3) return [];
 
-		const macros: { key: keyof typeof MACRO_COLORS; label: string; color: string }[] = [
-			{ key: 'protein', label: m.macro_protein(), color: MACRO_COLORS.protein },
-			{ key: 'carbs', label: m.macro_carbs(), color: MACRO_COLORS.carbs },
-			{ key: 'fat', label: m.macro_fat(), color: MACRO_COLORS.fat },
-			{ key: 'fiber', label: m.macro_fiber(), color: MACRO_COLORS.fiber }
+		const macros: { key: MacroKey; label: string }[] = [
+			{ key: 'protein', label: m.macro_protein() },
+			{ key: 'carbs', label: m.macro_carbs() },
+			{ key: 'fat', label: m.macro_fat() },
+			{ key: 'fiber', label: m.macro_fiber() }
 		];
 
 		return macros
-			.map(({ key, label, color }) => {
+			.map(({ key, label }) => {
 				const pairs = weightChanges
 					.map((wc) => {
 						const nutrient = nutrientByDate.get(wc.date);
 						if (!nutrient) return null;
-						return { x: nutrient[key as 'protein' | 'carbs' | 'fat' | 'fiber'], y: wc.change };
+						return { x: nutrient[key], y: wc.change };
 					})
 					.filter((p): p is { x: number; y: number } => p !== null);
 
-				if (pairs.length < 3) return { key, label, r: 0, color };
+				if (pairs.length < 3) return { key, label, r: 0 };
 
 				const result = pearsonCorrelation(
 					pairs.map((p) => p.x),
 					pairs.map((p) => p.y)
 				);
-				return { key, label, r: result.r, color };
+				return { key, label, r: result.r };
 			})
 			.sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
 	});
@@ -83,43 +97,36 @@
 	{loading}
 	title={m.analytics_macro_impact()}
 	headline={m.analytics_macro_impact_headline()}
+	figure={macroCorrelations.length > 0 ? signed(macroCorrelations[0].r) : undefined}
+	figureLabel={macroCorrelations.length > 0
+		? m.ledger_insights_corr_with_weight({ name: macroCorrelations[0].label })
+		: undefined}
+	status={macroCorrelations.length > 0 ? correlationStrength(macroCorrelations[0].r) : undefined}
 	{confidence}
 	{sampleSize}
-	borderColor="border-blue-500"
 >
 	{#snippet children()}
 		{@const correlations = macroCorrelations}
 		{#if correlations.length > 0}
-			<div class="space-y-2">
+			<CorrelationScale r={correlations[0].r} />
+			<div class="flex flex-col">
 				{#each correlations as macro (macro.key)}
-					{@const absR = Math.abs(macro.r)}
-					{@const barPct = absR * 100}
-					{@const isPositive = macro.r >= 0}
-					<div class="flex items-center gap-3">
-						<span class="w-14 shrink-0 text-xs font-medium" style="color: {macro.color}">
-							{macro.label}
-						</span>
-						<div class="relative flex-1 h-5 bg-muted/40 rounded overflow-hidden">
-							<div
-								class="h-full rounded transition-all"
-								style="width: {barPct}%; background-color: {macro.color}; opacity: 0.7"
-							></div>
-						</div>
-						<span
-							class="w-12 shrink-0 text-right text-xs tabular-nums font-medium {isPositive
-								? 'text-red-600 dark:text-red-400'
-								: 'text-green-600 dark:text-green-400'}"
-						>
-							{macro.r > 0 ? '+' : ''}{macro.r.toFixed(2)}
-						</span>
-					</div>
+					<LedgerRow
+						label={macro.label}
+						value={signed(macro.r)}
+						valueTone={correlationTone(macro.r)}
+						density="dense"
+					>
+						{#snippet leading()}
+							<span class="size-2.5 shrink-0 rounded-[2px] {SWATCH[macro.key]}" aria-hidden="true"
+							></span>
+						{/snippet}
+					</LedgerRow>
 				{/each}
-				<p class="text-[11px] text-muted-foreground pt-1">
-					{m.analytics_correlation_disclaimer()}
-				</p>
 			</div>
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

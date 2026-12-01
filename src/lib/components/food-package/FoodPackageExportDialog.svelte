@@ -3,7 +3,9 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -146,6 +148,14 @@
 
 	const empty = $derived(!summary || summary.foods + summary.recipes === 0);
 
+	const modeOptions = $derived([
+		{ value: 'all', label: m.food_package_mode_all() },
+		...(recipesOnly ? [] : [{ value: 'filter', label: m.food_package_mode_filter() }]),
+		...(hasSelection
+			? [{ value: 'selected', label: m.food_package_mode_selected({ count: selectedCount }) }]
+			: [])
+	] as { value: Mode; label: string }[]);
+
 	async function exportPackage() {
 		if (!selection || exporting) return;
 		exporting = true;
@@ -191,105 +201,112 @@
 	}
 </script>
 
+{#snippet exportFooter()}
+	<Button
+		size="lg"
+		class="w-full"
+		disabled={exporting || !selection || empty || summary?.overLimit}
+		onclick={exportPackage}
+	>
+		{#if exporting}
+			<LoaderCircle class="animate-spin" />
+		{:else}
+			<Share2 />
+		{/if}
+		{m.food_package_export_button()}
+	</Button>
+{/snippet}
+
 <ResponsiveModal
 	bind:open
+	width="narrow"
 	title={m.food_package_export_title()}
 	description={m.food_package_export_description()}
+	footer={exportFooter}
 >
-	<div class="space-y-4">
-		{#if !recipesOnly}
-			<ToggleGroup.Root
-				type="single"
-				variant="outline"
-				class="w-full"
-				value={mode}
-				onValueChange={(value) => {
-					if (value) mode = value as Mode;
-				}}
-			>
-				<ToggleGroup.Item value="all" class="flex-1">{m.food_package_mode_all()}</ToggleGroup.Item>
-				<ToggleGroup.Item value="filter" class="flex-1">
-					{m.food_package_mode_filter()}
-				</ToggleGroup.Item>
-				{#if hasSelection}
-					<ToggleGroup.Item value="selected" class="flex-1">
-						{m.food_package_mode_selected({ count: selectedCount })}
-					</ToggleGroup.Item>
-				{/if}
-			</ToggleGroup.Root>
-		{:else if hasSelection}
-			<ToggleGroup.Root
-				type="single"
-				variant="outline"
-				class="w-full"
-				value={mode}
-				onValueChange={(value) => {
-					if (value) mode = value as Mode;
-				}}
-			>
-				<ToggleGroup.Item value="all" class="flex-1">{m.food_package_mode_all()}</ToggleGroup.Item>
-				<ToggleGroup.Item value="selected" class="flex-1">
-					{m.food_package_mode_selected({ count: selectedCount })}
-				</ToggleGroup.Item>
-			</ToggleGroup.Root>
-		{/if}
+	<div class="flex flex-col gap-6 pt-2">
+		<div class="flex flex-col">
+			{#if modeOptions.length > 1}
+				<LedgerRow labelSize="body" class="min-h-14">
+					{#snippet labelContent()}
+						<Label for="food-package-mode" class="type-body font-normal text-ink">
+							{m.ledger_foods_what_to_share()}
+						</Label>
+					{/snippet}
+					{#snippet valueContent()}
+						<Select.Root
+							type="single"
+							value={mode}
+							onValueChange={(value) => {
+								if (value) mode = value as Mode;
+							}}
+						>
+							<Select.Trigger id="food-package-mode" class="h-10 max-w-[12rem]">
+								<span class="truncate">
+									{modeOptions.find((option) => option.value === mode)?.label}
+								</span>
+							</Select.Trigger>
+							<Select.Content align="end">
+								{#each modeOptions as option (option.value)}
+									<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item
+									>
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</LedgerRow>
+			{/if}
+
+			{#if !recipesOnly && !(mode === 'selected' && foodIds.length === 0)}
+				<LedgerRow labelSize="body" class="min-h-14">
+					{#snippet labelContent()}
+						<Label for="food-package-recipes" class="type-body font-normal text-ink">
+							{mode === 'all'
+								? m.food_package_include_recipes()
+								: m.food_package_include_related_recipes()}
+						</Label>
+					{/snippet}
+					{#snippet valueContent()}
+						<Switch id="food-package-recipes" bind:checked={includeRecipes} />
+					{/snippet}
+				</LedgerRow>
+			{/if}
+		</div>
 
 		{#if mode === 'filter'}
-			<p class="text-xs text-muted-foreground">{m.food_package_filter_hint()}</p>
+			<p class="type-label -mt-2 text-ink-secondary">{m.food_package_filter_hint()}</p>
 			<FacetPicker label={m.food_package_brands()} items={brandItems} bind:selected={brands} />
 			<FacetPicker label={m.food_package_labels()} items={labelItems} bind:selected={labels} />
 		{/if}
 
-		{#if !recipesOnly && !(mode === 'selected' && foodIds.length === 0)}
-			<div class="flex items-center justify-between gap-3 rounded-lg border p-3">
-				<Label for="food-package-recipes" class="text-sm font-normal">
-					{mode === 'all'
-						? m.food_package_include_recipes()
-						: m.food_package_include_related_recipes()}
-				</Label>
-				<Switch id="food-package-recipes" bind:checked={includeRecipes} />
-			</div>
-		{/if}
-
-		<div class="min-h-10 text-sm" aria-live="polite">
+		<div class="flex min-h-10 flex-col gap-1" aria-live="polite">
 			{#if loadingSummary && !summary}
-				<LoaderCircle class="size-4 animate-spin text-muted-foreground" />
+				<LoaderCircle class="size-4 animate-spin text-ink-secondary" />
 			{:else if !selection || empty}
-				<p class="text-muted-foreground">{m.food_package_nothing_selected()}</p>
+				<p class="type-label text-ink-secondary">{m.food_package_nothing_selected()}</p>
 			{:else if summary}
-				<p class="font-medium tabular-nums" class:opacity-60={loadingSummary}>
-					{m.food_package_summary({
-						foods: summary.foods,
-						recipes: summary.recipes,
-						images: summary.images,
-						size: formatBytes(summary.estimatedBytes)
-					})}
+				<p class="type-body-dense text-ink" class:opacity-60={loadingSummary}>
+					<NumText
+						text={m.food_package_summary({
+							foods: summary.foods,
+							recipes: summary.recipes,
+							images: summary.images,
+							size: formatBytes(summary.estimatedBytes)
+						})}
+					/>
 				</p>
 				{#if summary.ingredientFoods > 0}
-					<p class="text-xs text-muted-foreground">
-						{m.food_package_ingredients_added({ count: summary.ingredientFoods })}
+					<p class="type-label text-ink-secondary">
+						<NumText text={m.food_package_ingredients_added({ count: summary.ingredientFoods })} />
 					</p>
 				{/if}
 				{#if summary.overLimit}
-					<p class="mt-1 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+					<p class="type-label flex items-center gap-1.5 font-medium text-warning">
 						<TriangleAlert class="size-3.5" />
 						{m.food_package_too_large()}
 					</p>
 				{/if}
 			{/if}
 		</div>
-
-		<Button
-			class="w-full"
-			disabled={exporting || !selection || empty || summary?.overLimit}
-			onclick={exportPackage}
-		>
-			{#if exporting}
-				<LoaderCircle class="size-4 animate-spin" />
-			{:else}
-				<Share2 class="size-4" />
-			{/if}
-			{m.food_package_export_button()}
-		</Button>
 	</div>
 </ResponsiveModal>

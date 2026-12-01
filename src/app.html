@@ -9,11 +9,31 @@
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		<meta name="apple-mobile-web-app-title" content="Bissbilanz" />
-		<meta name="theme-color" content="#f8fafb" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#191c1d" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)" />
 		<link rel="icon" href="/favicon.ico" sizes="any" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<!-- Applies the appearance setting before first paint; keep in step with $lib/stores/theme.svelte.ts. -->
+		<script nonce="%sveltekit.nonce%">
+			(function () {
+				var pref = 'system';
+				try {
+					pref = localStorage.getItem('bissbilanz_theme') || 'system';
+				} catch (e) {}
+				var dark =
+					pref === 'dark' ||
+					(pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				var root = document.documentElement;
+				if (dark) root.classList.add('dark');
+				root.style.colorScheme = dark ? 'dark' : 'light';
+				if (pref === 'light' || pref === 'dark') {
+					var metas = document.querySelectorAll('meta[name="theme-color"]');
+					for (var i = 0; i < metas.length; i++)
+						metas[i].setAttribute('content', dark ? '#0c0e11' : '#ffffff');
+				}
+			})();
+		</script>
 		%sveltekit.head%
 		<script
 			defer

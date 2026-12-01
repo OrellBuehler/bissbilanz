@@ -12,6 +12,6 @@
 <DrawerPrimitive.Description
 	bind:ref
 	data-slot="drawer-description"
-	class={cn('text-muted-foreground text-sm', className)}
+	class={cn('text-ink-secondary text-sm', className)}
 	{...restProps}
 />

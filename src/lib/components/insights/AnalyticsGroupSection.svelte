@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import InsightsSection from './InsightsSection.svelte';
 	import InsightCardHost from '$lib/components/analytics/InsightCardHost.svelte';
 	import { cardsForGroup } from '$lib/insights/registry';
@@ -13,7 +13,7 @@
 	} from '$lib/insights/sources';
 	import { createPinStore } from '$lib/insights/pin-store.svelte';
 
-	let { group }: { group: InsightGroupId } = $props();
+	let { group, rangeDays }: { group: InsightGroupId; rangeDays?: number } = $props();
 
 	const meta = INSIGHT_GROUPS[group];
 	const cards = cardsForGroup(group);
@@ -33,7 +33,8 @@
 			try {
 				const result = await loadAnalyticsSources(
 					cards.flatMap((card) => card.sources),
-					signal
+					signal,
+					rangeDays
 				);
 				bundle = result.bundle;
 				failedSources = result.failedSources;
@@ -47,10 +48,12 @@
 		})();
 	}
 
-	onMount(() => {
-		load();
-		return () => controller?.abort();
+	// Loads on mount and again whenever the Insights range changes.
+	$effect(() => {
+		void rangeDays;
+		untrack(load);
 	});
+	onMount(() => () => controller?.abort());
 
 	const availableDays = $derived(loading ? 0 : meta.days(bundle));
 	const missingDays = $derived(loading ? 0 : Math.max(0, meta.minDays - availableDays));

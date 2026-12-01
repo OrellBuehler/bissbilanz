@@ -19,7 +19,7 @@
 	data-slot="menubar-sub-trigger"
 	data-inset={inset}
 	class={cn(
-		'focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[inset]:ps-8',
+		'focus:bg-raised focus:text-ink data-[state=open]:bg-raised data-[state=open]:text-ink flex cursor-default items-center rounded-md px-2 min-h-10 py-2 text-ink text-sm outline-hidden select-none data-[inset]:ps-8',
 		className
 	)}
 	{...restProps}

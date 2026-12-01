@@ -1,7 +1,12 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import { signed, correlationStrength } from '$lib/components/insights/ledger-insights';
 	import { computeSodiumWeightCorrelation } from '$lib/analytics/sodium-weight';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint } from './types';
 
@@ -46,61 +51,57 @@
 		return m.analytics_sodium_headline({ delta: `${sign}${delta.toFixed(2)}` });
 	});
 
-	const formatSodium = (mg: number) => {
-		if (mg >= 1000) return `${(mg / 1000).toFixed(1)}g`;
-		return `${Math.round(mg)}mg`;
-	};
+	const formatSodium = (mg: number) =>
+		mg >= 1000 ? `${(mg / 1000).toFixed(1)} g` : `${Math.round(mg)} mg`;
+
+	const r = $derived(sodiumResult?.correlation.r ?? 0);
+	const sodiumDef = NUTRIENT_BY_KEY.get('sodium');
+	const sodiumName = sodiumDef ? nutrientName(sodiumDef) : 'Sodium';
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_sodium()}
 	{headline}
+	figure={sodiumResult && sodiumResult.confidence !== 'insufficient' ? signed(r) : undefined}
+	figureLabel={m.ledger_insights_corr_with_weight({ name: sodiumName })}
+	status={sodiumResult && sodiumResult.confidence !== 'insufficient'
+		? correlationStrength(r)
+		: undefined}
 	confidence={sodiumResult?.confidence ?? 'insufficient'}
 	sampleSize={sodiumResult?.sampleSize ?? 0}
-	borderColor="border-yellow-500"
 >
 	{#snippet children()}
 		{#if sodiumResult && sodiumResult.confidence !== 'insufficient'}
-			<div class="space-y-2">
-				<div class="flex items-center justify-between">
-					<span class="text-xs text-muted-foreground">{m.analytics_sodium_avg()}</span>
-					<span class="text-sm font-semibold tabular-nums">
-						{formatSodium(sodiumResult.avgSodium)}
-					</span>
-				</div>
-				<div class="flex items-center justify-between">
-					<span class="text-xs text-muted-foreground">{m.analytics_sodium_high_days()}</span>
-					<span class="text-sm font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-						{sodiumResult.highSodiumDays}
-					</span>
-				</div>
+			<CorrelationScale {r} />
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.analytics_sodium_avg()}
+					value={formatSodium(sodiumResult.avgSodium)}
+					density="dense"
+				/>
+				<LedgerRow
+					label={m.analytics_sodium_high_days()}
+					value={sodiumResult.highSodiumDays}
+					density="dense"
+				/>
 				{#if sodiumResult.avgWeightDeltaAfterHighSodium !== null}
-					<div class="flex items-center justify-between border-t pt-2">
-						<span class="text-xs text-muted-foreground">{m.analytics_sodium_delta()}</span>
-						<span
-							class="text-sm font-semibold tabular-nums {sodiumResult.avgWeightDeltaAfterHighSodium >
-							0
-								? 'text-red-600 dark:text-red-400'
-								: 'text-green-600 dark:text-green-400'}"
-						>
-							{sodiumResult.avgWeightDeltaAfterHighSodium >= 0
-								? '+'
-								: ''}{sodiumResult.avgWeightDeltaAfterHighSodium.toFixed(2)} kg
-						</span>
-					</div>
+					<LedgerRow
+						label={m.analytics_sodium_delta()}
+						value="{signed(sodiumResult.avgWeightDeltaAfterHighSodium)} kg"
+						density="dense"
+					/>
 				{/if}
-				{#if sodiumResult.correlation.pValue !== null && sodiumResult.correlation.ciLow !== null && sodiumResult.correlation.ciHigh !== null}
-					<p class="text-[11px] text-muted-foreground tabular-nums">
-						r = {sodiumResult.correlation.r.toFixed(2)} ·
-						{m.analytics_ci95({
-							low: sodiumResult.correlation.ciLow.toFixed(2),
-							high: sodiumResult.correlation.ciHigh.toFixed(2)
-						})} · {m.analytics_p_value({ p: sodiumResult.correlation.pValue.toFixed(3) })}
-					</p>
-				{/if}
-				<p class="text-[11px] text-muted-foreground">{m.analytics_correlation_disclaimer()}</p>
 			</div>
+			{#if sodiumResult.correlation.pValue !== null && sodiumResult.correlation.ciLow !== null && sodiumResult.correlation.ciHigh !== null}
+				<p class="type-meta text-ink-secondary">
+					r = {signed(r)} · {m.analytics_ci95({
+						low: sodiumResult.correlation.ciLow.toFixed(2),
+						high: sodiumResult.correlation.ciHigh.toFixed(2)
+					})} · {m.analytics_p_value({ p: sodiumResult.correlation.pValue.toFixed(3) })}
+				</p>
+			{/if}
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

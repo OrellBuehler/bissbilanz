@@ -163,6 +163,8 @@ async function create(food: FoodCreate) {
 
 	await withOfflineFallback(() => api.POST('/api/foods', { body: food }), {
 		onSuccess: async (data) => {
+			// The server assigns its own id; drop the optimistic row so the food is not listed twice.
+			if (data.food.id !== id) await db.foods.delete(id);
 			await db.foods.put(data.food as unknown as DexieFood);
 		},
 		method: 'POST',

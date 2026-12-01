@@ -40,10 +40,13 @@ export async function assertNoOverlappingInteractiveElements(page: Page) {
 		const selector = 'button, a, input, select, textarea, [role="button"], [role="link"]';
 		const allInteractive = Array.from(document.querySelectorAll(selector));
 
+		// Fixed bars and a page's sticky bottom action bar float above the
+		// scrolling content: what scrolls under them is a different layer.
 		function isInFixedContainer(el: Element): boolean {
 			let node: Element | null = el;
 			while (node) {
-				if (getComputedStyle(node).position === 'fixed') return true;
+				const position = getComputedStyle(node).position;
+				if (position === 'fixed' || position === 'sticky') return true;
 				node = node.parentElement;
 			}
 			return false;
@@ -95,6 +98,10 @@ export async function assertBottomNavDoesNotOverlapContent(page: Page) {
 		const nav = document.querySelector('nav.fixed.bottom-0');
 		const main = document.querySelector('main');
 		if (!nav || !main) return null;
+		// A page with its own bottom action bar hides the tab bar (it measures 0×0
+		// at the top of the screen); the sticky bar is part of the page then.
+		const shown = nav.getBoundingClientRect();
+		if (shown.width === 0 || shown.height === 0) return null;
 
 		const mainChildren = Array.from(main.querySelectorAll('*')).filter((el) => {
 			const rect = el.getBoundingClientRect();

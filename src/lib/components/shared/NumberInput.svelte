@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { cn } from '$lib/utils.js';
 	import { parseDecimalInput } from '$lib/utils/number';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
@@ -7,7 +8,7 @@
 		value: number | null;
 	};
 
-	let { value = $bindable(null), ...restProps }: Props = $props();
+	let { value = $bindable(null), class: className, ...restProps }: Props = $props();
 
 	const format = (v: number | null): string => (v == null ? '' : String(v));
 
@@ -36,4 +37,12 @@
 	}
 </script>
 
-<Input type="text" inputmode="decimal" value={text} oninput={handleInput} {...restProps} />
+<!-- Numbers are set in the mono face, as everywhere in Ledger. -->
+<Input
+	type="text"
+	inputmode="decimal"
+	value={text}
+	oninput={handleInput}
+	class={cn('num', className as string)}
+	{...restProps}
+/>

@@ -13,7 +13,7 @@
 <p
 	bind:this={ref}
 	data-slot="card-description"
-	class={cn('text-muted-foreground text-sm', className)}
+	class={cn('text-ink-secondary text-[0.8125rem] normal-case tracking-normal', className)}
 	{...restProps}
 >
 	{@render children?.()}

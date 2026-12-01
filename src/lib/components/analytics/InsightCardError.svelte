@@ -1,14 +1,11 @@
 <script lang="ts">
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let { title }: { title: string } = $props();
 </script>
 
-<div class="rounded-lg border border-dashed bg-card overflow-hidden">
-	<div class="border-l-4 border-muted-foreground/30 p-4 sm:p-5">
-		<p class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-			{title}
-		</p>
-		<p class="text-sm font-medium text-muted-foreground">{m.insights_card_unavailable()}</p>
-	</div>
-</div>
+<section class="flex min-w-0 flex-col gap-2.5" aria-label={title}>
+	<SectionHeader {title} level={3} />
+	<p class="type-body-dense text-ink-secondary">{m.insights_card_unavailable()}</p>
+</section>

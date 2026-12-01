@@ -4,6 +4,7 @@
 	import { getSyncState } from '$lib/stores/sync-state.svelte';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import StatusStrip from './StatusStrip.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let online = $state(browser ? navigator.onLine : true);
@@ -22,22 +23,14 @@
 </script>
 
 {#if !online}
-	<div
-		class="flex items-center justify-center gap-2 bg-destructive px-4 py-1 text-xs text-destructive-foreground"
-	>
-		<WifiOff class="h-3 w-3" />
-		<span>
-			{m.pwa_offline()}
-			{#if sync.pendingCount > 0}
-				({sync.pendingCount})
-			{/if}
-		</span>
-	</div>
+	<StatusStrip icon={WifiOff} tone="warning">
+		{m.pwa_offline()}
+		{#if sync.pendingCount > 0}
+			<span class="num text-ink-secondary">({sync.pendingCount})</span>
+		{/if}
+	</StatusStrip>
 {:else if sync.isSyncing}
-	<div
-		class="flex items-center justify-center gap-2 bg-primary px-4 py-1 text-xs text-primary-foreground"
-	>
-		<Loader2 class="h-3 w-3 animate-spin" />
-		<span>{m.pwa_syncing()}</span>
-	</div>
+	<StatusStrip icon={Loader2} tone="secondary" spin>
+		<span class="text-ink-secondary">{m.pwa_syncing()}</span>
+	</StatusStrip>
 {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeTEF } from '$lib/analytics/food-quality';
 	import * as m from '$lib/paraglide/messages';
 
@@ -63,15 +64,20 @@
 	{loading}
 	title={m.analytics_tef()}
 	headline={m.analytics_tef_headline({ kcal: Math.round(result?.avgDailyTEF ?? 0).toString() })}
+	figure={result ? Math.round(result.avgDailyTEF).toString() : undefined}
+	figureLabel={m.ledger_insights_tef_label()}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-indigo-500"
 >
 	{#snippet children()}
 		{#if result}
-			<p class="text-sm text-muted-foreground">
-				{m.analytics_tef_pct({ pct: (Math.round(result.avgTEFPercent * 10) / 10).toFixed(1) })}
-			</p>
+			<div class="flex flex-col">
+				<LedgerRow
+					label={m.ledger_insights_tef_share()}
+					value="{(Math.round(result.avgTEFPercent * 10) / 10).toFixed(1)}%"
+					density="dense"
+				/>
+			</div>
 		{/if}
 	{/snippet}
 </InsightCard>
