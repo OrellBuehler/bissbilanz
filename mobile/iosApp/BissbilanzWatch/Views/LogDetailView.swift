@@ -150,8 +150,8 @@ struct WatchCaption: View {
 }
 
 /// The toolbar checkmark that commits a log: Ledger's primary action, solid ink
-/// with an on-ink glyph, swapping to a spinner while the phone round-trip is in
-/// flight.
+/// with an on-ink glyph (watchOS fills a tinted toolbar button with its tint),
+/// swapping to a spinner while the phone round-trip is in flight.
 struct ConfirmButton: View {
     let isLogging: Bool
     let label: String
@@ -168,7 +168,6 @@ struct ConfirmButton: View {
                     .foregroundStyle(Ledger.onInk)
             }
         }
-        .buttonStyle(.borderedProminent)
         .tint(Ledger.ink)
         .disabled(isLogging)
         .accessibilityLabel(label)

@@ -117,6 +117,7 @@ private struct WatchMealBreakdown: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, WatchType.pageInset)
         }
     }
 }

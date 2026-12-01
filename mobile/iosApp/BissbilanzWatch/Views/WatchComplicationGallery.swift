@@ -55,7 +55,7 @@ struct WatchComplicationGallery: View {
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, WatchType.pageInset)
         }
         .background(Ledger.ground.ignoresSafeArea())
     }

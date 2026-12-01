@@ -8,7 +8,7 @@ struct LogListView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
     @Environment(WatchMealEstimator.self) private var mealEstimator
 
-    @State private var isVoiceLogging = Self.seededVoiceLog
+    @State private var isVoiceLogging = false
     @State private var seededFood: WatchFoodRef?
 
     private var state: WatchState {
@@ -29,13 +29,6 @@ struct LogListView: View {
         mealEstimator.availability == .available && (state.privateCloudComputeEnabled ?? true)
     }
 
-    private static var seededVoiceLog: Bool {
-        #if DEBUG
-        WatchScreenshotSeed.isRequested && WatchScreenshotSeed.screen == .voiceConfirm
-        #else
-        false
-        #endif
-    }
 
     var body: some View {
         Group {
@@ -56,6 +49,7 @@ struct LogListView: View {
                                 .padding(.top, favorites.isEmpty ? 0 : 14)
                         }
                     }
+                    .padding(.horizontal, WatchType.pageInset)
                 }
             }
         }
@@ -81,14 +75,23 @@ struct LogListView: View {
                 VoiceMealLogView()
             }
         }
-        .onAppear(perform: openSeededScreen)
+        .task { await openSeededScreen() }
     }
 
-    /// Store screenshots: open the serving adjuster of the first favorite.
-    private func openSeededScreen() {
+    /// Store screenshots: open the serving adjuster of the first favorite, or
+    /// the voice log, once the list is on screen.
+    private func openSeededScreen() async {
         #if DEBUG
-        if WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .logDetail, seededFood == nil {
+        guard WatchScreenshotSeed.isRequested else { return }
+        switch WatchScreenshotSeed.screen {
+        case .logDetail:
+            try? await Task.sleep(for: .seconds(1))
             seededFood = favorites.first
+        case .voice, .voiceConfirm:
+            try? await Task.sleep(for: .seconds(1))
+            isVoiceLogging = true
+        default:
+            break
         }
         #endif
     }

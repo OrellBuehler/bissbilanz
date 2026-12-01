@@ -33,6 +33,10 @@ enum WatchType {
 
     /// Button labels.
     static var button: LedgerType { LedgerType(face: .semibold, size: 15, relativeTo: .body) }
+
+    /// Side inset of a scrolling page, so rows and their values clear the
+    /// screen's rounded edge and the scroll indicator.
+    static let pageInset: CGFloat = 8
 }
 
 /// Today's headline in the phone's terms: calories left of the (activity-

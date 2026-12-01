@@ -22,7 +22,7 @@ struct WatchRootView: View {
         guard WatchScreenshotSeed.isRequested else { return .insights }
         switch WatchScreenshotSeed.screen {
         case .insights, .meals, .complications: return .insights
-        case .log, .logDetail, .voiceConfirm: return .log
+        case .log, .logDetail, .voice, .voiceConfirm: return .log
         case .weight, .weightLog: return .weight
         case .sleep, .sleepLog: return .sleep
         }
@@ -43,7 +43,9 @@ struct WatchRootView: View {
             tabs
             #endif
         }
-        .tint(Ledger.ink)
+        // No app-wide tint: on watchOS a tinted toolbar button is filled with
+        // the tint, which turned the system close button and the "+" into
+        // blank ink circles. The one tinted button is the solid ink confirm.
         .foregroundStyle(Ledger.ink)
         .font(WatchType.body.font)
         .environment(\.colorScheme, .dark)

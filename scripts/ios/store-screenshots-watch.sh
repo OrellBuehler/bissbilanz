@@ -61,6 +61,7 @@ for locale in en de; do
   if [ -n "${REVIEW:-}" ]; then
     capture "$locale" meals meals
     capture "$locale" log-detail log-detail
+    capture "$locale" voice voice
     capture "$locale" voice-confirm voice-confirm
     capture "$locale" weight-log weight-log
     capture "$locale" sleep-log sleep-log

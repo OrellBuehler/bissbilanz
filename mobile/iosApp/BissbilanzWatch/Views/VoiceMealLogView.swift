@@ -17,7 +17,7 @@ struct VoiceMealLogView: View {
     @State private var description = ""
     @State private var isEstimating = false
     @State private var errorMessage: String?
-    @State private var estimate: WatchMealEstimate? = Self.seededEstimate
+    @State private var estimate: WatchMealEstimate?
 
     private var strings: WatchStrings {
         connectivity.state.strings
@@ -91,6 +91,13 @@ struct VoiceMealLogView: View {
             Button(strings.ok, role: .cancel) {}
         } message: {
             if let errorMessage { Text(errorMessage) }
+        }
+        .task {
+            // Store screenshots: push the review of an invented estimate once
+            // the sheet is up.
+            guard let seeded = Self.seededEstimate, estimate == nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            estimate = seeded
         }
     }
 

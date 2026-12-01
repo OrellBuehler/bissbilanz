@@ -16,6 +16,8 @@ enum WatchScreenshotSeed {
         case log
         /// The serving adjuster of the first favorite.
         case logDetail = "log-detail"
+        /// The voice log's text entry, over the Log tab.
+        case voice
         /// The review of a voice estimate (`estimate`), over the Log tab.
         case voiceConfirm = "voice-confirm"
         case weight

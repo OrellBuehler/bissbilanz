@@ -131,6 +131,9 @@ struct WatchStepper<Value: View>: View {
                     lineWidth: isActive ? Ledger.Metric.rule : Ledger.Metric.hairline
                 )
         }
+        // The outline marks the value the crown steps; the system's grey
+        // focus glow on top of it read as a smudge.
+        .focusEffectDisabled()
     }
 }
 
@@ -290,6 +293,7 @@ private struct WatchMealPicker: View {
                     .accessibilityAddTraits(meal == selection ? .isSelected : [])
                 }
             }
+            .padding(.horizontal, WatchType.pageInset)
         }
         .navigationTitle(strings.meal)
     }
