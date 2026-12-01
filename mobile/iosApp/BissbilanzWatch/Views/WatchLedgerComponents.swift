@@ -90,7 +90,7 @@ private struct WatchLedgerButtonBody: View {
             .ledgerType(WatchType.button)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .foregroundStyle(primary ? Ledger.onInk : Ledger.ink)
+            .foregroundStyle(primary ? (isEnabled ? Ledger.onInk : Ledger.secondary) : Ledger.ink)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: Ledger.Metric.controlHeight)
             .background {

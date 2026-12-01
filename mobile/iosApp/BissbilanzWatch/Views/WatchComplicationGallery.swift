@@ -39,13 +39,14 @@ struct WatchComplicationGallery: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                HStack(spacing: 10) {
+                // Narrow enough for a 40 mm screen.
+                HStack(spacing: 6) {
                     CalorieComplicationContent(snapshot: snapshot, family: .accessoryCircular)
-                        .frame(width: 50, height: 50)
+                        .frame(width: 46, height: 46)
                     CalorieComplicationContent(snapshot: over, family: .accessoryCircular)
-                        .frame(width: 50, height: 50)
+                        .frame(width: 46, height: 46)
                     CalorieComplicationContent(snapshot: snapshot, family: .accessoryCorner)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                 }
                 CalorieComplicationContent(snapshot: snapshot, family: .accessoryRectangular)
                     .frame(height: 72)

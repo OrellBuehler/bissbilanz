@@ -40,17 +40,12 @@ struct VoiceMealLogView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
+                // watchOS draws a text field as its own button into the input
+                // sheet and ignores text field styles; an outline around it
+                // drew a second box, so the native field stays as it is.
                 TextField(strings.voiceLogPlaceholder, text: $description, axis: .vertical)
-                    .textFieldStyle(.plain)
                     .ledgerType(WatchType.body)
                     .foregroundStyle(Ledger.ink)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .frame(minHeight: Ledger.Metric.controlHeight)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
-                            .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
-                    }
 
                 Button {
                     Task { await runEstimate() }
