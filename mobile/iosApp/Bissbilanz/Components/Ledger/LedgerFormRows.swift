@@ -485,7 +485,6 @@ struct LedgerToggleRow: View {
             Toggle(isOn: $isOn) {
                 LedgerRowLabel(label: label, supportingText: supportingText)
             }
-            .toggleStyle(LedgerToggleStyle())
         }
     }
 }

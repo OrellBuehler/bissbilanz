@@ -543,9 +543,6 @@ private struct FoodPackageBulkProgress: View {
                 value: Double(progress?.processed ?? 0),
                 total: Double(max(progress?.total ?? 1, 1))
             )
-            // Set here too: this screen is also the root of a sheet (a package
-            // opened from another app), where the app-wide style may not reach.
-            .progressViewStyle(LedgerProgressViewStyle())
             Text(L10n.bulkImportProgress(done: progress?.processed ?? 0, total: progress?.total ?? 0))
                 .ledgerType(.meta)
                 .foregroundStyle(Ledger.secondary)
