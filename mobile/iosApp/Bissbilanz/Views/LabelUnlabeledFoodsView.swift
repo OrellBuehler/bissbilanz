@@ -3,6 +3,7 @@ import SwiftUI
 /// Start, watch and stop the bulk labelling sweep. Pushed from `SettingsView`'s
 /// "Food labels" section. The sweep itself belongs to
 /// `FoodLabelSweepController`, so it keeps running when this screen is left.
+/// Drawn with the same status ledger as Enhance Foods.
 struct LabelUnlabeledFoodsView: View {
     @Environment(FoodLabelSweepController.self) private var controller
     @Environment(FoodRepository.self) private var foodRepository
@@ -13,39 +14,34 @@ struct LabelUnlabeledFoodsView: View {
     }
 
     var body: some View {
-        List {
-            // What's actually happening: TestFlight feedback was that a bare
-            // progress bar left it unclear what the sweep does or where the
-            // data goes, so this stays visible for the whole run, not just
-            // while idle.
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                // What's actually happening: TestFlight feedback was that a bare
+                // progress bar left it unclear what the sweep does or where the
+                // data goes, so this stays visible for the whole run, not just
+                // while idle.
                 Text(L10n.labelSweepExplanation(provider: FoodLabelProviderSettings.selected))
-                    .font(.ledger(.subheadline))
-                    .foregroundStyle(.secondary)
-            }
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            if controller.isRunning {
-                LabelSweepRunningSection(progress: controller.progress)
-                Section {
-                    Button(role: .destructive) {
+                if controller.isRunning {
+                    LabelSweepRunningSection(progress: controller.progress)
+                    EnhanceStopButton(isDisabled: false) {
                         controller.stop()
-                    } label: {
-                        Label(L10n.enhanceFoodsStop, systemImage: "stop.circle")
                     }
-                }
-            } else {
-                LabelSweepIdleSection(progress: controller.progress)
-                Section {
-                    Button {
+                } else {
+                    LabelSweepIdleSection(progress: controller.progress)
+                    EnhanceStartButton(systemImage: "sparkles", isDisabled: unlabeledTotal == 0) {
                         controller.start()
-                    } label: {
-                        Label(L10n.enhanceFoodsStart, systemImage: "sparkles")
                     }
-                    .disabled(unlabeledTotal == 0)
                 }
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
-        .brandForm()
+        .ledgerScreenBackground()
         .navigationTitle(L10n.labelUnlabeledFoods)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -55,24 +51,12 @@ private struct LabelSweepRunningSection: View {
     let progress: FoodLabelSweepProgress
 
     var body: some View {
-        Section {
-            HStack(spacing: 12) {
-                ProgressView()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.foodLabelSweepProgress(progress.done, progress.total))
-                        .font(.ledger(.subheadline))
-                    if let name = progress.currentItemName {
-                        Text(name)
-                            .font(.ledger(.caption))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            ProgressView(value: EnhanceFoodsView.fraction(progress.done, of: progress.total))
-        } footer: {
-            Text(L10n.enhanceFoodsDeviceNote)
-        }
+        EnhanceRunningSection(
+            title: L10n.foodLabelSweepProgress(progress.done, progress.total),
+            detail: progress.currentItemName,
+            fraction: EnhanceFoodsView.fraction(progress.done, of: progress.total),
+            note: L10n.enhanceFoodsDeviceNote
+        )
     }
 }
 
@@ -83,20 +67,14 @@ private struct LabelSweepIdleSection: View {
     let progress: FoodLabelSweepProgress
 
     var body: some View {
-        Section {
-            Text(L10n.unlabeledCount(
+        EnhanceIdleSection(
+            candidates: L10n.unlabeledCount(
                 foods: foodRepository.unlabeledLocalFoods().count,
                 recipes: recipeRepository.unlabeledLocalRecipes().count
-            ))
-            if let summary = L10n.foodLabelSweepResult(progress) {
-                Label {
-                    Text(summary)
-                } icon: {
-                    Image(systemName: progress.state == .completed ? "checkmark.circle" : "stop.circle")
-                        .foregroundStyle(progress.state == .completed ? Color.green : Color.secondary)
-                }
-                .font(.ledger(.subheadline))
-            }
-        }
+            ),
+            summary: L10n.foodLabelSweepResult(progress),
+            summaryTint: progress.state == .completed ? Ledger.positive : Ledger.secondary,
+            summaryImage: progress.state == .completed ? "checkmark.circle" : "stop.circle"
+        )
     }
 }

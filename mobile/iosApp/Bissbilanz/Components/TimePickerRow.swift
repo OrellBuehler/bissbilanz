@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// A form row that edits a time — optionally a date and time — with the wheels
-/// laid out inside the form instead of the system's compact popover.
+/// laid out inside the form instead of the system's compact popover. The value
+/// is a mono outlined chip (`LedgerValueChip`), solid ink while the wheels are
+/// open; the label takes the font of its container.
 ///
 /// The hour and minute wheels are plain integer `Picker`s, each writing only its
 /// own field straight into the binding the moment it changes. The system
@@ -16,6 +18,7 @@ struct TimePickerRow: View {
     private let components: DatePickerComponents
 
     @State private var isExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         _ label: String? = nil,
@@ -40,24 +43,25 @@ struct TimePickerRow: View {
 
     var body: some View {
         Button {
-            withAnimation(.snappy) { isExpanded.toggle() }
+            withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
         } label: {
-            HStack {
+            HStack(spacing: 12) {
                 if let label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(label)
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Ledger.ink)
                         if let caption {
                             Text(caption)
-                                .font(.ledger(.caption))
-                                .foregroundStyle(.secondary)
+                                .ledgerType(.caption)
+                                .foregroundStyle(Ledger.secondary)
                         }
                     }
                     Spacer(minLength: 8)
                 }
-                valueChip
+                LedgerValueChip(text: valueText, isActive: isExpanded)
                 if label == nil { Spacer(minLength: 0) }
             }
+            .frame(minHeight: Ledger.Metric.touchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -73,19 +77,6 @@ struct TimePickerRow: View {
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    /// Mimics the compact picker's tinted chip so the row keeps looking tappable.
-    private var valueChip: some View {
-        Text(valueText)
-            .monospacedDigit()
-            .foregroundStyle(isExpanded ? Color.accentColor : Color.primary)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .background(
-                Color(.tertiarySystemFill),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
     }
 
     private var clock: DateComponents {
@@ -132,13 +123,19 @@ struct TimePickerRow: View {
         }
         .datePickerStyle(.wheel)
         .labelsHidden()
+        .tint(Ledger.ink)
     }
 
+    /// Mono figures on the wheels, ink on the ground; the selection band is the
+    /// system's own.
     private var clockWheels: some View {
         HStack(spacing: 0) {
             Picker("", selection: hourBinding) {
                 ForEach(0 ..< 24, id: \.self) { hour in
-                    Text(String(format: "%02d", hour)).monospacedDigit().tag(hour)
+                    Text(String(format: "%02d", hour))
+                        .ledgerType(.value)
+                        .foregroundStyle(Ledger.ink)
+                        .tag(hour)
                 }
             }
             .pickerStyle(.wheel)
@@ -147,12 +144,16 @@ struct TimePickerRow: View {
             .clipped()
 
             Text(":")
-                .font(.ledger(.title3, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .ledgerType(.value)
+                .foregroundStyle(Ledger.secondary)
+                .accessibilityHidden(true)
 
             Picker("", selection: minuteBinding) {
                 ForEach(0 ..< 60, id: \.self) { minute in
-                    Text(String(format: "%02d", minute)).monospacedDigit().tag(minute)
+                    Text(String(format: "%02d", minute))
+                        .ledgerType(.value)
+                        .foregroundStyle(Ledger.ink)
+                        .tag(minute)
                 }
             }
             .pickerStyle(.wheel)
