@@ -29,7 +29,7 @@ struct CalendarView: View {
             VStack(alignment: .leading, spacing: 0) {
                 LedgerScreenHeader(
                     eyebrow: isPresented ? nil : L10n.calendar,
-                    title: DateFormatting.monthYear(from: currentMonth)
+                    title: LedgerDayLabel.monthYear(currentMonth)
                 ) {
                     LedgerIconButton(systemImage: "chevron.left", accessibilityLabel: L10n.previousMonth) {
                         currentMonth = currentMonth.adding(months: -1)
@@ -53,7 +53,7 @@ struct CalendarView: View {
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
             .padding(.top, isPresented ? 12 : 8)
-            .padding(.bottom, 32)
+            .padding(.bottom, LedgerTabBarClearance.screenEnd)
         }
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
@@ -236,7 +236,7 @@ private struct CalendarDayCell: View {
                         }
                     }
                 if let day = calendarDay, let state {
-                    Text("\(Int(day.calories))")
+                    Text(MacroFormat.kcal(day.calories))
                         .ledgerType(.meta)
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(1)
@@ -297,7 +297,7 @@ private struct CalendarMonthStats: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            LedgerSectionHeader(DateFormatting.monthYear(from: month))
+            LedgerSectionHeader(LedgerDayLabel.monthYear(month))
             LedgerMacroColumns(columns: columns)
         }
     }

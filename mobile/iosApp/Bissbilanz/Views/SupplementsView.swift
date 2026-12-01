@@ -82,8 +82,7 @@ struct SupplementsView: View {
                     }
                 }
                 Color.clear
-                    .frame(height: 24)
-                    .ledgerBlockRow(top: 0)
+                    .ledgerListEnd()
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)

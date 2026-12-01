@@ -310,6 +310,7 @@ struct TEFCard: View {
                 TEFBody(result: result)
             }
         }
+        .insightScrollAnchor("tef")
     }
 }
 
@@ -511,6 +512,7 @@ struct WeekdayWeekendCard: View {
                 WeekdayWeekendBody(result: result)
             }
         }
+        .insightScrollAnchor("weekday_weekend")
     }
 }
 

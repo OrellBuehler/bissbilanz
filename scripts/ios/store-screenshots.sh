@@ -77,6 +77,13 @@ for locale in en de; do
   capture "$locale" sleep-dark dark "foods,sleep,insights" sleep
   capture "$locale" calendar-dark dark "foods,calendar,insights" calendar
   capture "$locale" insights-weight-dark dark "foods,insights,weight" insights "" weight
+  # "tab:section:days" opens Insights on a section further down, over 30 days of demo data.
+  capture "$locale" insights-nutrition-2 light "foods,insights,weight" insights "" "nutrition:tef:30"
+  capture "$locale" insights-nutrition-3 light "foods,insights,weight" insights "" "nutrition:weekday_weekend:30"
+  capture "$locale" insights-weight-30 light "foods,insights,weight" insights "" "weight::30"
+  capture "$locale" insights-weight-2 light "foods,insights,weight" insights "" "weight:caloric_lag:30"
+  capture "$locale" insights-weight-3-dark dark "foods,insights,weight" insights "" "weight:meal_timing_weight:30"
+  capture "$locale" insights-sleep-30-dark dark "foods,insights,weight" insights "" "sleep::30"
   capture "$locale" fasting light "foods,fasting,insights" fasting
   capture "$locale" supplements light "foods,supplements,insights" supplements
   capture "$locale" supplements-dark dark "foods,supplements,insights" supplements

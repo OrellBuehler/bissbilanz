@@ -77,6 +77,15 @@ struct FastingView: View {
                         showsCustomStartPicker: $showsCustomStartPicker
                     )
                 }
+                // Inline rather than a bottom bar: in a tab the Ledger tab bar
+                // would cover a bar of the screen's own.
+                FastingActions(
+                    isRunning: fastingManager.session != nil,
+                    onStart: { startFast() },
+                    onEnd: { showEndConfirmation = true },
+                    onDiscard: { showDiscardConfirmation = true }
+                )
+                .padding(.top, 24)
 
                 TipView(fastingLiveActivityTip) { action in
                     guard action.id == "learn_more" else { return }
@@ -99,18 +108,10 @@ struct FastingView: View {
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
             .padding(.top, isPresented ? 12 : 8)
-            .padding(.bottom, 24)
+            .padding(.bottom, LedgerTabBarClearance.screenEnd)
         }
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
-        .safeAreaInset(edge: .bottom) {
-            FastingActionBar(
-                isRunning: fastingManager.session != nil,
-                onStart: { startFast() },
-                onEnd: { showEndConfirmation = true },
-                onDiscard: { showDiscardConfirmation = true }
-            )
-        }
         .navigationTitle(L10n.fasting)
         .navigationBarTitleDisplayMode(.inline)
         .ledgerNavigationBar(isRoot: !isPresented)
@@ -185,11 +186,12 @@ enum FastingFormatting {
     }
 
     /// "21:00" when the instant is today, otherwise the date and the time.
+    @MainActor
     static func startLabel(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) {
             return DateFormatting.timeString(from: date)
         }
-        return "\(DateFormatting.displayString(from: date)) \(DateFormatting.timeString(from: date))"
+        return "\(LedgerDayLabel.medium(date)) \(DateFormatting.timeString(from: date))"
     }
 }
 
@@ -448,29 +450,28 @@ private struct FastingStartTimeRow: View {
     }
 }
 
-/// Start, or end and discard, the fast: the screen's bottom action bar.
-private struct FastingActionBar: View {
+/// Start, or end and discard, the fast: full-width Ledger buttons, the
+/// discard one in the destructive outline.
+private struct FastingActions: View {
     let isRunning: Bool
     let onStart: () -> Void
     let onEnd: () -> Void
     let onDiscard: () -> Void
 
     var body: some View {
-        LedgerBottomBar {
+        HStack(spacing: 10) {
             if isRunning {
                 Button(L10n.discard, role: .destructive, action: onDiscard)
                     .buttonStyle(.ledgerSecondaryWide)
-                    .controlSize(.large)
                     .frame(maxWidth: 160)
                 Button(L10n.endFast, action: onEnd)
                     .buttonStyle(.ledgerPrimaryWide)
-                    .controlSize(.large)
             } else {
                 Button(L10n.startFast, action: onStart)
                     .buttonStyle(.ledgerPrimaryWide)
-                    .controlSize(.large)
             }
         }
+        .controlSize(.large)
     }
 }
 
@@ -545,7 +546,7 @@ private struct FastingHistoryRow: View {
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(DateFormatting.displayString(from: session.startedAt))
+                    Text(LedgerDayLabel.medium(session.startedAt))
                         .ledgerType(.rowValueLarge)
                         .foregroundStyle(Ledger.ink)
                     Text(subtitle)

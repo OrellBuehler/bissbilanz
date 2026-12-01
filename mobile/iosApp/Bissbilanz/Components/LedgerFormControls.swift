@@ -44,15 +44,57 @@ extension View {
     }
 }
 
+// MARK: - Tab bar clearance
+
+/// The Ledger tab bar is drawn by `ContentView` in a `safeAreaInset` on the
+/// `TabView`, which does not reach the tabs' content: a scroll view inside a
+/// tab (root or pushed) ends behind the bar, and a `safeAreaInset` bar of
+/// its own sits under it. Lists and scroll views in the tabs end with this
+/// much extra room so their last rows can scroll clear of the bar.
+enum LedgerTabBarClearance {
+    /// Hairline, 7 + 52 + 7 of the bar's row, a little air.
+    static let height: CGFloat = 72
+    /// The end of a screen's content: the usual 24 plus the bar.
+    static let screenEnd: CGFloat = 24 + height
+}
+
+extension View {
+    /// The last row of a ledger `List` in a tab: empty room the height of the
+    /// tab bar plus the usual end space.
+    func ledgerListEnd() -> some View {
+        frame(height: LedgerTabBarClearance.screenEnd)
+            .ledgerBlockRow(top: 0)
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Day label
 
+/// Dates in the app's language (`LedgerDateFormat.locale`) rather than the
+/// device's, so a German app does not print "December".
+@MainActor
 enum LedgerDayLabel {
-    /// "Today", "Yesterday" or the medium date of a "yyyy-MM-dd" day.
+    /// "Today", "Yesterday" or the date of a "yyyy-MM-dd" day.
     static func text(for isoDay: String) -> String {
         if isoDay == DateFormatting.today { return L10n.today }
         if isoDay == DateFormatting.isoDay(daysBefore: 1) { return L10n.yesterday }
-        guard let date = DateFormatting.date(from: isoDay) else { return isoDay }
-        return DateFormatting.displayString(from: date)
+        guard let day = DateFormatting.date(from: isoDay) else { return isoDay }
+        return medium(day)
+    }
+
+    /// "30 Nov 2026" / "30. Nov. 2026".
+    static func medium(_ day: Date) -> String {
+        day.formatted(.dateTime.day().month(.abbreviated).year().locale(LedgerDateFormat.locale))
+    }
+
+    /// The date of a "yyyy-MM-dd" day, or the string itself when it does not parse.
+    static func medium(isoDay: String) -> String {
+        DateFormatting.date(from: isoDay).map { medium($0) } ?? isoDay
+    }
+
+    /// "December 2026" / "Dezember 2026".
+    static func monthYear(_ month: Date) -> String {
+        month.formatted(.dateTime.month(.wide).year().locale(LedgerDateFormat.locale))
     }
 }
 
@@ -144,7 +186,7 @@ struct LedgerDateRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = 48
 
     private var valueText: String {
-        DateFormatting.displayString(from: selection)
+        LedgerDayLabel.medium(selection)
     }
 
     var body: some View {
@@ -219,7 +261,7 @@ struct LedgerTimePickerRow: View {
 
     private var valueText: String {
         guard components.contains(.date) else { return DateFormatting.timeString(from: selection) }
-        return "\(DateFormatting.displayString(from: selection)) \(DateFormatting.timeString(from: selection))"
+        return "\(LedgerDayLabel.medium(selection)) \(DateFormatting.timeString(from: selection))"
     }
 
     var body: some View {

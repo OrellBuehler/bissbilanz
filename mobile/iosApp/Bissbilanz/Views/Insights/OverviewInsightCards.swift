@@ -187,6 +187,8 @@ private struct OverviewCalorieChart: View {
                     .foregroundStyle(Ledger.secondary)
             }
         }
+        .chartXScale(range: .plotDimension(endPadding: 16))
+        .environment(\.locale, LedgerDateFormat.locale)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
                 AxisGridLine().foregroundStyle(Ledger.hairline)
@@ -506,7 +508,7 @@ struct OverviewMonthBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(DateFormatting.monthYear(from: month))
+            Text(LedgerDayLabel.monthYear(month))
                 .ledgerType(.bodyStrong)
                 .foregroundStyle(Ledger.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)

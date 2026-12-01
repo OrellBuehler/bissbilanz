@@ -46,8 +46,7 @@ struct SupplementHistoryView: View {
                 }
             }
             Color.clear
-                .frame(height: 24)
-                .ledgerBlockRow(top: 0)
+                .ledgerListEnd()
         }
         .ledgerList()
         .environment(\.defaultMinListRowHeight, 0)
@@ -111,7 +110,7 @@ private struct SupplementHistoryDay: View {
     let items: [SupplementHistoryItem]
 
     private var title: String {
-        DateFormatting.date(from: date).map(DateFormatting.displayString(from:)) ?? date
+        LedgerDayLabel.medium(isoDay: date)
     }
 
     var body: some View {

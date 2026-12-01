@@ -247,6 +247,7 @@ struct CaloricLagCard: View {
                 InsightEmptyState(message: L10n.insightsCaloricLagNone)
             }
         }
+        .insightScrollAnchor("caloric_lag")
     }
 }
 
@@ -318,6 +319,7 @@ struct MealTimingWeightCard: View {
                 InsightEmptyState(message: L10n.insightsNeedsTimedFoodEntries)
             }
         }
+        .insightScrollAnchor("meal_timing_weight")
     }
 }
 

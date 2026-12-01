@@ -105,8 +105,7 @@ struct SleepView: View {
                     }
                 }
                 Color.clear
-                    .frame(height: 24)
-                    .ledgerBlockRow(top: 0)
+                    .ledgerListEnd()
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
@@ -293,7 +292,7 @@ private struct SleepCharts: View {
                 LedgerSectionHeader(L10n.ledgerBodyQualityTrend)
                     .padding(.top, 16)
                 SleepQualityChart(points: points.map { (date: $0.date, quality: $0.quality) })
-                    .frame(height: 120)
+                    .frame(height: 140)
                     .accessibilityLabel(L10n.ledgerBodyQualityTrend)
             } else {
                 Text(L10n.insightsNotEnoughData)
@@ -338,6 +337,9 @@ private struct SleepDurationChart: View {
                     .foregroundStyle(Ledger.secondary)
             }
         }
+        // Room for the last date label, which starts at the last bar.
+        .chartXScale(range: .plotDimension(endPadding: 28))
+        .environment(\.locale, LedgerDateFormat.locale)
     }
 }
 
@@ -370,7 +372,15 @@ private struct SleepQualityChart: View {
                     .foregroundStyle(Ledger.secondary)
             }
         }
-        .chartXAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .chartXScale(range: .plotDimension(endPadding: 28))
+        .environment(\.locale, LedgerDateFormat.locale)
     }
 }
 
@@ -387,7 +397,7 @@ struct SleepEntryRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
 
     private var dateText: String {
-        DateFormatting.date(from: entry.entryDate).map(DateFormatting.displayString(from:)) ?? entry.entryDate
+        LedgerDayLabel.medium(isoDay: entry.entryDate)
     }
 
     var body: some View {
@@ -461,6 +471,8 @@ struct SleepHistoryView: View {
                     }
                 }
             }
+            Color.clear
+                .ledgerListEnd()
         }
         .ledgerList()
         .navigationTitle(L10n.history)

@@ -331,8 +331,7 @@ struct WeightView: View {
                     }
                 }
                 Color.clear
-                    .frame(height: 24)
-                    .ledgerBlockRow(top: 0)
+                    .ledgerListEnd()
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
@@ -441,7 +440,7 @@ private struct WeightHeadline: View {
     let trend: WeightTrend
 
     private var deltaText: String {
-        trend.delta.map { L10n.deltaPerWeek(MacroFormat.kg($0, signed: true)) } ?? "\u{2014}"
+        trend.delta.map { L10n.deltaPerWeek(L10n.weightKgValue($0.ledgerSigned(decimals: 1))) } ?? "\u{2014}"
     }
 
     var body: some View {
@@ -518,7 +517,7 @@ private struct WeightTargetSection: View {
     let latestKg: Double?
 
     private var targetDateText: String? {
-        targetDate.flatMap(DateFormatting.date(from:)).map(DateFormatting.displayString(from:))
+        targetDate.map { LedgerDayLabel.medium(isoDay: $0) }
     }
 
     var body: some View {
@@ -536,7 +535,7 @@ private struct WeightTargetSection: View {
             if let latestKg {
                 LedgerRow(
                     label: L10n.weightTargetRemaining,
-                    value: MacroFormat.kg(latestKg - targetKg, signed: true),
+                    value: L10n.weightKgValue((latestKg - targetKg).ledgerSigned(decimals: 1)),
                     valueType: .rowValueLarge
                 )
             }
@@ -639,6 +638,8 @@ private struct WeightChart: View {
     }
 
     var body: some View {
+        // Formatted outside the chart builder, which is not main-actor bound.
+        let calloutCaption = selectedEntry.map { LedgerDayLabel.medium($0.date) } ?? ""
         Chart {
             ForEach(chart.points) { point in
                 LineMark(
@@ -690,7 +691,7 @@ private struct WeightChart: View {
                         overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
                     ) {
                         LedgerChartCallout(
-                            caption: DateFormatting.displayString(from: selected.date),
+                            caption: calloutCaption,
                             value: MacroFormat.kg(selected.weightKg)
                         )
                     }
@@ -704,6 +705,7 @@ private struct WeightChart: View {
             }
         }
         .chartXSelection(value: $selectedDate)
+        .environment(\.locale, LedgerDateFormat.locale)
         .chartYScale(domain: chart.weightRange)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
@@ -797,7 +799,7 @@ struct WeightEntryRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
 
     private var dateText: String {
-        DateFormatting.date(from: entry.entryDate).map(DateFormatting.displayString(from:)) ?? entry.entryDate
+        LedgerDayLabel.medium(isoDay: entry.entryDate)
     }
 
     var body: some View {
@@ -879,6 +881,8 @@ struct WeightHistoryView: View {
                     }
                 }
             }
+            Color.clear
+                .ledgerListEnd()
         }
         .ledgerList()
         .navigationTitle(L10n.history)

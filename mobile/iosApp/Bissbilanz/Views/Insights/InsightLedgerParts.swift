@@ -289,6 +289,21 @@ struct InsightHeadlineAside: View {
     }
 }
 
+extension View {
+    /// A scroll target 56 points above the section, so scrolling to `id`
+    /// leaves the section header clear of the pinned tabs. Used by the store
+    /// screenshot run to open Insights on a section further down.
+    func insightScrollAnchor(_ id: String) -> some View {
+        background(alignment: .top) {
+            Color.clear
+                .frame(height: 1)
+                .alignmentGuide(.top) { _ in 56 }
+                .id(id)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// Unboxes a Kotlin `List<Int>` without letting Swift bridge each element to
 /// `KotlinInt` (see `swiftDoubles` for the crash that cast caused on a map).
 func insightInts(_ values: [KotlinInt]) -> [Int] {

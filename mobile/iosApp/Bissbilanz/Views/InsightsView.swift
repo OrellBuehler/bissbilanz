@@ -8,17 +8,32 @@ struct InsightsView: View {
         case overview, nutrition, weight, sleep
     }
 
-    /// Overview, except in a store screenshot run that asks for another tab.
-    private static var initialTab: Tab {
+    /// A store screenshot run's request: "nutrition", or "nutrition:tef:30"
+    /// to also open on a section (see `insightScrollAnchor`) and a range.
+    private static var screenshotRequest: [String] {
         #if DEBUG
         if StoreScreenshotSeed.isRequested,
-           let raw = UserDefaults.standard.string(forKey: StoreScreenshotSeed.insightsTabKey),
-           let tab = Tab(rawValue: raw)
+           let raw = UserDefaults.standard.string(forKey: StoreScreenshotSeed.insightsTabKey)
         {
-            return tab
+            return raw.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         }
         #endif
-        return .overview
+        return []
+    }
+
+    /// Overview, except in a store screenshot run that asks for another tab.
+    private static var initialTab: Tab {
+        screenshotRequest.first.flatMap { Tab(rawValue: $0) } ?? .overview
+    }
+
+    private static var initialRange: Int {
+        let request = screenshotRequest
+        return request.count > 2 ? Int(request[2]) ?? 7 : 7
+    }
+
+    private static var screenshotAnchor: String? {
+        let request = screenshotRequest
+        return request.count > 1 && !request[1].isEmpty ? request[1] : nil
     }
 
     @Environment(BissbilanzAPI.self) private var api
@@ -35,7 +50,7 @@ struct InsightsView: View {
     @State private var mealBreakdown: [MealBreakdownEntry] = []
     @State private var calendarDays: [CalendarDay] = []
     @State private var goals: Goals?
-    @State private var selectedRange = 7
+    @State private var selectedRange = InsightsView.initialRange
     @State private var isLoading = true
     @State private var calendarMonth = Date()
     @State private var selectedTab: Tab = InsightsView.initialTab
@@ -47,40 +62,47 @@ struct InsightsView: View {
         NavigationStack {
             // One scroll view: the header scrolls away, the section tabs stay
             // pinned at the top while the cards scroll under them.
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    InsightsHeader(range: $selectedRange)
-                        .padding(.horizontal, Ledger.Metric.screenPadding)
-                        .padding(.top, 16)
-                        .padding(.bottom, 14)
-                    Section {
-                        tabContent
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        InsightsHeader(range: $selectedRange)
                             .padding(.horizontal, Ledger.Metric.screenPadding)
-                            .padding(.top, 22)
-                            .padding(.bottom, 32)
-                    } header: {
-                        LedgerUnderlineTabs(
-                            selection: $selectedTab.animation(reduceMotion ? nil : .default),
-                            tabs: [Tab.overview, .nutrition, .weight, .sleep]
-                        ) { tab in
-                            Self.title(for: tab)
+                            .padding(.top, 16)
+                            .padding(.bottom, 14)
+                        Section {
+                            tabContent
+                                .padding(.horizontal, Ledger.Metric.screenPadding)
+                                .padding(.top, 22)
+                                .padding(.bottom, LedgerTabBarClearance.screenEnd)
+                        } header: {
+                            LedgerUnderlineTabs(
+                                selection: $selectedTab.animation(reduceMotion ? nil : .default),
+                                tabs: [Tab.overview, .nutrition, .weight, .sleep]
+                            ) { tab in
+                                Self.title(for: tab)
+                            }
+                            .padding(.horizontal, Ledger.Metric.screenPadding)
+                            .background(Ledger.ground)
                         }
-                        .padding(.horizontal, Ledger.Metric.screenPadding)
-                        .background(Ledger.ground)
                     }
                 }
-            }
-            .ledgerScreenBackground()
-            .ledgerStatusBarBackground()
-            .refreshable { await refresh() }
-            .navigationTitle(L10n.insights)
-            .toolbar(.hidden, for: .navigationBar)
-            .task { await loadAll() }
-            .onChange(of: selectedRange) { _, _ in
-                Task { await loadChartData() }
-            }
-            .sheet(item: $macroSources) { macro in
-                MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
+                .ledgerScreenBackground()
+                .ledgerStatusBarBackground()
+                .refreshable { await refresh() }
+                .navigationTitle(L10n.insights)
+                .toolbar(.hidden, for: .navigationBar)
+                .task { await loadAll() }
+                .onChange(of: selectedRange) { _, _ in
+                    Task { await loadChartData() }
+                }
+                .sheet(item: $macroSources) { macro in
+                    MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
+                }
+                .onChange(of: analytics.bundle != nil) { _, loaded in
+                    if loaded, let anchor = Self.screenshotAnchor {
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                }
             }
         }
     }

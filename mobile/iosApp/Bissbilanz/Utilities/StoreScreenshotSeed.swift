@@ -182,7 +182,25 @@ enum StoreScreenshotSeed {
             try seedBody(offset: offset, date: date, context: context)
         }
         seedSupplements(context: context)
+        seedFastingHistory()
         try context.save()
+    }
+
+    /// Three finished fasts (no running one: its Live Activity would show in
+    /// every later capture). The history lives in the App Group defaults,
+    /// which outlive a launch, so it is only written once.
+    private static func seedFastingHistory() {
+        guard FastingSessionStore.loadHistory().isEmpty else { return }
+        let lengths: [Double] = [16.4, 15.2, 17]
+        for (index, hours) in lengths.enumerated().reversed() {
+            let day = Calendar.current.date(byAdding: .day, value: -(index + 1), to: Date()) ?? Date()
+            let start = Calendar.current.date(bySettingHour: 20, minute: 30, second: 0, of: day) ?? day
+            FastingSessionStore.appendToHistory(FastingSession(
+                startedAt: start,
+                targetHours: 16,
+                endedAt: start.addingTimeInterval(hours * 3600)
+            ))
+        }
     }
 
     /// Three supplements, two of them taken today and on most earlier days,
