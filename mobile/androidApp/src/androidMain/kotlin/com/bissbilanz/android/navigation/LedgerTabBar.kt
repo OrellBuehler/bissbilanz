@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,8 @@ class LedgerTab(
     val onClick: () -> Unit,
     val decorate: (@Composable (label: @Composable () -> Unit) -> Unit)? = null,
 )
+
+fun ledgerTabTestTag(key: String) = "ledgerTab-$key"
 
 private val BarPadding = 12.dp
 private val MinBarPadding = 4.dp
@@ -148,6 +151,7 @@ private fun TabItem(
         modifier =
             modifier
                 .height(Dimens.TabBarItemHeight)
+                .testTag(ledgerTabTestTag(tab.key))
                 .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
                 .drawBehind {
                     if (tab.selected) {
