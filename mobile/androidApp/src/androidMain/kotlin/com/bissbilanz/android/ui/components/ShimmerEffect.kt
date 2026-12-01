@@ -1,7 +1,6 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -9,11 +8,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.bissbilanz.android.ui.theme.Ledger
 
 @Composable
 fun Modifier.shimmer(): Modifier {
-    val baseColor = MaterialTheme.colorScheme.surfaceVariant
-    val highlightColor = MaterialTheme.colorScheme.surface
+    val baseColor = Ledger.colors.hairline
+    val highlightColor = Ledger.colors.ground
 
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateX by transition.animateFloat(

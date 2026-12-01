@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.model.EntryCreate
@@ -10,22 +11,31 @@ import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
+import com.bissbilanz.util.resolvedCalories
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AddFoodViewModel(
     private val foodRepo: FoodRepository,
     private val recipeRepo: RecipeRepository,
     private val entryRepo: EntryRepository,
     private val prefsRepo: PreferencesRepository,
     private val errorReporter: ErrorReporter,
+    private val goalsRepo: GoalsRepository,
 ) : ViewModel() {
     val recentFoods: StateFlow<List<Food>> = foodRepo.recentFoods
 
@@ -66,6 +76,84 @@ class AddFoodViewModel(
 
     private val _recipeResults = MutableStateFlow<List<Recipe>>(emptyList())
     val recipeResults: StateFlow<List<Recipe>> = _recipeResults.asStateFlow()
+
+    private val day = MutableStateFlow<String?>(null)
+
+    /**
+     * What is left of the day's calorie goal before anything picked here is added, by the same
+     * rule as Today's headline (the goal raised by the day's activity when that is switched on),
+     * so "leaves 120 kcal today" agrees with the number the user just looked at.
+     */
+    val caloriesLeft: StateFlow<Double?> =
+        day
+            .flatMapLatest { date ->
+                if (date == null) {
+                    flowOf(null)
+                } else {
+                    val activity = flow { emit(dayActivityCalories(date)) }
+                    combine(
+                        entryRepo.entriesByDate(date),
+                        goalsRepo.goals(),
+                        prefsRepo.preferences(),
+                        activity,
+                    ) { entries, goals, prefs, calories ->
+                        val adjusted =
+                            adjustGoalsForActivity(
+                                goals,
+                                calories,
+                                enabled = prefs?.activityGoalAdjustment ?: false,
+                                creditPercent = prefs?.activityCreditPercent ?: 100,
+                            )?.goals ?: return@combine null
+                        adjusted.calorieGoal - entries.sumOf { it.resolvedCalories() }
+                    }
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun showDay(date: String) {
+        day.value = date
+    }
+
+    private suspend fun dayActivityCalories(date: String): Int? =
+        try {
+            entryRepo.localDayProperties(date)?.activityCalories
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            errorReporter.captureException(e)
+            null
+        }
+
+    private val _allFoods = MutableStateFlow<List<Food>?>(null)
+
+    /** The user's foods page by page, for the "All foods" list; null until first loaded. */
+    val allFoods: StateFlow<List<Food>?> = _allFoods.asStateFlow()
+
+    private val _canLoadMoreFoods = MutableStateFlow(false)
+    val canLoadMoreFoods: StateFlow<Boolean> = _canLoadMoreFoods.asStateFlow()
+    private var allFoodsFromCache = false
+    private var loadingFoods = false
+
+    fun loadMoreFoods() {
+        if (loadingFoods) return
+        if (_allFoods.value != null && !_canLoadMoreFoods.value) return
+        loadingFoods = true
+        viewModelScope.launch {
+            try {
+                val loaded = _allFoods.value.orEmpty()
+                val page = foodRepo.fetchFoodsPage(ALL_FOODS_PAGE, loaded.size, cacheOnly = allFoodsFromCache)
+                allFoodsFromCache = allFoodsFromCache || page.fromCache
+                val merged = (loaded + page.foods).distinctBy { it.id }
+                _allFoods.value = merged
+                _canLoadMoreFoods.value = page.foods.isNotEmpty() && merged.size < page.total
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                if (_allFoods.value == null) _allFoods.value = emptyList()
+                _canLoadMoreFoods.value = false
+            } finally {
+                loadingFoods = false
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -209,5 +297,9 @@ class AddFoodViewModel(
 
     fun clearSnackbar() {
         _snackbarMessage.value = null
+    }
+
+    private companion object {
+        const val ALL_FOODS_PAGE = 50
     }
 }

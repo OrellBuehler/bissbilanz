@@ -2,27 +2,39 @@ package com.bissbilanz.android.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.openHelp
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
+import com.bissbilanz.android.ui.components.InlineSpinner
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LedgerTextField
+import com.bissbilanz.android.ui.components.NoticeTone
+import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SettingActionRow
+import com.bissbilanz.android.ui.components.SettingCaption
+import com.bissbilanz.android.ui.components.SettingNavRow
+import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.auth.AuthState
 
 @Composable
-internal fun AccountCard(
+internal fun AccountSection(
     navController: NavController,
     isLocalMode: Boolean,
     authState: AuthState,
@@ -34,147 +46,91 @@ internal fun AccountCard(
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.settings_account),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+    SettingsSection(stringResource(R.string.settings_account)) {
+        if (isLocalMode) {
+            SettingCaption(stringResource(R.string.settings_local_mode_desc), Modifier.padding(top = 10.dp, bottom = 12.dp))
+            PrimaryButton(
+                text = stringResource(R.string.settings_sign_in_to_sync),
+                onClick = onSignIn,
+                modifier = Modifier.fillMaxWidth(),
             )
-            if (isLocalMode) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.settings_local_mode_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        } else {
+            // A dead session leaves the app fully usable on cached data,
+            // so it is stated here rather than only as a passing toast —
+            // the same warning row plus sign-in action iOS shows. Keyed on
+            // "not signed in" rather than on SessionExpired alone: the
+            // refresh already deleted both tokens, so after a restart the
+            // same stranded user reads as Unauthenticated with a Synced
+            // mode, and would otherwise have no way back in.
+            if (authState !is AuthState.Authenticated && authState !is AuthState.Refreshing) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { onSignIn() },
-                    modifier = Modifier.fillMaxWidth(),
+                LedgerNotice(
+                    text = stringResource(R.string.session_expired_message),
+                    icon = Icons.Default.Warning,
+                    tone = NoticeTone.Problem,
                 ) {
-                    Text(stringResource(R.string.settings_sign_in_to_sync))
-                }
-            } else {
-                // A dead session leaves the app fully usable on cached data,
-                // so it is stated here rather than only as a passing toast —
-                // the same warning row plus sign-in action iOS shows. Keyed on
-                // "not signed in" rather than on SessionExpired alone: the
-                // refresh already deleted both tokens, so after a restart the
-                // same stranded user reads as Unauthenticated with a Synced
-                // mode, and would otherwise have no way back in.
-                if (authState !is AuthState.Authenticated && authState !is AuthState.Refreshing) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.session_expired_message),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = { onSignIn() },
+                    PrimaryButton(
+                        text = stringResource(R.string.settings_sign_in_again),
+                        onClick = onSignIn,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.settings_sign_in_again))
-                    }
-                }
-                // Queued offline writes: surfaced here (and only when
-                // there are any) so a stalled upload is visible instead
-                // of silently sitting in the queue.
-                if (pendingSyncCount > 0) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SettingsNavItem(
-                        stringResource(R.string.pending_sync_row, pendingSyncCount),
-                        Icons.Default.Sync,
-                    ) {
-                        navController.navigate("pending-sync") { launchSingleTop = true }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = { onExportData() },
-                    enabled = !exportingData,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (exportingData) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(stringResource(R.string.settings_export_data))
+                    )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { onSignOut() },
-                    enabled = signOutEnabled,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.settings_sign_out))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = { onDeleteAccount() },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.settings_delete_account))
-                }
             }
+            // Queued offline writes: surfaced here (and only when
+            // there are any) so a stalled upload is visible instead
+            // of silently sitting in the queue.
+            if (pendingSyncCount > 0) {
+                SettingNavRow(
+                    label = stringResource(R.string.pending_sync_row, pendingSyncCount),
+                    onClick = { navController.navigate("pending-sync") { launchSingleTop = true } },
+                )
+            }
+            SettingActionRow(
+                label = stringResource(R.string.settings_export_data),
+                onClick = onExportData,
+                busy = exportingData,
+            )
+            SettingActionRow(
+                label = stringResource(R.string.settings_sign_out),
+                onClick = onSignOut,
+                enabled = signOutEnabled,
+                color = Ledger.colors.destructive,
+            )
+            SettingActionRow(
+                label = stringResource(R.string.settings_delete_account),
+                onClick = onDeleteAccount,
+                color = Ledger.colors.destructive,
+            )
         }
     }
 }
 
+/** Help, tips and the privacy policy as rows, then the version in mono. */
 @Composable
-internal fun SettingsFooter(onShowTipsAgain: () -> Unit) {
+internal fun HelpSection(onShowTipsAgain: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    Spacer(modifier = Modifier.height(16.dp))
-    Text(
-        stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-        textAlign = TextAlign.Center,
-    )
-    TextButton(
-        onClick = { openHelp(context) },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            stringResource(R.string.settings_help_guides),
-            style = MaterialTheme.typography.bodySmall,
+    SettingsSection(stringResource(R.string.settings_section_help)) {
+        SettingNavRow(
+            label = stringResource(R.string.settings_help_guides),
+            onClick = { openHelp(context) },
+            trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
         )
-    }
-    TextButton(
-        onClick = {
-            onShowTipsAgain()
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            stringResource(R.string.settings_show_tips_again),
-            style = MaterialTheme.typography.bodySmall,
+        SettingActionRow(
+            label = stringResource(R.string.settings_show_tips_again),
+            onClick = onShowTipsAgain,
         )
-    }
-    TextButton(
-        onClick = { uriHandler.openUri("https://bissbilanz.orellbuehler.ch/privacy") },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+        SettingNavRow(
+            label = stringResource(R.string.settings_privacy_policy),
+            onClick = { uriHandler.openUri("https://bissbilanz.orellbuehler.ch/privacy") },
+            trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+        )
         Text(
-            stringResource(R.string.settings_privacy_policy),
-            style = MaterialTheme.typography.bodySmall,
+            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = Ledger.type.meta,
+            color = Ledger.colors.secondary,
+            modifier = Modifier.padding(top = 14.dp),
         )
     }
 }
@@ -186,15 +142,15 @@ internal fun SignInProviderDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = { onDismiss() },
-        title = { Text(stringResource(R.string.settings_sign_in_choose_provider)) },
-        text = { Column { LoginProviderButtons(enabledProviders, onSelect) } },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.dialog_cancel)) }
-        },
-    )
+    LedgerAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_sign_in_choose_provider),
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LoginProviderButtons(enabledProviders, onSelect)
+        }
+    }
 }
 
 @Composable
@@ -203,30 +159,31 @@ internal fun AddMealTypeDialog(
     onDismiss: () -> Unit,
 ) {
     var newMealName by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { onDismiss() },
-        title = { Text(stringResource(R.string.settings_add_meal_type_title)) },
-        text = {
-            OutlinedTextField(
-                value = newMealName,
-                onValueChange = { newMealName = it },
-                label = { Text(stringResource(R.string.settings_meal_type_name)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+    LedgerAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_add_meal_type_title),
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
+        confirmButton = {
+            DialogAction(
+                stringResource(R.string.action_add),
+                {
+                    if (newMealName.isNotBlank()) {
+                        onAdd(newMealName.trim())
+                    }
+                    onDismiss()
+                },
+                enabled = newMealName.isNotBlank(),
             )
         },
-        confirmButton = {
-            TextButton(onClick = {
-                if (newMealName.isNotBlank()) {
-                    onAdd(newMealName.trim())
-                }
-                onDismiss()
-            }) { Text(stringResource(R.string.action_add)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.dialog_cancel)) }
-        },
-    )
+    ) {
+        LedgerTextField(
+            value = newMealName,
+            onValueChange = { newMealName = it },
+            placeholder = stringResource(R.string.settings_meal_type_name),
+            contentDescription = stringResource(R.string.settings_meal_type_name),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -237,45 +194,34 @@ internal fun DeleteAccountDialog(
     onConfirmDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = { onDismiss() },
-        title = { Text(stringResource(R.string.settings_delete_account_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.settings_delete_account_message))
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        onDowngrade()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.settings_downgrade_option))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { onExportData() },
-                    enabled = !exportingData,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.settings_export_first))
-                }
-            }
-        },
+    LedgerAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_delete_account_title),
+        text = stringResource(R.string.settings_delete_account_message),
+        dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirmDelete()
-            }) {
-                Text(
-                    stringResource(R.string.settings_delete_account_confirm),
-                    color = MaterialTheme.colorScheme.error,
-                )
+            DialogAction(stringResource(R.string.settings_delete_account_confirm), onConfirmDelete, tone = DialogActionTone.Destructive)
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(
+                text = stringResource(R.string.settings_downgrade_option),
+                onClick = onDowngrade,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SecondaryButton(
+                onClick = onExportData,
+                enabled = !exportingData,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (exportingData) {
+                    InlineSpinner()
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.settings_export_first), maxLines = 1)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.dialog_cancel)) }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -285,66 +231,56 @@ internal fun DowngradeDialog(
     onClose: () -> Unit,
 ) {
     val downgradeInProgress = downgradeState.isInProgress
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = {
             if (!downgradeInProgress) {
                 onClose()
             }
         },
-        title = { Text(stringResource(R.string.settings_downgrade_title)) },
-        text = {
-            Column {
-                when (val state = downgradeState) {
-                    AccountDowngradeController.State.Idle ->
-                        Text(stringResource(R.string.settings_downgrade_message))
-                    is AccountDowngradeController.State.Failed -> {
-                        Text(stringResource(R.string.settings_downgrade_message))
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(stringResource(state.messageRes), color = MaterialTheme.colorScheme.error)
-                    }
-                    AccountDowngradeController.State.Done ->
-                        Text(stringResource(R.string.settings_downgrade_done))
-                    else ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                stringResource(
-                                    when (downgradeState) {
-                                        AccountDowngradeController.State.Syncing ->
-                                            R.string.settings_downgrade_progress_sync
-                                        AccountDowngradeController.State.Deleting ->
-                                            R.string.settings_downgrade_progress_delete
-                                        else -> R.string.settings_downgrade_progress_download
-                                    },
-                                ),
-                            )
-                        }
-                }
-            }
-        },
-        confirmButton = {
-            when {
-                downgradeState == AccountDowngradeController.State.Done ->
-                    TextButton(onClick = {
-                        onClose()
-                    }) { Text(stringResource(R.string.settings_downgrade_close)) }
-                downgradeInProgress -> {}
-                else ->
-                    TextButton(onClick = { onConfirm() }) {
-                        Text(stringResource(R.string.settings_downgrade_confirm))
-                    }
-            }
-        },
-        dismissButton = {
+        title = stringResource(R.string.settings_downgrade_title),
+        properties = DialogProperties(dismissOnBackPress = !downgradeInProgress, dismissOnClickOutside = !downgradeInProgress),
+        dismissButton =
             if (!downgradeInProgress && downgradeState != AccountDowngradeController.State.Done) {
-                TextButton(onClick = {
-                    onClose()
-                }) { Text(stringResource(R.string.dialog_cancel)) }
+                { DialogAction(stringResource(R.string.dialog_cancel), onClose, tone = DialogActionTone.Dismiss) }
+            } else {
+                null
+            },
+        confirmButton =
+            when {
+                downgradeState == AccountDowngradeController.State.Done -> {
+                    { DialogAction(stringResource(R.string.settings_downgrade_close), onClose) }
+                }
+                downgradeInProgress -> null
+                else -> {
+                    { DialogAction(stringResource(R.string.settings_downgrade_confirm), onConfirm, tone = DialogActionTone.Destructive) }
+                }
+            },
+    ) {
+        when (val state = downgradeState) {
+            AccountDowngradeController.State.Idle ->
+                Text(stringResource(R.string.settings_downgrade_message))
+            is AccountDowngradeController.State.Failed -> {
+                Text(stringResource(R.string.settings_downgrade_message))
+                Text(stringResource(state.messageRes), color = Ledger.colors.destructive)
             }
-        },
-    )
+            AccountDowngradeController.State.Done ->
+                Text(stringResource(R.string.settings_downgrade_done))
+            else ->
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    InlineSpinner(color = Ledger.colors.ink)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        stringResource(
+                            when (downgradeState) {
+                                AccountDowngradeController.State.Syncing ->
+                                    R.string.settings_downgrade_progress_sync
+                                AccountDowngradeController.State.Deleting ->
+                                    R.string.settings_downgrade_progress_delete
+                                else -> R.string.settings_downgrade_progress_download
+                            },
+                        ),
+                    )
+                }
+        }
+    }
 }

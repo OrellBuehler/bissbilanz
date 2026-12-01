@@ -1,12 +1,20 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -14,22 +22,36 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -39,39 +61,98 @@ import com.bissbilanz.android.navigation.PendingLogConfirmation
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.ui.components.AddFoodSheet
 import com.bissbilanz.android.ui.components.AiMealSheet
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.DayLogSkeleton
+import com.bissbilanz.android.ui.components.DayLedgerSkeleton
+import com.bissbilanz.android.ui.components.DayTotals
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EntryEditSheet
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerRow
+import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.MacroChipRow
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SectionIconAction
+import com.bissbilanz.android.ui.components.horizontalBleed
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
-import com.bissbilanz.android.ui.theme.*
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.dayLabel
+import com.bissbilanz.android.util.displayName
+import com.bissbilanz.android.util.formatHeaderDay
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
 import com.bissbilanz.util.formatAsInt
-import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.normalizeMealType
 import com.bissbilanz.util.resolvedCalories
 import com.bissbilanz.util.resolvedCarbs
 import com.bissbilanz.util.resolvedFat
+import com.bissbilanz.util.resolvedFiber
 import com.bissbilanz.util.resolvedName
 import com.bissbilanz.util.resolvedProtein
-import com.bissbilanz.util.toDisplayString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.*
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import java.time.format.TextStyle
 
+/** One line of the day log's list, so the list and the highlight's scroll index agree. */
+private sealed interface DayLogItem {
+    val key: String
+
+    data object Totals : DayLogItem {
+        override val key = "totals"
+    }
+
+    data object Search : DayLogItem {
+        override val key = "search"
+    }
+
+    data class MealHeader(
+        val meal: String,
+        val entries: List<Entry>,
+    ) : DayLogItem {
+        override val key = "header-$meal"
+    }
+
+    data class Row(
+        val entry: Entry,
+    ) : DayLogItem {
+        override val key = entry.id
+    }
+
+    data class MealFooter(
+        val meal: String,
+        val entries: List<Entry>,
+    ) : DayLogItem {
+        override val key = "footer-$meal"
+    }
+
+    data object Empty : DayLogItem {
+        override val key = "empty"
+    }
+}
+
+/**
+ * A logged day as Today shows it: the day's calories and macros on top, then every meal as
+ * a ledger with its kcal total and an accent "+" that logs to it, the entries as rows
+ * (swipe left to delete, right or tap to edit) and the meal's macros under them.
+ */
 @Suppress("LocalContextGetResourceValueCall")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +187,7 @@ fun DayLogScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val aiQueuedMessage = stringResource(R.string.ai_task_queued)
     val scope = rememberCoroutineScope()
+    val day = remember(date) { LocalDate.parse(date) }
 
     val listState = rememberLazyListState()
     var highlightedId by remember { mutableStateOf<String?>(null) }
@@ -116,6 +198,11 @@ fun DayLogScreen(
     }
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+
+    // Debug-only: the design review screenshots open the edit sheet on the first entry.
+    ReviewSheetRequest("entry-edit", ready = visibleEntries.isNotEmpty()) {
+        editingEntryId = visibleEntries.first().id
+    }
 
     // An Assistant / shortcut log always lands here through a fresh navigation, so
     // this is the first SnackbarHostState around to show its confirmation on.
@@ -144,27 +231,32 @@ fun DayLogScreen(
                 visibleEntries.filter { it.resolvedName().contains(query, ignoreCase = true) }
             }
         }
-    val mealGroups = remember(matchingEntries) { matchingEntries.groupBy { normalizeMealType(it.mealType) } }
-    val sortedMeals =
-        remember(mealGroups) {
-            mealTypes.filter { mealGroups.containsKey(it) } +
-                mealGroups.keys.filter { it !in mealTypes }
+    val items =
+        remember(visibleEntries, matchingEntries, searchQuery) {
+            buildList {
+                add(DayLogItem.Totals)
+                if (visibleEntries.isNotEmpty() || searchQuery.isNotEmpty()) add(DayLogItem.Search)
+                val groups = matchingEntries.groupBy { normalizeMealType(it.mealType) }
+                // Without a search every meal is listed, like Today, so each has its "+".
+                val meals =
+                    if (searchQuery.isBlank()) {
+                        mealTypes + groups.keys.filter { it !in mealTypes }
+                    } else {
+                        mealTypes.filter { groups.containsKey(it) } + groups.keys.filter { it !in mealTypes }
+                    }
+                meals.forEach { meal ->
+                    val mealEntries = groups[meal].orEmpty()
+                    add(DayLogItem.MealHeader(meal, mealEntries))
+                    mealEntries.forEach { add(DayLogItem.Row(it)) }
+                    if (mealEntries.isNotEmpty()) add(DayLogItem.MealFooter(meal, mealEntries))
+                }
+                if (matchingEntries.isEmpty()) add(DayLogItem.Empty)
+            }
         }
 
-    // Index of the highlighted entry among the LazyColumn items: the optional search
-    // field, then per meal one header item followed by its entries.
     val highlightIndex =
-        remember(sortedMeals, mealGroups, visibleEntries, searchQuery, highlightEntryId) {
-            if (highlightEntryId == null) return@remember null
-            var index = if (visibleEntries.isNotEmpty() || searchQuery.isNotEmpty()) 1 else 0
-            for (meal in sortedMeals) {
-                val mealEntries = mealGroups[meal] ?: continue
-                index += 1
-                val position = mealEntries.indexOfFirst { it.id == highlightEntryId }
-                if (position >= 0) return@remember index + position
-                index += mealEntries.size
-            }
-            null
+        remember(items, highlightEntryId) {
+            highlightEntryId?.let { id -> items.indexOfFirst { it is DayLogItem.Row && it.entry.id == id }.takeIf { it >= 0 } }
         }
     LaunchedEffect(highlightIndex, isLoading) {
         val target = highlightEntryId ?: return@LaunchedEffect
@@ -177,37 +269,35 @@ fun DayLogScreen(
     }
 
     if (showCopyDialog) {
-        val parsedDate = LocalDate.parse(date)
-        val previousDay = parsedDate.minus(1, DateTimeUnit.DAY)
-        val yesterday = previousDay.toString()
-        AlertDialog(
+        val previousDay = day.minus(1, DateTimeUnit.DAY)
+        LedgerAlertDialog(
             onDismissRequest = { showCopyDialog = false },
-            title = { Text(stringResource(R.string.dashboard_copy_from_yesterday)) },
-            text = {
-                Text(stringResource(R.string.daylog_copy_dialog_text, formatShortDate(previousDay), formatShortDate(parsedDate)))
+            title = stringResource(R.string.dashboard_copy_from_yesterday),
+            body = {
+                Text(stringResource(R.string.daylog_copy_dialog_text, formatShortDate(previousDay), formatShortDate(day)))
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCopyDialog = false
-                        scope.launch {
-                            val count = viewModel.copyEntries(yesterday, date)
-                            val message =
-                                when (count) {
-                                    null -> context.getString(R.string.dashboard_copy_error)
-                                    0 -> context.getString(R.string.daylog_no_entries_to_copy)
-                                    else -> context.resources.getQuantityString(R.plurals.daylog_copied_entries, count, count)
-                                }
-                            if (count != null && count > 0) viewModel.loadEntries(date, force = true)
-                            snackbarHostState.showSnackbar(message)
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.dashboard_copy))
-                }
+                DialogAction(stringResource(R.string.dashboard_copy), onClick = {
+                    showCopyDialog = false
+                    scope.launch {
+                        val count = viewModel.copyEntries(previousDay.toString(), date)
+                        val message =
+                            when (count) {
+                                null -> context.getString(R.string.dashboard_copy_error)
+                                0 -> context.getString(R.string.daylog_no_entries_to_copy)
+                                else -> context.resources.getQuantityString(R.plurals.daylog_copied_entries, count, count)
+                            }
+                        if (count != null && count > 0) viewModel.loadEntries(date, force = true)
+                        snackbarHostState.showSnackbar(message)
+                    }
+                })
             },
             dismissButton = {
-                TextButton(onClick = { showCopyDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showCopyDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
             },
         )
     }
@@ -219,37 +309,32 @@ fun DayLogScreen(
         topBar = {
             AppTopBar(
                 scrollBehavior = scrollBehavior,
-                title = dayLabel(LocalDate.parse(date)),
+                title = dayLabel(day),
+                eyebrow = dayLogEyebrow(day),
                 onBack = { navController.popBackStack() },
                 actions = {
                     // Queuing a meal for the assistant needs the server, so it is
                     // hidden in local mode — same rule as the dashboard and iOS.
                     if (!isLocalMode) {
-                        IconButton(onClick = { showAiMealSheet = true }) {
-                            Icon(Icons.Default.AutoAwesome, stringResource(R.string.ai_task_content_desc))
-                        }
+                        HeaderIconAction(
+                            Icons.Default.AutoAwesome,
+                            stringResource(R.string.ai_task_content_desc),
+                            { showAiMealSheet = true },
+                        )
                     }
-                    IconButton(onClick = { showCopyDialog = true }) {
-                        Icon(Icons.Default.ContentCopy, stringResource(R.string.dashboard_copy_from_yesterday))
-                    }
-                    IconButton(onClick = { showQuickAddSheet = true }) {
-                        Icon(Icons.Default.Edit, stringResource(R.string.daylog_quick_add))
-                    }
+                    HeaderIconAction(Icons.Default.ContentCopy, stringResource(R.string.dashboard_copy_from_yesterday), {
+                        showCopyDialog =
+                            true
+                    })
+                    HeaderIconAction(
+                        Icons.Default.EditNote,
+                        stringResource(R.string.daylog_quick_add),
+                        { showQuickAddSheet = true },
+                    )
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                // Logs to the day on screen, not today — the food search tab always logs today.
-                onClick = {
-                    haptic(HapticFeedbackType.LongPress)
-                    addFoodForMeal = mealForCurrentTime()
-                },
-            ) {
-                Icon(Icons.Default.Add, stringResource(R.string.dashboard_add_entry))
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (editingEntryId != null) {
             EntryEditSheet(
@@ -286,10 +371,8 @@ fun DayLogScreen(
                 mealType = meal,
                 date = date,
                 onDismiss = { addFoodForMeal = null },
-                onLogged = {
-                    addFoodForMeal = null
-                    viewModel.loadEntries(date, force = true)
-                },
+                // Stays open after logging; the day behind it refreshes.
+                onLogged = { viewModel.loadEntries(date, force = true) },
             )
         }
 
@@ -309,7 +392,7 @@ fun DayLogScreen(
         }
 
         if (isLoading) {
-            DayLogSkeleton(Modifier.padding(padding))
+            DayLedgerSkeleton(Modifier.padding(padding))
         } else {
             PullToRefreshWrapper(
                 onRefresh = { refreshManager.refreshAll(date) },
@@ -318,133 +401,155 @@ fun DayLogScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().testTag("dayLogList"),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.ListGap),
                     contentPadding =
                         PaddingValues(
                             start = Dimens.ScreenPadding,
-                            top = Dimens.ListGap,
+                            top = 4.dp,
                             end = Dimens.ScreenPadding,
-                            bottom = Dimens.FabClearance,
+                            bottom = Dimens.ScreenPadding * 2,
                         ),
                 ) {
-                    if (visibleEntries.isNotEmpty() || searchQuery.isNotEmpty()) {
-                        item(key = "search", contentType = "search") {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text(stringResource(R.string.daylog_search_placeholder)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Search, stringResource(R.string.food_search_icon_desc))
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Clear, stringResource(R.string.daylog_search_clear))
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-
-                    if (matchingEntries.isEmpty()) {
-                        item(key = "empty", contentType = "empty") {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (searchQuery.isBlank()) {
-                                        stringResource(R.string.daylog_no_entries_for_day)
-                                    } else {
-                                        stringResource(R.string.daylog_search_no_results, searchQuery)
-                                    },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    items(items, key = { it.key }, contentType = { it::class }) { item ->
+                        when (item) {
+                            DayLogItem.Totals -> {
+                                DayTotals(
+                                    calories = visibleEntries.sumOf { it.resolvedCalories() },
+                                    protein = visibleEntries.sumOf { it.resolvedProtein() },
+                                    carbs = visibleEntries.sumOf { it.resolvedCarbs() },
+                                    fat = visibleEntries.sumOf { it.resolvedFat() },
+                                    fiber = visibleEntries.sumOf { it.resolvedFiber() },
+                                    modifier = Modifier.padding(bottom = Dimens.CardGap),
                                 )
                             }
-                        }
-                    } else {
-                        sortedMeals.forEach { meal ->
-                            val mealEntries = mealGroups[meal] ?: return@forEach
 
-                            val mealCalories = mealEntries.sumOf { it.resolvedCalories() }
-                            val mealProtein = mealEntries.sumOf { it.resolvedProtein() }
-                            val mealCarbs = mealEntries.sumOf { it.resolvedCarbs() }
-                            val mealFat = mealEntries.sumOf { it.resolvedFat() }
+                            DayLogItem.Search -> {
+                                LedgerSearchField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = stringResource(R.string.daylog_search_placeholder),
+                                    leadingIcon = Icons.Default.Search,
+                                    trailing =
+                                        if (searchQuery.isNotEmpty()) {
+                                            {
+                                                HeaderIconAction(
+                                                    Icons.Default.Clear,
+                                                    stringResource(R.string.daylog_search_clear),
+                                                    { searchQuery = "" },
+                                                    tint = Ledger.colors.secondary,
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                )
+                            }
 
-                            item(key = "header-$meal", contentType = "header") {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        mealTypeDisplayName(meal),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        stringResource(R.string.format_kcal, mealCalories.formatAsInt()),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = CaloriesBlue.macroTextTone(),
-                                        fontWeight = FontWeight.Bold,
+                            is DayLogItem.MealHeader -> {
+                                val name = mealTypeDisplayName(item.meal)
+                                val add: @Composable () -> Unit = {
+                                    SectionIconAction(
+                                        Icons.Default.Add,
+                                        stringResource(R.string.dashboard_add_to_meal, name),
+                                        {
+                                            haptic(HapticFeedbackType.LongPress)
+                                            addFoodForMeal = item.meal
+                                        },
+                                        tint = Ledger.colors.accent,
                                     )
                                 }
-                                MacroChipRow(
-                                    protein = mealProtein,
-                                    carbs = mealCarbs,
-                                    fat = mealFat,
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
+                                Column(modifier = Modifier.padding(top = Dimens.HeaderGap)) {
+                                    if (item.entries.isEmpty()) {
+                                        SectionHeader(title = name) { add() }
+                                    } else {
+                                        SectionHeader(title = name, value = item.entries.sumOf { it.resolvedCalories() }.formatAsInt()) {
+                                            add()
+                                        }
+                                    }
+                                }
                             }
-                            items(mealEntries, key = { it.id }, contentType = { "entry" }) { entry ->
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .animateItem()
-                                            .padding(vertical = 2.dp)
-                                            .then(
-                                                if (entry.id == highlightedId) {
-                                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ),
-                                ) {
+
+                            is DayLogItem.Row -> {
+                                val entry = item.entry
+                                Box(modifier = Modifier.animateItem()) {
                                     SwipeToDismissEntry(
                                         entry = entry,
+                                        highlighted = entry.id == highlightedId,
                                         onDelete = {
                                             haptic(HapticFeedbackType.LongPress)
-                                            val deletedEntry = entry
-                                            viewModel.scheduleDelete(deletedEntry)
+                                            viewModel.scheduleDelete(entry)
                                             scope.launch {
                                                 val result =
                                                     snackbarHostState.showSnackbar(
-                                                        message = context.getString(R.string.entry_deleted, deletedEntry.resolvedName()),
+                                                        message = context.getString(R.string.entry_deleted, entry.resolvedName()),
                                                         actionLabel = context.getString(R.string.undo),
                                                         duration = SnackbarDuration.Short,
                                                     )
                                                 when (result) {
-                                                    SnackbarResult.ActionPerformed -> viewModel.undoDelete(deletedEntry.id)
-                                                    SnackbarResult.Dismissed -> viewModel.commitDelete(deletedEntry.id)
+                                                    SnackbarResult.ActionPerformed -> viewModel.undoDelete(entry.id)
+                                                    SnackbarResult.Dismissed -> viewModel.commitDelete(entry.id)
                                                 }
                                             }
                                         },
-                                        onClick = {
-                                            editingEntryId = entry.id
-                                        },
+                                        onClick = { editingEntryId = entry.id },
                                     )
                                 }
+                            }
+
+                            is DayLogItem.MealFooter -> {
+                                MacroChipRow(
+                                    protein = item.entries.sumOf { it.resolvedProtein() },
+                                    carbs = item.entries.sumOf { it.resolvedCarbs() },
+                                    fat = item.entries.sumOf { it.resolvedFat() },
+                                    fiber = item.entries.sumOf { it.resolvedFiber() },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+
+                            DayLogItem.Empty -> {
+                                DayLogEmpty(
+                                    searchQuery = searchQuery,
+                                    onCopy = { showCopyDialog = true },
+                                )
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** "MONDAY, 30.11.2026" above "Today"; just the weekday when the title is already the date. */
+@Composable
+private fun dayLogEyebrow(date: LocalDate): String =
+    if (dayLabel(date) == formatShortDate(date)) date.dayOfWeek.displayName(TextStyle.FULL) else formatHeaderDay(date)
+
+@Composable
+private fun DayLogEmpty(
+    searchQuery: String,
+    onCopy: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.CardGap * 2),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            if (searchQuery.isBlank()) {
+                stringResource(R.string.daylog_no_entries_for_day)
+            } else {
+                stringResource(R.string.daylog_search_no_results, searchQuery)
+            },
+            style = Ledger.type.bodyDense,
+            color = Ledger.colors.secondary,
+            textAlign = TextAlign.Center,
+        )
+        if (searchQuery.isBlank()) {
+            SecondaryButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.dashboard_copy_from_yesterday), maxLines = 1)
             }
         }
     }
@@ -457,6 +562,7 @@ fun SwipeToDismissEntry(
     onDelete: () -> Unit,
     onClick: () -> Unit,
     onEdit: () -> Unit = onClick,
+    highlighted: Boolean = false,
 ) {
     // Trailing swipe deletes, leading swipe edits — the same two directions the
     // iOS day log offers. Neither settles into a dismissed state; both fire an
@@ -475,75 +581,57 @@ fun SwipeToDismissEntry(
             dismissScope.launch { dismissState.reset() }
         },
         backgroundContent = {
-            val deleting = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-            val editing = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd
-            val color by animateColorAsState(
-                when {
-                    deleting -> MaterialTheme.colorScheme.errorContainer
-                    editing -> MaterialTheme.colorScheme.secondaryContainer
-                    else -> MaterialTheme.colorScheme.surface
-                },
-                label = "bg",
-            )
+            val editing = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(color)
-                        .padding(horizontal = 20.dp),
+                        .background(Ledger.colors.raised)
+                        .padding(horizontal = 16.dp),
                 contentAlignment = if (editing) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 if (editing) {
-                    Icon(
-                        Icons.Default.Edit,
-                        stringResource(R.string.daylog_edit_entry),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
+                    Icon(Icons.Default.Edit, stringResource(R.string.daylog_edit_entry), tint = Ledger.colors.ink)
                 } else {
-                    Icon(
-                        Icons.Default.Delete,
-                        stringResource(R.string.daylog_delete_entry),
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                    )
+                    Icon(Icons.Default.Delete, stringResource(R.string.daylog_delete_entry), tint = Ledger.colors.destructive)
                 }
             }
         },
     ) {
-        EntryListItem(entry, onClick)
+        EntryListItem(entry, onClick, highlighted)
     }
 }
 
+/**
+ * An entry as a ledger line: its name with the servings ("1.2×") and brand as the suffix,
+ * the calories right. A highlighted entry (opened from a "where it's logged" list) sits on
+ * the raised fill for a moment.
+ */
 @Composable
 fun EntryListItem(
     entry: Entry,
     onClick: () -> Unit,
+    highlighted: Boolean = false,
 ) {
-    val name = entry.resolvedName()
-    val calories = entry.resolvedCalories()
-    val protein = entry.resolvedProtein()
-
-    AppCard(
-        modifier = Modifier.fillMaxWidth(),
+    val suffix =
+        listOfNotNull(
+            entry.servings.takeIf { it != 1.0 }?.let { "${formatLocalizedNumber(it, 2)}×" },
+            entry.food?.brand?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ").ifEmpty { null }
+    val background = if (highlighted) Ledger.colors.raised else Ledger.colors.ground
+    LedgerRow(
+        label = entry.resolvedName(),
+        suffix = suffix,
+        value = entry.resolvedCalories().formatAsInt(),
         onClick = onClick,
-    ) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingContent = {
-                Text(
-                    stringResource(
-                        R.string.daylog_entry_summary,
-                        entry.servings.toDisplayString(),
-                        calories.formatAsInt(),
-                        protein.formatAsInt(),
-                    ),
-                )
+        modifier =
+            if (highlighted) {
+                Modifier
+                    .horizontalBleed(12.dp)
+                    .background(background, RoundedCornerShape(Dimens.ControlRadius))
+                    .padding(horizontal = 12.dp)
+            } else {
+                Modifier.background(background)
             },
-            trailingContent = {
-                entry.food?.brand?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-        )
-    }
+    )
 }

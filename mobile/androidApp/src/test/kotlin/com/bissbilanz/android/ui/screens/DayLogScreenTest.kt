@@ -130,8 +130,8 @@ class DayLogScreenTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("Lunch"))
-        composeTestRule.onNodeWithText("Lunch").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("LUNCH"))
+        composeTestRule.onNodeWithText("LUNCH").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grilled Chicken", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("Brown Rice", substring = true))
         composeTestRule.onNodeWithText("Brown Rice", substring = true).assertIsDisplayed()
@@ -152,10 +152,10 @@ class DayLogScreenTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("Breakfast"))
-        composeTestRule.onNodeWithText("Breakfast").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("Lunch"))
-        composeTestRule.onNodeWithText("Lunch").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("BREAKFAST"))
+        composeTestRule.onNodeWithText("BREAKFAST").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dayLogList").performScrollToNode(hasText("LUNCH"))
+        composeTestRule.onNodeWithText("LUNCH").assertIsDisplayed()
     }
 
     companion object {
