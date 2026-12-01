@@ -20,14 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,8 +70,8 @@ import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
-import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
@@ -90,12 +91,13 @@ private const val TAB_RECENT = 0
 private const val TAB_FAVORITES = 1
 private const val TAB_ALL = 2
 private const val TAB_RECIPES = 3
-private const val TAB_QUICK = 4
 private const val SERVING_STEP = 0.5
 
 /**
  * Log food: a header (the meal it logs to, the day, Close), a search field beside the barcode
- * scanner, underline tabs (Recent, Favorites, All foods, Recipes, Quick) and the picker list.
+ * scanner, underline tabs (Recent, Favorites, All foods, Recipes) and the picker list. The
+ * header's menu holds Quick entry (a sheet of its own), the day to log to and, when given, the
+ * assistant's ways to log.
  * Tapping a row expands it in place with a serving stepper and an add button; the "+" on a row
  * adds one serving directly. The sheet stays open after logging so several things can be
  * logged in a row, and each expanded row says what it leaves of the day's calories.
@@ -150,6 +152,7 @@ fun AddFoodSheet(
     // The caller's day is only the starting point; the sheet can backdate.
     var logDate by rememberSaveable(date) { mutableStateOf(date) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showQuickEntry by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(logDate) { viewModel.showDay(logDate) }
 
     val nowLocal = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
@@ -187,6 +190,19 @@ fun AddFoodSheet(
         )
     }
 
+    if (showQuickEntry) {
+        QuickEntrySheet(
+            viewModel = viewModel,
+            meal = selectedMeal,
+            logDate = logDate,
+            onDismiss = { showQuickEntry = false },
+            onLogged = {
+                showQuickEntry = false
+                onLogged()
+            },
+        )
+    }
+
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
     LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -205,6 +221,7 @@ fun AddFoodSheet(
                     logDate = logDate,
                     onMeal = { selectedMeal = it },
                     onPickDate = { showDatePicker = true },
+                    onQuickEntry = { showQuickEntry = true },
                     onClose = onDismiss,
                     onDescribeMeal = onDescribeMeal,
                     onAskAssistant = onAskAssistant,
@@ -227,7 +244,6 @@ fun AddFoodSheet(
                             stringResource(R.string.favorites_title),
                             stringResource(R.string.log_food_tab_all),
                             stringResource(R.string.recipe_list_title),
-                            stringResource(R.string.add_food_tab_quick),
                         ),
                     selectedIndex = selectedTab,
                     onSelect = {
@@ -254,7 +270,6 @@ fun AddFoodSheet(
                         TAB_FAVORITES -> FavoritesList(viewModel, picker)
                         TAB_ALL -> AllFoodsList(viewModel, query, picker)
                         TAB_RECIPES -> RecipesList(viewModel, query, picker)
-                        TAB_QUICK -> QuickEntry(viewModel, selectedMeal, logDate, onLogged)
                     }
                 }
             }
@@ -287,6 +302,7 @@ private fun LogFoodHeader(
     logDate: String,
     onMeal: (String) -> Unit,
     onPickDate: () -> Unit,
+    onQuickEntry: () -> Unit,
     onClose: () -> Unit,
     onDescribeMeal: (() -> Unit)?,
     onAskAssistant: (() -> Unit)?,
@@ -296,7 +312,8 @@ private fun LogFoodHeader(
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val day = runCatching { LocalDate.parse(logDate) }.getOrNull()
     val logTo = stringResource(R.string.log_food_log_to)
-    val eyebrow = if (day == null || day == today) logTo else "$logTo · ${dayLabel(day)}"
+    val dayName = day?.let { headerDayLabel(it) }
+    val eyebrow = if (day == null || day == today) logTo else "$logTo · $dayName"
     ScreenHeader(
         title = mealTypeDisplayName(meal),
         eyebrow = eyebrow,
@@ -344,31 +361,52 @@ private fun LogFoodHeader(
             }
         },
     ) {
-        HeaderIconAction(Icons.Default.CalendarToday, stringResource(R.string.log_food_pick_date), onPickDate)
-        if (onDescribeMeal != null || onAskAssistant != null) {
-            Box {
-                HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.log_food_more_actions), { showMore = true })
-                LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
-                    onDescribeMeal?.let { action ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ai_task_title)) },
-                            onClick = {
-                                showMore = false
-                                action()
-                            },
-                            colors = ledgerMenuItemColors(),
-                        )
-                    }
-                    onAskAssistant?.let { action ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.chat_ask)) },
-                            onClick = {
-                                showMore = false
-                                action()
-                            },
-                            colors = ledgerMenuItemColors(),
-                        )
-                    }
+        Box {
+            HeaderIconAction(Icons.Default.MoreHoriz, stringResource(R.string.log_food_more_actions), { showMore = true })
+            LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.log_food_quick_entry)) },
+                    leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null) },
+                    onClick = {
+                        showMore = false
+                        onQuickEntry()
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
+                // The chosen day, so a backdated log stays visible from the menu too.
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.log_food_pick_date)) },
+                    leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
+                    trailingIcon = {
+                        Text(dayName ?: logDate, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
+                    },
+                    onClick = {
+                        showMore = false
+                        onPickDate()
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
+                onDescribeMeal?.let { action ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.ai_task_title)) },
+                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                        onClick = {
+                            showMore = false
+                            action()
+                        },
+                        colors = ledgerMenuItemColors(),
+                    )
+                }
+                onAskAssistant?.let { action ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_ask)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
+                        onClick = {
+                            showMore = false
+                            action()
+                        },
+                        colors = ledgerMenuItemColors(),
+                    )
                 }
             }
         }
@@ -411,7 +449,12 @@ private fun SearchRow(
                             .clip(RoundedCornerShape(Dimens.ControlRadius))
                             .background(Ledger.colors.ink),
                 ) {
-                    Icon(Icons.Default.QrCodeScanner, stringResource(R.string.log_food_scan), tint = Ledger.colors.onInk)
+                    Icon(
+                        painterResource(R.drawable.ic_barcode),
+                        stringResource(R.string.log_food_scan),
+                        tint = Ledger.colors.onInk,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
         }
@@ -767,12 +810,18 @@ private fun QuietAction(
     }
 }
 
-/** A quick entry without a food: name, calories, macros, extra nutrients and a note. */
+/**
+ * Quick entry, opened from Log food's menu: a food-less entry (name, calories, macros, extra
+ * nutrients and a note) for the meal and day the Log food sheet is on, in a sheet of its own
+ * with Save in the bottom bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickEntry(
+private fun QuickEntrySheet(
     viewModel: AddFoodViewModel,
     meal: String,
     logDate: String,
+    onDismiss: () -> Unit,
     onLogged: () -> Unit,
 ) {
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
@@ -786,77 +835,76 @@ private fun QuickEntry(
     var nutrients by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
     var notes by rememberSaveable { mutableStateOf("") }
 
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        LedgerTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = stringResource(R.string.food_form_name),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Column {
-            NutrientTextField(stringResource(R.string.add_food_quick_calories), calories) { calories = it }
-            NutrientTextField(stringResource(R.string.add_food_quick_protein), protein) { protein = it }
-            NutrientTextField(stringResource(R.string.add_food_quick_carbs), carbs) { carbs = it }
-            NutrientTextField(stringResource(R.string.add_food_quick_fat), fat) { fat = it }
-            NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber) { fiber = it }
-        }
-        QuickNutrientInputs(
-            nutrients = nutrients,
-            onNutrientsChange = { nutrients = it },
-            visibleNutrientKeys = visibleNutrients,
-        )
-        LedgerTextArea(
-            value = notes,
-            onValueChange = { notes = it },
-            label = stringResource(R.string.weight_notes_label),
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
-        )
-        if (name.isNotBlank() && !canSaveQuickEntry(name, calories)) {
-            Text(
-                stringResource(R.string.entry_edit_calories_required),
-                style = Ledger.type.label,
-                color = Ledger.colors.secondary,
-            )
-        }
-        if (isSaving) {
-            LedgerProgressBar(progress = null)
-        }
-        PrimaryButton(
-            text = stringResource(R.string.action_save),
-            onClick = {
-                viewModel.logQuickEntry(
-                    meal,
-                    logDate,
-                    name,
-                    calories.toLocalizedDoubleOrNull(),
-                    protein.toLocalizedDoubleOrNull(),
-                    carbs.toLocalizedDoubleOrNull(),
-                    fat.toLocalizedDoubleOrNull(),
-                    fiber.toLocalizedDoubleOrNull(),
-                    nutrients.toNutrientDoubles().ifEmpty { null },
-                    notes,
+    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val day = runCatching { LocalDate.parse(logDate) }.getOrNull()
+    val logTo = stringResource(R.string.log_food_log_to)
+    val mealName = mealTypeDisplayName(meal)
+    val eyebrow = if (day == null || day == today) "$logTo · $mealName" else "$logTo · $mealName · ${headerDayLabel(day)}"
+
+    LedgerBottomSheet(onDismissRequest = onDismiss) {
+        LedgerSheetContent(
+            title = stringResource(R.string.log_food_quick_entry),
+            onClose = onDismiss,
+            eyebrow = eyebrow,
+            contentSpacing = 12.dp,
+            bottomBar = {
+                PrimaryButton(
+                    onClick = {
+                        viewModel.logQuickEntry(
+                            meal,
+                            logDate,
+                            name,
+                            calories.toLocalizedDoubleOrNull(),
+                            protein.toLocalizedDoubleOrNull(),
+                            carbs.toLocalizedDoubleOrNull(),
+                            fat.toLocalizedDoubleOrNull(),
+                            fiber.toLocalizedDoubleOrNull(),
+                            nutrients.toNutrientDoubles().ifEmpty { null },
+                            notes,
+                        ) { onLogged() }
+                    },
+                    enabled = canSaveQuickEntry(name, calories) && !isSaving,
+                    large = true,
+                    modifier = Modifier.weight(1f),
                 ) {
-                    name = ""
-                    calories = ""
-                    protein = ""
-                    carbs = ""
-                    fat = ""
-                    fiber = ""
-                    nutrients = emptyMap()
-                    notes = ""
-                    onLogged()
+                    if (isSaving) {
+                        InlineSpinner()
+                    } else {
+                        Text(stringResource(R.string.action_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = canSaveQuickEntry(name, calories) && !isSaving,
-            large = true,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        ) {
+            LedgerTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.food_form_name),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Column {
+                NutrientTextField(stringResource(R.string.add_food_quick_calories), calories) { calories = it }
+                NutrientTextField(stringResource(R.string.add_food_quick_protein), protein) { protein = it }
+                NutrientTextField(stringResource(R.string.add_food_quick_carbs), carbs) { carbs = it }
+                NutrientTextField(stringResource(R.string.add_food_quick_fat), fat) { fat = it }
+                NutrientTextField(stringResource(R.string.food_form_fiber_optional), fiber) { fiber = it }
+            }
+            QuickNutrientInputs(
+                nutrients = nutrients,
+                onNutrientsChange = { nutrients = it },
+                visibleNutrientKeys = visibleNutrients,
+            )
+            LedgerTextArea(
+                value = notes,
+                onValueChange = { notes = it },
+                label = stringResource(R.string.weight_notes_label),
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 4,
+            )
+            if (name.isNotBlank() && !canSaveQuickEntry(name, calories)) {
+                FormNote(stringResource(R.string.entry_edit_calories_required))
+            }
+        }
     }
 }
 

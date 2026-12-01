@@ -87,6 +87,7 @@ import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.displayName
+import com.bissbilanz.android.util.formatHeaderDay
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.mode.AppMode
@@ -370,10 +371,8 @@ fun DayLogScreen(
                 mealType = meal,
                 date = date,
                 onDismiss = { addFoodForMeal = null },
-                onLogged = {
-                    addFoodForMeal = null
-                    viewModel.loadEntries(date, force = true)
-                },
+                // Stays open after logging; the day behind it refreshes.
+                onLogged = { viewModel.loadEntries(date, force = true) },
             )
         }
 
@@ -523,11 +522,8 @@ fun DayLogScreen(
 
 /** "MONDAY, 30.11.2026" above "Today"; just the weekday when the title is already the date. */
 @Composable
-private fun dayLogEyebrow(date: LocalDate): String {
-    val weekday = date.dayOfWeek.displayName(TextStyle.FULL)
-    val numeric = formatShortDate(date)
-    return if (dayLabel(date) == numeric) weekday else "$weekday, $numeric"
-}
+private fun dayLogEyebrow(date: LocalDate): String =
+    if (dayLabel(date) == formatShortDate(date)) date.dayOfWeek.displayName(TextStyle.FULL) else formatHeaderDay(date)
 
 @Composable
 private fun DayLogEmpty(

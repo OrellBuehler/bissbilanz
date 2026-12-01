@@ -93,7 +93,7 @@ fun rememberLogFoodHost(
             mealType = openMeal,
             date = openDate,
             onDismiss = close,
-            onLogged = close,
+            // Stays open after logging, so several things can be logged in a row.
             onScanBarcode = {
                 close()
                 navController.navigate("scanner")
