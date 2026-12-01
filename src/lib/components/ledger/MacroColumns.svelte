@@ -44,7 +44,12 @@
 >
 	{#each columns as column (column.key)}
 		<div class="contents">
-			<dt class="self-end text-xs break-words hyphens-auto text-ink-secondary">{column.label}</dt>
+			<!-- Long German labels keep one line from 360px up, reaching into the gap as on the phones. -->
+			<dt
+				class="self-end text-xs break-words hyphens-auto text-ink-secondary min-[360px]:whitespace-nowrap"
+			>
+				{column.label}
+			</dt>
 			<dd class="type-value min-w-0 truncate text-ink">
 				<span aria-hidden={column.valueText ? 'true' : undefined}
 					>{column.value}{#if column.suffix}<span class="text-xs font-normal text-ink-secondary"
