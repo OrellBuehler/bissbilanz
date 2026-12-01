@@ -18,10 +18,14 @@ struct EnhanceFoodsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(L10n.enhanceFoodsExplanation)
-                    .ledgerType(.bodyDense)
-                    .foregroundStyle(Ledger.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Title in the content, like the label sweep beside it.
+                VStack(alignment: .leading, spacing: 8) {
+                    LedgerTitle(L10n.enhanceFoods)
+                    Text(L10n.enhanceFoodsExplanation)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !connectivity.isOnline {
                     LedgerFormNote(L10n.enhanceFoodsOffline, systemImage: "wifi.slash")
                 }
@@ -43,7 +47,7 @@ struct EnhanceFoodsView: View {
             .padding(.bottom, 24)
         }
         .ledgerScreenBackground()
-        .navigationTitle(L10n.enhanceFoods)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ScreenTrigger(online: connectivity.isOnline, active: isActiveScene)) {
             if isActiveScene {

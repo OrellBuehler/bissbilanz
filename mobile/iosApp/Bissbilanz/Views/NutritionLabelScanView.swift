@@ -73,7 +73,8 @@ struct NutritionLabelScanView: View {
             .padding(.bottom, 24)
         }
         .ledgerScreenBackground()
-        .navigationTitle(L10n.scanLabel)
+        // The title is in the content, under the glyph.
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(

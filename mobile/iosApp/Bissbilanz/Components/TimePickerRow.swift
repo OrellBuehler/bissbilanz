@@ -124,6 +124,7 @@ struct TimePickerRow: View {
         .datePickerStyle(.wheel)
         .labelsHidden()
         .tint(Ledger.ink)
+        .environment(\.locale, LedgerDateFormat.locale)
     }
 
     /// Mono figures on the wheels, ink on the ground; the selection band is the

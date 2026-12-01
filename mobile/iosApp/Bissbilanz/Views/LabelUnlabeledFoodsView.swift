@@ -16,14 +16,19 @@ struct LabelUnlabeledFoodsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                // What's actually happening: TestFlight feedback was that a bare
-                // progress bar left it unclear what the sweep does or where the
-                // data goes, so this stays visible for the whole run, not just
-                // while idle.
-                Text(L10n.labelSweepExplanation(provider: FoodLabelProviderSettings.selected))
-                    .ledgerType(.bodyDense)
-                    .foregroundStyle(Ledger.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // The title sits in the content: in German it wraps to two
+                // lines, which the inline navigation bar would truncate.
+                VStack(alignment: .leading, spacing: 8) {
+                    LedgerTitle(L10n.labelUnlabeledFoods)
+                    // What's actually happening: TestFlight feedback was that a
+                    // bare progress bar left it unclear what the sweep does or
+                    // where the data goes, so this stays visible for the whole
+                    // run, not just while idle.
+                    Text(L10n.labelSweepExplanation(provider: FoodLabelProviderSettings.selected))
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if controller.isRunning {
                     LabelSweepRunningSection(progress: controller.progress)
@@ -42,7 +47,7 @@ struct LabelUnlabeledFoodsView: View {
             .padding(.bottom, 24)
         }
         .ledgerScreenBackground()
-        .navigationTitle(L10n.labelUnlabeledFoods)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

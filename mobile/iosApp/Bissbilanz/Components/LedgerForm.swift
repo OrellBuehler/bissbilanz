@@ -314,6 +314,8 @@ private struct LedgerCalendar: View {
         .datePickerStyle(.graphical)
         .labelsHidden()
         .tint(Ledger.ink)
+        // Month and weekday names in the app's language, like the chip.
+        .environment(\.locale, LedgerDateFormat.locale)
     }
 }
 
