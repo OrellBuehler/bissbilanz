@@ -1,152 +1,165 @@
 import SwiftUI
 
+/// Favourite foods and recipes as picker rows under underline tabs: a row
+/// opens the full log form, the accent "+" logs one serving to the meal the
+/// clock suggests, and a long press offers edit and unfavourite.
 struct FavoritesView: View {
+    enum Tab: Hashable {
+        case foods
+        case recipes
+    }
+
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(EntryRepository.self) private var entryRepository
+    /// Pushed (the dashboard's "Show all", Settings) rather than a tab root:
+    /// the native bar stays then, with its back button and title.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var favoriteFoods: [Food] = []
     @State private var favoriteRecipes: [Recipe] = []
     @State private var isLoading = true
-    @State private var selectedTab = 0
+    @State private var selectedTab: Tab = .foods
     @State private var selectedFood: Food?
     @State private var editingFood: Food?
     @State private var selectedRecipe: Recipe?
     @State private var toastMessage: String?
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-    ]
-
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("", selection: $selectedTab) {
-                    Text("\(L10n.foods) (\(favoriteFoods.count))").tag(0)
-                    Text("\(L10n.recipes) (\(favoriteRecipes.count))").tag(1)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 18) {
+                    if !isPresented {
+                        LedgerScreenHeader(title: L10n.favorites)
+                    }
+                    LedgerUnderlineTabs(selection: $selectedTab, tabs: [Tab.foods, .recipes]) { tabTitle($0) }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.top, 8)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, isPresented ? 12 : 8)
 
-                if isLoading {
-                    LoadingView()
-                } else {
-                    switch selectedTab {
-                    case 0:
-                        foodsTab
-                    case 1:
-                        recipesTab
-                    default:
-                        EmptyView()
+                Group {
+                    if isLoading {
+                        LoadingView()
+                    } else {
+                        switch selectedTab {
+                        case .foods: foodsTab
+                        case .recipes: recipesTab
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .ledgerScreenBackground()
+            .ledgerStatusBarBackground()
             .navigationTitle(L10n.favorites)
+            .ledgerNavigationBar(isRoot: !isPresented)
             .refreshable { await loadFavorites() }
             .toast(message: $toastMessage)
             .sheet(item: $selectedFood) { food in
                 LogFoodSheet(food: food, date: DateFormatting.today, showsDetailsLink: true)
+                    .ledgerSheet()
             }
             .sheet(item: $editingFood) { food in
                 FoodEditSheet(food: food) { _ in
                     Task { await loadFavorites() }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $selectedRecipe) { recipe in
                 LogRecipeSheet(recipe: recipe) {
                     Task { await loadFavorites() }
                 }
+                .ledgerSheet()
             }
             .task { await loadFavorites() }
+            #if DEBUG
+                .modifier(StoreScreenshotLoggingHook())
+            #endif
         }
     }
 
+    private func tabTitle(_ tab: Tab) -> String {
+        switch tab {
+        case .foods: "\(L10n.foods) (\(favoriteFoods.count))"
+        case .recipes: "\(L10n.recipes) (\(favoriteRecipes.count))"
+        }
+    }
+
+    @ViewBuilder
     private var foodsTab: some View {
-        Group {
-            if favoriteFoods.isEmpty {
-                ContentUnavailableView(
-                    L10n.noFavorites,
-                    systemImage: "star",
-                    description: Text(L10n.markFavoritesHint)
-                )
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(favoriteFoods) { food in
-                            FavoriteCard(
-                                name: food.name,
-                                brand: food.brand,
-                                calories: Int(food.calories),
-                                protein: Int(food.protein),
-                                imageUrl: food.imageUrl,
-                                onTap: {
-                                    selectedFood = food
-                                },
-                                onQuickLog: {
-                                    Task { await quickLogFood(food) }
-                                }
-                            )
-                            // Same split as the food search list: tap logs,
-                            // long-press names the choices.
-                            .contextMenu {
-                                Button {
-                                    selectedFood = food
-                                } label: {
-                                    Label(L10n.logFood, systemImage: "plus.circle")
-                                }
-                                Button {
-                                    editingFood = food
-                                } label: {
-                                    Label(L10n.editFood, systemImage: "pencil")
-                                }
-                                Button {
-                                    Task { await removeFavorite(food) }
-                                } label: {
-                                    Label(L10n.removeFromFavorites, systemImage: "star.slash")
-                                }
-                            }
+        if favoriteFoods.isEmpty {
+            emptyState(L10n.markFavoritesHint)
+        } else {
+            List {
+                ForEach(favoriteFoods) { food in
+                    FavoriteRow(
+                        name: food.name,
+                        brand: food.brand,
+                        calories: food.calories,
+                        protein: food.protein,
+                        carbs: food.carbs,
+                        fat: food.fat,
+                        imageUrl: food.imageUrl,
+                        onTap: { selectedFood = food },
+                        onQuickLog: { Task { await quickLogFood(food) } }
+                    )
+                    // Same split as the food search list: tap logs,
+                    // long-press names the choices.
+                    .contextMenu {
+                        Button {
+                            Task { selectedFood = food }
+                        } label: {
+                            Label(L10n.logFood, systemImage: "plus.circle")
+                        }
+                        Button {
+                            Task { editingFood = food }
+                        } label: {
+                            Label(L10n.editFood, systemImage: "pencil")
+                        }
+                        Button {
+                            Task { await removeFavorite(food) }
+                        } label: {
+                            Label(L10n.removeFromFavorites, systemImage: "star.slash")
                         }
                     }
-                    .padding()
+                    .ledgerListRow()
                 }
-                .brandScreen()
             }
+            .ledgerList()
         }
     }
 
+    @ViewBuilder
     private var recipesTab: some View {
-        Group {
-            if favoriteRecipes.isEmpty {
-                ContentUnavailableView(
-                    L10n.noFavorites,
-                    systemImage: "star",
-                    description: Text(L10n.markRecipeFavoritesHint)
-                )
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(favoriteRecipes) { recipe in
-                            FavoriteCard(
-                                name: recipe.name,
-                                brand: nil,
-                                calories: recipe.caloriesPerServing.map { Int($0) } ?? 0,
-                                protein: recipe.proteinPerServing.map { Int($0) } ?? 0,
-                                imageUrl: recipe.imageUrl,
-                                onTap: {
-                                    selectedRecipe = recipe
-                                },
-                                onQuickLog: {
-                                    Task { await quickLogRecipe(recipe) }
-                                }
-                            )
-                        }
-                    }
-                    .padding()
+        if favoriteRecipes.isEmpty {
+            emptyState(L10n.markRecipeFavoritesHint)
+        } else {
+            List {
+                ForEach(favoriteRecipes) { recipe in
+                    FavoriteRow(
+                        name: recipe.name,
+                        brand: nil,
+                        calories: recipe.caloriesPerServing ?? 0,
+                        protein: recipe.proteinPerServing ?? 0,
+                        carbs: recipe.carbsPerServing ?? 0,
+                        fat: recipe.fatPerServing ?? 0,
+                        imageUrl: recipe.imageUrl,
+                        onTap: { selectedRecipe = recipe },
+                        onQuickLog: { Task { await quickLogRecipe(recipe) } }
+                    )
+                    .ledgerListRow()
                 }
-                .brandScreen()
             }
+            .ledgerList()
+        }
+    }
+
+    /// Scrollable so pull-to-refresh still works on an empty tab.
+    private func emptyState(_ message: String) -> some View {
+        ScrollView {
+            LedgerEmptyState(title: L10n.noFavorites, message: message)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
         }
     }
 
@@ -211,94 +224,48 @@ struct FavoritesView: View {
     }
 }
 
-struct FavoriteCard: View {
+/// A favourite as the two-line picker row — name over the brand and mono
+/// macros, mono calories — with the accent "+" that logs one serving.
+struct FavoriteRow: View {
     let name: String
     let brand: String?
-    let calories: Int
-    let protein: Int
+    let calories: Double
+    let protein: Double
+    let carbs: Double
+    let fat: Double
     var imageUrl: String?
     let onTap: () -> Void
-    var onQuickLog: (() -> Void)?
+    let onQuickLog: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: onTap) {
+                LedgerFoodRowContent(
+                    name: name,
+                    brand: brand,
+                    calories: calories,
+                    protein: protein,
+                    carbs: carbs,
+                    fat: fat,
+                    imageUrl: imageUrl
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabelText)
+            .accessibilityAddTraits(.isButton)
 
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+            LedgerAddButton(accessibilityLabel: L10n.quickLogFoodAccessibility(name), action: onQuickLog)
+                .padding(.trailing, -10)
+        }
     }
 
     private var accessibilityLabelText: String {
         var parts = [name]
-        if let brand { parts.append(brand) }
-        parts.append(L10n.caloriesAmount(calories))
-        parts.append(MacroSpokenSummary.gramsPart(L10n.protein, Double(protein)))
+        if let brand, !brand.isEmpty { parts.append(brand) }
+        parts.append(MacroSpokenSummary.macros(calories: calories, protein: protein, carbs: carbs, fat: fat))
         return parts.joined(separator: ", ")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(action: onTap) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if imageUrl != nil {
-                        FoodImageView(imageUrl: imageUrl)
-                            .frame(height: 56)
-                            .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .accessibilityHidden(true)
-                    }
-
-                    Text(name)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .foregroundStyle(.primary)
-
-                    if let brand {
-                        Text(brand)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    HStack {
-                        Text("\(calories) cal")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .foregroundStyle(accessibleColor(.calories))
-                        Spacer()
-                        Text("P\(protein)")
-                            .font(.caption2)
-                            .foregroundStyle(accessibleColor(.protein))
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabelText)
-
-            if let onQuickLog {
-                Button(action: onQuickLog) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                            .font(.caption2)
-                        Text(L10n.quickLog)
-                            .font(.caption2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(Color.accentColor.opacity(0.12))
-                    .foregroundStyle(Color.accentColor)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.quickLogFoodAccessibility(name))
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
-        .card(padding: Brand.Spacing.compact)
     }
 }
 

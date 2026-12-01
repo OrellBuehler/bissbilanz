@@ -8,18 +8,6 @@ enum DateFormatting {
         return f
     }()
 
-    private static let displayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        return f
-    }()
-
-    private static let monthYearFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "MMMM yyyy"
-        return f
-    }()
-
     private static let isoDateTimeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
@@ -134,12 +122,38 @@ enum DateFormatting {
         return date
     }
 
-    static func displayString(from date: Date) -> String {
-        displayFormatter.string(from: date)
+    /// The language the app runs in, with the device's region: dates are
+    /// written in the language of the text around them, not the region's (a
+    /// German app on an English-region phone printed "December"). The app
+    /// stores its language under "app_locale" (the Settings picker, or the
+    /// `-app_locale` launch argument); before that, and in the widgets, it is
+    /// the first of the device's languages the app ships, else English.
+    static var displayLocale: Locale {
+        let region = Locale.current.region?.identifier ?? "CH"
+        return Locale(identifier: "\(appLanguage)_\(region)")
     }
 
+    /// The app's language alone, for figures: a German app writes "17,5" like
+    /// the Android app, whatever the region's own convention.
+    static var numberLocale: Locale {
+        Locale(identifier: appLanguage)
+    }
+
+    private static var appLanguage: String {
+        let shipped = ["en", "de"]
+        return UserDefaults.standard.string(forKey: "app_locale")
+            ?? Locale.preferredLanguages.map { String($0.prefix(2)) }.first { shipped.contains($0) }
+            ?? "en"
+    }
+
+    /// "1 Dec 2026" / "1. Dez. 2026".
+    static func displayString(from date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(displayLocale))
+    }
+
+    /// "December 2026" / "Dezember 2026".
     static func monthYear(from date: Date) -> String {
-        monthYearFormatter.string(from: date)
+        date.formatted(.dateTime.month(.wide).year().locale(displayLocale))
     }
 
     /// The span every client lets an entry be dated into, matching the server's

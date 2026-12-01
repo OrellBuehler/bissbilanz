@@ -3,6 +3,8 @@ import SwiftUI
 /// The conversation under the summary of a task Claude processed on the
 /// server and, while one is possible, the box to reply to it. Only a task that
 /// carries a `claudeThread` gets one; every other task looks as it always did.
+/// A typographic transcript: the user's requests as raised blocks, the
+/// answers as plain text on the ground.
 struct AiTaskThreadView: View {
     @Environment(AiTaskStore.self) private var store
 
@@ -39,7 +41,7 @@ struct AiTaskThreadView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(thread.messages) { message in
                 AiTaskThreadMessageRow(message: message)
             }
@@ -82,13 +84,13 @@ struct AiTaskThreadView: View {
                 } label: {
                     Label(L10n.aiTasksReplyLabel, systemImage: "arrowshape.turn.up.left")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.ledgerSecondary)
                 .controlSize(.small)
             }
         } else if let reason = thread.shownBlockedReason {
             Label(L10n.aiTasksReplyBlocked(reason), systemImage: "info.circle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
     }
 
@@ -97,57 +99,58 @@ struct AiTaskThreadView: View {
             ProgressView()
                 .controlSize(.small)
             Text(correction == .retrying ? L10n.aiTasksClaudeState(.retrying) : L10n.aiTasksReplyWorking)
-                .font(.footnote)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
-        .foregroundStyle(.blue)
         .accessibilityElement(children: .combine)
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TextField(L10n.aiTasksReplyPlaceholder, text: $text, axis: .vertical)
-                .font(.footnote)
-                .lineLimit(2 ... 6)
-                .focused($isFocused)
-                .disabled(isSending)
-                .padding(8)
-                .background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .accessibilityLabel(L10n.aiTasksReplyLabel)
-                .onAppear {
-                    guard focusOnAppear else { return }
-                    focusOnAppear = false
-                    isFocused = true
-                }
-                .onChange(of: text) { _, newValue in
-                    let clamped = AiTaskReplyDraft.clamped(newValue)
-                    guard clamped == newValue else {
-                        text = clamped
-                        return
+        VStack(alignment: .leading, spacing: 8) {
+            LedgerFieldChrome {
+                TextField(L10n.aiTasksReplyPlaceholder, text: $text, axis: .vertical)
+                    .ledgerType(.bodyDense)
+                    .lineLimit(2 ... 6)
+                    .focused($isFocused)
+                    .disabled(isSending)
+                    .padding(.vertical, 10)
+                    .accessibilityLabel(L10n.aiTasksReplyLabel)
+                    .onAppear {
+                        guard focusOnAppear else { return }
+                        focusOnAppear = false
+                        isFocused = true
                     }
-                    store.setReplyText(newValue, for: task.id)
-                }
-                .onChange(of: isFocused) { _, focused in
-                    // Left empty, the box folds back into the Reply button.
-                    if !focused, AiTaskReplyDraft.trimmed(text).isEmpty, !isSending {
-                        isComposing = false
+                    .onChange(of: text) { _, newValue in
+                        let clamped = AiTaskReplyDraft.clamped(newValue)
+                        guard clamped == newValue else {
+                            text = clamped
+                            return
+                        }
+                        store.setReplyText(newValue, for: task.id)
                     }
-                }
+                    .onChange(of: isFocused) { _, focused in
+                        // Left empty, the box folds back into the Reply button.
+                        if !focused, AiTaskReplyDraft.trimmed(text).isEmpty, !isSending {
+                            isComposing = false
+                        }
+                    }
+            }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if !text.isEmpty {
                     Text(verbatim: "\(AiTaskReplyDraft.length(text))/\(AiTaskReplyDraft.maxLength)")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.secondary)
                 }
             }
             if let failure = composerState.failure {
                 Text(L10n.aiTasksReplyFailure(failure))
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
             }
             Button {
                 Task { await send() }
@@ -156,15 +159,15 @@ struct AiTaskThreadView: View {
                     if isSending {
                         ProgressView()
                             .controlSize(.small)
+                            .tint(Ledger.onInk)
                     } else {
                         Image(systemName: "paperplane.fill")
                             .accessibilityHidden(true)
                     }
                     Text(L10n.aiTasksReplySend)
                 }
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.ledgerPrimaryWide)
             .disabled(!canSend)
         }
     }
@@ -184,70 +187,61 @@ struct AiTaskThreadView: View {
     }
 }
 
-/// One message: the user's own sit muted and indented from the left, Claude's
-/// are tinted and say what they did to the meal.
+/// One message: the user's own as a raised block, Claude's as plain text on
+/// the ground under a line that says who answered and what it did to the meal.
 private struct AiTaskThreadMessageRow: View {
     let message: AiTaskThreadMessage
 
-    private var tint: Color {
-        message.replyOutcome == .failed ? .orange : .purple
-    }
-
     var body: some View {
         if message.isFromUser {
-            userBubble
+            userBlock
         } else {
-            answerBubble
+            answer
         }
     }
 
-    private var userBubble: some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private var userBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(L10n.aiTasksReplyYou)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
+                .ledgerType(.eyebrow)
+                .foregroundStyle(Ledger.secondary)
             Text(message.text)
-                .font(.footnote)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.secondary.opacity(0.12))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .padding(.leading, 24)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Ledger.raised, in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    private var answerBubble: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private var answer: some View {
+        VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { badges }
+                HStack(spacing: 10) { badges }
                 VStack(alignment: .leading, spacing: 4) { badges }
             }
             Text(message.text)
-                .font(.footnote)
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(tint.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(tint.opacity(0.3), lineWidth: 1)
-        }
-        .padding(.trailing, 24)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private var badges: some View {
-        Label(L10n.aiTasksReplyClaude, systemImage: "sparkles")
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.purple)
+        Text(L10n.aiTasksReplyClaude)
+            .ledgerType(.eyebrow)
+            .foregroundStyle(Ledger.ink)
         switch message.replyOutcome {
         case .changed:
-            ReplyOutcomeChip(text: L10n.aiTasksReplyChanged, systemImage: "checkmark.circle.fill", tint: .green)
+            LedgerStatusText(text: L10n.aiTasksReplyChanged, systemImage: "checkmark", tint: Ledger.positive)
         case .failed:
-            ReplyOutcomeChip(text: L10n.aiTasksReplyFailed, systemImage: "exclamationmark.triangle.fill", tint: .orange)
+            LedgerStatusText(text: L10n.aiTasksReplyFailed, systemImage: "exclamationmark.triangle", tint: Ledger.warning)
         case .answered:
             EmptyView()
         }
@@ -257,31 +251,10 @@ private struct AiTaskThreadMessageRow: View {
     }
 }
 
-private struct ReplyOutcomeChip: View {
-    let text: String
-    let systemImage: String
-    let tint: Color
-
-    var body: some View {
-        Label(text, systemImage: systemImage)
-            .font(.caption2.weight(.semibold))
-            .lineLimit(1)
-            .foregroundStyle(tint)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(tint.opacity(0.12))
-            .clipShape(Capsule())
-    }
-}
-
-/// The "New" capsule on an unread dismissal, a task with an unread answer, and the answer itself.
+/// The "New" mark on an unread dismissal, a task with an unread answer, and
+/// the answer itself: accent text, no fill.
 struct UnreadChip: View {
     var body: some View {
-        Text(L10n.aiTasksUnread)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.accentColor.opacity(0.15))
-            .clipShape(Capsule())
+        LedgerStatusText(text: L10n.aiTasksUnread, tint: Ledger.accent)
     }
 }

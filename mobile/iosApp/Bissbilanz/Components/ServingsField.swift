@@ -1,59 +1,38 @@
 import SwiftUI
 
-/// Serving multiplier control: a decimal field for exact amounts next to a
-/// stepper for quick nudges. The stepper on its own moved in quarters, so
-/// portions like 0.2x or a third of a pack were not expressible.
+/// The serving multiplier as a `LedgerStepper` whose value is also a field:
+/// minus and plus nudge by half a serving, and an exact amount (0.2×, a
+/// third of a pack) can be typed. Sits beside the save or log button in a
+/// bottom bar, like the amount stepper of Food detail.
 struct ServingsField: View {
     @Binding var servings: Double
+    /// 44 inline, 52 in a bottom bar.
+    var height: CGFloat = Ledger.Metric.largeControlHeight
 
     /// Wide enough for any real portion, narrow enough that a mistyped
     /// multiplier can't produce an absurd entry.
     private static let range = 0.01 ... 100.0
-
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
+    private static let step = 0.5
 
     var body: some View {
-        HStack {
-            Text(L10n.servings)
-            Spacer()
-            TextField("1", text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .focused($isFocused)
-                .frame(maxWidth: 72)
-                .accessibilityLabel(L10n.servings)
-            Text("x")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Stepper(L10n.servings, value: $servings, in: Self.range, step: 0.25)
-                .labelsHidden()
-                .accessibilityLabel(L10n.servings)
-                .accessibilityValue(MacroFormat.servings(servings))
-        }
-        .onAppear { text = MacroFormat.servings(servings) }
-        .onChange(of: text) { _, newValue in
-            guard let parsed = Self.parse(newValue) else { return }
-            servings = min(max(parsed, Self.range.lowerBound), Self.range.upperBound)
-        }
-        .onChange(of: servings) { _, newValue in
-            // Only rewrite the field when something else moved the value —
-            // rewriting it mid-typing would fight the cursor.
-            guard Self.parse(text) != newValue else { return }
-            text = MacroFormat.servings(newValue)
-        }
-        .onChange(of: isFocused) { _, focused in
-            // Settle the field once editing ends, so a half-typed or empty
-            // value doesn't sit there over a multiplier that is actually in
-            // effect.
-            if !focused { text = MacroFormat.servings(servings) }
-        }
+        LedgerStepper(
+            value: "\(MacroFormat.servings(servings)) \u{00D7}",
+            accessibilityLabel: L10n.servings,
+            accessibilityValue: MacroFormat.servings(servings),
+            canDecrement: servings > Self.step,
+            canIncrement: servings < Self.range.upperBound,
+            height: height,
+            onDecrement: { step(by: -Self.step) },
+            onIncrement: { step(by: Self.step) },
+            entry: LedgerStepperEntry(number: MacroFormat.servings(servings), suffix: "\u{00D7}") { amount in
+                servings = min(max(amount, Self.range.lowerBound), Self.range.upperBound)
+            }
+        )
     }
 
-    /// Accepts a comma as the decimal separator — a German keyboard's decimal
-    /// pad offers one, and `Double.init` won't take it.
-    private static func parse(_ text: String) -> Double? {
-        Double(text.replacingOccurrences(of: ",", with: "."))
+    /// Steps land on whole half servings, so a typed 1.2 moves to 1.5 or 1.
+    private func step(by delta: Double) {
+        let next = ((servings + delta) / Self.step).rounded() * Self.step
+        servings = min(max(next, Self.step), Self.range.upperBound)
     }
 }

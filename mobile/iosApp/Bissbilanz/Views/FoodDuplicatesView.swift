@@ -25,27 +25,35 @@ struct FoodDuplicatesView: View {
                 LoadingView()
             } else if let error {
                 ErrorView(error: error) { Task { await loadDuplicates() } }
-            } else if groups.isEmpty {
-                ContentUnavailableView(
-                    L10n.foodsDuplicatesTitle,
-                    systemImage: "checkmark.circle",
-                    description: Text(L10n.foodsDuplicatesEmpty)
-                )
             } else {
-                List {
-                    Section {
-                        Text(L10n.foodsDuplicatesDescription)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        if groups.isEmpty {
+                            LedgerEmptyState(title: L10n.foodsDuplicatesTitle, message: L10n.foodsDuplicatesEmpty)
+                        } else {
+                            Text(L10n.foodsDuplicatesDescription)
+                                .ledgerType(.bodyDense)
+                                .foregroundStyle(Ledger.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            ForEach(groups) { group in
+                                FoodDuplicateGroupView(
+                                    title: reasonText(group.reason),
+                                    group: group,
+                                    isLoading: loadingGroupId == group.id,
+                                    isDisabled: loadingGroupId != nil
+                                ) {
+                                    Task { await openMerge(group) }
+                                }
+                            }
+                        }
                     }
-                    ForEach(groups) { group in
-                        groupSection(group)
-                    }
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
                 }
-                .brandForm()
-                .listStyle(.insetGrouped)
             }
         }
+        .ledgerScreenBackground()
         .navigationTitle(L10n.foodsDuplicatesTitle)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await loadDuplicates() }
@@ -56,38 +64,12 @@ struct FoodDuplicatesView: View {
                 toastMessage = L10n.foodsMergeSuccess
                 Task { await loadDuplicates() }
             }
+            .ledgerSheet()
         }
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}
         } message: {
             if let errorMessage { Text(errorMessage) }
-        }
-    }
-
-    private func groupSection(_ group: FoodDuplicateGroup) -> some View {
-        Section(reasonText(group.reason)) {
-            ForEach(group.foods) { food in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name)
-                    if let brand = food.brand, !brand.isEmpty {
-                        Text(brand)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Button {
-                Task { await openMerge(group) }
-            } label: {
-                HStack {
-                    Label(L10n.foodsDuplicatesResolve, systemImage: "arrow.triangle.merge")
-                    if loadingGroupId == group.id {
-                        Spacer()
-                        ProgressView()
-                    }
-                }
-            }
-            .disabled(loadingGroupId != nil)
         }
     }
 
@@ -137,5 +119,51 @@ struct FoodDuplicatesView: View {
             return
         }
         mergeCandidates = FoodMergeCandidates(foods: foods)
+    }
+}
+
+/// One candidate group as a ledger: why the foods look alike as the header
+/// (with the count), a two-line row per food, and the outlined "Resolve"
+/// that opens the merge review.
+private struct FoodDuplicateGroupView: View {
+    let title: String
+    let group: FoodDuplicateGroup
+    let isLoading: Bool
+    let isDisabled: Bool
+    let onResolve: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(title) {
+                LedgerSectionTotal("\(group.foods.count)")
+            }
+            ForEach(group.foods) { food in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(food.name)
+                        .ledgerType(.body)
+                        .foregroundStyle(Ledger.ink)
+                    if let brand = food.brand, !brand.isEmpty {
+                        Text(brand)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: Ledger.Metric.rowHeight, alignment: .leading)
+                .ledgerDivider()
+                .accessibilityElement(children: .combine)
+            }
+            Button(action: onResolve) {
+                HStack(spacing: 8) {
+                    if isLoading {
+                        ProgressView()
+                    }
+                    Label(L10n.foodsDuplicatesResolve, systemImage: "arrow.triangle.merge")
+                }
+            }
+            .buttonStyle(.ledgerSecondary)
+            .disabled(isDisabled)
+            .padding(.top, 14)
+        }
     }
 }

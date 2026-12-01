@@ -1,161 +1,201 @@
 import SwiftUI
 
-/// Nutri-Score, NOVA group, additives and ingredients for a food — shown
-/// wherever a food's own detail is visible (`FoodDetailView`, the log food
-/// sheet). Hidden entirely when none of the four are present.
-struct FoodQualitySection: View {
+/// Nutri-Score, NOVA group, additives and ingredients of a food as ledger rows
+/// under the caller's "Quality" header (food detail, the log form). Each row
+/// is a `LedgerRow`; the scale letters sit on the official Nutri-Score and NOVA
+/// colours (tokens in `Ledger`), the rest of the language stays ink.
+struct FoodQualityRows: View {
     let food: Food
 
-    @State private var ingredientsExpanded = false
+    static func hasContent(_ food: Food) -> Bool {
+        food.nutriScore != nil || food.novaGroup != nil
+            || !(food.additives?.isEmpty ?? true) || !(food.ingredientsText?.isEmpty ?? true)
+    }
 
     var body: some View {
-        if food.nutriScore != nil || food
-            .novaGroup != nil || !(food.additives?.isEmpty ?? true) || !(food.ingredientsText?.isEmpty ?? true)
-        {
-            Section(L10n.quality) {
-                if let nutriScore = food.nutriScore {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.nutriScore)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        nutriScoreBadge(nutriScore)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(L10n.nutriScore)
-                            .accessibilityValue(nutriScore.uppercased())
-                    }
-                    .padding(.vertical, 4)
+        VStack(alignment: .leading, spacing: 0) {
+            if let nutriScore = food.nutriScore {
+                FoodQualityScaleRow(label: L10n.nutriScore, suffix: nil, value: nutriScore.uppercased()) {
+                    NutriScoreLetters(score: nutriScore)
                 }
-                if let novaGroup = food.novaGroup {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.novaGroup)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        novaGroupBadge(novaGroup)
-                            .accessibilityElement(children: .combine)
-                    }
-                    .padding(.vertical, 4)
+            }
+            if let novaGroup = food.novaGroup, (1 ... 4).contains(novaGroup) {
+                FoodQualityScaleRow(
+                    label: L10n.novaGroup,
+                    suffix: L10n.novaGroupDescription(novaGroup),
+                    value: "\(novaGroup)"
+                ) {
+                    FoodQualityScaleMark(
+                        text: String(novaGroup),
+                        fill: Ledger.nova[novaGroup - 1],
+                        textColor: Ledger.onNova[novaGroup - 1]
+                    )
                 }
-                if let additives = food.additives, !additives.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text(L10n.additives)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text("\(additives.count)")
-                                .font(.caption2)
-                                .fontWeight(.bold)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.red.opacity(0.15))
-                                .foregroundStyle(.red)
-                                .clipShape(Capsule())
-                        }
-                        .accessibilityElement(children: .combine)
-                        ForEach(additives, id: \.self) { additive in
-                            Text(formatAdditive(additive))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
+            }
+            if let additives = food.additives, !additives.isEmpty {
+                FoodAdditivesRows(additives: additives)
+            }
+            if let ingredients = food.ingredientsText, !ingredients.isEmpty {
+                FoodIngredientsRow(text: ingredients)
+            }
+        }
+    }
+}
+
+/// A quality row: label (and suffix) left, a scale mark right, hairline below.
+private struct FoodQualityScaleRow<Mark: View>: View {
+    let label: String
+    let suffix: String?
+    let value: String
+    @ViewBuilder let mark: Mark
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(label)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                if let suffix {
+                    Text(suffix)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                        .lineLimit(2)
                 }
-                if let ingredients = food.ingredientsText, !ingredients.isEmpty {
-                    ingredientsRow(ingredients)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            mark
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: Ledger.Metric.detailRowHeight)
+        .ledgerDivider()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue([value, suffix].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// The five Nutri-Score letters in mono, the food's own one on its colour.
+private struct NutriScoreLetters: View {
+    let score: String
+
+    private static let letters = ["A", "B", "C", "D", "E"]
+
+    var body: some View {
+        let active = Self.letters.firstIndex { $0.caseInsensitiveCompare(score) == .orderedSame }
+        HStack(spacing: 2) {
+            ForEach(Self.letters.indices, id: \.self) { index in
+                if index == active {
+                    FoodQualityScaleMark(
+                        text: Self.letters[index],
+                        fill: Ledger.nutriScore[index],
+                        textColor: Ledger.onNutriScore[index]
+                    )
+                } else {
+                    Text(Self.letters[index])
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.tertiary)
+                        .frame(width: 22, height: 22)
                 }
             }
         }
     }
+}
 
-    private func nutriScoreBadge(_ score: String) -> some View {
-        let letters = ["A", "B", "C", "D", "E"]
-        let colors: [Color] = [
-            Color(red: 0.01, green: 0.51, blue: 0.25),
-            Color(red: 0.52, green: 0.73, blue: 0.18),
-            Color(red: 1.0, green: 0.80, blue: 0.01),
-            Color(red: 0.93, green: 0.51, blue: 0.0),
-            Color(red: 0.90, green: 0.24, blue: 0.07),
-        ]
-        let activeIndex = letters.firstIndex(where: { $0.caseInsensitiveCompare(score) == .orderedSame }) ?? -1
+/// One letter or number on a scale colour: 22 square, radius 4, mono.
+private struct FoodQualityScaleMark: View {
+    let text: String
+    let fill: Color
+    let textColor: Color
 
-        return HStack(spacing: 4) {
-            ForEach(Array(zip(letters.indices, letters)), id: \.0) { index, letter in
-                let isActive = index == activeIndex
-                Text(letter)
-                    .font(isActive ? .body : .caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(isActive ? .white : colors[index].opacity(0.5))
-                    .frame(width: isActive ? 36 : 28, height: isActive ? 36 : 28)
-                    .background(isActive ? colors[index] : colors[index].opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+    var body: some View {
+        Text(text)
+            .font(.geistMono(12, weight: .semibold, relativeTo: .caption))
+            .foregroundStyle(textColor)
+            .frame(width: 22, height: 22)
+            .background(fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }
+}
+
+/// "Additives 3", then each additive on its own secondary line.
+private struct FoodAdditivesRows: View {
+    let additives: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            LedgerRow(
+                label: L10n.additives,
+                value: "\(additives.count)",
+                minHeight: Ledger.Metric.detailRowHeight,
+                showsDivider: false
+            )
+            ForEach(additives, id: \.self) { additive in
+                Text(Self.format(additive))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
             }
         }
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ledgerDivider()
     }
 
-    private func novaGroupBadge(_ group: Int) -> some View {
-        let info: (String, Color) = switch group {
-        case 1: (L10n.novaGroupDescription(1), Color(red: 0.01, green: 0.51, blue: 0.25))
-        case 2: (L10n.novaGroupDescription(2), Color(red: 1.0, green: 0.80, blue: 0.01))
-        case 3: (L10n.novaGroupDescription(3), Color(red: 0.93, green: 0.51, blue: 0.0))
-        case 4: (L10n.novaGroupDescription(4), Color(red: 0.90, green: 0.24, blue: 0.07))
-        default: (L10n.novaGroupDescription(group), Color.secondary)
-        }
-
-        return HStack(spacing: 10) {
-            Text("\(group)")
-                .font(.body)
-                .fontWeight(.bold)
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(info.1)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-            Text(info.0)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(info.1)
-        }
-    }
-
-    private func formatAdditive(_ raw: String) -> String {
+    static func format(_ raw: String) -> String {
         var text = raw.trimmingCharacters(in: .whitespaces)
         if text.hasPrefix("en:") { text = String(text.dropFirst(3)) }
         let parts = text.components(separatedBy: " - ")
         if parts.count >= 2 {
-            return "\(parts[0].trimmingCharacters(in: .whitespaces).uppercased()) - \(parts[1].trimmingCharacters(in: .whitespaces).capitalized)"
+            let code = parts[0].trimmingCharacters(in: .whitespaces).uppercased()
+            let name = parts[1].trimmingCharacters(in: .whitespaces).capitalized
+            return "\(code) - \(name)"
         }
         return text.uppercased()
     }
+}
 
-    private func ingredientsRow(_ text: String) -> some View {
-        let isLong = text.count > 150
-        return VStack(alignment: .leading, spacing: 6) {
+/// The ingredients text under its label; a long list folds to three lines.
+private struct FoodIngredientsRow: View {
+    let text: String
+
+    @State private var isExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isLong: Bool {
+        text.count > 150
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
             if isLong {
                 Button {
-                    withAnimation { ingredientsExpanded.toggle() }
+                    withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
                 } label: {
                     HStack {
-                        Text(L10n.ingredients)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Image(systemName: ingredientsExpanded ? "chevron.up" : "chevron.down")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        label
+                        LedgerRowMark(systemImage: isExpanded ? "chevron.up" : "chevron.down")
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ledgerPress)
                 .accessibilityLabel(L10n.ingredients)
-                .accessibilityValue(ingredientsExpanded ? L10n.collapse : L10n.expand)
+                .accessibilityValue(isExpanded ? L10n.collapse : L10n.expand)
             } else {
-                Text(L10n.ingredients)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                label
             }
             Text(text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(isLong && !ingredientsExpanded ? 3 : nil)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .lineLimit(isLong && !isExpanded ? 3 : nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ledgerDivider()
+    }
+
+    private var label: some View {
+        Text(L10n.ingredients)
+            .ledgerType(.bodyDense)
+            .foregroundStyle(Ledger.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

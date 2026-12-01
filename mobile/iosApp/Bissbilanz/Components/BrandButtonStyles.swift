@@ -1,56 +1,32 @@
 import SwiftUI
 
+/// Press feedback for tappable blocks that keep their own look: they dim.
 struct PressableStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.94 : 1)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 
+/// Full-width primary action: the Ledger primary button (solid ink, on-ink
+/// text). `fill` and `foreground` are kept for older call sites and ignored.
 struct PrimaryButtonStyle: ButtonStyle {
-    var fill: Color = Brand.accent
-    var foreground: Color = Brand.onAccent
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var fill: Color = Ledger.ink
+    var foreground: Color = Ledger.onInk
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.brand(.headline, weight: .semibold))
-            .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 20)
-            .background(
-                fill.opacity(isEnabled ? 1 : 0.35),
-                in: RoundedRectangle(cornerRadius: Brand.Radius.control, style: .continuous)
-            )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
+        LedgerButtonStyle(kind: .primary, fullWidth: true).makeBody(configuration: configuration)
+            .controlSize(.large)
     }
 }
 
+/// Full-width secondary action: the Ledger outlined button.
 struct SoftButtonStyle: ButtonStyle {
-    var tint: Color = Brand.accent
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var tint: Color = Ledger.ink
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.brand(.headline, weight: .semibold))
-            .foregroundStyle(tint.opacity(isEnabled ? 1 : 0.5))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 20)
-            .background(
-                tint.opacity(0.14),
-                in: RoundedRectangle(cornerRadius: Brand.Radius.control, style: .continuous)
-            )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
+        LedgerButtonStyle(kind: .secondary, fullWidth: true).makeBody(configuration: configuration)
+            .controlSize(.large)
     }
 }
 

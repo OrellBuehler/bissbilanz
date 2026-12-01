@@ -20,12 +20,18 @@ struct DashboardLayoutView: View {
 
     var body: some View {
         List {
-            ForEach(rows, id: \.self) { section in
-                row(for: section)
+            Section {
+                ForEach(rows, id: \.self) { section in
+                    row(for: section)
+                }
+                .onMove(perform: move)
+                SettingsListCaption(L10n.ledgerSettingsCardOrderHint)
+            } header: {
+                SettingsListHeader(L10n.ledgerSettingsCardOrder)
             }
-            .onMove(perform: move)
         }
-        .brandForm()
+        .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .environment(\.editMode, .constant(.active))
         .navigationTitle(L10n.dashboardLayout)
         .navigationBarTitleDisplayMode(.inline)
@@ -41,15 +47,9 @@ struct DashboardLayoutView: View {
     }
 
     private func row(for section: DashboardSection) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title(for: section))
-                Text(description(for: section))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer()
+        HStack(spacing: 12) {
+            LedgerRowLabel(label: title(for: section), supportingText: description(for: section))
+                .accessibilityElement(children: .combine)
             if section.hasVisibilityToggle {
                 Toggle("", isOn: Binding(
                     get: { section.isEnabled(in: preferences) },
@@ -59,7 +59,10 @@ struct DashboardLayoutView: View {
                 .accessibilityLabel(title(for: section))
             }
         }
+        .padding(.vertical, 10)
+        .frame(minHeight: SettingsMetric.rowHeight)
         .moveDisabled(false)
+        .ledgerListRow()
     }
 
     // MARK: - Data

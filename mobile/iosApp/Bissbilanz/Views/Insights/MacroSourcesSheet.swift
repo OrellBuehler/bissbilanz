@@ -16,21 +16,13 @@ enum MacroKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The macro's Ledger colour, for its thin bars and swatches.
     var color: Color {
         switch self {
-        case .protein: MacroColors.protein
-        case .carbs: MacroColors.carbs
-        case .fat: MacroColors.fat
-        case .fiber: MacroColors.fiber
-        }
-    }
-
-    var accessibleMacro: AccessibleMacroColor.Macro {
-        switch self {
-        case .protein: .protein
-        case .carbs: .carbs
-        case .fat: .fat
-        case .fiber: .fiber
+        case .protein: Ledger.protein
+        case .carbs: Ledger.carbs
+        case .fat: Ledger.fat
+        case .fiber: Ledger.fiber
         }
     }
 
@@ -54,12 +46,11 @@ enum MacroKind: String, CaseIterable, Identifiable {
 }
 
 /// The foods behind one Macro Balance axis: which ones contributed the most of
-/// it over the selected range, and their share of the period's total.
+/// it over the selected range and their share of the period's total, as a
+/// ledger with a bar per food in the macro's colour.
 struct MacroSourcesSheet: View {
     @Environment(BissbilanzAPI.self) private var api
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     let days: Int
     let dailyStats: [DailyStatsEntry]
@@ -76,93 +67,31 @@ struct MacroSourcesSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    content
-                } header: {
-                    Text(L10n.macroSourcesSubtitle(days: days))
-                        .textCase(nil)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                LedgerScreenHeader(eyebrow: L10n.macroSourcesTitle, title: macro.label) {
+                    Button(L10n.close) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
+                Text(L10n.macroSourcesSubtitle(days: days))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                MacroSourcesContent(
+                    foods: foods,
+                    errorMessage: errorMessage,
+                    macro: macro,
+                    periodTotal: periodTotal
+                )
             }
-            .brandForm()
-            .navigationTitle("\(L10n.macroSourcesTitle): \(macro.label)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.done) { dismiss() }
-                }
-            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 20)
+            .padding(.bottom, 32)
         }
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .task { await load() }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if let errorMessage {
-            InsightEmptyState(message: errorMessage)
-        } else if let foods {
-            if foods.isEmpty {
-                InsightEmptyState(message: L10n.macroSourcesEmpty)
-            } else {
-                let total = periodTotal
-                ForEach(Array(foods.enumerated()), id: \.element.id) { index, food in
-                    sourceRow(rank: index + 1, food: food, periodTotal: total)
-                }
-            }
-        } else {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func sourceRow(rank: Int, food: TopFoodEntry, periodTotal: Double) -> some View {
-        let amount = macro.value(food) * Double(food.count)
-        let share = periodTotal > 0 ? min(amount / periodTotal, 1) : 0
-
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(rank).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 22, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(food.foodName)
-                        .lineLimit(1)
-                    Text("\(food.count)× · \(amount.formatted(.number.precision(.fractionLength(0 ... 1)))) g")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Int((share * 100).rounded()))%")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .foregroundStyle(
-                            AccessibleMacroColor.color(macro.accessibleMacro, colorScheme: colorScheme, contrast: colorSchemeContrast)
-                        )
-                    Text(L10n.macroSourcesShareHint)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color(.systemGray5))
-                    Capsule().fill(macro.color)
-                        .frame(width: geo.size.width * share)
-                }
-            }
-            .frame(height: 4)
-            .padding(.leading, 22)
-            .accessibilityHidden(true)
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
     }
 
     private func load() async {
@@ -173,5 +102,59 @@ struct MacroSourcesSheet: View {
             if Task.isCancelled { return }
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct MacroSourcesContent: View {
+    let foods: [TopFoodEntry]?
+    let errorMessage: String?
+    let macro: MacroKind
+    let periodTotal: Double
+
+    var body: some View {
+        if let errorMessage {
+            InsightEmptyState(message: errorMessage)
+        } else if let foods {
+            if foods.isEmpty {
+                InsightEmptyState(message: L10n.macroSourcesEmpty)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    LedgerSectionHeader(L10n.ledgerInsightShareOfTotal)
+                    ForEach(Array(foods.enumerated()), id: \.element.id) { index, food in
+                        MacroSourceRow(rank: index + 1, food: food, macro: macro, periodTotal: periodTotal)
+                    }
+                }
+            }
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+        }
+    }
+}
+
+/// One food: rank, name, its share of the period's total as a bar in the
+/// macro's colour, and how often it was eaten and how much of the macro that
+/// came to.
+private struct MacroSourceRow: View {
+    let rank: Int
+    let food: TopFoodEntry
+    let macro: MacroKind
+    let periodTotal: Double
+
+    var body: some View {
+        let amount = macro.value(food) * Double(food.count)
+        let share = periodTotal > 0 ? min(amount / periodTotal, 1) : 0
+        InsightBarRow(
+            label: food.foodName,
+            value: "\(Int((share * 100).rounded()))%",
+            progress: share,
+            tint: macro.color,
+            caption: L10n.ledgerInsightSourceAmount(
+                food.count,
+                amount.formatted(.number.precision(.fractionLength(0 ... 1)).grouping(.never).locale(DateFormatting.numberLocale))
+            ),
+            rank: "\(rank)"
+        )
     }
 }

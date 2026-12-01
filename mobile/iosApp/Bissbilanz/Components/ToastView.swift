@@ -11,13 +11,13 @@ struct ToastModifier: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let message {
                     Text(message)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
+                        .ledgerType(.labelMedium)
+                        .foregroundStyle(Ledger.onInk)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Capsule())
-                        .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
+                        .padding(.vertical, 12)
+                        .background(Ledger.ink, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                        .padding(.horizontal, Ledger.Metric.screenPadding)
                         .padding(.bottom, 80)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .onAppear {

@@ -63,126 +63,72 @@ struct AIMealSheet: View {
         _mealType = State(initialValue: Self.mealForCurrentTime())
     }
 
+    /// The day the meal lands on, as the header's eyebrow.
+    private var dayEyebrow: String? {
+        DateFormatting.date(from: date).map { LedgerDateFormat.weekdayDayMonth($0) }
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker(L10n.meal, selection: $mealType) {
-                        ForEach(mealTypes, id: \.self) { meal in
-                            Text(L10n.mealName(meal)).tag(meal)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LedgerScreenHeader(eyebrow: dayEyebrow, title: L10n.aiMealEstimate) {
+                        Button(L10n.close) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
+                    }
+                    .padding(.top, 16)
+                    AIMealWhenSection(
+                        mealType: $mealType,
+                        mealTypes: mealTypes,
+                        setsTime: $setsTime,
+                        eatenTime: $eatenTime,
+                        showsTime: !appMode.isLocal,
+                        dayLabel: dayLabel
+                    )
+                    LedgerTextAreaSection(
+                        L10n.aiMealWhatDidYouEat,
+                        text: $description,
+                        prompt: L10n.aiMealDescriptionPlaceholder,
+                        lines: 4 ... 8
+                    )
+                    .onChange(of: description) { _, newValue in
+                        if newValue.count > maxAiTaskDescriptionLength {
+                            description = String(newValue.prefix(maxAiTaskDescriptionLength))
                         }
                     }
-                    .pickerStyle(.menu)
-                    if !appMode.isLocal {
-                        Toggle(L10n.aiTaskSetTime, isOn: $setsTime)
-                        if setsTime {
-                            // The picker only shows a clock, and the sheet
-                            // can be open for yesterday's day card after
-                            // midnight — name the day the time lands on.
-                            TimePickerRow(L10n.time, selection: $eatenTime, caption: dayLabel)
-                        }
+                    // Shown in Synced mode regardless (for "send to assistant"), and in
+                    // Local mode only when photo estimation can use them —
+                    // Local mode has no server to queue a task on.
+                    if !appMode.isLocal || mealEstimator.supportsPhotoInput {
+                        AIMealPhotoSection(
+                            attachedImages: $attachedImages,
+                            selectedPhotoItems: $selectedPhotoItems,
+                            estimateLimit: mealEstimator.supportsPhotoInput ? MealEstimator.maxEstimatePhotos : nil,
+                            onCamera: { showCamera = true }
+                        )
                     }
-                } footer: {
-                    if !appMode.isLocal {
-                        Text(setsTime ? L10n.aiTaskTimeOnDayHint(dayLabel) : L10n.aiTaskTimeHint)
-                    }
-                }
-
-                Section(L10n.aiMealWhatDidYouEat) {
-                    TextField(L10n.aiMealDescriptionPlaceholder, text: $description, axis: .vertical)
-                        .lineLimit(4 ... 8)
-                        .onChange(of: description) { _, newValue in
-                            if newValue.count > maxAiTaskDescriptionLength {
-                                description = String(newValue.prefix(maxAiTaskDescriptionLength))
-                            }
-                        }
-                }
-
-                // Shown in Synced mode regardless (for "send to assistant"), and in
-                // Local mode only when photo estimation can use them —
-                // Local mode has no server to queue a task on.
-                if !appMode.isLocal || mealEstimator.supportsPhotoInput {
-                    Section(L10n.aiTaskPhotoSectionTitle) {
-                        photoAttachmentRow
-                    }
-                }
-
-                // Both actions share one row, side by side, so they read as
-                // a single control group instead of two stacked bars.
-                Section {
-                    VStack(spacing: 8) {
-                        if !availabilityMessage.isEmpty {
-                            Label {
-                                Text(availabilityMessage)
-                            } icon: {
-                                Image(systemName: "sparkles")
-                            }
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-
-                        if !appMode.isLocal, isClaudeProcessor {
-                            Label {
-                                Text(claudeCaptureHint)
-                            } icon: {
-                                Image(systemName: "sparkles")
-                            }
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-
-                        if showsAssistantConnectionHint {
-                            Label {
-                                Text(L10n.aiTaskNoAssistantConnected)
-                            } icon: {
-                                Image(systemName: "person.crop.circle.badge.questionmark")
-                            }
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                            Button {
+                    if hasHints {
+                        AIMealHints(
+                            availabilityMessage: availabilityMessage,
+                            claudeHint: !appMode.isLocal && isClaudeProcessor ? claudeCaptureHint : nil,
+                            showsAssistantConnectionHint: showsAssistantConnectionHint,
+                            onConnect: {
                                 detent = .large
                                 showConnectAssistant = true
-                            } label: {
-                                Label(L10n.connectAssistantTitle, systemImage: "link")
-                                    .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.bordered)
-                        }
-
-                        HStack(spacing: 8) {
-                            if mealEstimator.canEstimate {
-                                estimateButton
-                            }
-                            if !appMode.isLocal {
-                                sendToAssistantButton
-                            }
-                        }
-                        // Both buttons fill the row's height, so the taller
-                        // (wrapped) title sets it and the other grows to match.
-                        .fixedSize(horizontal: false, vertical: true)
-                        .controlSize(.large)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                } footer: {
-                    if let pendingTaskCount, pendingTaskCount > 0 {
-                        Text(L10n.aiTaskPendingCount(pendingTaskCount))
+                        )
                     }
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
-            .brandForm()
             .keyboardDismissable()
-            .navigationTitle(L10n.aiMealEstimate)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                actionBar
             }
+            .navigationTitle(L10n.aiMealEstimate)
+            .toolbar(.hidden, for: .navigationBar)
             .alert(
                 L10n.error,
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -219,6 +165,7 @@ struct AIMealSheet: View {
                     onCancel: { showCamera = false }
                 )
                 .ignoresSafeArea()
+                .ledgerSheet()
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -234,6 +181,49 @@ struct AIMealSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
     }
 
+    /// Whether any of the notes above the actions has something to say.
+    private var hasHints: Bool {
+        !availabilityMessage.isEmpty || (!appMode.isLocal && isClaudeProcessor) || showsAssistantConnectionHint
+    }
+
+    /// Whether the bottom bar has anything to show. In Local mode while the
+    /// on-device model is unavailable it has neither action, and an empty
+    /// bar would only draw its hairline.
+    private var hasActions: Bool {
+        mealEstimator.canEstimate || !appMode.isLocal || (pendingTaskCount ?? 0) > 0
+    }
+
+    /// Both actions share the bottom bar, side by side, so they read as a
+    /// single control group; the pending count sits above them.
+    @ViewBuilder
+    private var actionBar: some View {
+        if hasActions {
+            actionBarContent
+        }
+    }
+
+    private var actionBarContent: some View {
+        LedgerBottomBar {
+            VStack(spacing: 10) {
+                if let pendingTaskCount, pendingTaskCount > 0 {
+                    LedgerFormNote(L10n.aiTaskPendingCount(pendingTaskCount))
+                }
+                HStack(spacing: 10) {
+                    if mealEstimator.canEstimate {
+                        estimateButton
+                    }
+                    if !appMode.isLocal {
+                        sendToAssistantButton
+                    }
+                }
+                // Both buttons fill the row's height, so the taller
+                // (wrapped) title sets it and the other grows to match.
+                .fixedSize(horizontal: false, vertical: true)
+                .controlSize(.large)
+            }
+        }
+    }
+
     private var estimateButton: some View {
         Button {
             Task { await runEstimate() }
@@ -244,7 +234,7 @@ struct AIMealSheet: View {
             )
         }
         .disabled(!canEstimate)
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.ledgerPrimaryWide)
     }
 
     /// True only when the estimate and queue actions share the row. Alone, a
@@ -300,7 +290,7 @@ struct AIMealSheet: View {
         return isDeviceProcessor ? L10n.aiTaskProcessLaterButton : L10n.aiTaskSendButton
     }
 
-    /// `.buttonStyle(.bordered)` and `.buttonStyle(.borderedProminent)` are
+    /// `.buttonStyle(.ledgerSecondaryWide)` and `.buttonStyle(.ledgerPrimaryWide)` are
     /// distinct concrete types, so the style can't be chosen with a ternary —
     /// branching the whole button through `@ViewBuilder` is the pattern that
     /// type-checks.
@@ -322,67 +312,10 @@ struct AIMealSheet: View {
         )
 
         if mealEstimator.canEstimate {
-            button.buttonStyle(.bordered)
+            button.buttonStyle(.ledgerSecondaryWide)
         } else {
-            button.buttonStyle(.borderedProminent)
+            button.buttonStyle(.ledgerPrimaryWide)
         }
-    }
-
-    @ViewBuilder
-    private var photoAttachmentRow: some View {
-        if !attachedImages.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(attachedImages.enumerated()), id: \.offset) { index, image in
-                        ZStack(alignment: .topTrailing) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 80, height: 80)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .clipped()
-                                .accessibilityHidden(true)
-                            Button(role: .destructive) {
-                                attachedImages.remove(at: index)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.white, .black.opacity(0.5))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(4)
-                            .accessibilityLabel(L10n.removePhoto)
-                        }
-                    }
-                }
-            }
-        }
-
-        if attachedImages.count < AiTaskLimits.maxPhotos {
-            HStack(spacing: 12) {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button {
-                        showCamera = true
-                    } label: {
-                        Label(L10n.takePhoto, systemImage: "camera")
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                PhotosPicker(
-                    selection: $selectedPhotoItems,
-                    maxSelectionCount: AiTaskLimits.maxPhotos - attachedImages.count,
-                    matching: .images
-                ) {
-                    Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-
-        AiTaskPhotoNote(
-            count: attachedImages.count,
-            estimateLimit: mealEstimator.supportsPhotoInput ? MealEstimator.maxEstimatePhotos : nil
-        )
     }
 
     private var trimmedDescription: String {
@@ -515,5 +448,145 @@ struct AIMealSheet: View {
 
     private static func mealForCurrentTime() -> String {
         MealTiming.mealForCurrentTime()
+    }
+}
+
+/// The meal the estimate files under and, in Synced mode, the optional time
+/// it was eaten.
+private struct AIMealWhenSection: View {
+    @Binding var mealType: String
+    let mealTypes: [String]
+    @Binding var setsTime: Bool
+    @Binding var eatenTime: Date
+    let showsTime: Bool
+    let dayLabel: String
+
+    private var footer: String? {
+        guard showsTime else { return nil }
+        return setsTime ? L10n.aiTaskTimeOnDayHint(dayLabel) : L10n.aiTaskTimeHint
+    }
+
+    var body: some View {
+        LedgerFormSection(L10n.ledgerLogTo, footer: footer) {
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            if showsTime {
+                LedgerToggleRow(L10n.aiTaskSetTime, isOn: $setsTime)
+                if setsTime {
+                    // The picker only shows a clock, and the sheet can be open
+                    // for yesterday's day card after midnight — name the day
+                    // the time lands on.
+                    LedgerTimeRow(L10n.time, selection: $eatenTime, supportingText: dayLabel)
+                }
+            }
+        }
+    }
+}
+
+/// The attached photos with their remove buttons, the camera and library
+/// buttons while there is room, and the count and limit notes.
+private struct AIMealPhotoSection: View {
+    @Binding var attachedImages: [UIImage]
+    @Binding var selectedPhotoItems: [PhotosPickerItem]
+    let estimateLimit: Int?
+    let onCamera: () -> Void
+
+    var body: some View {
+        LedgerFormSection(L10n.aiTaskPhotoSectionTitle) {
+            VStack(alignment: .leading, spacing: 12) {
+                if !attachedImages.isEmpty {
+                    AIMealPhotoStrip(images: $attachedImages)
+                }
+                if attachedImages.count < AiTaskLimits.maxPhotos {
+                    HStack(spacing: 10) {
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                            Button(action: onCamera) {
+                                Label(L10n.takePhoto, systemImage: "camera")
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                            .buttonStyle(.ledgerSecondary)
+                        }
+                        PhotosPicker(
+                            selection: $selectedPhotoItems,
+                            maxSelectionCount: AiTaskLimits.maxPhotos - attachedImages.count,
+                            matching: .images
+                        ) {
+                            Label(L10n.choosePhoto, systemImage: "photo.on.rectangle")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .buttonStyle(.ledgerSecondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                AiTaskPhotoNote(count: attachedImages.count, estimateLimit: estimateLimit)
+            }
+            .padding(.top, 12)
+        }
+    }
+}
+
+/// The attached photos side by side, each with a remove button on its corner.
+private struct AIMealPhotoStrip: View {
+    @Binding var images: [UIImage]
+
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 80
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(images.enumerated()), id: \.offset) { index, image in
+                    ZStack(alignment: .topTrailing) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
+                            .accessibilityHidden(true)
+                        Button(role: .destructive) {
+                            images.remove(at: index)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.ledger(.title3))
+                                .foregroundStyle(Ledger.onInk, Ledger.ink)
+                                .padding(4)
+                                .frame(
+                                    width: Ledger.Metric.touchTarget,
+                                    height: Ledger.Metric.touchTarget,
+                                    alignment: .topTrailing
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.removePhoto)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Why estimating is unavailable or routed elsewhere, and the way to connect
+/// an assistant when nothing would pick a queued meal up.
+private struct AIMealHints: View {
+    let availabilityMessage: String
+    let claudeHint: String?
+    let showsAssistantConnectionHint: Bool
+    let onConnect: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !availabilityMessage.isEmpty {
+                LedgerFormNote(availabilityMessage, systemImage: "sparkles")
+            }
+            if let claudeHint {
+                LedgerFormNote(claudeHint, systemImage: "sparkles")
+            }
+            if showsAssistantConnectionHint {
+                LedgerFormNote(L10n.aiTaskNoAssistantConnected, systemImage: "person.crop.circle.badge.questionmark")
+                Button(action: onConnect) {
+                    Label(L10n.connectAssistantTitle, systemImage: "link")
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+            }
+        }
     }
 }

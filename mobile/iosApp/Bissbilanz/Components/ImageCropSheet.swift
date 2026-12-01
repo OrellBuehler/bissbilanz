@@ -42,7 +42,7 @@ struct ImageCropSheet: View {
                     if removal.isShowingCutout {
                         CutoutCheckerboard()
                     } else {
-                        Color.black
+                        Ledger.ground
                     }
                     // Unclipped, so the part of the photo that falls outside
                     // the square stays visible under the dimming — the user
@@ -57,14 +57,14 @@ struct ImageCropSheet: View {
                         .offset(offset)
                         .frame(width: window, height: window)
                     CropDimming(window: window)
-                        .fill(Color.black.opacity(0.6), style: FillStyle(eoFill: true))
+                        .fill(Ledger.ground.opacity(0.7), style: FillStyle(eoFill: true))
                         .allowsHitTesting(false)
                     CropGrid()
-                        .stroke(Color.white.opacity(0.35), lineWidth: 0.5)
+                        .stroke(Ledger.ink.opacity(0.35), lineWidth: Ledger.Metric.hairline / 2)
                         .frame(width: window, height: window)
                         .allowsHitTesting(false)
                     Rectangle()
-                        .stroke(Color.white, lineWidth: 1.5)
+                        .stroke(Ledger.ink, lineWidth: Ledger.Metric.rule)
                         .frame(width: window, height: window)
                         .allowsHitTesting(false)
                 }
@@ -106,11 +106,7 @@ struct ImageCropSheet: View {
                 }
                 .overlay {
                     if removal.isWorking {
-                        ProgressView()
-                            .controlSize(.large)
-                            .tint(.white)
-                            .padding(20)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                        BackgroundRemovalProgress()
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -118,31 +114,30 @@ struct ImageCropSheet: View {
                         BackgroundRemovalMessage(removal: removal)
                         BackgroundRemovalToggle(removal: removal)
                         Label(L10n.cropPhotoHint, systemImage: "hand.draw")
-                            .font(.footnote)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(.black.opacity(0.6), in: Capsule())
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.ink)
+                            .ledgerCameraPanel()
                             .allowsHitTesting(false)
                     }
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
                     .padding(.bottom, 16)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.cancel, action: onCancel)
+                .ledgerToolbarItems {
+                    Button(L10n.cancel, action: onCancel)
+                        .buttonStyle(.ledgerQuiet)
+                } trailing: {
+                    Button(L10n.useThisPhoto) {
+                        onCropped(
+                            crop(window: window, baseScale: baseScale),
+                            removal.isShowingCutout
+                        )
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.useThisPhoto) {
-                            onCropped(
-                                crop(window: window, baseScale: baseScale),
-                                removal.isShowingCutout
-                            )
-                        }
-                        .disabled(removal.isWorking)
-                    }
+                    .buttonStyle(.ledgerTertiary)
+                    .disabled(removal.isWorking)
                 }
             }
-            .background(Color.black)
+            .background(Ledger.ground.ignoresSafeArea())
+            .ledgerCameraAppearance()
             .navigationTitle(L10n.cropPhoto)
             .navigationBarTitleDisplayMode(.inline)
         }

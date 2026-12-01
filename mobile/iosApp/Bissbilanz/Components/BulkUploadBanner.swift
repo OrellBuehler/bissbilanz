@@ -14,16 +14,16 @@ struct BulkUploadBanner: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.title3)
+                        .font(.ledger(.title3))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.ledger(.subheadline, weight: .semibold))
                         if let detail {
                             Text(detail)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .font(.ledger(.footnote))
+                                .foregroundStyle(Ledger.secondary)
                                 .lineLimit(2)
                         }
                     }
@@ -32,9 +32,8 @@ struct BulkUploadBanner: View {
                         Button(manager.isPaused ? L10n.bulkUploadResume : L10n.bulkUploadPause) {
                             if manager.isPaused { manager.resume() } else { manager.pause() }
                         }
-                        .font(.subheadline.weight(.medium))
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
+                        .font(.ledger(.subheadline, weight: .medium))
+                        .buttonStyle(.ledgerSecondary)
                         .controlSize(.small)
                     }
                     Menu {
@@ -44,7 +43,7 @@ struct BulkUploadBanner: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .font(.title3)
+                            .font(.ledger(.title3))
                     }
                     .accessibilityLabel(L10n.bulkUploadOptions)
                 }
@@ -52,10 +51,15 @@ struct BulkUploadBanner: View {
                     ProgressView(value: Double(manager.uploadedCount), total: Double(max(manager.total, 1)))
                 }
             }
-            .card(padding: Brand.Spacing.compact)
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            // Sits right above the tab bar: ground, with a hairline on top.
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .background(Ledger.ground)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Ledger.hairline)
+                    .frame(height: Ledger.Metric.hairline)
+            }
         }
     }
 

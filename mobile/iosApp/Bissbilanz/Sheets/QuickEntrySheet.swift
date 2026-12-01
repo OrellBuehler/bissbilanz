@@ -36,68 +36,51 @@ struct QuickEntrySheet: View {
         !name.isEmpty && (Double.parseUserInput(calories) ?? 0) > 0
     }
 
+    /// The day the entry lands on, as the header's eyebrow.
+    private var dayEyebrow: String? {
+        DateFormatting.date(from: date).map { LedgerDateFormat.weekdayDayMonth($0) }
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(L10n.name, text: $name)
-                    Picker(L10n.meal, selection: $mealType) {
-                        ForEach(mealTypes, id: \.self) { meal in
-                            Text(L10n.mealName(meal)).tag(meal)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LedgerScreenHeader(eyebrow: dayEyebrow, title: L10n.quickEntry) {
+                        Button(L10n.close) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
                     }
-                    .pickerStyle(.menu)
+                    .padding(.top, 16)
+                    QuickEntryBasics(name: $name, mealType: $mealType, mealTypes: mealTypes)
+                    MacroInputSection(
+                        title: L10n.nutrition,
+                        // Says why Log is disabled rather than leaving it inert.
+                        footer: (Double.parseUserInput(calories) ?? 0) <= 0 ? L10n.caloriesRequired : nil,
+                        calories: $calories,
+                        protein: $protein,
+                        carbs: $carbs,
+                        fat: $fat,
+                        fiber: $fiber
+                    )
+                    AdditionalNutrientSection(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
+                    LedgerTextAreaSection(L10n.notes, text: $notes)
                 }
-
-                Section {
-                    NutrientInputField(label: L10n.calories, text: $calories, unit: "kcal")
-                    NutrientInputField(label: L10n.protein, text: $protein, unit: "g")
-                    NutrientInputField(label: L10n.carbs, text: $carbs, unit: "g")
-                    NutrientInputField(label: L10n.fat, text: $fat, unit: "g")
-                    NutrientInputField(label: L10n.fiber, text: $fiber, unit: "g")
-                } header: {
-                    Text(L10n.nutrition)
-                } footer: {
-                    // Says why Log is disabled rather than leaving it inert.
-                    if (Double.parseUserInput(calories) ?? 0) <= 0 {
-                        Text(L10n.caloriesRequired)
-                    }
-                }
-
-                Section(L10n.additionalNutrients) {
-                    ForEach(NutrientCatalog.added(from: additionalValues)) { spec in
-                        NutrientInputField(
-                            label: spec.label,
-                            text: binding(for: spec.key),
-                            unit: spec.unit
-                        )
-                    }
-                    .onDelete(perform: removeAdditionalNutrients)
-
-                    AddNutrientMenu(values: $additionalValues, visibleNutrientKeys: visibleNutrientKeys)
-                }
-
-                Section(L10n.notes) {
-                    TextField(L10n.notes, text: $notes, axis: .vertical)
-                        .lineLimit(2 ... 4)
-                }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
-            .brandForm()
             .keyboardDismissable()
-            .navigationTitle(L10n.quickEntry)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.log) {
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
+                    Button(L10n.ledgerLogToMeal(L10n.mealName(mealType))) {
                         Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
                     .disabled(!canSave || isSaving)
-                    .fontWeight(.semibold)
                 }
             }
+            .navigationTitle(L10n.quickEntry)
+            .toolbar(.hidden, for: .navigationBar)
             .alert(
                 L10n.error,
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -109,20 +92,6 @@ struct QuickEntrySheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { loadVisibleNutrients() }
-    }
-
-    private func binding(for key: String) -> Binding<String> {
-        Binding(
-            get: { additionalValues[key] ?? "" },
-            set: { additionalValues[key] = $0 }
-        )
-    }
-
-    private func removeAdditionalNutrients(at offsets: IndexSet) {
-        let specs = NutrientCatalog.added(from: additionalValues)
-        for index in offsets {
-            additionalValues[specs[index].key] = nil
-        }
     }
 
     private func loadVisibleNutrients() {
@@ -156,5 +125,21 @@ struct QuickEntrySheet: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+}
+
+/// The entry's name as an outlined field and the meal it files under.
+private struct QuickEntryBasics: View {
+    @Binding var name: String
+    @Binding var mealType: String
+    let mealTypes: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LedgerLabeledField(L10n.name) {
+                TextField(L10n.name, text: $name, prompt: ledgerPrompt(L10n.name))
+            }
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+        }
     }
 }

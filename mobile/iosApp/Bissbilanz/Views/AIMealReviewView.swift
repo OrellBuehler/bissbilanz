@@ -45,14 +45,7 @@ struct AIMealReviewView: View {
     @State private var isLogging = false
     @State private var errorMessage: String?
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
-    }
-
-    private struct EditableItem: Identifiable {
+    fileprivate struct EditableItem: Identifiable {
         let id = UUID()
         var isIncluded: Bool
         var name: String
@@ -82,43 +75,43 @@ struct AIMealReviewView: View {
     }
 
     var body: some View {
-        Group {
+        ScrollView {
             if items.isEmpty {
-                ContentUnavailableView(L10n.aiMealNoItemsFound, systemImage: "sparkles")
+                LedgerEmptyState(title: L10n.aiMealNoItemsFound)
+                    .padding(.horizontal, Ledger.Metric.screenPadding)
+                    .padding(.top, 12)
             } else {
-                Form {
-                    Section {
-                        Text(L10n.aiMealDisclaimer)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if estimate.source == .privateCloudCompute {
-                            Label(L10n.aiMealPrivateCloudDisclaimer, systemImage: "cloud")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
+                VStack(alignment: .leading, spacing: 28) {
+                    AIMealReviewNotes(source: estimate.source)
                     ForEach($items) { $item in
-                        Section {
-                            itemRow($item)
-                        }
+                        AIMealReviewItemView(
+                            item: $item,
+                            number: (items.firstIndex(where: { $0.id == item.id }) ?? 0) + 1,
+                            warnings: displayedWarnings(for: item)
+                        )
                     }
                 }
-                .brandForm()
-                .keyboardDismissable()
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+        }
+        .keyboardDismissable()
+        .ledgerScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            if !items.isEmpty {
+                LedgerBottomBar {
+                    Button(L10n.aiMealLogItems(includedCount)) {
+                        Task { await logAll() }
+                    }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
+                    .disabled(includedCount == 0 || isLogging)
+                }
             }
         }
         .navigationTitle(L10n.aiMealReviewTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.aiMealLogItems(includedCount)) {
-                    Task { await logAll() }
-                }
-                .disabled(includedCount == 0 || isLogging)
-                .fontWeight(.semibold)
-            }
-        }
         .alert(
             L10n.error,
             isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -128,72 +121,6 @@ struct AIMealReviewView: View {
             if let errorMessage { Text(errorMessage) }
         }
         .onAppear { populateItemsIfNeeded() }
-    }
-
-    private func itemRow(_ item: Binding<EditableItem>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                Toggle("", isOn: item.isIncluded)
-                    .labelsHidden()
-                    .accessibilityLabel(L10n.aiMealIncludeItem(item.wrappedValue.name))
-                VStack(alignment: .leading, spacing: 2) {
-                    TextField(L10n.name, text: item.name)
-                        .font(.body)
-                    Text(item.wrappedValue.quantityDescription)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let matchedFood = item.wrappedValue.matchedFood {
-                Label(L10n.aiMealMatched(matchedFood.name), systemImage: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.green)
-            } else if item.wrappedValue.pendingFoodCreate != nil {
-                Label(L10n.aiTaskProcessorNewFoodBadge, systemImage: "plus.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.blue)
-            }
-
-            if item.wrappedValue.confidence < 0.5 {
-                Label(L10n.aiMealLowConfidence, systemImage: "exclamationmark.triangle")
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
-
-            ForEach(displayedWarnings(for: item.wrappedValue), id: \.self) { warning in
-                Label(
-                    L10n.aiMealWarning(warning),
-                    systemImage: warning.isBlocking ? "exclamationmark.triangle.fill" : "info.circle"
-                )
-                .font(.caption)
-                .foregroundStyle(warning.isBlocking ? Color.orange : Color.secondary)
-            }
-
-            macroField(L10n.calories, text: item.calories, unit: "kcal", color: accessibleColor(.calories))
-            macroField(L10n.protein, text: item.protein, unit: "g", color: accessibleColor(.protein))
-            macroField(L10n.carbs, text: item.carbs, unit: "g", color: accessibleColor(.carbs))
-            macroField(L10n.fat, text: item.fat, unit: "g", color: accessibleColor(.fat))
-            macroField(L10n.fiber, text: item.fiber, unit: "g", color: accessibleColor(.fiber))
-        }
-        .opacity(item.wrappedValue.isIncluded ? 1 : 0.5)
-    }
-
-    private func macroField(_ label: String, text: Binding<String>, unit: String, color: Color) -> some View {
-        HStack {
-            Text(label)
-                .foregroundStyle(color)
-            Spacer()
-            TextField("0", text: text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 80)
-                .accessibilityLabel("\(label) (\(unit))")
-            Text(unit)
-                .foregroundStyle(.secondary)
-                .frame(width: 30, alignment: .leading)
-                .accessibilityHidden(true)
-        }
     }
 
     /// The estimate-time warnings that stay on screen however the numbers are
@@ -344,5 +271,86 @@ struct AIMealReviewView: View {
             return grams / food.servingSize
         }
         return nil
+    }
+}
+
+/// The reminder that the numbers are an estimate, and where it was made.
+private struct AIMealReviewNotes: View {
+    let source: MealEstimateSource
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LedgerFormNote(L10n.aiMealDisclaimer, systemImage: "sparkles")
+            if source == .privateCloudCompute {
+                LedgerFormNote(L10n.aiMealPrivateCloudDisclaimer, systemImage: "cloud")
+            }
+        }
+    }
+}
+
+/// One estimated item as a ledger group: its portion as the header, the name
+/// with the include switch, what the estimate matched or flagged, then the
+/// editable macros. Switched off, the group fades and is not logged.
+private struct AIMealReviewItemView: View {
+    @Binding var item: AIMealReviewView.EditableItem
+    let number: Int
+    let warnings: [MealEstimateWarning]
+
+    private var title: String {
+        item.quantityDescription.isEmpty ? L10n.ledgerItemNumber(number) : item.quantityDescription
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(title)
+            HStack(spacing: 12) {
+                TextField(L10n.name, text: $item.name, prompt: ledgerPrompt(L10n.name))
+                    .ledgerOutlinedField()
+                Toggle("", isOn: $item.isIncluded)
+                    .labelsHidden()
+                    .accessibilityLabel(L10n.aiMealIncludeItem(item.name))
+            }
+            .padding(.top, 12)
+            AIMealReviewItemStatus(item: item, warnings: warnings)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+            NutrientInputField(label: L10n.calories, text: $item.calories, unit: "kcal")
+            NutrientInputField(label: L10n.protein, text: $item.protein, unit: "g")
+            NutrientInputField(label: L10n.carbs, text: $item.carbs, unit: "g")
+            NutrientInputField(label: L10n.fat, text: $item.fat, unit: "g")
+            NutrientInputField(label: L10n.fiber, text: $item.fiber, unit: "g")
+        }
+        .opacity(item.isIncluded ? 1 : 0.5)
+    }
+}
+
+/// What the estimate found out about an item: the food it matched or the one
+/// it will create, low confidence, and the plausibility warnings.
+private struct AIMealReviewItemStatus: View {
+    let item: AIMealReviewView.EditableItem
+    let warnings: [MealEstimateWarning]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let matchedFood = item.matchedFood {
+                LedgerFormNote(
+                    L10n.aiMealMatched(matchedFood.name),
+                    tint: Ledger.positive,
+                    systemImage: "checkmark.circle.fill"
+                )
+            } else if item.pendingFoodCreate != nil {
+                LedgerFormNote(L10n.aiTaskProcessorNewFoodBadge, tint: Ledger.accent, systemImage: "plus.circle.fill")
+            }
+            if item.confidence < 0.5 {
+                LedgerFormNote(L10n.aiMealLowConfidence, tint: Ledger.warning, systemImage: "exclamationmark.triangle")
+            }
+            ForEach(warnings, id: \.self) { warning in
+                LedgerFormNote(
+                    L10n.aiMealWarning(warning),
+                    tint: warning.isBlocking ? Ledger.warning : Ledger.secondary,
+                    systemImage: warning.isBlocking ? "exclamationmark.triangle.fill" : "info.circle"
+                )
+            }
+        }
     }
 }

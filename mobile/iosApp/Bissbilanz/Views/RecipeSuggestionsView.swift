@@ -4,18 +4,16 @@ import SwiftUI
 /// budget (goal minus what's already logged) — the dashboard's compact card
 /// links here for the complete list. Modeled on `FavoritesView`: reads the
 /// local store first, refreshes from the API on top, and recomputes after a
-/// log.
+/// log. Laid out as a ledger: what is left today as the headline, then the
+/// suggestions as two-line rows with the suggested portion.
 struct RecipeSuggestionsView: View {
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(GoalsRepository.self) private var goalsRepository
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(PreferencesRepository.self) private var preferencesRepository
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
-    private func accessibleColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
-    }
+    /// Pushed (the dashboard's card, Settings) rather than a tab root: the
+    /// native bar stays then, with its back button and title.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var recipes: [Recipe] = []
     @State private var goals: Goals?
@@ -52,7 +50,7 @@ struct RecipeSuggestionsView: View {
     /// nil until goals have loaded at least once — distinguishes "no goals
     /// set" from "goals are all zero". Raised by today's workout calories
     /// when the activity goal adjustment is on, like the dashboard rings.
-    private var remaining: (calories: Double, protein: Double, carbs: Double, fat: Double)? {
+    private var remaining: RecipeSuggestionsRemaining? {
         guard let baseGoals = goals else { return nil }
         let goals = adjustGoalsForActivity(
             goals: baseGoals,
@@ -60,7 +58,7 @@ struct RecipeSuggestionsView: View {
             enabled: preferences.activityGoalAdjustment,
             creditPercent: preferences.activityCreditPercent
         ).goals
-        return (
+        return RecipeSuggestionsRemaining(
             calories: goals.calorieGoal - totalCalories,
             protein: goals.proteinGoal - totalProtein,
             carbs: goals.carbGoal - totalCarbs,
@@ -70,7 +68,15 @@ struct RecipeSuggestionsView: View {
 
     private var suggestions: [LocalRecipeSuggestions.Suggestion] {
         guard let remaining else { return [] }
-        return LocalRecipeSuggestions.suggest(remaining: remaining, recipes: recipes)
+        return LocalRecipeSuggestions.suggest(
+            remaining: (
+                calories: remaining.calories,
+                protein: remaining.protein,
+                carbs: remaining.carbs,
+                fat: remaining.fat
+            ),
+            recipes: recipes
+        )
     }
 
     private var recipesById: [String: Recipe] {
@@ -79,20 +85,33 @@ struct RecipeSuggestionsView: View {
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle(L10n.recipeSuggestions)
-                .navigationBarTitleDisplayMode(.inline)
-                .refreshable { await load() }
-                .task { await load() }
-                .sheet(item: $pendingLog) { pending in
-                    LogRecipeSheet(
-                        recipe: pending.recipe,
-                        initialServings: pending.servings,
-                        initialMealType: MealTiming.mealForCurrentTime()
-                    ) {
-                        Task { await load() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if !isPresented {
+                        LedgerScreenHeader(title: L10n.recipeSuggestions)
                     }
+                    content
                 }
+                .padding(.top, isPresented ? 12 : 8)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
+            }
+            .ledgerScreenBackground()
+            .ledgerStatusBarBackground()
+            .navigationTitle(L10n.recipeSuggestions)
+            .ledgerNavigationBar(isRoot: !isPresented)
+            .refreshable { await load() }
+            .task { await load() }
+            .sheet(item: $pendingLog) { pending in
+                LogRecipeSheet(
+                    recipe: pending.recipe,
+                    initialServings: pending.servings,
+                    initialMealType: MealTiming.mealForCurrentTime()
+                ) {
+                    Task { await load() }
+                }
+                .ledgerSheet()
+            }
         }
     }
 
@@ -100,185 +119,60 @@ struct RecipeSuggestionsView: View {
     private var content: some View {
         if isLoading {
             LoadingView()
+                .padding(.top, 40)
         } else if recipes.isEmpty {
-            noRecipesState
+            LedgerEmptyState(
+                title: L10n.recipeSuggestionsNoRecipesTitle,
+                message: L10n.recipeSuggestionsNoRecipesDescription
+            ) {
+                NavigationLink {
+                    RecipeListView()
+                } label: {
+                    Text(L10n.createRecipe)
+                }
+                .buttonStyle(.ledgerSecondary)
+            }
         } else if let remaining {
+            RecipeSuggestionsRemainingBlock(remaining: remaining)
             if remaining.calories < LocalRecipeSuggestions.minRemainingCalories {
-                goalReachedState
+                LedgerEmptyState(
+                    title: L10n.recipeSuggestionsGoalReachedTitle,
+                    message: L10n.recipeSuggestionsGoalReachedDescription
+                )
             } else if suggestions.isEmpty {
-                noMatchesState
+                LedgerEmptyState(
+                    title: L10n.recipeSuggestionsNoMatchesTitle,
+                    message: L10n.recipeSuggestionsNoMatchesDescription
+                )
             } else {
-                suggestionsList(remaining: remaining)
+                suggestionsLedger
             }
         } else {
-            noGoalsState
+            LedgerEmptyState(
+                title: L10n.recipeSuggestionsNoGoalsTitle,
+                message: L10n.recipeSuggestionsNoGoalsDescription
+            )
         }
     }
 
-    private func suggestionsList(
-        remaining: (calories: Double, protein: Double, carbs: Double, fat: Double)
-    ) -> some View {
-        List {
-            Section {
-                remainingHeader(remaining)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+    private var suggestionsLedger: some View {
+        let byId = recipesById
+        return VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.ledgerRecipesBestFit) {
+                LedgerSectionStatus(text: "kcal")
             }
-
-            Section {
-                ForEach(suggestions) { suggestion in
-                    if let recipe = recipesById[suggestion.id] {
-                        Button {
-                            pendingLog = PendingLog(recipe: recipe, servings: suggestion.servings)
-                        } label: {
-                            suggestionRow(suggestion, recipe: recipe)
-                        }
-                        .buttonStyle(.plain)
+            ForEach(suggestions) { suggestion in
+                if let recipe = byId[suggestion.id] {
+                    Button {
+                        pendingLog = PendingLog(recipe: recipe, servings: suggestion.servings)
+                    } label: {
+                        RecipeSuggestionRow(suggestion: suggestion, recipe: recipe)
                     }
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityAddTraits(.isButton)
                 }
             }
         }
-        .brandForm()
-        .listStyle(.plain)
-    }
-
-    // MARK: - Header
-
-    private func remainingHeader(
-        _ remaining: (calories: Double, protein: Double, carbs: Double, fat: Double)
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.recipeSuggestionsRemainingLabel)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                remainingStat(L10n.calories, value: remaining.calories, unit: "kcal", color: accessibleColor(.calories))
-                remainingStat(L10n.protein, value: remaining.protein, unit: "g", color: accessibleColor(.protein))
-                remainingStat(L10n.carbs, value: remaining.carbs, unit: "g", color: accessibleColor(.carbs))
-                remainingStat(L10n.fat, value: remaining.fat, unit: "g", color: accessibleColor(.fat))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    private func remainingStat(_ label: String, value: Double, unit: String, color: Color) -> some View {
-        let clamped = max(value, 0)
-        return VStack(spacing: 2) {
-            Text(unit == "kcal" ? "\(MacroFormat.kcal(clamped)) kcal" : "\(MacroFormat.nutrient(clamped)) g")
-                .font(.headline)
-                .monospacedDigit()
-                .foregroundStyle(color)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(unit == "kcal" ? "\(MacroFormat.kcal(clamped)) kcal" : "\(MacroFormat.nutrient(clamped)) g")
-    }
-
-    // MARK: - Row
-
-    private func suggestionRow(_ suggestion: LocalRecipeSuggestions.Suggestion, recipe: Recipe) -> some View {
-        HStack(spacing: 12) {
-            if recipe.imageUrl != nil {
-                FoodImageView(imageUrl: recipe.imageUrl)
-                    .frame(width: 44, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(recipe.name)
-                        .font(.body)
-                    if recipe.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
-                            .accessibilityHidden(true)
-                    }
-                    Spacer()
-                    Text("\(MacroFormat.servings(suggestion.servings))\u{00D7}")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 8) {
-                    Text("\(MacroFormat.kcal(suggestion.calories)) kcal")
-                        .foregroundStyle(accessibleColor(.calories))
-                    Text("P \(MacroFormat.nutrient(suggestion.protein))")
-                        .foregroundStyle(accessibleColor(.protein))
-                    Text("C \(MacroFormat.nutrient(suggestion.carbs))")
-                        .foregroundStyle(accessibleColor(.carbs))
-                    Text("F \(MacroFormat.nutrient(suggestion.fat))")
-                        .foregroundStyle(accessibleColor(.fat))
-                }
-                .font(.caption)
-                Text(L10n.recipeSuggestionsFitPercent(suggestion.fit))
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(suggestionAccessibilityLabel(suggestion, recipe: recipe))
-    }
-
-    private func suggestionAccessibilityLabel(_ suggestion: LocalRecipeSuggestions.Suggestion, recipe: Recipe) -> String {
-        var parts = [recipe.name]
-        if recipe.isFavorite { parts.append(L10n.favorite) }
-        parts.append(MacroSpokenSummary.macros(
-            calories: suggestion.calories,
-            protein: suggestion.protein,
-            carbs: suggestion.carbs,
-            fat: suggestion.fat
-        ))
-        parts.append(L10n.recipeSuggestionsFitPercent(suggestion.fit))
-        return parts.joined(separator: ", ")
-    }
-
-    // MARK: - Empty States
-
-    private var noRecipesState: some View {
-        ContentUnavailableView {
-            Label(L10n.recipeSuggestionsNoRecipesTitle, systemImage: "book.closed")
-        } description: {
-            Text(L10n.recipeSuggestionsNoRecipesDescription)
-        } actions: {
-            NavigationLink {
-                RecipeListView()
-            } label: {
-                Text(L10n.createRecipe)
-            }
-            .buttonStyle(.bordered)
-        }
-    }
-
-    private var noGoalsState: some View {
-        ContentUnavailableView(
-            L10n.recipeSuggestionsNoGoalsTitle,
-            systemImage: "target",
-            description: Text(L10n.recipeSuggestionsNoGoalsDescription)
-        )
-    }
-
-    private var goalReachedState: some View {
-        ContentUnavailableView(
-            L10n.recipeSuggestionsGoalReachedTitle,
-            systemImage: "checkmark.circle",
-            description: Text(L10n.recipeSuggestionsGoalReachedDescription)
-        )
-    }
-
-    private var noMatchesState: some View {
-        ContentUnavailableView(
-            L10n.recipeSuggestionsNoMatchesTitle,
-            systemImage: "fork.knife.circle",
-            description: Text(L10n.recipeSuggestionsNoMatchesDescription)
-        )
     }
 
     // MARK: - Data Loading
@@ -302,5 +196,122 @@ struct RecipeSuggestionsView: View {
         preferences = preferencesRepository.preferences() ?? .defaults
         activityCalories = entryRepository.dayProperties(date: DateFormatting.today)?.activityCalories
         isLoading = false
+    }
+}
+
+/// What is left of today's goals.
+struct RecipeSuggestionsRemaining {
+    let calories: Double
+    let protein: Double
+    let carbs: Double
+    let fat: Double
+}
+
+/// "Remaining today": calories left as the headline figure, the macros left
+/// as columns.
+private struct RecipeSuggestionsRemainingBlock: View {
+    let remaining: RecipeSuggestionsRemaining
+
+    private func grams(_ value: Double) -> String {
+        MacroFormat.nutrient(max(value, 0))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.recipeSuggestionsRemainingLabel)
+                    .ledgerType(.eyebrow)
+                    .foregroundStyle(Ledger.secondary)
+                LedgerHeroNumber(
+                    value: MacroFormat.kcal(max(remaining.calories, 0)),
+                    unit: L10n.ledgerKcalLeft,
+                    type: .figure
+                )
+            }
+            LedgerMacroColumns(columns: [
+                LedgerMacroColumn(id: "protein", label: L10n.protein, value: grams(remaining.protein), suffix: " g"),
+                LedgerMacroColumn(id: "carbs", label: L10n.carbs, value: grams(remaining.carbs), suffix: " g"),
+                LedgerMacroColumn(id: "fat", label: L10n.fat, value: grams(remaining.fat), suffix: " g"),
+            ], spacing: 2)
+        }
+    }
+}
+
+/// Name over the suggested portion and its macros; the portion's calories
+/// and how well it fits on the right.
+private struct RecipeSuggestionRow: View {
+    let suggestion: LocalRecipeSuggestions.Suggestion
+    let recipe: Recipe
+
+    @ScaledMetric(relativeTo: .body) private var thumbnail: CGFloat = 36
+
+    private var metaLine: String {
+        let portion = "\(MacroFormat.servings(suggestion.servings))\u{00D7}"
+        let macros = LedgerMacroLine.macros(
+            protein: suggestion.protein,
+            carbs: suggestion.carbs,
+            fat: suggestion.fat
+        )
+        return "\(portion) \u{00B7} \(macros)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if recipe.imageUrl != nil {
+                FoodImageView(imageUrl: recipe.imageUrl)
+                    .frame(width: thumbnail, height: thumbnail)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(recipe.name)
+                        .ledgerType(.body)
+                        .foregroundStyle(Ledger.ink)
+                        .lineLimit(2)
+                    if recipe.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.ledger(.caption2))
+                            .foregroundStyle(Ledger.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                Text(metaLine)
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(MacroFormat.kcal(suggestion.calories))
+                    .ledgerType(.rowValueLarge)
+                    .foregroundStyle(Ledger.ink)
+                Text(L10n.recipeSuggestionsFitPercent(suggestion.fit))
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            .lineLimit(1)
+            .fixedSize()
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: Ledger.Metric.pickerRowHeight)
+        .ledgerDivider()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        var parts = [recipe.name]
+        if recipe.isFavorite { parts.append(L10n.favorite) }
+        parts.append(MacroSpokenSummary.macros(
+            calories: suggestion.calories,
+            protein: suggestion.protein,
+            carbs: suggestion.carbs,
+            fat: suggestion.fat
+        ))
+        parts.append(L10n.recipeSuggestionsFitPercent(suggestion.fit))
+        return parts.joined(separator: ", ")
     }
 }

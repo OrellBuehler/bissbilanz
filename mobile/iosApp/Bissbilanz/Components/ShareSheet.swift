@@ -12,7 +12,9 @@ struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context _: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        controller.view.tintColor = Ledger.UI.ink
+        return controller
     }
 
     func updateUIViewController(_: UIActivityViewController, context _: Context) {}

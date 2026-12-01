@@ -19,7 +19,24 @@ enum StoreScreenshotSeed {
     nonisolated static let launchLinkKey = "store_screenshot_link"
     /// `UserDefaults` key for the Insights tab to open on.
     nonisolated static let insightsTabKey = "store_screenshot_insights_tab"
+    /// `UserDefaults` key for a sheet or subpage a screen opens on launch
+    /// ("weight-add", "sleep-add", "supplement-add", "supplement-history").
+    nonisolated static let presentKey = "store_screenshot_present"
     static let bowlRecipeId = "demo-recipe-bowl"
+
+    /// Whether this screenshot launch asks for the sheet or subpage `name`.
+    nonisolated static func presents(_ name: String) -> Bool {
+        isRequested && UserDefaults.standard.string(forKey: presentKey) == name
+    }
+
+    /// `UserDefaults` key for the in-place pickers ("date", "time") that open
+    /// on launch, so a capture shows the calendar or the wheels.
+    nonisolated static let expandKey = "store_screenshot_expand"
+
+    /// Whether this screenshot launch opens the date or time rows' pickers.
+    nonisolated static func expands(_ picker: String) -> Bool {
+        isRequested && UserDefaults.standard.string(forKey: expandKey) == picker
+    }
     static let oatsRecipeId = "demo-recipe-oats"
 
     nonisolated static var isRequested: Bool {
@@ -181,7 +198,111 @@ enum StoreScreenshotSeed {
             try seedEntries(offset: offset, day: day, date: date, byKey: byKey, context: context)
             try seedBody(offset: offset, date: date, context: context)
         }
+        seedSupplements(context: context)
+        seedFastingHistory()
+        seedSettingsDemo(context: context)
         try context.save()
+    }
+
+    /// Three finished fasts (no running one: its Live Activity would show in
+    /// every later capture). The history lives in the App Group defaults,
+    /// which outlive a launch, so it is only written once.
+    private static func seedFastingHistory() {
+        guard FastingSessionStore.loadHistory().isEmpty else { return }
+        let lengths: [Double] = [16.4, 15.2, 17]
+        for (index, hours) in lengths.enumerated().reversed() {
+            let day = Calendar.current.date(byAdding: .day, value: -(index + 1), to: Date()) ?? Date()
+            let start = Calendar.current.date(bySettingHour: 20, minute: 30, second: 0, of: day) ?? day
+            FastingSessionStore.appendToHistory(FastingSession(
+                startedAt: start,
+                targetHours: 16,
+                endedAt: start.addingTimeInterval(hours * 3600)
+            ))
+        }
+    }
+
+    /// Three supplements, two of them taken today and on most earlier days,
+    /// for the supplements screen and its history.
+    private static func seedSupplements(context: ModelContext) {
+        let isGerman = L10n.currentLocale == .de
+        let items: [(key: String, name: String, dose: String, time: String?)] = [
+            ("vitamin-d", "Vitamin D3", "1000 IU", "morning"),
+            ("magnesium", "Magnesium", "300 mg", "evening"),
+            ("creatine", isGerman ? "Kreatin" : "Creatine", "5 g", nil),
+        ]
+        for (index, item) in items.enumerated() {
+            let id = "demo-supplement-\(item.key)"
+            let food = SupplementBackingFood(
+                id: "\(id)-food",
+                name: item.name,
+                brand: nil,
+                kind: .supplement,
+                servingSize: 1,
+                servingUnit: "g",
+                calories: 0,
+                protein: 0,
+                carbs: 0,
+                fat: 0,
+                fiber: 0,
+                ingredientsText: item.dose
+            )
+            let supplement = Supplement(
+                id: id,
+                userId: "demo",
+                name: item.name,
+                scheduleType: .daily,
+                scheduleDays: nil,
+                scheduleStartDate: nil,
+                isActive: true,
+                sortOrder: index,
+                timeOfDay: item.time,
+                reminderTimes: [],
+                createdAt: nil,
+                updatedAt: nil,
+                ingredients: [
+                    SupplementIngredient(
+                        id: "\(id)-ingredient",
+                        supplementId: id,
+                        foodId: food.id,
+                        servings: 1,
+                        sortOrder: 0,
+                        food: food
+                    ),
+                ]
+            )
+            context.insert(LocalSupplement(supplement: supplement))
+            for offset in 0 ..< 14 where index < 2 && (offset + index) % 5 != 3 {
+                let day = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
+                let taken = Calendar.current.date(bySettingHour: index == 0 ? 8 : 21, minute: 5, second: 0, of: day) ?? day
+                context.insert(LocalSupplementLog(
+                    supplementId: id,
+                    date: dayString(day),
+                    takenAt: ISO8601DateFormatter().string(from: taken)
+                ))
+            }
+        }
+    }
+
+    /// Settings captures: a few logging reminders for the reminders page.
+    private static func seedSettingsDemo(context: ModelContext) {
+        let reminders: [(String, ReminderKind, String?, String, [Int], Bool)] = [
+            ("weight", .weight, nil, "07:15", [1, 2, 3, 4, 5], true),
+            ("lunch", .meal, "Lunch", "12:30", [0, 1, 2, 3, 4, 5, 6], true),
+            ("sleep", .sleep, nil, "22:45", [0, 6], false),
+        ]
+        for (key, kind, mealType, time, weekdays, enabled) in reminders {
+            context.insert(LocalReminder(reminder: Reminder(
+                id: "demo-reminder-\(key)",
+                userId: "demo",
+                kind: kind,
+                mealType: mealType,
+                time: time,
+                weekdays: weekdays,
+                enabled: enabled,
+                createdAt: nil,
+                updatedAt: nil
+            )))
+        }
     }
 
     private static func seedEntries(

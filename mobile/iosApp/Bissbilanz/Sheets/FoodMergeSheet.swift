@@ -13,11 +13,13 @@ struct FoodMergeCandidates: Identifiable {
 /// the fields that matter for tracking (with every difference one tap away),
 /// or a git-style diff of every field where any dropped value can be taken
 /// instead. The preview mirrors the server's merge rules via `FoodMergePlan`.
+///
+/// Laid out as ledgers: the foods with their letters and a radio for the
+/// keeper, the count of differences over Summary / Diff underline tabs, then
+/// the differences; Merge sits in the bottom bar.
 struct FoodMergeSheet: View {
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     let foods: [Food]
     var onMerged: (Food) -> Void
@@ -25,15 +27,10 @@ struct FoodMergeSheet: View {
     @State private var keeperId: String
     /// Field key → id of the food whose value the user picked in the diff.
     @State private var overrides: [String: String] = [:]
-    @State private var mode: Mode = .summary
+    @State private var mode: FoodMergeMode = .summary
     @State private var showsAllDifferences = false
     @State private var isMerging = false
     @State private var errorMessage: String?
-
-    private enum Mode {
-        case summary
-        case diff
-    }
 
     init(candidates: FoodMergeCandidates, onMerged: @escaping (Food) -> Void) {
         foods = candidates.foods
@@ -55,39 +52,72 @@ struct FoodMergeSheet: View {
         return FoodMergePlan.servingNote(foods: foods, servingFoodId: servingId)
     }
 
+    private var formatter: FoodMergeFormatter {
+        FoodMergeFormatter(foods: foods, keeperId: keeperId)
+    }
+
     var body: some View {
         let diffs = self.diffs
         NavigationStack {
-            List {
-                keeperSection
-                overviewSection(diffs)
-                if !diffs.isEmpty {
-                    switch mode {
-                    case .summary: summarySections(diffs)
-                    case .diff: diffSections(diffs)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    LedgerScreenHeader(title: L10n.foodsMergeTitle) {
+                        Button(L10n.close) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
+                            .disabled(isMerging)
                     }
-                }
-            }
-            .brandForm()
-            .navigationTitle(L10n.foodsMergeTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                        .disabled(isMerging)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isMerging {
-                        ProgressView()
-                    } else {
-                        Button(L10n.foodsMergeConfirm) {
-                            Task { await merge() }
+                    .padding(.top, 16)
+                    FoodMergeKeeperSection(
+                        foods: foods,
+                        keeperId: keeperId,
+                        formatter: formatter,
+                        onPick: { pickKeeper($0) }
+                    )
+                    FoodMergeOverview(count: diffs.count, servingNote: servingNote, mode: $mode)
+                    if !diffs.isEmpty {
+                        switch mode {
+                        case .summary:
+                            FoodMergeSummary(
+                                diffs: diffs,
+                                foods: foods,
+                                keeperId: keeperId,
+                                formatter: formatter,
+                                showsAll: $showsAllDifferences
+                            )
+                        case .diff:
+                            FoodMergeDiffList(
+                                diffs: diffs,
+                                foods: foods,
+                                formatter: formatter,
+                                canPick: { canPick($0, $1) },
+                                onPick: { pick($0, from: $1) }
+                            )
                         }
-                        .fontWeight(.semibold)
-                        .disabled(foods.count < 2)
                     }
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
+                    Button {
+                        Task { await merge() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isMerging {
+                                ProgressView()
+                            }
+                            Text(L10n.foodsMergeConfirm)
+                        }
+                    }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
+                    .disabled(foods.count < 2 || isMerging)
+                }
+            }
+            .navigationTitle(L10n.foodsMergeTitle)
+            .toolbar(.hidden, for: .navigationBar)
             .interactiveDismissDisabled(isMerging)
             .alert(
                 L10n.error,
@@ -100,222 +130,20 @@ struct FoodMergeSheet: View {
         }
     }
 
-    // MARK: - Keeper
-
-    private var keeperSection: some View {
-        Section {
-            ForEach(foods) { food in
-                Button {
-                    guard keeperId != food.id else { return }
-                    keeperId = food.id
-                    overrides = [:]
-                } label: {
-                    keeperRow(food)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(food.id == keeperId ? .isSelected : [])
-            }
-        } header: {
-            Text(L10n.foodMergeKeepSection)
-        } footer: {
-            Text(L10n.foodMergeKeepFooter)
-        }
+    private func pickKeeper(_ food: Food) {
+        guard keeperId != food.id else { return }
+        keeperId = food.id
+        overrides = [:]
     }
 
-    private func keeperRow(_ food: Food) -> some View {
-        let isKeeper = food.id == keeperId
-        return HStack(spacing: 12) {
-            Image(systemName: isKeeper ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(isKeeper ? Color.accentColor : .secondary)
-                .accessibilityHidden(true)
-            tagBadge(food)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(food.name)
-                    .foregroundStyle(.primary)
-                if let brand = food.brand, !brand.isEmpty {
-                    Text(brand)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 4) {
-                    Text("\(MacroFormat.kcal(food.calories)) kcal")
-                        .foregroundStyle(macroColor(.calories))
-                    Text("P\(MacroFormat.nutrient(food.protein))")
-                        .foregroundStyle(macroColor(.protein))
-                    Text("C\(MacroFormat.nutrient(food.carbs))")
-                        .foregroundStyle(macroColor(.carbs))
-                    Text("F\(MacroFormat.nutrient(food.fat))")
-                        .foregroundStyle(macroColor(.fat))
-                    Text("· \(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)")
-                        .foregroundStyle(.secondary)
-                }
-                .font(.caption)
-                .monospacedDigit()
-            }
-            Spacer(minLength: 8)
-            Text(isKeeper ? L10n.foodMergeKeepBadge : L10n.foodMergeRemoveBadge)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(isKeeper ? Color.accentColor : .secondary)
-        }
-        .contentShape(Rectangle())
-    }
-
-    // MARK: - Overview
-
-    private func overviewSection(_ diffs: [FoodMergeFieldDiff]) -> some View {
-        Section {
-            if !diffs.isEmpty {
-                Picker("", selection: $mode) {
-                    Text(L10n.foodMergeModeSummary).tag(Mode.summary)
-                    Text(L10n.foodMergeModeDiff).tag(Mode.diff)
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-        } header: {
-            Text(L10n.foodMergeDifferenceCount(diffs.count))
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .textCase(nil)
-        } footer: {
-            if diffs.isEmpty {
-                Text(L10n.foodMergeIdentical)
-            } else {
-                switch servingNote {
-                case .same: EmptyView()
-                case .sameUnit: Text(L10n.foodMergeServingRescaled)
-                case .convertibleUnits: Text(L10n.foodMergeServingUnitsConvert)
-                case .incompatibleUnits: Text(L10n.foodMergeServingIncompatible)
-                }
-            }
-        }
-    }
-
-    // MARK: - Summary
-
-    @ViewBuilder
-    private func summarySections(_ diffs: [FoodMergeFieldDiff]) -> some View {
-        let keyDiffs = diffs.filter { FoodMergePlan.keyFieldKeys.contains($0.key) }
-        let shown = showsAllDifferences ? diffs : keyDiffs
-        Section(showsAllDifferences ? L10n.foodMergeAllDifferences : L10n.foodMergeKeyDifferences) {
-            if shown.isEmpty {
-                Text(L10n.foodMergeNoKeyDifferences)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(shown) { diff in
-                summaryRow(diff)
-            }
-            if diffs.count > keyDiffs.count {
-                Button {
-                    withAnimation { showsAllDifferences.toggle() }
-                } label: {
-                    Label(
-                        showsAllDifferences ? L10n.foodMergeShowKeyOnly : L10n.foodMergeShowAll(diffs.count),
-                        systemImage: showsAllDifferences ? "chevron.up" : "chevron.down"
-                    )
-                }
-            }
-        }
-    }
-
-    private func summaryRow(_ diff: FoodMergeFieldDiff) -> some View {
-        let resultFood = food(diff.resultFoodId)
-        let dropped = foods.filter { diff.values[$0.id] != diff.result }
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label(diff.key))
-                Spacer()
-                valueView(diff.result, key: diff.key, food: resultFood)
-                    .fontWeight(.semibold)
-            }
-            ForEach(dropped) { food in
-                HStack(spacing: 6) {
-                    tagBadge(food)
-                    valueView(diff.values[food.id] ?? .empty, key: diff.key, food: food)
-                        .strikethrough()
-                        .foregroundStyle(.secondary)
-                }
-                .font(.caption)
-            }
-            if diff.resultFoodId != keeperId, let resultFood {
-                Text(diff.isOverridden
-                    ? L10n.foodMergeTakenFrom("\(tag(resultFood)) · \(resultFood.name)")
-                    : L10n.foodMergeFilledFrom("\(tag(resultFood)) · \(resultFood.name)"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if diff.scaledFoodIds.contains(diff.resultFoodId), let resultFood {
-                scaledHint(resultFood)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: - Diff
-
-    @ViewBuilder
-    private func diffSections(_ diffs: [FoodMergeFieldDiff]) -> some View {
-        ForEach(diffs) { diff in
-            Section(label(diff.key)) {
-                ForEach(foods) { food in
-                    diffLine(diff, food: food)
-                }
-            }
-        }
-        Section {} footer: {
-            Text(L10n.foodMergeDiffFooter)
-        }
-    }
-
-    private func diffLine(_ diff: FoodMergeFieldDiff, food: Food) -> some View {
+    /// Whether `food`'s value of `diff` can be taken instead of the one the
+    /// merge would keep.
+    private func canPick(_ diff: FoodMergeFieldDiff, _ food: Food) -> Bool {
         let value = diff.values[food.id] ?? .empty
-        let isKept = value == diff.result
-        let canPick = !isKept && !value.isEmpty
-            && FoodMergePlan.canPick(
-                key: diff.key, from: food.id, foods: foods, keeperId: keeperId, overrides: overrides
-            )
-        let tint: Color = isKept ? .green : .red
-        return Button {
-            guard canPick else { return }
-            pick(diff.key, from: food.id)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: isKept ? "plus" : "minus")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(tint)
-                    .frame(width: 14)
-                    .accessibilityHidden(true)
-                tagBadge(food)
-                VStack(alignment: .leading, spacing: 2) {
-                    valueView(value, key: diff.key, food: food)
-                        .font(.system(.subheadline, design: .monospaced))
-                        .foregroundStyle(.primary)
-                    if diff.scaledFoodIds.contains(food.id) {
-                        scaledHint(food)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if isKept, diff.resultFoodId == food.id {
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(tint)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(tint.opacity(colorScheme == .dark ? 0.18 : 0.1))
-        .accessibilityAddTraits(isKept ? .isSelected : [])
-    }
-
-    /// Subtle note that a per-serving value was converted to the merged serving.
-    private func scaledHint(_ food: Food) -> some View {
-        Text(L10n.foodMergeScaledFrom("\(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)"))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+        guard value != diff.result, !value.isEmpty else { return false }
+        return FoodMergePlan.canPick(
+            key: diff.key, from: food.id, foods: foods, keeperId: keeperId, overrides: overrides
+        )
     }
 
     /// Takes `key` from `foodId`, or drops the pick when that value is what
@@ -342,8 +170,6 @@ struct FoodMergeSheet: View {
         }
     }
 
-    // MARK: - Merge
-
     private func merge() async {
         guard !isMerging else { return }
         isMerging = true
@@ -363,49 +189,35 @@ struct FoodMergeSheet: View {
             errorMessage = L10n.foodsMergeFailed
         }
     }
+}
 
-    // MARK: - Formatting
+enum FoodMergeMode: Hashable {
+    case summary
+    case diff
+}
 
-    private func food(_ id: String) -> Food? {
+// MARK: - Formatting
+
+/// The text the review shows for a food and a field value.
+private struct FoodMergeFormatter {
+    let foods: [Food]
+    let keeperId: String
+
+    func food(_ id: String) -> Food? {
         foods.first { $0.id == id }
     }
 
     /// "A", "B", … — duplicates often share a name, so rows refer to each
     /// food by the letter shown next to it in the keeper list.
-    private func tag(_ food: Food) -> String {
+    func tag(_ food: Food) -> String {
         let index = foods.firstIndex(where: { $0.id == food.id }) ?? 0
         return String(Character(UnicodeScalar(UInt8(65 + index % 26))))
     }
 
-    private func tagBadge(_ food: Food) -> some View {
-        Text(tag(food))
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(food.id == keeperId ? Color.white : .secondary)
-            .frame(width: 20, height: 20)
-            .background(
-                Circle().fill(food.id == keeperId ? Color.accentColor : Color.secondary.opacity(0.2))
-            )
-            .accessibilityLabel(food.name)
-    }
-
-    @ViewBuilder
-    private func valueView(_ value: FoodMergeValue, key: String, food: Food?) -> some View {
-        if key == "imageUrl", case let .text(url) = value {
-            FoodImageView(imageUrl: url)
-                .frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .accessibilityLabel(L10n.foodMergePhoto)
-        } else {
-            Text(display(value, key: key, food: food))
-                .multilineTextAlignment(.leading)
-                .lineLimit(key == "ingredientsText" ? 3 : 2)
-        }
-    }
-
-    private func display(_ value: FoodMergeValue, key: String, food: Food?) -> String {
+    func display(_ value: FoodMergeValue, key: String, food: Food?) -> String {
         switch value {
         case .empty:
-            return "—"
+            return "\u{2014}"
         case let .flag(flag):
             return flag ? L10n.foodMergeYes : L10n.foodMergeNo
         case let .list(items):
@@ -423,10 +235,16 @@ struct FoodMergeSheet: View {
         }
     }
 
+    /// Whether a value reads as a figure (mono) rather than as text.
+    func isNumeric(_ value: FoodMergeValue) -> Bool {
+        if case .number = value { return true }
+        return false
+    }
+
     /// Up to three decimals, so a rescaled value shows what will be saved
     /// rather than a rounded-off one.
     private func nutrientAmount(_ number: Double) -> String {
-        number.formatted(.number.precision(.fractionLength(0 ... 3)).grouping(.never))
+        number.formatted(.number.precision(.fractionLength(0 ... 3)).grouping(.never).locale(DateFormatting.numberLocale))
     }
 
     private func unit(for key: String) -> String? {
@@ -437,7 +255,7 @@ struct FoodMergeSheet: View {
         }
     }
 
-    private func label(_ key: String) -> String {
+    func label(_ key: String) -> String {
         switch key {
         case "name": L10n.name
         case "brand": L10n.brand
@@ -454,7 +272,336 @@ struct FoodMergeSheet: View {
         }
     }
 
-    private func macroColor(_ macro: AccessibleMacroColor.Macro) -> Color {
-        AccessibleMacroColor.color(macro, colorScheme: colorScheme, contrast: colorSchemeContrast)
+    /// Subtle note that a per-serving value was converted to the merged serving.
+    func scaledHint(_ food: Food) -> String {
+        L10n.foodMergeScaledFrom("\(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)")
+    }
+}
+
+/// A food's letter: solid ink for the keeper, outlined for the others.
+private struct FoodMergeTag: View {
+    let letter: String
+    let isKeeper: Bool
+    let name: String
+
+    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 22
+
+    var body: some View {
+        Text(letter)
+            .ledgerType(.metaLargeStrong)
+            .foregroundStyle(isKeeper ? Ledger.onInk : Ledger.ink)
+            .frame(width: side, height: side)
+            .background(Circle().fill(isKeeper ? Ledger.ink : Ledger.ground))
+            .overlay {
+                Circle().strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+            }
+            .accessibilityLabel(name)
+    }
+}
+
+/// A field value as the review shows it: the photo for the image field, mono
+/// figures for numbers, text otherwise.
+private struct FoodMergeValueView: View {
+    let value: FoodMergeValue
+    let key: String
+    let food: Food?
+    let formatter: FoodMergeFormatter
+
+    var body: some View {
+        if key == "imageUrl", case let .text(url) = value {
+            FoodImageView(imageUrl: url)
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .accessibilityLabel(L10n.foodMergePhoto)
+        } else {
+            Text(formatter.display(value, key: key, food: food))
+                .ledgerType(formatter.isNumeric(value) ? .rowValue : .bodyDense)
+                .multilineTextAlignment(.leading)
+                .lineLimit(key == "ingredientsText" ? 3 : 2)
+        }
+    }
+}
+
+// MARK: - Keeper
+
+/// Every food as a row with a radio, its letter, name, brand and a mono line
+/// of its macros and serving; the picked one is kept, the others merged in.
+private struct FoodMergeKeeperSection: View {
+    let foods: [Food]
+    let keeperId: String
+    let formatter: FoodMergeFormatter
+    let onPick: (Food) -> Void
+
+    var body: some View {
+        LedgerFormSection(L10n.foodMergeKeepSection, footer: L10n.foodMergeKeepFooter) {
+            ForEach(foods) { food in
+                Button {
+                    onPick(food)
+                } label: {
+                    FoodMergeKeeperRow(food: food, isKeeper: food.id == keeperId, tag: formatter.tag(food))
+                }
+                .buttonStyle(.ledgerPress)
+                .accessibilityAddTraits(food.id == keeperId ? .isSelected : [])
+            }
+        }
+    }
+}
+
+private struct FoodMergeKeeperRow: View {
+    let food: Food
+    let isKeeper: Bool
+    let tag: String
+
+    private var metaLine: String {
+        let macros = LedgerMacroLine.macros(protein: food.protein, carbs: food.carbs, fat: food.fat)
+        let serving = "\(MacroFormat.nutrient(food.servingSize)) \(food.servingUnit.displayName)"
+        return "\(MacroFormat.kcal(food.calories)) kcal \u{00B7} \(macros) \u{00B7} \(serving)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isKeeper ? "checkmark.circle.fill" : "circle")
+                .font(.ledger(.title3))
+                .foregroundStyle(isKeeper ? Ledger.ink : Ledger.tertiary)
+                .accessibilityHidden(true)
+            FoodMergeTag(letter: tag, isKeeper: isKeeper, name: food.name)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(food.name)
+                    .ledgerType(.body)
+                    .foregroundStyle(Ledger.ink)
+                if let brand = food.brand, !brand.isEmpty {
+                    Text(brand)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                }
+                Text(metaLine)
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(isKeeper ? L10n.foodMergeKeepBadge : L10n.foodMergeRemoveBadge)
+                .ledgerType(isKeeper ? .labelStrong : .label)
+                .foregroundStyle(isKeeper ? Ledger.ink : Ledger.secondary)
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: Ledger.Metric.pickerRowHeight)
+        .contentShape(Rectangle())
+        .ledgerDivider()
+    }
+}
+
+// MARK: - Overview
+
+/// How many fields differ, the Summary / Diff tabs, and what happens to the
+/// serving.
+private struct FoodMergeOverview: View {
+    let count: Int
+    let servingNote: FoodMergeServingNote
+    @Binding var mode: FoodMergeMode
+
+    private var note: String? {
+        guard count > 0 else { return L10n.foodMergeIdentical }
+        switch servingNote {
+        case .same: return nil
+        case .sameUnit: return L10n.foodMergeServingRescaled
+        case .convertibleUnits: return L10n.foodMergeServingUnitsConvert
+        case .incompatibleUnits: return L10n.foodMergeServingIncompatible
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.foodMergeDifferenceCount(count))
+                .ledgerType(.bodyStrong)
+                .foregroundStyle(Ledger.ink)
+                .accessibilityAddTraits(.isHeader)
+            if count > 0 {
+                LedgerUnderlineTabs(selection: $mode, tabs: [FoodMergeMode.summary, .diff]) { mode in
+                    mode == .summary ? L10n.foodMergeModeSummary : L10n.foodMergeModeDiff
+                }
+            }
+            if let note {
+                LedgerFormNote(note)
+            }
+        }
+    }
+}
+
+// MARK: - Summary
+
+/// The key differences (or all of them): label and merged value, the dropped
+/// values struck through with their food's letter, and where a value came from.
+private struct FoodMergeSummary: View {
+    let diffs: [FoodMergeFieldDiff]
+    let foods: [Food]
+    let keeperId: String
+    let formatter: FoodMergeFormatter
+    @Binding var showsAll: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var keyDiffs: [FoodMergeFieldDiff] {
+        diffs.filter { FoodMergePlan.keyFieldKeys.contains($0.key) }
+    }
+
+    var body: some View {
+        let keyDiffs = self.keyDiffs
+        let shown = showsAll ? diffs : keyDiffs
+        LedgerFormSection(showsAll ? L10n.foodMergeAllDifferences : L10n.foodMergeKeyDifferences) {
+            if shown.isEmpty {
+                LedgerFormNote(L10n.foodMergeNoKeyDifferences)
+                    .padding(.vertical, 12)
+            }
+            ForEach(shown) { diff in
+                FoodMergeSummaryRow(diff: diff, foods: foods, keeperId: keeperId, formatter: formatter)
+            }
+            if diffs.count > keyDiffs.count {
+                Button {
+                    withAnimation(reduceMotion ? nil : .default) { showsAll.toggle() }
+                } label: {
+                    Label(
+                        showsAll ? L10n.foodMergeShowKeyOnly : L10n.foodMergeShowAll(diffs.count),
+                        systemImage: showsAll ? "chevron.up" : "chevron.down"
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.ledgerTertiary)
+                .padding(.top, 6)
+            }
+        }
+    }
+}
+
+private struct FoodMergeSummaryRow: View {
+    let diff: FoodMergeFieldDiff
+    let foods: [Food]
+    let keeperId: String
+    let formatter: FoodMergeFormatter
+
+    var body: some View {
+        let resultFood = formatter.food(diff.resultFoodId)
+        let dropped = foods.filter { diff.values[$0.id] != diff.result }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(formatter.label(diff.key))
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FoodMergeValueView(value: diff.result, key: diff.key, food: resultFood, formatter: formatter)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Ledger.ink)
+            }
+            ForEach(dropped) { food in
+                HStack(spacing: 6) {
+                    FoodMergeTag(letter: formatter.tag(food), isKeeper: false, name: food.name)
+                    FoodMergeValueView(value: diff.values[food.id] ?? .empty, key: diff.key, food: food, formatter: formatter)
+                        .strikethrough()
+                        .foregroundStyle(Ledger.secondary)
+                }
+            }
+            if diff.resultFoodId != keeperId, let resultFood {
+                Text(diff.isOverridden
+                    ? L10n.foodMergeTakenFrom("\(formatter.tag(resultFood)) \u{00B7} \(resultFood.name)")
+                    : L10n.foodMergeFilledFrom("\(formatter.tag(resultFood)) \u{00B7} \(resultFood.name)"))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            if diff.scaledFoodIds.contains(diff.resultFoodId), let resultFood {
+                Text(formatter.scaledHint(resultFood))
+                    .ledgerType(.caption)
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ledgerDivider()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Diff
+
+/// Every differing field as its own ledger, one line per food: "+" for the
+/// value the merge keeps, "−" for a dropped one, which a tap takes instead.
+private struct FoodMergeDiffList: View {
+    let diffs: [FoodMergeFieldDiff]
+    let foods: [Food]
+    let formatter: FoodMergeFormatter
+    let canPick: (FoodMergeFieldDiff, Food) -> Bool
+    let onPick: (String, String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            ForEach(diffs) { diff in
+                LedgerFormSection(formatter.label(diff.key)) {
+                    ForEach(foods) { food in
+                        FoodMergeDiffLine(
+                            diff: diff,
+                            food: food,
+                            formatter: formatter,
+                            canPick: canPick(diff, food)
+                        ) {
+                            onPick(diff.key, food.id)
+                        }
+                    }
+                }
+            }
+            LedgerFormNote(L10n.foodMergeDiffFooter)
+        }
+    }
+}
+
+private struct FoodMergeDiffLine: View {
+    let diff: FoodMergeFieldDiff
+    let food: Food
+    let formatter: FoodMergeFormatter
+    let canPick: Bool
+    let onPick: () -> Void
+
+    private var value: FoodMergeValue {
+        diff.values[food.id] ?? .empty
+    }
+
+    private var isKept: Bool {
+        value == diff.result
+    }
+
+    var body: some View {
+        Button {
+            guard canPick else { return }
+            onPick()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: isKept ? "plus" : "minus")
+                    .font(.ledger(.caption, weight: .bold))
+                    .foregroundStyle(isKept ? Ledger.positive : Ledger.destructive)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+                FoodMergeTag(letter: formatter.tag(food), isKeeper: food.id == formatter.keeperId, name: food.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    FoodMergeValueView(value: value, key: diff.key, food: food, formatter: formatter)
+                        .foregroundStyle(isKept ? Ledger.ink : Ledger.secondary)
+                    if diff.scaledFoodIds.contains(food.id) {
+                        Text(formatter.scaledHint(food))
+                            .ledgerType(.caption)
+                            .foregroundStyle(Ledger.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isKept, diff.resultFoodId == food.id {
+                    Image(systemName: "checkmark")
+                        .font(.ledger(.caption, weight: .semibold))
+                        .foregroundStyle(Ledger.positive)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 10)
+            .frame(minHeight: Ledger.Metric.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.ledgerPress)
+        .ledgerDivider()
+        .accessibilityAddTraits(isKept ? .isSelected : [])
     }
 }

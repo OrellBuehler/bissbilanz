@@ -27,12 +27,6 @@ struct RemindersView: View {
     @AppStorage(SupplementReminderScheduler.snoozeMinutesKey)
     private var snoozeMinutes = SupplementReminderScheduler.defaultSnoozeMinutes
 
-    private let kindIcons: [ReminderKind: String] = [
-        .weight: "scalemass",
-        .meal: "fork.knife",
-        .sleep: "bed.double",
-    ]
-
     private var supplementReminders: [Supplement] {
         supplements.filter { ($0.reminderTimes?.isEmpty ?? true) == false }
     }
@@ -40,54 +34,35 @@ struct RemindersView: View {
     var body: some View {
         List {
             notificationsSection
-
-            if isLoading {
-                Section {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                }
-            } else if reminders.isEmpty {
-                Section {
-                    Text(L10n.remindersEmpty)
-                        .foregroundStyle(.secondary)
-                        .font(.footnote)
-                }
-            } else {
-                Section {
-                    ForEach(reminders) { reminder in
-                        reminderRow(reminder)
-                    }
-                }
-            }
-
+            remindersSection
             supplementRemindersSection
         }
-        .brandForm()
+        .ledgerList()
+        .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(L10n.remindersTitle)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel(L10n.remindersAdd)
+        .navigationBarTitleDisplayMode(.inline)
+        .ledgerToolbarActions {
+            LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.remindersAdd, tint: Ledger.accent) {
+                showCreateSheet = true
             }
         }
         .sheet(isPresented: $showCreateSheet) {
             ReminderEditSheet { saved in
                 Task { await afterSave(isFirst: reminders.isEmpty, reminder: saved) }
             }
+            .ledgerSheet()
         }
         .sheet(item: $editingReminder) { reminder in
             ReminderEditSheet(reminder: reminder) { saved in
                 Task { await afterSave(isFirst: false, reminder: saved) }
             }
+            .ledgerSheet()
         }
         .sheet(item: $editingSupplement) { supplement in
             SupplementEditSheet(supplement: supplement) { _ in
                 Task { await loadData() }
             }
+            .ledgerSheet()
         }
         .refreshable { await loadData() }
         .task {
@@ -116,51 +91,98 @@ struct RemindersView: View {
 
     // MARK: - Notifications section
 
+    private var snoozeLabel: String {
+        Self.snoozeText(snoozeMinutes)
+    }
+
+    private static func snoozeText(_ minutes: Int) -> String {
+        minutes >= 60 && minutes % 60 == 0 ? L10n.snoozeHours(minutes / 60) : L10n.snoozeMinutes(minutes)
+    }
+
     private var notificationsSection: some View {
         Section {
-            Picker(L10n.snoozeDuration, selection: $snoozeMinutes) {
+            LedgerChoiceRow(
+                L10n.snoozeDuration,
+                selection: $snoozeMinutes,
+                valueLabel: snoozeLabel,
+                divider: false
+            ) {
                 ForEach(SupplementReminderScheduler.snoozePresets, id: \.self) { minutes in
-                    Text(
-                        minutes >= 60 && minutes % 60 == 0
-                            ? L10n.snoozeHours(minutes / 60)
-                            : L10n.snoozeMinutes(minutes)
-                    ).tag(minutes)
+                    Text(Self.snoozeText(minutes)).tag(minutes)
                 }
             }
-            .pickerStyle(.menu)
+            .ledgerListRow()
 
             if !notificationsAuthorized {
-                Text(L10n.notificationsDisabled)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                Button(L10n.openSettings) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        UIApplication.shared.open(url)
+                LedgerNotice(
+                    L10n.notificationsDisabled,
+                    systemImage: "bell.slash",
+                    tone: .problem,
+                    bleeds: false
+                ) {
+                    Button(L10n.openSettings) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
                     }
+                    .buttonStyle(.ledgerSecondary)
+                    .controlSize(.small)
                 }
+                .padding(.vertical, 12)
+                .listRowInsets(EdgeInsets(
+                    top: 0,
+                    leading: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed,
+                    bottom: 0,
+                    trailing: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed
+                ))
+                .listRowBackground(Ledger.ground)
+                .listRowSeparator(.hidden)
             }
+        } header: {
+            SettingsListHeader(L10n.ledgerSettingsNotifications)
         }
     }
 
-    // MARK: - Reminder row
+    // MARK: - Logging reminders
 
-    private func reminderRow(_ reminder: Reminder) -> some View {
-        HStack {
-            HStack {
-                Image(systemName: kindIcons[reminder.kind] ?? "bell")
-                    .font(.title3)
-                    .foregroundStyle(reminder.enabled ? Color.accentColor : .secondary)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kindLabel(reminder))
-                        .font(.body)
-                    Text(summary(reminder))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    private var remindersSection: some View {
+        Section {
+            if isLoading {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .padding(.vertical, 12)
+                .ledgerListRow()
+                .listRowSeparator(.hidden)
+            } else if reminders.isEmpty {
+                SettingsListCaption(L10n.remindersEmpty)
+            } else {
+                ForEach(reminders) { reminder in
+                    reminderRow(reminder)
                 }
             }
+        } header: {
+            SettingsListHeader(L10n.ledgerSettingsLogging)
+        }
+    }
+
+    private func reminderRow(_ reminder: Reminder) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(kindLabel(reminder))
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(reminder.enabled ? Ledger.ink : Ledger.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(reminder.time)
+                        .ledgerType(.metaLarge)
+                    Text(scheduleSummary(reminder))
+                        .ledgerType(.label)
+                }
+                .foregroundStyle(Ledger.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { editingReminder = reminder }
             // A bare onTapGesture is invisible to VoiceOver — expose it as a
@@ -171,8 +193,6 @@ struct RemindersView: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { editingReminder = reminder }
 
-            Spacer()
-
             Toggle("", isOn: Binding(
                 get: { reminder.enabled },
                 set: { newValue in Task { await toggleEnabled(reminder, enabled: newValue) } }
@@ -180,19 +200,23 @@ struct RemindersView: View {
             .labelsHidden()
             .accessibilityLabel(L10n.remindersEnabled)
         }
+        .padding(.vertical, 10)
+        .frame(minHeight: SettingsMetric.rowHeight)
+        .ledgerListRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 Task { await delete(reminder) }
             } label: {
                 Label(L10n.remindersDelete, systemImage: "trash")
             }
+            .tint(LedgerSwipe.destructive)
 
             Button {
                 editingReminder = reminder
             } label: {
                 Label(L10n.edit, systemImage: "pencil")
             }
-            .tint(.orange)
+            .tint(LedgerSwipe.neutral)
         }
     }
 
@@ -200,14 +224,23 @@ struct RemindersView: View {
         switch reminder.kind {
         case .weight: L10n.remindersKindWeight
         case .sleep: L10n.remindersKindSleep
-        case .meal: reminder.mealType ?? L10n.remindersKindMeal
+        case .meal: reminder.mealType.map { L10n.mealName($0) } ?? L10n.remindersKindMeal
         }
+    }
+
+    /// Days and meal after the time, which is drawn in mono on its own.
+    private func scheduleSummary(_ reminder: Reminder) -> String {
+        var parts = [weekdaysSummary(reminder.weekdays)]
+        if reminder.kind == .meal, let mealType = reminder.mealType {
+            parts.append(L10n.mealName(mealType))
+        }
+        return "· " + parts.joined(separator: " · ")
     }
 
     private func summary(_ reminder: Reminder) -> String {
         var parts = [reminder.time, weekdaysSummary(reminder.weekdays)]
         if reminder.kind == .meal, let mealType = reminder.mealType {
-            parts.append(mealType)
+            parts.append(L10n.mealName(mealType))
         }
         return parts.joined(separator: " · ")
     }
@@ -224,29 +257,32 @@ struct RemindersView: View {
     private var supplementRemindersSection: some View {
         Section {
             if supplementReminders.isEmpty {
-                Text(L10n.remindersSupplementsEmpty)
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
+                SettingsListCaption(L10n.remindersSupplementsEmpty)
             } else {
                 ForEach(supplementReminders) { supplement in
                     Button {
                         editingSupplement = supplement
                     } label: {
-                        HStack {
+                        HStack(spacing: 12) {
                             Text(supplement.name)
-                                .foregroundStyle(.primary)
-                            Spacer()
+                                .ledgerType(.bodyDense)
+                                .foregroundStyle(Ledger.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text((supplement.reminderTimes ?? []).joined(separator: ", "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .ledgerType(.rowValueLarge)
+                                .foregroundStyle(Ledger.secondary)
+                                .multilineTextAlignment(.trailing)
                         }
+                        .frame(minHeight: SettingsMetric.rowHeight)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.ledgerPress)
+                    .ledgerListRow()
                 }
             }
+            SettingsListCaption(L10n.remindersSupplementsDesc)
         } header: {
-            Text(L10n.remindersSupplementsTitle)
-        } footer: {
-            Text(L10n.remindersSupplementsDesc)
+            SettingsListHeader(L10n.remindersSupplementsTitle)
         }
     }
 

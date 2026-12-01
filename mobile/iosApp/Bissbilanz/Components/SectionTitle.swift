@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// A section title, drawn as a Ledger section header (eyebrow + ink rule).
 struct SectionTitle<Trailing: View>: View {
     let title: String
     let trailing: Trailing
@@ -10,15 +11,8 @@ struct SectionTitle<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.brand(.title3, weight: .bold))
-                .foregroundStyle(Brand.text)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            trailing
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        LedgerSectionHeader(title) { trailing }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -28,6 +22,9 @@ extension SectionTitle where Trailing == EmptyView {
     }
 }
 
+/// The head of a group. Formerly an icon tile and a headline; now a Ledger
+/// section header. `systemImage` and `tint` are kept for the call sites and
+/// no longer drawn: colour is reserved for data.
 struct CardHeader<Trailing: View>: View {
     let title: String
     let systemImage: String
@@ -47,15 +44,12 @@ struct CardHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            IconTile(systemImage: systemImage, tint: tint, size: 30)
-            Text(title)
-                .font(.brand(.headline, weight: .semibold))
-                .foregroundStyle(Brand.text)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+        LedgerSectionHeader(title) {
             trailing
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
         }
+        .padding(.bottom, 2)
     }
 }
 

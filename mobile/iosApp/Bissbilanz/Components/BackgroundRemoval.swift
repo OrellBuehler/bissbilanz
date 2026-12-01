@@ -52,7 +52,8 @@ final class BackgroundRemoval {
     }
 }
 
-/// The switch itself, on a dark capsule so it reads over a photo.
+/// The switch itself, on a Ledger camera panel so it reads over a photo.
+/// Drawn inside a dark-forced screen (`ledgerCameraAppearance`).
 struct BackgroundRemovalToggle: View {
     let removal: BackgroundRemoval
 
@@ -62,14 +63,25 @@ struct BackgroundRemovalToggle: View {
             set: { show in Task { await removal.setShowingCutout(show) } }
         )) {
             Label(L10n.removeBackground, systemImage: "wand.and.stars")
-                .font(.subheadline)
-                .foregroundStyle(.white)
+                .ledgerType(.labelMedium)
+                .foregroundStyle(Ledger.ink)
         }
         .fixedSize()
         .disabled(removal.isWorking)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.black.opacity(0.6), in: Capsule())
+        .ledgerCameraPanel()
+    }
+}
+
+/// The spinner over the photo while the cut-out is computed.
+struct BackgroundRemovalProgress: View {
+    var body: some View {
+        ProgressView()
+            .controlSize(.large)
+            .padding(20)
+            .background(
+                Ledger.ground.opacity(0.9),
+                in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+            )
     }
 }
 
@@ -80,24 +92,23 @@ struct BackgroundRemovalMessage: View {
     var body: some View {
         if let message = removal.message {
             Text(message)
-                .font(.footnote)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.6), in: Capsule())
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.ink)
+                .ledgerCameraPanel()
                 .allowsHitTesting(false)
         }
     }
 }
 
 /// A neutral checkerboard, the usual way to show that an image is transparent.
-/// Dark greys, so it works under the white controls in both appearances.
+/// The raised and hairline tokens, which the dark-forced photo screens resolve
+/// to dark greys under their light controls.
 struct CutoutCheckerboard: View {
     private let cell: CGFloat = 12
 
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.24)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Ledger.raised))
             let columns = Int((size.width / cell).rounded(.up))
             let rows = Int((size.height / cell).rounded(.up))
             var light = Path()
@@ -108,7 +119,7 @@ struct CutoutCheckerboard: View {
                     ))
                 }
             }
-            context.fill(light, with: .color(Color(white: 0.32)))
+            context.fill(light, with: .color(Ledger.hairline))
         }
         .accessibilityHidden(true)
     }

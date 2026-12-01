@@ -1,10 +1,10 @@
 import shared
 import SwiftUI
 
-// The Sleep tab's four cards, mirroring `ui/components/insights/` on Android.
+// The Sleep tab's four sections, mirroring `ui/components/insights/` on Android.
 //
 // `FoodSleepResult` is the one analytics result with no confidence level and no
-// sample size, so its card gates on having any food impacts at all.
+// sample size, so its section gates on having any food impacts at all.
 
 struct FoodSleepCard: View {
     let result: FoodSleepResult?
@@ -12,35 +12,37 @@ struct FoodSleepCard: View {
     var body: some View {
         InsightCardView(title: L10n.insightsFoodSleepTitle, sectionId: "food_sleep") {
             if let result, !result.foodImpacts.isEmpty {
-                InsightRow(
-                    label: L10n.insightsOverallAvgQuality,
-                    value: L10n.insightsQualityOutOf10(result.overallAvgQuality.rounded1),
-                    tint: MacroColors.calories
-                )
-                ForEach(result.foodImpacts.prefix(5), id: \.foodId) { impact in
-                    let better = impact.delta >= 0
-                    HStack {
-                        Text(impact.foodName)
-                            .font(.subheadline)
-                        Spacer()
-                        Text(impact.delta.signedRounded1)
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(better ? MacroColors.fiber : MacroColors.protein)
-                        Text(
-                            "· " + L10n.insightsNightsCount(
-                                better ? L10n.insightsBetterSleep : L10n.insightsWorseSleep,
-                                Int(impact.occurrences)
-                            )
-                        )
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                FoodSleepBody(result: result)
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsLateFoodNights)
             }
+        }
+    }
+}
+
+/// The average sleep quality on its 0…10 scale, then the late foods that went
+/// with clearly better or worse nights, each with the difference in quality
+/// and the nights it rests on.
+private struct FoodSleepBody: View {
+    let result: FoodSleepResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: result.overallAvgQuality.rounded1, caption: L10n.insightsOverallAvgQuality)
+            InsightSleepQualityScale(quality: result.overallAvgQuality)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(result.foodImpacts.prefix(5), id: \.foodId) { impact in
+                    LedgerRow(
+                        label: impact.foodName,
+                        suffix: L10n.ledgerInsightNights(Int(impact.occurrences)),
+                        value: impact.delta.ledgerSigned(decimals: 1),
+                        valueColor: impact.delta >= 0 ? Ledger.positive : Ledger.destructive,
+                        minHeight: Ledger.Metric.compactRowHeight
+                    )
+                    .accessibilityHint(impact.delta >= 0 ? L10n.insightsBetterSleep : L10n.insightsWorseSleep)
+                }
+            }
+            .padding(.top, 4)
         }
     }
 }
@@ -55,20 +57,17 @@ struct NutrientSleepCard: View {
     }
 
     var body: some View {
-        InsightCardView(title: L10n.insightsNutrientSleepTitle, sectionId: "nutrient_sleep") {
-            if ranked.isEmpty {
+        let strongestFirst = ranked
+        InsightCardView(
+            title: L10n.insightsNutrientSleepTitle,
+            sectionId: "nutrient_sleep",
+            status: strongestFirst.first.map { insightCorrelationStrength($0.correlation.r) }
+        ) {
+            if strongestFirst.isEmpty {
                 InsightEmptyState(message: L10n.insightsNeedsFoodSleepDays7)
             } else {
-                ForEach(ranked, id: \.nutrientKey) { item in
-                    let r = item.correlation.r
-                    InsightRow(
-                        label: nutrientDisplayName(item.nutrientKey),
-                        value: "\(r.rounded2) \(r >= 0 ? "↑" : "↓") \(L10n.insightsSleepQualitySuffix)",
-                        // Direction is what matters here: more of this nutrient,
-                        // better or worse sleep.
-                        tint: r >= 0 ? MacroColors.fiber : MacroColors.protein
-                    )
-                }
+                // A plus means more of it went with better sleep.
+                InsightCorrelationLedger(correlations: strongestFirst) { L10n.ledgerInsightCorrelationWithSleep($0) }
             }
         }
     }
@@ -80,31 +79,45 @@ struct PreSleepWindowCard: View {
     var body: some View {
         InsightCardView(title: L10n.insightsPreSleepWindowTitle, sectionId: "pre_sleep_window") {
             if let summary, !summary.dailyWindows.isEmpty {
-                Text(L10n.insightsLastMealValue(summary.avgLastMealTime))
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                    .foregroundStyle(MacroColors.calories)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                InsightRow(label: L10n.insightsFirstMeal, value: summary.avgFirstMealTime)
-                InsightRow(
-                    label: L10n.insightsEatingWindow,
-                    value: L10n.insightsHourWindowDecimal((summary.avgWindowMinutes / 60).rounded1)
-                )
-                InsightRow(
-                    label: L10n.insightsLateNightEating,
-                    value: L10n.insightsPctOfDays(summary.lateNightFrequency.rounded0),
-                    tint: lateNightTint(summary.lateNightFrequency)
-                )
+                PreSleepWindowBody(summary: summary)
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsTimedFoodEntries)
             }
         }
     }
+}
 
-    private func lateNightTint(_ pct: Double) -> Color {
-        switch pct {
-        case ..<20: MacroColors.fiber
-        case ...40: MacroColors.carbs
-        default: MacroColors.protein
+/// The average time of the last meal as the figure, then the first meal, the
+/// eating window and how often a meal came late at night.
+private struct PreSleepWindowBody: View {
+    let summary: MealTimingSummary
+
+    private var lateNightTint: Color {
+        switch summary.lateNightFrequency {
+        case ..<20: Ledger.positive
+        case ...40: Ledger.warning
+        default: Ledger.destructive
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InsightHeadline(value: summary.avgLastMealTime, caption: L10n.insightsLastMeal)
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRow(label: L10n.insightsFirstMeal, value: summary.avgFirstMealTime)
+                InsightRow(
+                    label: L10n.insightsEatingWindow,
+                    value: L10n.ledgerInsightHours((summary.avgWindowMinutes / 60).rounded1)
+                )
+                LedgerRow(
+                    label: L10n.insightsLateNightEating,
+                    suffix: L10n.ledgerInsightOfDays,
+                    value: "\(summary.lateNightFrequency.rounded0)%",
+                    valueColor: lateNightTint,
+                    minHeight: Ledger.Metric.compactRowHeight,
+                    valueType: .rowValueStrong
+                )
+            }
         }
     }
 }
@@ -115,31 +128,52 @@ struct CaffeineSleepCard: View {
     var body: some View {
         InsightCardView(title: L10n.insightsCaffeineSleepTitle, sectionId: "caffeine_sleep") {
             if let result, result.confidence != .insufficient {
-                Text(
-                    result.estimatedCutoffHour.map { L10n.insightsCaffeineCutoff(Int(truncating: $0)) }
-                        ?? L10n.insightsCaffeineNoCutoff
-                )
-                .font(.system(.title, design: .rounded, weight: .bold))
-                .foregroundStyle(MacroColors.calories)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(result.hourlyImpact.prefix(8), id: \.hour) { impact in
-                    InsightRow(
-                        label: "\(impact.hour):00",
-                        value: impact.avgQuality.rounded1,
-                        tint: qualityTint(impact.avgQuality)
-                    )
-                }
+                CaffeineSleepBody(result: result)
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsCaffeineNights7)
             }
         }
     }
+}
 
-    private func qualityTint(_ quality: Double) -> Color {
+/// The personal caffeine cut-off as the figure (or a note when none shows),
+/// then the average sleep quality after caffeine at each hour as a bar on the
+/// 0…10 scale.
+private struct CaffeineSleepBody: View {
+    let result: CaffeineSleepResult
+
+    private static func clock(_ hour: Int) -> String {
+        String(format: "%02d:00", hour)
+    }
+
+    private static func tint(_ quality: Double) -> Color {
         switch quality {
-        case 7...: MacroColors.fiber
-        case 5...: MacroColors.carbs
-        default: MacroColors.protein
+        case 7...: Ledger.positive
+        case 5...: Ledger.warning
+        default: Ledger.destructive
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let cutoff = result.estimatedCutoffHour.map({ Int(truncating: $0) }) {
+                InsightHeadline(value: Self.clock(cutoff), caption: L10n.ledgerInsightCaffeineCutoff)
+            } else {
+                InsightEmptyState(message: L10n.insightsCaffeineNoCutoff)
+            }
+            if !result.hourlyImpact.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(result.hourlyImpact.prefix(8), id: \.hour) { impact in
+                        InsightBarRow(
+                            label: Self.clock(Int(impact.hour)),
+                            value: impact.avgQuality.rounded1,
+                            progress: impact.avgQuality / 10,
+                            valueColor: Self.tint(impact.avgQuality),
+                            labelType: .rowValueLarge
+                        )
+                    }
+                }
+            }
         }
     }
 }

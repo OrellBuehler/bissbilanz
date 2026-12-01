@@ -66,35 +66,35 @@ struct WaterCard: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardHeader(L10n.dayWaterTitle, systemImage: "drop.fill", tint: MacroColors.water) {
+            CardHeader(L10n.dayWaterTitle, systemImage: "drop.fill", tint: Ledger.water) {
                 Text(L10n.dayWaterProgress(current: waterMl, goal: waterGoalMl))
-                    .font(.caption)
+                    .font(.ledger(.caption))
                     .monospacedDigit()
                     .foregroundStyle(Brand.textSecondary)
             }
             .accessibilityElement(children: .combine)
-            BrandProgressBar(value: waterProgress, tint: MacroColors.water, height: 8)
+            BrandProgressBar(value: waterProgress, tint: Ledger.water, height: 8)
 
             adaptiveInputLayout {
                 Button(L10n.dayWaterAdd(250)) { addWater(250) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .controlSize(.small)
                 Button(L10n.dayWaterAdd(500)) { addWater(500) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.ledgerSecondary)
                     .controlSize(.small)
                 TextField(L10n.dayWaterInputLabel, text: $waterDraft)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
+                    .ledgerOutlinedField().controlSize(.small)
                     .frame(minWidth: 68)
                     .focused($focusedField, equals: .water)
                     .onSubmit(commitWater)
                 Text(L10n.dayUnitMl)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.ledger(.caption))
+                    .foregroundStyle(Ledger.secondary)
                 if waterMl > 0 {
                     Button(action: clearWater) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ledger.secondary)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -185,37 +185,37 @@ struct ActivityCard: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardHeader(L10n.dayActivityTitle, systemImage: "figure.run", tint: MacroColors.activity) {
+            CardHeader(L10n.dayActivityTitle, systemImage: "figure.run", tint: Ledger.activity) {
                 if properties?.activityCaloriesSource == "apple_health" {
                     HStack(spacing: 3) {
                         Image(systemName: "heart.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Ledger.destructive)
                             .accessibilityHidden(true)
                         Text(L10n.appleHealth)
                     }
-                    .font(.caption2)
+                    .font(.ledger(.caption2))
                     .foregroundStyle(Brand.textSecondary)
                 }
             }
             adaptiveInputLayout {
                 TextField("0", text: $activityDraft)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
+                    .ledgerOutlinedField().controlSize(.small)
                     .frame(minWidth: 68)
                     .focused($focusedField, equals: .activity)
                     .onSubmit(commitActivity)
                     .accessibilityLabel(L10n.dayActivityTitle)
                 Text(L10n.insightsKcalUnit)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.ledger(.caption))
+                    .foregroundStyle(Ledger.secondary)
                 TextField(L10n.dayActivityNotePlaceholder, text: $activityNoteDraft)
-                    .textFieldStyle(.roundedBorder)
+                    .ledgerOutlinedField().controlSize(.small)
                     .focused($focusedField, equals: .activityNote)
                     .onSubmit(commitActivityNote)
                 if properties?.activityCalories != nil || !(properties?.activityNote ?? "").isEmpty {
                     Button(action: clearActivity) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ledger.secondary)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -224,8 +224,8 @@ struct ActivityCard: View {
                 }
             }
             Text(L10n.dayActivityInformational)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.ledger(.caption2))
+                .foregroundStyle(Ledger.secondary)
         }
     }
 
@@ -313,15 +313,23 @@ struct NotesCard: View {
             ZStack(alignment: .topLeading) {
                 if notesDraft.isEmpty {
                     Text(L10n.dayNotesPlaceholder)
-                        .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .ledgerType(.body)
+                        .foregroundStyle(Ledger.tertiary)
                         .padding(.top, 8)
                         .padding(.leading, 5)
                 }
                 TextEditor(text: $notesDraft)
+                    .ledgerType(.body)
+                    .scrollContentBackground(.hidden)
                     .frame(minHeight: 60, maxHeight: 100)
                     .focused($focusedField, equals: .notes)
                     .onChange(of: notesDraft) { _, _ in onNotesChanged() }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .overlay {
+                RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                    .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
             }
         }
     }

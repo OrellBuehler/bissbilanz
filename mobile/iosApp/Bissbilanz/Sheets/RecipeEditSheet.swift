@@ -31,6 +31,7 @@ struct RecipeEditSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var showRecipePicker = false
+    @State private var showFoodPicker = false
     @State private var labels: [String] = []
     @State private var originalLabels: [String] = []
     @State private var isSuggestingLabels = false
@@ -60,115 +61,64 @@ struct RecipeEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(L10n.recipePhoto) {
-                    FoodImageField(imageUrl: $imageUrl)
+            VStack(spacing: 0) {
+                LedgerScreenHeader(title: existingRecipe != nil ? L10n.editRecipe : L10n.ledgerRecipesNewRecipe) {
+                    Button(L10n.close) { dismiss() }
+                        .buttonStyle(.ledgerQuiet)
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 16)
+                .padding(.bottom, 4)
 
-                Section {
-                    TextField(L10n.recipeName, text: $name)
-                    HStack {
-                        Text(L10n.totalServings)
-                        Spacer()
-                        TextField("1", text: $totalServings)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 60)
-                            .accessibilityLabel(L10n.totalServings)
-                    }
-                    Toggle(L10n.favorites, isOn: $isFavorite)
-                }
-
-                Section {
-                    HStack {
-                        Text(L10n.cookedWeight)
-                        Spacer()
-                        TextField("", text: $cookedWeight)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 60)
-                            .accessibilityLabel(L10n.cookedWeight)
-                    }
-                } footer: {
-                    Text(cookedWeightFooter)
-                }
-
-                Section(L10n.ingredients) {
-                    ForEach($ingredients) { $ingredient in
-                        HStack {
-                            Text(ingredient.food?.name ?? L10n.unknownIngredient)
-                                .lineLimit(1)
-                            Spacer()
-                            TextField("1", text: $ingredient.quantity)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 60)
-                                .accessibilityLabel(L10n.amount)
-                            // Only units compatible with the ingredient's food (mass with
-                            // mass, volume with volume) — a mismatch has no conversion.
-                            Picker("", selection: $ingredient.unit) {
-                                let units = compatibleUnits(for: ingredient.food?.servingUnit ?? ingredient.unit)
-                                ForEach(units, id: \.self) { unit in
-                                    Text(unit.displayName).tag(unit)
-                                }
-                            }
-                            .frame(width: 60)
-                            .accessibilityLabel(L10n.unit)
-                        }
-                    }
-                    .onDelete { indices in
-                        ingredients.remove(atOffsets: indices)
-                    }
-
-                    // Pushed, not presented: picking an ingredient is a step
-                    // inside this sheet's flow, and the picker pops itself
-                    // back to the list once a food is chosen.
-                    NavigationLink {
-                        FoodPicker { food in
-                            ingredients.append(IngredientRow(
-                                foodId: food.id,
-                                food: food,
-                                quantity: "\(food.servingSize)",
-                                unit: food.servingUnit
-                            ))
-                        }
-                    } label: {
-                        Label(L10n.addIngredient, systemImage: "plus")
-                    }
-                    .disabled(ingredients.count >= RecipeIngredientLimits.maxIngredients)
-
-                    Button {
-                        showRecipePicker = true
-                    } label: {
-                        Label(L10n.addFromRecipe, systemImage: "book.closed")
-                    }
-                    .disabled(ingredients.count >= RecipeIngredientLimits.maxIngredients)
-                }
-
-                stepsSection
-
-                LabelEditorSection(
+                RecipeEditForm(
+                    name: $name,
+                    totalServings: $totalServings,
+                    cookedWeight: $cookedWeight,
+                    isFavorite: $isFavorite,
+                    imageUrl: $imageUrl,
+                    ingredients: $ingredients,
+                    steps: $steps,
+                    editMode: $editMode,
                     labels: $labels,
-                    hint: L10n.recipeLabelsHint,
-                    suggestHint: L10n.suggestRecipeLabelsHint,
-                    canSuggest: foodLabeler.isAvailable && !ingredients.isEmpty,
-                    isSuggesting: isSuggestingLabels,
-                    suggestError: suggestLabelsError
-                ) {
-                    Task { await suggestLabels() }
-                }
-
-                if let inlineMessage {
-                    Section {
-                        Text(inlineMessage)
-                            .foregroundStyle(.red)
-                            .font(.caption)
+                    focusedStep: $focusedStep,
+                    stepsLoaded: stepsLoaded,
+                    cookedWeightCaption: cookedWeightFooter,
+                    canSuggestLabels: foodLabeler.isAvailable && !ingredients.isEmpty,
+                    isSuggestingLabels: isSuggestingLabels,
+                    suggestLabelsError: suggestLabelsError,
+                    inlineMessage: inlineMessage,
+                    onAddIngredient: { showFoodPicker = true },
+                    onAddFromRecipe: { showRecipePicker = true },
+                    onSuggestLabels: { Task { await suggestLabels() } }
+                )
+            }
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
+                    Button(L10n.save) {
+                        Task { await save() }
                     }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
+                    .disabled(formIssue != nil || isSaving)
                 }
             }
-            .brandForm()
-            .environment(\.editMode, $editMode)
-            .keyboardDismissable()
+            .navigationTitle(existingRecipe != nil ? L10n.editRecipe : L10n.createRecipe)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+            // Pushed, not presented: picking an ingredient is a step inside
+            // this sheet's flow, and the picker pops itself back to the list
+            // once a food is chosen.
+            .navigationDestination(isPresented: $showFoodPicker) {
+                FoodPicker { food in
+                    ingredients.append(IngredientRow(
+                        foodId: food.id,
+                        food: food,
+                        quantity: Self.fieldText(food.servingSize),
+                        unit: food.servingUnit
+                    ))
+                }
+            }
             .navigationDestination(isPresented: $showRecipePicker) {
                 RecipeSourcePicker(
                     currentIngredientCount: ingredients.count,
@@ -177,110 +127,8 @@ struct RecipeEditSheet: View {
                     await addFromRecipe(source, factor: factor)
                 }
             }
-            .navigationTitle(existingRecipe != nil ? L10n.editRecipe : L10n.createRecipe)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.save) {
-                        Task { await save() }
-                    }
-                    .disabled(formIssue != nil || isSaving)
-                    .fontWeight(.semibold)
-                }
-            }
             .task { await prefill() }
         }
-    }
-
-    /// Ordered cooking steps: text, an optional photo, reorder and delete. The
-    /// reorder handles only exist in edit mode, toggled from the header, which
-    /// also keeps the rows short (no photo controls) while one is being dragged.
-    @ViewBuilder
-    private var stepsSection: some View {
-        Section {
-            if stepsLoaded {
-                ForEach(steps) { step in
-                    stepRow(step)
-                }
-                .onMove { source, destination in
-                    steps.move(fromOffsets: source, toOffset: destination)
-                }
-                .onDelete { indices in
-                    steps.remove(atOffsets: indices)
-                }
-
-                if steps.count < RecipeStepLimits.maxSteps {
-                    Button {
-                        let row = StepRow(text: "", imageUrl: nil)
-                        steps.append(row)
-                        focusedStep = row.id
-                    } label: {
-                        Label(L10n.recipeStepAdd, systemImage: "plus")
-                    }
-                } else {
-                    Text(L10n.recipeStepsLimit(RecipeStepLimits.maxSteps))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text(L10n.recipeStepsUnavailable)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            HStack {
-                Text(L10n.recipeSteps)
-                Spacer()
-                if stepsLoaded, steps.count > 1 {
-                    Button(editMode.isEditing ? L10n.done : L10n.recipeStepReorder) {
-                        withAnimation {
-                            editMode = editMode.isEditing ? .inactive : .active
-                        }
-                    }
-                    .textCase(nil)
-                }
-            }
-        } footer: {
-            Text(L10n.recipeStepsFooter)
-        }
-    }
-
-    private func stepRow(_ step: StepRow) -> some View {
-        let number = (steps.firstIndex(where: { $0.id == step.id }) ?? 0) + 1
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.recipeStepNumber(number))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField(L10n.recipeStepPlaceholder, text: stepTextBinding(for: step.id), axis: .vertical)
-                .lineLimit(editMode.isEditing ? (1 ... 2) : (2 ... 10))
-                .focused($focusedStep, equals: step.id)
-                .accessibilityLabel(L10n.recipeStepNumber(number))
-            if !editMode.isEditing {
-                RecipeStepPhotoField(imageUrl: step.imageUrl, stepNumber: number) { url in
-                    if let index = steps.firstIndex(where: { $0.id == step.id }) {
-                        steps[index].imageUrl = url
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    /// By id rather than by index: `ForEach($steps)` bindings index into the
-    /// array, and a write that lands after the row was deleted or moved (an
-    /// autocorrect commit, say) would otherwise hit the wrong step or trap.
-    private func stepTextBinding(for id: UUID) -> Binding<String> {
-        Binding(
-            get: { steps.first(where: { $0.id == id })?.text ?? "" },
-            set: { newValue in
-                if let index = steps.firstIndex(where: { $0.id == id }) {
-                    steps[index].text = newValue
-                }
-            }
-        )
     }
 
     private var formInput: RecipeFormValidator.Input {
@@ -309,6 +157,12 @@ struct RecipeEditSheet: View {
         RecipeStepInput.sanitized(rows.map { RecipeStepInput(text: $0.text, imageUrl: $0.imageUrl) })
     }
 
+    /// A number as a field shows it for editing: whole numbers without a
+    /// trailing ".0" ("2", not "2.0"), anything else exactly as stored.
+    nonisolated static func fieldText(_ value: Double) -> String {
+        value == value.rounded() && abs(value) < 1_000_000_000 ? "\(Int(value))" : "\(value)"
+    }
+
     /// The per-100g calorie hint once a cooked weight is entered, or the generic
     /// hint before one is. Uses the recipe's last-known whole-recipe calories
     /// (from `existingRecipe`) since a fresh, unsaved edit has no server total yet.
@@ -326,8 +180,8 @@ struct RecipeEditSheet: View {
     private func prefill() async {
         guard let recipe = existingRecipe else { return }
         name = recipe.name
-        totalServings = "\(recipe.totalServings)"
-        cookedWeight = recipe.cookedWeight.map { "\($0)" } ?? ""
+        totalServings = Self.fieldText(recipe.totalServings)
+        cookedWeight = recipe.cookedWeight.map { Self.fieldText($0) } ?? ""
         isFavorite = recipe.isFavorite
         imageUrl = recipe.imageUrl
         originalImageUrl = recipe.imageUrl
@@ -399,7 +253,7 @@ struct RecipeEditSheet: View {
         for ing in recipeIngredients {
             let food = await resolvedFood(id: ing.foodId, embedded: ing.food, foodRepository: foodRepository)
             rows.append(
-                IngredientRow(foodId: ing.foodId, food: food, quantity: "\(ing.quantity)", unit: ing.servingUnit)
+                IngredientRow(foodId: ing.foodId, food: food, quantity: fieldText(ing.quantity), unit: ing.servingUnit)
             )
         }
         return rows
@@ -427,7 +281,7 @@ struct RecipeEditSheet: View {
                 IngredientRow(
                     foodId: scaled.foodId,
                     food: food,
-                    quantity: "\(scaled.quantity)",
+                    quantity: fieldText(scaled.quantity),
                     unit: scaled.servingUnit
                 )
             )
@@ -596,59 +450,18 @@ struct FoodPicker: View {
     private static let offFallbackThreshold = 5
 
     var body: some View {
-        Group {
-            if query.count < 2 {
-                ContentUnavailableView(
-                    L10n.search,
-                    systemImage: "magnifyingglass",
-                    description: Text(L10n.typeToSearchHint)
-                )
-            } else if isSearching {
-                LoadingView()
-            } else if results.isEmpty, offResults.isEmpty, !isSearchingOff {
-                ContentUnavailableView(L10n.noResults, systemImage: "magnifyingglass")
-            } else {
-                List {
-                    ForEach(results) { food in
-                        Button {
-                            onPicked(food)
-                            dismiss()
-                        } label: {
-                            foodRow(name: food.name, imageUrl: food.imageUrl, detail: detailText(
-                                calories: food.calories,
-                                servingSize: food.servingSize,
-                                unit: food.servingUnit.displayName
-                            ))
-                        }
-                    }
-                    if isSearchingOff || !offResults.isEmpty {
-                        Section(L10n.openFoodFacts) {
-                            if isSearchingOff {
-                                HStack {
-                                    Spacer()
-                                    ProgressView()
-                                    Spacer()
-                                }
-                            } else {
-                                ForEach(offResults) { hit in
-                                    Button {
-                                        Task { await pickFromOpenFoodFacts(hit) }
-                                    } label: {
-                                        foodRow(name: hit.name, imageUrl: hit.imageUrl, detail: hit.brand ?? "")
-                                    }
-                                    .disabled(isResolvingOff)
-                                }
-                            }
-                        }
-                    }
-                }
-                .brandForm()
-                .listStyle(.plain)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            RecipeSearchField(query: $query, prompt: L10n.searchFoods)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+            resultsContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .scrollDismissesKeyboard(.immediately)
         }
+        .ledgerScreenBackground()
         .navigationTitle(L10n.selectFood)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: L10n.searchFoods)
         .onChange(of: query) { _, newValue in
             searchTask?.cancel()
             searchTask = Task {
@@ -664,30 +477,81 @@ struct FoodPicker: View {
         }
     }
 
-    private func foodRow(name: String, imageUrl: String?, detail: String) -> some View {
-        HStack(spacing: 12) {
-            // Matches the main food search rows; nothing is reserved when the
-            // food has no picture.
-            if imageUrl != nil {
-                FoodImageView(imageUrl: imageUrl)
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .foregroundStyle(.primary)
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    @ViewBuilder
+    private var resultsContent: some View {
+        if query.count < 2 {
+            LedgerEmptyState(title: L10n.search, message: L10n.typeToSearchHint)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+        } else if isSearching {
+            LoadingView()
+        } else if results.isEmpty, offResults.isEmpty, !isSearchingOff {
+            LedgerEmptyState(title: L10n.noResults, message: "\(L10n.noResults): \"\(query)\"")
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+        } else {
+            List {
+                ForEach(results) { food in
+                    Button {
+                        onPicked(food)
+                        dismiss()
+                    } label: {
+                        // Matches the main food search rows; nothing is
+                        // reserved when the food has no picture.
+                        LedgerFoodRowContent(
+                            name: food.name,
+                            brand: food.brand,
+                            calories: food.calories,
+                            protein: food.protein,
+                            carbs: food.carbs,
+                            fat: food.fat,
+                            imageUrl: food.imageUrl
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityElement(children: .combine)
+                    .ledgerListRow()
+                }
+                if isSearchingOff || !offResults.isEmpty {
+                    Section {
+                        LedgerSectionHeader(L10n.openFoodFacts)
+                            .ledgerBlockRow()
+                        if isSearchingOff {
+                            HStack {
+                                Spacer()
+                                ProgressView()
+                                Spacer()
+                            }
+                            .ledgerListRow()
+                            .listRowSeparator(.hidden)
+                        } else {
+                            ForEach(offResults) { hit in
+                                Button {
+                                    Task { await pickFromOpenFoodFacts(hit) }
+                                } label: {
+                                    LedgerFoodRowContent(
+                                        name: hit.name,
+                                        brand: hit.brand,
+                                        calories: hit.calories,
+                                        protein: hit.protein,
+                                        carbs: hit.carbs,
+                                        fat: hit.fat,
+                                        imageUrl: hit.imageUrl
+                                    )
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.ledgerPress)
+                                .disabled(isResolvingOff)
+                                .accessibilityElement(children: .combine)
+                                .ledgerListRow()
+                            }
+                        }
+                    }
                 }
             }
+            .ledgerList()
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func detailText(calories: Double, servingSize: Double, unit: String) -> String {
-        "\(Int(calories)) cal \u{00B7} \(MacroFormat.nutrient(servingSize)) \(unit)"
     }
 
     /// Copy-on-use, exactly like the main food search: the hit becomes a food in

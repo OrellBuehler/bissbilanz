@@ -29,37 +29,43 @@ struct SettingsAiProcessingSection: View {
         preferences.effectiveAiTaskProcessor == Preferences.aiTaskProcessorDevice
     }
 
+    private var footerLines: [String] {
+        var lines: [String] = []
+        if !appModeManager.isLocal, isDeviceProcessor {
+            lines.append(L10n.aiTaskProcessorAutoLogFooter)
+        }
+        if !appModeManager.isLocal, claudeOption == .selectable, isClaudeChosen {
+            lines.append(L10n.aiTaskAutoLogFooterClaude)
+        }
+        if PrivateCloudComputeSettings.isSupported {
+            lines.append(L10n.aiPrivateCloudToggleFooter)
+        }
+        return lines
+    }
+
     var body: some View {
         if !appModeManager.isLocal || PrivateCloudComputeSettings.isSupported {
-            Section {
+            LedgerFormSection(L10n.aiTaskProcessorSectionTitle) {
                 if !appModeManager.isLocal {
                     SettingsAiProcessorRows(preferences: $preferences)
                 }
 
                 if PrivateCloudComputeSettings.isSupported {
-                    Toggle(L10n.aiPrivateCloudToggleLabel, isOn: Binding(
-                        get: { PrivateCloudComputeSettings.isEnabled },
-                        set: { PrivateCloudComputeSettings.isEnabled = $0 }
-                    ))
+                    SettingMirroredToggleRow(
+                        L10n.aiPrivateCloudToggleLabel,
+                        read: { PrivateCloudComputeSettings.isEnabled },
+                        write: { PrivateCloudComputeSettings.isEnabled = $0 }
+                    )
                 }
-            } header: {
-                Text(L10n.aiTaskProcessorSectionTitle)
-            } footer: {
-                footer
-            }
-        }
-    }
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !appModeManager.isLocal, isDeviceProcessor {
-                Text(L10n.aiTaskProcessorAutoLogFooter)
-            }
-            if !appModeManager.isLocal, claudeOption == .selectable, isClaudeChosen {
-                Text(L10n.aiTaskAutoLogFooterClaude)
-            }
-            if PrivateCloudComputeSettings.isSupported {
-                Text(L10n.aiPrivateCloudToggleFooter)
+                if !footerLines.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(footerLines, id: \.self) { line in
+                            LedgerFormNote(line)
+                        }
+                    }
+                    .padding(.top, 10)
+                }
             }
         }
     }
@@ -88,53 +94,17 @@ private struct SettingsAiProcessorRows: View {
         isDeviceProcessor || isClaudeChosen
     }
 
-    var body: some View {
-        Picker(selection: Binding(
-            get: { preferences.effectiveAiTaskProcessor },
-            set: { newValue in
-                Task {
-                    var update = PreferencesUpdate()
-                    update.aiTaskProcessor = newValue
-                    preferences = await (try? preferencesRepository.update(update))
-                        ?? (preferencesRepository.preferences() ?? .defaults)
-                }
-            }
-        )) {
-            Text(L10n.aiTaskProcessorOptionAssistant).tag(Preferences.aiTaskProcessorAssistant)
-            Text(L10n.aiTaskProcessorOptionDevice).tag(Preferences.aiTaskProcessorDevice)
-            claudePickerOption
-        } label: {
-            Label(L10n.aiTaskProcessorPickerLabel, systemImage: "sparkles")
+    private var processorLabel: String {
+        switch preferences.effectiveAiTaskProcessor {
+        case Preferences.aiTaskProcessorDevice: L10n.aiTaskProcessorOptionDevice
+        case Preferences.aiTaskProcessorClaude:
+            claudeOption == .unavailable ? L10n.aiTaskProcessorOptionClaudeUnavailable : L10n.aiTaskProcessorOptionClaude
+        default: L10n.aiTaskProcessorOptionAssistant
         }
-        .pickerStyle(.menu)
-
-        claudeProcessorDetails
-
-        if showsAutoLogToggle {
-            autoLogToggle
-        }
-
-        if isDeviceProcessor {
-            SettingsAiDeviceRows()
-        }
-    }
-
-    private var autoLogToggle: some View {
-        Toggle(L10n.aiTaskProcessorAutoLogToggle, isOn: Binding(
-            get: { preferences.aiTaskAutoLog },
-            set: { newValue in
-                Task {
-                    var update = PreferencesUpdate()
-                    update.aiTaskAutoLog = newValue
-                    preferences = await (try? preferencesRepository.update(update))
-                        ?? (preferencesRepository.preferences() ?? .defaults)
-                }
-            }
-        ))
     }
 
     /// Claude is offered only while the server says it is available. When it
-    /// is the stored choice but not available, the row stays (so the picker
+    /// is the stored choice but not available, the option stays (so the menu
     /// still shows the real choice) but cannot be selected again.
     @ViewBuilder
     private var claudePickerOption: some View {
@@ -150,31 +120,77 @@ private struct SettingsAiProcessorRows: View {
         }
     }
 
-    @ViewBuilder
-    private var claudeProcessorDetails: some View {
-        switch claudeOption {
+    var body: some View {
+        LedgerChoiceRow(L10n.aiTaskProcessorPickerLabel, selection: Binding(
+            get: { preferences.effectiveAiTaskProcessor },
+            set: { newValue in
+                Task {
+                    var update = PreferencesUpdate()
+                    update.aiTaskProcessor = newValue
+                    preferences = await (try? preferencesRepository.update(update))
+                        ?? (preferencesRepository.preferences() ?? .defaults)
+                }
+            }
+        ), valueLabel: processorLabel) {
+            Text(L10n.aiTaskProcessorOptionAssistant).tag(Preferences.aiTaskProcessorAssistant)
+            Text(L10n.aiTaskProcessorOptionDevice).tag(Preferences.aiTaskProcessorDevice)
+            claudePickerOption
+        }
+
+        SettingsClaudeProcessorDetails(option: claudeOption, isChosen: isClaudeChosen)
+
+        if showsAutoLogToggle {
+            LedgerToggleRow(L10n.aiTaskProcessorAutoLogToggle, isOn: Binding(
+                get: { preferences.aiTaskAutoLog },
+                set: { newValue in
+                    Task {
+                        var update = PreferencesUpdate()
+                        update.aiTaskAutoLog = newValue
+                        preferences = await (try? preferencesRepository.update(update))
+                            ?? (preferencesRepository.preferences() ?? .defaults)
+                    }
+                }
+            ))
+        }
+
+        if isDeviceProcessor {
+            SettingsAiDeviceRows()
+        }
+    }
+}
+
+private struct SettingsClaudeProcessorDetails: View {
+    @Environment(PreferencesRepository.self) private var preferencesRepository
+    let option: ClaudeProcessorOption
+    let isChosen: Bool
+
+    var body: some View {
+        switch option {
         case .hidden:
             EmptyView()
         case .unavailable:
-            Label {
-                Text(L10n.aiTaskProcessorClaudeUnavailableHint)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
+            VStack(alignment: .leading, spacing: 10) {
+                LedgerNotice(
+                    L10n.aiTaskProcessorClaudeUnavailableHint,
+                    systemImage: "exclamationmark.triangle",
+                    tone: .warning
+                )
+                LedgerFormNote(L10n.aiTaskProcessorClaudePrivacy)
             }
-            .font(.footnote)
-            .foregroundStyle(.orange)
-            Text(L10n.aiTaskProcessorClaudePrivacy)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            .padding(.vertical, 12)
+            .ledgerDivider()
         case .selectable:
-            Text(L10n.aiTaskProcessorClaudePrivacy)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if isClaudeChosen, let remaining = preferencesRepository.claudeCapability?.remainingBudgetUsd {
-                Text(L10n.aiTaskProcessorClaudeRemaining(remaining))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                LedgerFormNote(L10n.aiTaskProcessorClaudePrivacy)
+                if isChosen, let remaining = preferencesRepository.claudeCapability?.remainingBudgetUsd {
+                    Text(L10n.aiTaskProcessorClaudeRemaining(remaining))
+                        .ledgerType(.metaLarge)
+                        .foregroundStyle(Ledger.secondary)
+                }
             }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .ledgerDivider()
         }
     }
 }
@@ -197,34 +213,24 @@ private struct SettingsAiDeviceRows: View {
         // may simply be waiting on the model to finish downloading, or on
         // Apple Intelligence being turned on.
         if !mealEstimator.canEstimate {
-            Label {
-                Text(L10n.aiTaskProcessorDeviceWarning)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
-            }
-            .font(.footnote)
-            .foregroundStyle(.orange)
+            LedgerNotice(L10n.aiTaskProcessorDeviceWarning, systemImage: "exclamationmark.triangle", tone: .warning)
+                .padding(.vertical, 12)
         }
 
-        capabilityRow(L10n.aiTaskProcessorCapabilityOnDeviceLabel, value: onDeviceCapabilityText)
-        capabilityRow(
-            L10n.aiTaskProcessorCapabilityPhotoLabel,
-            value: mealEstimator.supportsPhotoInput
-                ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported
+        LedgerRowFrame {
+            LedgerRowLabel(label: L10n.aiTaskProcessorCapabilityOnDeviceLabel, supportingText: onDeviceCapabilityText)
+        }
+        .accessibilityElement(children: .combine)
+        LedgerValueRow(
+            label: L10n.aiTaskProcessorCapabilityPhotoLabel,
+            value: mealEstimator.supportsPhotoInput ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported,
+            isNumeric: false
         )
-        capabilityRow(
-            L10n.aiTaskProcessorCapabilityPccLabel,
+        LedgerValueRow(
+            label: L10n.aiTaskProcessorCapabilityPccLabel,
             value: mealEstimator.isPrivateCloudComputeAvailable
-                ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported
+                ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported,
+            isNumeric: false
         )
-    }
-
-    private func capabilityRow(_ label: String, value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value).foregroundStyle(.secondary)
-        }
-        .font(.footnote)
     }
 }

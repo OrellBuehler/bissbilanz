@@ -19,74 +19,126 @@ struct DashboardTrendCard: View {
 
     var body: some View {
         if trend.count(where: { $0.calories > 0 }) >= 2 {
-            VStack(alignment: .leading, spacing: 10) {
-                CardHeader(L10n.caloriesTrend, systemImage: "chart.xyaxis.line", tint: MacroColors.calories) {
+            VStack(alignment: .leading, spacing: 12) {
+                LedgerSectionHeader(L10n.caloriesTrend) {
                     Text(L10n.last7Days)
-                        .font(.caption)
-                        .foregroundStyle(Brand.textSecondary)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
                 }
-
-                Chart(trend) { point in
-                    LineMark(
-                        x: .value("Date", point.date),
-                        y: .value("Calories", point.calories)
-                    )
-                    .foregroundStyle(MacroColors.calories)
-                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .interpolationMethod(.catmullRom)
-
-                    if goal > 0 {
-                        RuleMark(y: .value("Goal", goal))
-                            .foregroundStyle(.gray.opacity(0.5))
-                            .lineStyle(StrokeStyle(dash: [5, 5]))
-                            .accessibilityLabel(L10n.dailyGoals)
-                            .accessibilityValue(MacroFormat.kcal(goal))
-                    }
-                }
-                .frame(height: 120)
-                .chartXAxis(.hidden)
-                .chartYAxis {
-                    AxisMarks(position: .leading)
-                }
-                .accessibilityLabel(L10n.caloriesTrend)
-                .accessibilityValue(accessibilitySummary)
+                DashboardTrendChart(trend: trend, goal: goal)
+                    .accessibilityLabel(L10n.caloriesTrend)
+                    .accessibilityValue(accessibilitySummary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
         }
     }
 }
 
+private struct DashboardTrendChart: View {
+    let trend: [DashboardTrendPoint]
+    let goal: Double
+
+    var body: some View {
+        Chart(trend) { point in
+            LineMark(
+                x: .value("Date", point.date),
+                y: .value("Calories", point.calories)
+            )
+            .foregroundStyle(Ledger.accent)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+            .interpolationMethod(.monotone)
+
+            if goal > 0 {
+                RuleMark(y: .value("Goal", goal))
+                    .foregroundStyle(Ledger.ink)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .accessibilityLabel(L10n.dailyGoals)
+                    .accessibilityValue(MacroFormat.kcal(goal))
+            }
+        }
+        .frame(height: 120)
+        .chartXAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine().foregroundStyle(Ledger.hairline)
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(MacroFormat.nutrient(number))
+                    }
+                }
+                    .font(.ledgerMono(.caption2))
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+    }
+}
+
+/// Favorites as picker rows: the row opens the full log form, the accent "+"
+/// logs one serving to the meal the clock suggests. The first eight; the rest
+/// are one tap away on the favorites screen.
 struct DashboardFavoritesSection: View {
     let foods: [Food]
     let onSelect: (Food) -> Void
     let onQuickLog: (Food) -> Void
 
+    private static let limit = 8
+
     var body: some View {
         if !foods.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(L10n.favorites)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(foods) { food in
-                            FavoriteCard(
-                                name: food.name,
-                                brand: food.brand,
-                                calories: Int(food.calories),
-                                protein: Int(food.protein),
-                                imageUrl: food.imageUrl,
-                                onTap: { onSelect(food) },
-                                onQuickLog: { onQuickLog(food) }
-                            )
-                            .frame(width: 150)
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.favorites) {
+                    if foods.count > Self.limit {
+                        NavigationLink {
+                            FavoritesView()
+                        } label: {
+                            Text(L10n.showAll)
+                                .ledgerType(.labelMedium)
+                                .foregroundStyle(Ledger.accent)
                         }
+                        .buttonStyle(.ledgerPress)
                     }
-                    .padding(.vertical, 2)
                 }
-                .scrollClipDisabled()
+                ForEach(foods.prefix(Self.limit)) { food in
+                    DashboardFavoriteRow(food: food, onSelect: onSelect, onQuickLog: onQuickLog)
+                }
             }
         }
+    }
+}
+
+private struct DashboardFavoriteRow: View {
+    let food: Food
+    let onSelect: (Food) -> Void
+    let onQuickLog: (Food) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button {
+                onSelect(food)
+            } label: {
+                LedgerFoodRowContent(
+                    name: food.name,
+                    brand: food.brand,
+                    calories: food.calories,
+                    protein: food.protein,
+                    carbs: food.carbs,
+                    fat: food.fat
+                )
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityLabel(food.name)
+            .accessibilityValue(MacroSpokenSummary.macros(
+                calories: food.calories,
+                protein: food.protein,
+                carbs: food.carbs,
+                fat: food.fat
+            ))
+            LedgerAddButton(accessibilityLabel: L10n.quickLogFoodAccessibility(food.name)) {
+                onQuickLog(food)
+            }
+            .padding(.trailing, -10)
+        }
+        .ledgerDivider()
     }
 }
 
@@ -96,14 +148,16 @@ struct DashboardRecipeSuggestionsCard: View {
     let suggestions: [DashboardRecipeSuggestion]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardHeader(L10n.recipeSuggestionsCardTitle, systemImage: "fork.knife.circle", tint: MacroColors.protein) {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.recipeSuggestionsCardTitle) {
                 NavigationLink {
                     RecipeSuggestionsView()
                 } label: {
                     Text(L10n.showAll)
-                        .font(.brand(.caption, weight: .semibold))
+                        .ledgerType(.labelMedium)
+                        .foregroundStyle(Ledger.accent)
                 }
+                .buttonStyle(.ledgerPress)
             }
 
             if !hasRecipes {
@@ -113,85 +167,69 @@ struct DashboardRecipeSuggestionsCard: View {
             } else if suggestions.isEmpty {
                 note(L10n.recipeSuggestionsNoMatchesDescription)
             } else {
-                VStack(spacing: 8) {
-                    ForEach(suggestions) { item in
-                        DashboardRecipeSuggestionRow(item: item)
-                    }
+                ForEach(suggestions) { item in
+                    LedgerRow(
+                        label: item.recipe.name,
+                        suffix: "\(MacroFormat.servings(item.suggestion.servings))\u{00D7}",
+                        value: MacroFormat.kcal(item.suggestion.calories)
+                    )
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.footnote)
-            .foregroundStyle(Brand.textSecondary)
-    }
-}
-
-private struct DashboardRecipeSuggestionRow: View {
-    let item: DashboardRecipeSuggestion
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(item.recipe.name)
-                .font(.subheadline)
-                .foregroundStyle(Brand.text)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text("\(MacroFormat.servings(item.suggestion.servings))\u{00D7}")
-                .font(.caption)
-                .foregroundStyle(Brand.textSecondary)
-            MacroTinted(macro: .calories) { tint in
-                Chip("\(MacroFormat.kcal(item.suggestion.calories)) kcal", tint: tint)
-            }
-        }
-        .accessibilityElement(children: .combine)
+            .ledgerType(.label)
+            .foregroundStyle(Ledger.secondary)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 struct DashboardMealBreakdownCard: View {
     let slices: [DashboardMealSlice]
 
-    @ScaledMetric private var labelWidth: CGFloat = 84
-    @ScaledMetric private var valueWidth: CGFloat = 74
-
-    private var peak: Double {
-        slices.first?.calories ?? 0
-    }
-
     var body: some View {
         if slices.count > 1 {
-            VStack(alignment: .leading, spacing: 10) {
-                CardHeader(L10n.mealBreakdown, systemImage: "chart.pie", tint: MacroColors.calories)
-
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.mealBreakdown)
                 ForEach(slices) { item in
-                    HStack(spacing: 10) {
-                        Text(L10n.mealName(item.meal))
-                            .font(.caption)
-                            .foregroundStyle(Brand.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(width: labelWidth, alignment: .leading)
-                        BrandProgressBar(
-                            value: peak > 0 ? item.calories / peak : 0,
-                            tint: MacroColors.calories,
-                            height: 10
-                        )
-                        Text("\(MacroFormat.kcal(item.calories)) kcal")
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(Brand.textSecondary)
-                            .frame(width: valueWidth, alignment: .trailing)
-                    }
-                    .accessibilityElement(children: .combine)
+                    DashboardMealBreakdownRow(item: item, peak: slices.first?.calories ?? 0)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
         }
+    }
+}
+
+private struct DashboardMealBreakdownRow: View {
+    let item: DashboardMealSlice
+    let peak: Double
+
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 92
+    @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 52
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(L10n.mealName(item.meal))
+                .ledgerType(.bodyDense)
+                .foregroundStyle(Ledger.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: labelWidth, alignment: .leading)
+            LedgerBar(value: peak > 0 ? item.calories / peak : 0, tint: Ledger.accent, height: 4)
+            Text(MacroFormat.kcal(item.calories))
+                .ledgerType(.rowValue)
+                .foregroundStyle(Ledger.secondary)
+                .frame(width: valueWidth, alignment: .trailing)
+        }
+        .frame(minHeight: Ledger.Metric.rowHeight)
+        .ledgerDivider()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.mealName(item.meal))
+        .accessibilityValue("\(MacroFormat.kcal(item.calories)) kcal")
     }
 }
 
@@ -200,47 +238,21 @@ struct DashboardTopFoodsCard: View {
 
     var body: some View {
         if !foods.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                CardHeader(L10n.topFoods, systemImage: "trophy", tint: MacroColors.fat) {
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.topFoods) {
                     Text(L10n.last7Days)
-                        .font(.caption)
-                        .foregroundStyle(Brand.textSecondary)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
                 }
-
-                ForEach(Array(foods.enumerated()), id: \.element.id) { index, food in
-                    DashboardTopFoodRow(rank: index + 1, food: food)
+                ForEach(foods) { food in
+                    LedgerRow(
+                        label: food.name,
+                        suffix: "\(food.count)\u{00D7}",
+                        value: MacroFormat.kcal(food.calories)
+                    )
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
         }
-    }
-}
-
-private struct DashboardTopFoodRow: View {
-    let rank: Int
-    let food: DashboardTopFood
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("\(rank).")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(Brand.textSecondary)
-                .frame(width: 20, alignment: .leading)
-            Text(food.name)
-                .font(.subheadline)
-                .foregroundStyle(Brand.text)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text("\(food.count)\u{00D7}")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(Brand.textSecondary)
-            MacroTinted(macro: .calories) { tint in
-                Chip("\(MacroFormat.kcal(food.calories)) kcal", tint: tint)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }
