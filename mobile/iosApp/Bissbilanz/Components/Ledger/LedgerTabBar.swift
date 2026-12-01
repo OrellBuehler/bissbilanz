@@ -1,14 +1,76 @@
 import SwiftUI
+import UIKit
 
 extension View {
-    /// A tab's content under the Ledger tab bar: the system bar hidden and the
-    /// Ledger chrome (banners and bar) in the tab's own bottom safe-area inset,
-    /// so every screen of the tab, the root and everything pushed onto its
-    /// stack, ends above the bar and pins its own bottom bar on top of it.
-    func ledgerTabContent<Chrome: View>(@ViewBuilder chrome: () -> Chrome) -> some View {
-        let chromeView = chrome()
-        return toolbar(.hidden, for: .tabBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) { chromeView }
+    /// A tab's content under the Ledger tab bar (drawn over the `TabView` by
+    /// `ContentView`): the system bar hidden, and the bar's height added to the
+    /// bottom safe area of the tab's view controller. A SwiftUI inset on the
+    /// tab does not reach the screens a `NavigationStack` pushes (they are
+    /// UIKit children), so the inset is set there, where every screen of the
+    /// tab, the root and everything pushed, inherits it: content ends above
+    /// the bar, and a screen's own bottom bar (a log bar, a composer) sits on
+    /// top of it.
+    func ledgerTabContent(barHeight: CGFloat) -> some View {
+        toolbar(.hidden, for: .tabBar)
+            .background(LedgerTabBarInset(height: barHeight))
+    }
+}
+
+/// Sets `additionalSafeAreaInsets.bottom` of the view controller that holds
+/// the tab (the child of the `UITabBarController`) to the Ledger tab bar's
+/// height.
+private struct LedgerTabBarInset: UIViewRepresentable {
+    let height: CGFloat
+
+    func makeUIView(context _: Context) -> LedgerTabBarInsetView {
+        LedgerTabBarInsetView()
+    }
+
+    func updateUIView(_ view: LedgerTabBarInsetView, context _: Context) {
+        view.height = height
+    }
+}
+
+private final class LedgerTabBarInsetView: UIView {
+    var height: CGFloat = 0 {
+        didSet { apply() }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        apply()
+    }
+
+    private func apply() {
+        guard window != nil, let controller = tabController else { return }
+        if controller.additionalSafeAreaInsets.bottom != height {
+            controller.additionalSafeAreaInsets.bottom = height
+        }
+    }
+
+    /// The first view controller up the responder chain, then up its parents
+    /// to the one the tab bar controller holds.
+    private var tabController: UIViewController? {
+        var responder: UIResponder? = next
+        while let current = responder, !(current is UIViewController) {
+            responder = current.next
+        }
+        var controller = responder as? UIViewController
+        while let candidate = controller {
+            if candidate.parent is UITabBarController { return candidate }
+            controller = candidate.parent
+        }
+        return nil
     }
 }
 

@@ -77,6 +77,9 @@ struct ContentView: View {
     /// The Ledger tab bar steps aside while the keyboard is up, like the
     /// system one, instead of riding on top of it.
     @State private var isKeyboardVisible = false
+    /// The height of the banners and tab bar over the tabs, added to every
+    /// tab's bottom safe area.
+    @State private var tabChromeHeight: CGFloat = 0
     @State private var reauthSession: ASWebAuthenticationSession?
     @State private var reauthPrompt: SignInPrompt?
 
@@ -141,20 +144,28 @@ struct ContentView: View {
         TabView(selection: tabSelection) {
             Tab(L10n.home, systemImage: "house", value: TabBarLayout.homeId) {
                 DashboardView()
-                    .ledgerTabContent { tabChrome }
+                    .ledgerTabContent(barHeight: tabChromeHeight)
             }
 
             ForEach(visibleTabs) { tab in
                 Tab(tab.label, systemImage: tab.icon, value: tab.rawValue) {
                     tab.tabRoot
-                        .ledgerTabContent { tabChrome }
+                        .ledgerTabContent(barHeight: tabChromeHeight)
                 }
             }
 
             Tab(L10n.settings, systemImage: "gear", value: TabBarLayout.settingsId) {
                 SettingsView()
-                    .ledgerTabContent { tabChrome }
+                    .ledgerTabContent(barHeight: tabChromeHeight)
             }
+        }
+        .overlay(alignment: .bottom) {
+            tabChrome
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    tabChromeHeight = height
+                }
         }
         // A widget's plain tap promises the dashboard, also when the app
         // opens on another tab.
@@ -268,14 +279,14 @@ struct ContentView: View {
         .environment(logLauncher)
     }
 
-    /// The banners and the tab bar under every tab. Each tab carries its own
-    /// copy in a bottom safe-area inset, so every screen in it, the root and
-    /// everything pushed, ends above the bar and pins its own bottom bar (a
-    /// log bar, a composer) on top of it; an inset on the `TabView` itself
-    /// does not reach the tabs. The banners sit above the bar, where every
-    /// other transient message (`.toast`) appears: at the top a lost offline
-    /// edit covered the navigation title and read as a system alert
-    /// (TestFlight feedback, 1.42.0). Zero-height while there are no notices.
+    /// The banners and the tab bar over the bottom of every tab; its height is
+    /// added to each tab's safe area (`ledgerTabContent`), so every screen in
+    /// a tab, the root and everything pushed, ends above the bar and pins its
+    /// own bottom bar (a log bar, a composer) on top of it. The banners sit
+    /// above the bar, where every other transient message (`.toast`)
+    /// appears: at the top a lost offline edit covered the navigation title
+    /// and read as a system alert (TestFlight feedback, 1.42.0). Zero-height
+    /// while there are no notices.
     private var tabChrome: some View {
         VStack(spacing: 0) {
             BulkUploadBanner()
