@@ -150,15 +150,29 @@ private struct MacroWidgetInline: View {
     }
 }
 
-/// The medium "Macros" widget: calories left as the headline over its bar, then
-/// protein, carbs, fat and fiber as Today's macro columns.
+/// The medium "Macros" widget: calories left as the headline over its bar and
+/// the eaten and goal captions (dropped where the phone's medium widget is too
+/// short for them), then protein, carbs, fat and fiber as Today's macro columns.
 struct MacroSummaryContent: View {
     let snapshot: WidgetSnapshot
     let tone: WidgetTone
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            MacroSummaryLayout(snapshot: snapshot, tone: tone, captions: .eatenGoal)
+            MacroSummaryLayout(snapshot: snapshot, tone: tone, captions: .none)
+        }
+    }
+}
+
+private struct MacroSummaryLayout: View {
+    let snapshot: WidgetSnapshot
+    let tone: WidgetTone
+    let captions: WidgetCaptions
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetCaloriesHero(snapshot: snapshot, tone: tone, figureType: WidgetType.heroMedium, captions: .none)
+            WidgetCaloriesHero(snapshot: snapshot, tone: tone, figureType: WidgetType.heroMedium, captions: captions)
             Spacer(minLength: 10)
             WidgetMacroColumns(columns: WidgetMacroColumns.macros(snapshot), tone: tone)
         }

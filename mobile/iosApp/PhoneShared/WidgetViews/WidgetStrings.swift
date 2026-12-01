@@ -11,8 +11,11 @@ struct WidgetStrings {
         localeCode == "de"
     }
 
+    /// The widget's language with the device's region, as the app formats
+    /// dates and times ("Tuesday, 1 Dec", 24-hour clock in Switzerland).
     var locale: Locale {
-        Locale(identifier: localeCode)
+        let region = Locale.current.region?.identifier ?? "CH"
+        return Locale(identifier: "\(localeCode)_\(region)")
     }
 
     // MARK: - Labels

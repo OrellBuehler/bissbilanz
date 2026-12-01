@@ -76,10 +76,12 @@ private struct WidgetGalleryView: View {
     @Environment(\.colorScheme) private var colorScheme
 }
 
-/// Widget sizes on a 6.9-inch iPhone, and the large one on an iPhone SE.
+/// Widget sizes on a 6.9-inch iPhone, and the medium and large ones on an
+/// iPhone SE.
 private enum GallerySize {
     static let small = CGSize(width: 170, height: 170)
     static let medium = CGSize(width: 364, height: 170)
+    static let mediumSE = CGSize(width: 321, height: 148)
     static let large = CGSize(width: 364, height: 382)
     static let largeSE = CGSize(width: 321, height: 324)
     static let circular = CGSize(width: 76, height: 76)
@@ -224,7 +226,7 @@ private struct WidgetGalleryMedium: View {
         GalleryWidget(title: "Macros", size: GallerySize.medium) {
             MacroSummaryContent(snapshot: GalleryData.today, tone: tone)
         }
-        GalleryWidget(title: "Macros, over the goal", size: GallerySize.medium) {
+        GalleryWidget(title: "Macros (iPhone SE), over the goal", size: GallerySize.mediumSE) {
             MacroSummaryContent(snapshot: GalleryData.over, tone: tone)
         }
         GalleryWidget(title: "Favorites", size: GallerySize.medium) {

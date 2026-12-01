@@ -3,25 +3,26 @@ import SwiftUI
 import WidgetKit
 
 /// Up to six foods as ledger rows in two columns, hairlines between. Shared by
-/// the Favorites and Quick Add widgets.
+/// the Favorites and Quick Add widgets. Always three row slots sharing the
+/// widget's height, so a short list keeps the rhythm of a full one.
 private struct FoodRowsGrid<Cell: View>: View {
     let count: Int
     let columns: Int
     let tone: WidgetTone
     @ViewBuilder let cell: (Int) -> Cell
 
-    /// Two-line rows: a 13 name over an 11 mono line, three to a medium widget.
-    static var rowHeight: CGFloat {
-        38
+    /// Two-line rows: a 13 name over an 11 mono line.
+    static var rowSlots: Int {
+        3
     }
 
-    private var rows: Int {
-        min((count + columns - 1) / columns, 3)
+    private var filledRows: Int {
+        min((count + columns - 1) / columns, Self.rowSlots)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(0 ..< rows, id: \.self) { row in
+            ForEach(0 ..< Self.rowSlots, id: \.self) { row in
                 HStack(spacing: 16) {
                     ForEach(0 ..< columns, id: \.self) { column in
                         let index = row * columns + column
@@ -32,16 +33,15 @@ private struct FoodRowsGrid<Cell: View>: View {
                                 Color.clear
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: Self.rowHeight, maxHeight: Self.rowHeight)
+                        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: .infinity)
                         .overlay(alignment: .bottom) {
-                            if row < rows - 1, index < count {
+                            if row < filledRows - 1, index < count {
                                 WidgetHairline(tone: tone)
                             }
                         }
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

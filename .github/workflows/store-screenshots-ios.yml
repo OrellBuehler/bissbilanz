@@ -134,6 +134,25 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
 
+      # The Ledger fonts must be bundled and registered (UIAppFonts) in the
+      # widget extension, the watch app and the watch complications too, or
+      # they silently fall back to the system font there.
+      - name: Check the bundled fonts
+        working-directory: mobile/iosApp/build/DerivedData/Build/Products
+        run: |
+          for bundle in \
+            Debug-iphonesimulator/Bissbilanz.app \
+            Debug-iphonesimulator/Bissbilanz.app/PlugIns/BissbilanzWidgets.appex \
+            Debug-watchsimulator/BissbilanzWatch.app \
+            Debug-watchsimulator/BissbilanzWatch.app/PlugIns/BissbilanzWatchWidgets.appex; do
+            for font in Geist-Regular Geist-Medium Geist-SemiBold Geist-Bold GeistMono-Regular GeistMono-Medium GeistMono-SemiBold; do
+              test -f "$bundle/$font.ttf" || { echo "$bundle lacks $font.ttf" >&2; exit 1; }
+              plutil -extract UIAppFonts json -o - "$bundle/Info.plist" | grep -q "\"$font.ttf\"" \
+                || { echo "$bundle does not register $font.ttf" >&2; exit 1; }
+            done
+            echo "$bundle: 7 fonts bundled and registered"
+          done
+
       - name: Boot watch simulator and install app
         working-directory: mobile/iosApp
         run: |
