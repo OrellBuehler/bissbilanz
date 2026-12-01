@@ -2,7 +2,7 @@
 	export type UnderlineTab = {
 		id: string;
 		label: string;
-		/** With hrefs the tabs are navigation links (aria-current), not a tablist. */
+		/** With hrefs the tabs are navigation links (aria-current), not a tablist; each is a history entry. */
 		href?: string;
 		/** Optional mono count after the label. */
 		count?: number;
@@ -62,8 +62,6 @@
 					href={tab.href}
 					class={itemClass(tab.id === value)}
 					aria-current={tab.id === value ? 'page' : undefined}
-					data-sveltekit-reset="false"
-					data-sveltekit-replacestate
 				>
 					{@render itemLabel(tab)}
 				</a>

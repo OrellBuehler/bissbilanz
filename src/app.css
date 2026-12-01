@@ -38,6 +38,7 @@ html {
 	--carbs: #ea580c;
 	--fat: #eab308;
 	--fiber: #16a34a;
+	--water: #0e7490;
 	--positive: #15803d;
 	--positive-band: #bbf7d0;
 	--warning: #b45309;
@@ -105,6 +106,7 @@ html {
 	--carbs: #fb923c;
 	--fat: #facc15;
 	--fiber: #4ade80;
+	--water: #22d3ee;
 	--positive: #4ade80;
 	--positive-band: #14532d;
 	--warning: #fbbf24;
@@ -160,6 +162,7 @@ html {
 	--color-carbs: var(--carbs);
 	--color-fat: var(--fat);
 	--color-fiber: var(--fiber);
+	--color-water: var(--water);
 	--color-positive: var(--positive);
 	--color-positive-band: var(--positive-band);
 	--color-warning: var(--warning);
@@ -315,6 +318,15 @@ html {
 	font-size: 0.8125rem;
 	font-weight: 400;
 	line-height: 1.35;
+}
+
+/* Mono 13: the secondary lines beside a figure ("ω-3 2.4 g/day"). */
+@utility type-aside {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	line-height: 1.45;
+	font-variant-numeric: tabular-nums;
 }
 
 @utility type-meta {
@@ -484,8 +496,11 @@ html {
 [data-sonner-toast][data-type='warning'] {
 	border-width: 1.5px !important;
 }
+/* Sonner's own description grey is set for a white toast; on the ink chip it
+   follows the chip's text colour instead. */
 [data-sonner-toast] [data-description] {
-	opacity: 0.75;
+	color: inherit !important;
+	opacity: 0.8;
 }
 [data-sonner-toast] [data-button] {
 	background: transparent !important;

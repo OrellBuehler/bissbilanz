@@ -5,7 +5,7 @@
 	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { formatKg } from '$lib/utils/number';
-	import { formatDateLabel } from '$lib/utils/dates';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 	import type { GoalProjection } from '$lib/analytics/weight-goal';
 
@@ -71,7 +71,7 @@
 		/>
 		<LedgerRow
 			label={m.weight_target_projected()}
-			value={projection.projectedDate ? formatDateLabel(projection.projectedDate) : '—'}
+			value={projection.projectedDate ? dayLabel(projection.projectedDate) : '—'}
 			density="dense"
 		/>
 		<LedgerRow
@@ -81,7 +81,7 @@
 					? m.weight_target_days_left({ days: String(projection.daysUntilTargetDate) })
 					: m.weight_target_date_passed()
 				: undefined}
-			value={projection.targetDate ? formatDateLabel(projection.targetDate) : '—'}
+			value={projection.targetDate ? dayLabel(projection.targetDate) : '—'}
 			density="dense"
 		/>
 		{#if projection.requiredRatePerWeekKg != null}

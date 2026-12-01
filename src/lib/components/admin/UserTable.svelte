@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { untrack } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
@@ -9,7 +8,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import ListPagination from '$lib/components/shared/ListPagination.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import LoadFailed from './LoadFailed.svelte';
@@ -245,7 +244,7 @@
 {#snippet spend(row: AdminUserRow)}
 	<span class="type-row-value text-ink">{formatUsd(row.claude.monthSpendUsd)}</span>
 	<span class="type-label block text-ink-secondary">
-		<MonoText text={m.admin_users_calls({ count: row.claude.monthCalls })} />
+		<NumText text={m.admin_users_calls({ count: row.claude.monthCalls })} />
 	</span>
 {/snippet}
 
@@ -267,11 +266,7 @@
 
 <!-- The user list as a Ledger group: search and filters, ledger rows on a phone, a Ledger table from xl up. -->
 <section class="flex flex-col" data-testid="admin-user-list" aria-labelledby="admin-users-heading">
-	<SectionHeader id="admin-users-heading" title={m.admin_users_title()}>
-		{#snippet trailing()}
-			<SectionCount value={total} />
-		{/snippet}
-	</SectionHeader>
+	<SectionHeader id="admin-users-heading" title={m.admin_users_title()} {total} />
 
 	<div class="flex flex-col gap-2 pt-4 pb-2 sm:flex-row sm:flex-wrap">
 		<OutlinedField
@@ -279,7 +274,6 @@
 			icon={Search}
 			bind:value={qInput}
 			type="search"
-			inputClass="[&::-webkit-search-cancel-button]:appearance-none"
 			placeholder={m.admin_users_search()}
 			label={m.admin_users_search()}
 		/>

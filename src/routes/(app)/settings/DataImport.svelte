@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Upload from '@lucide/svelte/icons/upload';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -111,7 +111,7 @@
 {#if preview}
 	<div class="flex flex-col border-b border-hairline pb-3" aria-live="polite">
 		<p class="type-label pb-1 font-medium text-ink">
-			<MonoNumbers text={m.settings_import_preview_title({ rows: String(preview.totalRows) })} />
+			<NumText text={m.settings_import_preview_title({ rows: String(preview.totalRows) })} />
 			{#if selected}<span class="text-ink-secondary"> · {selected.name}</span>{/if}
 		</p>
 
@@ -147,12 +147,12 @@
 		{#if preview.issues.length > 0}
 			<p class="type-label flex items-center gap-1.5 pt-3 pb-1 font-medium text-warning">
 				<TriangleAlert class="size-3.5 shrink-0" />
-				<MonoNumbers text={m.settings_import_issues({ count: String(preview.issues.length) })} />
+				<NumText text={m.settings_import_issues({ count: String(preview.issues.length) })} />
 			</p>
 			<ul class="type-label flex flex-col gap-0.5 text-ink-secondary">
 				{#each preview.issues.slice(0, 10) as issue, index (index)}
 					<li class="truncate">
-						{#if issue.row > 0}<MonoNumbers
+						{#if issue.row > 0}<NumText
 								text={`${m.settings_import_row({ row: String(issue.row) })}: `}
 							/>{/if}{issue.message}
 					</li>

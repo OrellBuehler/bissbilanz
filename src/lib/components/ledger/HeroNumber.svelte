@@ -5,7 +5,7 @@
 
 	type Props = {
 		value: string | number;
-		/** Unit or label set on the baseline at 17/500 ("kcal left", "kcal"). */
+		/** Unit or label on the baseline: 17/500 beside hero and display, 15 beside a figure. */
 		unit?: string;
 		/** hero 92 (the one headline number), display 72 (detail), figure 44 (sections). */
 		size?: 'hero' | 'display' | 'figure';
@@ -20,6 +20,8 @@
 		rightCaption?: string | Snippet;
 		/** Extra content after the unit, on the same baseline. */
 		aside?: Snippet;
+		/** Right-aligned mono 13 secondary lines beside the number ("ω-3 2.4 g/day"). */
+		trailing?: Snippet;
 		class?: string;
 	};
 
@@ -35,6 +37,7 @@
 		leftCaption,
 		rightCaption,
 		aside,
+		trailing,
 		class: className
 	}: Props = $props();
 
@@ -44,6 +47,7 @@
 	const toneClass = $derived(
 		{ accent: 'text-ledger-accent', ink: 'text-ink', destructive: 'text-destructive' }[tone]
 	);
+	const unitClass = $derived(size === 'figure' ? 'type-body-dense' : 'type-unit');
 	const defaultBar = $derived(tone === 'destructive' ? 'bg-destructive' : 'bg-ledger-accent');
 </script>
 
@@ -51,13 +55,22 @@
 	{#if typeof c === 'string'}{c}{:else if c}{@render c()}{/if}
 {/snippet}
 
+<!-- The one number of a screen or section: mono figure, its unit on the baseline,
+     optionally a progress bar with captions and secondary lines on the right. -->
 <div class={cn('flex flex-col gap-3', className)}>
-	<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-		<span class={cn(sizeClass, toneClass, 'whitespace-nowrap')}>{value}</span>
-		{#if unit}
-			<span class="type-unit text-ink">{unit}</span>
+	<div class="flex items-baseline justify-between gap-4">
+		<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+			<span class={cn(sizeClass, toneClass, 'whitespace-nowrap')}>{value}</span>
+			{#if unit}
+				<span class={cn(unitClass, 'text-ink')}>{unit}</span>
+			{/if}
+			{@render aside?.()}
+		</div>
+		{#if trailing}
+			<div class="type-aside shrink-0 text-right text-ink-secondary">
+				{@render trailing()}
+			</div>
 		{/if}
-		{@render aside?.()}
 	</div>
 	{#if progress !== null && progress !== undefined}
 		<LedgerBar

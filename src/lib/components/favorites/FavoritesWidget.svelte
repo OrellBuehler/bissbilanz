@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
-	import PickRow from '$lib/components/favorites/PickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import { mealLabel } from '$lib/utils/meal-label';
@@ -183,9 +183,9 @@
 				<li>
 					<PickRow
 						name={item.name}
-						prefix={item.brand}
+						brand={item.brand}
 						macros={item}
-						kcal={item.calories}
+						calories={item.calories}
 						href={item.type === 'food' ? `/foods/${item.id}` : `/recipes/${item.id}`}
 						onAdd={() => handleTap(item)}
 						addLabel={favoriteTapAction === 'picker'

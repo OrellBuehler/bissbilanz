@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -31,11 +30,12 @@
 
 <!-- The foods the import adds, as a ledger; each can be swapped for one of the user's own. -->
 <section class="flex flex-col" aria-labelledby="food-package-new-foods">
-	<SectionHeader id="food-package-new-foods" title={m.ledger_foods_new_foods()} level={3}>
-		{#snippet trailing()}
-			<SectionCount value={count} />
-		{/snippet}
-	</SectionHeader>
+	<SectionHeader
+		id="food-package-new-foods"
+		title={m.ledger_foods_new_foods()}
+		total={count}
+		level={3}
+	/>
 	<p class="type-label pt-3 text-ink-secondary">
 		<span class="sr-only"
 			>{count === 1

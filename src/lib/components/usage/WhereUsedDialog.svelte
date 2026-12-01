@@ -1,13 +1,12 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/generated/schema';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
-	import { dayLabel } from '$lib/components/shared/day-label';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import * as Sentry from '@sentry/sveltekit';
 	import { round2 } from '$lib/utils/number';
@@ -101,10 +100,12 @@
 			<p class="type-label text-ink-secondary">{m.usage_empty()}</p>
 		{:else if usage}
 			{#if usage.recipes.length > 0}
-				<LedgerSection id="usage-recipes" title={m.food_package_recipes()} level={3}>
-					{#snippet trailing()}
-						<SectionCount value={usage?.recipes.length ?? 0} />
-					{/snippet}
+				<LedgerSection
+					id="usage-recipes"
+					title={m.food_package_recipes()}
+					total={usage.recipes.length}
+					level={3}
+				>
 					{#each usage.recipes as recipe (recipe.id)}
 						<LedgerRow
 							label={recipe.name}
@@ -119,10 +120,12 @@
 			{/if}
 
 			{#if usage.supplements.length > 0}
-				<LedgerSection id="usage-supplements" title={m.nav_supplements()} level={3}>
-					{#snippet trailing()}
-						<SectionCount value={usage?.supplements.length ?? 0} />
-					{/snippet}
+				<LedgerSection
+					id="usage-supplements"
+					title={m.nav_supplements()}
+					total={usage.supplements.length}
+					level={3}
+				>
 					{#each usage.supplements as supplement (supplement.id)}
 						<LedgerRow label={supplement.name} labelSize="body" chevron onclick={openSupplements} />
 					{/each}
@@ -130,10 +133,12 @@
 			{/if}
 
 			{#if usage.totalEntries > 0}
-				<LedgerSection id="usage-entries" title={m.ledger_foods_usage_entries()} level={3}>
-					{#snippet trailing()}
-						<SectionCount value={usage?.totalEntries ?? 0} />
-					{/snippet}
+				<LedgerSection
+					id="usage-entries"
+					title={m.ledger_foods_usage_entries()}
+					total={usage.totalEntries}
+					level={3}
+				>
 					{#each usage.entries as entry (entry.id)}
 						<LedgerRow
 							label={dayLabel(entry.date)}
@@ -144,14 +149,14 @@
 						>
 							{#snippet valueContent()}
 								<span class="type-label text-ink-secondary"
-									><MonoText text={m.usage_servings({ count: round2(entry.servings) })} /></span
+									><NumText text={m.usage_servings({ count: round2(entry.servings) })} /></span
 								>
 							{/snippet}
 						</LedgerRow>
 					{/each}
 					{#if usage.totalEntries > usage.entries.length}
 						<p class="type-label pt-2.5 text-ink-secondary">
-							<MonoText
+							<NumText
 								text={m.usage_showing_newest({
 									shown: usage.entries.length,
 									total: usage.totalEntries

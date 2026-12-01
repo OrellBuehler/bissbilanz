@@ -67,7 +67,7 @@
 					type="button"
 					variant="ghost"
 					size="sm"
-					class="text-ink-secondary"
+					class="text-destructive hover:text-destructive"
 					disabled={uploading}
 					aria-label={removeLabel}
 					onclick={() => onRemove?.()}

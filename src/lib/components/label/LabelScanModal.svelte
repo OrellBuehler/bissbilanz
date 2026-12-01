@@ -7,7 +7,7 @@
 	import { Progress } from '$lib/components/ui/progress/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
-	import NumberFieldRow from '$lib/components/foods/NumberFieldRow.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
@@ -325,7 +325,7 @@
 				</div>
 
 				{#if basis === 'serving'}
-					<NumberFieldRow
+					<FieldRow
 						id="label-scan-serving"
 						label={m.food_form_serving_size()}
 						unit={servingUnit}
@@ -334,7 +334,7 @@
 				{/if}
 
 				{#each reviewKeys as key (key)}
-					<NumberFieldRow
+					<FieldRow
 						id={`label-scan-${key}`}
 						label={fieldLabel(key)}
 						unit={fieldUnit(key)}

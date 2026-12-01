@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import * as m from '$lib/paraglide/messages';
@@ -32,7 +32,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-2xl" onkeydown={onKeydown}>
 		<Dialog.Header>
-			<Dialog.Title class="type-title text-ink"><MonoNumbers text={label} /></Dialog.Title>
+			<Dialog.Title class="type-title text-ink"><NumText text={label} /></Dialog.Title>
 		</Dialog.Header>
 		{#if urls[index]}
 			<img

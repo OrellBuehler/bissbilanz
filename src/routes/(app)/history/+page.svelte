@@ -9,7 +9,6 @@
 	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import MacroColumns, { type MacroColumn } from '$lib/components/ledger/MacroColumns.svelte';
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
-	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -19,7 +18,7 @@
 	import { MACRO_BAR_CLASS } from '$lib/utils/colors';
 	import { formatGrams, formatKcal } from '$lib/utils/number';
 	import { today as todayIso, daysAgo } from '$lib/utils/dates';
-	import { getLocale } from '$lib/paraglide/runtime';
+	import { appLocale } from '$lib/utils/ledger-dates';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
@@ -99,7 +98,7 @@
 	});
 
 	const monthTitle = $derived(
-		new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-GB', {
+		new Intl.DateTimeFormat(appLocale(), {
 			month: 'long',
 			year: 'numeric',
 			timeZone: 'UTC'
@@ -328,19 +327,11 @@
 	</div>
 
 	<div class="grid gap-x-14 gap-y-[30px] xl:grid-cols-2" aria-busy={chartLoading}>
-		<LedgerSection title={m.charts_calories_trend()} gap="loose">
-			{#snippet trailing()}
-				{#if calorieGoal}
-					<span class="type-label flex h-9 items-center text-ink-secondary">
-						<span
-							><NumText
-								format={(v) => m.ledger_kcal_goal({ value: v })}
-								value={formatKcal(calorieGoal)}
-							/></span
-						>
-					</span>
-				{/if}
-			{/snippet}
+		<LedgerSection
+			title={m.charts_calories_trend()}
+			status={calorieGoal ? m.ledger_kcal_goal({ value: formatKcal(calorieGoal) }) : undefined}
+			gap="loose"
+		>
 			<div class="h-[236px]">
 				{#if chartLoading}
 					<p class="type-label py-6 text-ink-secondary" aria-live="polite">{m.history_loading()}</p>

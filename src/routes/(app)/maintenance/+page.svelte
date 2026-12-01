@@ -119,7 +119,7 @@
 	}
 
 	function formatKcal(value: number): string {
-		return Math.abs(value).toLocaleString();
+		return String(Math.round(Math.abs(value)));
 	}
 
 	function formatKg(value: number): string {

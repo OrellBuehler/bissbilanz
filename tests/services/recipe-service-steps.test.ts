@@ -109,6 +109,37 @@ describe('recipeService steps', () => {
 		expect((await db.recipes.get('new1'))?.stepCount).toBe(1);
 	});
 
+	test('create moves the optimistic row onto the server id instead of keeping both', async () => {
+		postResponse = async () => ({
+			data: {
+				recipe: {
+					id: 'srv-recipe',
+					name: 'Stew',
+					totalServings: 2,
+					ingredients: [
+						{ id: 'srv-ing', recipeId: 'srv-recipe', foodId: 'f1', quantity: 2, servingUnit: 'g' }
+					],
+					steps: [{ id: 'srv-1', sortOrder: 0, text: 'Chop', imageUrl: null }]
+				}
+			},
+			response: ok(201)
+		});
+		const result = await recipeService.create({
+			id: 'local1',
+			name: 'Stew',
+			totalServings: 2,
+			ingredients: [{ foodId: 'f1', quantity: 2 }],
+			steps: [{ text: 'Chop' }]
+		});
+		expect(result.status).toBe('applied');
+		expect(await db.recipes.get('local1')).toBeUndefined();
+		expect((await db.recipes.toArray()).map((r) => r.id)).toEqual(['srv-recipe']);
+		expect(await db.recipeIngredients.where('recipeId').equals('local1').count()).toBe(0);
+		expect(await db.recipeSteps.where('recipeId').equals('local1').count()).toBe(0);
+		expect(await stepsOf('srv-recipe')).toEqual([{ text: 'Chop', imageUrl: null }]);
+		expect(await db.recipeIngredients.where('recipeId').equals('srv-recipe').count()).toBe(1);
+	});
+
 	test('update replaces steps when present and keeps them when omitted', async () => {
 		await db.recipes.put(recipe({ stepCount: 1 }));
 		await db.recipeSteps.put({

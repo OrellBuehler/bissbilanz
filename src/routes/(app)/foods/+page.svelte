@@ -6,9 +6,8 @@
 	import FoodsToolbar from '$lib/components/foods/FoodsToolbar.svelte';
 	import OffSearchResults from '$lib/components/foods/OffSearchResults.svelte';
 	import FoodFormModal from '$lib/components/foods/FoodFormModal.svelte';
-	import FoodDeleteConflictDialog, {
-		type FoodDeleteConflict
-	} from '$lib/components/foods/FoodDeleteConflictDialog.svelte';
+	import FoodEditDialog from '$lib/components/foods/FoodEditDialog.svelte';
+	import FoodDeleteDialog from '$lib/components/foods/FoodDeleteDialog.svelte';
 	import BulkDeleteDialogs from '$lib/components/foods/BulkDeleteDialogs.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
 	import DuplicatesBanner from '$lib/components/foods/DuplicatesBanner.svelte';
@@ -26,7 +25,6 @@
 	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
 	import Search from '@lucide/svelte/icons/search';
-	import X from '@lucide/svelte/icons/x';
 	import type { components } from '$lib/api/generated/schema';
 	import { api } from '$lib/api/client';
 	import { openLogFood } from '$lib/stores/log-food.svelte';
@@ -37,7 +35,7 @@
 	import { browser } from '$app/env';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
-	import { removeImage, uploadImage, uploadImageFile } from '$lib/utils/image-upload';
+	import { uploadImageFile } from '$lib/utils/image-upload';
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
@@ -49,7 +47,8 @@
 	let visibleNutrients = $state<string[]>([...DEFAULT_VISIBLE_NUTRIENTS]);
 	let query = $state('');
 	let showForm = $state(false);
-	let editingFood = $state<components['schemas']['Food'] | null>(null);
+	let editId = $state<string | null>(null);
+	let deleteTarget = $state<{ id: string; name: string } | null>(null);
 	let formImageUrl: string | null = $state(null);
 	// The create form's image can come from a scanned OFF product rather than an
 	// upload, so "removed" needs its own flag: clearing `formImageUrl` alone
@@ -65,7 +64,6 @@
 	let offSearchLoading = $state(false);
 	// Below this many local matches, offer Open Food Facts results to fill the gap.
 	const OFF_FALLBACK_THRESHOLD = 5;
-	let deleteConflict = $state<FoodDeleteConflict | null>(null);
 	let qualityOpen = $state(false);
 
 	let selecting = $state(false);
@@ -275,79 +273,8 @@
 		foodService.refresh();
 	};
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- FoodFormData is local to FoodForm.svelte
-	const updateFood = async (payload: any) => {
-		if (!editingFood) return;
-		const { labels, ...fields } = payload as { labels?: string[] };
-		const { error } = await foodService.updateOnline(editingFood.id, {
-			...fields,
-			imageUrl: formImageUrl
-		});
-		if (error) {
-			if (error.error === 'duplicate_barcode') {
-				toast.error(m.detail_duplicate_barcode());
-			} else {
-				toast.error(m.detail_save_failed());
-			}
-			return;
-		}
-		// Labels live in their own table: only an actual edit is sent, because a
-		// user write is authoritative and replaces whatever a labeller had seeded.
-		// It goes through the food service so it is optimistic and queues offline.
-		const before = editingFood.labels ?? [];
-		if (
-			labels &&
-			(labels.length !== before.length || labels.some((label, i) => label !== before[i]))
-		) {
-			try {
-				const dropped = await foodService.setLabels(editingFood.id, labels);
-				if (dropped.length > 0) {
-					toast.info(m.detail_labels_dropped({ labels: dropped.join(', ') }));
-				}
-			} catch (err) {
-				Sentry.captureException(err, { extra: { foodId: editingFood.id } });
-				toast.error(m.detail_save_failed());
-				return;
-			}
-		}
-		toast.success(m.detail_saved());
-		const updatedId = editingFood.id;
-		resetFormState();
-		foodService.refreshById(updatedId);
-	};
-
-	const deleteFood = async (id: string) => {
-		const { error, response } = await foodService.deleteOnline(id);
-		if (response.status === 409 && error) {
-			const conflict = error as {
-				entryCount?: number;
-				recipeCount?: number;
-				supplementIngredientCount?: number;
-				lastIngredientRecipes?: { id: string; name: string }[];
-			};
-			deleteConflict = {
-				id,
-				name: foods.find((food) => food.id === id)?.name ?? '',
-				entryCount: conflict.entryCount ?? 0,
-				recipeCount: conflict.recipeCount ?? 0,
-				supplementCount: conflict.supplementIngredientCount ?? 0,
-				lastRecipes: conflict.lastIngredientRecipes ?? []
-			};
-			return;
-		}
-		// A delete leaves no trace in the delta feed, so drop the row here.
-		if (!error) await foodService.removeLocal([id]);
-		if (!error) dropRecent([id]);
-		foodService.refresh();
-	};
-
-	const confirmForceDelete = async () => {
-		if (!deleteConflict) return;
-		const { error } = await foodService.deleteOnline(deleteConflict.id, true);
-		if (!error) await foodService.removeLocal([deleteConflict.id]);
-		if (!error) dropRecent([deleteConflict.id]);
-		deleteConflict = null;
-		foodService.refresh();
+	const deleteFood = (id: string) => {
+		deleteTarget = { id, name: foods.find((food) => food.id === id)?.name ?? '' };
 	};
 
 	const toggleSelect = (id: string) => {
@@ -443,7 +370,6 @@
 
 	const resetFormState = () => {
 		showForm = false;
-		editingFood = null;
 		formImageUrl = null;
 		formImageCleared = false;
 		offData = null;
@@ -455,14 +381,8 @@
 		}
 	};
 
-	const openEdit = async (id: string) => {
-		const { data, error } = await foodService.fetchById(id);
-		if (error || !data) return;
-		resetFormState();
-		editingFood = data.food;
-		formImageUrl = data.food.imageUrl;
-		formImageCleared = false;
-		showForm = true;
+	const openEdit = (id: string) => {
+		editId = id;
 	};
 
 	const handleImageUpload = async (file: File) => {
@@ -471,9 +391,7 @@
 		try {
 			// Creating: there is no row to attach to yet, so the URL rides along in
 			// the create body instead of a PATCH.
-			const newUrl = editingFood
-				? await uploadImage(file, { type: 'food', id: editingFood.id })
-				: await uploadImageFile(file, 'food-create');
+			const newUrl = await uploadImageFile(file, 'food-create');
 			if (newUrl) {
 				formImageUrl = newUrl;
 				formImageCleared = false;
@@ -484,24 +402,11 @@
 	};
 
 	const handleImageRemove = async () => {
-		if (uploading) return;
 		// Creating: nothing is attached yet, so dropping the pending URL is the
 		// whole removal. The flag also suppresses the scanned OFF image, which
 		// would otherwise fill straight back in.
-		if (!editingFood) {
-			formImageUrl = null;
-			formImageCleared = true;
-			return;
-		}
-		uploading = true;
-		try {
-			if (await removeImage({ type: 'food', id: editingFood.id })) {
-				formImageUrl = null;
-				formImageCleared = true;
-			}
-		} finally {
-			uploading = false;
-		}
+		formImageUrl = null;
+		formImageCleared = true;
 	};
 
 	const handleBarcodeScan = (barcode: string) => {
@@ -562,8 +467,6 @@
 		if (browser) {
 			const urlBarcode = page.url.searchParams.get('barcode');
 			if (urlBarcode && !untrack(() => showForm)) {
-				// A dismissed edit form leaves `editingFood`/`formImageUrl` behind,
-				// which would turn the scanner's create into an edit of that food.
 				resetFormState();
 				activeBarcode = urlBarcode;
 				fetchFromOFF(urlBarcode);
@@ -572,41 +475,26 @@
 		}
 	});
 
+	// The create form: prefilled from a scanned Open Food Facts product. Editing
+	// an existing food goes through FoodEditDialog, as on the food's own page.
 	const formInitial = $derived(
-		editingFood
+		offData
 			? {
-					name: editingFood.name,
-					brand: editingFood.brand ?? '',
-					servingSize: editingFood.servingSize,
-					servingUnit: editingFood.servingUnit,
-					calories: editingFood.calories,
-					protein: editingFood.protein,
-					carbs: editingFood.carbs,
-					fat: editingFood.fat,
-					fiber: editingFood.fiber,
-					barcode: editingFood.barcode ?? '',
-					isFavorite: editingFood.isFavorite,
-					nutriScore: editingFood.nutriScore as 'a' | 'b' | 'c' | 'd' | 'e' | null,
-					labels: editingFood.labels ?? [],
-					...pickNutrients(editingFood)
+					name: offData.name,
+					brand: offData.brand ?? '',
+					servingSize: offData.servingSize ?? 100,
+					servingUnit: (offData.servingUnit ?? 'g') as import('$lib/units').ServingUnit,
+					calories: offData.calories,
+					protein: offData.protein,
+					carbs: offData.carbs,
+					fat: offData.fat,
+					fiber: offData.fiber,
+					nutriScore: offData.nutriScore,
+					barcode: activeBarcode,
+					isFavorite: false,
+					...pickNutrients(offData)
 				}
-			: offData
-				? {
-						name: offData.name,
-						brand: offData.brand ?? '',
-						servingSize: offData.servingSize ?? 100,
-						servingUnit: (offData.servingUnit ?? 'g') as import('$lib/units').ServingUnit,
-						calories: offData.calories,
-						protein: offData.protein,
-						carbs: offData.carbs,
-						fat: offData.fat,
-						fiber: offData.fiber,
-						nutriScore: offData.nutriScore,
-						barcode: activeBarcode,
-						isFavorite: false,
-						...pickNutrients(offData)
-					}
-				: { barcode: activeBarcode }
+			: { barcode: activeBarcode }
 	);
 </script>
 
@@ -649,28 +537,11 @@
 			class="lg:col-start-1"
 			icon={Search}
 			type="search"
-			inputClass="[&::-webkit-search-cancel-button]:appearance-none"
 			placeholder={m.foods_search_placeholder()}
 			label={m.foods_search_placeholder()}
 			bind:value={query}
 			bind:ref={searchField}
-		>
-			{#snippet trailing()}
-				{#if query}
-					<button
-						type="button"
-						class="-mr-2 flex size-9 items-center justify-center rounded-md text-ink-secondary hover:text-ink"
-						aria-label={m.ledger_clear_search()}
-						onclick={() => {
-							query = '';
-							searchField?.focus();
-						}}
-					>
-						<X class="size-4" />
-					</button>
-				{/if}
-			{/snippet}
-		</OutlinedField>
+		></OutlinedField>
 
 		{#if showHint || (!searching && duplicateGroups.length > 0)}
 			<aside
@@ -815,7 +686,7 @@
 <FoodFormModal
 	bind:open={showForm}
 	bind:qualityOpen
-	{editingFood}
+	editingFood={null}
 	{offData}
 	{offLoading}
 	{offNotFound}
@@ -824,16 +695,20 @@
 	imageUrl={formImageCleared ? null : (formImageUrl ?? offData?.imageUrl ?? null)}
 	{uploading}
 	{visibleNutrients}
-	onSave={editingFood ? updateFood : createFood}
-	onBarcodeScan={!editingFood ? handleBarcodeScan : undefined}
+	onSave={createFood}
+	onBarcodeScan={handleBarcodeScan}
 	onImageUpload={handleImageUpload}
 	onImageRemove={handleImageRemove}
 />
 
-<FoodDeleteConflictDialog
-	conflict={deleteConflict}
-	onConfirm={confirmForceDelete}
-	onCancel={() => (deleteConflict = null)}
+<FoodEditDialog foodId={editId} onClose={() => (editId = null)} />
+<FoodDeleteDialog
+	target={deleteTarget}
+	onDone={() => (deleteTarget = null)}
+	onDeleted={(id) => {
+		dropRecent([id]);
+		refreshDuplicates();
+	}}
 />
 
 <MergeFoodDialog

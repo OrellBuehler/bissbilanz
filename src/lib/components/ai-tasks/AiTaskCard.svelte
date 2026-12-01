@@ -5,7 +5,7 @@
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Images from '@lucide/svelte/icons/images';
 	import X from '@lucide/svelte/icons/x';
@@ -23,7 +23,7 @@
 		isProcessedByClaude,
 		type ClaudeState
 	} from '$lib/utils/claude-tasks';
-	import { formatDateLabel, formatTime } from '$lib/utils/dates';
+	import { dayLabel, timeLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { cn } from '$lib/utils';
 	import type { AiTask } from '$lib/services/ai-task-service.svelte';
@@ -87,9 +87,7 @@
 	};
 
 	const when = $derived(
-		[formatDateLabel(task.date), task.eatenAt ? formatTime(task.eatenAt) : null]
-			.filter(Boolean)
-			.join(' · ')
+		[dayLabel(task.date), task.eatenAt ? timeLabel(task.eatenAt) : null].filter(Boolean).join(' · ')
 	);
 </script>
 
@@ -125,7 +123,7 @@
 
 		<div class="flex min-w-0 flex-1 flex-col gap-1">
 			<p class="type-label flex flex-wrap items-center gap-x-1.5 text-ink-secondary">
-				<span><MonoNumbers text={when} /></span>
+				<span><NumText text={when} /></span>
 				{#if task.mealType}
 					<span aria-hidden="true">·</span>
 					<span>{mealLabel(task.mealType)}</span>
@@ -226,7 +224,7 @@
 			<div class="flex flex-col gap-1 border-l-2 border-hairline pl-3.5">
 				<p class="type-eyebrow text-ink-secondary">{m.ai_tasks_agent_comment()}</p>
 				<p class="type-body-dense break-words text-ink">
-					<MonoNumbers text={task.resultSummary} />
+					<NumText text={task.resultSummary} />
 				</p>
 			</div>
 		{:else}
@@ -236,7 +234,7 @@
 					!task.claudeThread?.messages.length && 'line-clamp-3'
 				)}
 			>
-				<MonoNumbers text={task.resultSummary} />
+				<NumText text={task.resultSummary} />
 			</p>
 		{/if}
 	{/if}

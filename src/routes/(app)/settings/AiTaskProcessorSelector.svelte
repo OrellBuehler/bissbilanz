@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { toast } from 'svelte-sonner';
@@ -82,7 +82,7 @@
 	title={m.settings_ai_task_processor_title()}
 	description={m.settings_ai_task_processor_desc()}
 />
-<SettingChoiceRow
+<ChoiceRow
 	id="ai-task-processor"
 	label={m.settings_ai_task_processor_label()}
 	value={processor}

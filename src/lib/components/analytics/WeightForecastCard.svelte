@@ -6,7 +6,7 @@
 	import { computeGoalProjection } from '$lib/analytics/weight-goal';
 	import { classifyWeightChangeTone, type DirectionTone } from '$lib/analytics/weight-direction';
 	import { today } from '$lib/utils/dates';
-	import { formatDateLabel } from '$lib/utils/dates';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import { formatKg } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint } from './types';
@@ -116,7 +116,7 @@
 						value={targetProjection.reached
 							? m.weight_target_reached()
 							: targetProjection.projectedDate
-								? formatDateLabel(targetProjection.projectedDate)
+								? dayLabel(targetProjection.projectedDate)
 								: '—'}
 						caption={!targetProjection.reached && !targetProjection.projectedDate
 							? m.analytics_forecast_target_none()

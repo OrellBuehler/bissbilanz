@@ -43,16 +43,6 @@
 	}: Props = $props();
 
 	const isDesktop = new MediaQuery('(min-width: 768px)');
-	const snapPoints = [0.7, 1];
-	let activeSnapPoint = $state<number | string | null>(snapPoints[0]);
-
-	$effect(() => {
-		if (open) {
-			activeSnapPoint = openFull ? snapPoints[1] : snapPoints[0];
-		}
-	});
-
-	const isExpanded = $derived(openFull || activeSnapPoint === 1);
 
 	// Fires once the close animation is over, however the modal was closed
 	// (Close, Escape, outside tap or the caller setting `open` to false).
@@ -133,22 +123,30 @@
 			class="mt-0! data-[vaul-drawer-direction=bottom]:h-[var(--visual-vh,100dvh)] data-[vaul-drawer-direction=bottom]:max-h-[var(--visual-vh,100dvh)] data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:pt-[env(safe-area-inset-top)]"
 		>
 			{@render ledgerHeader(Drawer.Title, Drawer.Description)}
-			<div class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pt-1 pb-6">
+			<div
+				class={cn(
+					'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pt-1',
+					footer ? 'pb-6' : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
+				)}
+			>
 				{@render children()}
 			</div>
 			{@render ledgerFooter()}
 		</Drawer.Content>
 	</Drawer.Root>
 {:else}
-	<Drawer.Root bind:open {snapPoints} bind:activeSnapPoint fadeFromIndex={1}>
+	<!-- A phone sheet as tall as its content (up to just below the status bar):
+	     the body scrolls and the footer bar stays pinned and visible. -->
+	<Drawer.Root bind:open>
 		<Drawer.Content
-			class="data-[vaul-drawer-direction=bottom]:max-h-[100dvh] {isExpanded ? 'mt-0!' : ''}"
+			class="data-[vaul-drawer-direction=bottom]:max-h-[calc(100dvh-env(safe-area-inset-top)-2.5rem)]"
 		>
 			{@render ledgerHeader(Drawer.Title, Drawer.Description)}
 			<div
-				class="min-h-[60dvh] min-w-0 overflow-x-hidden px-6 pt-1 pb-6"
-				class:overflow-y-auto={isExpanded}
-				class:overflow-hidden={!isExpanded}
+				class={cn(
+					'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pt-1',
+					footer ? 'pb-6' : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
+				)}
 			>
 				{@render children()}
 			</div>

@@ -4,7 +4,7 @@
  * mono 12 secondary, the grid is a hairline, and the tooltip is an ink chip.
  * Spread these into a chart's `props` so every chart reads the same.
  */
-import { getLocale } from '$lib/paraglide/runtime';
+import { appLocale } from '$lib/utils/ledger-dates';
 
 /** The tooltip as an ink chip: on-ink text, mono values, no border or shadow. */
 export const LEDGER_TOOLTIP = {
@@ -33,12 +33,11 @@ export const LEDGER_GRID = { y: { class: 'stroke-hairline' } };
 export const goalLine = (y: number) => ({
 	type: 'line' as const,
 	y,
-	// `!` beats ChartContainer's hairline override for every `.lc-line`.
-	props: { line: { class: '!stroke-ink-secondary [stroke-dasharray:4_4] [stroke-width:1.25]' } }
+	props: { line: { class: 'stroke-ink-secondary [stroke-dasharray:4_4] [stroke-width:1.25]' } }
 });
 
 /** The app language's date locale (not the browser region), as the Ledger headers use. */
-export const chartLocale = (): string => (getLocale() === 'de' ? 'de-DE' : 'en-GB');
+export const chartLocale = appLocale;
 
 /** Short date tick: "30 Nov" / "30. Nov.", or "Mon 30" / "Mo. 30" with the weekday. */
 export const shortDateTick = (iso: string, withWeekday = false) =>

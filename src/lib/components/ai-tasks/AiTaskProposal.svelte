@@ -5,7 +5,7 @@
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import MacroLine from '$lib/components/ledger/MacroLine.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { formatKcal } from '$lib/utils/number';
 	import { toast } from 'svelte-sonner';
 	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
@@ -92,7 +92,7 @@
 	/>
 	{#if proposal.summary}
 		<p class="type-body-dense pt-2.5 pb-1 break-words text-ink">
-			<MonoNumbers text={proposal.summary} />
+			<NumText text={proposal.summary} />
 		</p>
 	{/if}
 
@@ -119,7 +119,7 @@
 						{/if}
 						{#if item.quantityDescription}
 							<span class="type-label break-words text-ink-secondary">
-								<MonoNumbers text={item.quantityDescription} />
+								<NumText text={item.quantityDescription} />
 							</span>
 						{/if}
 						<MacroLine

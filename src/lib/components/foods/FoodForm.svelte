@@ -12,10 +12,10 @@
 	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import ScanText from '@lucide/svelte/icons/scan-text';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
-	import LedgerFormField from '$lib/components/foods/LedgerFormField.svelte';
-	import NumberFieldRow from '$lib/components/foods/NumberFieldRow.svelte';
+	import PhotoField from '$lib/components/ledger/PhotoField.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import FormField from '$lib/components/ledger/FormField.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
 	import { servingUnitValues, type ServingUnit } from '$lib/units';
@@ -190,8 +190,8 @@
 <div class="flex flex-col gap-7">
 	<div class="flex flex-col gap-5">
 		{#if onImageUpload}
-			<ImageUploadField
-				name={form.name}
+			<PhotoField
+				label={m.image_upload_label()}
 				{imageUrl}
 				{uploading}
 				onUpload={onImageUpload}
@@ -199,13 +199,13 @@
 			/>
 		{/if}
 
-		<LedgerFormField id="name" label={m.food_form_name()}>
+		<FormField id="name" label={m.food_form_name()}>
 			<Input id="name" bind:value={form.name} autocomplete="off" />
-		</LedgerFormField>
-		<LedgerFormField id="brand" label={m.food_form_brand()}>
+		</FormField>
+		<FormField id="brand" label={m.food_form_brand()}>
 			<Input id="brand" bind:value={form.brand} autocomplete="off" />
-		</LedgerFormField>
-		<LedgerFormField id="barcode" label={m.food_form_barcode()}>
+		</FormField>
+		<FormField id="barcode" label={m.food_form_barcode()}>
 			<div class="relative min-w-0">
 				<Input id="barcode" bind:value={form.barcode} autocomplete="off" class="num pr-12" />
 				<button
@@ -218,7 +218,7 @@
 					<ScanBarcode class="size-5" />
 				</button>
 			</div>
-		</LedgerFormField>
+		</FormField>
 
 		{#if form.labels !== undefined}
 			<FoodLabelsInput labels={form.labels} onChange={(labels) => (form.labels = labels)} />
@@ -249,7 +249,7 @@
 				</button>
 			{/snippet}
 		</SectionHeader>
-		<NumberFieldRow
+		<FieldRow
 			id="servingSize"
 			label={m.food_form_serving_size()}
 			bind:value={() => form.servingSize, (v) => (form.servingSize = v ?? 0)}
@@ -271,32 +271,32 @@
 					</Select.Content>
 				</Select.Root>
 			{/snippet}
-		</NumberFieldRow>
-		<NumberFieldRow
+		</FieldRow>
+		<FieldRow
 			id="calories"
 			label={m.food_form_calories()}
 			unit="kcal"
 			bind:value={() => form.calories, (v) => (form.calories = v ?? 0)}
 		/>
-		<NumberFieldRow
+		<FieldRow
 			id="protein"
 			label={m.food_form_protein()}
 			unit="g"
 			bind:value={() => form.protein, (v) => (form.protein = v ?? 0)}
 		/>
-		<NumberFieldRow
+		<FieldRow
 			id="carbs"
 			label={m.food_form_carbs()}
 			unit="g"
 			bind:value={() => form.carbs, (v) => (form.carbs = v ?? 0)}
 		/>
-		<NumberFieldRow
+		<FieldRow
 			id="fat"
 			label={m.food_form_fat()}
 			unit="g"
 			bind:value={() => form.fat, (v) => (form.fat = v ?? 0)}
 		/>
-		<NumberFieldRow
+		<FieldRow
 			id="fiber"
 			label={m.food_form_fiber()}
 			unit="g"
@@ -304,7 +304,7 @@
 		/>
 		{#if calorieMismatch}
 			<p class="type-label pt-2.5 text-warning" role="status">
-				<MonoText
+				<NumText
 					text={m.food_form_calorie_hint({
 						expected: String(expectedCalories),
 						actual: String(form.calories)

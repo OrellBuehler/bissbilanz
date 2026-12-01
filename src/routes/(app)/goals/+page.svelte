@@ -6,7 +6,9 @@
 	import MacroSliders from '$lib/components/MacroSliders.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
-	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -117,29 +119,20 @@
 	<title>{m.goals_title()}</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-[40rem] flex-col gap-8">
+<div class="mx-auto flex min-h-[calc(100dvh-1.75rem)] w-full max-w-[40rem] flex-col gap-8">
 	<ScreenHeader title={m.goals_title()} />
 
 	<LedgerSection title={m.ledger_insights_daily_goals()} id="daily-goals">
-		<LedgerRow density="picker" labelSize="body">
-			{#snippet labelContent()}
-				<label for="calories" class="type-body text-ink">{m.goals_calories()}</label>
+		<FieldRow id="calories" label={m.goals_calories()} unit="kcal">
+			{#snippet control()}
+				<Input
+					id="calories"
+					type="number"
+					bind:value={form.calorieGoal}
+					class="num h-10 w-28 text-right text-ledger-accent"
+				/>
 			{/snippet}
-			{#snippet valueContent()}
-				<div class="relative w-40">
-					<Input
-						id="calories"
-						type="number"
-						bind:value={form.calorieGoal}
-						class="num pr-12 text-right text-ledger-accent"
-					/>
-					<span
-						class="type-label pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-secondary"
-						>kcal</span
-					>
-				</div>
-			{/snippet}
-		</LedgerRow>
+		</FieldRow>
 
 		<MacroSliders
 			calorieGoal={form.calorieGoal}
@@ -169,36 +162,33 @@
 
 	<LedgerSection title={m.goals_weight_target()} id="weight-target">
 		<p class="type-label pt-2.5 pb-1 text-ink-secondary">{m.goals_weight_target_desc()}</p>
-		<LedgerRow density="picker" labelSize="body">
-			{#snippet labelContent()}
-				<label for="target-weight" class="type-body text-ink">{m.goals_target_weight_label()}</label
-				>
-			{/snippet}
-			{#snippet valueContent()}
+		<FieldRow id="target-weight" label={m.goals_target_weight_label()}>
+			{#snippet control()}
 				<Input
 					id="target-weight"
 					type="text"
 					inputmode="decimal"
 					placeholder="75.0"
 					bind:value={targetWeight}
-					class="num w-28 text-right"
+					class="num h-10 w-28 text-right"
 				/>
 			{/snippet}
-		</LedgerRow>
-		<LedgerRow density="picker" labelSize="body">
-			{#snippet labelContent()}
-				<label for="target-date" class="type-body text-ink">{m.goals_target_date_label()}</label>
-			{/snippet}
-			{#snippet valueContent()}
+		</FieldRow>
+		<FieldRow
+			id="target-date"
+			label={m.goals_target_date_label()}
+			disabled={targetWeightText === ''}
+		>
+			{#snippet control()}
 				<Input
 					id="target-date"
 					type="date"
 					bind:value={targetDate}
 					disabled={targetWeightText === ''}
-					class="num w-44"
+					class="num h-10 w-44"
 				/>
 			{/snippet}
-		</LedgerRow>
+		</FieldRow>
 		{#if targetWeightText !== '' || targetDate !== ''}
 			<Button variant="ghost" size="sm" class="-ml-3 self-start" onclick={clearTarget}>
 				{m.goals_target_clear()}
@@ -207,22 +197,19 @@
 	</LedgerSection>
 
 	<LedgerSection title={m.ledger_insights_activity()} id="activity-goals">
-		<LedgerRow density="picker" labelSize="body">
-			{#snippet labelContent()}
-				<span class="flex flex-col gap-0.5">
-					<label for="activity-adjust" class="type-body text-ink">{m.goals_activity_adjust()}</label
-					>
-					<span class="type-label text-ink-secondary">{m.goals_activity_adjust_desc()}</span>
-				</span>
-			{/snippet}
-			{#snippet valueContent()}
+		<SettingRow
+			label={m.goals_activity_adjust()}
+			description={m.goals_activity_adjust_desc()}
+			labelFor="activity-adjust"
+		>
+			{#snippet control()}
 				<Switch
 					id="activity-adjust"
 					checked={activityGoalAdjustment}
 					onCheckedChange={toggleActivityAdjustment}
 				/>
 			{/snippet}
-		</LedgerRow>
+		</SettingRow>
 
 		{#if activityGoalAdjustment}
 			<div class="flex touch-none flex-col gap-3 border-b border-hairline py-3">
@@ -245,12 +232,9 @@
 		{/if}
 	</LedgerSection>
 
-	<Button
-		size="lg"
-		class="w-full sm:w-auto sm:min-w-40 sm:self-start"
-		onclick={saveGoals}
-		disabled={saving || !macroValid}
-	>
-		{saving ? m.goals_saving() : m.goals_save()}
-	</Button>
+	<BottomActionBar class="mt-auto">
+		<Button size="lg" class="min-w-0 flex-1" onclick={saveGoals} disabled={saving || !macroValid}>
+			{saving ? m.goals_saving() : m.goals_save()}
+		</Button>
+	</BottomActionBar>
 </div>

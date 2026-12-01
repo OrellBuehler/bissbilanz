@@ -35,6 +35,7 @@
 	}: Props = $props();
 
 	let buttons: HTMLButtonElement[] = $state([]);
+	const hasSelection = $derived(options.some((option) => option.value === value));
 
 	const onKeydown = (event: KeyboardEvent, index: number) => {
 		let next = -1;
@@ -61,13 +62,15 @@
 >
 	{#each options as option, i (option.value)}
 		{@const selected = option.value === value}
+		<!-- With nothing selected (a custom range) the first segment takes the tab stop. -->
+		{@const tabStop = selected || (!hasSelection && i === 0)}
 		<button
 			bind:this={buttons[i]}
 			type="button"
 			role="radio"
 			aria-checked={selected}
 			aria-label={option.description}
-			tabindex={selected ? 0 : -1}
+			tabindex={tabStop ? 0 : -1}
 			class={cn(
 				'flex items-center justify-center px-2 whitespace-nowrap transition-colors focus-visible:-outline-offset-4',
 				fill ? 'min-w-0 flex-1' : 'min-w-12',

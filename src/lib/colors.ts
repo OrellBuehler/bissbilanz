@@ -24,19 +24,18 @@ export const CHART_COLORS = {
 	accent: 'var(--ledger-accent)',
 	positive: 'var(--positive)',
 	positiveBand: 'var(--positive-band)',
-	destructive: 'var(--destructive)'
+	destructive: 'var(--destructive)',
+	water: 'var(--water)'
 } as const;
 
 /**
- * Meals are told apart by ink shades, not hues, so the macro colours keep their
- * meaning; the meal name is always printed next to its share.
+ * Shades of ink for series without a colour of their own (meals in their
+ * order, heatmap steps): 0 is solid ink, each further step lighter, mixed into
+ * the ground so the shades stay opaque where segments touch. Meals are told
+ * apart this way, not by hue, so the macro colours keep their meaning; the meal
+ * name is always printed next to its share. Same steps as the mobile apps.
  */
-export const MEAL_COLORS: Record<string, string> = {
-	Breakfast: 'var(--ink)',
-	Lunch: 'var(--ink-secondary)',
-	Dinner: 'var(--ink-tertiary)',
-	Snacks: 'var(--hairline)'
+export const inkShade = (index: number): string => {
+	const pct = [100, 62, 36, 18][index] ?? Math.max(8, 18 - 3 * (index - 3));
+	return pct === 100 ? 'var(--ink)' : `color-mix(in srgb, var(--ink) ${pct}%, var(--ground))`;
 };
-
-/** Fallback for meal types without an assigned chart colour. */
-export const DEFAULT_MEAL_COLOR = 'var(--ink-tertiary)';

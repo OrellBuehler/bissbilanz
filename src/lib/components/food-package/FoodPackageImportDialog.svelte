@@ -1,11 +1,10 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import FileArchive from '@lucide/svelte/icons/file-archive';
 	import { toast } from 'svelte-sonner';
@@ -230,7 +229,7 @@
 
 <ResponsiveModal
 	bind:open
-	openFull
+	openFull={!!preview || !!result}
 	title={m.food_package_import_title()}
 	description={m.food_package_import_description()}
 	footer={footerActions}
@@ -252,7 +251,7 @@
 				<LedgerRow label={m.food_package_foods()} density="default">
 					{#snippet valueContent()}
 						<span class="type-label text-right text-ink-secondary"
-							><MonoText text={resultLine('foods')} /></span
+							><NumText text={resultLine('foods')} /></span
 						>
 					{/snippet}
 				</LedgerRow>
@@ -260,7 +259,7 @@
 					<LedgerRow label={m.food_package_recipes()} density="default">
 						{#snippet valueContent()}
 							<span class="type-label text-right text-ink-secondary"
-								><MonoText text={resultLine('recipes')} /></span
+								><NumText text={resultLine('recipes')} /></span
 							>
 						{/snippet}
 					</LedgerRow>
@@ -282,7 +281,7 @@
 			<section class="flex flex-col" aria-labelledby="food-package-summary">
 				<SectionHeader id="food-package-summary" title={file?.name ?? m.food_package_import()} />
 				<p class="type-body-dense border-b border-hairline py-2.5 text-ink">
-					<MonoText
+					<NumText
 						text={m.food_package_new_counts({
 							foods: preview.newFoods.count,
 							recipes: preview.newRecipes.count
@@ -291,14 +290,14 @@
 				</p>
 				{#if preview.newFoods.ingredientOnly > 0}
 					<p class="type-label border-b border-hairline py-2.5 text-ink-secondary">
-						<MonoText
+						<NumText
 							text={m.food_package_ingredient_only({ count: preview.newFoods.ingredientOnly })}
 						/>
 					</p>
 				{/if}
 				<p class="type-label border-b border-hairline py-2.5 text-ink-secondary">
 					{#if conflictCount > 0}
-						<MonoText text={m.food_package_conflict_count({ count: conflictCount })} />
+						<NumText text={m.food_package_conflict_count({ count: conflictCount })} />
 					{:else}
 						{m.food_package_no_conflicts()}
 					{/if}
@@ -306,7 +305,7 @@
 				{#if preview.issues.length > 0}
 					<details class="type-label border-b border-hairline py-2.5 text-ink-secondary">
 						<summary class="cursor-pointer font-medium text-ink">
-							<MonoText text={m.food_package_issues({ count: preview.issues.length })} />
+							<NumText text={m.food_package_issues({ count: preview.issues.length })} />
 						</summary>
 						<ul class="mt-1.5 flex max-h-32 flex-col gap-1 overflow-y-auto">
 							{#each preview.issues as issue, index (index)}
@@ -333,12 +332,9 @@
 					<SectionHeader
 						id="food-package-conflicts"
 						title={m.ledger_foods_already_yours()}
+						total={conflictCount}
 						level={3}
-					>
-						{#snippet trailing()}
-							<SectionCount value={conflictCount} />
-						{/snippet}
-					</SectionHeader>
+					/>
 					{#if foodConflicts.length > 0 && recipeConflicts.length > 0}
 						<UnderlineTabs
 							tabs={conflictTabs}

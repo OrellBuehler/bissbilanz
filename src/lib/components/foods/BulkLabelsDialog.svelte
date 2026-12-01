@@ -36,7 +36,6 @@
 </script>
 
 <ResponsiveModal
-	openFull
 	bind:open
 	width="narrow"
 	title={m.foods_bulk_labels_title({ count })}

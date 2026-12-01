@@ -5,7 +5,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { toast } from 'svelte-sonner';
 	import { aiTaskService, type AiTask } from '$lib/services/ai-task-service.svelte';
 	import { isCorrectionActive } from '$lib/utils/claude-tasks';
@@ -92,7 +92,7 @@
 						<li class="ml-8 self-end rounded-xl bg-raised px-3.5 py-2.5 sm:ml-16" data-role="user">
 							<span class="sr-only">{m.ai_tasks_reply_you()}:</span>
 							<p class="type-body-dense break-words whitespace-pre-line text-ink">
-								<MonoNumbers text={message.text} />
+								<NumText text={message.text} />
 							</p>
 						</li>
 					{:else}
@@ -122,7 +122,7 @@
 								{/if}
 							</p>
 							<p class="type-body-dense break-words whitespace-pre-line text-ink">
-								<MonoNumbers text={message.text} />
+								<NumText text={message.text} />
 							</p>
 						</li>
 					{/if}

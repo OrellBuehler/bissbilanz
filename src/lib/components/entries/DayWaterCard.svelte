@@ -74,20 +74,19 @@
 
 <!-- Water: the day's millilitres against the goal on a thin bar, quick adds and a field. -->
 <section class="flex flex-col" aria-labelledby="day-water-heading-{date}">
-	<SectionHeader id="day-water-heading-{date}" title={m.day_water_title()}>
-		{#snippet trailing()}
-			<span class="num flex h-9 items-center text-sm font-semibold text-ink">
-				{m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
-			</span>
-			{#if waterMl > 0}
-				<SectionAction label={m.day_water_clear()} icon={X} tone="secondary" onclick={clearWater} />
-			{/if}
-		{/snippet}
-	</SectionHeader>
+	<SectionHeader
+		id="day-water-heading-{date}"
+		title={m.day_water_title()}
+		total={m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
+		trailing={waterMl > 0 ? clearAction : undefined}
+	/>
+	{#snippet clearAction()}
+		<SectionAction label={m.day_water_clear()} icon={X} tone="secondary" onclick={clearWater} />
+	{/snippet}
 	<div class="flex flex-col gap-3 pt-3">
 		<LedgerBar
 			value={waterPercent / 100}
-			fillClass="bg-ink"
+			fillClass="bg-water"
 			label={m.day_water_title()}
 			valueText={m.day_water_progress({ current: waterMl, goal: waterGoalMl })}
 		/>

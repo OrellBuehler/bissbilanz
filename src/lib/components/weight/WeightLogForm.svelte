@@ -59,13 +59,7 @@
 	};
 </script>
 
-<ResponsiveModal
-	bind:open
-	eyebrow={headerDayLabel(today())}
-	title={m.weight_log()}
-	width="narrow"
-	openFull
->
+<ResponsiveModal bind:open eyebrow={headerDayLabel(today())} title={m.weight_log()} width="narrow">
 	{#snippet children()}
 		<form
 			id="weight-log-form"

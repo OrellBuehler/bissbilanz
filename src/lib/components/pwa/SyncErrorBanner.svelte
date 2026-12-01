@@ -5,7 +5,7 @@
 	import { login } from '$lib/stores/auth.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import StatusStrip from './StatusStrip.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	const sync = getSyncState();
@@ -28,7 +28,7 @@
 
 {#if sync.authRequired}
 	<StatusStrip icon={TriangleAlert} tone="destructive" role="alert">
-		<MonoNumbers text={m.sync_auth_required({ count: sync.pendingCount })} />
+		<NumText text={m.sync_auth_required({ count: sync.pendingCount })} />
 		{#snippet actions()}
 			<button type="button" class={actionClass} onclick={() => login()}>
 				{m.auth_login()}
@@ -39,7 +39,7 @@
 
 {#if sync.failedCount > 0}
 	<StatusStrip icon={TriangleAlert} tone="destructive" role="alert">
-		<MonoNumbers text={m.sync_failed_banner({ count: sync.failedCount })} />
+		<NumText text={m.sync_failed_banner({ count: sync.failedCount })} />
 		{#snippet actions()}
 			<button type="button" class={actionClass} onclick={retry}>
 				{m.sync_failed_retry()}

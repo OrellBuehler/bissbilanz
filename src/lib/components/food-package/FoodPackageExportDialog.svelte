@@ -5,7 +5,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -218,7 +218,6 @@
 {/snippet}
 
 <ResponsiveModal
-	openFull
 	bind:open
 	width="narrow"
 	title={m.food_package_export_title()}
@@ -287,7 +286,7 @@
 				<p class="type-label text-ink-secondary">{m.food_package_nothing_selected()}</p>
 			{:else if summary}
 				<p class="type-body-dense text-ink" class:opacity-60={loadingSummary}>
-					<MonoText
+					<NumText
 						text={m.food_package_summary({
 							foods: summary.foods,
 							recipes: summary.recipes,
@@ -298,7 +297,7 @@
 				</p>
 				{#if summary.ingredientFoods > 0}
 					<p class="type-label text-ink-secondary">
-						<MonoText text={m.food_package_ingredients_added({ count: summary.ingredientFoods })} />
+						<NumText text={m.food_package_ingredients_added({ count: summary.ingredientFoods })} />
 					</p>
 				{/if}
 				{#if summary.overLimit}

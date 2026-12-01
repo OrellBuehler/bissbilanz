@@ -10,7 +10,6 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import X from '@lucide/svelte/icons/x';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Calendar } from '$lib/components/ui/calendar/index.js';
@@ -568,23 +567,7 @@
 					bind:value={query}
 					bind:ref={searchField}
 					oninput={onSearchInput}
-				>
-					{#snippet trailing()}
-						{#if query}
-							<button
-								type="button"
-								class="-mr-2 flex size-9 items-center justify-center rounded-md text-ink-secondary hover:text-ink"
-								aria-label={m.ledger_clear_search()}
-								onclick={() => {
-									query = '';
-									searchField?.focus();
-								}}
-							>
-								<X class="size-4" />
-							</button>
-						{/if}
-					{/snippet}
-				</OutlinedField>
+				></OutlinedField>
 				<button
 					type="button"
 					class="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink transition-colors hover:bg-ink/88"

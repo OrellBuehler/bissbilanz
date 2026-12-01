@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages';
 	import { Dialog as DialogPrimitive } from 'bits-ui';
 	import DialogPortal from './dialog-portal.svelte';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -38,7 +39,7 @@
 				class="absolute end-3 top-3 flex size-11 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-raised hover:text-ink disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5"
 			>
 				<XIcon />
-				<span class="sr-only">Close</span>
+				<span class="sr-only">{m.ledger_close()}</span>
 			</DialogPrimitive.Close>
 		{/if}
 	</DialogPrimitive.Content>

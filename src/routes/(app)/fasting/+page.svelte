@@ -12,8 +12,7 @@
 	import { fastingService, FASTING_PAGE_SIZE } from '$lib/services/fasting-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import type { DexieFastingSession } from '$lib/db/types';
-	import { formatTime } from '$lib/utils/dates';
-	import { shortDayLabel } from '$lib/utils/ledger-dates';
+	import { shortDayLabel, timeLabel } from '$lib/utils/ledger-dates';
 	import { fastReachedTarget, localDateOf, summarizeFasts } from '$lib/utils/fasting';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import * as m from '$lib/paraglide/messages';
@@ -128,7 +127,7 @@
 						onclick={() => openEdit(fast)}
 						ariaLabel={[
 							shortDayLabel(localIso(fast.startedAt)),
-							`${formatTime(fast.startedAt)} – ${formatTime(fast.endedAt)}`,
+							`${timeLabel(fast.startedAt)} – ${timeLabel(fast.endedAt)}`,
 							clock(Date.parse(fast.endedAt) - Date.parse(fast.startedAt)),
 							reached ? m.fasting_target_reached() : null
 						]
@@ -138,7 +137,7 @@
 						{#snippet labelContent()}
 							<span class="type-body num text-ink">{shortDayLabel(localIso(fast.startedAt))}</span>
 							<span class="type-label text-ink-secondary">
-								<span class="num">{formatTime(fast.startedAt)} – {formatTime(fast.endedAt)}</span>
+								<span class="num">{timeLabel(fast.startedAt)} – {timeLabel(fast.endedAt)}</span>
 								·
 								{m.fasting_target_hours({ hours: fast.targetHours })}
 							</span>

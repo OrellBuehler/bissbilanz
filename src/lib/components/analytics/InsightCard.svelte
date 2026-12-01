@@ -6,6 +6,7 @@
 		type SectionStatusTone
 	} from '$lib/components/ledger/SectionHeader.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import Pin from '@lucide/svelte/icons/pin';
 	import PinOff from '@lucide/svelte/icons/pin-off';
 	import { getInsightPinContext } from '$lib/insights/context';
@@ -138,17 +139,13 @@
 			<p class="type-label text-ink-secondary">{m.confidence_keep_logging()}</p>
 		{:else}
 			{#if figure}
-				<div class="flex items-baseline justify-between gap-4">
-					<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-						<span class="type-figure text-ink">{figure}</span>
-						{#if figureLabel}<span class="type-body-dense text-ink">{figureLabel}</span>{/if}
-					</div>
-					{#if figureAside}
-						<div class="type-label num shrink-0 text-right text-ink-secondary">
-							{@render figureAside()}
-						</div>
-					{/if}
-				</div>
+				<HeroNumber
+					value={figure}
+					unit={figureLabel}
+					size="figure"
+					tone="ink"
+					trailing={figureAside}
+				/>
 			{:else}
 				<p class="type-body-dense font-medium text-ink">{headline}</p>
 			{/if}

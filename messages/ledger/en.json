@@ -81,5 +81,7 @@
 	"ledger_set_goal": "Set a goal",
 	"ledger_log_with_details": "Log with details…",
 	"ledger_dii_label": "DII score",
-	"ledger_nutrients": "Nutrients"
+	"ledger_nutrients": "Nutrients",
+	"foods_delete_confirm_title": "Delete {name}?",
+	"foods_delete_failed": "Could not delete the food"
 }

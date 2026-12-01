@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { instantDateLabel } from '$lib/utils/ledger-dates';
 	import { enhance } from '$app/forms';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -6,7 +7,7 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import CodeBlock from '$lib/components/settings/CodeBlock.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -195,9 +196,9 @@
 								</p>
 								{#if client.approvedAt}
 									<p class="type-label text-ink-secondary">
-										<MonoNumbers
+										<NumText
 											text={m.mcp_approved_at({
-												date: new Date(client.approvedAt).toLocaleDateString()
+												date: instantDateLabel(client.approvedAt)
 											})}
 										/>
 									</p>

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
@@ -36,11 +35,12 @@
 
 <!-- A brand or label facet as a ledger of check rows, each with its mono food count. -->
 <section class="flex flex-col" aria-labelledby="{id}-heading">
-	<SectionHeader id="{id}-heading" title={label} level={3}>
-		{#snippet trailing()}
-			{#if selected.length > 0}<SectionCount value={selected.length} />{/if}
-		{/snippet}
-	</SectionHeader>
+	<SectionHeader
+		id="{id}-heading"
+		title={label}
+		total={selected.length > 0 ? selected.length : undefined}
+		level={3}
+	/>
 	{#if items.length > 8}
 		<Input
 			class="mt-3 h-10 [&::-webkit-search-cancel-button]:appearance-none"

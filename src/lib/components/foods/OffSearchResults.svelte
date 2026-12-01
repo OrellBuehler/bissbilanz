@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
-	import FoodPickRow from '$lib/components/foods/FoodPickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { components } from '$lib/api/generated/schema';
 
@@ -24,7 +24,7 @@
 		<ul class="flex flex-col">
 			{#each results as product (product.barcode)}
 				<li>
-					<FoodPickRow
+					<PickRow
 						name={product.name}
 						brand={product.brand}
 						macros={product}

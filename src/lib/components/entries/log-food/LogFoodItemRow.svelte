@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import AddButton from '$lib/components/ledger/AddButton.svelte';
 	import ExpandedRow from '$lib/components/ledger/ExpandedRow.svelte';
-	import MacroLine, { macroLine } from '$lib/components/ledger/MacroLine.svelte';
+	import MacroLine from '$lib/components/ledger/MacroLine.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import { formatKcal } from '$lib/utils/number';
 	import { amountLabel, servingCaption, type LogFoodItem } from './items';
@@ -38,10 +38,9 @@
 	}: Props = $props();
 
 	const known = $derived(item.calories !== null);
-	const meta = $derived(
-		known
-			? macroLine(item)
-			: [item.brand, item.source].filter((part): part is string => !!part).join(' · ')
+	// Without nutrition data (an Open Food Facts hit) the row says where it comes from.
+	const unknownMeta = $derived(
+		[item.brand, item.source].filter((part): part is string => !!part).join(' · ')
 	);
 	const entryKcal = $derived((item.calories ?? 0) * servings);
 	const leaves = $derived(
@@ -114,28 +113,15 @@
 		{/if}
 	</ExpandedRow>
 {:else}
-	<div class="flex min-h-15 items-center gap-3 border-b border-hairline">
-		<button
-			type="button"
-			class="-ml-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md py-2 pl-2 text-left transition-colors hover:bg-raised"
-			aria-expanded="false"
-			onclick={onToggle}
-		>
-			<span class="flex min-w-0 flex-1 flex-col gap-[3px]">
-				<span class="type-body truncate text-ink">{item.name}</span>
-				{#if meta}
-					<span class="type-meta truncate text-ink-secondary">{meta}</span>
-				{/if}
-			</span>
-			{#if known}
-				<span class="type-row-value-large shrink-0 text-ink">{formatKcal(item.calories ?? 0)}</span>
-			{/if}
-		</button>
-		<AddButton
-			class="-mr-2.5"
-			label={m.ledger_add_one({ name: item.name })}
-			{busy}
-			onclick={onQuickAdd}
-		/>
-	</div>
+	<PickRow
+		name={item.name}
+		macros={known ? item : null}
+		meta={known ? undefined : unknownMeta}
+		calories={item.calories}
+		expanded={false}
+		onclick={onToggle}
+		onAdd={onQuickAdd}
+		addLabel={m.ledger_add_one({ name: item.name })}
+		{busy}
+	/>
 {/if}

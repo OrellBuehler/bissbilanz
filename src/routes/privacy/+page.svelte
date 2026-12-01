@@ -3,7 +3,7 @@
 	import PublicShell from '$lib/components/public/PublicShell.svelte';
 	import PublicTitle from '$lib/components/public/PublicTitle.svelte';
 	import Prose from '$lib/components/public/Prose.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 </script>
 
@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<MonoNumbers text={m.privacy_effective_date({ date: 'November 21, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'November 21, 2026' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">

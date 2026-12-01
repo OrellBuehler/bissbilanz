@@ -25,7 +25,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import Seo from '$lib/components/Seo.svelte';
 	import PublicShell from '$lib/components/public/PublicShell.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import StripeBuyButton from '$lib/components/StripeBuyButton.svelte';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -250,7 +250,7 @@
 					<span class="text-ink-secondary">{m.landing_headline_2()}</span>
 				</h1>
 				<p class="max-w-xl text-[1.125rem] leading-relaxed text-ink-secondary">
-					<MonoNumbers text={m.landing_subheading()} />
+					<NumText text={m.landing_subheading()} />
 				</p>
 				<div class="flex flex-col gap-2.5 pt-2 sm:flex-row sm:flex-wrap">
 					<Button size="lg" href="/login">
@@ -298,7 +298,7 @@
 						<div class="flex min-w-0 flex-col gap-1">
 							<h3 class="type-body font-semibold text-ink">{feature.title()}</h3>
 							<p class="type-body-dense text-ink-secondary">
-								<MonoNumbers text={feature.desc()} />
+								<NumText text={feature.desc()} />
 							</p>
 							{#if feature.platform}
 								<p class="type-eyebrow pt-1 text-ink-secondary">{feature.platform()}</p>

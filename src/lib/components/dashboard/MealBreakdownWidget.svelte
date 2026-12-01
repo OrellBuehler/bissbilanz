@@ -1,17 +1,5 @@
-<script lang="ts" module>
-	/**
-	 * Meals have no colour of their own: they are told apart by steps of ink, the
-	 * first solid, each further one lighter (same steps as the mobile apps).
-	 */
-	const INK_STEPS = [100, 62, 36, 18];
-
-	export const inkShade = (index: number): string => {
-		const pct = INK_STEPS[index] ?? Math.max(8, 18 - 3 * (index - 3));
-		return pct === 100 ? 'var(--ink)' : `color-mix(in srgb, var(--ink) ${pct}%, var(--ground))`;
-	};
-</script>
-
 <script lang="ts">
+	import { inkShade } from '$lib/colors';
 	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';

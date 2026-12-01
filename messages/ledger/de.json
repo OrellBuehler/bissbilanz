@@ -81,5 +81,7 @@
 	"ledger_set_goal": "Ziel festlegen",
 	"ledger_log_with_details": "Mit Details erfassen…",
 	"ledger_dii_label": "DII-Wert",
-	"ledger_nutrients": "Nährwerte"
+	"ledger_nutrients": "Nährwerte",
+	"foods_delete_confirm_title": "{name} löschen?",
+	"foods_delete_failed": "Lebensmittel konnte nicht gelöscht werden"
 }

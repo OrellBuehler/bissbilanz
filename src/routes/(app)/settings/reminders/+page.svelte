@@ -9,30 +9,20 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { reminderService } from '$lib/services/reminder-service.svelte';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { db } from '$lib/db';
-	import { liveQuery } from 'dexie';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { cn } from '$lib/utils';
 	import type { DexieReminder, DexieSupplement } from '$lib/db/types';
 	import PushNotifications from '../PushNotifications.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	// Sorted here: the service's orderBy('time') needs an index the local
-	// reminders table does not have, so its query fails and the list stays empty.
-	const allReminders = useLiveQuery(
-		() =>
-			liveQuery(async () =>
-				(await db.reminders.toArray()).sort((a, b) => a.time.localeCompare(b.time))
-			),
-		[] as DexieReminder[]
-	);
+	const allReminders = useLiveQuery(() => reminderService.reminders(), [] as DexieReminder[]);
 	const reminders = $derived(allReminders.value);
 
 	const allSupplements = useLiveQuery(
@@ -181,7 +171,6 @@
 	eyebrow={m.reminders_title()}
 	title={editingReminder ? m.reminders_edit() : m.reminders_add()}
 	width="narrow"
-	openFull
 >
 	{#key formKey}
 		<ReminderForm

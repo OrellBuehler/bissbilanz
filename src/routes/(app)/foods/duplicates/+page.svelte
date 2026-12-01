@@ -5,7 +5,7 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
-	import FoodPickRow from '$lib/components/foods/FoodPickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import { duplicateReasonLabel } from '$lib/components/foods/duplicates';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
@@ -85,7 +85,7 @@
 					{/snippet}
 					{#each group.foods as food (food.id)}
 						{@const full = foodById.get(food.id)}
-						<FoodPickRow name={food.name} calories={full?.calories} href="/foods/{food.id}">
+						<PickRow name={food.name} calories={full?.calories} href="/foods/{food.id}">
 							{#snippet detail()}
 								{#if food.brand}{food.brand}{/if}{#if food.barcode}<span class="type-meta"
 										>{food.brand ? ' · ' : ''}{food.barcode}</span
@@ -93,7 +93,7 @@
 										>{macroLine(full)}</span
 									>{/if}
 							{/snippet}
-						</FoodPickRow>
+						</PickRow>
 					{/each}
 				</LedgerSection>
 			{/each}

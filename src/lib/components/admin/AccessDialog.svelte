@@ -26,7 +26,7 @@
 	const title = $derived(grant ? m.admin_user_grant() : m.admin_user_revoke());
 </script>
 
-<ResponsiveModal bind:open openFull {title} width="narrow">
+<ResponsiveModal bind:open {title} width="narrow">
 	<div class="flex flex-col gap-2 pt-2 pb-2">
 		<Label for="admin-access-note" class="type-label font-medium text-ink">
 			{m.admin_user_note()}

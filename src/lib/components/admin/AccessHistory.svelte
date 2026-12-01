@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { AdminUserDetail } from './admin-api';
 	import { formatDateTime, formatUsd, modelLabel, type ModelLabel } from './format';
 
@@ -80,7 +80,7 @@
 				</div>
 				<div class="type-label text-ink-secondary">{entry.actorLabel}</div>
 				{#each details(entry) as line (line)}
-					<div class="type-label text-ink"><MonoText text={line} /></div>
+					<div class="type-label text-ink"><NumText text={line} /></div>
 				{/each}
 			</li>
 		{/each}

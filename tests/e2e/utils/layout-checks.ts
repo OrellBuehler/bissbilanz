@@ -95,6 +95,10 @@ export async function assertBottomNavDoesNotOverlapContent(page: Page) {
 		const nav = document.querySelector('nav.fixed.bottom-0');
 		const main = document.querySelector('main');
 		if (!nav || !main) return null;
+		// A page with its own bottom action bar hides the tab bar (it measures 0×0
+		// at the top of the screen); the sticky bar is part of the page then.
+		const shown = nav.getBoundingClientRect();
+		if (shown.width === 0 || shown.height === 0) return null;
 
 		const mainChildren = Array.from(main.querySelectorAll('*')).filter((el) => {
 			const rect = el.getBoundingClientRect();

@@ -3,16 +3,15 @@
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import NumberInput from '$lib/components/shared/NumberInput.svelte';
 	import AmountInput from '$lib/components/entries/AmountInput.svelte';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
 	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
 	import MacroColumns, { type MacroColumn } from '$lib/components/ledger/MacroColumns.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
-	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
+	import FormField from '$lib/components/ledger/FormField.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -366,45 +365,24 @@
 		{#if isQuickEntry}
 			<section class="flex flex-col" aria-labelledby="{formId}-quick">
 				<SectionHeader id="{formId}-quick" title={m.ledger_quick_entry()} level={3} />
-				<div class="grid gap-2 border-b border-hairline py-3">
-					<Label for="{formId}-quick-name">{m.quick_log_name_placeholder()}</Label>
+				<FormField
+					id="{formId}-quick-name"
+					label={m.quick_log_name_placeholder()}
+					class="border-b border-hairline py-3"
+				>
 					<Input id="{formId}-quick-name" bind:value={editQuickName} />
-				</div>
-				<LedgerRow labelSize="body" class="min-h-14">
-					{#snippet labelContent()}
-						<Label
-							for="{formId}-quick-calories"
-							class="type-body text-base leading-[1.4] font-normal text-ink"
-						>
-							{m.quick_log_calories()}
-						</Label>
-					{/snippet}
-					{#snippet valueContent()}
-						<NumberInput
-							id="{formId}-quick-calories"
-							class="h-10 w-28 text-right font-mono"
-							bind:value={editQuickCalories}
-						/>
-					{/snippet}
-				</LedgerRow>
+				</FormField>
+				<FieldRow
+					id="{formId}-quick-calories"
+					label={m.quick_log_calories()}
+					bind:value={editQuickCalories}
+				/>
 				{#each quickFields as field (field.id)}
-					<LedgerRow labelSize="body" class="min-h-14">
-						{#snippet labelContent()}
-							<Label
-								for="{formId}-quick-{field.id}"
-								class="type-body text-base leading-[1.4] font-normal text-ink"
-							>
-								{field.label}
-							</Label>
-						{/snippet}
-						{#snippet valueContent()}
-							<NumberInput
-								id="{formId}-quick-{field.id}"
-								class="h-10 w-28 text-right font-mono"
-								bind:value={field.get, field.set}
-							/>
-						{/snippet}
-					</LedgerRow>
+					<FieldRow
+						id="{formId}-quick-{field.id}"
+						label={field.label}
+						bind:value={field.get, field.set}
+					/>
 				{/each}
 				{#if editHasMacros}
 					<p class={cn('type-label pt-2.5', editMacrosMatch ? 'text-positive' : 'text-warning')}>
@@ -440,13 +418,8 @@
 
 		<section class="flex flex-col" aria-labelledby="{formId}-details">
 			<SectionHeader id="{formId}-details" title={m.ledger_day_details()} level={3} />
-			<LedgerRow labelSize="body" class="min-h-14">
-				{#snippet labelContent()}
-					<Label for="{formId}-meal" class="type-body text-base leading-[1.4] font-normal text-ink">
-						{m.edit_entry_meal()}
-					</Label>
-				{/snippet}
-				{#snippet valueContent()}
+			<FieldRow id="{formId}-meal" label={m.edit_entry_meal()}>
+				{#snippet control()}
 					<Select.Root type="single" bind:value={editMealType}>
 						<Select.Trigger id="{formId}-meal" class="h-10 min-w-36">
 							{editMealType ? mealLabel(editMealType) : m.edit_entry_select_meal()}
@@ -458,14 +431,9 @@
 						</Select.Content>
 					</Select.Root>
 				{/snippet}
-			</LedgerRow>
-			<LedgerRow labelSize="body" class="min-h-14">
-				{#snippet labelContent()}
-					<Label for="{formId}-date" class="type-body text-base leading-[1.4] font-normal text-ink">
-						{m.edit_entry_date()}
-					</Label>
-				{/snippet}
-				{#snippet valueContent()}
+			</FieldRow>
+			<FieldRow id="{formId}-date" label={m.edit_entry_date()}>
+				{#snippet control()}
 					<Input
 						id="{formId}-date"
 						type="date"
@@ -475,14 +443,9 @@
 						bind:value={editDate}
 					/>
 				{/snippet}
-			</LedgerRow>
-			<LedgerRow labelSize="body" class="min-h-14">
-				{#snippet labelContent()}
-					<Label for="{formId}-time" class="type-body text-base leading-[1.4] font-normal text-ink">
-						{m.edit_entry_time()}
-					</Label>
-				{/snippet}
-				{#snippet valueContent()}
+			</FieldRow>
+			<FieldRow id="{formId}-time" label={m.edit_entry_time()}>
+				{#snippet control()}
 					<Input
 						id="{formId}-time"
 						type="time"
@@ -490,7 +453,7 @@
 						bind:value={editTime}
 					/>
 				{/snippet}
-			</LedgerRow>
+			</FieldRow>
 			{#if !isQuickEntry}
 				<AmountInput
 					servings={editServings}

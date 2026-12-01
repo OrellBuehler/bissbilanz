@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FavoriteMealPicker from '$lib/components/favorites/FavoriteMealPicker.svelte';
 	import ServingsPicker from '$lib/components/favorites/ServingsPicker.svelte';
-	import PickRow from '$lib/components/favorites/PickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
 	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
@@ -238,9 +238,9 @@
 							<li class="min-w-0">
 								<PickRow
 									name={item.name}
-									prefix={item.brand}
+									brand={item.brand}
 									macros={item}
-									kcal={item.calories}
+									calories={item.calories}
 									href={item.type === 'food' ? `/foods/${item.id}` : `/recipes/${item.id}`}
 									onAdd={() => handleTap(item)}
 									addLabel={tapAction === 'picker'

@@ -2,7 +2,7 @@
 	import { getSyncState, clearSyncConflicts } from '$lib/stores/sync-state.svelte';
 	import Info from '@lucide/svelte/icons/info';
 	import StatusStrip from './StatusStrip.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	const sync = getSyncState();
@@ -11,7 +11,7 @@
 {#if sync.conflicts.length > 0}
 	<StatusStrip icon={Info} tone="secondary">
 		<span class="line-clamp-2">
-			<MonoNumbers text={m.sync_conflict_banner({ count: sync.conflicts.length })} /> — {sync
+			<NumText text={m.sync_conflict_banner({ count: sync.conflicts.length })} /> — {sync
 				.conflicts[0]}
 		</span>
 		{#snippet actions()}

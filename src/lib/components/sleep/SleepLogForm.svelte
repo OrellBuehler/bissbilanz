@@ -85,7 +85,7 @@
 	};
 </script>
 
-<ResponsiveModal bind:open eyebrow={m.nav_sleep()} title={m.sleep_log()} width="narrow" openFull>
+<ResponsiveModal bind:open eyebrow={m.nav_sleep()} title={m.sleep_log()} width="narrow">
 	{#snippet children()}
 		<form id="sleep-log-form" onsubmit={submit} class="flex flex-col">
 			<LedgerRow density="picker">

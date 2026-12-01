@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';

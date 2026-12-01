@@ -22,15 +22,6 @@ export const correlationStrength = (r: number): string => {
 export const correlationTone = (r: number): 'ink' | 'secondary' =>
 	Math.abs(r) >= 0.5 ? 'ink' : 'secondary';
 
-/**
- * Shades of ink for series without a colour of their own (meals, heatmap
- * steps): 0 is solid ink, each further step lighter.
- */
-export const inkShade = (index: number): string => {
-	const pct = [100, 62, 36, 18][index] ?? Math.max(8, 18 - 3 * (index - 3));
-	return pct === 100 ? 'var(--ink)' : `color-mix(in oklab, var(--ink) ${pct}%, transparent)`;
-};
-
 /** Text tone classes for a section status. */
 export const STATUS_TEXT: Record<SectionStatusTone, string> = {
 	secondary: 'text-ink-secondary',

@@ -3,8 +3,8 @@
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import Spinner from '$lib/components/ui/spinner/spinner.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
@@ -286,7 +286,7 @@
 					/>
 				{/snippet}
 			</SettingRow>
-			<SettingChoiceRow
+			<ChoiceRow
 				label={m.ai_tasks_capture_meal_label()}
 				value={mealType}
 				options={[

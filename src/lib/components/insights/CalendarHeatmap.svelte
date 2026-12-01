@@ -10,7 +10,7 @@
 	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { heatmapStatus, type HeatmapStatus } from '$lib/utils/insights';
-	import { inkShade } from './ledger-insights';
+	import { inkShade } from '$lib/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
 

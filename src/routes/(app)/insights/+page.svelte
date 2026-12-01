@@ -31,7 +31,7 @@
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
 	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
-	import { inkShade } from '$lib/components/insights/ledger-insights';
+	import { inkShade } from '$lib/colors';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';

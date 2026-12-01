@@ -241,7 +241,6 @@
 	bind:open={showForm}
 	title={editingSupplement ? m.supplements_edit() : m.supplements_add()}
 	eyebrow={editingSupplement?.name}
-	openFull
 	footer={formFooter}
 	actions={formActions}
 >

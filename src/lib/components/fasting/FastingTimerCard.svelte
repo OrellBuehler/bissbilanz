@@ -12,7 +12,7 @@
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import X from '@lucide/svelte/icons/x';
-	import { formatTime } from '$lib/utils/dates';
+	import { appLocale, timeLabel } from '$lib/utils/ledger-dates';
 	import {
 		CUSTOM_HOURS_MAX,
 		CUSTOM_HOURS_MIN,
@@ -34,7 +34,6 @@
 		startFast
 	} from '$lib/stores/fasting-timer.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
 	import { untrack, type Snippet } from 'svelte';
 
 	type Props = {
@@ -103,12 +102,12 @@
 	const startLabel = (iso: string) => {
 		const date = new Date(iso);
 		const sameDay = new Date().toDateString() === date.toDateString();
-		if (sameDay) return formatTime(iso);
-		const day = new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-GB', {
+		if (sameDay) return timeLabel(iso);
+		const day = new Intl.DateTimeFormat(appLocale(), {
 			day: 'numeric',
 			month: 'numeric'
 		}).format(date);
-		return `${day} ${formatTime(iso)}`;
+		return `${day} ${timeLabel(iso)}`;
 	};
 
 	const start = () => {
@@ -229,7 +228,7 @@
 					</LedgerRow>
 					<LedgerRow
 						label={m.ledger_day_ends()}
-						value={formatTime(new Date(targetEnd).toISOString())}
+						value={timeLabel(new Date(targetEnd).toISOString())}
 						labelSize="body"
 						class="min-h-12"
 					/>

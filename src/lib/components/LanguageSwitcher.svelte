@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import { getLocale, setLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
 
@@ -19,7 +19,7 @@
 </script>
 
 <!-- Language names stay in their own language so each is findable in either locale. -->
-<SettingChoiceRow
+<ChoiceRow
 	label={m.settings_language()}
 	value={currentLocale}
 	options={[

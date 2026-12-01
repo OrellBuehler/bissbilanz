@@ -15,7 +15,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -183,7 +183,7 @@
 	const showTimeframes = $derived(mode === 'time_based' || timeframes.length > 0);
 </script>
 
-<SettingChoiceRow
+<ChoiceRow
 	label={m.settings_favorites_logging()}
 	value={mode}
 	options={[

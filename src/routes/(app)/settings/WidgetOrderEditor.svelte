@@ -18,7 +18,7 @@
 <script lang="ts">
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import * as m from '$lib/paraglide/messages';
@@ -152,7 +152,6 @@
 	bind:open
 	title={m.ledger_settings_dashboard_layout()}
 	description={m.ledger_settings_dashboard_layout_desc()}
-	openFull
 >
 	<SortableList.Root gap={0} ondrop={handleSort}>
 		{#each widgetOrder as widget, index (widget.id)}

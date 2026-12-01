@@ -15,7 +15,8 @@
 	import { getUser } from '$lib/stores/auth.svelte';
 	import { commandPalette, requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { parseDateQuery, rankByQuery } from '$lib/utils/command-palette';
-	import { formatDateLabel, yesterday } from '$lib/utils/dates';
+	import { yesterday } from '$lib/utils/dates';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import { recipeMatchTier } from '$lib/components/foods/foodFilters';
 	import { api } from '$lib/api/client';
 	import type { DexieFood, DexieRecipe } from '$lib/db/types';
@@ -270,7 +271,7 @@
 							>
 								<CalendarDays />
 								<span class="truncate"
-									>{m.command_action_go_to_date({ date: formatDateLabel(parsedDate) })}</span
+									>{m.command_action_go_to_date({ date: dayLabel(parsedDate) })}</span
 								>
 							</Command.Item>
 						{/if}

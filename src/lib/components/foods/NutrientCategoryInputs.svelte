@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
-	import NumberFieldRow from '$lib/components/foods/NumberFieldRow.svelte';
+	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
 	import { cn } from '$lib/utils';
 	import { CATEGORY_ORDER, NUTRIENTS_BY_CATEGORY, DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
 	import { nutrientName, categoryLabel } from '$lib/nutrients-i18n';
@@ -75,7 +75,7 @@
 				</SectionHeader>
 				{#if openCategories[category]}
 					{#each nutrients as nutrient (nutrient.key)}
-						<NumberFieldRow
+						<FieldRow
 							id={idPrefix + nutrient.key}
 							label={nutrientName(nutrient)}
 							unit={nutrient.unit}

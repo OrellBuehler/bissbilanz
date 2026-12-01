@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
-	import LedgerFormField from '$lib/components/foods/LedgerFormField.svelte';
+	import FormField from '$lib/components/ledger/FormField.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
@@ -29,7 +29,7 @@
 	}
 </script>
 
-<LedgerFormField
+<FormField
 	id="food-label-input"
 	label={m.food_form_labels()}
 	hint={hint ?? m.food_form_labels_hint()}
@@ -77,4 +77,4 @@
 			<Plus class="size-5" strokeWidth={2.2} />
 		</button>
 	</div>
-</LedgerFormField>
+</FormField>

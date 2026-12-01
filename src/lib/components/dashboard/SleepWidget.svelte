@@ -3,10 +3,10 @@
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import LedgerFigure from './LedgerFigure.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
-	import { formatTime } from '$lib/utils/dates';
+	import { timeLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 
 	let { date }: { date: string } = $props();
@@ -34,8 +34,8 @@
 	{#if loading}
 		<p class="type-label text-ink-secondary">{m.add_food_loading()}</p>
 	{:else if entry && clock}
-		<LedgerFigure value={clock} label={m.ledger_day_hours()}>
-			{#snippet aside()}
+		<HeroNumber value={clock} unit={m.ledger_day_hours()} size="figure" tone="ink">
+			{#snippet trailing()}
 				<span class="block">
 					<NumText
 						format={(v) => `${m.sleep_widget_quality_label()} ${v}`}
@@ -44,15 +44,15 @@
 				</span>
 				{#if entry.bedtime || entry.wakeTime}
 					<span class="num block">
-						{#if entry.bedtime}{formatTime(
+						{#if entry.bedtime}{timeLabel(
 								entry.bedtime
-							)}{/if}{#if entry.bedtime && entry.wakeTime}{' – '}{/if}{#if entry.wakeTime}{formatTime(
+							)}{/if}{#if entry.bedtime && entry.wakeTime}{' – '}{/if}{#if entry.wakeTime}{timeLabel(
 								entry.wakeTime
 							)}{/if}
 					</span>
 				{/if}
 			{/snippet}
-		</LedgerFigure>
+		</HeroNumber>
 	{:else}
 		<p class="type-label text-ink-secondary">{m.sleep_widget_no_data()}</p>
 		<div>

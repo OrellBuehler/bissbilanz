@@ -10,7 +10,7 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LoadFailed from '$lib/components/admin/LoadFailed.svelte';
 	import AccessDialog from '$lib/components/admin/AccessDialog.svelte';
 	import ModelSelect from '$lib/components/admin/ModelSelect.svelte';
@@ -291,7 +291,7 @@
 						<span class="type-row-value text-right text-ink">
 							{formatUsd(user.claude.monthSpendUsd)}
 							<span class="text-ink-secondary"
-								>· <MonoText text={m.admin_users_calls({ count: user.claude.monthCalls })} /></span
+								>· <NumText text={m.admin_users_calls({ count: user.claude.monthCalls })} /></span
 							>
 						</span>
 					{/snippet}

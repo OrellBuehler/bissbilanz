@@ -3,7 +3,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -87,7 +87,6 @@
 	bind:open
 	title={m.settings_visible_nutrients()}
 	description={m.settings_visible_nutrients_desc()}
-	openFull
 >
 	<div class="flex flex-wrap gap-x-1 gap-y-0 pb-1">
 		<Button variant="link" class="h-9! px-2! first:-ml-2" onclick={selectAll}>

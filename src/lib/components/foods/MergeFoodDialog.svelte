@@ -360,7 +360,6 @@
 				<OutlinedField
 					icon={Search}
 					type="search"
-					inputClass="[&::-webkit-search-cancel-button]:appearance-none"
 					placeholder={m.foods_merge_search_placeholder()}
 					label={m.foods_merge_search_placeholder()}
 					bind:value={keeperSearch}

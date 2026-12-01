@@ -2,8 +2,8 @@
 	import { browser } from '$app/env';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
-	import FoodPickRow from '$lib/components/foods/FoodPickRow.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { api } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
 	import * as m from '$lib/paraglide/messages';
@@ -11,7 +11,7 @@
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
 	import { today } from '$lib/utils/dates';
-	import { dayLabel } from '$lib/components/shared/day-label';
+	import { dayLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import * as Sentry from '@sentry/sveltekit';
 
@@ -83,7 +83,7 @@
 		<ul class="flex flex-col">
 			{#each foods as food (food.id)}
 				<li>
-					<FoodPickRow
+					<PickRow
 						name={food.name}
 						calories={food.calories}
 						href="/foods/{food.id}"
@@ -93,13 +93,13 @@
 					>
 						{#snippet detail()}
 							{#if food.brand}{food.brand} ·
-							{/if}<MonoText
+							{/if}<NumText
 								text="{lastLoggedLabel(food.lastUsedAt)}{food.lastUsedAt
 									? ' · '
 									: ''}{m.foods_recent_log_count({ count: food.logCount })}"
 							/>
 						{/snippet}
-					</FoodPickRow>
+					</PickRow>
 				</li>
 			{/each}
 		</ul>

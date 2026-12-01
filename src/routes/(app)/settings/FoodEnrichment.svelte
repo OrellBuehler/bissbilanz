@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { dateTimeLabel } from '$lib/utils/ledger-dates';
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
-	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
 	import { Progress } from '$lib/components/ui/progress/index.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
@@ -38,14 +38,7 @@
 	const percent = $derived(
 		job && job.total > 0 ? Math.min(100, Math.round((job.processed / job.total) * 100)) : 0
 	);
-	const finishedAt = $derived(
-		job?.finishedAt
-			? new Date(job.finishedAt).toLocaleString(undefined, {
-					dateStyle: 'medium',
-					timeStyle: 'short'
-				})
-			: ''
-	);
+	const finishedAt = $derived(job?.finishedAt ? dateTimeLabel(job.finishedAt) : '');
 
 	function report(error: unknown) {
 		if (error instanceof FoodEnrichmentRequestError) {
@@ -154,7 +147,7 @@
 					{#if job.state === 'queued'}
 						{m.settings_enrich_foods_queued()}
 					{:else}
-						<MonoNumbers
+						<NumText
 							text={m.settings_enrich_foods_progress({
 								processed: String(job.processed),
 								total: String(job.total)
@@ -200,7 +193,7 @@
 		</p>
 		{#if job}
 			<p class="type-label text-ink-secondary">
-				<MonoNumbers
+				<NumText
 					text={job.state === 'cancelled'
 						? m.settings_enrich_foods_last_cancelled({
 								date: finishedAt,

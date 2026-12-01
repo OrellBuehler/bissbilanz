@@ -10,7 +10,6 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
-	import MonoText from '$lib/components/shared/MonoText.svelte';
 	import LoadFailed from './LoadFailed.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import {
@@ -177,7 +176,7 @@
 						<span class="type-row-value text-right text-ink">
 							{formatUsd(user.spendUsd)}
 							<span class="text-ink-secondary"
-								>· <MonoText text={m.admin_users_calls({ count: user.calls })} /></span
+								>· <NumText text={m.admin_users_calls({ count: user.calls })} /></span
 							>
 						</span>
 					{/snippet}
@@ -188,12 +187,12 @@
 </section>
 
 {#snippet callsCaption()}
-	{#if overview}<MonoText text={m.admin_users_calls({ count: overview.monthCalls })} />{/if}
+	{#if overview}<NumText text={m.admin_users_calls({ count: overview.monthCalls })} />{/if}
 {/snippet}
 
 {#snippet reservationsCaption()}
 	{#if overview && overview.openReservations > 0}
-		<MonoText text={m.admin_claude_open_reservations({ count: overview.openReservations })} />
+		<NumText text={m.admin_claude_open_reservations({ count: overview.openReservations })} />
 	{/if}
 {/snippet}
 

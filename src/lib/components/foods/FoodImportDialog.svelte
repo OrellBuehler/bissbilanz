@@ -89,7 +89,6 @@
 {/snippet}
 
 <ResponsiveModal
-	openFull
 	bind:open
 	footer={parsed ? importFooter : undefined}
 	title={m.foods_import_title()}

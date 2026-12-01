@@ -5,8 +5,8 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { theme, setThemePreference, type ThemePreference } from '$lib/stores/theme.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
@@ -437,7 +437,7 @@
 		</LedgerSection>
 
 		<LedgerSection title={m.ledger_settings_group_analysis()} id="settings-analysis">
-			<SettingChoiceRow
+			<ChoiceRow
 				label={m.settings_biological_sex()}
 				description={m.settings_biological_sex_desc()}
 				value={biologicalSex}
@@ -471,7 +471,7 @@
 	<div class="flex min-w-0 flex-col gap-8">
 		<LedgerSection title={m.ledger_settings_group_personalization()} id="settings-personalization">
 			<LanguageSwitcher {savePreference} />
-			<SettingChoiceRow
+			<ChoiceRow
 				label={m.ledger_appearance()}
 				description={m.ledger_appearance_desc()}
 				value={theme.preference}
@@ -482,7 +482,7 @@
 				]}
 				onChange={(value) => setThemePreference(value as ThemePreference)}
 			/>
-			<SettingChoiceRow
+			<ChoiceRow
 				label={m.settings_start_page()}
 				value={startPage}
 				options={[

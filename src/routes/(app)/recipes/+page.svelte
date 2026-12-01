@@ -1,6 +1,6 @@
 <script lang="ts">
 	import RecipeEditor from '$lib/components/recipes/RecipeEditor.svelte';
-	import PickRow from '$lib/components/favorites/PickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
@@ -16,7 +16,6 @@
 	import Star from '@lucide/svelte/icons/star';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
@@ -154,23 +153,7 @@
 			label={m.recipes_search_placeholder()}
 			bind:value={query}
 			bind:ref={searchField}
-		>
-			{#snippet trailing()}
-				{#if query}
-					<button
-						type="button"
-						class="-mr-2 flex size-9 items-center justify-center rounded-md text-ink-secondary hover:text-ink"
-						aria-label={m.ledger_clear_search()}
-						onclick={() => {
-							query = '';
-							searchField?.focus();
-						}}
-					>
-						<X class="size-4" />
-					</button>
-				{/if}
-			{/snippet}
-		</OutlinedField>
+		></OutlinedField>
 
 		<section class="flex flex-col" aria-labelledby="recipes-list-heading">
 			<SectionHeader
@@ -224,7 +207,7 @@
 								meta={recipe.calories == null
 									? m.recipes_servings({ count: recipe.totalServings })
 									: undefined}
-								kcal={recipe.calories != null ? per.calories : null}
+								calories={recipe.calories != null ? per.calories : null}
 								href="/recipes/{recipe.id}"
 								onAdd={() => openLogFood({ recipeId: recipe.id })}
 								addLabel={m.ledger_day_log_item({ name: recipe.name })}

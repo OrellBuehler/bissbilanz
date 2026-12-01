@@ -37,33 +37,23 @@ export const yesterday = () => shiftDate(today(), -1);
 
 export const tomorrow = () => shiftDate(today(), 1);
 
-export const formatDateLabel = (isoDate: string): string => {
-	const t = today();
-	if (isoDate === t) return m.dashboard_today();
-	if (isoDate === shiftDate(t, -1)) return m.dashboard_yesterday();
-	if (isoDate === shiftDate(t, 1)) return m.dashboard_tomorrow();
-	const [year, month, day] = isoDate.split('-').map(Number);
-	const date = new Date(Date.UTC(year, month - 1, day));
-	return date.toLocaleDateString(undefined, {
-		weekday: 'short',
-		month: 'short',
-		day: 'numeric',
-		timeZone: 'UTC'
-	});
-};
-
 export const isValidIsoDate = (s: string): boolean => {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
 	const d = new Date(s + 'T00:00:00Z');
 	return d.toISOString().startsWith(s);
 };
 
+/**
+ * The ISO dates of a month (`month` 0-11), built on UTC calendar dates so no
+ * day shifts in a time zone east of UTC (local midnight there is the previous
+ * day in UTC). `firstDay`/`lastDay` are UTC midnights: read them with getUTC*.
+ */
 export const getMonthDays = (year: number, month: number) => {
-	const firstDay = new Date(year, month, 1);
-	const lastDay = new Date(year, month + 1, 0);
+	const firstDay = new Date(Date.UTC(year, month, 1));
+	const lastDay = new Date(Date.UTC(year, month + 1, 0));
 	const days: string[] = [];
-	for (let d = 1; d <= lastDay.getDate(); d++) {
-		days.push(new Date(year, month, d).toISOString().slice(0, 10));
+	for (let d = 1; d <= lastDay.getUTCDate(); d++) {
+		days.push(new Date(Date.UTC(year, month, d)).toISOString().slice(0, 10));
 	}
 	return { firstDay, lastDay, days };
 };
@@ -111,21 +101,11 @@ export const timeToIsoString = (time: string, isoDate: string): string | null =>
 };
 
 /**
- * Format an ISO datetime string to a locale HH:MM time string for display.
- */
-export const formatTime = (iso: string | null | undefined): string => {
-	if (!iso) return '';
-	return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-};
-
-/**
- * Format an ISO datetime string to HH:MM in 24-hour format (for time input values).
+ * HH:MM on the device's clock, always 24-hour (a time input's value). For a
+ * time shown to the user use `timeLabel` from `$lib/utils/ledger-dates`.
  */
 export const formatTime24h = (iso: string | null | undefined): string => {
 	if (!iso) return '';
-	return new Date(iso).toLocaleTimeString(undefined, {
-		hour: '2-digit',
-		minute: '2-digit',
-		hour12: false
-	});
+	const d = new Date(iso);
+	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };

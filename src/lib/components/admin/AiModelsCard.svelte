@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SectionCount from '$lib/components/shared/SectionCount.svelte';
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
@@ -158,11 +157,11 @@
 	data-testid="admin-ai-models-card"
 	aria-labelledby="admin-models-heading"
 >
-	<SectionHeader id="admin-models-heading" title={m.admin_models_title()}>
-		{#snippet trailing()}
-			{#if catalog}<SectionCount value={catalog.models.length} />{/if}
-		{/snippet}
-	</SectionHeader>
+	<SectionHeader
+		id="admin-models-heading"
+		title={m.admin_models_title()}
+		total={catalog?.models.length}
+	/>
 	<p class="type-label pt-3 text-ink-secondary">{m.admin_models_description()}</p>
 	{#if failed}
 		<LoadFailed onRetry={load} />

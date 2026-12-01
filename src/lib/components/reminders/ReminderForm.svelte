@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
@@ -104,7 +104,7 @@
 </script>
 
 <form id={formId} onsubmit={handleSubmit} class="flex flex-col">
-	<SettingChoiceRow
+	<ChoiceRow
 		label={m.reminders_kind()}
 		value={kind}
 		options={kindOptions.map((k) => ({ value: k.value, label: k.label() }))}
@@ -113,7 +113,7 @@
 	/>
 
 	{#if kind === 'meal'}
-		<SettingChoiceRow
+		<ChoiceRow
 			label={m.reminders_meal_type()}
 			value={mealType}
 			options={mealTypeOptions.map((name) => ({ value: name, label: mealLabel(name) }))}

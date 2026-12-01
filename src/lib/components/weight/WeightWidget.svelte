@@ -9,7 +9,7 @@
 	import { formatKg } from '$lib/utils/number';
 	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import NumText from '$lib/components/ledger/NumText.svelte';
-	import LedgerFigure from '$lib/components/dashboard/LedgerFigure.svelte';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import { toast } from 'svelte-sonner';
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import * as Sentry from '@sentry/sveltekit';
@@ -59,8 +59,8 @@
 		</SectionAction>
 	{/snippet}
 	{#if weightKg != null}
-		<LedgerFigure value={formatKg(weightKg)} label={m.ledger_day_kg()}>
-			{#snippet aside()}
+		<HeroNumber value={formatKg(weightKg)} unit={m.ledger_day_kg()} size="figure" tone="ink">
+			{#snippet trailing()}
 				{#if entryDate}
 					<span class="num block">{shortDayLabel(entryDate)}</span>
 				{/if}
@@ -77,7 +77,7 @@
 					</span>
 				{/if}
 			{/snippet}
-		</LedgerFigure>
+		</HeroNumber>
 	{:else}
 		<p class="type-label text-ink-secondary">{m.dashboard_weight_no_entries()}</p>
 	{/if}

@@ -7,7 +7,6 @@
 	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
-	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { cn } from '$lib/utils';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -277,23 +276,14 @@
 		<div class="grid gap-x-14 gap-y-[22px] xl:grid-cols-2">
 			{#each adherenceByDay as day (day.date)}
 				<section class="flex min-w-0 flex-col" aria-labelledby="supplement-day-{day.date}">
-					<SectionHeader id="supplement-day-{day.date}" title={shortDayLabel(day.date)}>
-						{#snippet trailing()}
-							<span
-								class={cn(
-									'type-label flex h-9 items-center',
-									day.missed.length === 0 ? 'font-semibold text-positive' : 'text-ink-secondary'
-								)}
-							>
-								<span
-									><NumText
-										format={(v) => m.ledger_day_taken_count({ count: v })}
-										value="{day.taken.length}/{day.taken.length + day.missed.length}"
-									/></span
-								>
-							</span>
-						{/snippet}
-					</SectionHeader>
+					<SectionHeader
+						id="supplement-day-{day.date}"
+						title={shortDayLabel(day.date)}
+						status={m.ledger_day_taken_count({
+							count: `${day.taken.length}/${day.taken.length + day.missed.length}`
+						})}
+						statusTone={day.missed.length === 0 ? 'positive' : 'secondary'}
+					/>
 					<ul class="flex flex-col">
 						{#each day.taken as item (item.name)}
 							{@render dayItem(day, item, true)}

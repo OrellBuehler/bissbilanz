@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type SettingChoice = {
+	export type Choice = {
 		value: string;
 		label: string;
 		disabled?: boolean;
@@ -15,7 +15,7 @@
 		label: string;
 		description?: string;
 		value: string;
-		options: SettingChoice[];
+		options: Choice[];
 		onChange: (value: string) => void;
 		/** Shown when the value matches no option. */
 		valueLabel?: string;

@@ -106,9 +106,6 @@
 			toast.error(m.detail_save_failed());
 			return;
 		}
-		// The service mirrors the server row under the server's id but keeps its
-		// optimistic row under the local one; a refresh drops the leftover.
-		if (result.status === 'applied') void recipeService.refresh();
 		close();
 		onSaved?.();
 	};

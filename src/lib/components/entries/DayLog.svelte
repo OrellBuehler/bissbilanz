@@ -16,7 +16,7 @@
 	import { fastingService } from '$lib/services/fasting-service.svelte';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { toast } from 'svelte-sonner';
-	import { formatTime, formatDateLabel } from '$lib/utils/dates';
+	import { dayLabel, timeLabel } from '$lib/utils/ledger-dates';
 	import { fastsOnDate, formatDuration } from '$lib/utils/fasting';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
@@ -160,7 +160,7 @@
 		const previousTime = editingEntry?.eatenAt;
 		await entryService.update(id, body);
 		if (body.date !== previousDate) {
-			toast.success(m.entry_moved_to({ day: formatDateLabel(body.date) }), {
+			toast.success(m.entry_moved_to({ day: dayLabel(body.date) }), {
 				action: {
 					label: m.favorites_undo(),
 					onClick: async () => {
@@ -236,7 +236,7 @@
 					label={m.day_log_fasted({
 						duration: formatDuration(Date.parse(fast.endedAt) - Date.parse(fast.startedAt))
 					})}
-					value="{formatTime(fast.startedAt)} – {formatTime(fast.endedAt)}"
+					value="{timeLabel(fast.startedAt)} – {timeLabel(fast.endedAt)}"
 					chevron
 				/>
 			{/each}

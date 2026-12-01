@@ -197,7 +197,15 @@ async function create(recipe: Record<string, unknown>): Promise<MutationResult> 
 		() => api.POST('/api/recipes', { body: recipe as never }),
 		{
 			onSuccess: async (data) => {
-				await putRecipeWithIngredients(id, data.recipe);
+				// The server assigns its own id: move the optimistic row (and its
+				// ingredients and steps) onto it instead of keeping both.
+				const serverId = (data.recipe.id as string | undefined) ?? id;
+				if (serverId !== id) {
+					await db.recipes.delete(id);
+					await db.recipeIngredients.where('recipeId').equals(id).delete();
+					await db.recipeSteps.where('recipeId').equals(id).delete();
+				}
+				await putRecipeWithIngredients(serverId, data.recipe);
 			},
 			method: 'POST',
 			url: '/api/recipes',

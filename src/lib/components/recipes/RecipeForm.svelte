@@ -25,7 +25,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import BookCopy from '@lucide/svelte/icons/book-copy';
 	import ChefHat from '@lucide/svelte/icons/chef-hat';
-	import PhotoField from './PhotoField.svelte';
+	import PhotoField from '$lib/components/ledger/PhotoField.svelte';
 	import ExtendedNutrientsList from '$lib/components/shared/ExtendedNutrientsList.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { ServingUnit } from '$lib/units';

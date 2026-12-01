@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
-	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import { toast } from 'svelte-sonner';

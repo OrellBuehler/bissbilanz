@@ -3,7 +3,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import PhotoField from './PhotoField.svelte';
+	import PhotoField from '$lib/components/ledger/PhotoField.svelte';
 	import X from '@lucide/svelte/icons/x';
 	import * as m from '$lib/paraglide/messages';
 	import { MAX_RECIPE_STEP_TEXT, moveStep, type StepDraft } from '$lib/utils/recipe-steps';

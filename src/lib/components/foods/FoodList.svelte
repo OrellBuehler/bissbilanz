@@ -6,7 +6,7 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import GitMerge from '@lucide/svelte/icons/git-merge';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
-	import FoodPickRow from '$lib/components/foods/FoodPickRow.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import * as Sentry from '@sentry/sveltekit';
 	import { toast } from 'svelte-sonner';
@@ -91,7 +91,7 @@
 	<ul class="flex flex-col">
 		{#each foods as food (food.id)}
 			<li>
-				<FoodPickRow
+				<PickRow
 					name={food.name}
 					brand={food.brand}
 					macros={food}
@@ -148,7 +148,7 @@
 							</DropdownMenu.Root>
 						{/if}
 					{/snippet}
-				</FoodPickRow>
+				</PickRow>
 			</li>
 		{/each}
 	</ul>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cn } from '$lib/utils';
+	import NumText from './NumText.svelte';
 	import type { Snippet } from 'svelte';
 
 	export type SectionStatusTone = 'secondary' | 'positive' | 'warning' | 'destructive' | 'accent';
@@ -64,12 +65,16 @@
 		{/if}
 	</svelte:element>
 	{#if total !== undefined || status || trailing}
-		<div class="-my-2 flex shrink-0 items-center gap-2">
+		<!-- A 36px action (SectionAction) overlaps the 8px under the rule so the
+		     header keeps its height; a bare total or status sits on the title's line. -->
+		<div class={cn('flex shrink-0 items-center gap-2', trailing && '-my-2')}>
 			{#if status}
-				<span class={cn('text-xs', toneClass[statusTone])}>{status}</span>
+				<span class={cn('text-xs leading-[1.35]', toneClass[statusTone])}
+					><NumText text={status} /></span
+				>
 			{/if}
 			{#if total !== undefined}
-				<span class="num text-sm font-semibold text-ink">{total}</span>
+				<span class="num text-sm leading-[1.35] font-semibold text-ink">{total}</span>
 			{/if}
 			{@render trailing?.()}
 		</div>

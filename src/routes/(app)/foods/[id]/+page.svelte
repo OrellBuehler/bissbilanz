@@ -7,14 +7,11 @@
 	import Star from '@lucide/svelte/icons/star';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import NutriScoreSelector from '$lib/components/quality/NutriScoreSelector.svelte';
 	import FoodQualityPanel from '$lib/components/quality/FoodQualityPanel.svelte';
-	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
+	import FoodEditDialog from '$lib/components/foods/FoodEditDialog.svelte';
+	import FoodDeleteDialog from '$lib/components/foods/FoodDeleteDialog.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
@@ -26,8 +23,7 @@
 	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import { api } from '$lib/api/client';
-	import { removeImage, uploadImage } from '$lib/utils/image-upload';
-	import { round2, formatGrams, formatKcal, parseDecimalInput } from '$lib/utils/number';
+	import { formatGrams, formatKcal, parseDecimalInput } from '$lib/utils/number';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
@@ -47,25 +43,13 @@
 		return VALID_GRADES.includes(v as Grade) ? (v as Grade) : null;
 	}
 
-	let editing = $state(false);
-	let saving = $state(false);
-	let uploading = $state(false);
 	let enriching = $state(false);
 	let logging = $state(false);
-	let initialized = $state(false);
 	let servings = $state(1);
-
-	let name = $state('');
-	let brand = $state('');
-	let servingSize = $state(0);
-	let calories = $state(0);
-	let protein = $state(0);
-	let carbs = $state(0);
-	let fat = $state(0);
-	let fiber = $state(0);
-	let isFavorite = $state(false);
-	let imageUrl: string | null = $state(null);
-	let nutriScore = $state<Grade | null>(null);
+	let editId = $state<string | null>(null);
+	let deleteTarget = $state<{ id: string; name: string } | null>(null);
+	// Toggled at once; the live food row catches up after the PATCH.
+	let favoriteOverride = $state<boolean | null>(null);
 
 	const foodId = $derived(page.params.id!);
 	const foodQuery = useLiveQuery(() => foodService.foodById(foodId));
@@ -89,27 +73,11 @@
 		}
 	});
 
-	const fillForm = () => {
-		if (!food) return;
-		name = food.name;
-		brand = food.brand ?? '';
-		servingSize = round2(food.servingSize);
-		calories = round2(food.calories);
-		protein = round2(food.protein);
-		carbs = round2(food.carbs);
-		fat = round2(food.fat);
-		fiber = round2(food.fiber);
-		isFavorite = food.isFavorite;
-		imageUrl = food.imageUrl;
-		nutriScore = toGrade(food.nutriScore);
-	};
+	const isFavorite = $derived(favoriteOverride ?? food?.isFavorite ?? false);
 
-	$effect(() => {
-		if (food && !initialized) {
-			fillForm();
-			initialized = true;
-		}
-	});
+	const onDeleted = () => {
+		void goto('/foods', { replaceState: true });
+	};
 
 	// ── Figures for the chosen amount ──────────────────────────────────
 	const unit = $derived(food?.servingUnit ?? 'g');
@@ -212,75 +180,22 @@
 		}
 	};
 
-	const handleImageUpload = async (file: File) => {
-		if (!food || uploading) return;
-		uploading = true;
-		try {
-			const newUrl = await uploadImage(file, { type: 'food', id: food.id });
-			if (newUrl) imageUrl = newUrl;
-		} finally {
-			uploading = false;
-		}
-	};
-
-	const handleImageRemove = async () => {
-		if (!food || uploading) return;
-		uploading = true;
-		try {
-			if (await removeImage({ type: 'food', id: food.id })) imageUrl = null;
-		} finally {
-			uploading = false;
-		}
-	};
-
 	const toggleFavorite = async () => {
 		if (!food) return;
-		isFavorite = !isFavorite;
-		await api.PATCH('/api/foods/{id}', {
-			params: { path: { id: food.id } },
-			body: { isFavorite }
-		});
-		void foodService.refreshById(food.id);
-	};
-
-	const saveChanges = async () => {
-		if (!food) return;
-		saving = true;
+		const next = !isFavorite;
+		favoriteOverride = next;
 		try {
-			const { error } = await api.PATCH('/api/foods/{id}', {
+			await api.PATCH('/api/foods/{id}', {
 				params: { path: { id: food.id } },
-				body: {
-					name,
-					brand: brand || null,
-					servingSize,
-					calories,
-					protein,
-					carbs,
-					fat,
-					fiber,
-					isFavorite,
-					imageUrl,
-					nutriScore
-				}
+				body: { isFavorite: next }
 			});
-			if (!error) {
-				toast.success(m.detail_saved());
-				void foodService.refreshById(food.id);
-				editing = false;
-			} else {
-				toast.error(m.detail_save_failed());
-			}
+			await foodService.refreshById(food.id);
 		} catch (err) {
-			Sentry.captureException(err, { extra: { foodId: food?.id } });
+			Sentry.captureException(err, { extra: { foodId: food.id } });
 			toast.error(m.detail_save_failed());
 		} finally {
-			saving = false;
+			favoriteOverride = null;
 		}
-	};
-
-	const cancelEdit = () => {
-		fillForm();
-		editing = false;
 	};
 
 	const enrichFood = async () => {
@@ -289,7 +204,6 @@
 		try {
 			const result = await foodService.enrichFromOff(food.id);
 			if (result === 'updated') {
-				initialized = false;
 				toast.success(m.quality_enrich_success());
 			} else if (result === 'unchanged') {
 				toast(m.quality_enrich_nothing_new());
@@ -309,86 +223,10 @@
 	};
 </script>
 
-{#if !food && !initialized}
+{#if !food}
 	<ScreenHeader title={m.nav_foods()} backHref="/foods" backLabel={m.back_to_foods()} />
 	<p class="type-label py-6 text-ink-secondary">{m.favorites_loading()}</p>
-{:else if food && editing}
-	<!-- Edit mode: the same fields as before, as labelled inputs. -->
-	<div class="mx-auto flex max-w-[40rem] flex-col gap-6 pb-8">
-		<ScreenHeader title={m.ledger_edit()} eyebrow={food.name}>
-			{#snippet actions()}
-				<HeaderTextAction dismiss onclick={cancelEdit}>{m.cancel()}</HeaderTextAction>
-				<HeaderTextAction onclick={saveChanges} disabled={saving || uploading}>
-					{saving ? m.detail_saving() : m.save_changes()}
-				</HeaderTextAction>
-			{/snippet}
-		</ScreenHeader>
-
-		<ImageUploadField
-			{name}
-			{imageUrl}
-			{uploading}
-			onUpload={handleImageUpload}
-			onRemove={handleImageRemove}
-		/>
-
-		<LedgerRow labelSize="body" class="min-h-14">
-			{#snippet labelContent()}
-				<Label for="food-favorite" class="type-body font-normal text-ink"
-					>{m.mark_as_favorite()}</Label
-				>
-			{/snippet}
-			{#snippet valueContent()}
-				<Switch id="food-favorite" checked={isFavorite} onCheckedChange={toggleFavorite} />
-			{/snippet}
-		</LedgerRow>
-
-		<div class="grid gap-4">
-			<div class="grid gap-2">
-				<Label for="food-name">{m.food_form_name()}</Label>
-				<Input id="food-name" bind:value={name} />
-			</div>
-			<div class="grid gap-2">
-				<Label for="food-brand">{m.food_form_brand()}</Label>
-				<Input id="food-brand" bind:value={brand} />
-			</div>
-			<div class="grid gap-2">
-				<Label for="food-serving">{m.food_form_serving_size()}</Label>
-				<Input id="food-serving" type="number" bind:value={servingSize} min="0" step="0.1" />
-			</div>
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<div class="grid gap-2">
-					<Label for="food-calories">{m.food_form_calories()}</Label>
-					<Input id="food-calories" type="number" bind:value={calories} min="0" step="0.1" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="food-protein">{m.food_form_protein()}</Label>
-					<Input id="food-protein" type="number" bind:value={protein} min="0" step="0.1" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="food-carbs">{m.food_form_carbs()}</Label>
-					<Input id="food-carbs" type="number" bind:value={carbs} min="0" step="0.1" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="food-fat">{m.food_form_fat()}</Label>
-					<Input id="food-fat" type="number" bind:value={fat} min="0" step="0.1" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="food-fiber">{m.food_form_fiber()}</Label>
-					<Input id="food-fiber" type="number" bind:value={fiber} min="0" step="0.1" />
-				</div>
-			</div>
-			<div class="grid gap-2">
-				<Label>{m.quality_nutriscore()}</Label>
-				<NutriScoreSelector value={nutriScore} onchange={(v) => (nutriScore = v)} />
-			</div>
-		</div>
-
-		<Button size="lg" class="w-full" onclick={saveChanges} disabled={saving || uploading}>
-			{saving ? m.detail_saving() : m.save_changes()}
-		</Button>
-	</div>
-{:else if food}
+{:else}
 	<!-- Fills the screen so the action bar sits at the bottom even for a short food. -->
 	<div class="mx-auto flex min-h-[calc(100dvh-1.75rem)] max-w-[40rem] flex-col gap-5 md:max-w-none">
 		<ScreenHeader size="large" {eyebrow} title={food.name}>
@@ -422,9 +260,16 @@
 						<DropdownMenu.Item onclick={() => (mergeOpen = true)}>
 							{m.foods_merge()}
 						</DropdownMenu.Item>
+						<DropdownMenu.Separator />
+						<DropdownMenu.Item
+							variant="destructive"
+							onclick={() => (deleteTarget = { id: food.id, name: food.name })}
+						>
+							{m.foods_delete()}
+						</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
-				<HeaderTextAction onclick={() => (editing = true)}>{m.ledger_edit()}</HeaderTextAction>
+				<HeaderTextAction onclick={() => (editId = food.id)}>{m.ledger_edit()}</HeaderTextAction>
 			{/snippet}
 		</ScreenHeader>
 
@@ -490,8 +335,8 @@
 			<Stepper
 				value={servings}
 				onChange={(v) => (servings = v)}
-				step={0.25}
-				min={0.25}
+				step={0.5}
+				min={0.5}
 				max={100}
 				size={52}
 				format={(v) => formatGrams(Math.round(v * food.servingSize * 10) / 10)}
@@ -514,6 +359,9 @@
 		</BottomActionBar>
 	</div>
 {/if}
+
+<FoodEditDialog foodId={editId} onClose={() => (editId = null)} />
+<FoodDeleteDialog target={deleteTarget} confirm onDone={() => (deleteTarget = null)} {onDeleted} />
 
 {#if food}
 	<MergeFoodDialog
