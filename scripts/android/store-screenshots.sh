@@ -324,8 +324,9 @@ for locale in en de; do
     shoot "$locale" review/insights-nutrition-dark insights nutrition "$nutrition_tab" || failed=1
   fi
 
-  # Review shots of the Insights overview, weight and sleep tabs and the assistant (Ledger
-  # group 4). Night mode is still on here: the dark ones first, then the light ones.
+  # Review shots of the Insights overview, weight and sleep tabs (Ledger group 4). The
+  # assistant only shows its account notice in Local mode, so it has none. Night mode is
+  # still on here: the dark ones first, then the light ones.
   if [ -n "${REVIEW_SHOTS:-}" ]; then
     # scroll_pages <n>: n slow 1400px swipes between the top bar and the tab bar, about a
     # screen each, slow enough not to fling.
@@ -351,22 +352,19 @@ for locale in en de; do
       g4_trends="TRENDS"
       g4_weight="ADAPTIVE TDEE|PLATEAU DETECTION|WEIGHT FORECAST"
       g4_sleep="SLEEP"
-      g4_chat="needs an account"
     else
       g4_title="Auswertungen"
       g4_trends="TRENDS"
       g4_weight="ADAPTIVER GESAMTENERGIEBEDARF|PLATEAU-ERKENNUNG|GEWICHTSPROGNOSE"
       g4_sleep="SCHLAF"
-      g4_chat="braucht ein Konto"
     fi
     shoot "$locale" review/insights-overview-dark-2 insights overview "$g4_trends" "scroll_pages 2" "$g4_title" || failed=1
     shoot "$locale" review/insights-weight-dark insights weight "$g4_weight" || failed=1
     shoot "$locale" review/insights-sleep-dark insights sleep "$g4_sleep" || failed=1
     adb shell cmd uimode night no
     g4_pages overview "$g4_trends" 3
-    g4_pages weight "$g4_weight" 4
-    g4_pages sleep "$g4_sleep" 3
-    shoot "$locale" review/chat chat "" "$g4_chat" || failed=1
+    g4_pages weight "$g4_weight" 3
+    g4_pages sleep "$g4_sleep" 2
   fi
 done
 
