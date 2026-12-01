@@ -259,6 +259,7 @@ private struct FoodPackageExportOptions: View {
                     mode == .all ? L10n.foodPackageIncludeRecipes : L10n.foodPackageIncludeRelatedRecipes,
                     isOn: $includeRecipes
                 )
+                .toggleStyle(LedgerToggleStyle())
                 .ledgerType(.bodyDense)
                 .frame(minHeight: Ledger.Metric.touchTarget)
                 .padding(.vertical, 6)

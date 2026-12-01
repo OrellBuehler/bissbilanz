@@ -234,6 +234,7 @@ private struct AiTaskEditWhenGroup: View {
             )
             .ledgerDivider()
             Toggle(L10n.aiTaskSetTime, isOn: $setsTime)
+                .toggleStyle(LedgerToggleStyle())
                 .ledgerType(.bodyDense)
                 .frame(minHeight: Ledger.Metric.touchTarget)
                 .ledgerDivider()

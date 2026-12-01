@@ -82,6 +82,7 @@ for locale in en de; do
   capture "$locale" recipe-edit-dark dark "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=edit"
   capture "$locale" recipe-log light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=log"
   capture "$locale" recipe-share light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=share"
+  capture "$locale" recipe-usage light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=usage"
   capture "$locale" recipe-suggestions light "foods,recipe-suggestions,insights" recipe-suggestions
 done
 

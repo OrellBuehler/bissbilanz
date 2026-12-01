@@ -123,6 +123,9 @@ private struct RecipeEditBasicsSection: View {
             }
             .ledgerFormListRow()
             Toggle(L10n.favorites, isOn: $isFavorite)
+                // Set here as well: the app-wide style did not reach this
+                // sheet's list, which drew the system switch.
+                .toggleStyle(LedgerToggleStyle())
                 .ledgerType(.bodyDense)
                 .frame(minHeight: Ledger.Metric.touchTarget)
                 .ledgerFormListRow()

@@ -114,7 +114,7 @@ struct RecipeEditSheet: View {
                     ingredients.append(IngredientRow(
                         foodId: food.id,
                         food: food,
-                        quantity: "\(food.servingSize)",
+                        quantity: Self.fieldText(food.servingSize),
                         unit: food.servingUnit
                     ))
                 }
@@ -157,6 +157,12 @@ struct RecipeEditSheet: View {
         RecipeStepInput.sanitized(rows.map { RecipeStepInput(text: $0.text, imageUrl: $0.imageUrl) })
     }
 
+    /// A number as a field shows it for editing: whole numbers without a
+    /// trailing ".0" ("2", not "2.0"), anything else exactly as stored.
+    nonisolated static func fieldText(_ value: Double) -> String {
+        value == value.rounded() && abs(value) < 1_000_000_000 ? "\(Int(value))" : "\(value)"
+    }
+
     /// The per-100g calorie hint once a cooked weight is entered, or the generic
     /// hint before one is. Uses the recipe's last-known whole-recipe calories
     /// (from `existingRecipe`) since a fresh, unsaved edit has no server total yet.
@@ -174,8 +180,8 @@ struct RecipeEditSheet: View {
     private func prefill() async {
         guard let recipe = existingRecipe else { return }
         name = recipe.name
-        totalServings = "\(recipe.totalServings)"
-        cookedWeight = recipe.cookedWeight.map { "\($0)" } ?? ""
+        totalServings = Self.fieldText(recipe.totalServings)
+        cookedWeight = recipe.cookedWeight.map { Self.fieldText($0) } ?? ""
         isFavorite = recipe.isFavorite
         imageUrl = recipe.imageUrl
         originalImageUrl = recipe.imageUrl
@@ -247,7 +253,7 @@ struct RecipeEditSheet: View {
         for ing in recipeIngredients {
             let food = await resolvedFood(id: ing.foodId, embedded: ing.food, foodRepository: foodRepository)
             rows.append(
-                IngredientRow(foodId: ing.foodId, food: food, quantity: "\(ing.quantity)", unit: ing.servingUnit)
+                IngredientRow(foodId: ing.foodId, food: food, quantity: fieldText(ing.quantity), unit: ing.servingUnit)
             )
         }
         return rows
@@ -275,7 +281,7 @@ struct RecipeEditSheet: View {
                 IngredientRow(
                     foodId: scaled.foodId,
                     food: food,
-                    quantity: "\(scaled.quantity)",
+                    quantity: fieldText(scaled.quantity),
                     unit: scaled.servingUnit
                 )
             )

@@ -243,7 +243,8 @@ struct RecipeDetailView: View {
     /// Store screenshots: a `sheet` query on the launch link
     /// (`bissbilanz://recipe/<id>?sheet=cook`) opens cooking mode (`cook`, or
     /// `cook-step` on the first step), the editor (`edit`), the log form
-    /// (`log`) or the share sheet (`share`) over the recipe.
+    /// (`log`), the share sheet (`share`) or where it is logged (`usage`)
+    /// over the recipe.
     private func openStoreScreenshotSheet() {
         guard StoreScreenshotSeed.isRequested, recipe != nil,
               let raw = UserDefaults.standard.string(forKey: StoreScreenshotSeed.launchLinkKey),
@@ -257,6 +258,7 @@ struct RecipeDetailView: View {
         case "edit": showEditSheet = true
         case "log": showLogSheet = true
         case "share": showShareSheet = true
+        case "usage": showUsage = true
         default: break
         }
     }
