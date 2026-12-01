@@ -12,6 +12,9 @@ struct FavoritesView: View {
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(RecipeRepository.self) private var recipeRepository
     @Environment(EntryRepository.self) private var entryRepository
+    /// Pushed (the dashboard's "Show all", Settings) rather than a tab root:
+    /// the native bar stays then, with its back button and title.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var favoriteFoods: [Food] = []
     @State private var favoriteRecipes: [Recipe] = []
@@ -26,7 +29,9 @@ struct FavoritesView: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 18) {
-                    LedgerScreenHeader(title: L10n.favorites)
+                    if !isPresented {
+                        LedgerScreenHeader(title: L10n.favorites)
+                    }
                     LedgerUnderlineTabs(selection: $selectedTab, tabs: [Tab.foods, .recipes]) { tabTitle($0) }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
@@ -47,7 +52,7 @@ struct FavoritesView: View {
             .ledgerScreenBackground()
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.favorites)
-            .toolbar(.hidden, for: .navigationBar)
+            .ledgerNavigationBar(isRoot: !isPresented)
             .refreshable { await loadFavorites() }
             .toast(message: $toastMessage)
             .sheet(item: $selectedFood) { food in

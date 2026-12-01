@@ -172,6 +172,7 @@ struct DashboardView: View {
                             guard action.id == "learn_more" else { return }
                             showHelp(for: .mobileExtras)
                         }
+                        .ledgerTip()
                     }
 
                     // ZStack so the outgoing and incoming day overlap during

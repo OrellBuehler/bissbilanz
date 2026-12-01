@@ -60,10 +60,8 @@ struct ChatConversationView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    menu
-                }
+            .ledgerToolbarActions {
+                menu
             }
             .task(id: route.id) {
                 await store.open(route)
@@ -300,9 +298,10 @@ struct ChatConversationView: View {
                 Label(L10n.delete, systemImage: "trash")
             }
         } label: {
-            Image(systemName: "ellipsis")
+            LedgerIconGlyph(systemImage: "ellipsis")
                 .accessibilityLabel(L10n.chatMoreActions)
         }
+        .buttonStyle(.ledgerPress)
     }
 
     // MARK: - Actions

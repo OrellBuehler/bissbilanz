@@ -225,22 +225,15 @@ private struct AiTaskEditWhenGroup: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerSectionHeader(L10n.ledgerRecipesWhen)
+        LedgerFormSection(L10n.ledgerRecipesWhen) {
             LedgerDateRow(L10n.date, selection: $taskDate, in: DateFormatting.entryDateRange)
-                .ledgerDivider()
             LedgerChoiceRow(
                 L10n.meal,
                 selection: $mealType,
                 options: mealChoices,
                 title: { $0.map { L10n.mealName($0) } ?? L10n.aiTaskMealNone }
             )
-            .ledgerDivider()
-            Toggle(L10n.aiTaskSetTime, isOn: $setsTime)
-                .toggleStyle(LedgerToggleStyle())
-                .ledgerType(.bodyDense)
-                .frame(minHeight: Ledger.Metric.touchTarget)
-                .ledgerDivider()
+            LedgerToggleRow(L10n.aiTaskSetTime, isOn: $setsTime)
             if setsTime {
                 LedgerTimeRow(L10n.time, selection: $eatenTime, supportingText: dayLabel)
                 LedgerFormNote(L10n.aiTaskTimeOnDayHint(dayLabel))
@@ -255,17 +248,15 @@ private struct AiTaskEditDescriptionGroup: View {
     @Binding var description: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LedgerSectionHeader(L10n.aiMealWhatDidYouEat)
-            LedgerFieldChrome {
-                TextField(L10n.aiMealDescriptionPlaceholder, text: $description, axis: .vertical)
-                    .lineLimit(4 ... 8)
-                    .padding(.vertical, 12)
-                    .onChange(of: description) { _, newValue in
-                        if newValue.count > maxAiTaskDescriptionLength {
-                            description = String(newValue.prefix(maxAiTaskDescriptionLength))
-                        }
-                    }
+        LedgerTextAreaSection(
+            L10n.aiMealWhatDidYouEat,
+            text: $description,
+            prompt: L10n.aiMealDescriptionPlaceholder,
+            lines: 4 ... 8
+        )
+        .onChange(of: description) { _, newValue in
+            if newValue.count > maxAiTaskDescriptionLength {
+                description = String(newValue.prefix(maxAiTaskDescriptionLength))
             }
         }
     }

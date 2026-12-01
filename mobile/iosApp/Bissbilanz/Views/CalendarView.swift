@@ -226,7 +226,7 @@ private struct CalendarDayCell: View {
     var body: some View {
         CalendarCellFrame {
             VStack(spacing: 4) {
-                Text("\(dayNum)")
+                Text(verbatim: "\(dayNum)")
                     .ledgerType(isToday ? .metaLargeStrong : .metaLarge)
                     .foregroundStyle(state == nil && !isToday ? Ledger.tertiary : Ledger.ink)
                     .frame(width: todayRing, height: todayRing)

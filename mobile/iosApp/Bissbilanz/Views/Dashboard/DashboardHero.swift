@@ -123,13 +123,15 @@ struct DashboardHeader<Actions: View>: View {
         LedgerScreenHeader(eyebrow: LedgerDateFormat.weekdayDayMonth(date)) {
             DashboardHeaderTitle(date: date, onToday: onToday)
         } trailing: {
-            actions
+            // Previous day, next day, then the layout action, as on Android;
+            // "back to today" leads them while another day is shown.
             if !date.isToday {
                 LedgerIconButton(systemImage: "calendar", accessibilityLabel: L10n.goToToday, action: onToday)
             }
             LedgerIconButton(systemImage: "chevron.left", accessibilityLabel: L10n.previousDay, action: onPrevious)
             LedgerIconButton(systemImage: "chevron.right", accessibilityLabel: L10n.nextDay, action: onNext)
                 .disabled(date.isToday)
+            actions
         }
     }
 }

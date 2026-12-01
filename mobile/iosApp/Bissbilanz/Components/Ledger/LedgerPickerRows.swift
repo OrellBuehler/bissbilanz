@@ -14,7 +14,7 @@ struct LedgerDateRow: View {
     var range: ClosedRange<Date>
     var divider: Bool?
 
-    @State private var isExpanded = false
+    @State private var isExpanded = LedgerPickerLaunch.startsExpanded("date")
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.ledgerRowDividers) private var rowDividers
 
@@ -94,7 +94,7 @@ struct LedgerTimeRow: View {
     private let components: DatePickerComponents
     private let divider: Bool?
 
-    @State private var isExpanded = false
+    @State private var isExpanded = LedgerPickerLaunch.startsExpanded("time")
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.ledgerRowDividers) private var rowDividers
 
@@ -244,5 +244,17 @@ private struct LedgerClockWheel: View {
         .labelsHidden()
         .frame(maxWidth: .infinity)
         .clipped()
+    }
+}
+
+/// Debug store-screenshot runs only: a capture can ask the date or time rows
+/// to start open (`-store_screenshot_expand date`). Closed in every other run.
+private enum LedgerPickerLaunch {
+    static func startsExpanded(_ picker: String) -> Bool {
+        #if DEBUG
+        StoreScreenshotSeed.expands(picker)
+        #else
+        false
+        #endif
     }
 }

@@ -59,9 +59,13 @@ private struct DashboardTrendChart: View {
         .frame(height: 120)
         .chartXAxis(.hidden)
         .chartYAxis {
-            AxisMarks(position: .leading) { _ in
+            AxisMarks(position: .leading) { value in
                 AxisGridLine().foregroundStyle(Ledger.hairline)
-                AxisValueLabel()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(MacroFormat.nutrient(number))
+                    }
+                }
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }

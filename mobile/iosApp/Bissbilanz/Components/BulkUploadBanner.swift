@@ -23,7 +23,7 @@ struct BulkUploadBanner: View {
                         if let detail {
                             Text(detail)
                                 .font(.ledger(.footnote))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Ledger.secondary)
                                 .lineLimit(2)
                         }
                     }

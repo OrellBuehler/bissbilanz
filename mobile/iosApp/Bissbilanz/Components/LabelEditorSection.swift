@@ -67,21 +67,21 @@ private struct LabelEditorRow: View {
     let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .ledgerType(.bodyDense)
-                .foregroundStyle(Ledger.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            LedgerIconButton(
-                systemImage: "minus.circle",
-                accessibilityLabel: "\(L10n.removeLabel): \(label)",
-                tint: Ledger.destructive,
-                action: onRemove
-            )
-            .padding(.trailing, -10)
+        // Always its own hairline: in the recipe editor the whole group is
+        // one list row.
+        LedgerRowFrame(divider: true) {
+            HStack(spacing: 8) {
+                LedgerRowLabel(label: label)
+                LedgerIconButton(
+                    systemImage: "minus.circle",
+                    accessibilityLabel: "\(L10n.removeLabel): \(label)",
+                    tint: Ledger.destructive,
+                    action: onRemove
+                )
+                .padding(.vertical, -8)
+                .padding(.trailing, -10)
+            }
         }
-        .frame(minHeight: Ledger.Metric.rowHeight)
-        .ledgerDivider()
     }
 }
 

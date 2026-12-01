@@ -53,10 +53,6 @@ extension L10n {
         localized("ledger_recipes_new_recipe", en: "New recipe", de: "Neues Rezept")
     }
 
-    static var ledgerRecipesCookingForThisStep: String {
-        localized("ledger_recipes_cooking_for_this_step", en: "For this step", de: "Für diesen Schritt")
-    }
-
     static func ledgerRecipesCookingProgress(_ page: Int, of total: Int) -> String {
         localized(
             "ledger_recipes_cooking_progress",

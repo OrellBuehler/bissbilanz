@@ -39,6 +39,20 @@ enum Ledger {
     static let activity = Color(uiColor: UI.activity)
     static let fasting = Color(uiColor: UI.fasting)
 
+    /// The official Nutri-Score letter colours, A to E, the same in both
+    /// appearances (they are a public scale, not part of the palette).
+    static let nutriScore: [Color] = ([0x038141, 0x85BB2F, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(fixed)
+    /// The NOVA group colours, 1 to 4, as Open Food Facts draws them.
+    static let nova: [Color] = ([0x038141, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(fixed)
+    /// Readable text on each Nutri-Score colour: light ink on the light ones.
+    static let onNutriScore: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(fixed)
+    /// Readable text on each NOVA colour.
+    static let onNova: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(fixed)
+
+    private static func fixed(_ hex: UInt32) -> Color {
+        Color(uiColor: .ledger(light: hex, dark: hex))
+    }
+
     /// The same tokens as `UIColor`, for the UIKit appearance proxies.
     enum UI {
         static var ground: UIColor { .ledger(light: 0xFFFFFF, dark: 0x0C0E11) }

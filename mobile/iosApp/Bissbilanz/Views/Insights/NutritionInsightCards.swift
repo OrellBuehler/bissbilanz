@@ -117,7 +117,7 @@ private struct NOVASplit: View {
             Text(label)
                 .ledgerType(.label)
                 .foregroundStyle(Ledger.secondary)
-            Text("\(pct.rounded0)%")
+            Text(verbatim: "\(pct.rounded0)%")
                 .ledgerType(.metaLarge)
                 .foregroundStyle(Ledger.ink)
         }

@@ -59,38 +59,27 @@ struct LogRecipeAmountGroup: View {
     @Binding var gramsText: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerSectionHeader(L10n.amount)
+        LedgerFormSection(L10n.amount) {
             if hasWeight {
                 LedgerSegmentedRange(
                     selection: $logByWeight,
                     options: [false, true],
                     label: { $0 ? L10n.logByWeight : L10n.logByServings },
-                    accessibilityLabel: L10n.amount
+                    accessibilityLabel: L10n.amount,
+                    isNumeric: false
                 )
                 .padding(.top, 14)
                 .padding(.bottom, 6)
             }
             if logByWeight, hasWeight {
-                LedgerFieldRow(L10n.gramsEaten, fieldWidth: 96) {
-                    HStack(spacing: 4) {
-                        TextField("0", text: $gramsText)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .ledgerType(.rowValueLarge)
-                            .accessibilityLabel(L10n.gramsEaten)
-                        Text("g")
-                            .ledgerType(.rowValueLarge)
-                            .foregroundStyle(Ledger.secondary)
-                            .accessibilityHidden(true)
-                    }
+                LedgerFieldRow(L10n.gramsEaten, suffix: "g", fieldWidth: 112) {
+                    TextField("0", text: $gramsText)
+                        .keyboardType(.decimalPad)
                 }
-                .ledgerDivider()
             } else {
-                ServingsField(servings: $servings)
-                    .ledgerType(.bodyDense)
-                    .padding(.vertical, 8)
-                    .ledgerDivider()
+                LedgerFormRow(L10n.servings) {
+                    ServingsField(servings: $servings, height: Ledger.Metric.controlHeight)
+                }
             }
         }
     }
@@ -104,17 +93,9 @@ struct LogRecipeWhenGroup: View {
     @Binding var eatenTime: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LedgerSectionHeader(L10n.ledgerRecipesWhen)
-            LedgerChoiceRow(
-                L10n.meal,
-                selection: $mealType,
-                options: mealTypes,
-                title: { L10n.mealName($0) }
-            )
-            .ledgerDivider()
+        LedgerFormSection(L10n.ledgerRecipesWhen) {
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
             LedgerDateRow(L10n.date, selection: $date)
-                .ledgerDivider()
             LedgerTimeRow(L10n.time, selection: $eatenTime)
         }
     }
@@ -125,13 +106,6 @@ struct LogRecipeNotesGroup: View {
     @Binding var notes: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LedgerSectionHeader(L10n.notes)
-            LedgerFieldChrome {
-                TextField(L10n.notes, text: $notes, axis: .vertical)
-                    .lineLimit(2 ... 4)
-                    .padding(.vertical, 12)
-            }
-        }
+        LedgerTextAreaSection(L10n.notes, text: $notes)
     }
 }

@@ -48,9 +48,11 @@ struct FoodDetailView: View {
     @State private var mergeTarget: Food?
     @State private var mergeCandidates: FoodMergeCandidates?
 
-    /// The quarter-serving nudge of the amount stepper and its bounds.
-    private static let servingStep = 0.25
-    private static let servingRange = 0.25 ... 100.0
+    /// The half-serving nudge of the amount stepper and its bounds (as on
+    /// Android); a typed amount may be any positive one up to the maximum.
+    private static let servingStep = 0.5
+    private static let servingRange = 0.5 ... 100.0
+    private static let typedRange = 0.01 ... 100.0
 
     /// The meal "Log to …" files under: the one the clock suggests.
     private var logMeal: String {
@@ -73,6 +75,8 @@ struct FoodDetailView: View {
             }
         }
         .ledgerScreenBackground()
+        // The stepper takes a typed amount; its decimal pad needs a Done.
+        .keyboardDismissable()
         .safeAreaInset(edge: .bottom) {
             if let food, !isLoading, error == nil {
                 logBar(food)
@@ -81,13 +85,11 @@ struct FoodDetailView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showsCloseButton ? .hidden : .automatic, for: .navigationBar)
-        .toolbar {
-            // Pushed (from the log form or a recipe): the system back button
-            // stays, the actions sit in the bar.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if !showsCloseButton, let food {
-                    actions(food)
-                }
+        // Pushed: the system back button stays, the actions sit in the bar
+        // without the glass capsule.
+        .ledgerToolbarActions {
+            if !showsCloseButton, let food {
+                actions(food)
             }
         }
         .sheet(isPresented: $showEditSheet) {
@@ -248,7 +250,14 @@ struct FoodDetailView: View {
                 canIncrement: servings < Self.servingRange.upperBound,
                 height: Ledger.Metric.largeControlHeight,
                 onDecrement: { stepServings(by: -Self.servingStep) },
-                onIncrement: { stepServings(by: Self.servingStep) }
+                onIncrement: { stepServings(by: Self.servingStep) },
+                entry: LedgerStepperEntry(
+                    number: MacroFormat.nutrient(food.servingSize * servings),
+                    suffix: food.servingUnit.displayName
+                ) { amount in
+                    guard food.servingSize > 0 else { return }
+                    servings = min(max(amount / food.servingSize, Self.typedRange.lowerBound), Self.typedRange.upperBound)
+                }
             )
             Button(L10n.ledgerLogToMeal(L10n.mealName(logMeal))) {
                 Task { await logNow(food) }
@@ -548,7 +557,7 @@ private struct FoodDetailLedgers: View {
             FoodNutrientLedger(title: L10n.vitamins, nutrients: scaled(food.vitaminNutrients))
             FoodNutrientLedger(title: L10n.other, nutrients: scaled(food.otherNutrients))
             if FoodQualityRows.hasContent(food) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
                     LedgerSectionHeader(L10n.quality)
                     FoodQualityRows(food: food)
                 }

@@ -275,19 +275,15 @@ private struct RecipeAmountInput: View {
                     selection: $mode,
                     options: [RecipeScaleMode.servings, .grams],
                     label: { $0 == .grams ? L10n.logByWeight : L10n.logByServings },
-                    accessibilityLabel: L10n.amount
+                    accessibilityLabel: L10n.amount,
+                    isNumeric: false
                 )
             }
-            VStack(alignment: .leading, spacing: 0) {
-                LedgerSectionHeader(L10n.amount)
-                LedgerFieldRow(L10n.amount, supportingText: amountHint, fieldWidth: 104) {
+            LedgerFormSection(L10n.amount) {
+                LedgerFieldRow(L10n.amount, supportingText: amountHint, fieldWidth: 112) {
                     TextField("", text: $amountText)
                         .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .ledgerType(.rowValueLarge)
-                        .accessibilityLabel(L10n.amount)
                 }
-                .ledgerDivider()
             }
         }
     }

@@ -79,22 +79,18 @@ struct PendingSyncView: View {
                 }
             }
             Color.clear
-                .ledgerListEnd()
+                .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
         }
         .ledgerList()
         .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle(L10n.pendingChanges)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .ledgerToolbarActions {
             if !pending.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        syncManager.retryNow()
-                    } label: {
-                        Label(L10n.retryNow, systemImage: "arrow.clockwise")
-                    }
-                    .disabled(syncManager.isSyncing)
+                LedgerIconButton(systemImage: "arrow.clockwise", accessibilityLabel: L10n.retryNow) {
+                    syncManager.retryNow()
                 }
+                .disabled(syncManager.isSyncing)
             }
         }
         .sheet(item: $selected) { selection in

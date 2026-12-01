@@ -11,6 +11,9 @@ struct RecipeSuggestionsView: View {
     @Environment(GoalsRepository.self) private var goalsRepository
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(PreferencesRepository.self) private var preferencesRepository
+    /// Pushed (the dashboard's card, Settings) rather than a tab root: the
+    /// native bar stays then, with its back button and title.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var recipes: [Recipe] = []
     @State private var goals: Goals?
@@ -84,17 +87,19 @@ struct RecipeSuggestionsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    LedgerScreenHeader(title: L10n.recipeSuggestions)
-                        .padding(.top, 16)
+                    if !isPresented {
+                        LedgerScreenHeader(title: L10n.recipeSuggestions)
+                    }
                     content
                 }
+                .padding(.top, isPresented ? 12 : 16)
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.bottom, 24)
             }
             .ledgerScreenBackground()
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.recipeSuggestions)
-            .toolbar(.hidden, for: .navigationBar)
+            .ledgerNavigationBar(isRoot: !isPresented)
             .refreshable { await load() }
             .task { await load() }
             .sheet(item: $pendingLog) { pending in

@@ -18,7 +18,7 @@ func formatSleepQuality(_ quality: Double) -> String {
 
 /// Hours with one decimal, the figure style of a sleep duration ("7.5").
 func formatSleepHours(_ minutes: Int) -> String {
-    String(format: "%.1f", Double(minutes) / 60)
+    MacroFormat.fixed(Double(minutes) / 60, digits: 1)
 }
 
 struct SleepView: View {
@@ -50,7 +50,7 @@ struct SleepView: View {
             List {
                 if !isPresented {
                     LedgerScreenHeader(title: L10n.sleep) {
-                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logSleep) {
+                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logSleep, tint: Ledger.accent) {
                             showAddSheet = true
                         }
                     }
@@ -105,22 +105,17 @@ struct SleepView: View {
                     }
                 }
                 Color.clear
-                    .ledgerListEnd()
+                    .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.sleep)
             .ledgerNavigationBar(isRoot: !isPresented)
-            .toolbar {
+            .ledgerToolbarActions {
                 if isPresented {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            showAddSheet = true
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel(L10n.logSleep)
+                    LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logSleep, tint: Ledger.accent) {
+                        showAddSheet = true
                     }
                 }
             }
@@ -237,7 +232,7 @@ private struct SleepHeadline: View {
             LedgerMacroColumn(
                 id: "quality",
                 label: L10n.ledgerBodyAvgQuality,
-                value: String(format: "%.1f", avgQuality),
+                value: MacroFormat.fixed(avgQuality, digits: 1),
                 suffix: "/10"
             ),
         ]
@@ -378,9 +373,13 @@ private struct SleepQualityChart: View {
         }
         .chartYScale(domain: 0 ... 10)
         .chartYAxis {
-            AxisMarks(position: .leading, values: [0.0, 5.0, 10.0]) { _ in
+            AxisMarks(position: .leading, values: [0.0, 5.0, 10.0]) { value in
                 AxisGridLine().foregroundStyle(Ledger.hairline)
-                AxisValueLabel()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(MacroFormat.nutrient(number))
+                    }
+                }
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
@@ -431,7 +430,7 @@ struct SleepEntryRow: View {
                     Text(formatSleepDuration(entry.durationMinutes))
                         .ledgerType(.rowValueLarge)
                         .foregroundStyle(Ledger.ink)
-                    Text("\(formatSleepQuality(entry.quality))/10")
+                    Text(verbatim: "\(formatSleepQuality(entry.quality))/10")
                         .ledgerType(.meta)
                         .foregroundStyle(Ledger.secondary)
                 }
@@ -484,7 +483,7 @@ struct SleepHistoryView: View {
                 }
             }
             Color.clear
-                .ledgerListEnd()
+                .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
         }
         .ledgerList()
         .navigationTitle(L10n.history)
@@ -731,8 +730,8 @@ struct AddSleepSheet: View {
 }
 
 /// The sleep sheet's rows: the day, the duration as hours and minutes in
-/// outlined mono fields, the quality on a stepper, bed and wake times, the
-/// wake-ups and a note.
+/// outlined mono fields, the quality on a slider, bed and wake times, the
+/// wake-ups and a note, as on Android.
 private struct AddSleepFields: View {
     @Binding var hours: Int
     @Binding var minutes: Int
@@ -749,25 +748,9 @@ private struct AddSleepFields: View {
             .ledgerListRow()
         SleepDurationRow(hours: $hours, minutes: $minutes)
             .ledgerListRow()
-        HStack(spacing: 12) {
-            Text(L10n.sleepQuality)
-                .ledgerType(.bodyDense)
-                .foregroundStyle(Ledger.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            LedgerStepper(
-                value: "\(Int(quality))/10",
-                accessibilityLabel: L10n.sleepQuality,
-                canDecrement: quality > 1,
-                canIncrement: quality < 10,
-                onDecrement: { quality = max(quality.rounded() - 1, 1) },
-                onIncrement: { quality = min(quality.rounded() + 1, 10) }
-            )
-        }
-        .padding(.vertical, 8)
-        .ledgerListRow()
-        Toggle(L10n.bedAndWakeTimes, isOn: $timesEnabled)
-            .ledgerType(.bodyDense)
-            .frame(minHeight: 48)
+        SleepQualityRow(quality: $quality)
+            .ledgerListRow()
+        LedgerToggleRow(L10n.bedAndWakeTimes, isOn: $timesEnabled)
             .ledgerListRow()
         if timesEnabled {
             LedgerTimeRow(L10n.bedtime, selection: $bedtime)
@@ -775,27 +758,58 @@ private struct AddSleepFields: View {
             LedgerTimeRow(L10n.wakeTime, selection: $wakeTime)
                 .ledgerListRow()
         }
-        LedgerFieldRow(L10n.wakeUps, fieldWidth: 80) {
+        LedgerFieldRow(L10n.wakeUps, fieldWidth: 96) {
             TextField("0", text: $wakeUps)
                 .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .ledgerType(.rowValueLarge)
-                .accessibilityLabel(L10n.wakeUps)
         }
         .ledgerListRow()
-        TextField(L10n.notes, text: $notes, axis: .vertical)
-            .lineLimit(1 ... 4)
-            .ledgerOutlinedField()
+        LedgerTextArea(title: L10n.notes, text: $notes)
             .ledgerBlockRow(top: 16)
     }
 }
 
-/// "Duration" with the hours and minutes in two outlined mono fields.
+/// "Quality" with its mono score, the Ledger slider from 1 to 10, and the
+/// two ends of the scale under it.
+private struct SleepQualityRow: View {
+    @Binding var quality: Double
+
+    private var score: String {
+        "\(Int(quality.rounded()))/10"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                LedgerRowLabel(label: L10n.sleepQuality)
+                Text(verbatim: score)
+                    .ledgerType(.rowValueLarge)
+                    .foregroundStyle(Ledger.ink)
+                    .accessibilityHidden(true)
+            }
+            LedgerSlider(
+                value: $quality,
+                range: 1 ... 10,
+                step: 1,
+                accessibilityLabel: L10n.sleepQuality,
+                accessibilityValue: score
+            )
+            HStack {
+                Text(L10n.sleepQualityPoor)
+                Spacer(minLength: 8)
+                Text(L10n.sleepQualityGreat)
+            }
+            .ledgerType(.label)
+            .foregroundStyle(Ledger.secondary)
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+/// "Duration" with the hours and minutes in two compact mono fields.
 private struct SleepDurationRow: View {
     @Binding var hours: Int
     @Binding var minutes: Int
-
-    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 76
 
     /// Digits only, clamped to the field's range; an emptied field reads 0.
     private func digits(_ binding: Binding<Int>, max upper: Int) -> Binding<String> {
@@ -809,31 +823,27 @@ private struct SleepDurationRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(L10n.sleepDuration)
-                .ledgerType(.bodyDense)
-                .foregroundStyle(Ledger.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            field(digits($hours, max: 23), unit: L10n.ledgerBodyHoursUnit, label: L10n.hours)
-            field(digits($minutes, max: 59), unit: L10n.minutesShort, label: L10n.minutes)
-        }
-        .padding(.vertical, 8)
-    }
-
-    private func field(_ text: Binding<String>, unit: String, label: String) -> some View {
-        LedgerFieldChrome {
-            HStack(spacing: 4) {
-                TextField("0", text: text)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .ledgerType(.rowValueLarge)
-                    .accessibilityLabel(label)
-                Text(unit)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
+        LedgerFormRow(L10n.sleepDuration) {
+            HStack(spacing: 8) {
+                SleepDurationField(text: digits($hours, max: 23), unit: L10n.ledgerBodyHoursUnit, label: L10n.hours)
+                SleepDurationField(text: digits($minutes, max: 59), unit: L10n.minutesShort, label: L10n.minutes)
             }
         }
-        .controlSize(.small)
+    }
+}
+
+private struct SleepDurationField: View {
+    @Binding var text: String
+    let unit: String
+    let label: String
+
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 80
+
+    var body: some View {
+        LedgerCompactField(label: label, suffix: unit) {
+            TextField("0", text: $text)
+                .keyboardType(.numberPad)
+        }
         .frame(width: fieldWidth)
     }
 }

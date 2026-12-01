@@ -31,7 +31,7 @@ struct SupplementsView: View {
                         LedgerIconButton(systemImage: "clock.arrow.circlepath", accessibilityLabel: L10n.supplementHistory) {
                             showsHistory = true
                         }
-                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.createSupplement) {
+                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.createSupplement, tint: Ledger.accent) {
                             showCreateSheet = true
                         }
                         .padding(.trailing, -10)
@@ -82,31 +82,20 @@ struct SupplementsView: View {
                     }
                 }
                 Color.clear
-                    .ledgerListEnd()
+                    .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.supplements)
             .ledgerNavigationBar(isRoot: !isPresented)
-            .toolbar {
+            .ledgerToolbarActions {
                 if isPresented {
-                    ToolbarItem(placement: .primaryAction) {
-                        HStack(spacing: 12) {
-                            Button {
-                                showsHistory = true
-                            } label: {
-                                Image(systemName: "clock.arrow.circlepath")
-                            }
-                            .accessibilityLabel(L10n.supplementHistory)
-
-                            Button {
-                                showCreateSheet = true
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel(L10n.createSupplement)
-                        }
+                    LedgerIconButton(systemImage: "clock.arrow.circlepath", accessibilityLabel: L10n.supplementHistory) {
+                        showsHistory = true
+                    }
+                    LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.createSupplement, tint: Ledger.accent) {
+                        showCreateSheet = true
                     }
                 }
             }
@@ -210,7 +199,7 @@ private struct SupplementsHeadline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(taken)/\(total)")
+                Text(verbatim: "\(taken)/\(total)")
                     .ledgerType(.figure)
                     .foregroundStyle(Ledger.ink)
                     .contentTransition(.numericText(value: Double(taken)))

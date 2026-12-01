@@ -263,7 +263,7 @@ struct InsightShareLegend: View {
                 .foregroundStyle(Ledger.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text("\(share)%")
+            Text(verbatim: "\(share)%")
                 .ledgerType(.metaLarge)
                 .foregroundStyle(Ledger.ink)
         }

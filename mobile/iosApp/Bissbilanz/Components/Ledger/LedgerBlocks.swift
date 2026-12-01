@@ -159,7 +159,7 @@ struct LedgerRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        LedgerLabelValueLayout {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(label)
                     .ledgerType(labelType)
@@ -177,8 +177,8 @@ struct LedgerRow: View {
             Text(value)
                 .ledgerType(valueType)
                 .foregroundStyle(valueColor)
-                .lineLimit(1)
-                .fixedSize()
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
         }
         .padding(.vertical, 8)
         .frame(minHeight: minHeight * scale)
@@ -186,6 +186,46 @@ struct LedgerRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([label, suffix].compactMap { $0 }.joined(separator: " "))
         .accessibilityValue(value)
+    }
+}
+
+/// A label and a value side by side: the value takes its one-line width (a
+/// number never wraps), up to 60 % of the row; a longer text value wraps to a
+/// second line inside that share instead of running off the row, and the
+/// label keeps the rest.
+struct LedgerLabelValueLayout: Layout {
+    var spacing: CGFloat = 12
+    var maxValueShare: CGFloat = 0.6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? (ideal[0].width + spacing + ideal[1].width)
+        let widths = columnWidths(total: width, valueIdeal: ideal[1].width)
+        let labelHeight = subviews[0].sizeThatFits(ProposedViewSize(width: widths.label, height: nil)).height
+        let valueHeight = subviews[1].sizeThatFits(ProposedViewSize(width: widths.value, height: nil)).height
+        return CGSize(width: width, height: max(labelHeight, valueHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        guard subviews.count == 2 else { return }
+        let widths = columnWidths(total: bounds.width, valueIdeal: subviews[1].sizeThatFits(.unspecified).width)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.midY),
+            anchor: .leading,
+            proposal: ProposedViewSize(width: widths.label, height: nil)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.maxX, y: bounds.midY),
+            anchor: .trailing,
+            proposal: ProposedViewSize(width: widths.value, height: nil)
+        )
+    }
+
+    private func columnWidths(total: CGFloat, valueIdeal: CGFloat) -> (label: CGFloat, value: CGFloat) {
+        let available = max(total - spacing, 0)
+        let value = min(valueIdeal, available * maxValueShare)
+        return (available - value, value)
     }
 }
 

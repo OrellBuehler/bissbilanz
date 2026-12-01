@@ -4,6 +4,8 @@ import SwiftUI
 /// title, and the 7d / 30d / 90d range on the right.
 struct InsightsHeader: View {
     @Binding var range: Int
+    /// Off when the screen is pushed and the navigation bar carries the title.
+    var showsTitle = true
 
     private static let ranges = [7, 30, 90]
 
@@ -14,7 +16,11 @@ struct InsightsHeader: View {
     }
 
     var body: some View {
-        LedgerScreenHeader(eyebrow: eyebrow, title: L10n.insights) {
+        LedgerScreenHeader(eyebrow: eyebrow) {
+            if showsTitle {
+                LedgerTitle(L10n.insights)
+            }
+        } trailing: {
             LedgerSegmentedRange(
                 selection: $range,
                 options: Self.ranges,

@@ -25,7 +25,7 @@ struct SyncConflictBanner: View {
                         .font(.ledger(.subheadline, weight: .semibold))
                     Text(first)
                         .font(.ledger(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Ledger.secondary)
                         .lineLimit(3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

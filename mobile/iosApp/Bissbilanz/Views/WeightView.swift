@@ -261,7 +261,7 @@ struct WeightView: View {
             List {
                 if !isPresented {
                     LedgerScreenHeader(title: L10n.weight) {
-                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logWeight) {
+                        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logWeight, tint: Ledger.accent) {
                             showAddSheet = true
                         }
                     }
@@ -331,22 +331,17 @@ struct WeightView: View {
                     }
                 }
                 Color.clear
-                    .ledgerListEnd()
+                    .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
             }
             .ledgerList()
             .environment(\.defaultMinListRowHeight, 0)
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.weight)
             .ledgerNavigationBar(isRoot: !isPresented)
-            .toolbar {
+            .ledgerToolbarActions {
                 if isPresented {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            showAddSheet = true
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel(L10n.logWeight)
+                    LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.logWeight, tint: Ledger.accent) {
+                        showAddSheet = true
                     }
                 }
             }
@@ -461,7 +456,7 @@ private struct WeightHeadline: View {
                 .ledgerType(.eyebrow)
                 .foregroundStyle(Ledger.secondary)
             LedgerHeroNumber(
-                value: String(format: "%.1f", latest.weightKg),
+                value: MacroFormat.fixed(latest.weightKg, digits: 1),
                 unit: L10n.ledgerKgUnit,
                 valueColor: Ledger.ink,
                 type: .display
@@ -504,7 +499,7 @@ private struct WeightProjectionColumns: View {
                 LedgerMacroColumn(
                     id: id,
                     label: label,
-                    value: String(format: "%.1f", value),
+                    value: MacroFormat.fixed(value, digits: 1),
                     suffix: " " + L10n.ledgerKgUnit,
                     accessibilityValue: MacroFormat.kg(value)
                 )
@@ -724,7 +719,7 @@ private struct WeightChart: View {
                 AxisGridLine().foregroundStyle(Ledger.hairline)
                 AxisValueLabel {
                     if let kg = value.as(Double.self) {
-                        Text(String(format: "%.1f", kg))
+                        Text(MacroFormat.fixed(kg, digits: 1))
                             .font(.ledgerMono(.caption2))
                             .foregroundStyle(Ledger.secondary)
                     }
@@ -782,7 +777,7 @@ struct LedgerShowAllRow: View {
                     .ledgerType(.labelMedium)
                     .foregroundStyle(Ledger.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(count)")
+                Text(verbatim: "\(count)")
                     .ledgerType(.rowValue)
                     .foregroundStyle(Ledger.secondary)
                 Image(systemName: "chevron.right")
@@ -894,7 +889,7 @@ struct WeightHistoryView: View {
                 }
             }
             Color.clear
-                .ledgerListEnd()
+                .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
         }
         .ledgerList()
         .navigationTitle(L10n.history)
@@ -1061,24 +1056,14 @@ private struct AddWeightFields: View {
     @Binding var notes: String
 
     var body: some View {
-        LedgerFieldRow(L10n.weight, fieldWidth: 132) {
-            HStack(spacing: 6) {
-                TextField("0.0", text: $weight)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .ledgerType(.rowValueLarge)
-                    .accessibilityLabel(L10n.weight)
-                Text(L10n.ledgerKgUnit)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
-            }
+        LedgerFieldRow(L10n.weight, suffix: L10n.ledgerKgUnit, fieldWidth: 132) {
+            TextField("0.0", text: $weight)
+                .keyboardType(.decimalPad)
         }
         .ledgerListRow()
         LedgerDateRow(L10n.date, selection: $date)
             .ledgerListRow()
-        TextField(L10n.notes, text: $notes, axis: .vertical)
-            .lineLimit(1 ... 4)
-            .ledgerOutlinedField()
+        LedgerTextArea(title: L10n.notes, text: $notes)
             .ledgerBlockRow(top: 16)
     }
 }

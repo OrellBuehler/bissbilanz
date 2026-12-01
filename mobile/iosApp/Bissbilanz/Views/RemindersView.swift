@@ -41,14 +41,9 @@ struct RemindersView: View {
         .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle(L10n.remindersTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel(L10n.remindersAdd)
+        .ledgerToolbarActions {
+            LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.remindersAdd, tint: Ledger.accent) {
+                showCreateSheet = true
             }
         }
         .sheet(isPresented: $showCreateSheet) {

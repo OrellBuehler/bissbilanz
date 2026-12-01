@@ -33,7 +33,9 @@ private struct LedgerToggleBody: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        // Borderless keeps the tap inside a `List` in edit mode (the dashboard
+        // layout), where plain buttons in a row stop receiving it.
+        .buttonStyle(.borderless)
         .opacity(isEnabled ? 1 : 0.4)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) {
@@ -156,9 +158,18 @@ struct LedgerFieldChrome<Content: View>: View {
 
 // MARK: - Stepper
 
+/// What makes a stepper's value a field: the number as typed (no unit), the
+/// unit drawn after it, and what to do with a typed amount.
+struct LedgerStepperEntry {
+    let number: String
+    var suffix: String = ""
+    let onCommit: (Double) -> Void
+}
+
 /// Outlined stepper: 44-wide minus and plus around a mono value. Sits
 /// directly beside the primary action it adjusts. VoiceOver treats it as one
-/// adjustable element.
+/// adjustable element. With an `entry` the value is also a field: tapping it
+/// types an exact amount, handed over when the field is left.
 struct LedgerStepper: View {
     let value: String
     let accessibilityLabel: String
@@ -169,6 +180,7 @@ struct LedgerStepper: View {
     var height: CGFloat = Ledger.Metric.controlHeight
     let onDecrement: () -> Void
     let onIncrement: () -> Void
+    var entry: LedgerStepperEntry?
 
     @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 16
@@ -179,15 +191,21 @@ struct LedgerStepper: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            stepButton("minus", enabled: canDecrement, action: onDecrement)
-            Text(value)
-                .ledgerType(.stepper)
-                .foregroundStyle(Ledger.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(minWidth: valueWidth)
-                .contentTransition(.numericText())
-            stepButton("plus", enabled: canIncrement, action: onIncrement)
+            stepButton("minus", label: L10n.ledgerLess, enabled: canDecrement, action: onDecrement)
+            Group {
+                if let entry {
+                    LedgerStepperField(entry: entry, accessibilityLabel: accessibilityLabel)
+                } else {
+                    Text(value)
+                        .ledgerType(.stepper)
+                        .foregroundStyle(Ledger.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .contentTransition(.numericText())
+                }
+            }
+            .frame(minWidth: valueWidth)
+            stepButton("plus", label: L10n.ledgerMore, enabled: canIncrement, action: onIncrement)
         }
         .frame(height: height)
         .background(Ledger.ground, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -195,7 +213,7 @@ struct LedgerStepper: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: entry == nil ? .ignore : .contain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue ?? value)
         .accessibilityAdjustableAction { direction in
@@ -207,7 +225,12 @@ struct LedgerStepper: View {
         }
     }
 
-    private func stepButton(_ systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func stepButton(
+        _ systemImage: String,
+        label: String,
+        enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: glyph, weight: .semibold))
@@ -217,18 +240,69 @@ struct LedgerStepper: View {
         }
         .buttonStyle(.ledgerPress)
         .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The typed value of a `LedgerStepper`: the number in a decimal field, the
+/// unit after it. The field follows the stepper while it is not being edited
+/// and commits a positive amount when editing ends.
+private struct LedgerStepperField: View {
+    let entry: LedgerStepperEntry
+    let accessibilityLabel: String
+
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .subheadline) private var maxFieldWidth: CGFloat = 72
+
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField("", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .ledgerType(.stepper)
+                .foregroundStyle(Ledger.ink)
+                .focused($isFocused)
+                .frame(minWidth: 24, maxWidth: maxFieldWidth)
+                .accessibilityLabel(accessibilityLabel)
+            if !entry.suffix.isEmpty {
+                Text(entry.suffix)
+                    .ledgerType(.stepper)
+                    .foregroundStyle(Ledger.ink)
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 2)
+        .onAppear { text = entry.number }
+        .onChange(of: entry.number) { _, number in
+            // Rewriting the field mid-typing would fight the cursor.
+            if !isFocused { text = number }
+        }
+        .onChange(of: isFocused) { _, focused in
+            guard !focused else { return }
+            if let amount = Double.parseUserInput(text), amount > 0 {
+                entry.onCommit(amount)
+            }
+            text = entry.number
+        }
     }
 }
 
 // MARK: - Segmented range
 
-/// 36 high, 1.5 ink outline, radius 10, mono 13; the selected segment is
-/// solid ink. For short fixed labels such as 7d / 30d / 90d.
+/// 36 high, 1.5 ink outline, radius 10; the selected segment is solid ink.
+/// Mono 13 for short fixed figures such as 7d / 30d / 90d; with
+/// `isNumeric: false` the labels are words in Geist 13 and the segments share
+/// the width the control is given.
 struct LedgerSegmentedRange<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [Value]
     let label: (Value) -> String
     var accessibilityLabel: String?
+    var isNumeric = true
+    /// A segment that cannot be picked right now draws in the tertiary colour.
+    var isEnabled: (Value) -> Bool = { _ in true }
 
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
     @ScaledMetric(relativeTo: .footnote) private var segmentWidth: CGFloat = 48
@@ -251,20 +325,30 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
 
     private func segment(_ option: Value) -> some View {
         let isSelected = option == selection
+        let enabled = isEnabled(option)
         return Button {
             selection = option
         } label: {
             Text(label(option))
-                .ledgerType(isSelected ? .metaLargeStrong : .metaLarge)
-                .foregroundStyle(isSelected ? Ledger.onInk : Ledger.ink)
+                .ledgerType(segmentType(isSelected: isSelected))
+                .foregroundStyle(isSelected ? Ledger.onInk : (enabled ? Ledger.ink : Ledger.tertiary))
                 .lineLimit(1)
-                .frame(minWidth: segmentWidth, maxHeight: .infinity)
-                .padding(.horizontal, 4)
+                .minimumScaleFactor(0.8)
+                .frame(minWidth: segmentWidth, maxWidth: isNumeric ? nil : .infinity, maxHeight: .infinity)
+                .padding(.horizontal, isNumeric ? 4 : 10)
                 .background(isSelected ? Ledger.ink : Ledger.ground)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func segmentType(isSelected: Bool) -> LedgerType {
+        if isNumeric {
+            return isSelected ? .metaLargeStrong : .metaLarge
+        }
+        return isSelected ? .labelStrong : .labelMedium
     }
 }
 

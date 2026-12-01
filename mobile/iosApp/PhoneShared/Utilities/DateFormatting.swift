@@ -129,12 +129,21 @@ enum DateFormatting {
     /// `-app_locale` launch argument); before that, and in the widgets, it is
     /// the first of the device's languages the app ships, else English.
     static var displayLocale: Locale {
+        let region = Locale.current.region?.identifier ?? "CH"
+        return Locale(identifier: "\(appLanguage)_\(region)")
+    }
+
+    /// The app's language alone, for figures: a German app writes "17,5" like
+    /// the Android app, whatever the region's own convention.
+    static var numberLocale: Locale {
+        Locale(identifier: appLanguage)
+    }
+
+    private static var appLanguage: String {
         let shipped = ["en", "de"]
-        let language = UserDefaults.standard.string(forKey: "app_locale")
+        return UserDefaults.standard.string(forKey: "app_locale")
             ?? Locale.preferredLanguages.map { String($0.prefix(2)) }.first { shipped.contains($0) }
             ?? "en"
-        let region = Locale.current.region?.identifier ?? "CH"
-        return Locale(identifier: "\(language)_\(region)")
     }
 
     /// "1 Dec 2026" / "1. Dez. 2026".

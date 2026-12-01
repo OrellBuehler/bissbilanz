@@ -164,7 +164,7 @@ struct DashboardSupplementsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.supplements) {
-                Text("\(takenCount)/\(items.count)")
+                Text(verbatim: "\(takenCount)/\(items.count)")
                     .ledgerType(.rowValueStrong)
                     .foregroundStyle(takenCount == items.count ? Ledger.positive : Ledger.ink)
             }
@@ -188,10 +188,7 @@ private struct DashboardSupplementRow: View {
                     .foregroundStyle(item.taken ? Ledger.secondary : Ledger.ink)
                     .strikethrough(item.taken, color: Ledger.tertiary)
                 Spacer(minLength: 8)
-                Image(systemName: item.taken ? "checkmark.circle.fill" : "circle")
-                    .font(.ledger(.title3))
-                    .foregroundStyle(item.taken ? Ledger.positive : Ledger.tertiary)
-                    .accessibilityHidden(true)
+                LedgerCheckbox(isOn: item.taken)
             }
             .frame(minHeight: Ledger.Metric.touchTarget)
             .ledgerDivider()

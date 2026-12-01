@@ -137,11 +137,9 @@ struct RecipeCookingView: View {
     }
 
     private func stepPage(_ step: RecipeStep, number: Int) -> some View {
-        let mentioned = CookingStepIngredients.mentioned(in: step.text, names: ingredientNames)
-        return CookingStepPage(
+        CookingStepPage(
             step: step,
             number: number,
-            ingredients: mentioned.map { (name: ingredientNames[$0], amount: amount(for: ingredients[$0])) },
             onZoom: { zoomedPhoto = ZoomedPhoto(url: $0) }
         )
     }
@@ -196,30 +194,5 @@ struct RecipeCookingView: View {
         guard holdsIdleTimer else { return }
         UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
         holdsIdleTimer = false
-    }
-}
-
-/// Which of a recipe's ingredients a step's text names. Steps carry no
-/// ingredient links, so this matches words: a word of the step equal to a word
-/// of the food's name, or the start or end of one (German compounds: "Reis" in
-/// "Basmatireis"). Words under four letters are ignored.
-enum CookingStepIngredients {
-    nonisolated static func mentioned(in text: String, names: [String]) -> [Int] {
-        let stepWords = Set(words(text))
-        guard !stepWords.isEmpty else { return [] }
-        return names.indices.filter { index in
-            words(names[index]).contains { nameWord in
-                stepWords.contains { stepWord in
-                    nameWord == stepWord || nameWord.hasPrefix(stepWord) || nameWord.hasSuffix(stepWord)
-                }
-            }
-        }
-    }
-
-    nonisolated static func words(_ text: String) -> [String] {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .split { !$0.isLetter }
-            .map(String.init)
-            .filter { $0.count >= 4 }
     }
 }

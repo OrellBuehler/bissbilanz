@@ -33,6 +33,8 @@ xcrun simctl status_bar "$DEVICE_ID" override \
 # LOGGING       a StoreScreenshotLoggingHook screen (the day log, the log and
 #               entry forms, the food editor and the other logging screens no
 #               link reaches); Favorites opens it over itself
+# EXPAND        "date" or "time": the date or time rows start with their
+#               picker open
 capture() {
   local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
@@ -60,6 +62,9 @@ capture() {
   fi
   if [ -n "${LOGGING:-}" ]; then
     args+=(-store_screenshot_g1 "$LOGGING")
+  fi
+  if [ -n "${EXPAND:-}" ]; then
+    args+=(-store_screenshot_expand "$EXPAND")
   fi
   xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null
   sleep "$SETTLE_SECONDS"
@@ -172,6 +177,19 @@ review_set() {
   SETTINGS_PAGE=chat-preview capture "$locale" chat-preview-dark dark "foods,insights,weight" settings
   APP_MODE=none capture "$locale" login light "foods,insights,weight" home
   APP_MODE=none capture "$locale" login-dark dark "foods,insights,weight" home
+
+  # Screens pushed inside a tab (back button, content and bottom bars above
+  # the tab bar), open pickers and the dark editors.
+  SETTINGS_PAGE=insights capture "$locale" pushed-insights light "foods,weight,sleep" settings
+  SETTINGS_PAGE=insights capture "$locale" pushed-insights-end light "foods,weight,sleep" settings "" "nutrition:weekday_weekend:30"
+  SETTINGS_PAGE=foods capture "$locale" pushed-foods light "insights,weight,sleep" settings
+  SETTINGS_PAGE=fasting capture "$locale" pushed-fasting light "foods,insights,weight" settings
+  SETTINGS_PAGE=food capture "$locale" pushed-food light "foods,insights,weight" settings
+  SETTINGS_PAGE=food capture "$locale" pushed-food-dark dark "foods,insights,weight" settings
+  EXPAND=date capture_logging "$locale" log-form-date light log-form
+  EXPAND=time capture_logging "$locale" entry-edit-time dark entry-edit
+  capture_logging "$locale" entry-edit-dark dark entry-edit
+  capture_logging "$locale" quick-entry-dark dark quick-entry
 }
 
 # The first launch after an install is slow enough to be captured blank, so

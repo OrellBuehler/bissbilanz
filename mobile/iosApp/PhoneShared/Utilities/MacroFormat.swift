@@ -2,16 +2,18 @@ import Foundation
 
 /// Canonical number formatting for macro/nutrient displays, consolidated out
 /// of several near-identical ad-hoc implementations across the app and
-/// widget extension (both compile `PhoneShared/`).
+/// widget extension (both compile `PhoneShared/`). Figures are never grouped
+/// ("2001", not "2'001"); a fraction takes the decimal separator of the app's
+/// language ("17,5" in German, `DateFormatting.numberLocale`).
 enum MacroFormat {
     /// Whole number when the value has no fractional part (and stays under
     /// 10,000), otherwise one decimal place. Mirrors the original rule from
     /// `NutrientRow.formattedValue`.
-    static func nutrient(_ value: Double) -> String {
+    static func nutrient(_ value: Double, locale: Locale = DateFormatting.numberLocale) -> String {
         if value == value.rounded(), value < 10000 {
             return "\(Int(value))"
         }
-        return String(format: "%.1f", value)
+        return decimal(String(format: "%.1f", value), locale: locale)
     }
 
     /// Rounds to the nearest whole number — used for calorie (and other
@@ -22,8 +24,8 @@ enum MacroFormat {
 
     /// One decimal place with a "kg" suffix. Pass `signed: true` to force a
     /// leading sign on positive values (e.g. weight deltas).
-    static func kg(_ value: Double, signed: Bool = false) -> String {
-        signed ? String(format: "%+.1f kg", value) : String(format: "%.1f kg", value)
+    static func kg(_ value: Double, signed: Bool = false, locale: Locale = DateFormatting.numberLocale) -> String {
+        decimal(signed ? String(format: "%+.1f kg", value) : String(format: "%.1f kg", value), locale: locale)
     }
 
     /// Whole-number percent with a trailing "%". `value` is expected to
@@ -36,7 +38,18 @@ enum MacroFormat {
     /// as they need. The old "%.2g" kept only two significant digits, which
     /// was fine while multipliers moved in quarters but rendered 12.5x as
     /// "12" once arbitrary ones became possible.
-    static func servings(_ value: Double) -> String {
-        value == value.rounded() ? "\(Int(value))" : String(format: "%g", value)
+    static func servings(_ value: Double, locale: Locale = DateFormatting.numberLocale) -> String {
+        value == value.rounded() ? "\(Int(value))" : decimal(String(format: "%g", value), locale: locale)
+    }
+
+    /// `value` to `digits` decimal places ("76.8" / "76,8").
+    static func fixed(_ value: Double, digits: Int, locale: Locale = DateFormatting.numberLocale) -> String {
+        decimal(String(format: "%.\(digits)f", value), locale: locale)
+    }
+
+    /// `text`, formatted with a point, with the locale's decimal separator.
+    private static func decimal(_ text: String, locale: Locale) -> String {
+        let separator = locale.decimalSeparator ?? "."
+        return separator == "." ? text : text.replacingOccurrences(of: ".", with: separator)
     }
 }

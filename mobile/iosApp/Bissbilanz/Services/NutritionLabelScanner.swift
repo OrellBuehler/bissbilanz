@@ -16,7 +16,7 @@ import Vision
 /// - **iOS 26+** `RecognizeDocumentsRequest` returns native table structure
 ///   (rows/columns/cells), which is far more reliable for a tabular panel. It
 ///   is `#if compiler(>=6.2)` gated so the project still builds against the
-///   iOS 18 SDK (Xcode 16), mirroring `LiquidGlass.swift`. When it yields no
+///   iOS 18 SDK (Xcode 16), mirroring `ledgerToolbarActions`. When it yields no
 ///   usable table, recognition falls back to the line path.
 /// - **iOS 27+** sends the photo straight to Foundation Models as an
 ///   `Attachment` (real language understanding of the whole panel, not

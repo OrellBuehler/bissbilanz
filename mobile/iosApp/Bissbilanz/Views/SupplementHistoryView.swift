@@ -32,7 +32,7 @@ struct SupplementHistoryView: View {
                     .ledgerBlockRow()
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(history.count)")
+                    Text(verbatim: "\(history.count)")
                         .ledgerType(.figure)
                         .foregroundStyle(Ledger.ink)
                     Text(L10n.taken)
@@ -46,7 +46,7 @@ struct SupplementHistoryView: View {
                 }
             }
             Color.clear
-                .ledgerListEnd()
+                .ledgerBlockRow(top: 0, bottom: Ledger.Metric.screenPadding)
         }
         .ledgerList()
         .environment(\.defaultMinListRowHeight, 0)

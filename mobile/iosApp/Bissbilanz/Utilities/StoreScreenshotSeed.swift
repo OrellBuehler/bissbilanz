@@ -28,6 +28,15 @@ enum StoreScreenshotSeed {
     nonisolated static func presents(_ name: String) -> Bool {
         isRequested && UserDefaults.standard.string(forKey: presentKey) == name
     }
+
+    /// `UserDefaults` key for the in-place pickers ("date", "time") that open
+    /// on launch, so a capture shows the calendar or the wheels.
+    nonisolated static let expandKey = "store_screenshot_expand"
+
+    /// Whether this screenshot launch opens the date or time rows' pickers.
+    nonisolated static func expands(_ picker: String) -> Bool {
+        isRequested && UserDefaults.standard.string(forKey: expandKey) == picker
+    }
     static let oatsRecipeId = "demo-recipe-oats"
 
     nonisolated static var isRequested: Bool {

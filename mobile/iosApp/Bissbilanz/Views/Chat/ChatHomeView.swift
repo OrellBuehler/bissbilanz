@@ -46,14 +46,10 @@ struct ChatHomeView: View {
         // A tab root draws its own header; pushed (from Settings or Today) the
         // native bar stays for the back button and carries New chat.
         .toolbar(isPushed ? .automatic : .hidden, for: .navigationBar)
-        .toolbar {
+        .ledgerToolbarActions {
             if isPushed, !appModeManager.isLocal {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        openChat = store.startNewChat()
-                    } label: {
-                        Label(L10n.chatNewChat, systemImage: ChatSymbols.newChat)
-                    }
+                LedgerIconButton(systemImage: ChatSymbols.newChat, accessibilityLabel: L10n.chatNewChat) {
+                    openChat = store.startNewChat()
                 }
             }
         }

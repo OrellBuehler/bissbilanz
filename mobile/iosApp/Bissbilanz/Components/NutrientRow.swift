@@ -12,7 +12,7 @@ struct NutrientRow: View {
                 .ledgerType(.bodyDense)
                 .foregroundStyle(color)
             Spacer()
-            Text("\(MacroFormat.nutrient(value)) \(unit)")
+            Text(verbatim: "\(MacroFormat.nutrient(value)) \(unit)")
                 .ledgerType(.rowValue)
                 .foregroundStyle(Ledger.secondary)
         }

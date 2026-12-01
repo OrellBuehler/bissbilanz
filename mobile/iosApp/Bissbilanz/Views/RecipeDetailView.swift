@@ -69,6 +69,8 @@ struct RecipeDetailView: View {
             }
         }
         .ledgerScreenBackground()
+        // The stepper takes a typed amount; its decimal pad needs a Done.
+        .keyboardDismissable()
         .safeAreaInset(edge: .bottom) {
             if let recipe, !isLoading, error == nil {
                 logBar(recipe)
@@ -77,13 +79,11 @@ struct RecipeDetailView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showsCloseButton ? .hidden : .automatic, for: .navigationBar)
-        .toolbar {
-            // Pushed (from the list or a where-used sheet): the system back
-            // button stays, the actions sit in the bar.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if !showsCloseButton, let recipe {
-                    actions(recipe)
-                }
+        // Pushed: the system back button stays, the actions sit in the bar
+        // without the glass capsule.
+        .ledgerToolbarActions {
+            if !showsCloseButton, let recipe {
+                actions(recipe)
             }
         }
         .sheet(isPresented: $showShareSheet) {
@@ -197,7 +197,10 @@ struct RecipeDetailView: View {
                 canIncrement: servings < Self.servingRange.upperBound,
                 height: Ledger.Metric.largeControlHeight,
                 onDecrement: { stepServings(by: -Self.servingStep) },
-                onIncrement: { stepServings(by: Self.servingStep) }
+                onIncrement: { stepServings(by: Self.servingStep) },
+                entry: LedgerStepperEntry(number: MacroFormat.servings(servings), suffix: "\u{00D7}") { amount in
+                    servings = min(max(amount, 0.01), Self.servingRange.upperBound)
+                }
             )
             Button(L10n.ledgerLogToMeal(L10n.mealName(logMeal))) {
                 Task { await logNow(recipe) }
@@ -552,7 +555,7 @@ private struct RecipeStepRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Text("\(number)")
+            Text(verbatim: "\(number)")
                 .ledgerType(.rowValueStrong)
                 .foregroundStyle(Ledger.ink)
                 .frame(minWidth: numberWidth, alignment: .leading)

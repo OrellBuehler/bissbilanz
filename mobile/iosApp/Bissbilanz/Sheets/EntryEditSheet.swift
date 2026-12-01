@@ -200,6 +200,7 @@ struct EntryEditSheet: View {
             .ledgerScreenBackground()
             .safeAreaInset(edge: .bottom) {
                 LedgerBottomBar {
+                    ServingsField(servings: $servings)
                     Button(L10n.save) {
                         Task { await save() }
                     }
@@ -291,7 +292,8 @@ struct EntryEditSheet: View {
     }
 }
 
-/// Meal, servings, the amount they make, date and time of the edited entry.
+/// Meal, the amount the servings make (the stepper is in the bottom bar),
+/// date and time of the edited entry.
 private struct EntryEditInputs: View {
     @Binding var servings: Double
     @Binding var mealType: String
@@ -304,21 +306,12 @@ private struct EntryEditInputs: View {
     var body: some View {
         LedgerFormSection(L10n.ledgerEntryGroup) {
             LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
-            ServingsField(servings: $servings)
-                .ledgerType(.bodyDense)
-                .padding(.vertical, 6)
-                .frame(minHeight: Ledger.Metric.fieldHeight)
-                .ledgerDivider()
             if let servingSizeText {
-                VStack(alignment: .leading, spacing: 0) {
-                    LedgerRow(label: L10n.servingSize, value: servingSizeText, showsDivider: !isEstimated)
-                    if isEstimated {
-                        LedgerFormNote(L10n.servingSizeEstimated)
-                            .padding(.bottom, 10)
-                            .ledgerDivider()
-                    }
-                }
-                .accessibilityElement(children: .combine)
+                LedgerValueRow(
+                    label: L10n.servingSize,
+                    value: servingSizeText,
+                    supportingText: isEstimated ? L10n.servingSizeEstimated : nil
+                )
             }
             LedgerDateRow(L10n.date, selection: $entryDate, in: DateFormatting.entryDateRange)
             LedgerTimeRow(L10n.time, selection: $eatenTime)

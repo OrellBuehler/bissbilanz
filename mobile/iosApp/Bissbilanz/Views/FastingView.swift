@@ -77,16 +77,6 @@ struct FastingView: View {
                         showsCustomStartPicker: $showsCustomStartPicker
                     )
                 }
-                // Inline rather than a bottom bar: in a tab the Ledger tab bar
-                // would cover a bar of the screen's own.
-                FastingActions(
-                    isRunning: fastingManager.session != nil,
-                    onStart: { startFast() },
-                    onEnd: { showEndConfirmation = true },
-                    onDiscard: { showDiscardConfirmation = true }
-                )
-                .padding(.top, 24)
-
                 TipView(fastingLiveActivityTip) { action in
                     guard action.id == "learn_more" else { return }
                     showTipHelp = true
@@ -112,6 +102,18 @@ struct FastingView: View {
         }
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
+        // The actions in a bottom bar, as on Android; in a tab it sits on
+        // top of the tab bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            LedgerBottomBar {
+                FastingActions(
+                    isRunning: fastingManager.session != nil,
+                    onStart: { startFast() },
+                    onEnd: { showEndConfirmation = true },
+                    onDiscard: { showDiscardConfirmation = true }
+                )
+            }
+        }
         .navigationTitle(L10n.fasting)
         .navigationBarTitleDisplayMode(.inline)
         .ledgerNavigationBar(isRoot: !isPresented)
@@ -492,19 +494,9 @@ private struct FastingNote: View {
     let systemImage: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.ledger(.footnote))
-                .foregroundStyle(Ledger.secondary)
-                .accessibilityHidden(true)
-            Text(text)
-                .ledgerType(.label)
-                .foregroundStyle(Ledger.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 12)
-        .ledgerDivider()
+        LedgerFormNote(text, systemImage: systemImage)
+            .padding(.bottom, 12)
+            .ledgerDivider()
     }
 }
 

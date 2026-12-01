@@ -41,6 +41,9 @@ struct InsightsView: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(FoodRepository.self) private var foodRepository
     @Environment(AppModeManager.self) private var appModeManager
+    /// Pushed (from Settings) rather than a tab root: the native bar stays
+    /// then, with its back button and title.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var weeklyStats: MacroTotals?
     @State private var monthlyStats: MacroTotals?
@@ -65,7 +68,7 @@ struct InsightsView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        InsightsHeader(range: $selectedRange)
+                        InsightsHeader(range: $selectedRange, showsTitle: !isPresented)
                             .padding(.horizontal, Ledger.Metric.screenPadding)
                             .padding(.top, 16)
                             .padding(.bottom, 14)
@@ -90,7 +93,7 @@ struct InsightsView: View {
                 .ledgerStatusBarBackground()
                 .refreshable { await refresh() }
                 .navigationTitle(L10n.insights)
-                .toolbar(.hidden, for: .navigationBar)
+                .ledgerNavigationBar(isRoot: !isPresented)
                 .task { await loadAll() }
                 .onChange(of: selectedRange) { _, _ in
                     Task { await loadChartData() }

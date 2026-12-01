@@ -90,11 +90,11 @@ struct WaterCard: View {
                     .onSubmit(commitWater)
                 Text(L10n.dayUnitMl)
                     .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ledger.secondary)
                 if waterMl > 0 {
                     Button(action: clearWater) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ledger.secondary)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -189,7 +189,7 @@ struct ActivityCard: View {
                 if properties?.activityCaloriesSource == "apple_health" {
                     HStack(spacing: 3) {
                         Image(systemName: "heart.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Ledger.destructive)
                             .accessibilityHidden(true)
                         Text(L10n.appleHealth)
                     }
@@ -207,7 +207,7 @@ struct ActivityCard: View {
                     .accessibilityLabel(L10n.dayActivityTitle)
                 Text(L10n.insightsKcalUnit)
                     .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ledger.secondary)
                 TextField(L10n.dayActivityNotePlaceholder, text: $activityNoteDraft)
                     .ledgerOutlinedField().controlSize(.small)
                     .focused($focusedField, equals: .activityNote)
@@ -215,7 +215,7 @@ struct ActivityCard: View {
                 if properties?.activityCalories != nil || !(properties?.activityNote ?? "").isEmpty {
                     Button(action: clearActivity) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ledger.secondary)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -225,7 +225,7 @@ struct ActivityCard: View {
             }
             Text(L10n.dayActivityInformational)
                 .font(.ledger(.caption2))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Ledger.secondary)
         }
     }
 

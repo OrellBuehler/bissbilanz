@@ -39,14 +39,6 @@ extension View {
             .listRowSeparator(.hidden)
     }
 
-    /// The last row of a ledger `List`: the usual space under the content.
-    /// (The tab bar has its own room; see `ContentView`.)
-    func ledgerListEnd() -> some View {
-        frame(height: Ledger.Metric.screenPadding)
-            .ledgerBlockRow(top: 0)
-            .accessibilityHidden(true)
-    }
-
     /// A screen that can be a tab root and also be pushed (from Settings or
     /// the dashboard) or shown in a sheet: as a root it hides the navigation
     /// bar and draws a `LedgerScreenHeader` instead; pushed or presented it
@@ -54,6 +46,38 @@ extension View {
     /// `isRoot` is `!isPresented`, read outside the screen's own stack.
     func ledgerNavigationBar(isRoot: Bool) -> some View {
         toolbar(isRoot ? .hidden : .automatic, for: .navigationBar)
+    }
+
+    /// A pushed screen's header actions in the navigation bar, drawn as the
+    /// Ledger header draws them: from iOS 26 without the glass capsule the
+    /// bar would put around them.
+    /// Double-gated like every iOS 26 API here: `#if compiler(>=6.2)` for the
+    /// older SDK of the CodeQL build, `#available` at runtime.
+    @ViewBuilder
+    func ledgerToolbarActions<Actions: View>(@ViewBuilder _ actions: () -> Actions) -> some View {
+        let content = actions()
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 0) { content }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 0) { content }
+                }
+            }
+        }
+        #else
+        toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 0) { content }
+            }
+        }
+        #endif
     }
 
     /// The root of every sheet and full-screen cover. Styles set at the app

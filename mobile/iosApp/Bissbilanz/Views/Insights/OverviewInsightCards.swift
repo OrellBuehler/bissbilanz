@@ -190,9 +190,13 @@ private struct OverviewCalorieChart: View {
         }
         .chartXScale(range: .plotDimension(endPadding: 16))
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Ledger.hairline)
-                AxisValueLabel()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(MacroFormat.nutrient(number))
+                    }
+                }
                     .font(.ledgerMono(.caption2))
                     .foregroundStyle(Ledger.secondary)
             }
@@ -223,7 +227,7 @@ private struct OverviewMacroTrendRow: View {
                     .foregroundStyle(Ledger.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                Text("\(average.rounded0) g")
+                Text(verbatim: "\(average.rounded0) g")
                     .ledgerType(.rowValue)
                     .foregroundStyle(Ledger.secondary)
             }
@@ -313,7 +317,7 @@ private struct OverviewMacroShareRow: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(Int((min(share, 9.99) * 100).rounded()))%")
+            Text(verbatim: "\(Int((min(share, 9.99) * 100).rounded()))%")
                 .ledgerType(.rowValue)
                 .foregroundStyle(Ledger.ink)
             Image(systemName: "chevron.right")
@@ -607,7 +611,7 @@ private struct OverviewHeatmapCell: View {
             .fill(step.map { Ledger.ink.opacity(OverviewHeatStep.alphas[$0]) } ?? Color.clear)
             .frame(height: 32)
             .overlay {
-                Text("\(day)")
+                Text(verbatim: "\(day)")
                     .ledgerType(.meta)
                     .foregroundStyle(numberColor)
             }
@@ -721,7 +725,7 @@ private struct OverviewTopFoodRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("\(rank)")
+            Text(verbatim: "\(rank)")
                 .ledgerType(.rowValue)
                 .foregroundStyle(Ledger.secondary)
                 .frame(width: rankWidth, alignment: .leading)
@@ -731,7 +735,7 @@ private struct OverviewTopFoodRow: View {
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(food.count)\u{00D7}")
+                Text(verbatim: "\(food.count)\u{00D7}")
                     .ledgerType(.rowValueStrong)
                     .foregroundStyle(Ledger.ink)
                 Text(L10n.formatKcal(MacroFormat.kcal(food.calories)))

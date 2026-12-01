@@ -60,7 +60,7 @@ struct LedgerMacroLine: View {
     var body: some View {
         HStack(spacing: 0) {
             if let brand, !brand.isEmpty {
-                Text("\(brand) \u{00B7} ")
+                Text(verbatim: "\(brand) \u{00B7} ")
                     .ledgerType(.label)
                     .lineLimit(1)
                     .truncationMode(.tail)

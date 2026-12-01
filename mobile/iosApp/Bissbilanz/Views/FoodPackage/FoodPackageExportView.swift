@@ -86,7 +86,7 @@ struct FoodPackageExportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     LedgerScreenHeader(title: recipesOnly ? L10n.foodPackageShareRecipe : L10n.foodPackageExportTitle) {
-                        Button(L10n.cancel) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     .padding(.top, 16)
@@ -258,16 +258,11 @@ private struct FoodPackageExportOptions: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
             if !recipesOnly {
-                Toggle(
+                LedgerToggleRow(
                     mode == .all ? L10n.foodPackageIncludeRecipes : L10n.foodPackageIncludeRelatedRecipes,
                     isOn: $includeRecipes
                 )
-                .toggleStyle(LedgerToggleStyle())
-                .ledgerType(.bodyDense)
-                .frame(minHeight: Ledger.Metric.touchTarget)
-                .padding(.vertical, 6)
                 .padding(.top, 8)
-                .ledgerDivider()
             }
         }
     }
@@ -320,21 +315,17 @@ private struct FoodPackageFacetRow: View {
     let isSelected: Bool
     let onToggle: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 19
 
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: glyph, weight: .regular))
-                    .foregroundStyle(isSelected ? Ledger.ink : Ledger.tertiary)
-                    .accessibilityHidden(true)
+                LedgerCheckbox(isOn: isSelected)
                 Text(option.value)
                     .ledgerType(.bodyDense)
                     .foregroundStyle(Ledger.ink)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(option.count)")
+                Text(verbatim: "\(option.count)")
                     .ledgerType(.rowValue)
                     .foregroundStyle(Ledger.secondary)
             }

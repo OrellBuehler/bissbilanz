@@ -133,15 +133,11 @@ private struct CookingIngredientRow: View {
     let isChecked: Bool
     let onToggle: () -> Void
 
-    @ScaledMetric(relativeTo: .title3) private var glyph: CGFloat = 22
 
     var body: some View {
         Button(action: onToggle) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: glyph, weight: .regular))
-                    .foregroundStyle(isChecked ? Ledger.ink : Ledger.tertiary)
-                    .accessibilityHidden(true)
+            HStack(alignment: .center, spacing: 14) {
+                LedgerCheckbox(isOn: isChecked)
                 Text(name)
                     .font(.ledger(.title3, weight: .regular))
                     .strikethrough(isChecked)
@@ -167,12 +163,11 @@ private struct CookingIngredientRow: View {
     }
 }
 
-/// One step: its photo (tap to zoom), the step number as an eyebrow, the text
-/// large, and the ingredients the step names with their amounts.
+/// One step: its photo (tap to zoom), the step number as an eyebrow, and the
+/// text large.
 struct CookingStepPage: View {
     let step: RecipeStep
     let number: Int
-    let ingredients: [(name: String, amount: String)]
     let onZoom: (String) -> Void
 
     @ScaledMetric(relativeTo: .body) private var photoHeight: CGFloat = 260
@@ -206,21 +201,6 @@ struct CookingStepPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-
-                if !ingredients.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) {
-                        LedgerSectionHeader(L10n.ledgerRecipesCookingForThisStep)
-                        ForEach(Array(ingredients.enumerated()), id: \.offset) { _, ingredient in
-                            LedgerRow(
-                                label: ingredient.name,
-                                value: ingredient.amount,
-                                labelType: .body,
-                                valueType: .rowValueLarge
-                            )
-                        }
-                    }
-                    .padding(.top, 8)
-                }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
             .padding(.top, 12)

@@ -17,6 +17,12 @@ enum SettingsScreenshotRoute: String, Hashable, Identifiable {
     case nutrients
     case chat
     case chatPreview = "chat-preview"
+    /// Tab screens and a food pushed onto Settings' stack: the back button,
+    /// and the content and bottom bars ending above the tab bar.
+    case insights
+    case foods
+    case fasting
+    case food
     case signIn = "sign-in"
     case updateRequired = "update-required"
     case storeUnavailable = "store-unavailable"
@@ -48,18 +54,16 @@ enum SettingsScreenshotRoute: String, Hashable, Identifiable {
     /// Pushed onto Settings' own stack (the others are not pages).
     var isPage: Bool {
         switch self {
-        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit,
-             .chatPreview: false
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit: false
         default: true
         }
     }
 
     /// Shown full screen over Settings: the blocking root screens, which the
-    /// app only reaches through states a demo run cannot produce, and the chat
-    /// preview, whose composer would otherwise sit under the tab bar.
+    /// app only reaches through states a demo run cannot produce.
     var isCover: Bool {
         switch self {
-        case .updateRequired, .storeUnavailable, .chatPreview: true
+        case .updateRequired, .storeUnavailable: true
         default: false
         }
     }
@@ -108,8 +112,21 @@ struct SettingsScreenshotDestination: View {
             VisibleNutrientsView(preferences: $preferences)
         case .chat:
             ChatHomeView()
-        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit,
-             .chatPreview:
+        case .chatPreview:
+            #if DEBUG
+            ChatScreenshotPreview()
+            #else
+            EmptyView()
+            #endif
+        case .insights:
+            NavigableTab.insights.screen
+        case .foods:
+            NavigableTab.foods.screen
+        case .fasting:
+            NavigableTab.fasting.screen
+        case .food:
+            FoodDetailView(foodId: "demo-food-yogurt")
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit:
             EmptyView()
         }
     }
@@ -154,14 +171,6 @@ struct SettingsScreenshotCover: View {
         switch route {
         case .storeUnavailable:
             StoreUnavailableView(hasBackup: true)
-        case .chatPreview:
-            #if DEBUG
-            NavigationStack {
-                ChatScreenshotPreview()
-            }
-            #else
-            EmptyView()
-            #endif
         default:
             UpdateRequiredView(minVersion: "1.70.0")
         }

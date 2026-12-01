@@ -140,6 +140,7 @@ struct LogFoodForm: View {
         .ledgerScreenBackground()
         .safeAreaInset(edge: .bottom) {
             LedgerBottomBar {
+                ServingsField(servings: $servings)
                 Button(L10n.ledgerLogToMeal(L10n.mealName(mealType))) {
                     Task { await logFood() }
                 }
@@ -152,13 +153,11 @@ struct LogFoodForm: View {
         .navigationTitle(L10n.logFood)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
-        .toolbar {
-            // Pushed (the scanner's log step): the system back button stays,
-            // the actions sit in the bar.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if onClose == nil {
-                    actions
-                }
+        // Pushed (the scanner's log step): the system back button stays, the
+        // actions sit in the bar.
+        .ledgerToolbarActions {
+            if onClose == nil {
+                actions
             }
         }
         .sheet(isPresented: $showShareSheet) {
@@ -278,7 +277,8 @@ private struct LogFoodHeadline: View {
     }
 }
 
-/// Meal, servings (field and stepper), the amount they make, date and time.
+/// Meal, the amount the servings make (the stepper is in the bottom bar),
+/// date and time.
 private struct LogFoodInputs: View {
     let food: Food
     @Binding var servings: Double
@@ -300,12 +300,7 @@ private struct LogFoodInputs: View {
     var body: some View {
         LedgerFormSection(L10n.ledgerEntryGroup) {
             LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
-            ServingsField(servings: $servings)
-                .ledgerType(.bodyDense)
-                .padding(.vertical, 6)
-                .frame(minHeight: Ledger.Metric.fieldHeight)
-                .ledgerDivider()
-            LedgerRow(label: L10n.servingSize, value: servingSizeText)
+            LedgerValueRow(label: L10n.servingSize, value: servingSizeText)
             LedgerDateRow(L10n.date, selection: $logDate)
             LedgerTimeRow(L10n.time, selection: $eatenTime)
         }
@@ -330,7 +325,7 @@ private struct LogFoodNutrients: View {
             FoodNutrientLedger(title: L10n.vitamins, nutrients: scaled(food.vitaminNutrients))
             FoodNutrientLedger(title: L10n.other, nutrients: scaled(food.otherNutrients))
             if FoodQualityRows.hasContent(food) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
                     LedgerSectionHeader(L10n.quality)
                     FoodQualityRows(food: food)
                 }

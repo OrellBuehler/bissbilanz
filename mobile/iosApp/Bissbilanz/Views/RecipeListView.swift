@@ -23,6 +23,9 @@ enum RecipeSort: String, CaseIterable, Identifiable {
 /// left to duplicate or delete, right to log.
 struct RecipeListView: View {
     @Environment(RecipeRepository.self) private var recipeRepository
+    /// Pushed (from Settings) rather than a tab root: the native bar stays
+    /// then, with its back button, title and the actions.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var recipes: [Recipe] = []
     @State private var isLoading = true
@@ -55,7 +58,7 @@ struct RecipeListView: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                RecipeListHeader(query: $searchQuery, sortBy: $sortBy) {
+                RecipeListHeader(query: $searchQuery, sortBy: $sortBy, showsTitle: !isPresented) {
                     showCreateSheet = true
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)
@@ -69,7 +72,12 @@ struct RecipeListView: View {
             .ledgerScreenBackground()
             .ledgerStatusBarBackground()
             .navigationTitle(L10n.recipes)
-            .toolbar(.hidden, for: .navigationBar)
+            .ledgerNavigationBar(isRoot: !isPresented)
+            .ledgerToolbarActions {
+                if isPresented {
+                    RecipeListActions(sortBy: $sortBy) { showCreateSheet = true }
+                }
+            }
             .navigationDestination(item: $openedRecipeId) { recipeId in
                 RecipeDetailView(recipeId: recipeId)
             }
@@ -171,16 +179,24 @@ struct RecipeListView: View {
         .refreshable { await loadRecipes() }
     }
 
+    /// The picker row of every food and recipe list: a tap opens the recipe,
+    /// the accent "+" opens the log form for it.
     private func recipeRow(_ recipe: Recipe) -> some View {
-        Button {
-            openedRecipeId = recipe.id
-        } label: {
-            RecipeListRow(recipe: recipe)
+        HStack(spacing: 4) {
+            Button {
+                openedRecipeId = recipe.id
+            } label: {
+                RecipeListRow(recipe: recipe)
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(recipeAccessibilityLabel(recipe))
+            .accessibilityAddTraits(.isButton)
+            LedgerAddButton(accessibilityLabel: "\(L10n.log) \(recipe.name)") {
+                loggingRecipe = recipe
+            }
+            .padding(.trailing, -10)
         }
-        .buttonStyle(.ledgerPress)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(recipeAccessibilityLabel(recipe))
-        .accessibilityAddTraits(.isButton)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 Task { await deleteRecipe(recipe) }
@@ -262,28 +278,43 @@ struct RecipeListView: View {
 private struct RecipeListHeader: View {
     @Binding var query: String
     @Binding var sortBy: RecipeSort
+    /// Off when the list is pushed and the navigation bar carries the title
+    /// and the actions.
+    var showsTitle = true
     let onCreate: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            LedgerScreenHeader(title: L10n.recipes) {
-                Menu {
-                    Picker(L10n.sortBy, selection: $sortBy) {
-                        ForEach(RecipeSort.allCases) { sort in
-                            Text(sort.label).tag(sort)
-                        }
-                    }
-                } label: {
-                    LedgerIconGlyph(systemImage: "arrow.up.arrow.down")
+            if showsTitle {
+                LedgerScreenHeader(title: L10n.recipes) {
+                    RecipeListActions(sortBy: $sortBy, onCreate: onCreate)
                 }
-                .buttonStyle(.ledgerPress)
-                .accessibilityLabel(L10n.sortBy)
-                .accessibilityValue(sortBy.label)
-
-                LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.createRecipe, action: onCreate)
             }
             RecipeSearchField(query: $query, prompt: L10n.ledgerRecipesSearch)
         }
+    }
+}
+
+/// Sort and create, in the header or (pushed) in the navigation bar.
+private struct RecipeListActions: View {
+    @Binding var sortBy: RecipeSort
+    let onCreate: () -> Void
+
+    var body: some View {
+        Menu {
+            Picker(L10n.sortBy, selection: $sortBy) {
+                ForEach(RecipeSort.allCases) { sort in
+                    Text(sort.label).tag(sort)
+                }
+            }
+        } label: {
+            LedgerIconGlyph(systemImage: "arrow.up.arrow.down")
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityLabel(L10n.sortBy)
+        .accessibilityValue(sortBy.label)
+
+        LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.createRecipe, tint: Ledger.accent, action: onCreate)
     }
 }
 
@@ -432,7 +463,7 @@ struct LogRecipeSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     LedgerScreenHeader(eyebrow: L10n.logRecipe, title: recipe.name) {
-                        Button(L10n.cancel) { dismiss() }
+                        Button(L10n.close) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
                     .padding(.top, 8)

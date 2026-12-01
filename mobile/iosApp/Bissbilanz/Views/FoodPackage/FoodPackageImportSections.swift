@@ -243,41 +243,16 @@ struct FoodPackageActionPicker: View {
     let allowed: [FoodPackageAction]
     let onChange: (FoodPackageAction) -> Void
 
-    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
-
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(FoodPackageAction.allCases) { action in
-                segment(action)
-            }
-        }
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
-                .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
-        }
-    }
-
-    private func segment(_ action: FoodPackageAction) -> some View {
-        let isSelected = value == action
-        let isAllowed = allowed.contains(action)
-        return Button {
-            onChange(action)
-        } label: {
-            Text(Self.label(action))
-                .ledgerType(isSelected ? .labelStrong : .labelMedium)
-                .foregroundStyle(isSelected ? Ledger.onInk : (isAllowed ? Ledger.ink : Ledger.tertiary))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(isSelected ? Ledger.ink : Ledger.ground)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!isAllowed)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        LedgerSegmentedRange(
+            selection: Binding(get: { value }, set: { picked in
+                if let picked { onChange(picked) }
+            }),
+            options: FoodPackageAction.allCases.map { Optional($0) },
+            label: { option in option.map { Self.label($0) } ?? "" },
+            isNumeric: false,
+            isEnabled: { action in action.map { allowed.contains($0) } ?? false }
+        )
     }
 
     static func label(_ action: FoodPackageAction) -> String {
@@ -400,8 +375,8 @@ private struct FoodPackageFoodSide: View {
                     .foregroundStyle(Ledger.secondary)
             }
             Group {
-                Text("\(MacroFormat.nutrient(item.servingSize)) \(item.servingUnit.replacingOccurrences(of: "_", with: " "))")
-                Text("\(MacroFormat.nutrient(item.calories)) kcal")
+                Text(verbatim: "\(MacroFormat.nutrient(item.servingSize)) \(item.servingUnit.replacingOccurrences(of: "_", with: " "))")
+                Text(verbatim: "\(MacroFormat.nutrient(item.calories)) kcal")
                     .foregroundStyle(Ledger.ink)
                 Text(LedgerMacroLine.macros(protein: item.protein, carbs: item.carbs, fat: item.fat))
                 if let barcode = item.barcode {

@@ -132,10 +132,10 @@ struct FoodEditForm: View {
                     isFavorite: $isFavorite,
                     onScanBarcode: { showBarcodeScanner = true }
                 )
-                FoodEditServing(servingSize: $servingSize, servingUnit: $servingUnit)
                 FoodEditMacros(
                     perHundredBasis: $perHundredBasis,
-                    servingUnit: servingUnit,
+                    servingSize: $servingSize,
+                    servingUnit: $servingUnit,
                     calories: $calories,
                     protein: $protein,
                     carbs: $carbs,
@@ -469,58 +469,40 @@ private struct FoodEditBasics: View {
     }
 }
 
-/// The serving amount as a mono field beside its unit.
-private struct FoodEditServing: View {
+/// "Serving size": the amount in a compact mono field beside its unit menu,
+/// the first row of the macros, as on Android.
+private struct FoodEditServingRow: View {
     @Binding var servingSize: String
     @Binding var servingUnit: ServingUnit
 
-    @ScaledMetric(relativeTo: .body) private var unitWidth: CGFloat = 132
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 96
 
     var body: some View {
-        LedgerFormSection(L10n.servingSize) {
-            HStack(spacing: 10) {
-                LedgerFieldChrome {
+        LedgerFormRow(L10n.servingSize) {
+            HStack(spacing: 8) {
+                LedgerCompactField(label: L10n.servingSize) {
                     TextField("100", text: $servingSize, prompt: Text("100").foregroundStyle(Ledger.tertiary))
                         .keyboardType(.decimalPad)
-                        .ledgerType(.rowValueLarge)
-                        .accessibilityLabel(L10n.servingSize)
                 }
-                .frame(maxWidth: .infinity)
-                Menu {
-                    Picker(L10n.unit, selection: $servingUnit) {
-                        ForEach(ServingUnit.allCases, id: \.self) { unit in
-                            Text(unit.displayName).tag(unit)
-                        }
-                    }
-                } label: {
-                    LedgerFieldChrome {
-                        HStack(spacing: 6) {
-                            Text(servingUnit.displayName)
-                                .ledgerType(.rowValueLarge)
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.ledger(.caption2, weight: .semibold))
-                                .foregroundStyle(Ledger.secondary)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(width: unitWidth)
-                .accessibilityLabel(L10n.unit)
-                .accessibilityValue(servingUnit.displayName)
+                .frame(width: fieldWidth)
+                LedgerMenuField(
+                    label: L10n.unit,
+                    selection: $servingUnit,
+                    options: ServingUnit.allCases,
+                    isNumeric: true,
+                    title: { $0.displayName }
+                )
             }
-            .padding(.top, 12)
         }
     }
 }
 
-/// What the values are entered for, then the five main nutrient inputs.
+/// The serving size, what the values are entered for, then the five main
+/// nutrient inputs.
 private struct FoodEditMacros: View {
     @Binding var perHundredBasis: Bool
-    let servingUnit: ServingUnit
+    @Binding var servingSize: String
+    @Binding var servingUnit: ServingUnit
     @Binding var calories: String
     @Binding var protein: String
     @Binding var carbs: String
@@ -534,6 +516,7 @@ private struct FoodEditMacros: View {
 
     var body: some View {
         LedgerFormSection(L10n.mainMacros, footer: L10n.macroBasisFooter) {
+            FoodEditServingRow(servingSize: $servingSize, servingUnit: $servingUnit)
             LedgerChoiceRow(L10n.valuesPer, selection: $perHundredBasis, options: [false, true]) { basisTitle($0) }
             NutrientInputField(label: L10n.calories, text: $calories, unit: "kcal")
             NutrientInputField(label: L10n.protein, text: $protein, unit: "g")

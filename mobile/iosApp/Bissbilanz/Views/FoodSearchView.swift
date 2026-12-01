@@ -32,6 +32,9 @@ struct FoodSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Pushed (from Settings) rather than a tab root or the Log food sheet:
+    /// the native bar stays then, with its back button.
+    @Environment(\.isPresented) private var isPresented
 
     var date: String?
     /// Prefills the search field — the Visual Intelligence "more results"
@@ -92,6 +95,12 @@ struct FoodSearchView: View {
         date != nil
     }
 
+    /// The catalog pushed onto another stack: the native bar with its back
+    /// button replaces the Ledger header.
+    private var isPushedCatalog: Bool {
+        !isLogMode && isPresented
+    }
+
     private var tabs: [PickerTab] {
         isLogMode ? [.recent, .favorites, .all, .recipes] : [.all, .recent, .favorites]
     }
@@ -113,7 +122,9 @@ struct FoodSearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
-                header
+                if !isPushedCatalog {
+                    header
+                }
                 FoodPickerSearchRow(query: $query, showsScanner: isLogMode) {
                     showScanner = true
                 }
@@ -142,7 +153,12 @@ struct FoodSearchView: View {
             }
         }
         .navigationTitle(L10n.foods)
-        .toolbar(.hidden, for: .navigationBar)
+        .ledgerNavigationBar(isRoot: !isPushedCatalog)
+        .ledgerToolbarActions {
+            if isPushedCatalog {
+                catalogHeaderActions
+            }
+        }
         .modifier(FoodPickerSheets(
             date: date,
             selectedFood: $selectedFood,
@@ -234,13 +250,18 @@ struct FoodSearchView: View {
             )
         } else {
             LedgerScreenHeader(title: L10n.foods) {
-                if isSelecting {
-                    Button(L10n.cancel) { endSelection() }
-                        .buttonStyle(.ledgerQuiet)
-                } else {
-                    catalogActions
-                }
+                catalogHeaderActions
             }
+        }
+    }
+
+    @ViewBuilder
+    private var catalogHeaderActions: some View {
+        if isSelecting {
+            Button(L10n.cancel) { endSelection() }
+                .buttonStyle(.ledgerQuiet)
+        } else {
+            catalogActions
         }
     }
 
@@ -303,7 +324,7 @@ struct FoodSearchView: View {
                     Label(L10n.createRecipe, systemImage: "book")
                 }
             } label: {
-                LedgerIconGlyph(systemImage: "plus")
+                LedgerIconGlyph(systemImage: "plus", tint: Ledger.accent)
             }
             .accessibilityLabel(L10n.create)
         }
@@ -1051,7 +1072,7 @@ private struct FoodPickerSearchRow: View {
             }
             if showsScanner {
                 Button(action: onScan) {
-                    Image(systemName: "barcode.viewfinder")
+                    Image(systemName: "barcode")
                         .font(.system(size: glyph, weight: .medium))
                         .foregroundStyle(Ledger.onInk)
                         .frame(width: scannerSize, height: scannerSize)

@@ -83,16 +83,14 @@ struct DayLogView: View {
         .siriEntity(DaySummaryEntity.self, id: date)
         .navigationTitle(displayDate)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                DayLogToolbarActions(
-                    isCopying: isCopying,
-                    onAIMeal: { showAIMeal = true },
-                    onCopyYesterday: { Task { await copyYesterday() } },
-                    onQuickEntry: { showQuickEntry = true },
-                    onAddFood: { openFoodSearch(mealType: nil) }
-                )
-            }
+        .ledgerToolbarActions {
+            DayLogToolbarActions(
+                isCopying: isCopying,
+                onAIMeal: { showAIMeal = true },
+                onCopyYesterday: { Task { await copyYesterday() } },
+                onQuickEntry: { showQuickEntry = true },
+                onAddFood: { openFoodSearch(mealType: nil) }
+            )
         }
         // Unstructured for the same reason as the dashboard: the state writes
         // in `loadEntries` re-render the view, which cancels a refreshable task.
@@ -438,7 +436,7 @@ private struct DayLogToolbarActions: View {
             }
             .accessibilityLabel(L10n.more)
 
-            LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.addFood, action: onAddFood)
+            LedgerIconButton(systemImage: "plus", accessibilityLabel: L10n.addFood, tint: Ledger.accent, action: onAddFood)
         }
     }
 }

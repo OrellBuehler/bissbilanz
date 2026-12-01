@@ -152,7 +152,7 @@ private struct MacroRadarLabel: View {
                 .foregroundStyle(Ledger.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text("\(share)%")
+            Text(verbatim: "\(share)%")
                 .ledgerType(.meta)
                 .foregroundStyle(Ledger.secondary)
         }

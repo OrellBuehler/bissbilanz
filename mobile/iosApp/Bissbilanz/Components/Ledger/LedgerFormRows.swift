@@ -463,7 +463,7 @@ struct LedgerValueRow: View {
 
     var body: some View {
         LedgerRowFrame(divider: divider) {
-            HStack(spacing: 12) {
+            LedgerLabelValueLayout {
                 LedgerRowLabel(label: label, supportingText: supportingText)
                 LedgerRowValue(text: value, isNumeric: isNumeric, color: valueColor)
             }

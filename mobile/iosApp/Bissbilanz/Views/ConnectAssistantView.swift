@@ -263,7 +263,7 @@ private struct AssistantStepRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Text("\(number)")
+            Text(verbatim: "\(number)")
                 .ledgerType(.rowValueStrong)
                 .foregroundStyle(Ledger.ink)
                 .frame(minWidth: 14, alignment: .leading)

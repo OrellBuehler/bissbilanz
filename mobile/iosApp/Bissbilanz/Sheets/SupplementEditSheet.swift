@@ -50,9 +50,7 @@ struct SupplementEditSheet: View {
                 TextField(L10n.name, text: $name)
                     .ledgerOutlinedField()
                     .ledgerBlockRow(top: 4)
-                Toggle(L10n.active, isOn: $isActive)
-                    .ledgerType(.bodyDense)
-                    .frame(minHeight: 48)
+                LedgerToggleRow(L10n.active, isOn: $isActive)
                     .ledgerListRow()
 
                 SupplementScheduleFields(
@@ -275,50 +273,18 @@ private struct SupplementScheduleFields: View {
     }
 }
 
-/// Seven outlined day buttons, the chosen ones solid ink; a destructive line
+/// The shared weekday picker (picked days solid ink); a destructive line
 /// when none is chosen.
 private struct SupplementWeekdayPicker: View {
     @Binding var scheduleDays: Set<Int>
 
-    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(0 ..< 7, id: \.self) { day in
-                    dayButton(day)
-                }
-            }
+            LedgerWeekdayPicker(selection: $scheduleDays, labels: L10n.supplementWeekdays)
             if scheduleDays.isEmpty {
-                Text(L10n.supplementDaysRequired)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.destructive)
+                LedgerFormNote(L10n.supplementDaysRequired, tint: Ledger.destructive)
             }
         }
-    }
-
-    private func dayButton(_ day: Int) -> some View {
-        let isSelected = scheduleDays.contains(day)
-        let shape = RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
-        return Button {
-            if isSelected {
-                scheduleDays.remove(day)
-            } else {
-                scheduleDays.insert(day)
-            }
-        } label: {
-            Text(L10n.supplementWeekdays[day])
-                .ledgerType(isSelected ? .labelStrong : .labelMedium)
-                .foregroundStyle(isSelected ? Ledger.onInk : Ledger.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, minHeight: height)
-                .background(isSelected ? Ledger.ink : Ledger.ground, in: shape)
-                .overlay { shape.strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule) }
-                .contentShape(shape)
-        }
-        .buttonStyle(.ledgerPress)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

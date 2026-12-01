@@ -743,7 +743,6 @@ private struct ClaudeProposalItemRow: View {
     let isSelected: Bool
     let onToggle: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 19
 
     private var macroLine: String {
         let fmt: (Double) -> String = { AiTaskProposalSelection.format($0) }
@@ -752,11 +751,8 @@ private struct ClaudeProposalItemRow: View {
 
     var body: some View {
         Button(action: onToggle) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: glyph, weight: .regular))
-                    .foregroundStyle(isSelected ? Ledger.ink : Ledger.tertiary)
-                    .accessibilityHidden(true)
+            HStack(alignment: .center, spacing: 12) {
+                LedgerCheckbox(isOn: isSelected)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.name)
                         .ledgerType(.bodyDense)
@@ -778,7 +774,7 @@ private struct ClaudeProposalItemRow: View {
                         .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(AiTaskProposalSelection.format(item.calories)) kcal")
+                Text(verbatim: "\(AiTaskProposalSelection.format(item.calories)) kcal")
                     .ledgerType(.rowValue)
                     .foregroundStyle(Ledger.ink)
                     .lineLimit(1)

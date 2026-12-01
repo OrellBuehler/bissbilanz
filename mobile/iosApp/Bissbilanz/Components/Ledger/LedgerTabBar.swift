@@ -77,7 +77,7 @@ private struct LedgerTabButton: View {
                         .foregroundStyle(isSelected ? Ledger.ink : Ledger.secondary)
                 }
                 if item.badge > 0 {
-                    Text("\(item.badge)")
+                    Text(verbatim: "\(item.badge)")
                         .ledgerType(.meta)
                         .foregroundStyle(Ledger.accent)
                 }

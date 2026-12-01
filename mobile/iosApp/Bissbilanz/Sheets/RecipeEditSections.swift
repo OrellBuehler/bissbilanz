@@ -99,36 +99,19 @@ private struct RecipeEditBasicsSection: View {
             LedgerLabeledField(L10n.recipeName) {
                 TextField(L10n.recipeName, text: $name)
             }
-            .ledgerListRow(top: 4, bottom: 4)
-            LedgerFieldRow(L10n.totalServings, fieldWidth: 88) {
+            .ledgerListRow(top: 12, bottom: 12)
+            LedgerFieldRow(L10n.totalServings, fieldWidth: 104) {
                 TextField("1", text: $totalServings)
                     .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .ledgerType(.rowValueLarge)
-                    .accessibilityLabel(L10n.totalServings)
             }
-            .ledgerListRow(top: 4, bottom: 4)
-            LedgerFieldRow(L10n.cookedWeight, supportingText: cookedWeightCaption, fieldWidth: 104) {
-                HStack(spacing: 4) {
-                    TextField("", text: $cookedWeight)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .ledgerType(.rowValueLarge)
-                        .accessibilityLabel(L10n.cookedWeight)
-                    Text("g")
-                        .ledgerType(.rowValueLarge)
-                        .foregroundStyle(Ledger.secondary)
-                        .accessibilityHidden(true)
-                }
+            .ledgerListRow()
+            LedgerFieldRow(L10n.cookedWeight, supportingText: cookedWeightCaption, suffix: "g", fieldWidth: 112) {
+                TextField("", text: $cookedWeight)
+                    .keyboardType(.decimalPad)
             }
-            .ledgerListRow(top: 4, bottom: 4)
-            Toggle(L10n.favorites, isOn: $isFavorite)
-                // Set here as well: the app-wide style did not reach this
-                // sheet's list, which drew the system switch.
-                .toggleStyle(LedgerToggleStyle())
-                .ledgerType(.bodyDense)
-                .frame(minHeight: Ledger.Metric.touchTarget)
-                .ledgerListRow(top: 4, bottom: 4)
+            .ledgerListRow()
+            LedgerToggleRow(L10n.favorite, isOn: $isFavorite)
+                .ledgerListRow()
         }
     }
 }
@@ -152,7 +135,7 @@ private struct RecipeEditIngredientsSection: View {
             .ledgerBlockRow()
             ForEach($ingredients) { $ingredient in
                 RecipeIngredientEditRow(ingredient: $ingredient)
-                    .ledgerListRow(top: 4, bottom: 4)
+                    .ledgerListRow()
             }
             .onDelete { indices in
                 ingredients.remove(atOffsets: indices)
@@ -179,49 +162,25 @@ private struct RecipeEditIngredientsSection: View {
 private struct RecipeIngredientEditRow: View {
     @Binding var ingredient: RecipeEditSheet.IngredientRow
 
-    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 76
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 84
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(ingredient.food?.name ?? L10n.unknownIngredient)
-                .ledgerType(.bodyDense)
-                .foregroundStyle(ingredient.food == nil ? Ledger.secondary : Ledger.ink)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            LedgerFieldChrome {
-                TextField("1", text: $ingredient.quantity)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .ledgerType(.rowValueLarge)
-                    .accessibilityLabel(L10n.amount)
-            }
-            .controlSize(.small)
-            .frame(width: fieldWidth)
-            Menu {
-                Picker(L10n.unit, selection: $ingredient.unit) {
-                    ForEach(compatibleUnits(for: ingredient.food?.servingUnit ?? ingredient.unit), id: \.self) { unit in
-                        Text(unit.displayName).tag(unit)
-                    }
+        LedgerFormRow(ingredient.food?.name ?? L10n.unknownIngredient) {
+            HStack(spacing: 8) {
+                LedgerCompactField(label: L10n.amount) {
+                    TextField("1", text: $ingredient.quantity)
+                        .keyboardType(.decimalPad)
                 }
-            } label: {
-                HStack(spacing: 3) {
-                    Text(ingredient.unit.displayName)
-                        .ledgerType(.rowValueLarge)
-                        .foregroundStyle(Ledger.ink)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.ledger(.caption2, weight: .semibold))
-                        .foregroundStyle(Ledger.secondary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minWidth: Ledger.Metric.touchTarget, minHeight: Ledger.Metric.touchTarget, alignment: .trailing)
-                .contentShape(Rectangle())
+                .frame(width: fieldWidth)
+                LedgerMenuField(
+                    label: L10n.unit,
+                    selection: $ingredient.unit,
+                    options: compatibleUnits(for: ingredient.food?.servingUnit ?? ingredient.unit),
+                    isNumeric: true,
+                    title: { $0.displayName }
+                )
             }
-            .buttonStyle(.ledgerPress)
-            .accessibilityLabel(L10n.unit)
-            .accessibilityValue(ingredient.unit.displayName)
         }
-        .padding(.vertical, 2)
     }
 }
 
