@@ -17,7 +17,7 @@ struct VoiceMealLogView: View {
     @State private var description = ""
     @State private var isEstimating = false
     @State private var errorMessage: String?
-    @State private var estimate: WatchMealEstimate?
+    @State private var estimate: WatchMealEstimate? = Self.seededEstimate
 
     private var strings: WatchStrings {
         connectivity.state.strings
@@ -27,24 +27,46 @@ struct VoiceMealLogView: View {
         description.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Store screenshots: open on the review of an invented estimate.
+    private static var seededEstimate: WatchMealEstimate? {
+        #if DEBUG
+        guard WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .voiceConfirm else { return nil }
+        return WatchScreenshotSeed.estimate
+        #else
+        nil
+        #endif
+    }
+
     var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(spacing: 10) {
                 TextField(strings.voiceLogPlaceholder, text: $description, axis: .vertical)
-            }
-            Section {
+                    .textFieldStyle(.plain)
+                    .ledgerType(WatchType.body)
+                    .foregroundStyle(Ledger.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: Ledger.Metric.controlHeight)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
+                            .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+                    }
+
                 Button {
                     Task { await runEstimate() }
                 } label: {
                     if isEstimating {
                         HStack(spacing: 6) {
                             ProgressView()
+                                .tint(Ledger.onInk)
+                                .frame(width: 18, height: 18)
                             Text(strings.voiceLogEstimating)
                         }
                     } else {
                         Text(strings.voiceLogEstimate)
                     }
                 }
+                .buttonStyle(WatchLedgerButtonStyle())
                 .disabled(trimmedDescription.isEmpty || isEstimating)
             }
         }
@@ -86,9 +108,9 @@ struct VoiceMealLogView: View {
     }
 }
 
-/// Compact confirmation: name, calories and the four macros, plus the same
-/// meal-type picker `LogDetailView` uses, before the entry is relayed to the
-/// phone as a quick-log `WatchLogRequest`.
+/// Compact confirmation: the name, the calories in Geist Mono in the accent and
+/// the four macros, plus the meal the entry goes to, before it is relayed to
+/// the phone as a quick-log `WatchLogRequest`.
 private struct VoiceMealConfirmView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
 
@@ -112,32 +134,41 @@ private struct VoiceMealConfirmView: View {
         connectivity.state.mealTypes
     }
 
+    private var macros: [WatchMacroColumns.Column] {
+        [
+            .init(id: "protein", label: strings.proteinShort, value: estimate.protein, goal: nil, tint: Ledger.protein),
+            .init(id: "carbs", label: strings.carbsShort, value: estimate.carbs, goal: nil, tint: Ledger.carbs),
+            .init(id: "fat", label: strings.fatShort, value: estimate.fat, goal: nil, tint: Ledger.fat),
+            .init(id: "fiber", label: strings.fiberShort, value: estimate.fiber, goal: nil, tint: Ledger.fiber),
+        ]
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
                 Text(estimate.name)
-                    .font(.headline)
+                    .ledgerType(WatchType.title)
+                    .foregroundStyle(Ledger.ink)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .frame(maxWidth: .infinity)
 
-                Text("\(strings.integer(estimate.calories)) \(strings.kcal)")
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(MacroColors.calories)
-
-                HStack(spacing: 10) {
-                    macroChip(strings.protein, estimate.protein, MacroColors.protein)
-                    macroChip(strings.carbs, estimate.carbs, MacroColors.carbs)
-                    macroChip(strings.fat, estimate.fat, MacroColors.fat)
-                    macroChip(strings.fiber, estimate.fiber, MacroColors.fiber)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(strings.integer(estimate.calories))
+                        .ledgerType(WatchType.figure)
+                        .foregroundStyle(Ledger.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(strings.kcal)
+                        .ledgerType(WatchType.unit)
+                        .foregroundStyle(Ledger.ink)
                 }
+                .accessibilityElement(children: .combine)
 
-                Picker(strings.meal, selection: $mealType) {
-                    ForEach(mealTypes, id: \.self) { meal in
-                        Text(strings.mealName(meal)).tag(meal)
-                    }
-                }
-                .pickerStyle(.navigationLink)
+                WatchMacroColumns(columns: macros, strings: strings, unit: " g")
+
+                WatchMealPickerLink(selection: $mealType, mealTypes: mealTypes, strings: strings)
+                    .padding(.top, 4)
             }
             .padding(.vertical, 4)
         }
@@ -154,20 +185,6 @@ private struct VoiceMealConfirmView: View {
                 mealType = first
             }
         }
-    }
-
-    private func macroChip(_ label: String, _ grams: Double, _ color: Color) -> some View {
-        VStack(spacing: 1) {
-            Text(strings.integer(grams))
-                .font(.footnote)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .foregroundStyle(color)
-            Text(label)
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private func log() {

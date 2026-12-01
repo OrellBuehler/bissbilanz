@@ -14,8 +14,31 @@ enum WatchScreenshotSeed {
         case insights
         case meals
         case log
+        /// The serving adjuster of the first favorite.
+        case logDetail = "log-detail"
+        /// The review of a voice estimate (`estimate`), over the Log tab.
+        case voiceConfirm = "voice-confirm"
         case weight
+        /// The weight logger sheet.
+        case weightLog = "weight-log"
         case sleep
+        /// The sleep logger sheet.
+        case sleepLog = "sleep-log"
+        /// The complication views at their sizes, in place of the app.
+        case complications
+    }
+
+    /// An invented voice estimate for the review screen.
+    static var estimate: WatchMealEstimate {
+        let german = UserDefaults.standard.string(forKey: localeKey) == "de"
+        return WatchMealEstimate(
+            name: german ? "Pouletbrust mit Reis" : "Chicken breast with rice",
+            calories: 540,
+            protein: 42,
+            carbs: 62,
+            fat: 11,
+            fiber: 3
+        )
     }
 
     /// `UserDefaults` key, set from the launch arguments.
