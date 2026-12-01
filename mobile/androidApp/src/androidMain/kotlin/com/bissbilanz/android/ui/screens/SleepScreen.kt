@@ -1,34 +1,48 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -41,30 +55,49 @@ import com.bissbilanz.android.tips.HintCard
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.tips.openHelp
-import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.EmptyState
-import com.bissbilanz.android.ui.components.LedgerFab
-import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.Eyebrow
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerChartStyle
+import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
+import com.bissbilanz.android.ui.components.LedgerDetailRow
+import com.bissbilanz.android.ui.components.LedgerFormSheet
+import com.bissbilanz.android.ui.components.LedgerNumberInput
+import com.bissbilanz.android.ui.components.LedgerSeriesChart
+import com.bissbilanz.android.ui.components.LedgerSlider
+import com.bissbilanz.android.ui.components.LedgerTimePickerDialog
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.MacroColumn
+import com.bissbilanz.android.ui.components.MacroColumns
+import com.bissbilanz.android.ui.components.NumberFieldRow
+import com.bissbilanz.android.ui.components.PickerRow
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
-import com.bissbilanz.android.ui.components.SecondaryButton
-import com.bissbilanz.android.ui.components.SheetActionRow
-import com.bissbilanz.android.ui.components.SimpleLineChart
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SegmentedRange
+import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.SleepViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.SleepTimes
+import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.resolveSleepTimes
 import com.bissbilanz.android.util.sameMinute
 import com.bissbilanz.api.generated.model.SleepCreate
 import com.bissbilanz.api.generated.model.SleepEntry
 import com.bissbilanz.api.generated.model.SleepUpdate
 import com.bissbilanz.util.SleepField
-import com.bissbilanz.util.formatDecimal1
 import com.bissbilanz.util.formatNutrient
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -77,6 +110,11 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+/**
+ * Sleep: last night's hours as the headline figure with the 7-day averages as columns,
+ * duration and quality charts over the chosen range, then every night as a ledger line
+ * (tap to edit, the bin to delete). New nights come from the header's accent "+".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepScreen(
@@ -112,6 +150,7 @@ fun SleepScreen(
     val ranges = listOf("7d", "30d", "90d", stringResource(R.string.weight_range_all))
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+    ReviewSheetRequest("sleep-log") { showAddSheet = true }
 
     if (showAddSheet) {
         SleepEditSheet(
@@ -154,22 +193,17 @@ fun SleepScreen(
     }
 
     entryToDelete?.let { entry ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { entryToDeleteId = null },
-            title = { Text(stringResource(R.string.sleep_delete_dialog_title)) },
+            title = stringResource(R.string.sleep_delete_dialog_title),
             text = { Text(stringResource(R.string.sleep_delete_dialog_text, formatIsoDate(entry.entryDate))) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteEntry(entry.id)
-                        entryToDeleteId = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                DialogAction(stringResource(R.string.action_delete), destructive = true, onClick = {
+                    viewModel.deleteEntry(entry.id)
+                    entryToDeleteId = null
+                })
             },
-            dismissButton = {
-                TextButton(onClick = { entryToDeleteId = null }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
+            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { entryToDeleteId = null }, dismiss = true) },
         )
     }
 
@@ -182,17 +216,19 @@ fun SleepScreen(
                 scrollBehavior = scrollBehavior,
                 title = stringResource(R.string.sleep_section_title),
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
-            )
-        },
-        floatingActionButton = {
-            LedgerFab(
-                onClick = {
-                    haptic(HapticFeedbackType.LongPress)
-                    showAddSheet = true
+                actions = {
+                    HeaderIconAction(
+                        Icons.Default.Add,
+                        stringResource(R.string.sleep_log_content_desc),
+                        {
+                            haptic(HapticFeedbackType.LongPress)
+                            showAddSheet = true
+                        },
+                        tint = Ledger.colors.accent,
+                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
+                    )
                 },
-            ) {
-                Icon(Icons.Default.Add, stringResource(R.string.sleep_log_content_desc))
-            }
+            )
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -212,13 +248,12 @@ fun SleepScreen(
                     val chartEntries = remember(entries, selectedRange) { viewModel.chartEntries(entries) }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding =
                             PaddingValues(
                                 start = Dimens.ScreenPadding,
-                                top = Dimens.ListGap,
+                                top = 4.dp,
                                 end = Dimens.ScreenPadding,
-                                bottom = Dimens.FabClearance,
+                                bottom = Dimens.ScreenPadding * 2,
                             ),
                     ) {
                         if (showHealthConnectTip) {
@@ -231,127 +266,80 @@ fun SleepScreen(
                                         tipStore.dismiss(TipIds.HEALTH_CONNECT_SLEEP)
                                     },
                                     onDismiss = { tipStore.dismiss(TipIds.HEALTH_CONNECT_SLEEP) },
+                                    modifier = Modifier.padding(bottom = Dimens.CardGap),
                                 )
                             }
                         }
 
-                        item(key = "summary") { SleepSummaryRow(entries) }
+                        item(key = "headline") { SleepHeadline(entries) }
 
                         item(key = "range") {
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                ranges.forEachIndexed { index, label ->
-                                    LedgerSegmentedButton(
-                                        selected = selectedRange == index,
-                                        onClick = { viewModel.selectRange(index) },
-                                        index = index,
-                                        count = ranges.size,
-                                    ) {
-                                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
+                            SegmentedRange(
+                                options = ranges,
+                                selectedIndex = selectedRange,
+                                onSelect = { viewModel.selectRange(it) },
+                                segmentWidth = 52.dp,
+                                modifier = Modifier.padding(top = Dimens.CardGap),
+                            )
                         }
 
                         if (chartEntries.size >= 3) {
-                            item(key = "chart") {
-                                AppCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(Dimens.CardPadding)) {
-                                        Text(
-                                            stringResource(R.string.sleep_duration_trend),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        SimpleLineChart(
-                                            data = chartEntries.map { it.durationMinutes.toFloat() / 60f },
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.fillMaxWidth().height(120.dp),
-                                            unit = "h",
-                                            decimals = 1,
-                                        )
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        Text(
-                                            stringResource(R.string.sleep_quality_trend),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        SimpleLineChart(
-                                            data = chartEntries.map { it.quality.toFloat() },
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.fillMaxWidth().height(120.dp),
-                                            unit = "",
-                                        )
-                                    }
+                            item(key = "charts") {
+                                val labels = chartEntries.map { entry -> dayMonth(entry.entryDate) }
+                                val hours = stringResource(R.string.insights_hours_unit)
+                                Column(modifier = Modifier.padding(top = Dimens.CardGap)) {
+                                    SectionHeader(stringResource(R.string.sleep_duration_trend))
+                                    Spacer(Modifier.height(12.dp))
+                                    LedgerSeriesChart(
+                                        values = chartEntries.map { it.durationMinutes / 60f },
+                                        labels = labels,
+                                        contentDescription = stringResource(R.string.ledger_sleep_duration_chart_description),
+                                        style = LedgerChartStyle.Bars,
+                                        yMin = 0f,
+                                        unit = hours,
+                                        decimals = 1,
+                                        modifier = Modifier.fillMaxWidth().height(160.dp),
+                                    )
+                                    Spacer(Modifier.height(Dimens.CardGap))
+                                    SectionHeader(stringResource(R.string.sleep_quality_trend))
+                                    Spacer(Modifier.height(12.dp))
+                                    LedgerSeriesChart(
+                                        values = chartEntries.map { it.quality.toFloat() },
+                                        labels = labels,
+                                        contentDescription = stringResource(R.string.ledger_sleep_quality_chart_description),
+                                        style = LedgerChartStyle.Line,
+                                        yMin = 0f,
+                                        yMax = 10f,
+                                        modifier = Modifier.fillMaxWidth().height(130.dp),
+                                    )
                                 }
                             }
                         }
 
+                        item(key = "entries-header") {
+                            SectionHeader(
+                                stringResource(R.string.sleep_recent),
+                                modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
+                            )
+                        }
                         items(entries, key = { it.id }) { entry ->
-                            AppCard(modifier = Modifier.fillMaxWidth().animateItem()) {
-                                ListItem(
-                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    leadingContent = {
-                                        Icon(
-                                            Icons.Default.Bedtime,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                        )
-                                    },
-                                    headlineContent = {
-                                        Text(
-                                            stringResource(
-                                                R.string.sleep_entry_headline,
-                                                (entry.durationMinutes / 60.0).formatDecimal1(),
-                                                entry.quality.formatNutrient(),
-                                            ),
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    },
-                                    supportingContent = {
-                                        Column {
-                                            Text(formatIsoDate(entry.entryDate))
-                                            val bed = entry.bedtime?.let { formatTimeOfDay(it) }
-                                            val wake = entry.wakeTime?.let { formatTimeOfDay(it) }
-                                            if (bed != null && wake != null) {
-                                                Text(
-                                                    stringResource(R.string.sleep_bed_wake_summary, bed, wake),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            entry.wakeUps?.takeIf { it > 0 }?.let {
-                                                Text(
-                                                    stringResource(R.string.sleep_wake_ups_summary, it),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            entry.notes?.takeIf { it.isNotBlank() }?.let {
-                                                Text(
-                                                    it,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    },
-                                    trailingContent = {
-                                        Row {
-                                            IconButton(onClick = { entryToEditId = entry.id }) {
-                                                Icon(Icons.Default.Edit, stringResource(R.string.sleep_edit_content_desc))
-                                            }
-                                            IconButton(onClick = { entryToDeleteId = entry.id }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    stringResource(R.string.sleep_delete_content_desc),
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
+                            LedgerDetailRow(
+                                title = formatIsoDate(entry.entryDate),
+                                titleStyle = Ledger.type.rowValueLarge,
+                                subtitle = sleepDetail(entry),
+                                value = "${decimal1(entry.durationMinutes / 60.0)} h",
+                                onClick = { entryToEditId = entry.id },
+                                onClickLabel = stringResource(R.string.sleep_edit_content_desc),
+                                modifier = Modifier.animateItem(),
+                                trailing = {
+                                    HeaderIconAction(
+                                        Icons.Default.Delete,
+                                        stringResource(R.string.sleep_delete_content_desc),
+                                        { entryToDeleteId = entry.id },
+                                        tint = Ledger.colors.tertiary,
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -360,66 +348,60 @@ fun SleepScreen(
     }
 }
 
+/**
+ * Last night (the newest entry) as the display figure in hours, its quality and times under
+ * it, then the 7-day average of hours and quality as columns, mirroring the iOS summary.
+ */
 @Composable
-private fun SleepSummaryRow(entries: List<SleepEntry>) {
-    // "Last night" is the newest entry; the average covers the 7 most recent,
-    // mirroring the iOS summary cards.
-    val latest = entries.firstOrNull()
+private fun SleepHeadline(entries: List<SleepEntry>) {
+    val latest = entries.firstOrNull() ?: return
     val recent = entries.take(7)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppCard(modifier = Modifier.weight(1f)) {
-            Column(modifier = Modifier.padding(Dimens.CardPadding)) {
-                Text(
-                    stringResource(R.string.sleep_last_night),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    latest?.let { "${(it.durationMinutes / 60.0).formatDecimal1()}h" } ?: "—",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                latest?.let {
-                    Text(
-                        stringResource(R.string.sleep_quality_value, it.quality.formatNutrient()),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        AppCard(modifier = Modifier.weight(1f)) {
-            Column(modifier = Modifier.padding(Dimens.CardPadding)) {
-                Text(
-                    stringResource(R.string.sleep_seven_day_average),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    if (recent.isEmpty()) {
-                        "—"
-                    } else {
-                        "${(recent.map { it.durationMinutes }.average() / 60.0).formatDecimal1()}h"
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-                if (recent.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            R.string.sleep_quality_value,
-                            recent.map { it.quality }.average().formatDecimal1(),
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Eyebrow(stringResource(R.string.sleep_last_night) + " · " + formatIsoDate(latest.entryDate))
+        Spacer(Modifier.height(4.dp))
+        HeroFigure(
+            value = decimal1(latest.durationMinutes / 60.0),
+            unit = stringResource(R.string.insights_hours_unit),
+            style = Ledger.type.display,
+            color = Ledger.colors.ink,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(sleepDetail(latest), style = Ledger.type.label, color = Ledger.colors.secondary)
+        Spacer(Modifier.height(18.dp))
+        MacroColumns(
+            columns =
+                listOf(
+                    MacroColumn(
+                        stringResource(R.string.sleep_seven_day_average),
+                        decimal1(recent.map { it.durationMinutes }.average() / 60.0),
+                        " " + stringResource(R.string.insights_hours_unit),
+                        Ledger.colors.ink,
+                    ),
+                    MacroColumn(
+                        stringResource(R.string.sleep_avg_quality),
+                        decimal1(recent.map { it.quality }.average()),
+                        "/10",
+                        Ledger.colors.ink,
+                    ),
+                ),
+        )
     }
 }
+
+/** "Quality 8/10 · Bed 23:10 · Wake 06:40 · 2 wake-ups · note" for a night. */
+@Composable
+private fun sleepDetail(entry: SleepEntry): String {
+    val bed = entry.bedtime?.let { formatTimeOfDay(it) }
+    val wake = entry.wakeTime?.let { formatTimeOfDay(it) }
+    return listOfNotNull(
+        stringResource(R.string.sleep_quality_value, entry.quality.formatNutrient()),
+        if (bed != null && wake != null) stringResource(R.string.sleep_bed_wake_summary, bed, wake) else null,
+        entry.wakeUps?.takeIf { it > 0 }?.let { stringResource(R.string.sleep_wake_ups_summary, it) },
+        entry.notes?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+}
+
+private fun dayMonth(iso: String): String = runCatching { formatDayMonth(LocalDate.parse(iso.take(10))) }.getOrDefault(iso)
 
 /** Renders an ISO instant as a local HH:MM label; falls back to the raw string. */
 private fun formatTimeOfDay(iso: String): String =
@@ -430,6 +412,10 @@ private fun formatTimeOfDay(iso: String): String =
 
 private val LocalTimeSaver = Saver<LocalTime, String>(save = { it.toString() }, restore = { LocalTime.parse(it) })
 
+/**
+ * Logs or edits a night: the date, the duration in hours and minutes, the quality on a
+ * slider, optional bed and wake times (which rewrite the duration), wake-ups and a note.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SleepEditSheet(
@@ -489,36 +475,23 @@ private fun SleepEditSheet(
     val durationError = totalMinutes <= 0
 
     if (showDatePicker) {
-        val initial = runCatching { LocalDate.parse(date) }.getOrDefault(today)
-        val state = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochDays().toLong() * 86_400_000L)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        date =
-                            Instant
-                                .fromEpochMilliseconds(millis)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                                .toString()
-                    }
-                    showDatePicker = false
-                }) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = state) }
+        LedgerDatePickerDialog(
+            initialDate = runCatching { LocalDate.parse(date) }.getOrDefault(today),
+            onDismiss = { showDatePicker = false },
+            onConfirm = { date = it.toString() },
+        )
     }
 
     if (showBedtimePicker) {
-        SleepTimePickerDialog(
-            initial = bedtime,
+        LedgerTimePickerDialog(
+            initialHour = bedtime.hour,
+            initialMinute = bedtime.minute,
             title = stringResource(R.string.sleep_bedtime_label),
+            is24Hour = true,
             onDismiss = { showBedtimePicker = false },
-            onConfirm = { picked ->
+            onConfirm = { hour, minute ->
                 showBedtimePicker = false
+                val picked = LocalTime(hour, minute)
                 if (!sameMinute(picked, bedtime)) {
                     bedtime = picked
                     syncDurationFromTimes()
@@ -528,12 +501,15 @@ private fun SleepEditSheet(
     }
 
     if (showWakePicker) {
-        SleepTimePickerDialog(
-            initial = wakeTime,
+        LedgerTimePickerDialog(
+            initialHour = wakeTime.hour,
+            initialMinute = wakeTime.minute,
             title = stringResource(R.string.sleep_wake_time_label),
+            is24Hour = true,
             onDismiss = { showWakePicker = false },
-            onConfirm = { picked ->
+            onConfirm = { hour, minute ->
                 showWakePicker = false
+                val picked = LocalTime(hour, minute)
                 if (!sameMinute(picked, wakeTime)) {
                     wakeTime = picked
                     syncDurationFromTimes()
@@ -542,152 +518,18 @@ private fun SleepEditSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.SheetHorizontalPadding)
-                    .padding(bottom = Dimens.SheetBottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(
-                    if (existing == null) R.string.sleep_log_dialog_title else R.string.sleep_edit_title,
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-
-            OutlinedTextField(
-                value = formatIsoDate(date),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.insights_sleep_date_label)) },
-                trailingIcon = {
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Default.CalendarToday, stringResource(R.string.insights_sleep_pick_date))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-
-            Text(stringResource(R.string.insights_sleep_duration_label), style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = hours,
-                    onValueChange = { hours = it.filter { c -> c.isDigit() } },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    suffix = { Text(stringResource(R.string.insights_hours_unit)) },
-                    isError = durationError,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                OutlinedTextField(
-                    value = minutes,
-                    onValueChange = { minutes = it.filter { c -> c.isDigit() } },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    suffix = { Text(stringResource(R.string.insights_minutes_unit)) },
-                    isError = durationError,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            }
-            if (durationError) {
-                Text(
-                    stringResource(R.string.insights_sleep_duration_error),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Text(
-                stringResource(R.string.insights_sleep_quality_label, quality.roundToInt().toString()),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.sleep_quality_poor), style = MaterialTheme.typography.labelSmall)
-                Slider(
-                    value = quality,
-                    onValueChange = { quality = it },
-                    valueRange = 1f..10f,
-                    steps = 8,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(R.string.sleep_quality_great), style = MaterialTheme.typography.labelSmall)
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.sleep_bed_and_wake_times), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = timesEnabled,
-                    onCheckedChange = {
-                        timesEnabled = it
-                        if (it) syncDurationFromTimes()
-                    },
-                )
-            }
-
-            if (timesEnabled) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                ) {
-                    SecondaryButton(
-                        onClick = { showBedtimePicker = true },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        Icon(Icons.Default.Schedule, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.sleep_bedtime_value, formatLocalTime(bedtime)),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    SecondaryButton(
-                        onClick = { showWakePicker = true },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        Icon(Icons.Default.Schedule, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.sleep_wake_time_value, formatLocalTime(wakeTime)),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = wakeUpsText,
-                onValueChange = { wakeUpsText = it.filter { c -> c.isDigit() } },
-                label = { Text(stringResource(R.string.sleep_wake_ups_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text(stringResource(R.string.weight_notes_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 3,
-            )
-
-            SheetActionRow(
-                onCancel = onDismiss,
-                confirmLabel = stringResource(R.string.action_save),
-                confirmEnabled = !durationError,
-                onConfirm = {
+    LedgerFormSheet(
+        onDismiss = onDismiss,
+        title = stringResource(if (existing == null) R.string.sleep_log_dialog_title else R.string.sleep_edit_title),
+        eyebrow = stringResource(R.string.sleep_section_title),
+        sheetState = sheetState,
+        footer = {
+            PrimaryButton(
+                text = stringResource(R.string.action_save),
+                enabled = !durationError,
+                large = true,
+                modifier = Modifier.weight(1f),
+                onClick = {
                     val times = if (timesEnabled) currentTimes() else null
                     onSave(
                         SleepCreate(
@@ -702,32 +544,129 @@ private fun SleepEditSheet(
                     )
                 },
             )
-        }
-    }
-}
+        },
+    ) {
+        PickerRow(
+            label = stringResource(R.string.insights_sleep_date_label),
+            value = formatIsoDate(date),
+            onClick = { showDatePicker = true },
+            icon = Icons.Default.CalendarToday,
+        )
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SleepTimePickerDialog(
-    initial: LocalTime,
-    title: String,
-    onDismiss: () -> Unit,
-    onConfirm: (LocalTime) -> Unit,
-) {
-    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { TimePicker(state = state) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(LocalTime(state.hour, state.minute)) }) {
-                Text(stringResource(R.string.dialog_ok))
+        // Hours and minutes side by side on one ledger line.
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 6.dp)
+                    .semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(R.string.insights_sleep_duration_label),
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            LedgerNumberInput(
+                value = hours,
+                onValueChange = { hours = it.filter { c -> c.isDigit() } },
+                suffix = stringResource(R.string.insights_hours_unit),
+                isError = durationError,
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.width(76.dp),
+            )
+            LedgerNumberInput(
+                value = minutes,
+                onValueChange = { minutes = it.filter { c -> c.isDigit() } },
+                suffix = stringResource(R.string.insights_minutes_unit),
+                isError = durationError,
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.width(88.dp),
+            )
+        }
+        if (durationError) {
+            Text(
+                stringResource(R.string.insights_sleep_duration_error),
+                style = Ledger.type.label,
+                color = Ledger.colors.destructive,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        HairlineRule()
+
+        // Quality: the value in mono, the slider under it, its two ends named.
+        Column(modifier = Modifier.padding(top = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.ledger_sleep_quality),
+                    style = Ledger.type.bodyDense,
+                    color = Ledger.colors.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("${quality.roundToInt()}/10", style = Ledger.type.rowValueLarge, color = Ledger.colors.ink)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
-        },
-    )
+            LedgerSlider(
+                value = quality,
+                onValueChange = { quality = it },
+                valueRange = 1f..10f,
+                steps = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row {
+                Text(stringResource(R.string.sleep_quality_poor), style = Ledger.type.caption, color = Ledger.colors.secondary)
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.sleep_quality_great), style = Ledger.type.caption, color = Ledger.colors.secondary)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        HairlineRule()
+
+        ToggleRow(
+            label = stringResource(R.string.sleep_bed_and_wake_times),
+            checked = timesEnabled,
+            onCheckedChange = {
+                timesEnabled = it
+                if (it) syncDurationFromTimes()
+            },
+        )
+        HairlineRule()
+        if (timesEnabled) {
+            PickerRow(
+                label = stringResource(R.string.sleep_bedtime_label),
+                value = formatLocalTime(bedtime),
+                onClick = { showBedtimePicker = true },
+                icon = Icons.Default.Schedule,
+            )
+            PickerRow(
+                label = stringResource(R.string.sleep_wake_time_label),
+                value = formatLocalTime(wakeTime),
+                onClick = { showWakePicker = true },
+                icon = Icons.Default.Schedule,
+            )
+        }
+
+        NumberFieldRow(
+            label = stringResource(R.string.sleep_wake_ups_label),
+            value = wakeUpsText,
+            onValueChange = { wakeUpsText = it.filter { c -> c.isDigit() } },
+            keyboardType = KeyboardType.Number,
+            placeholder = "0",
+            inputWidth = 88.dp,
+        )
+
+        Spacer(Modifier.height(Dimens.CardGap))
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text(stringResource(R.string.weight_notes_label)) },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3,
+            keyboardOptions = KeyboardOptions.Default,
+        )
+    }
 }
 
 private fun formatLocalTime(time: LocalTime): String = "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
@@ -736,3 +675,6 @@ private fun localTimeOrNull(
     iso: String,
     zone: TimeZone,
 ): LocalTime? = runCatching { Instant.parse(iso).toLocalDateTime(zone).time }.getOrNull()
+
+/** One decimal in the UI locale ("76,8" in German), always shown. */
+private fun decimal1(value: Double): String = formatLocalizedNumber(value, 1, minDecimals = 1)

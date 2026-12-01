@@ -1,29 +1,45 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -36,42 +52,60 @@ import com.bissbilanz.android.tips.HintCard
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.tips.openHelp
-import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.EmptyState
-import com.bissbilanz.android.ui.components.LedgerFab
-import com.bissbilanz.android.ui.components.LedgerSegmentedButton
+import com.bissbilanz.android.ui.components.Eyebrow
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
+import com.bissbilanz.android.ui.components.LedgerDetailRow
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.MacroColumn
+import com.bissbilanz.android.ui.components.MacroColumns
+import com.bissbilanz.android.ui.components.NumberFieldRow
+import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SectionTextAction
+import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.WeightTrendChart
 import com.bissbilanz.android.ui.components.linearRegression
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.ProjectionPurple
-import com.bissbilanz.android.ui.theme.TrendGreen
-import com.bissbilanz.android.ui.theme.WeightBlue
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
+import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.model.WeightEntry
+import com.bissbilanz.model.WeightTrendEntry
 import com.bissbilanz.model.WeightUpdate
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.util.WeightField
-import com.bissbilanz.util.formatDecimal1
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import kotlin.math.abs
 import kotlin.time.Clock
 
+/**
+ * The weight log: the latest weight as the headline figure with the trend, change and
+ * projection beside it as columns, the trend chart over the chosen range, the target as a
+ * ledger, then every entry (tap to edit, the bin to delete). New weights come from the
+ * header's accent "+".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeightScreen(
@@ -110,6 +144,7 @@ fun WeightScreen(
     val haptic = rememberHaptic()
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
+    ReviewSheetRequest("weight-log") { showAddDialog = true }
 
     val ranges = listOf("7d", "30d", "90d", stringResource(R.string.weight_range_all))
     val projectionOptions = listOf(0, 14, 30, 60)
@@ -181,31 +216,26 @@ fun WeightScreen(
     }
 
     entryToDelete?.let { entry ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { entryToDeleteId = null },
-            title = { Text(stringResource(R.string.weight_delete_title)) },
+            title = stringResource(R.string.weight_delete_title),
             text = { Text(stringResource(R.string.weight_delete_text, formatIsoDate(entry.entryDate))) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            try {
-                                weightRepo.deleteEntry(entry.id)
-                                viewModel.refreshTrend()
-                            } catch (e: Exception) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
-                                errorReporter.captureException(e)
-                                snackbarHostState.showSnackbar(deleteFailedMessage)
-                            }
+                DialogAction(stringResource(R.string.action_delete), destructive = true, onClick = {
+                    scope.launch {
+                        try {
+                            weightRepo.deleteEntry(entry.id)
+                            viewModel.refreshTrend()
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            errorReporter.captureException(e)
+                            snackbarHostState.showSnackbar(deleteFailedMessage)
                         }
-                        entryToDeleteId = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                    }
+                    entryToDeleteId = null
+                })
             },
-            dismissButton = {
-                TextButton(onClick = { entryToDeleteId = null }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
+            dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), { entryToDeleteId = null }, dismiss = true) },
         )
     }
 
@@ -218,17 +248,19 @@ fun WeightScreen(
                 scrollBehavior = scrollBehavior,
                 title = stringResource(R.string.weight_screen_title),
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
-            )
-        },
-        floatingActionButton = {
-            LedgerFab(
-                onClick = {
-                    haptic(HapticFeedbackType.LongPress)
-                    showAddDialog = true
+                actions = {
+                    HeaderIconAction(
+                        Icons.Default.Add,
+                        stringResource(R.string.weight_add_content_desc),
+                        {
+                            haptic(HapticFeedbackType.LongPress)
+                            showAddDialog = true
+                        },
+                        tint = Ledger.colors.accent,
+                        modifier = Modifier.padding(end = Dimens.ScreenPadding - 16.dp),
+                    )
                 },
-            ) {
-                Icon(Icons.Default.Add, stringResource(R.string.weight_add_content_desc))
-            }
+            )
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -244,13 +276,12 @@ fun WeightScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding =
                             PaddingValues(
                                 start = Dimens.ScreenPadding,
-                                top = Dimens.ListGap,
+                                top = 4.dp,
                                 end = Dimens.ScreenPadding,
-                                bottom = Dimens.FabClearance,
+                                bottom = Dimens.ScreenPadding * 2,
                             ),
                     ) {
                         if (showHealthConnectTip) {
@@ -263,113 +294,85 @@ fun WeightScreen(
                                         tipStore.dismiss(TipIds.HEALTH_CONNECT_WEIGHT)
                                     },
                                     onDismiss = { tipStore.dismiss(TipIds.HEALTH_CONNECT_WEIGHT) },
+                                    modifier = Modifier.padding(bottom = Dimens.CardGap),
                                 )
                             }
                         }
 
-                        // Weight target
-                        item(key = "target") {
-                            WeightTargetCard(
-                                targetWeightKg = goals?.targetWeightKg,
-                                targetDate = goals?.targetDate,
-                                latestWeightKg = entries.firstOrNull()?.weightKg,
-                                onEdit = { showTargetDialog = true },
-                            )
+                        item(key = "headline") {
+                            WeightHeadline(latest = entries.firstOrNull(), trendData = trendData, projectionDays = projectionDays)
                         }
 
-                        // Stats chips
-                        if (trendData.isNotEmpty()) {
-                            item(key = "stats") {
-                                WeightStatsRow(trendData = trendData, projectionDays = projectionDays)
-                            }
-                        }
-
-                        // Range selector
-                        item(key = "range") {
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                ranges.forEachIndexed { index, label ->
-                                    LedgerSegmentedButton(
-                                        selected = selectedRange == index,
-                                        onClick = { viewModel.selectRange(index) },
-                                        index = index,
-                                        count = ranges.size,
-                                    ) {
-                                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-
-                        // Projection selector
-                        if (trendData.size >= 3) {
-                            item(key = "projection") {
-                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                    projectionOptions.forEachIndexed { index, days ->
-                                        LedgerSegmentedButton(
-                                            selected = projectionDays == days,
-                                            onClick = { viewModel.setProjectionDays(days) },
-                                            index = index,
-                                            count = projectionOptions.size,
-                                        ) {
-                                            Text(projectionLabels[index], maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Trend chart
-                        if (trendData.isNotEmpty()) {
-                            item(key = "chart") {
-                                AppCard(modifier = Modifier.fillMaxWidth()) {
+                        item(key = "chart") {
+                            Column(modifier = Modifier.padding(top = Dimens.CardGap)) {
+                                SegmentedRange(
+                                    options = ranges,
+                                    selectedIndex = selectedRange,
+                                    onSelect = { viewModel.selectRange(it) },
+                                    segmentWidth = 52.dp,
+                                )
+                                if (trendData.isNotEmpty()) {
+                                    Spacer(Modifier.height(16.dp))
                                     WeightTrendChart(
                                         trendData = trendData,
                                         projectionDays = projectionDays,
-                                        modifier = Modifier.fillMaxWidth().height(240.dp).padding(Dimens.CardPadding),
+                                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    WeightChartLegend(showProjection = projectionDays > 0 && trendData.size >= 3)
+                                }
+                                if (trendData.size >= 3) {
+                                    Spacer(Modifier.height(8.dp))
+                                    LedgerRow(
+                                        label = stringResource(R.string.ledger_weight_projection),
+                                        minHeight = 52.dp,
+                                        trailing = {
+                                            SegmentedRange(
+                                                options = projectionLabels,
+                                                selectedIndex = projectionOptions.indexOf(projectionDays).coerceAtLeast(0),
+                                                onSelect = { viewModel.setProjectionDays(projectionOptions[it]) },
+                                                segmentWidth = 48.dp,
+                                            )
+                                        },
                                     )
                                 }
                             }
                         }
 
-                        // Entry list
+                        item(key = "target") {
+                            WeightTargetSection(
+                                targetWeightKg = goals?.targetWeightKg,
+                                targetDate = goals?.targetDate,
+                                latestWeightKg = entries.firstOrNull()?.weightKg,
+                                onEdit = { showTargetDialog = true },
+                                modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
+                            )
+                        }
+
+                        item(key = "entries") {
+                            SectionHeader(
+                                stringResource(R.string.ledger_weight_entries),
+                                modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
+                            )
+                        }
                         items(entries, key = { it.id }) { entry ->
-                            AppCard(modifier = Modifier.fillMaxWidth().animateItem()) {
-                                ListItem(
-                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    headlineContent = {
-                                        Text(
-                                            stringResource(R.string.weight_kg_value, entry.weightKg.formatDecimal1()),
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    },
-                                    supportingContent = {
-                                        Column {
-                                            Text(formatIsoDate(entry.entryDate))
-                                            entry.notes?.let {
-                                                Text(
-                                                    it,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    },
-                                    trailingContent = {
-                                        Row {
-                                            IconButton(onClick = { entryToEditId = entry.id }) {
-                                                Icon(Icons.Default.Edit, stringResource(R.string.weight_edit_content_desc))
-                                            }
-                                            IconButton(onClick = { entryToDeleteId = entry.id }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    stringResource(R.string.weight_delete_content_desc),
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
+                            LedgerDetailRow(
+                                title = formatIsoDate(entry.entryDate),
+                                titleStyle = Ledger.type.rowValueLarge,
+                                subtitle = entry.notes,
+                                value = stringResource(R.string.weight_kg_value, decimal1(entry.weightKg)),
+                                onClick = { entryToEditId = entry.id },
+                                onClickLabel = stringResource(R.string.weight_edit_content_desc),
+                                modifier = Modifier.animateItem(),
+                                trailing = {
+                                    HeaderIconAction(
+                                        Icons.Default.Delete,
+                                        stringResource(R.string.weight_delete_content_desc),
+                                        { entryToDeleteId = entry.id },
+                                        tint = Ledger.colors.tertiary,
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -379,63 +382,190 @@ fun WeightScreen(
 }
 
 /**
- * A simple "Target X kg by DATE" line plus the remaining delta from the latest
- * weight — no forecast maths, matching what the task asked for (the web page's
- * fuller goal-projection card is not mirrored here).
+ * The latest weight as the display figure under its day, then the moving average, the
+ * change over the range and (with a projection on) the projected weight as mono columns.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeightTargetCard(
-    targetWeightKg: Double?,
-    targetDate: String?,
-    latestWeightKg: Double?,
-    onEdit: () -> Unit,
+private fun WeightHeadline(
+    latest: WeightEntry?,
+    trendData: List<WeightTrendEntry>,
+    projectionDays: Int,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(Dimens.CardPadding),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (targetWeightKg != null) {
-                    Text(
-                        if (targetDate != null) {
-                            stringResource(R.string.weight_target_line, targetWeightKg.formatDecimal1(), formatIsoDate(targetDate))
-                        } else {
-                            stringResource(R.string.weight_target_line_no_date, targetWeightKg.formatDecimal1())
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (latestWeightKg != null) {
-                        val remaining = latestWeightKg - targetWeightKg
-                        Text(
-                            if (kotlin.math.abs(remaining) < 0.05) {
-                                stringResource(R.string.weight_target_reached)
-                            } else {
-                                stringResource(R.string.weight_target_remaining, kotlin.math.abs(remaining).formatDecimal1())
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    val errorReporter: ErrorReporter = koinInject()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        latest?.let { entry ->
+            runCatching { LocalDate.parse(entry.entryDate.take(10)) }.getOrNull()?.let { Eyebrow(dayLabel(it)) }
+            Spacer(Modifier.height(4.dp))
+            HeroFigure(
+                value = decimal1(entry.weightKg),
+                unit = stringResource(R.string.weight_kg_unit),
+                style = Ledger.type.display,
+                color = Ledger.colors.ink,
+            )
+        }
+        val first = trendData.firstOrNull()
+        val last = trendData.lastOrNull()
+        if (first != null && last != null) {
+            val delta = last.weightKg - first.weightKg
+            val projected =
+                if (projectionDays > 0 && trendData.size >= 3) {
+                    try {
+                        val firstDate = LocalDate.parse(trendData.first().entryDate.take(10))
+                        val points =
+                            trendData.map { entry ->
+                                val date = LocalDate.parse(entry.entryDate.take(10))
+                                (date.toEpochDays() - firstDate.toEpochDays()).toFloat() to entry.weightKg.toFloat()
+                            }
+                        val (slope, intercept) = linearRegression(points) ?: (0f to trendData.last().weightKg.toFloat())
+                        slope * (points.last().first + projectionDays) + intercept
+                    } catch (e: Exception) {
+                        errorReporter.captureException(e)
+                        null
                     }
                 } else {
-                    Text(
-                        stringResource(R.string.weight_target_set),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    null
+                }
+            val kg = " " + stringResource(R.string.weight_kg_unit)
+            Spacer(Modifier.height(18.dp))
+            MacroColumns(
+                columns =
+                    listOfNotNull(
+                        MacroColumn(stringResource(R.string.ledger_weight_trend), decimal1(last.movingAvg), kg, Ledger.colors.ink),
+                        MacroColumn(
+                            stringResource(R.string.ledger_weight_change),
+                            (
+                                if (delta > 0) {
+                                    "+"
+                                } else if (delta < 0) {
+                                    "−"
+                                } else {
+                                    ""
+                                }
+                            ) + decimal1(abs(delta)),
+                            kg,
+                            Ledger.colors.ink,
+                        ),
+                        projected?.let {
+                            MacroColumn(
+                                stringResource(R.string.ledger_weight_projected),
+                                decimal1(it.toDouble()),
+                                kg,
+                                Ledger.colors.ink,
+                            )
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+/** What the chart's marks mean: dots for the weights, the line for the trend, dashes for the projection. */
+@Composable
+private fun WeightChartLegend(showProjection: Boolean) {
+    val ink = Ledger.colors.ink
+    val secondary = Ledger.colors.secondary
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendItem(stringResource(R.string.weight_widget_title)) {
+            Canvas(Modifier.size(10.dp)) { drawCircle(secondary, radius = 2.5.dp.toPx()) }
+        }
+        LegendItem(stringResource(R.string.ledger_weight_trend)) {
+            Canvas(Modifier.width(16.dp).height(10.dp)) {
+                drawLine(ink, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 2.dp.toPx())
+            }
+        }
+        if (showProjection) {
+            LegendItem(stringResource(R.string.ledger_weight_projection)) {
+                Canvas(Modifier.width(16.dp).height(10.dp)) {
+                    drawLine(
+                        ink,
+                        Offset(0f, size.height / 2),
+                        Offset(size.width, size.height / 2),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
                     )
                 }
-            }
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, stringResource(R.string.weight_target_edit_content_desc))
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LegendItem(
+    label: String,
+    swatch: @Composable () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        swatch()
+        Text(label, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
+    }
+}
+
+/**
+ * The weight target as a ledger: the target and its date, and how far the latest weight is
+ * from it (or that it is reached). Without a target, an accent line to set one.
+ */
+@Composable
+private fun WeightTargetSection(
+    targetWeightKg: Double?,
+    targetDate: String?,
+    latestWeightKg: Double?,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.weight_target_dialog_title)) {
+            if (targetWeightKg != null) SectionTextAction(stringResource(R.string.action_edit), onEdit)
+        }
+        if (targetWeightKg == null) {
+            LedgerRow(
+                label = stringResource(R.string.weight_target_set),
+                labelColor = Ledger.colors.accent,
+                onClick = onEdit,
+            )
+        } else {
+            TargetRows(targetWeightKg, targetDate, latestWeightKg, onEdit)
+        }
+    }
+}
+
+@Composable
+private fun TargetRows(
+    targetWeightKg: Double,
+    targetDate: String?,
+    latestWeightKg: Double?,
+    onEdit: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        LedgerRow(
+            label = stringResource(R.string.ledger_weight_target),
+            value = stringResource(R.string.weight_kg_value, decimal1(targetWeightKg)),
+            valueColor = Ledger.colors.ink,
+            valueStyle = Ledger.type.rowValueLarge,
+            onClick = onEdit,
+        )
+        if (targetDate != null) {
+            LedgerRow(
+                label = stringResource(R.string.ledger_weight_target_date),
+                value = formatIsoDate(targetDate),
+                valueStyle = Ledger.type.rowValueLarge,
+                onClick = onEdit,
+            )
+        }
+        if (latestWeightKg != null) {
+            val remaining = latestWeightKg - targetWeightKg
+            if (abs(remaining) < 0.05) {
+                LedgerRow(label = stringResource(R.string.weight_target_reached), labelColor = Ledger.colors.positive)
+            } else {
+                LedgerRow(
+                    label = stringResource(R.string.ledger_weight_to_go),
+                    value = stringResource(R.string.weight_kg_value, decimal1(abs(remaining))),
+                    valueStyle = Ledger.type.rowValueLarge,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WeightTargetDialog(
     initialTargetKg: Double?,
@@ -450,171 +580,51 @@ private fun WeightTargetDialog(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val initialMillis =
-            dateDraft?.let { runCatching { LocalDate.parse(it).toEpochDays().toLong() * 86_400_000L }.getOrNull() }
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    dateState.selectedDateMillis?.let { millis ->
-                        dateDraft =
-                            kotlinx.datetime.Instant
-                                .fromEpochMilliseconds(millis)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                                .toString()
-                    }
-                    showDatePicker = false
-                }) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = dateState) }
+        LedgerDatePickerDialog(
+            initialDate = dateDraft?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            onDismiss = { showDatePicker = false },
+            onConfirm = { dateDraft = it.toString() },
+        )
     }
 
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.weight_target_dialog_title)) },
+        title = stringResource(R.string.weight_target_dialog_title),
         text = {
             Column {
-                OutlinedTextField(
+                NumberFieldRow(
+                    label = stringResource(R.string.weight_target_kg_label),
                     value = kgDraft,
                     onValueChange = { kgDraft = it },
-                    label = { Text(stringResource(R.string.weight_target_kg_label)) },
                     isError = kgInvalid,
-                    supportingText =
-                        if (kgInvalid) {
-                            { Text(stringResource(R.string.weight_target_invalid)) }
-                        } else {
-                            null
-                        },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = if (kgInvalid) stringResource(R.string.weight_target_invalid) else null,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                AssistChip(
+                PickerRow(
+                    label = stringResource(R.string.weight_target_date_label),
+                    value = dateDraft?.let { formatIsoDate(it) } ?: "—",
                     onClick = { showDatePicker = true },
-                    label = { Text(dateDraft?.let { formatIsoDate(it) } ?: stringResource(R.string.weight_target_date_label)) },
+                    icon = Icons.Default.CalendarToday,
                 )
             }
         },
         confirmButton = {
             // A blank field clears the target; anything else must be a valid weight
             // instead of silently clearing it.
-            TextButton(
+            DialogAction(
+                stringResource(R.string.weight_save),
                 onClick = { onSave(parsedKg, if (parsedKg != null) dateDraft else null) },
                 enabled = !kgInvalid,
-            ) { Text(stringResource(R.string.weight_save)) }
+            )
         },
         dismissButton = {
             Row {
                 if (initialTargetKg != null) {
-                    TextButton(onClick = { onSave(null, null) }) { Text(stringResource(R.string.weight_target_clear)) }
+                    DialogAction(stringResource(R.string.weight_target_clear), { onSave(null, null) }, destructive = true)
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.weight_cancel)) }
+                DialogAction(stringResource(R.string.weight_cancel), onDismiss, dismiss = true)
             }
         },
     )
-}
-
-@Composable
-private fun WeightStatsRow(
-    trendData: List<com.bissbilanz.model.WeightTrendEntry>,
-    projectionDays: Int,
-) {
-    val errorReporter: ErrorReporter = koinInject()
-    val latest = trendData.lastOrNull() ?: return
-    val first = trendData.firstOrNull() ?: return
-    val delta = latest.weightKg - first.weightKg
-    val deltaColor =
-        when {
-            delta > 0 -> MaterialTheme.colorScheme.error
-            delta < 0 -> TrendGreen
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-    val deltaSign = if (delta > 0) "+" else ""
-
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = WeightBlue.copy(alpha = 0.1f),
-            contentColor = WeightBlue.macroTextTone(),
-        ) {
-            Text(
-                stringResource(R.string.weight_kg_value, latest.weightKg.formatDecimal1()),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
-
-        latest.movingAvg?.let { avg ->
-            Surface(
-                shape = CircleShape,
-                color = TrendGreen.copy(alpha = 0.1f),
-                contentColor = TrendGreen.macroTextTone(),
-            ) {
-                Text(
-                    stringResource(R.string.weight_stats_trend, avg.formatDecimal1()),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        Surface(
-            shape = CircleShape,
-            color = deltaColor.copy(alpha = 0.1f),
-            contentColor = deltaColor.macroTextTone(),
-        ) {
-            Text(
-                stringResource(R.string.weight_stats_delta, "$deltaSign${delta.formatDecimal1()}"),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
-
-        if (projectionDays > 0 && trendData.size >= 3) {
-            val projectedWeight =
-                try {
-                    val firstDate = LocalDate.parse(trendData.first().entryDate.take(10))
-                    val regressionPoints =
-                        trendData.map { entry ->
-                            val date = LocalDate.parse(entry.entryDate.take(10))
-                            (date.toEpochDays() - firstDate.toEpochDays()).toFloat() to entry.weightKg.toFloat()
-                        }
-                    val lastDayIndex = regressionPoints.last().first
-                    val (slope, intercept) = linearRegression(regressionPoints) ?: (0f to trendData.last().weightKg.toFloat())
-                    slope * (lastDayIndex + projectionDays) + intercept
-                } catch (e: Exception) {
-                    errorReporter.captureException(e)
-                    null
-                }
-
-            if (projectedWeight != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = ProjectionPurple.copy(alpha = 0.1f),
-                    contentColor = ProjectionPurple.macroTextTone(),
-                ) {
-                    Text(
-                        stringResource(R.string.weight_stats_projected, projectedWeight.formatDecimal1()),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -624,39 +634,14 @@ fun AddWeightDialog(
 ) {
     var weightText by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.weight_log_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = weightText,
-                    onValueChange = { weightText = it },
-                    label = { Text(stringResource(R.string.weight_input_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.weight_notes_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            }
-        },
-        confirmButton = {
-            val weight = weightText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
-            TextButton(
-                onClick = { if (weight != null) onSave(weight, notes) },
-                enabled = weight != null,
-            ) { Text(stringResource(R.string.weight_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.weight_cancel)) }
-        },
+    WeightEntryDialog(
+        title = stringResource(R.string.weight_log_title),
+        weightText = weightText,
+        onWeightChange = { weightText = it },
+        notes = notes,
+        onNotesChange = { notes = it },
+        onDismiss = onDismiss,
+        onSave = onSave,
     )
 }
 
@@ -668,23 +653,44 @@ fun EditWeightDialog(
 ) {
     var weightText by rememberSaveable { mutableStateOf(entry.weightKg.toEditableString()) }
     var notes by rememberSaveable { mutableStateOf(entry.notes ?: "") }
+    WeightEntryDialog(
+        title = stringResource(R.string.weight_edit_title),
+        weightText = weightText,
+        onWeightChange = { weightText = it },
+        notes = notes,
+        onNotesChange = { notes = it },
+        onDismiss = onDismiss,
+        onSave = onSave,
+    )
+}
 
-    AlertDialog(
+/** A weight and an optional note: the weight as a mono ledger line, the note below it. */
+@Composable
+private fun WeightEntryDialog(
+    title: String,
+    weightText: String,
+    onWeightChange: (String) -> Unit,
+    notes: String,
+    onNotesChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (Double, String) -> Unit,
+) {
+    val weight = weightText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.weight_edit_title)) },
+        title = title,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                NumberFieldRow(
+                    label = stringResource(R.string.weight_input_label),
                     value = weightText,
-                    onValueChange = { weightText = it },
-                    label = { Text(stringResource(R.string.weight_input_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                    onValueChange = onWeightChange,
+                    placeholder = decimal1(0.0),
+                    divider = false,
                 )
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
+                    onValueChange = onNotesChange,
                     label = { Text(stringResource(R.string.weight_notes_label)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -692,14 +698,15 @@ fun EditWeightDialog(
             }
         },
         confirmButton = {
-            val weight = weightText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
-            TextButton(
+            DialogAction(
+                stringResource(R.string.weight_save),
                 onClick = { if (weight != null) onSave(weight, notes) },
                 enabled = weight != null,
-            ) { Text(stringResource(R.string.weight_save)) }
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.weight_cancel)) }
-        },
+        dismissButton = { DialogAction(stringResource(R.string.weight_cancel), onDismiss, dismiss = true) },
     )
 }
+
+/** One decimal in the UI locale ("76,8" in German), always shown. */
+private fun decimal1(value: Double): String = formatLocalizedNumber(value, 1, minDecimals = 1)

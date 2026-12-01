@@ -2,8 +2,18 @@ package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -11,31 +21,52 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.Eyebrow
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerBar
+import com.bissbilanz.android.ui.components.LedgerDatePickerDialog
+import com.bissbilanz.android.ui.components.PickerRow
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
-import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SectionStatus
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.util.dayLabel
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.model.Supplement
 import com.bissbilanz.model.SupplementHistoryEntry
@@ -44,8 +75,8 @@ import com.bissbilanz.util.SupplementSchedule
 import kotlinx.coroutines.launch
 import kotlinx.datetime.*
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 private data class IngredientRow(
     val name: String,
@@ -123,6 +154,11 @@ private fun computeAdherence(
     return days
 }
 
+/**
+ * Which supplements were taken on which day over a period: the share taken as the headline
+ * figure, the period as two picker lines, then one ledger per day with a check (taken) or a
+ * cross (missed) per supplement; a multi-ingredient one folds out its ingredients.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupplementHistoryScreen(navController: NavController) {
@@ -165,55 +201,23 @@ fun SupplementHistoryScreen(navController: NavController) {
     }
 
     LaunchedEffect(Unit) { loadData() }
+    // Debug-only: the design review capture of the date picker.
+    ReviewSheetRequest("history-from", ready = !isLoading) { showFromPicker = true }
 
     if (showFromPicker) {
-        val state =
-            rememberDatePickerState(
-                initialSelectedDateMillis = fromDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-            )
-        DatePickerDialog(
-            onDismissRequest = { showFromPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        fromDate =
-                            Instant
-                                .fromEpochMilliseconds(it)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                    }
-                    showFromPicker = false
-                }) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFromPicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = state) }
+        LedgerDatePickerDialog(
+            initialDate = fromDate,
+            onDismiss = { showFromPicker = false },
+            onConfirm = { fromDate = it },
+        )
     }
 
     if (showToPicker) {
-        val state =
-            rememberDatePickerState(
-                initialSelectedDateMillis = toDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-            )
-        DatePickerDialog(
-            onDismissRequest = { showToPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        toDate =
-                            Instant
-                                .fromEpochMilliseconds(it)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                    }
-                    showToPicker = false
-                }) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showToPicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = state) }
+        LedgerDatePickerDialog(
+            initialDate = toDate,
+            onDismiss = { showToPicker = false },
+            onConfirm = { toDate = it },
+        )
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -238,76 +242,76 @@ fun SupplementHistoryScreen(navController: NavController) {
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.ListGap),
+                contentPadding =
+                    PaddingValues(
+                        start = Dimens.ScreenPadding,
+                        top = 4.dp,
+                        end = Dimens.ScreenPadding,
+                        bottom = Dimens.ScreenPadding * 2,
+                    ),
             ) {
-                item {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.supplement_history_from), style = MaterialTheme.typography.labelMedium)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    SecondaryButton(
-                                        onClick = { showFromPicker = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.CalendarMonth,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                                        )
-                                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(dayLabel(fromDate), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.supplement_history_to), style = MaterialTheme.typography.labelMedium)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    SecondaryButton(
-                                        onClick = { showToPicker = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.CalendarMonth,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                                        )
-                                        Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text(dayLabel(toDate), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            PrimaryButton(
-                                onClick = { scope.launch { loadData() } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.supplement_history_filter))
-                            }
+                val due = adherence.sumOf { it.taken.size + it.missed.size }
+                // Always the first item, even while empty: the list keeps its first visible item
+                // in place, so a headline inserted above "period" later would be scrolled away.
+                item(key = "headline") {
+                    if (!isLoading && due > 0) {
+                        val taken = adherence.sumOf { it.taken.size }
+                        val share = taken.toFloat() / due
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.CardGap + 8.dp)) {
+                            Eyebrow("${formatDayMonth(fromDate)} – ${formatDayMonth(toDate)}")
+                            Spacer(Modifier.height(4.dp))
+                            HeroFigure(
+                                value = "${(share * 100).roundToInt()}%",
+                                unit = stringResource(R.string.ledger_supplement_history_taken_share, taken, due),
+                                style = Ledger.type.figure,
+                                color = Ledger.colors.ink,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            LedgerBar(progress = share, color = Ledger.colors.positive, height = Dimens.HeroBarHeight)
                         }
                     }
                 }
 
+                item(key = "period") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SectionHeader(stringResource(R.string.ledger_supplement_history_period))
+                        PickerRow(
+                            label = stringResource(R.string.supplement_history_from),
+                            value = formatShortDate(fromDate),
+                            onClick = { showFromPicker = true },
+                            icon = Icons.Default.CalendarMonth,
+                        )
+                        PickerRow(
+                            label = stringResource(R.string.supplement_history_to),
+                            value = formatShortDate(toDate),
+                            onClick = { showToPicker = true },
+                            icon = Icons.Default.CalendarMonth,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        PrimaryButton(
+                            text = stringResource(R.string.supplement_history_filter),
+                            onClick = { scope.launch { loadData() } },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
                 if (isLoading) {
-                    item {
+                    item(key = "loading") {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(color = Ledger.colors.ink, strokeWidth = 2.dp)
                         }
                     }
                 } else if (adherence.isEmpty()) {
-                    item {
+                    item(key = "empty") {
                         EmptyState(stringResource(R.string.supplement_history_empty))
                     }
                 } else {
                     items(adherence, key = { it.date }) { day ->
-                        DayAdherenceCard(
+                        DayAdherenceLedger(
                             day = day,
                             expandedItems = expandedItems,
                             onToggleExpand = { key ->
@@ -328,51 +332,37 @@ fun SupplementHistoryScreen(navController: NavController) {
 }
 
 @Composable
-private fun DayAdherenceCard(
+private fun DayAdherenceLedger(
     day: DayAdherence,
     expandedItems: Set<String>,
     onToggleExpand: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val total = day.taken.size + day.missed.size
-    AppCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    formatShortDate(LocalDate.parse(day.date)),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    stringResource(R.string.supplements_taken_count, day.taken.size, total),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-
-            day.taken.forEach { item ->
-                HistorySupplementRow(
-                    item = item,
-                    taken = true,
-                    itemKey = "${day.date}-taken-${item.name}",
-                    expandedItems = expandedItems,
-                    onToggleExpand = onToggleExpand,
-                )
-            }
-            day.missed.forEach { item ->
-                HistorySupplementRow(
-                    item = item,
-                    taken = false,
-                    itemKey = "${day.date}-missed-${item.name}",
-                    expandedItems = expandedItems,
-                    onToggleExpand = onToggleExpand,
-                )
-            }
+    Column(modifier = modifier.fillMaxWidth().padding(top = Dimens.CardGap + 8.dp)) {
+        SectionHeader(formatShortDate(LocalDate.parse(day.date))) {
+            SectionStatus(
+                stringResource(R.string.supplements_taken_count, day.taken.size, total),
+                color = if (day.missed.isEmpty()) Ledger.colors.positive else Ledger.colors.secondary,
+            )
+        }
+        day.taken.forEach { item ->
+            HistorySupplementRow(
+                item = item,
+                taken = true,
+                itemKey = "${day.date}-taken-${item.name}",
+                expandedItems = expandedItems,
+                onToggleExpand = onToggleExpand,
+            )
+        }
+        day.missed.forEach { item ->
+            HistorySupplementRow(
+                item = item,
+                taken = false,
+                itemKey = "${day.date}-missed-${item.name}",
+                expandedItems = expandedItems,
+                onToggleExpand = onToggleExpand,
+            )
         }
     }
 }
@@ -387,69 +377,64 @@ private fun HistorySupplementRow(
 ) {
     val hasIngredients = item.ingredients.size > 1
     val isExpanded = expandedItems.contains(itemKey)
-    val dosageText = item.summary
+    val secondary = Ledger.colors.secondary
+    val suffixSize = Ledger.type.label.fontSize
 
     Column {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .heightIn(min = Dimens.RowHeight)
                     .then(
                         if (hasIngredients) {
-                            Modifier.clickable { onToggleExpand(itemKey) }.heightIn(min = 48.dp)
+                            Modifier.clickable(role = Role.Button) { onToggleExpand(itemKey) }.heightIn(min = Dimens.TouchTarget)
                         } else {
                             Modifier
                         },
-                    ).padding(vertical = 4.dp),
+                    ).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 imageVector = if (taken) Icons.Default.Check else Icons.Default.Close,
                 contentDescription = stringResource(if (taken) R.string.supplement_history_taken else R.string.supplement_history_missed),
-                tint = if (taken) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp),
+                tint = if (taken) Ledger.colors.positive else Ledger.colors.destructive,
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                buildAnnotatedString {
+                    append(item.name)
+                    if (item.summary.isNotBlank()) {
+                        append(" ")
+                        withStyle(SpanStyle(fontSize = suffixSize, color = secondary)) { append(item.summary) }
+                    }
+                },
+                style = Ledger.type.bodyDense,
+                color = if (taken) Ledger.colors.ink else Ledger.colors.secondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             if (hasIngredients) {
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
                     contentDescription = stringResource(R.string.supplement_history_toggle_ingredients),
-                    modifier = Modifier.size(16.dp).rotate(if (isExpanded) 0f else -90f),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).rotate(if (isExpanded) 180f else 0f),
+                    tint = Ledger.colors.secondary,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
-            Text(
-                item.name,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color =
-                    if (taken) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                dosageText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
         AnimatedVisibility(visible = hasIngredients && isExpanded) {
-            Column(modifier = Modifier.padding(start = 46.dp)) {
+            Column(modifier = Modifier.padding(start = 26.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item.ingredients.forEach { ing ->
                     val label =
                         if (ing.detail.isBlank()) ing.name else "${ing.name} — ${ing.detail}"
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(label, style = Ledger.type.label, color = Ledger.colors.secondary)
                 }
             }
         }
+        HairlineRule()
     }
 }
