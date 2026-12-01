@@ -183,8 +183,8 @@ fun RecipeDetailScreen(
                 StoreScreenshots.SHEET_EDIT -> showEditSheet = true
                 StoreScreenshots.SHEET_LOG -> showLogDialog = true
                 StoreScreenshots.SHEET_DELETE -> showDeleteDialog = true
-                // The edit sheet opens its ingredient picker and claims the request itself.
-                StoreScreenshots.SHEET_PICKER -> {
+                // The edit sheet opens its ingredient picker or "Add from recipe" and claims the request.
+                StoreScreenshots.SHEET_PICKER, StoreScreenshots.SHEET_SOURCE -> {
                     showEditSheet = true
                     return@LaunchedEffect
                 }

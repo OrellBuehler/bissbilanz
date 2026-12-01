@@ -207,14 +207,17 @@ fun RecipeEditSheet(
         }
     }
 
-    // Debug-only: the design review screenshots open the ingredient picker over the form.
+    // Debug-only: the design review screenshots open the ingredient picker or "Add from recipe".
     if (BuildConfig.DEBUG) {
         val screenshotSheet by StoreScreenshots.recipeSheet.collectAsStateWithLifecycle()
         LaunchedEffect(screenshotSheet, loaded) {
-            if (loaded && screenshotSheet == StoreScreenshots.SHEET_PICKER) {
-                showFoodPicker = true
-                StoreScreenshots.consumeRecipeSheet()
+            if (!loaded) return@LaunchedEffect
+            when (screenshotSheet) {
+                StoreScreenshots.SHEET_PICKER -> showFoodPicker = true
+                StoreScreenshots.SHEET_SOURCE -> showRecipeSource = true
+                else -> return@LaunchedEffect
             }
+            StoreScreenshots.consumeRecipeSheet()
         }
     }
 

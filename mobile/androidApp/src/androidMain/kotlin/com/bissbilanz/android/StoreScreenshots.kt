@@ -36,7 +36,7 @@ import org.koin.java.KoinJavaComponent
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
  * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`, and for
  * design review `food-edit`, `food-export`, `recipe-edit`, `recipe-log`, `recipe-delete`,
- * `recipe-picker`, `recipe-cook`.
+ * `recipe-picker`, `recipe-source`, `recipe-cook`.
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -78,6 +78,9 @@ object StoreScreenshots {
     /** The recipe's edit sheet with its ingredient picker open over it. */
     const val SHEET_PICKER = "picker"
 
+    /** The recipe's edit sheet with "Add from recipe" open over it. */
+    const val SHEET_SOURCE = "source"
+
     private val _exportFoods = MutableStateFlow(false)
 
     /** Whether the Foods screen should open its share-foods sheet, once. */
@@ -118,6 +121,7 @@ object StoreScreenshots {
             "recipe-log" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_LOG }
             "recipe-delete" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_DELETE }
             "recipe-picker" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_PICKER }
+            "recipe-source" -> "recipe/$oatsId".also { _recipeSheet.value = SHEET_SOURCE }
             "recipe-cook" -> "recipe/$oatsId/cook"
             else -> null
         }

@@ -311,6 +311,7 @@ for locale in en de; do
     ingredient_ready="Rolled oats"
     step_ready="STEP 1"
     picker_ready="Add Ingredient"
+    source_ready="Search recipes"
     export_ready="Export and share"
     delete_ready="Delete Recipe"
   else
@@ -339,6 +340,7 @@ for locale in en de; do
     ingredient_ready="Haferflocken"
     step_ready="SCHRITT 1"
     picker_ready="Zutat hinzufügen"
+    source_ready="Rezepte suchen"
     export_ready="Exportieren und teilen"
     delete_ready="Rezept löschen"
   fi
@@ -376,6 +378,7 @@ for locale in en de; do
     shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
     shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
     shoot "$locale" review/food-picker recipe-picker "" "$picker_ready" || failed=1
+    shoot "$locale" review/recipe-source recipe-source "" "$source_ready" || failed=1
     shoot "$locale" review/food-export food-export "" "$export_ready" || failed=1
     shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
     shoot "$locale" review/date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
