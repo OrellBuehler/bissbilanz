@@ -40,10 +40,13 @@ export async function assertNoOverlappingInteractiveElements(page: Page) {
 		const selector = 'button, a, input, select, textarea, [role="button"], [role="link"]';
 		const allInteractive = Array.from(document.querySelectorAll(selector));
 
+		// Fixed bars and a page's sticky bottom action bar float above the
+		// scrolling content: what scrolls under them is a different layer.
 		function isInFixedContainer(el: Element): boolean {
 			let node: Element | null = el;
 			while (node) {
-				if (getComputedStyle(node).position === 'fixed') return true;
+				const position = getComputedStyle(node).position;
+				if (position === 'fixed' || position === 'sticky') return true;
 				node = node.parentElement;
 			}
 			return false;
