@@ -2,7 +2,9 @@ import SwiftUI
 
 /// Full-screen viewer for an AI task's photos, opened from `AiTaskRow` so the
 /// user can check a photo against what the assistant read from it. Swipeable
-/// between photos; pinch to zoom the one on screen.
+/// between photos; pinch to zoom the one on screen. On the ground like every
+/// other screen: the position in mono and Close in a header row, the photo
+/// below it.
 ///
 /// Images load through `FoodImageView`/`FoodImageLoader` — the same
 /// authenticated, cache-first path food and recipe photos use — rather than a
@@ -21,29 +23,34 @@ struct AiTaskImageViewer: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.ignoresSafeArea()
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                if imageUrls.count > 1 {
+                    Text(L10n.ledgerTasksPhotoPosition(selectedIndex + 1, of: imageUrls.count))
+                        .ledgerType(.metaLarge)
+                        .foregroundStyle(Ledger.secondary)
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: 8)
+                Button(L10n.close, action: onDismiss)
+                    .buttonStyle(.ledgerQuiet)
+            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.vertical, 4)
 
             TabView(selection: $selectedIndex) {
                 ForEach(Array(imageUrls.enumerated()), id: \.offset) { index, url in
                     ZoomableTaskImage(imageUrl: url)
+                        .padding(.horizontal, Ledger.Metric.screenPadding)
+                        .padding(.bottom, 32)
                         .tag(index)
                         .accessibilityLabel(L10n.aiTasksPhotoIndex(index + 1, imageUrls.count))
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: imageUrls.count > 1 ? .always : .never))
-            .indexViewStyle(.page(backgroundDisplayMode: .always))
-
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .background(.black.opacity(0.55), in: Circle())
-            }
-            .padding()
-            .accessibilityLabel(L10n.close)
+            .indexViewStyle(.page(backgroundDisplayMode: .never))
         }
+        .ledgerScreenBackground()
         .statusBarHidden()
     }
 }
@@ -59,9 +66,11 @@ private struct ZoomableTaskImage: View {
 
     @State private var scale: CGFloat = 1
     @State private var committedScale: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         FoodImageView(imageUrl: imageUrl, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
             .scaleEffect(scale)
             .gesture(
                 MagnifyGesture()
@@ -74,7 +83,7 @@ private struct ZoomableTaskImage: View {
             )
             .onTapGesture(count: 2) {
                 let target: CGFloat = scale > 1 ? 1 : 2.5
-                withAnimation(.spring(response: 0.3)) {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.3)) {
                     scale = target
                 }
                 committedScale = target

@@ -83,61 +83,68 @@ struct FoodPackageExportView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker(L10n.foodPackageMode, selection: $mode) {
-                        Text(L10n.foodPackageModeAll).tag(Mode.all)
-                        if hasPreselection {
-                            Text(L10n.foodPackageModeSelected(recipeIds.count + foodIds.count)).tag(Mode.selected)
-                        } else {
-                            Text(L10n.foodPackageModeFilter).tag(Mode.filter)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    LedgerScreenHeader(title: recipesOnly ? L10n.foodPackageShareRecipe : L10n.foodPackageExportTitle) {
+                        Button(L10n.cancel) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
                     }
-                    .pickerStyle(.segmented)
-                    if !recipesOnly {
-                        Toggle(
-                            mode == .all ? L10n.foodPackageIncludeRecipes : L10n.foodPackageIncludeRelatedRecipes,
-                            isOn: $includeRecipes
+                    .padding(.top, 16)
+
+                    FoodPackageExportOptions(
+                        mode: $mode,
+                        includeRecipes: $includeRecipes,
+                        modes: [.all, hasPreselection ? .selected : .filter],
+                        preselectedCount: recipeIds.count + foodIds.count,
+                        recipesOnly: recipesOnly
+                    )
+
+                    if mode == .filter {
+                        RecipeSearchField(query: $facetQuery, prompt: L10n.ledgerPackageSearchFilters)
+                        FoodPackageFacetGroup(
+                            title: L10n.foodPackageBrands,
+                            options: brandOptions.map { FacetOption(value: $0.brand, count: $0.count) },
+                            query: facetQuery,
+                            selected: $brands
+                        )
+                        FoodPackageFacetGroup(
+                            title: L10n.foodPackageLabels,
+                            options: labelOptions.map { FacetOption(value: $0.label, count: $0.count) },
+                            query: facetQuery,
+                            selected: $labels
                         )
                     }
-                } footer: {
-                    Text(L10n.foodPackageExportDescription)
-                }
 
-                if mode == .filter {
-                    facetSection(
-                        title: L10n.foodPackageBrands,
-                        options: brandOptions.map { FacetOption(value: $0.brand, count: $0.count) },
-                        selected: $brands
-                    )
-                    facetSection(
-                        title: L10n.foodPackageLabels,
-                        options: labelOptions.map { FacetOption(value: $0.label, count: $0.count) },
-                        selected: $labels
+                    FoodPackageExportSummary(
+                        summary: summary,
+                        isLoading: loadingSummary,
+                        errorMessage: errorMessage
                     )
                 }
-
-                Section {
-                    summaryView
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .ledgerScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                LedgerBottomBar {
+                    Button {
+                        Task { await export() }
+                    } label: {
+                        if exporting {
+                            ProgressView()
+                        } else {
+                            Text(L10n.foodPackageShare)
+                        }
+                    }
+                    .buttonStyle(.ledgerPrimaryWide)
+                    .controlSize(.large)
+                    .disabled(!canExport || exporting)
                 }
             }
-            .brandForm()
-            .facetSearchable(isEnabled: mode == .filter, text: $facetQuery, prompt: L10n.search)
             .navigationTitle(recipesOnly ? L10n.foodPackageShareRecipe : L10n.foodPackageExportTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if exporting {
-                        ProgressView()
-                    } else {
-                        Button(L10n.foodPackageShare) { Task { await export() } }
-                            .disabled(!canExport)
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $exported) { archive in
                 ShareSheet(url: archive.url)
             }
@@ -153,70 +160,6 @@ struct FoodPackageExportView: View {
     private var canExport: Bool {
         guard let summary, selection != nil else { return false }
         return summary.foods + summary.recipes > 0 && !summary.overLimit
-    }
-
-    @ViewBuilder
-    private var summaryView: some View {
-        if let errorMessage {
-            Text(errorMessage).foregroundStyle(.red)
-        }
-        if loadingSummary, summary == nil {
-            ProgressView()
-        } else if let summary, summary.foods + summary.recipes > 0 {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.foodPackageSummary(
-                    foods: summary.foods,
-                    recipes: summary.recipes,
-                    images: summary.images,
-                    size: ByteCountFormatter.string(fromByteCount: Int64(summary.estimatedBytes), countStyle: .file)
-                ))
-                .font(.ledger(.subheadline, weight: .medium))
-                if summary.ingredientFoods > 0 {
-                    Text(L10n.foodPackageIngredientsAdded(summary.ingredientFoods))
-                        .font(.ledger(.caption)).foregroundStyle(.secondary)
-                }
-                if summary.overLimit {
-                    Text(L10n.foodPackageTooLarge).font(.ledger(.caption)).foregroundStyle(.red)
-                }
-            }
-        } else {
-            Text(L10n.foodPackageNothingSelected).foregroundStyle(.secondary)
-        }
-    }
-
-    private func facetSection(
-        title: String,
-        options: [FacetOption],
-        selected: Binding<Set<String>>
-    ) -> some View {
-        let query = facetQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visible = query.isEmpty ? options : options.filter { $0.value.localizedCaseInsensitiveContains(query) }
-        return Section(title) {
-            if options.isEmpty {
-                Text(L10n.foodPackageFilterEmpty).foregroundStyle(.secondary)
-            } else if visible.isEmpty {
-                Text(L10n.foodPackageFilterNoMatch).foregroundStyle(.secondary)
-            }
-            ForEach(visible) { option in
-                let value = option.value
-                Button {
-                    if selected.wrappedValue.contains(value) {
-                        selected.wrappedValue.remove(value)
-                    } else {
-                        selected.wrappedValue.insert(value)
-                    }
-                } label: {
-                    HStack {
-                        Text(value).foregroundStyle(.primary)
-                        Spacer()
-                        Text("\(option.count)").foregroundStyle(.secondary).monospacedDigit()
-                        if selected.wrappedValue.contains(value) {
-                            Image(systemName: "checkmark").foregroundStyle(.tint)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private func loadFacets() async {
@@ -285,13 +228,160 @@ enum FoodPackageShareFile {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func facetSearchable(isEnabled: Bool, text: Binding<String>, prompt: String) -> some View {
-        if isEnabled {
-            searchable(text: text, prompt: prompt)
-        } else {
-            self
+/// The export's scope (everything, a filter or the picked items) as underline
+/// tabs, what an export is, and whether recipes come along.
+private struct FoodPackageExportOptions: View {
+    @Binding var mode: FoodPackageExportView.Mode
+    @Binding var includeRecipes: Bool
+    let modes: [FoodPackageExportView.Mode]
+    let preselectedCount: Int
+    let recipesOnly: Bool
+
+    private func label(_ mode: FoodPackageExportView.Mode) -> String {
+        switch mode {
+        case .all: L10n.foodPackageModeAll
+        case .filter: L10n.foodPackageModeFilter
+        case .selected: L10n.foodPackageModeSelected(preselectedCount)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerUnderlineTabs(selection: $mode, tabs: modes) { label($0) }
+                .accessibilityLabel(L10n.foodPackageMode)
+            Text(L10n.foodPackageExportDescription)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+            if !recipesOnly {
+                Toggle(
+                    mode == .all ? L10n.foodPackageIncludeRecipes : L10n.foodPackageIncludeRelatedRecipes,
+                    isOn: $includeRecipes
+                )
+                .ledgerType(.bodyDense)
+                .frame(minHeight: Ledger.Metric.touchTarget)
+                .padding(.vertical, 6)
+                .padding(.top, 8)
+                .ledgerDivider()
+            }
+        }
+    }
+}
+
+/// One filter facet (brands or labels): a ledger of choices with their food
+/// counts, ticked when chosen.
+private struct FoodPackageFacetGroup: View {
+    let title: String
+    let options: [FoodPackageExportView.FacetOption]
+    let query: String
+    @Binding var selected: Set<String>
+
+    private var visible: [FoodPackageExportView.FacetOption] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? options : options.filter { $0.value.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(title) {
+                if !selected.isEmpty {
+                    LedgerSectionTotal("\(selected.count)")
+                }
+            }
+            if options.isEmpty {
+                LedgerNote(L10n.foodPackageFilterEmpty)
+                    .padding(.top, 10)
+            } else if visible.isEmpty {
+                LedgerNote(L10n.foodPackageFilterNoMatch)
+                    .padding(.top, 10)
+            }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(visible) { option in
+                    FoodPackageFacetRow(option: option, isSelected: selected.contains(option.value)) {
+                        if selected.contains(option.value) {
+                            selected.remove(option.value)
+                        } else {
+                            selected.insert(option.value)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FoodPackageFacetRow: View {
+    let option: FoodPackageExportView.FacetOption
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 19
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: glyph, weight: .regular))
+                    .foregroundStyle(isSelected ? Ledger.ink : Ledger.tertiary)
+                    .accessibilityHidden(true)
+                Text(option.value)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(option.count)")
+                    .ledgerType(.rowValue)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            .frame(minHeight: Ledger.Metric.touchTarget)
+            .ledgerDivider()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// What the package would hold: foods, recipes, photos and size as a ledger,
+/// with the notes on added ingredients and the size limit.
+private struct FoodPackageExportSummary: View {
+    let summary: FoodPackageSummary?
+    let isLoading: Bool
+    let errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.ledgerPackageContents)
+            if let errorMessage {
+                LedgerNote(errorMessage, tint: Ledger.destructive)
+                    .padding(.top, 10)
+            }
+            if isLoading, summary == nil {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+            } else if let summary, summary.foods + summary.recipes > 0 {
+                LedgerRow(label: L10n.foods, value: "\(summary.foods)")
+                LedgerRow(label: L10n.recipes, value: "\(summary.recipes)")
+                LedgerRow(label: L10n.ledgerPackagePhotos, value: "\(summary.images)")
+                LedgerRow(
+                    label: L10n.ledgerPackageSize,
+                    value: "~\(ByteCountFormatter.string(fromByteCount: Int64(summary.estimatedBytes), countStyle: .file))"
+                )
+                if summary.ingredientFoods > 0 {
+                    LedgerNote(L10n.foodPackageIngredientsAdded(summary.ingredientFoods))
+                        .padding(.top, 10)
+                }
+                if summary.overLimit {
+                    LedgerNote(L10n.foodPackageTooLarge, tint: Ledger.destructive)
+                        .padding(.top, 6)
+                }
+            } else {
+                LedgerNote(L10n.foodPackageNothingSelected)
+                    .padding(.top, 10)
+            }
         }
     }
 }
