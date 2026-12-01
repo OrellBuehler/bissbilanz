@@ -222,6 +222,7 @@ fun RemindersScreen(navController: NavController) {
                     SettingChoiceRow(
                         label = stringResource(R.string.settings_snooze_duration),
                         selectedLabel = snoozeLabel(snoozeMinutes),
+                        valueMono = true,
                         options = SupplementReminderPreferences.SNOOZE_PRESETS.map { snoozeLabel(it) to it },
                         onSelect = { minutes ->
                             snoozeMinutes = minutes

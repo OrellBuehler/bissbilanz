@@ -207,6 +207,7 @@ fun ReminderEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.sheetEdge(Ledger.colors.hairline),
         dragHandle = null,
         containerColor = Ledger.colors.ground,
     ) {

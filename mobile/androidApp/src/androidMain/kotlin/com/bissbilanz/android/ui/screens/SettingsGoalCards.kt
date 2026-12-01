@@ -58,13 +58,13 @@ internal fun DailyGoalRows(
         mutableStateOf(goals?.calorieGoal?.toInt()?.toString() ?: "")
     }
     var editProteinPct by rememberSaveable(goals) {
-        mutableStateOf(goals?.let { g -> calcPct(g.proteinGoal, g.calorieGoal, 4).coerceIn(5, 80) } ?: 30)
+        mutableIntStateOf(goals?.let { g -> calcPct(g.proteinGoal, g.calorieGoal, 4).coerceIn(5, 80) } ?: 30)
     }
     var editCarbsPct by rememberSaveable(goals) {
-        mutableStateOf(goals?.let { g -> calcPct(g.carbGoal, g.calorieGoal, 4).coerceIn(5, 80) } ?: 40)
+        mutableIntStateOf(goals?.let { g -> calcPct(g.carbGoal, g.calorieGoal, 4).coerceIn(5, 80) } ?: 40)
     }
     var editFiberG by rememberSaveable(goals) {
-        mutableStateOf(goals?.fiberGoal?.toInt() ?: 30)
+        mutableIntStateOf(goals?.fiberGoal?.toInt() ?: 30)
     }
 
     // "1.800" / "1'800": thousands separators people type out of habit.
@@ -96,7 +96,7 @@ internal fun DailyGoalRows(
     SettingSliderRow(
         label = stringResource(R.string.macro_protein),
         value = "$proteinG g",
-        valueSuffix = "$editProteinPct %",
+        valueSuffix = "$editProteinPct%",
         sliderValue = editProteinPct.toFloat(),
         onValueChange = { editProteinPct = it.roundToInt() },
         valueRange = 5f..80f,
@@ -106,7 +106,7 @@ internal fun DailyGoalRows(
     SettingSliderRow(
         label = stringResource(R.string.macro_carbs),
         value = "$carbsG g",
-        valueSuffix = "$editCarbsPct %",
+        valueSuffix = "$editCarbsPct%",
         sliderValue = editCarbsPct.toFloat(),
         onValueChange = { editCarbsPct = it.roundToInt() },
         valueRange = 5f..80f,
@@ -116,7 +116,7 @@ internal fun DailyGoalRows(
     DerivedGoalRow(
         label = stringResource(R.string.settings_fat_auto),
         value = "$fatG g",
-        valueSuffix = "$fatPct %",
+        valueSuffix = "$fatPct%",
         share = fatPct / 100f,
         color = Ledger.colors.fat,
     )
@@ -187,7 +187,7 @@ private fun DerivedGoalRow(
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(label, style = Ledger.type.bodyDense, color = Ledger.colors.ink, modifier = Modifier.weight(1f))
-            MonoValue(value, valueSuffix)
+            MonoValue(value, suffix = valueSuffix)
         }
         // Aligned with the sliders' tracks, which sit in a 48dp touch row.
         Box(modifier = Modifier.fillMaxWidth().height(Dimens.FieldHeight), contentAlignment = Alignment.Center) {
@@ -245,7 +245,7 @@ internal fun ActivityGoalAdjustmentSection(
                 }
             SettingSliderRow(
                 label = stringResource(R.string.settings_activity_credit_label),
-                value = "$creditDraft %",
+                value = "$creditDraft%",
                 sliderValue = creditDraft.toFloat(),
                 onValueChange = { creditDraft = it.roundToInt() },
                 onValueChangeFinished = { onCreditPercentChange(creditDraft) },

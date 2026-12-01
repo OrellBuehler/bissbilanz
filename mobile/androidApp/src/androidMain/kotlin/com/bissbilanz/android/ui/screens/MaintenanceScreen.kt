@@ -135,8 +135,7 @@ fun MaintenanceScreen(navController: NavController) {
                 val musclePct = (muscleRatio * 100).roundToInt()
                 SettingSliderRow(
                     label = stringResource(R.string.maintenance_muscle) + " / " + stringResource(R.string.maintenance_fat),
-                    value = "$musclePct / ${100 - musclePct}",
-                    valueSuffix = "%",
+                    value = "$musclePct% / ${100 - musclePct}%",
                     sliderValue = muscleRatio,
                     onValueChange = { muscleRatio = it },
                     valueRange = 0f..1f,
@@ -192,7 +191,7 @@ fun MaintenanceScreen(navController: NavController) {
                     LedgerRow(stringResource(R.string.maintenance_food_entry_days), value = "${m.foodEntryDays}")
                     LedgerRow(
                         stringResource(R.string.maintenance_coverage),
-                        value = "${(m.coverage * 100).toInt()} %",
+                        value = "${(m.coverage * 100).toInt()}%",
                         valueColor = if (m.coverage < 0.7) Ledger.colors.warning else Ledger.colors.secondary,
                     )
                     LedgerRow(stringResource(R.string.maintenance_start_weight), value = "${m.firstWeight.formatDecimal1()} kg")

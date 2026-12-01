@@ -2,6 +2,7 @@ package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,11 +71,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -240,6 +245,7 @@ fun <T> SettingChoiceRow(
     enabled: Boolean = true,
     enabledOf: (T) -> Boolean = { true },
     divider: Boolean = true,
+    valueMono: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
@@ -249,7 +255,6 @@ fun <T> SettingChoiceRow(
                     .fillMaxWidth()
                     .heightIn(min = SettingRowMinHeight)
                     .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
-                    .semantics { stateDescription = selectedLabel }
                     .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -264,7 +269,7 @@ fun <T> SettingChoiceRow(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         selectedLabel,
-                        style = Ledger.type.bodyDense,
+                        style = if (valueMono) Ledger.type.rowValueLarge else Ledger.type.bodyDense,
                         color = if (enabled) Ledger.colors.secondary else Ledger.colors.tertiary,
                         textAlign = TextAlign.End,
                         maxLines = 2,
@@ -368,7 +373,7 @@ fun SettingSliderRow(
     Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(label, style = Ledger.type.bodyDense, color = Ledger.colors.ink, modifier = Modifier.weight(1f))
-            MonoValue(value, valueSuffix)
+            MonoValue(value, suffix = valueSuffix)
         }
         LedgerSlider(
             value = sliderValue,
@@ -388,18 +393,27 @@ fun SettingSliderRow(
     }
 }
 
-/** A mono value in ink with an optional secondary suffix ("165 g" + " · 30 %"). */
+/** A mono value in ink with an optional secondary suffix after a middle dot: "149 g · 27%". */
 @Composable
 fun MonoValue(
     value: String,
-    suffix: String? = null,
     modifier: Modifier = Modifier,
+    suffix: String? = null,
     style: TextStyle = Ledger.type.rowValueLarge,
 ) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(value, style = style, color = Ledger.colors.ink, maxLines = 1)
-        suffix?.let { Text(it, style = Ledger.type.rowValue, color = Ledger.colors.secondary, maxLines = 1) }
-    }
+    val secondary = Ledger.colors.secondary
+    Text(
+        buildAnnotatedString {
+            append(value)
+            if (suffix != null) {
+                withStyle(SpanStyle(color = secondary)) { append(" · " + suffix) }
+            }
+        },
+        modifier = modifier,
+        style = style,
+        color = Ledger.colors.ink,
+        maxLines = 1,
+    )
 }
 
 /**
@@ -804,9 +818,13 @@ fun LedgerAlertDialog(
                                 .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        ProvideTextStyle(Ledger.type.bodyDense.copy(color = Ledger.colors.secondary)) {
-                            text?.let { Text(it) }
-                            body?.invoke(this)
+                        // The colour goes through the content colour, not the text style, so the
+                        // buttons a body may hold keep their own (on-ink, ink).
+                        CompositionLocalProvider(LocalContentColor provides Ledger.colors.secondary) {
+                            ProvideTextStyle(Ledger.type.bodyDense) {
+                                text?.let { Text(it) }
+                                body?.invoke(this)
+                            }
                         }
                     }
                 }
@@ -824,6 +842,13 @@ fun LedgerAlertDialog(
         }
     }
 }
+
+/**
+ * A hairline round a bottom sheet's rounded top, so the sheet stays distinct from the dimmed
+ * screen behind it in dark mode, where the ground and the scrim are nearly the same.
+ */
+fun Modifier.sheetEdge(color: Color): Modifier =
+    border(BorderStroke(Dimens.Hairline, color), RoundedCornerShape(topStart = Dimens.LargeRadius, topEnd = Dimens.LargeRadius))
 
 /** The surface of a Ledger dialog: ground, radius 12, hairline edge, no tint or shadow. */
 @Composable
@@ -897,7 +922,8 @@ fun LedgerTimePickerDialog(
 
 /**
  * Several days picked at once (a reminder's weekdays): one outlined row of segments, radius 10
- * at its ends, a picked day solid ink with on-ink text. Material's multi-choice segmented row.
+ * at its ends, a picked day solid ink with on-ink text and a ground-coloured edge between
+ * neighbouring picked days. Material's multi-choice segmented row.
  */
 @Composable
 fun LedgerWeekdayPicker(
@@ -919,12 +945,14 @@ fun LedgerWeekdayPicker(
                     SegmentedButtonDefaults.colors(
                         activeContainerColor = ink,
                         activeContentColor = Ledger.colors.onInk,
-                        activeBorderColor = ink,
+                        activeBorderColor = Ledger.colors.ground,
                         inactiveContainerColor = Ledger.colors.ground,
                         inactiveContentColor = ink,
                         inactiveBorderColor = ink,
                     ),
-                border = SegmentedButtonDefaults.borderStroke(ink, Dimens.StrongRule),
+                // Picked days keep a ground-coloured edge, so a run of them reads as separate
+                // days rather than one solid bar.
+                border = SegmentedButtonDefaults.borderStroke(if (checked) Ledger.colors.ground else ink, Dimens.StrongRule),
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 icon = {},
             ) {

@@ -281,12 +281,14 @@ g3_texts() {
     g3_reminders="Reminders"; g3_add="Add reminder"; g3_kind="Remind me to"; g3_time="Time"
     g3_save="Save"; g3_every_day="Every day"; g3_layout="Dashboard layout"; g3_calculate="Calculate"
     g3_connect="Connect an assistant"; g3_package="Choose package file"
+    g3_login="Continue with Infomaniak"; g3_update="Update now"
   else
     g3_goals="TAGESZIELE"; g3_personal="PERSONALISIERUNG"; g3_privacy="Datenschutzerklärung"
     g3_sign_in="Zum Synchronisieren anmelden"; g3_providers="Anmeldemethode wählen"
     g3_reminders="Erinnerungen"; g3_add="Erinnerung hinzufügen"; g3_kind="Erinnere mich an"; g3_time="Uhrzeit"
     g3_save="Speichern"; g3_every_day="Jeden Tag"; g3_layout="Dashboard-Layout"; g3_calculate="Berechnen"
     g3_connect="KI-Assistent verbinden"; g3_package="Paketdatei wählen"
+    g3_login="Mit Infomaniak fortfahren"; g3_update="Jetzt aktualisieren"
   fi
 }
 
@@ -305,6 +307,9 @@ g3_review_light() {
   shoot "$locale" review/health health "" "Health Connect" || failed=1
   shoot "$locale" review/connect-assistant connect-claude "" "$g3_connect" || failed=1
   shoot "$locale" review/package-import food-package-import "" "$g3_package" || failed=1
+  shoot "$locale" review/update-required update-required "" "$g3_update" || failed=1
+  # Last: it clears the app mode, which the next launch sets back to Local.
+  shoot "$locale" review/login login "" "$g3_login" || failed=1
 }
 
 g3_review_dark() {
@@ -313,10 +318,15 @@ g3_review_dark() {
   shoot "$locale" review/settings-dark settings "" "$settings_ready" || failed=1
   shoot "$locale" review/settings-goals-dark settings "" "$settings_ready" g3_scroll_goals "$g3_goals" || failed=1
   shoot "$locale" review/reminder-sheet-dark reminders "" "$g3_reminders" g3_open_sheet "$g3_kind" || failed=1
+  shoot "$locale" review/login-dark login "" "$g3_login" || failed=1
 }
 
 g3_scroll_goals() { g3_scroll 1; }
-g3_scroll_personal() { g3_scroll 3; }
+g3_scroll_personal() {
+  g3_scroll 2
+  adb shell input swipe 30 1500 30 700 1500
+  sleep 1
+}
 g3_scroll_end() { g3_scroll 12; }
 
 g3_open_sheet() {

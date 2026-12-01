@@ -7,16 +7,12 @@
     <string name="settings_section_integrations">Integrationen</string>
     <string name="settings_section_personalization">Personalisierung</string>
     <string name="settings_section_help">Hilfe</string>
-    <string name="settings_goals_fat">Fett (automatisch)</string>
     <string name="settings_ai_task_processor_label">Verarbeitung durch</string>
     <string name="settings_activity_credit_label">Anrechnung</string>
-    <string name="settings_water_goal_label">Wasser</string>
-    <string name="settings_favorite_logging_label">Mahlzeit für Favoriten</string>
     <string name="pending_sync_waiting_title">Wartet auf Upload</string>
     <string name="maintenance_weeks">%1$d Wo.</string>
     <string name="maintenance_muscle">Muskeln</string>
     <string name="maintenance_fat">Fett</string>
-    <string name="maintenance_period_label">Zeitraum</string>
     <string name="food_package_summary_title">In diesem Paket</string>
     <string name="food_package_conflicts_title">Konflikte</string>
     <string name="reminders_list_title">Deine Erinnerungen</string>

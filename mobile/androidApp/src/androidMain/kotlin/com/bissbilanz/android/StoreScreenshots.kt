@@ -8,6 +8,7 @@ import com.bissbilanz.android.navigation.NavTabPrefs
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.api.UpdateGate
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import kotlinx.coroutines.CancellationException
@@ -34,7 +35,9 @@ import org.koin.java.KoinJavaComponent
  * Screens: `home`, `log-food`, `foods`, `favorites`, `insights` (with
  * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`), `weight`,
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
- * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`.
+ * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`, and any other
+ * route of the nav graph by name. For design review only: `login` (clears the mode, so the
+ * sign-in screen shows; the next launch sets Local mode again) and `update-required`.
  */
 object StoreScreenshots {
     const val EXTRA_SCREEN = "store_screenshot"
@@ -132,6 +135,8 @@ object StoreScreenshots {
                     "nutrients" -> PendingNavigation.request("food/${prefs.getString(KEY_SALMON, null)}")
                     "recipe" -> PendingNavigation.request("recipe/${prefs.getString(KEY_OATS, null)}")
                     "recipe-bowl" -> PendingNavigation.request("recipe/${prefs.getString(KEY_BOWL, null)}")
+                    "login" -> koin.get<AppModeManager>().clear()
+                    "update-required" -> koin.get<UpdateGate>().flag("99.0.0")
                     "", "home" -> Unit
                     else -> PendingNavigation.request(screen)
                 }
