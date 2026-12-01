@@ -186,9 +186,23 @@ struct AIMealSheet: View {
         !availabilityMessage.isEmpty || (!appMode.isLocal && isClaudeProcessor) || showsAssistantConnectionHint
     }
 
+    /// Whether the bottom bar has anything to show. In Local mode while the
+    /// on-device model is unavailable it has neither action, and an empty
+    /// bar would only draw its hairline.
+    private var hasActions: Bool {
+        mealEstimator.canEstimate || !appMode.isLocal || (pendingTaskCount ?? 0) > 0
+    }
+
     /// Both actions share the bottom bar, side by side, so they read as a
     /// single control group; the pending count sits above them.
+    @ViewBuilder
     private var actionBar: some View {
+        if hasActions {
+            actionBarContent
+        }
+    }
+
+    private var actionBarContent: some View {
         LedgerBottomBar {
             VStack(spacing: 10) {
                 if let pendingTaskCount, pendingTaskCount > 0 {
