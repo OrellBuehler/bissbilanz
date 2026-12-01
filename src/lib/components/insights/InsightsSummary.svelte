@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { SummaryTile } from '$lib/insights/summary';
 
 	let { tiles, caption }: { tiles: SummaryTile[]; caption?: string } = $props();
@@ -23,7 +24,7 @@
 					{tile.value}
 				</dd>
 				{#if tile.hint}
-					<dd class="type-label text-ink-secondary">{tile.hint}</dd>
+					<dd class="type-label text-ink-secondary"><NumText text={tile.hint} /></dd>
 				{/if}
 			</div>
 		{/each}

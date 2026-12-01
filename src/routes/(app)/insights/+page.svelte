@@ -129,7 +129,7 @@
 		{
 			label: m.insights_summary_avg_calories(),
 			value: avgCalories === null ? '—' : formatKcal(avgCalories),
-			hint: calorieGoal ? `${m.goals_calories()}: ${formatKcal(calorieGoal)}` : null,
+			hint: calorieGoal ? m.ledger_kcal_goal({ value: `${formatKcal(calorieGoal)} kcal` }) : null,
 			accent: 'calories'
 		},
 		{
