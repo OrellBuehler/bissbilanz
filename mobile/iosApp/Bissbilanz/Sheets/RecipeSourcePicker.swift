@@ -25,6 +25,7 @@ struct RecipeSourcePicker: View {
     @State private var hasLoaded = false
     @State private var errorMessage: String?
     @State private var query = ""
+    @State private var pickedRecipe: Recipe?
 
     nonisolated static func candidates(_ recipes: [Recipe], excluding id: String?) -> [Recipe] {
         guard let id else { return recipes }
@@ -41,63 +42,56 @@ struct RecipeSourcePicker: View {
     }
 
     var body: some View {
-        Group {
-            if isLoading {
-                LoadingView()
-            } else if let errorMessage, recipes.isEmpty {
-                ContentUnavailableView(
-                    L10n.error,
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(errorMessage)
-                )
-            } else if recipes.isEmpty {
-                ContentUnavailableView(L10n.recipeSuggestionsNoRecipesTitle, systemImage: "book.closed")
-            } else if filteredRecipes.isEmpty {
-                ContentUnavailableView(
-                    L10n.noResults,
-                    systemImage: "magnifyingglass",
-                    description: Text(query)
-                )
-            } else {
-                List(filteredRecipes) { recipe in
-                    NavigationLink {
-                        RecipeAmountStep(recipe: recipe, currentIngredientCount: currentIngredientCount, onAdd: onAdd)
-                    } label: {
-                        recipeRow(recipe)
-                    }
-                }
-                .brandForm()
-                .listStyle(.plain)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            RecipeSearchField(query: $query, prompt: L10n.addFromRecipeSearchPrompt)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .scrollDismissesKeyboard(.immediately)
         }
+        .ledgerScreenBackground()
         .navigationTitle(L10n.addFromRecipeSelectTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: L10n.addFromRecipeSearchPrompt)
+        .navigationDestination(item: $pickedRecipe) { recipe in
+            RecipeAmountStep(recipe: recipe, currentIngredientCount: currentIngredientCount, onAdd: onAdd)
+        }
         .task { await load() }
     }
 
-    private func recipeRow(_ recipe: Recipe) -> some View {
-        HStack(spacing: 12) {
-            if recipe.imageUrl != nil {
-                FoodImageView(imageUrl: recipe.imageUrl)
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(recipe.name)
-                    .foregroundStyle(.primary)
-                HStack(spacing: 8) {
-                    if let calories = recipe.caloriesPerServing {
-                        Text("\(Int(calories)) \(L10n.calories.lowercased())/\(L10n.servings.lowercased())")
+    @ViewBuilder
+    private var content: some View {
+        if isLoading {
+            LoadingView()
+        } else if let errorMessage, recipes.isEmpty {
+            emptyState(L10n.error, message: errorMessage)
+        } else if recipes.isEmpty {
+            emptyState(L10n.recipeSuggestionsNoRecipesTitle, message: nil)
+        } else if filteredRecipes.isEmpty {
+            emptyState(L10n.noResults, message: "\(L10n.noResults): \"\(query)\"")
+        } else {
+            List {
+                ForEach(filteredRecipes) { recipe in
+                    Button {
+                        pickedRecipe = recipe
+                    } label: {
+                        RecipeListRow(recipe: recipe)
                     }
-                    Text("\(MacroFormat.nutrient(recipe.totalServings)) \(L10n.servings.lowercased())")
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .ledgerListRow()
                 }
-                .font(.ledger(.caption))
-                .foregroundStyle(.secondary)
             }
+            .ledgerList()
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func emptyState(_ title: String, message: String?) -> some View {
+        LedgerEmptyState(title: title, message: message)
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 12)
     }
 
     private func load() async {
@@ -162,55 +156,48 @@ struct RecipeAmountStep: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                if hasCookedWeight {
-                    Picker(L10n.amount, selection: $mode) {
-                        Text(L10n.logByServings).tag(RecipeScaleMode.servings)
-                        Text(L10n.logByWeight).tag(RecipeScaleMode.grams)
-                    }
-                    .pickerStyle(.segmented)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.addFromRecipe)
+                        .ledgerType(.eyebrow)
+                        .foregroundStyle(Ledger.secondary)
+                    LedgerTitle(recipe.name)
                 }
-                HStack {
-                    TextField("", text: $amountText)
-                        .keyboardType(.decimalPad)
-                        .accessibilityLabel(L10n.amount)
-                    Spacer()
-                    Text(amountHint)
-                        .foregroundStyle(.secondary)
-                }
+                RecipeAmountInput(
+                    hasCookedWeight: hasCookedWeight,
+                    mode: $mode,
+                    amountText: $amountText,
+                    amountHint: amountHint
+                )
                 if let factor, let calories = recipe.calories {
                     Text(L10n.addFromRecipePreview(Int((calories * factor).rounded())))
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
+                        .ledgerType(.metaLarge)
+                        .foregroundStyle(Ledger.ink)
                 }
-            } header: {
-                Text(recipe.name)
-            } footer: {
-                Text(L10n.addFromRecipeSnapshotFooter)
-            }
-
-            if let errorMessage {
-                Section {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                        .font(.ledger(.caption))
+                LedgerNote(L10n.addFromRecipeSnapshotFooter)
+                if let errorMessage {
+                    LedgerNote(errorMessage, tint: Ledger.destructive)
                 }
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .brandForm()
         .keyboardDismissable()
-        .navigationTitle(L10n.amount)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
+        .ledgerScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            LedgerBottomBar {
                 Button(L10n.addFromRecipeConfirm) {
                     Task { await add() }
                 }
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
                 .disabled(factor == nil || isAdding)
-                .fontWeight(.semibold)
             }
         }
+        .navigationTitle(L10n.amount)
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: mode) { _, newMode in
             switch newMode {
             case .servings: amountText = Self.formatted(recipe.totalServings)
@@ -270,5 +257,38 @@ struct RecipeAmountStep: View {
             throw RecipeSourceError.noIngredients
         }
         return ingredients.sorted { $0.sortOrder < $1.sortOrder }
+    }
+}
+
+/// Servings or grams of the source recipe: the choice as a segmented range
+/// when the recipe has a cooked weight, then the amount in an outlined field.
+private struct RecipeAmountInput: View {
+    let hasCookedWeight: Bool
+    @Binding var mode: RecipeScaleMode
+    @Binding var amountText: String
+    let amountHint: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if hasCookedWeight {
+                LedgerSegmentedRange(
+                    selection: $mode,
+                    options: [RecipeScaleMode.servings, .grams],
+                    label: { $0 == .grams ? L10n.logByWeight : L10n.logByServings },
+                    accessibilityLabel: L10n.amount
+                )
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeader(L10n.amount)
+                LedgerInputRow(L10n.amount, caption: amountHint, fieldWidth: 104) {
+                    TextField("", text: $amountText)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .ledgerType(.rowValueLarge)
+                        .accessibilityLabel(L10n.amount)
+                }
+                .ledgerDivider()
+            }
+        }
     }
 }

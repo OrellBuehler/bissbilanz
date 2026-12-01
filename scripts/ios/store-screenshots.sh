@@ -72,6 +72,18 @@ for locale in en de; do
   capture "$locale" calendar light "foods,calendar,insights" calendar
   capture "$locale" sleep light "foods,sleep,insights" sleep
   capture "$locale" favorites light "foods,favorites,insights" favorites
+  # Recipes, cooking mode, the recipe sheets and suggestions. A `sheet` query
+  # on the recipe link opens that sheet over the recipe (RecipeDetailView).
+  capture "$locale" recipes-dark dark "foods,recipes,insights" recipes
+  capture "$locale" recipe-dark dark "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl"
+  capture "$locale" recipe-cook light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=cook"
+  capture "$locale" recipe-cook-step-dark dark "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=cook-step"
+  capture "$locale" recipe-edit light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=edit"
+  capture "$locale" recipe-edit-dark dark "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=edit"
+  capture "$locale" recipe-log light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=log"
+  capture "$locale" recipe-share light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=share"
+  capture "$locale" recipe-usage light "foods,recipes,insights" recipes "bissbilanz://recipe/demo-recipe-bowl?sheet=usage"
+  capture "$locale" recipe-suggestions light "foods,recipe-suggestions,insights" recipe-suggestions
 done
 
 # --- Logging and food screens ------------------------------------------------

@@ -3,6 +3,9 @@ import SwiftUI
 struct AiTasksView: View {
     @Environment(AiTaskStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    /// True when pushed (from Settings) or the root of a sheet (a
+    /// notification); false as a tab root.
+    @Environment(\.isPresented) private var isPresented
 
     @State private var isLoading = true
     @State private var error: Error?
@@ -95,92 +98,37 @@ struct AiTasksView: View {
         return readyForReviewDrafts.filter { pendingTaskIds.contains($0.taskId) }
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // Only a tap counts as the user's choice; `load()` switching to
-            // the filter with news does not.
-            Picker("", selection: Binding(
-                get: { selectedFilter },
-                set: { newValue in
-                    selectedFilter = newValue
-                    hasChosenFilter = true
-                }
-            )) {
-                ForEach(Filter.allCases) { option in
-                    Text(option.label).tag(option)
-                }
+    /// Only a tap counts as the user's choice; `load()` switching to the
+    /// filter with news does not.
+    private var filterBinding: Binding<Filter> {
+        Binding(
+            get: { selectedFilter },
+            set: { newValue in
+                selectedFilter = newValue
+                hasChosenFilter = true
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.top, 8)
+        )
+    }
 
-            Group {
-                if isLoading {
-                    LoadingView()
-                } else if let error {
-                    ErrorView(error: error) { Task { await load() } }
-                } else if visibleTasks.isEmpty, visibleUploads.isEmpty, visibleDrafts.isEmpty {
-                    ContentUnavailableView(
-                        L10n.aiTasks,
-                        systemImage: "sparkles",
-                        description: Text(selectedFilter.emptyMessage)
-                    )
-                } else {
-                    List {
-                        ForEach(visibleDrafts) { draft in
-                            Button {
-                                selectedDraftForReview = draft
-                            } label: {
-                                ReadyForReviewRow(draft: draft)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        ForEach(visibleUploads) { upload in
-                            PendingUploadRow(upload: upload)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        store.discardUpload(id: upload.id)
-                                    } label: {
-                                        Label(L10n.discard, systemImage: "trash")
-                                    }
-                                }
-                        }
-                        ForEach(visibleTasks) { task in
-                            AiTaskRow(
-                                task: task,
-                                claudeState: AiTaskClaudeState.display(for: task),
-                                onEdit: editHandler(for: task),
-                                onProposalNotice: { proposalNotice = $0 }
-                            )
-                                .onAppear { _ = onScreenTaskIds.insert(task.id) }
-                                .onDisappear { _ = onScreenTaskIds.remove(task.id) }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        Task { await delete(task) }
-                                    } label: {
-                                        Label(L10n.delete, systemImage: "trash")
-                                    }
-                                    if task.status == "pending" {
-                                        Button {
-                                            editingTask = task
-                                        } label: {
-                                            Label(L10n.edit, systemImage: "pencil")
-                                        }
-                                        .tint(Brand.accent)
-                                    }
-                                }
-                        }
-                    }
-                    .brandForm()
-                    .listStyle(.plain)
-                    // The reply box sits in a row; on a small phone the keyboard
-                    // must be easy to get rid of again.
-                    .keyboardDismissable()
-                    .background(PresentationCoverProbeView(probe: coverProbe))
-                }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                LedgerScreenHeader(title: L10n.aiTasks)
+                LedgerUnderlineTabs(selection: filterBinding, tabs: Filter.allCases) { $0.label }
             }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, isPresented ? 4 : 16)
+
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .navigationTitle(L10n.aiTasks)
+        .ledgerScreenBackground()
+        .ledgerStatusBarBackground()
+        // As a tab the screen draws its own header; pushed from Settings or
+        // opened from a notification it keeps the bar for the way back.
+        .navigationTitle(isPresented ? "" : L10n.aiTasks)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(isPresented ? .automatic : .hidden, for: .navigationBar)
         .refreshable { await load() }
         .task { await load() }
         .onAppear { isOnScreen = true }
@@ -277,6 +225,79 @@ struct AiTasksView: View {
         }
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if isLoading {
+            LoadingView()
+        } else if let error {
+            ErrorView(error: error) { Task { await load() } }
+        } else if visibleTasks.isEmpty, visibleUploads.isEmpty, visibleDrafts.isEmpty {
+            LedgerEmptyState(title: L10n.aiTasks, message: selectedFilter.emptyMessage)
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.top, 12)
+        } else {
+            taskList
+        }
+    }
+
+    private var taskList: some View {
+        List {
+            ForEach(visibleDrafts) { draft in
+                Button {
+                    selectedDraftForReview = draft
+                } label: {
+                    ReadyForReviewRow(draft: draft)
+                }
+                .buttonStyle(.ledgerPress)
+                .ledgerFormListRow(top: 14, bottom: 14)
+            }
+            ForEach(visibleUploads) { upload in
+                PendingUploadRow(upload: upload)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            store.discardUpload(id: upload.id)
+                        } label: {
+                            Label(L10n.discard, systemImage: "trash")
+                        }
+                        .tint(Color.ledgerFill(Ledger.UI.destructive))
+                    }
+                    .ledgerFormListRow(top: 14, bottom: 14)
+            }
+            ForEach(visibleTasks) { task in
+                AiTaskRow(
+                    task: task,
+                    claudeState: AiTaskClaudeState.display(for: task),
+                    onEdit: editHandler(for: task),
+                    onProposalNotice: { proposalNotice = $0 }
+                )
+                .onAppear { _ = onScreenTaskIds.insert(task.id) }
+                .onDisappear { _ = onScreenTaskIds.remove(task.id) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        Task { await delete(task) }
+                    } label: {
+                        Label(L10n.delete, systemImage: "trash")
+                    }
+                    .tint(Color.ledgerFill(Ledger.UI.destructive))
+                    if task.status == "pending" {
+                        Button {
+                            editingTask = task
+                        } label: {
+                            Label(L10n.edit, systemImage: "pencil")
+                        }
+                        .tint(Color.ledgerFill(Ledger.UI.ink))
+                    }
+                }
+                .ledgerFormListRow(top: 16, bottom: 16)
+            }
+        }
+        .ledgerList()
+        // The reply box sits in a row; on a small phone the keyboard
+        // must be easy to get rid of again.
+        .keyboardDismissable()
+        .background(PresentationCoverProbeView(probe: coverProbe))
+    }
+
     /// Opens the edit sheet for an open task, or nothing for a resolved one —
     /// completed/dismissed tasks stay read-only.
     private func editHandler(for task: AiTask) -> (() -> Void)? {
@@ -357,21 +378,20 @@ private struct PendingUploadRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                switch upload.state {
-                case .sending:
+            switch upload.state {
+            case .sending:
+                HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(L10n.aiTaskUploadSending)
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
-                case .failed:
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
-                    Text(L10n.aiTaskUploadFailedTitle)
-                        .font(.ledger(.caption))
-                        .foregroundStyle(.secondary)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
                 }
+            case .failed:
+                LedgerStatusText(
+                    text: L10n.aiTaskUploadFailedTitle,
+                    systemImage: "exclamationmark.triangle",
+                    tint: Ledger.warning
+                )
             }
             Text(
                 upload.description ?? (
@@ -380,25 +400,27 @@ private struct PendingUploadRow: View {
                         : L10n.aiTasksPhotoOnly
                 )
             )
-            .font(.ledger(.body))
+            .ledgerType(.body)
+            .foregroundStyle(Ledger.ink)
             if case let .failed(message, retryable) = upload.state {
                 Text(message)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.secondary)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
                 if retryable {
                     Button(L10n.retry) { store.retryUpload(id: upload.id) }
                         .buttonStyle(.ledgerSecondary)
                         .controlSize(.small)
+                        .padding(.top, 4)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 private struct AiTaskRow: View {
     let task: AiTask
-    /// Claude's progress on a pending task, for the status chip.
+    /// Claude's progress on a pending task, for the status line.
     var claudeState: AiTaskClaudeState?
     /// Opens the edit sheet — `nil` for completed/dismissed tasks, which stay
     /// read-only.
@@ -408,6 +430,40 @@ private struct AiTaskRow: View {
     @State private var galleryIndex = 0
     @State private var showGallery = false
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !task.photoUrls.isEmpty {
+                AiTaskPhotoStrip(photoUrls: task.photoUrls) { index in
+                    galleryIndex = index
+                    showGallery = true
+                }
+            }
+            AiTaskRowText(task: task, claudeState: claudeState, onEdit: onEdit)
+            if let proposal = task.openProposal {
+                ClaudeProposalCard(task: task, proposal: proposal, onNotice: onProposalNotice)
+            }
+            if let thread = task.claudeThread {
+                AiTaskThreadView(task: task, thread: thread)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fullScreenCover(isPresented: $showGallery) {
+            AiTaskImageViewer(imageUrls: task.photoUrls, initialIndex: galleryIndex) {
+                showGallery = false
+            }
+        }
+    }
+}
+
+/// When and which meal (mono), the description, Claude's state, the
+/// assistant's own words and who resolved the task — tappable to edit an open
+/// task. Kept apart from the photo strip, which holds its own per-photo
+/// buttons that a wrapping tap gesture would otherwise shadow.
+private struct AiTaskRowText: View {
+    let task: AiTask
+    let claudeState: AiTaskClaudeState?
+    let onEdit: (() -> Void)?
+
     /// Claude is checked first: it stores `processedBy` as `"assistant"`, which
     /// would otherwise read as the MCP assistant.
     private var processedByLabel: String? {
@@ -416,92 +472,18 @@ private struct AiTaskRow: View {
         return task.processedBy.flatMap { L10n.aiTasksProcessedBy($0) }
     }
 
-    /// "2026-09-05 · 12:30 · Lunch", dropping whichever parts the task lacks.
+    /// "Today · 12:30 · Lunch", dropping whichever parts the task lacks.
     private var taskSubtitle: String {
+        let day = DateFormatting.date(from: task.date).map { L10n.dayLabel($0) } ?? task.date
         let time = task.eatenAt
             .flatMap { DateFormatting.isoDateTime(from: $0) }
             .map { DateFormatting.timeString(from: $0) }
-        return [task.date, time, task.mealType].compactMap { $0 }.joined(separator: " · ")
+        return [day, time, task.mealType.map { L10n.mealName($0) }]
+            .compactMap { $0 }
+            .joined(separator: " \u{00B7} ")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !task.photoUrls.isEmpty {
-                photoStrip
-            }
-            textContent
-            if let proposal = task.openProposal {
-                ClaudeProposalCard(task: task, proposal: proposal, onNotice: onProposalNotice)
-            }
-            if let thread = task.claudeThread {
-                AiTaskThreadView(task: task, thread: thread)
-            }
-        }
-        .padding(.vertical, 4)
-        .fullScreenCover(isPresented: $showGallery) {
-            AiTaskImageViewer(imageUrls: task.photoUrls, initialIndex: galleryIndex) {
-                showGallery = false
-            }
-        }
-    }
-
-    /// Subtitle, description and the assistant's comment — tappable to edit an
-    /// open task. Kept separate from `photoStrip`, which holds its own
-    /// per-photo buttons that a wrapping tap gesture would otherwise shadow.
-    @ViewBuilder
-    private var textContent: some View {
-        let content = VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(taskSubtitle)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-                if task.isUnreadDismissal || task.hasUnreadReplies {
-                    UnreadChip()
-                }
-            }
-
-            if let description = task.description, !description.isEmpty {
-                Text(description).font(.ledger(.body))
-            } else if !task.photoUrls.isEmpty {
-                Text(
-                    task.photoUrls.count > 1
-                        ? L10n.aiTasksPhotosOnly(task.photoUrls.count)
-                        : L10n.aiTasksPhotoOnly
-                )
-                .font(.ledger(.body))
-                .italic()
-                .foregroundStyle(.secondary)
-            }
-
-            if let claudeState, !(claudeState == .proposed && task.openProposal != nil) {
-                ClaudeStateChip(state: claudeState)
-            }
-
-            // The assistant's own words. On a dismissal this is the whole point of the
-            // screen — it says why the meal was not logged — so it gets a real surface
-            // rather than a muted caption.
-            if let summary = task.resultSummary, !summary.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.aiTasksAgentComment)
-                        .font(.ledger(.caption2, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(summary).font(.ledger(.footnote))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(Color.secondary.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
-
-            // Who resolved this — only ever set once the task leaves pending,
-            // mirroring the web `AiTaskCard`'s own label.
-            if let label = processedByLabel {
-                Text(label)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-            }
-        }
-
         if let onEdit {
             content
                 .contentShape(Rectangle())
@@ -516,23 +498,92 @@ private struct AiTaskRow: View {
         }
     }
 
-    /// Every photo of the meal, in a row — not just the first with a "+N"
-    /// badge — so the user can check any of them against what the assistant
-    /// read without leaving the list. Tapping one opens it full screen.
-    private var photoStrip: some View {
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(taskSubtitle)
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(2)
+                if task.isUnreadDismissal || task.hasUnreadReplies {
+                    UnreadChip()
+                }
+            }
+
+            if let description = task.description, !description.isEmpty {
+                Text(description)
+                    .ledgerType(.body)
+                    .foregroundStyle(Ledger.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !task.photoUrls.isEmpty {
+                Text(
+                    task.photoUrls.count > 1
+                        ? L10n.aiTasksPhotosOnly(task.photoUrls.count)
+                        : L10n.aiTasksPhotoOnly
+                )
+                .ledgerType(.body)
+                .italic()
+                .foregroundStyle(Ledger.secondary)
+            }
+
+            if let claudeState, !(claudeState == .proposed && task.openProposal != nil) {
+                LedgerStatusText(
+                    text: L10n.aiTasksClaudeState(claudeState),
+                    systemImage: claudeState == .blocked ? "exclamationmark.triangle" : "sparkles",
+                    tint: claudeState == .blocked ? Ledger.warning : Ledger.secondary
+                )
+            }
+
+            // The assistant's own words. On a dismissal this is the whole point of the
+            // screen — it says why the meal was not logged — so it reads as body
+            // text under its own label rather than as a muted caption.
+            if let summary = task.resultSummary, !summary.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.aiTasksAgentComment)
+                        .ledgerType(.eyebrow)
+                        .foregroundStyle(Ledger.secondary)
+                    Text(summary)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
+            }
+
+            // Who resolved this — only ever set once the task leaves pending,
+            // mirroring the web `AiTaskCard`'s own label.
+            if let label = processedByLabel {
+                Text(label)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Every photo of the meal, in a row — not just the first with a "+N" badge —
+/// so the user can check any of them against what the assistant read without
+/// leaving the list. Tapping one opens it full screen.
+private struct AiTaskPhotoStrip: View {
+    let photoUrls: [String]
+    let onOpen: (Int) -> Void
+
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 64
+
+    var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(task.photoUrls.enumerated()), id: \.offset) { index, url in
+                ForEach(Array(photoUrls.enumerated()), id: \.offset) { index, url in
                     Button {
-                        galleryIndex = index
-                        showGallery = true
+                        onOpen(index)
                     } label: {
                         FoodImageView(imageUrl: url)
-                            .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.aiTasksPhotoIndex(index + 1, task.photoUrls.count))
+                    .buttonStyle(.ledgerPress)
+                    .accessibilityLabel(L10n.aiTasksPhotoIndex(index + 1, photoUrls.count))
                 }
             }
         }
@@ -547,54 +598,29 @@ private struct ReadyForReviewRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(.blue)
-                    .accessibilityHidden(true)
-                Text(L10n.aiTaskProcessorReadyForReview)
-                    .font(.ledger(.caption2, weight: .semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.blue.opacity(0.15))
-                    .clipShape(Capsule())
-            }
+            LedgerStatusText(
+                text: L10n.aiTaskProcessorReadyForReview,
+                systemImage: "sparkles",
+                tint: Ledger.accent
+            )
             Text(draft.items.map(\.name).joined(separator: ", "))
-                .font(.ledger(.body))
-                .foregroundStyle(.primary)
+                .ledgerType(.body)
+                .foregroundStyle(Ledger.ink)
+                .multilineTextAlignment(.leading)
             Text(L10n.aiTaskProcessorReviewHint)
-                .font(.ledger(.caption))
-                .foregroundStyle(.secondary)
+                .ledgerType(.label)
+                .foregroundStyle(Ledger.secondary)
+                .multilineTextAlignment(.leading)
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
 
-private struct ClaudeStateChip: View {
-    let state: AiTaskClaudeState
-
-    private var tint: Color {
-        state == .blocked ? .orange : .blue
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: state == .blocked ? "exclamationmark.triangle.fill" : "sparkles")
-                .accessibilityHidden(true)
-            Text(L10n.aiTasksClaudeState(state))
-        }
-        .font(.ledger(.caption2, weight: .semibold))
-        .foregroundStyle(tint)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(tint.opacity(0.15))
-        .clipShape(Capsule())
-    }
-}
-
-/// Claude's suggested entries for a pending task: every item starts selected,
-/// "Log selected" sends the selection to the accept endpoint, "Discard"
-/// dismisses the task. A failed accept keeps the selection so it can be retried.
+/// Claude's suggested entries for a pending task, as a ledger group: every
+/// item starts selected, "Log selected" sends the selection to the accept
+/// endpoint, "Discard" dismisses the task. A failed accept keeps the selection
+/// so it can be retried.
 private struct ClaudeProposalCard: View {
     @Environment(AiTaskStore.self) private var store
 
@@ -624,89 +650,52 @@ private struct ClaudeProposalCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.aiTasksProposalTitle)
-                .font(.ledger(.caption, weight: .semibold))
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.aiTasksProposalTitle) {
+                LedgerSectionTotal("\(current.selected.count)/\(proposal.items.count)")
+            }
             if let summary = proposal.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.secondary)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 10)
+                    .ledgerDivider()
             }
             ForEach(proposal.items) { item in
-                itemRow(item)
+                ClaudeProposalItemRow(item: item, isSelected: current.selected.contains(item.id)) {
+                    let reconciled = current
+                    storedSelection = AiTaskProposalSelection.toggled(item.id, in: reconciled.selected)
+                    seen = reconciled.seen
+                    inlineMessage = nil
+                }
             }
             if let inlineMessage {
-                Text(inlineMessage)
-                    .font(.ledger(.footnote))
-                    .foregroundStyle(.red)
+                LedgerNote(inlineMessage, tint: Ledger.destructive)
+                    .padding(.top, 10)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button(role: .destructive) {
                     Task { await discard() }
                 } label: {
-                    Text(L10n.aiTasksProposalDiscard).frame(maxWidth: .infinity)
+                    Text(L10n.aiTasksProposalDiscard)
                 }
-                .buttonStyle(.ledgerSecondary)
+                .buttonStyle(.ledgerSecondaryWide)
                 Button {
                     Task { await accept() }
                 } label: {
-                    Text(L10n.aiTasksProposalLog).frame(maxWidth: .infinity)
+                    Text(L10n.aiTasksProposalLog)
                 }
-                .buttonStyle(.ledgerPrimary)
+                .buttonStyle(.ledgerPrimaryWide)
             }
             .disabled(isWorking)
+            .padding(.top, 14)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.blue.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.top, 4)
         .onChange(of: proposal.items.map(\.id)) {
             storedSelection = current.selected
             seen = current.seen
         }
-    }
-
-    private func itemRow(_ item: AiTaskProposalItem) -> some View {
-        let isSelected = current.selected.contains(item.id)
-        return Button {
-            let reconciled = current
-            storedSelection = AiTaskProposalSelection.toggled(item.id, in: reconciled.selected)
-            seen = reconciled.seen
-            inlineMessage = nil
-        } label: {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.ledger(.subheadline))
-                    if item.newFood != nil {
-                        Text(L10n.aiTasksProposalNewFood)
-                            .font(.ledger(.caption2, weight: .medium))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    if let quantity = item.quantityDescription, !quantity.isEmpty {
-                        Text(quantity).font(.ledger(.caption)).foregroundStyle(.secondary)
-                    }
-                    macroLine(item)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func macroLine(_ item: AiTaskProposalItem) -> some View {
-        HStack(spacing: 6) {
-            Text("\(AiTaskProposalSelection.format(item.calories)) kcal").foregroundStyle(MacroColors.calories)
-            Text("\(AiTaskProposalSelection.format(item.protein))P").foregroundStyle(MacroColors.protein)
-            Text("\(AiTaskProposalSelection.format(item.carbs))C").foregroundStyle(MacroColors.carbs)
-            Text("\(AiTaskProposalSelection.format(item.fat))F").foregroundStyle(MacroColors.fat)
-            Text("\(AiTaskProposalSelection.format(item.fiber)) Fi").foregroundStyle(MacroColors.fiber)
-        }
-        .font(.ledgerMono(.caption2))
     }
 
     private func accept() async {
@@ -735,6 +724,64 @@ private struct ClaudeProposalCard: View {
             ErrorReporter.captureWarning("Proposal discard failed", context: ["reason": ErrorReporter.reason(for: error)])
             inlineMessage = L10n.somethingWentWrong
         }
+    }
+}
+
+/// One suggested entry: a check, the name (with "new food" and the amount
+/// under it), its macros in mono and the calories on the right.
+private struct ClaudeProposalItemRow: View {
+    let item: AiTaskProposalItem
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 19
+
+    private var macroLine: String {
+        let fmt: (Double) -> String = { AiTaskProposalSelection.format($0) }
+        return "P \(fmt(item.protein)) \u{00B7} C \(fmt(item.carbs)) \u{00B7} F \(fmt(item.fat)) \u{00B7} Fi \(fmt(item.fiber))"
+    }
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: glyph, weight: .regular))
+                    .foregroundStyle(isSelected ? Ledger.ink : Ledger.tertiary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.name)
+                        .ledgerType(.bodyDense)
+                        .foregroundStyle(Ledger.ink)
+                        .multilineTextAlignment(.leading)
+                    if item.newFood != nil {
+                        LedgerStatusText(text: L10n.aiTasksProposalNewFood, tint: Ledger.accent)
+                    }
+                    if let quantity = item.quantityDescription, !quantity.isEmpty {
+                        Text(quantity)
+                            .ledgerType(.label)
+                            .foregroundStyle(Ledger.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Text(macroLine)
+                        .ledgerType(.meta)
+                        .foregroundStyle(Ledger.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(AiTaskProposalSelection.format(item.calories)) kcal")
+                    .ledgerType(.rowValue)
+                    .foregroundStyle(Ledger.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.vertical, 10)
+            .ledgerDivider()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.ledgerPress)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

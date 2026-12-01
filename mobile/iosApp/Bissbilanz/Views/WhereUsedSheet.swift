@@ -17,109 +17,39 @@ struct WhereUsedSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let usage {
-                    if usage.isEmpty {
-                        ContentUnavailableView(L10n.whereUsedEmpty, systemImage: "tray")
-                    } else {
-                        usageList(usage)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    LedgerScreenHeader(eyebrow: title, title: name) {
+                        Button(L10n.done) { dismiss() }
+                            .buttonStyle(.ledgerQuiet)
                     }
-                } else if failed {
-                    ContentUnavailableView(L10n.whereUsedFailed, systemImage: "exclamationmark.triangle")
-                } else {
-                    LoadingView()
+                    .padding(.top, 8)
+                    content
                 }
+                .padding(.horizontal, Ledger.Metric.screenPadding)
+                .padding(.bottom, 24)
             }
+            .ledgerScreenBackground()
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.done) { dismiss() }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .task { await loadUsage() }
     }
 
-    private func usageList(_ usage: WhereUsed) -> some View {
-        List {
-            Section {
-                Text(name)
-                    .font(.ledger(.headline))
-                    .listRowBackground(Color.clear)
+    @ViewBuilder
+    private var content: some View {
+        if let usage {
+            if usage.isEmpty {
+                LedgerEmptyState(title: L10n.whereUsedEmpty)
+            } else {
+                WhereUsedLedgers(usage: usage)
             }
-            if !usage.recipes.isEmpty {
-                Section(L10n.whereUsedRecipesHeading(usage.recipes.count)) {
-                    ForEach(usage.recipes) { recipe in
-                        NavigationLink {
-                            RecipeDetailView(recipeId: recipe.id)
-                        } label: {
-                            HStack {
-                                Text(recipe.name)
-                                Spacer()
-                                if recipe.isLastIngredient {
-                                    Text(L10n.whereUsedLastIngredient)
-                                        .font(.ledger(.caption))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if !usage.supplements.isEmpty {
-                Section(L10n.whereUsedSupplementsHeading(usage.supplements.count)) {
-                    ForEach(usage.supplements) { supplement in
-                        NavigationLink {
-                            SupplementsView()
-                        } label: {
-                            Text(supplement.name)
-                        }
-                    }
-                }
-            }
-            if usage.totalEntries > 0 {
-                Section {
-                    ForEach(usage.entries) { entry in
-                        // Label-based link: see CalendarView for why a value-based
-                        // link into the day log is avoided.
-                        NavigationLink {
-                            DayLogView(date: entry.date, highlightEntryId: entry.id)
-                        } label: {
-                            entryRow(entry)
-                        }
-                    }
-                } header: {
-                    Text(L10n.whereUsedEntriesHeading(usage.totalEntries))
-                } footer: {
-                    if usage.totalEntries > usage.entries.count {
-                        Text(L10n.whereUsedShowingNewest(shown: usage.entries.count, total: usage.totalEntries))
-                    }
-                }
-            }
+        } else if failed {
+            LedgerEmptyState(title: L10n.whereUsedFailed)
+        } else {
+            LoadingView()
+                .padding(.top, 40)
         }
-        .brandForm()
-    }
-
-    private func entryRow(_ entry: WhereUsedEntry) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(dayLabel(entry.date))
-                Text(L10n.mealName(entry.mealType))
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(L10n.whereUsedServings(MacroFormat.servings(entry.servings)))
-                .font(.ledger(.caption))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func dayLabel(_ date: String) -> String {
-        DateFormatting.date(from: date).map { L10n.dayLabel($0) } ?? date
     }
 
     private func loadUsage() async {
@@ -133,5 +63,105 @@ struct WhereUsedSheet: View {
             )
             failed = true
         }
+    }
+}
+
+/// Recipes, supplements and diary entries, each a ledger of rows that open
+/// what they name. Label-based links throughout: see CalendarView for why a
+/// value-based link into the day log is avoided.
+private struct WhereUsedLedgers: View {
+    let usage: WhereUsed
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Ledger.Metric.sectionGap + 4) {
+            if !usage.recipes.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    LedgerSectionHeader(L10n.whereUsedRecipesHeading(usage.recipes.count))
+                    ForEach(usage.recipes) { recipe in
+                        NavigationLink {
+                            RecipeDetailView(recipeId: recipe.id)
+                        } label: {
+                            LedgerRow(
+                                label: recipe.name,
+                                value: recipe.isLastIngredient ? L10n.whereUsedLastIngredient : "",
+                                valueType: .label
+                            )
+                        }
+                        .buttonStyle(.ledgerPress)
+                                            }
+                }
+            }
+            if !usage.supplements.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    LedgerSectionHeader(L10n.whereUsedSupplementsHeading(usage.supplements.count))
+                    ForEach(usage.supplements) { supplement in
+                        NavigationLink {
+                            SupplementsView()
+                        } label: {
+                            LedgerRow(label: supplement.name, value: "")
+                        }
+                        .buttonStyle(.ledgerPress)
+                                            }
+                }
+            }
+            if usage.totalEntries > 0 {
+                WhereUsedEntryLedger(usage: usage)
+            }
+        }
+    }
+}
+
+private struct WhereUsedEntryLedger: View {
+    let usage: WhereUsed
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LedgerSectionHeader(L10n.whereUsedEntriesHeading(usage.totalEntries))
+            ForEach(usage.entries) { entry in
+                NavigationLink {
+                    DayLogView(date: entry.date, highlightEntryId: entry.id)
+                } label: {
+                    WhereUsedEntryRow(entry: entry)
+                }
+                .buttonStyle(.ledgerPress)
+                            }
+            if usage.totalEntries > usage.entries.count {
+                LedgerNote(L10n.whereUsedShowingNewest(shown: usage.entries.count, total: usage.totalEntries))
+                    .padding(.top, 10)
+            }
+        }
+    }
+}
+
+/// The day over the meal, the servings in mono on the right.
+private struct WhereUsedEntryRow: View {
+    let entry: WhereUsedEntry
+
+    private var dayLabel: String {
+        DateFormatting.date(from: entry.date).map { L10n.dayLabel($0) } ?? entry.date
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(dayLabel)
+                    .ledgerType(.bodyDense)
+                    .foregroundStyle(Ledger.ink)
+                Text(L10n.mealName(entry.mealType))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(L10n.whereUsedServings(MacroFormat.servings(entry.servings)))
+                .ledgerType(.rowValue)
+                .foregroundStyle(Ledger.secondary)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: Ledger.Metric.pickerRowHeight - 8)
+        .ledgerDivider()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

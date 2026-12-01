@@ -68,8 +68,8 @@ struct RecipeStepPhotoField: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.ledger(.caption))
-                    .foregroundStyle(.red)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.destructive)
             }
         }
         .photosPicker(isPresented: $showLibrary, selection: $photoItem, matching: .images)
@@ -99,12 +99,13 @@ struct RecipeStepPhotoField: View {
         }
     }
 
-    /// Fitted, not filled: the photo keeps the framing it was taken with.
+    /// Fitted, not filled: the photo keeps the framing it was taken with, on
+    /// the raised surface where it does not fill the frame.
     private var thumbnail: some View {
         ZStack(alignment: .topTrailing) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.tertiarySystemFill))
+                RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+                    .fill(Ledger.raised)
                 if isSaving {
                     ProgressView()
                 } else {
@@ -112,23 +113,16 @@ struct RecipeStepPhotoField: View {
                 }
             }
             .frame(maxWidth: 240, minHeight: 96, maxHeight: 160)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
 
             if imageUrl != nil, !isSaving {
-                Button(role: .destructive) {
+                // Same 44pt target as `FoodImageField`'s remove button.
+                LedgerPhotoRemoveButton(
+                    accessibilityLabel: L10n.removePhoto,
+                    accessibilityHint: L10n.recipeStepNumber(stepNumber)
+                ) {
                     onChange(nil)
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.ledger(.title2))
-                        .foregroundStyle(.white, .black.opacity(0.5))
-                        // Same 44pt target as `FoodImageField`'s remove button.
-                        .frame(width: 44, height: 44, alignment: .topTrailing)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.removePhoto)
-                .accessibilityHint(L10n.recipeStepNumber(stepNumber))
-                .padding(4)
             }
         }
         .frame(maxWidth: 240)

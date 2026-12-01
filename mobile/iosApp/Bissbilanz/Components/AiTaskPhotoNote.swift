@@ -20,7 +20,7 @@ struct AiTaskPhotoNote: View {
             }
             if isFull {
                 Label(L10n.aiTaskPhotoLimitReached(AiTaskLimits.maxPhotos), systemImage: "info.circle")
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Ledger.ink)
             } else {
                 Text(L10n.aiTaskPhotoHint(AiTaskLimits.maxPhotos))
             }
@@ -28,8 +28,10 @@ struct AiTaskPhotoNote: View {
                 Text(L10n.aiMealEstimateUsesFirstPhotos(estimateLimit))
             }
         }
-        .font(.ledger(.caption))
-        .foregroundStyle(.secondary)
+        .ledgerType(.label)
+        .foregroundStyle(Ledger.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }
