@@ -1,13 +1,8 @@
 package com.bissbilanz.android.ui.components
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,34 +10,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.ProjectionPurple
-import com.bissbilanz.android.ui.theme.TrendGreen
-import com.bissbilanz.android.ui.theme.WeightBlue
+import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatIsoDate
+import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.model.WeightTrendEntry
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import org.koin.compose.koinInject
 import kotlin.math.abs
-import kotlin.math.ceil
 
 internal data class ProjectionPoint(
     val dayIndex: Float,
@@ -66,13 +59,12 @@ internal fun linearRegression(points: List<Pair<Float, Float>>): Pair<Float, Flo
     }
 }
 
-private data class SelectedWeightPoint(
-    val date: String,
-    val weight: Float,
-    val movingAvg: Float?,
-    val canvasOffset: Offset,
-)
-
+/**
+ * The weight trend in the Ledger chart language: the daily weights as small secondary dots
+ * on a thin line, the moving average as the one strong ink line, the projection dashed,
+ * hairline grid lines with mono kilograms on the left and mono days underneath. Dragging
+ * across shows the day, the weight and its average.
+ */
 @Composable
 fun WeightTrendChart(
     trendData: List<WeightTrendEntry>,
@@ -80,12 +72,6 @@ fun WeightTrendChart(
     modifier: Modifier = Modifier,
 ) {
     if (trendData.isEmpty()) return
-
-    val density = LocalDensity.current
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val dotFill = MaterialTheme.colorScheme.surface
-    val labelSizeSp = 10.sp
-    val labelSizePx = with(density) { labelSizeSp.toPx() }
 
     val errorReporter: ErrorReporter = koinInject()
     val chartState =
@@ -99,269 +85,151 @@ fun WeightTrendChart(
         }
     if (chartState == null) return
 
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = Ledger.type.meta.copy(color = Ledger.colors.secondary)
+    val ink = Ledger.colors.ink
+    val secondary = Ledger.colors.secondary
+    val hairline = Ledger.colors.hairline
+    val ground = Ledger.colors.ground
+    val ticks = remember(chartState) { ledgerAxisTicks(chartState.yMin, chartState.yMax, 4) }
+    val tickDecimals = ledgerTickDecimals(ticks)
+    val axisMin = ticks.first()
+    val axisMax = ticks.last()
+    val geometry =
+        remember(ticks, labelStyle, density) {
+            ChartGeometry.of(measurer, ticks.map { formatLocalizedNumber(it.toDouble(), tickDecimals) }, labelStyle, density.density)
+        }
     val revealFraction = rememberRevealFraction(600)
-
-    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val textColorArgb =
-        android.graphics.Color.argb(
-            (textColor.alpha * 255).toInt(),
-            (textColor.red * 255).toInt(),
-            (textColor.green * 255).toInt(),
-            (textColor.blue * 255).toInt(),
-        )
-
-    var containerSize by remember { mutableStateOf(IntSize.Zero) }
-    var touchOffset by remember { mutableStateOf<Offset?>(null) }
-    var selectedPoint by remember { mutableStateOf<SelectedWeightPoint?>(null) }
-
-    val leftPaddingDp = 44.dp
-    val bottomPaddingDp = 20.dp
-    val topPaddingDp = 8.dp
-    val rightPaddingDp = 8.dp
-
-    val textPaint =
-        remember(textColorArgb, labelSizePx) {
-            Paint().apply {
-                color = textColorArgb
-                textSize = labelSizePx
-                isAntiAlias = true
-                textAlign = Paint.Align.RIGHT
-                typeface = Typeface.DEFAULT
-            }
-        }
-    val xLabelPaint =
-        remember(textColorArgb, labelSizePx) {
-            Paint().apply {
-                color = textColorArgb
-                textSize = labelSizePx * 0.9f
-                isAntiAlias = true
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.DEFAULT
-            }
-        }
-
     val weightFormat = stringResource(R.string.chart_weight_format)
     val weightAvgFormat = stringResource(R.string.chart_weight_avg_format)
+    val description = stringResource(R.string.ledger_weight_chart_description)
+
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    val rightPad = with(density) { 4.dp.toPx() }
+
+    // A single day has no span to spread over; it sits in the middle.
+    fun xOf(
+        dayIndex: Float,
+        width: Float,
+    ): Float {
+        val plot = width - geometry.left - rightPad
+        return if (chartState.maxDayIndex <= 0f) {
+            geometry.left + plot / 2
+        } else {
+            geometry.left + (dayIndex / chartState.maxDayIndex) * plot
+        }
+    }
+
+    fun yOf(
+        value: Float,
+        height: Float,
+    ) = geometry.top + (1f - (value - axisMin) / (axisMax - axisMin)) * (height - geometry.top - geometry.bottom)
 
     Box(
-        modifier = modifier.onSizeChanged { containerSize = it },
+        modifier =
+            modifier
+                .onSizeChanged { containerSize = it }
+                .semantics { contentDescription = description },
     ) {
         Canvas(
             modifier =
                 Modifier
                     .matchParentSize()
                     .pointerInput(chartState) {
-                        val leftPadding = leftPaddingDp.toPx()
-                        val rightPadding = rightPaddingDp.toPx()
-                        val topPadding = topPaddingDp.toPx()
-                        val bottomPadding = bottomPaddingDp.toPx()
-                        val chartWidth = size.width - leftPadding - rightPadding
-                        val chartHeight = size.height - topPadding - bottomPadding
-                        val maxDayIndex = chartState.maxDayIndex.coerceAtLeast(1f)
-                        val singleDay = chartState.maxDayIndex <= 0f
-                        val yMin = chartState.yMin
-                        val yRange = (chartState.yMax - yMin).coerceAtLeast(1f)
-
-                        fun findNearest(x: Float): SelectedWeightPoint? {
-                            val dayIndex = ((x - leftPadding) / chartWidth) * maxDayIndex
-                            val nearest =
-                                chartState.actualPoints.minByOrNull { abs(it.dayIndex - dayIndex) }
-                                    ?: return null
-                            val ptX =
-                                if (singleDay) {
-                                    leftPadding + chartWidth / 2
-                                } else {
-                                    leftPadding + (nearest.dayIndex / maxDayIndex) * chartWidth
-                                }
-                            val ptY = topPadding + (1f - (nearest.weight - yMin) / yRange) * chartHeight
-                            val idx = chartState.actualPoints.indexOf(nearest)
-                            val entry = trendData.getOrNull(idx)
-                            val dateLabel = entry?.entryDate?.take(10) ?: ""
-                            val avgPt = chartState.movingAvgPoints.find { it.dayIndex == nearest.dayIndex }
-                            return SelectedWeightPoint(dateLabel, nearest.weight, avgPt?.weight, Offset(ptX, ptY))
+                        fun pick(x: Float): Int? {
+                            val width = size.width.toFloat()
+                            return chartState.actualPoints.indices.minByOrNull { abs(xOf(chartState.actualPoints[it].dayIndex, width) - x) }
                         }
-
                         // Horizontal only, so a vertical swipe over the chart still scrolls the page.
                         detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                val pt = findNearest(offset.x)
-                                touchOffset = pt?.canvasOffset ?: offset
-                                selectedPoint = pt
-                            },
+                            onDragStart = { selected = pick(it.x) },
                             onHorizontalDrag = { change, _ ->
                                 change.consume()
-                                val pt = findNearest(change.position.x)
-                                touchOffset = pt?.canvasOffset ?: change.position
-                                selectedPoint = pt
+                                selected = pick(change.position.x)
                             },
-                            onDragEnd = {
-                                touchOffset = null
-                                selectedPoint = null
-                            },
-                            onDragCancel = {
-                                touchOffset = null
-                                selectedPoint = null
-                            },
+                            onDragEnd = { selected = null },
+                            onDragCancel = { selected = null },
                         )
                     },
         ) {
-            val leftPadding = leftPaddingDp.toPx()
-            val bottomPadding = bottomPaddingDp.toPx()
-            val topPadding = topPaddingDp.toPx()
-            val rightPadding = rightPaddingDp.toPx()
+            drawValueGrid(
+                ticks.mapIndexed { i, t -> yOf(t, size.height) to geometry.tickLayouts[i] },
+                geometry.left,
+                hairline,
+            )
 
-            val chartWidth = size.width - leftPadding - rightPadding
-            val chartHeight = size.height - topPadding - bottomPadding
-
-            val state = chartState
-            val yMin = state.yMin
-            val yMax = state.yMax
-            val yRange = (yMax - yMin).coerceAtLeast(1f)
-            val maxDayIndex = state.maxDayIndex.coerceAtLeast(1f)
-
-            // A single day has no span to spread over; it sits in the middle.
-            fun xPos(dayIndex: Float): Float =
-                if (state.maxDayIndex <= 0f) {
-                    leftPadding + chartWidth / 2
-                } else {
-                    leftPadding + (dayIndex / maxDayIndex) * chartWidth
-                }
-
-            fun yPos(value: Float): Float = topPadding + (1f - (value - yMin) / yRange) * chartHeight
-
-            val yTicks = 5
-            for (i in 0..yTicks) {
-                val value = yMin + (yMax - yMin) * i / yTicks
-                val y = yPos(value)
-                drawContext.canvas.nativeCanvas.drawText(
-                    weightFormat.format(value),
-                    leftPadding - 6.dp.toPx(),
-                    y + labelSizePx / 3,
-                    textPaint,
-                )
-                drawLine(
-                    color = gridColor.copy(alpha = 0.5f),
-                    start = Offset(leftPadding, y),
-                    end = Offset(size.width - rightPadding, y),
-                    strokeWidth = 1f,
-                )
+            val sel = selected?.let { chartState.actualPoints.getOrNull(it) }
+            if (sel != null) {
+                val x = xOf(sel.dayIndex, size.width)
+                drawLine(hairline, Offset(x, geometry.top), Offset(x, size.height - geometry.bottom), strokeWidth = 1.dp.toPx())
             }
 
-            val xLabelStep = ceil(state.dateLabels.size.toFloat() / 7f).toInt().coerceAtLeast(1)
-            for (i in state.dateLabels.indices step xLabelStep) {
-                val (dayIndex, label) = state.dateLabels[i]
-                val x = xPos(dayIndex)
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    x,
-                    size.height - 2.dp.toPx(),
-                    xLabelPaint,
-                )
-            }
-
-            clipRect(
-                left = leftPadding,
-                top = 0f,
-                right = leftPadding + chartWidth * revealFraction.value,
-                bottom = size.height,
-            ) {
-                if (state.actualPoints.size >= 2) {
-                    val path = Path()
-                    state.actualPoints.forEachIndexed { i, pt ->
-                        val x = xPos(pt.dayIndex)
-                        val y = yPos(pt.weight)
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            clipRect(left = geometry.left, right = geometry.left + (size.width - geometry.left) * revealFraction.value) {
+                fun path(points: List<ProjectionPoint>): Path =
+                    Path().apply {
+                        points.forEachIndexed { i, pt ->
+                            val x = xOf(pt.dayIndex, size.width)
+                            val y = yOf(pt.weight, size.height)
+                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                        }
                     }
-                    drawPath(path, color = WeightBlue, style = Stroke(width = 3f, cap = StrokeCap.Round))
-                }
-                val pointRadius = if (state.actualPoints.size == 1) 5f else 3f
-                state.actualPoints.forEach { pt ->
-                    drawCircle(color = WeightBlue, radius = pointRadius, center = Offset(xPos(pt.dayIndex), yPos(pt.weight)))
-                }
 
-                val avgPoints = state.movingAvgPoints
-                if (avgPoints.size >= 2) {
-                    val path = Path()
-                    avgPoints.forEachIndexed { i, pt ->
-                        val x = xPos(pt.dayIndex)
-                        val y = yPos(pt.weight)
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
-                    drawPath(path, color = TrendGreen, style = Stroke(width = 2.5f, cap = StrokeCap.Round))
+                if (chartState.actualPoints.size >= 2) {
+                    drawPath(path(chartState.actualPoints), secondary.copy(alpha = 0.45f), style = Stroke(width = 1.dp.toPx()))
                 }
-
-                val projPoints = state.projectionPoints
-                if (projPoints.size >= 2) {
-                    val path = Path()
-                    projPoints.forEachIndexed { i, pt ->
-                        val x = xPos(pt.dayIndex)
-                        val y = yPos(pt.weight)
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
+                val dot = if (chartState.actualPoints.size == 1) 3.5.dp.toPx() else 2.dp.toPx()
+                chartState.actualPoints.forEach { pt ->
+                    drawCircle(secondary, radius = dot, center = Offset(xOf(pt.dayIndex, size.width), yOf(pt.weight, size.height)))
+                }
+                if (chartState.movingAvgPoints.size >= 2) {
+                    drawPath(path(chartState.movingAvgPoints), ink, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                if (chartState.projectionPoints.size >= 2) {
                     drawPath(
-                        path,
-                        color = ProjectionPurple,
+                        path(chartState.projectionPoints),
+                        ink,
                         style =
                             Stroke(
-                                width = 2.5f,
+                                width = 1.5.dp.toPx(),
                                 cap = StrokeCap.Round,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                             ),
                     )
                 }
-
-                // Crosshair and highlight for selected point
-                val sel = selectedPoint
                 if (sel != null) {
-                    drawLine(
-                        color = gridColor,
-                        start = Offset(sel.canvasOffset.x, topPadding),
-                        end = Offset(sel.canvasOffset.x, topPadding + chartHeight),
-                        strokeWidth = 1f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)),
-                    )
-                    drawCircle(
-                        color = WeightBlue,
-                        radius = 6f,
-                        center = sel.canvasOffset,
-                    )
-                    drawCircle(
-                        color = dotFill,
-                        radius = 3f,
-                        center = sel.canvasOffset,
-                    )
+                    val center = Offset(xOf(sel.dayIndex, size.width), yOf(sel.weight, size.height))
+                    drawCircle(ink, radius = 5.dp.toPx(), center = center)
+                    drawCircle(ground, radius = 2.5.dp.toPx(), center = center)
                 }
             }
+
+            drawAxisLabels(
+                ledgerLabelIndices(chartState.dateLabels.size).map { i ->
+                    val (dayIndex, label) = chartState.dateLabels[i]
+                    xOf(dayIndex, size.width) to measurer.measure(label, labelStyle)
+                },
+                geometry.left,
+                size.width,
+            )
         }
 
-        val sel = selectedPoint
-        val tOff = touchOffset
-        ChartTooltip(
-            visible = sel != null && tOff != null,
-            touchOffset = tOff ?: Offset.Zero,
-            containerSize = containerSize,
-        ) {
-            if (sel != null) {
-                Column {
-                    Text(
-                        formatIsoDate(sel.date),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f),
-                    )
-                    Text(
-                        weightFormat.format(sel.weight),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                    )
-                    if (sel.movingAvg != null) {
-                        Text(
-                            weightAvgFormat.format(sel.movingAvg),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f),
-                        )
-                    }
-                }
+        val index = selected
+        val point = index?.let { chartState.actualPoints.getOrNull(it) }
+        val anchor =
+            point?.let {
+                Offset(xOf(it.dayIndex, containerSize.width.toFloat()), yOf(it.weight, containerSize.height.toFloat()))
+            }
+        ChartTooltip(visible = point != null, touchOffset = anchor ?: Offset.Zero, containerSize = containerSize) {
+            if (point != null && index != null) {
+                val entry = trendData.getOrNull(index)
+                val average = chartState.movingAvgPoints.find { it.dayIndex == point.dayIndex }?.weight
+                ChartTooltipText(
+                    caption = entry?.entryDate?.let { formatIsoDate(it) }.orEmpty(),
+                    value = weightFormat.format(point.weight),
+                    extra = average?.let { weightAvgFormat.format(it) },
+                )
             }
         }
     }
@@ -417,13 +285,13 @@ private fun computeChartState(
     for (entry in trendData) {
         val date = LocalDate.parse(entry.entryDate.take(10))
         val dayIndex = (date.toEpochDays() - firstDate.toEpochDays()).toFloat()
-        dateLabels.add(dayIndex to "${date.dayOfMonth}/${date.monthNumber}")
+        dateLabels.add(dayIndex to formatDayMonth(date))
     }
     if (projectionDays > 0 && trendData.isNotEmpty()) {
         val lastDate = LocalDate.parse(trendData.last().entryDate.take(10))
         for (d in 1..projectionDays) {
             val futureDate = lastDate.plus(d, DateTimeUnit.DAY)
-            dateLabels.add((lastDayIndex + d) to "${futureDate.dayOfMonth}/${futureDate.monthNumber}")
+            dateLabels.add((lastDayIndex + d) to formatDayMonth(futureDate))
         }
     }
 
@@ -433,7 +301,7 @@ private fun computeChartState(
     projectionPoints.forEach { allValues.add(it.weight) }
     val rawMin = allValues.minOrNull() ?: 0f
     val rawMax = allValues.maxOrNull() ?: 100f
-    val padding = ((rawMax - rawMin) * 0.15f).coerceAtLeast(1f)
+    val padding = ((rawMax - rawMin) * 0.15f).coerceAtLeast(0.5f)
     val yMin = rawMin - padding
     val yMax = rawMax + padding
 

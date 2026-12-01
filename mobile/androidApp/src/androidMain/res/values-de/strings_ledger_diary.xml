@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Shared -->
+    <string name="ledger_expanded">Ausgeklappt</string>
+    <string name="ledger_collapsed">Eingeklappt</string>
+
+    <!-- Entry sheet -->
+    <string name="ledger_entry_details_section">Details</string>
+    <string name="ledger_entry_nutrition_section">Nährwerte</string>
+
+    <!-- Weight -->
+    <string name="ledger_weight_chart_description">Diagramm des Gewichtsverlaufs</string>
+    <string name="ledger_weight_trend">Trend</string>
+    <string name="ledger_weight_change">Veränderung</string>
+    <string name="ledger_weight_projected">Prognose</string>
+    <string name="ledger_weight_projection">Prognose</string>
+    <string name="ledger_weight_entries">Einträge</string>
+    <string name="ledger_weight_target">Ziel</string>
+    <string name="ledger_weight_target_date">Zieldatum</string>
+    <string name="ledger_weight_to_go">Noch</string>
+
+    <!-- Sleep -->
+    <string name="ledger_sleep_quality">Qualität</string>
+    <string name="ledger_sleep_duration_chart_description">Geschlafene Stunden pro Nacht</string>
+    <string name="ledger_sleep_quality_chart_description">Schlafqualität pro Nacht, von 10</string>
+
+    <!-- Fasting -->
+    <string name="ledger_fasting_this_fast">Dieses Fasten</string>
+    <string name="ledger_fasting_to_go">noch %1$s</string>
+    <string name="ledger_fasting_duration">Dauer</string>
+    <string name="ledger_hours_value">%1$d h</string>
+
+    <!-- Supplements -->
+    <string name="ledger_supplements_taken_today">heute eingenommen</string>
+    <string name="ledger_supplement_history_period">Zeitraum</string>
+    <string name="ledger_supplement_history_taken_share">eingenommen, %1$d von %2$d</string>
+
+    <!-- Recipe suggestions -->
+    <string name="ledger_suggestions_section">Vorschläge</string>
+
+</resources>

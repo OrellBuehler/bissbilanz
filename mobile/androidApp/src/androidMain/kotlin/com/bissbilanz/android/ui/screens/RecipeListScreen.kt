@@ -1,47 +1,81 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.ChoiceDropdown
 import com.bissbilanz.android.ui.components.EmptyState
-import com.bissbilanz.android.ui.components.FoodImage
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerPickRow
+import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeEditSheet
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.ledgerMenuItemColors
+import com.bissbilanz.android.ui.components.macroLine
 import com.bissbilanz.android.ui.components.rememberJsonStateSaver
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.cookedWeightServingSize
+import com.bissbilanz.util.formatAsInt
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -127,6 +161,7 @@ fun RecipeListScreen(
             macros = MealPickerMacros(recipe.calories, recipe.protein, recipe.carbs, recipe.fat, recipe.fiber),
             imageUrl = recipe.imageUrl,
             gramsPerServing = cookedWeightServingSize(recipe.cookedWeight, recipe.totalServings),
+            subject = recipe.name,
         )
     }
 
@@ -166,14 +201,17 @@ fun RecipeListScreen(
                 scrollBehavior = scrollBehavior,
                 title = stringResource(R.string.recipe_list_title),
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showCreateSheet = true }) {
-                Icon(Icons.Default.Add, stringResource(R.string.recipe_list_create))
+            ) {
+                // A header action, not a floating button: the tab bar's round "+" means "log food".
+                HeaderIconAction(
+                    Icons.Default.Add,
+                    stringResource(R.string.recipe_list_create),
+                    { showCreateSheet = true },
+                    tint = Ledger.colors.accent,
+                )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { refreshManager.refreshAll() },
@@ -184,39 +222,47 @@ fun RecipeListScreen(
                 if (loading) {
                     LoadingScreen()
                 } else if (recipes.isEmpty()) {
-                    EmptyState(stringResource(R.string.recipe_list_empty))
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item { Box(modifier = Modifier.fillParentMaxSize()) { EmptyState(stringResource(R.string.recipe_list_empty)) } }
+                    }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding =
                             PaddingValues(
                                 start = Dimens.ScreenPadding,
-                                top = Dimens.ListGap,
+                                top = 4.dp,
                                 end = Dimens.ScreenPadding,
-                                bottom = Dimens.FabClearance,
+                                bottom = Dimens.ScreenPadding,
                             ),
                     ) {
                         item(key = "recipe-search-sort") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            LedgerSearchField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = stringResource(R.string.recipe_list_search_placeholder),
+                                leadingIcon = Icons.Default.Search,
+                                trailing =
+                                    if (query.isNotEmpty()) {
+                                        {
+                                            IconButton(onClick = { query = "" }) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    stringResource(R.string.daylog_search_clear),
+                                                    tint = Ledger.colors.secondary,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(Dimens.CardGap))
+                            SectionHeader(
+                                title = pluralStringResource(R.plurals.ledger_foods_recipe_count, visibleRecipes.size, visibleRecipes.size),
                             ) {
-                                OutlinedTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    placeholder = { Text(stringResource(R.string.recipe_list_search_placeholder)) },
-                                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                val sortOptions = RecipeSort.entries.map { stringResource(it.labelRes) to it }
-                                ChoiceDropdown(
-                                    selectedLabel = stringResource(sortBy.labelRes),
-                                    options = sortOptions,
-                                    onSelect = { sortBy = it },
-                                    label = stringResource(R.string.recipe_list_sort_label),
-                                )
+                                SortMenu(selected = sortBy, onSelect = { sortBy = it })
                             }
                         }
                         if (visibleRecipes.isEmpty()) {
@@ -241,6 +287,52 @@ fun RecipeListScreen(
     }
 }
 
+/** The sort order as a small menu in the list's section header: "Name ▾". */
+@Composable
+private fun SortMenu(
+    selected: RecipeSort,
+    onSelect: (RecipeSort) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val sortLabel = stringResource(R.string.recipe_list_sort_label)
+    Box {
+        Row(
+            modifier =
+                Modifier
+                    .heightIn(min = 24.dp)
+                    .clickable(role = Role.DropdownList, onClickLabel = sortLabel) { expanded = true },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                "$sortLabel: ${stringResource(selected.labelRes)}",
+                style = Ledger.type.labelMedium,
+                color = Ledger.colors.ink,
+                maxLines = 1,
+            )
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Ledger.colors.ink, modifier = Modifier.size(18.dp))
+        }
+        LedgerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            RecipeSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.labelRes)) },
+                    trailingIcon = if (option == selected) ({ Icon(Icons.Default.Check, null) }) else null,
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A recipe as a Log food picker row: name (with a star when it is a favorite) over its
+ * per-serving macros, the mono calories per serving and the accent "+" that opens the log
+ * sheet. Long-press offers logging and [onDuplicate].
+ */
 @Composable
 fun RecipeListItem(
     recipe: Recipe,
@@ -250,49 +342,52 @@ fun RecipeListItem(
     modifier: Modifier = Modifier,
     duplicateEnabled: Boolean = true,
 ) {
-    AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            recipe.imageUrl?.let { url ->
-                FoodImage(
-                    imageUrl = url,
-                    contentDescription = recipe.name,
-                    modifier =
-                        Modifier
-                            .size(Dimens.ThumbCard)
-                            .clip(MaterialTheme.shapes.small),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(recipe.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                Text(
-                    stringResource(
-                        R.string.recipe_list_item_summary,
-                        formatLocalizedNumber(recipe.totalServings, 2),
-                        recipe.ingredients.size,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    var showMenu by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        LedgerPickRow(
+            name = recipe.name,
+            meta = macroLine(recipe.protein, recipe.carbs, recipe.fat),
+            calories = recipe.calories.formatAsInt(),
+            onClick = onClick,
+            onLongClick = onDuplicate?.let { { showMenu = true } },
+            onLongClickLabel = stringResource(R.string.food_detail_more_actions),
+            onAdd = onQuickLog,
+            addDescription = stringResource(R.string.recipe_list_log_content_desc),
+            nameBadge =
                 if (recipe.isFavorite) {
-                    Text(
-                        stringResource(R.string.action_favorite),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            onDuplicate?.let { duplicate ->
-                IconButton(onClick = duplicate, enabled = duplicateEnabled) {
-                    Icon(Icons.Default.ContentCopy, stringResource(R.string.recipe_list_duplicate))
-                }
-            }
-            IconButton(onClick = onQuickLog) {
-                Icon(Icons.Default.Add, stringResource(R.string.recipe_list_log_content_desc), tint = MaterialTheme.colorScheme.primary)
+                    {
+                        Icon(
+                            Icons.Default.Star,
+                            contentDescription = stringResource(R.string.action_favorite),
+                            tint = Ledger.colors.secondary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                } else {
+                    null
+                },
+        )
+        if (onDuplicate != null) {
+            LedgerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.recipe_list_log_content_desc)) },
+                    leadingIcon = { Icon(Icons.Default.Add, null) },
+                    onClick = {
+                        showMenu = false
+                        onQuickLog()
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.recipe_list_duplicate)) },
+                    leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
+                    enabled = duplicateEnabled,
+                    onClick = {
+                        showMenu = false
+                        onDuplicate()
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
             }
         }
     }

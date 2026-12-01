@@ -1,10 +1,7 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,27 +10,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.theme.CarbsOrange
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
-import com.bissbilanz.android.ui.theme.macroTextTone
+import com.bissbilanz.android.ui.components.insights.InsightBarRow
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.MacroSourcesState
 import com.bissbilanz.model.DailyStatsEntry
 import com.bissbilanz.model.TopFoodEntry
@@ -49,13 +38,24 @@ import kotlin.time.Clock
 enum class MacroSource(
     val key: String,
     @StringRes val label: Int,
-    val color: Color,
 ) {
-    PROTEIN("protein", R.string.macro_protein, ProteinRed),
-    CARBS("carbs", R.string.macro_carbs, CarbsOrange),
-    FAT("fat", R.string.macro_fat, FatYellow),
-    FIBER("fiber", R.string.macro_fiber, FiberGreen),
+    PROTEIN("protein", R.string.macro_protein),
+    CARBS("carbs", R.string.macro_carbs),
+    FAT("fat", R.string.macro_fat),
+    FIBER("fiber", R.string.macro_fiber),
     ;
+
+    /** The macro's colour in the active theme. */
+    val color: Color
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            when (this) {
+                PROTEIN -> Ledger.colors.protein
+                CARBS -> Ledger.colors.carbs
+                FAT -> Ledger.colors.fat
+                FIBER -> Ledger.colors.fiber
+            }
 
     fun of(food: TopFoodEntry): Double =
         when (this) {
@@ -75,8 +75,9 @@ enum class MacroSource(
 }
 
 /**
- * The foods behind one Macro Balance axis: which ones contributed the most of it over
- * the selected range, and their share of the period's total.
+ * The foods behind one Macro Balance axis: which ones contributed the most of it over the
+ * selected range and their share of the period's total, as a ledger with a bar per food in
+ * the macro's colour.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,56 +98,54 @@ fun MacroSourcesSheet(
             .toString()
     val periodTotal = dailyStats.filter { it.date >= cutoff }.sumOf { macro.of(it) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(top = Dimens.SheetTopPadding, bottom = Dimens.SheetBottomPadding)
                     .navigationBarsPadding(),
         ) {
-            Text(
-                "${stringResource(R.string.insights_macro_sources_title)}: ${stringResource(macro.label)}",
-                style = MaterialTheme.typography.titleLarge,
+            LedgerSheetHeader(
+                title = stringResource(macro.label),
+                onClose = onDismiss,
+                eyebrow = stringResource(R.string.insights_macro_sources_title),
             )
+            Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.insights_macro_sources_subtitle, days),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Dimens.HeaderGap))
 
             when (state) {
                 MacroSourcesState.Loading ->
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                    LedgerLoadingRow()
 
                 MacroSourcesState.Failed ->
                     Text(
                         stringResource(R.string.insights_load_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = Ledger.type.bodyDense,
+                        color = Ledger.colors.secondary,
                     )
 
                 is MacroSourcesState.Loaded ->
                     if (state.foods.isEmpty()) {
                         Text(
                             stringResource(R.string.insights_macro_sources_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = Ledger.type.bodyDense,
+                            color = Ledger.colors.secondary,
                         )
                     } else {
+                        SectionHeader(title = stringResource(R.string.insights_macro_sources_share_header))
                         state.foods.forEachIndexed { i, food ->
                             SourceRow(rank = i + 1, food = food, macro = macro, periodTotal = periodTotal)
-                            if (i < state.foods.lastIndex) {
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-                            }
                         }
                     }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -161,42 +160,19 @@ private fun SourceRow(
     val amount = macro.of(food) * food.count
     val share = if (periodTotal > 0) (amount / periodTotal).coerceIn(0.0, 1.0) else 0.0
 
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    InsightBarRow(
+        label = food.foodName,
+        value = "${(share * 100).roundToInt()}%",
+        progress = share.toFloat(),
+        color = macro.color,
+        caption = stringResource(R.string.insights_macro_sources_amount, food.count, amount.formatAsInt()),
+        leading = {
             Text(
                 "$rank",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(28.dp),
+                style = Ledger.type.rowValue,
+                color = Ledger.colors.secondary,
+                modifier = Modifier.width(20.dp),
             )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(food.foodName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    stringResource(R.string.insights_macro_sources_amount, food.count, amount.formatAsInt()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    "${(share * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = macro.color.macroTextTone(),
-                )
-                Text(
-                    stringResource(R.string.insights_macro_sources_share),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        AppProgressBar(
-            progress = share.toFloat(),
-            color = macro.color,
-            modifier = Modifier.padding(start = 28.dp),
-        )
-    }
+        },
+    )
 }
