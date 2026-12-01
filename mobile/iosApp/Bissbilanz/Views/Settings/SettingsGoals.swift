@@ -13,8 +13,8 @@ struct SettingsGoalsSection: View {
     @FocusState private var waterGoalFocused: Bool
 
     var body: some View {
-        SettingsSection(L10n.goals) {
-            SettingHeaderAction(title: L10n.edit, accessibilityLabel: L10n.editGoals) {
+        LedgerFormSection(L10n.goals) {
+            LedgerSectionAction(title: L10n.edit, accessibilityLabel: L10n.editGoals) {
                 isEditingGoals = true
             }
         } content: {
@@ -27,7 +27,7 @@ struct SettingsGoalsSection: View {
     /// pad has no return key, so the keyboard toolbar's Done (which resigns
     /// focus) is what commits it.
     private var waterGoalRow: some View {
-        SettingFieldRow(
+        LedgerFieldRow(
             L10n.dayWaterTitle,
             supportingText: L10n.settingsWaterGoalDesc,
             suffix: L10n.dayUnitMl,
@@ -230,25 +230,25 @@ private struct SettingsDailyGoalFields: View {
     @Binding var fiber: String
 
     var body: some View {
-        SettingsSection(L10n.dailyGoals) {
-            SettingFieldRow(L10n.calories, suffix: "kcal") {
+        LedgerFormSection(L10n.dailyGoals) {
+            LedgerFieldRow(L10n.calories, suffix: "kcal") {
                 TextField("", text: $calories)
                     .keyboardType(.numberPad)
             }
             splitBar
-            SettingFieldRow(L10n.protein, detail: shareText(protein, kcalPerGram: 4), suffix: "g") {
+            LedgerFieldRow(L10n.protein, detail: shareText(protein, kcalPerGram: 4), suffix: "g") {
                 TextField("", text: $protein)
                     .keyboardType(.numberPad)
             }
-            SettingFieldRow(L10n.carbs, detail: shareText(carbs, kcalPerGram: 4), suffix: "g") {
+            LedgerFieldRow(L10n.carbs, detail: shareText(carbs, kcalPerGram: 4), suffix: "g") {
                 TextField("", text: $carbs)
                     .keyboardType(.numberPad)
             }
-            SettingFieldRow(L10n.fat, detail: shareText(fat, kcalPerGram: 9), suffix: "g") {
+            LedgerFieldRow(L10n.fat, detail: shareText(fat, kcalPerGram: 9), suffix: "g") {
                 TextField("", text: $fat)
                     .keyboardType(.numberPad)
             }
-            SettingFieldRow(L10n.fiber, suffix: "g") {
+            LedgerFieldRow(L10n.fiber, suffix: "g") {
                 TextField("", text: $fiber)
                     .keyboardType(.numberPad)
             }
@@ -309,7 +309,7 @@ private struct SettingsMacroBalanceNote: View {
                 // Whole grams move the sum in steps of 4 and 9 kcal, so a few
                 // kcal either way is as close as the fields allow.
                 if abs(diff) < 10 {
-                    SettingCaption(L10n.goalsMacroSum(sum))
+                    LedgerFormNote(L10n.goalsMacroSum(sum))
                 } else {
                     let detail = diff < 0
                         ? L10n.goalsMacroShort(-diff, goal: goal)
@@ -320,7 +320,7 @@ private struct SettingsMacroBalanceNote: View {
                         tone: .warning
                     )
                 }
-                SettingCaption(L10n.goalsMacroFactors)
+                LedgerFormNote(L10n.goalsMacroFactors)
             }
         }
     }
@@ -333,14 +333,14 @@ private struct SettingsWeightTargetFields: View {
     let canClear: Bool
 
     var body: some View {
-        SettingsSection(L10n.weightTarget) {
-            SettingFieldRow(L10n.goalsTargetWeightLabel) {
+        LedgerFormSection(L10n.weightTarget) {
+            LedgerFieldRow(L10n.goalsTargetWeightLabel) {
                 TextField("", text: $targetWeight)
                     .keyboardType(.decimalPad)
             }
-            SettingToggleRow(L10n.goalsTargetDateLabel, isOn: $hasTargetDate)
+            LedgerToggleRow(L10n.goalsTargetDateLabel, isOn: $hasTargetDate)
             if hasTargetDate {
-                SettingDateRow(L10n.goalsTargetDateLabel, selection: $targetDate)
+                LedgerDateRow(L10n.goalsTargetDateLabel, selection: $targetDate)
             }
             if canClear {
                 SettingActionRow(L10n.goalsTargetClear, role: .destructive) {
@@ -357,12 +357,12 @@ private struct SettingsActivityGoalFields: View {
     @Binding var creditPercent: Int
 
     var body: some View {
-        SettingsSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter) {
-            SettingToggleRow(L10n.goalsActivityAdjustmentToggle, isOn: $isOn)
+        LedgerFormSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter) {
+            LedgerToggleRow(L10n.goalsActivityAdjustmentToggle, isOn: $isOn)
             if isOn {
-                SettingRowFrame {
+                LedgerRowFrame {
                     HStack(spacing: 12) {
-                        SettingLabel(label: L10n.ledgerSettingsActivityCredit)
+                        LedgerRowLabel(label: L10n.ledgerSettingsActivityCredit)
                         LedgerStepper(
                             value: "\(creditPercent) %",
                             accessibilityLabel: L10n.ledgerSettingsActivityCredit,

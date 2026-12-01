@@ -67,7 +67,7 @@ struct PendingChangeSheet: View {
                 if gone { dismiss() }
             }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

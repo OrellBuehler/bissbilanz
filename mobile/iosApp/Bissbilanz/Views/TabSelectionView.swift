@@ -119,7 +119,7 @@ struct TabSelectionView: View {
                     .foregroundStyle(canAdd ? Ledger.accent : Ledger.tertiary)
                     .frame(minWidth: Ledger.Metric.touchTarget, minHeight: Ledger.Metric.touchTarget)
                     .padding(.leading, -12)
-                SettingLabel(
+                LedgerRowLabel(
                     label: tab.label,
                     supportingText: needsAccount ? L10n.tabBarRequiresAccount : nil,
                     color: canAdd ? Ledger.ink : Ledger.tertiary,
@@ -149,7 +149,7 @@ struct TabSelectionView: View {
     }
 
     private var landingPicker: some View {
-        SettingChoiceRow(L10n.openAppOn, selection: Binding(
+        LedgerChoiceRow(L10n.openAppOn, selection: Binding(
             get: { layout.landingTab(landingTabRaw, signedIn: isSignedIn) },
             set: { landingTabRaw = $0 }
         ), valueLabel: landingLabel, divider: false) {

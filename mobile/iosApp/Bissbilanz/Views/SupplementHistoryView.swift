@@ -89,15 +89,15 @@ private struct SupplementHistoryPeriod: View {
         LedgerSectionHeader(L10n.period)
             .ledgerBlockRow(top: 12)
         LedgerDateRow(
-            label: L10n.from,
+            L10n.from,
             selection: $startDate,
-            range: DateFormatting.entryDateRange.lowerBound ... endDate
+            in: DateFormatting.entryDateRange.lowerBound ... endDate
         )
         .ledgerListRow()
         LedgerDateRow(
-            label: L10n.to,
+            L10n.to,
             selection: $endDate,
-            range: startDate ... max(DateFormatting.entryDateRange.upperBound, startDate)
+            in: startDate ... max(DateFormatting.entryDateRange.upperBound, startDate)
         )
         .ledgerListRow()
     }
@@ -110,7 +110,7 @@ private struct SupplementHistoryDay: View {
     let items: [SupplementHistoryItem]
 
     private var title: String {
-        LedgerDayLabel.medium(isoDay: date)
+        LedgerDateFormat.day(isoDay: date)
     }
 
     var body: some View {

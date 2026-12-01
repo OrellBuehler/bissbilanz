@@ -72,7 +72,7 @@ private struct ChatSuggestionButton: View {
 
     var body: some View {
         Button(action: action) {
-            SettingRowFrame {
+            LedgerRowFrame {
                 HStack(spacing: 12) {
                     Text(suggestion.title)
                         .ledgerType(.bodyDense)

@@ -1,22 +1,18 @@
 import SwiftUI
 
-/// One labelled nutrient input of a ledger form: the name on the left, an
-/// outlined mono field with the unit after it on the right, a hairline below.
-/// Shared by quick entry, the entry editor, the food editor and the AI meal
-/// review so every nutrient input looks the same. Stacks at accessibility text
-/// sizes.
+/// One labelled nutrient input of a ledger form: the name on the left, the
+/// compact outlined mono field with the unit after it on the right, a hairline
+/// below (`LedgerFieldRow`). Shared by quick entry, the entry editor, the food
+/// editor and the AI meal review so every nutrient input looks the same.
 struct NutrientInputField: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .subheadline) private var fieldWidth: CGFloat = 124
-
     let label: String
     @Binding var text: String
     let unit: String
-    /// The hairline under the row. Off where a container draws its own
-    /// separators (a `Form`) or wraps the row with more controls.
-    var showsDivider: Bool
+    /// The hairline under the row. Off where the row is wrapped with more
+    /// controls that draw their own.
+    var showsDivider: Bool?
 
-    init(label: String, text: Binding<String>, unit: String, showsDivider: Bool = true) {
+    init(label: String, text: Binding<String>, unit: String, showsDivider: Bool? = nil) {
         self.label = label
         _text = text
         self.unit = unit
@@ -24,48 +20,19 @@ struct NutrientInputField: View {
     }
 
     var body: some View {
-        let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        layout {
-            Text(label)
-                .ledgerType(.bodyDense)
-                .foregroundStyle(Ledger.ink)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            NutrientValueField(label: label, text: $text, unit: unit)
-                .frame(width: stacked ? nil : fieldWidth)
+        LedgerFieldRow(label, suffix: unit, divider: showsDivider) {
+            NutrientTextField(text: $text)
         }
-        .padding(.vertical, 6)
-        .frame(minHeight: Ledger.Metric.fieldHeight)
-        .ledgerDivider(showsDivider)
     }
 }
 
-/// The outlined numeric input of a nutrient row: mono figures right-aligned,
-/// the unit after them in the secondary colour.
-struct NutrientValueField: View {
-    let label: String
+/// The decimal text field inside a nutrient input, "0" as its placeholder.
+private struct NutrientTextField: View {
     @Binding var text: String
-    let unit: String
 
     var body: some View {
-        LedgerFieldChrome {
-            HStack(spacing: 6) {
-                TextField("0", text: $text, prompt: Text("0").foregroundStyle(Ledger.tertiary))
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .ledgerType(.rowValueLarge)
-                    .accessibilityLabel("\(label) (\(unit))")
-                Text(unit)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
-                    .fixedSize()
-                    .accessibilityHidden(true)
-            }
-        }
-        .controlSize(.small)
+        TextField("0", text: $text, prompt: Text("0").foregroundStyle(Ledger.tertiary))
+            .keyboardType(.decimalPad)
     }
 }
 
@@ -110,7 +77,7 @@ struct AddNutrientMenu: View {
                 }
             }
         } label: {
-            LedgerAddLabel(title: L10n.addNutrient)
+            LedgerAddRowLabel(title: L10n.addNutrient)
         }
         .buttonStyle(.ledgerPress)
     }

@@ -169,17 +169,20 @@ struct FoodSearchView: View {
             onLogged: { refreshRemaining() }
         ))
         .sheet(item: $mergeCandidates) { candidates in
-            FoodMergeSheet(candidates: candidates) { merged in
-                endSelection()
-                toastMessage = L10n.foodsMergeSuccess
-                foodUpdated(merged)
-                Task {
-                    await loadAll()
-                    await loadRecent()
-                    await loadFavorites()
-                    await search(query)
+            Group {
+                FoodMergeSheet(candidates: candidates) { merged in
+                    endSelection()
+                    toastMessage = L10n.foodsMergeSuccess
+                    foodUpdated(merged)
+                    Task {
+                        await loadAll()
+                        await loadRecent()
+                        await loadFavorites()
+                        await search(query)
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .onChange(of: query) { previous, newValue in
             // Typing in Log food searches everything, as the All tab did when
@@ -1183,31 +1186,49 @@ private struct FoodPickerSheets: ViewModifier {
                 onSheetDismissed()
                 onLogged()
             }) { food in
-                LogFoodSheet(food: food, date: logDate, showsDetailsLink: true)
+                Group {
+                    LogFoodSheet(food: food, date: logDate, showsDetailsLink: true)
+                }
+                .ledgerSheet()
             }
             .sheet(item: $selectedRecipe, onDismiss: {
                 onSheetDismissed()
                 onLogged()
             }) { recipe in
-                LogRecipeSheet(recipe: recipe, date: logDate) {
-                    toastMessage = "\(recipe.name) \(L10n.logged)"
+                Group {
+                    LogRecipeSheet(recipe: recipe, date: logDate) {
+                        toastMessage = "\(recipe.name) \(L10n.logged)"
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $editingFood) { food in
-                FoodEditSheet(food: food) { updated in
-                    onFoodUpdated(updated)
+                Group {
+                    FoodEditSheet(food: food) { updated in
+                        onFoodUpdated(updated)
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showCreateFood) {
-                FoodEditSheet { _ in
-                    onFoodCreated()
+                Group {
+                    FoodEditSheet { _ in
+                        onFoodCreated()
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showShareFoods) {
-                FoodPackageExportView()
+                Group {
+                    FoodPackageExportView()
+                }
+                .ledgerSheet()
             }
             .sheet(item: $shareSelection) { selection in
-                FoodPackageExportView(foodIds: selection.foodIds)
+                Group {
+                    FoodPackageExportView(foodIds: selection.foodIds)
+                }
+                .ledgerSheet()
             }
             .navigationDestination(isPresented: $showImportPackage) {
                 FoodPackageImportView()
@@ -1216,50 +1237,37 @@ private struct FoodPickerSheets: ViewModifier {
                 FoodDuplicatesView()
             }
             .sheet(isPresented: $showCreateRecipe) {
-                RecipeEditSheet()
+                Group {
+                    RecipeEditSheet()
+                }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showScanner, onDismiss: onLogged) {
-                // The scanner brings its own NavigationStack; its post-scan
-                // steps are pushed inside it.
-                BarcodeScannerView()
+                Group {
+                    // The scanner brings its own NavigationStack; its post-scan
+                    // steps are pushed inside it.
+                    BarcodeScannerView()
+                }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showQuickEntry) {
-                QuickEntrySheet(date: logDate) {
-                    onLogged()
+                Group {
+                    QuickEntrySheet(date: logDate) {
+                        onLogged()
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showAIMeal) {
-                AIMealSheet(date: logDate, onLogged: { count in
-                    toastMessage = L10n.aiMealItemsLogged(count)
-                    onLogged()
-                }, onQueued: {
-                    toastMessage = L10n.aiTaskQueued
-                })
+                Group {
+                    AIMealSheet(date: logDate, onLogged: { count in
+                        toastMessage = L10n.aiMealItemsLogged(count)
+                        onLogged()
+                    }, onQueued: {
+                        toastMessage = L10n.aiTaskQueued
+                    })
+                }
+                .ledgerSheet()
             }
-    }
-}
-
-extension View {
-    /// A picker or ledger row inside a `List`: 24 side insets, ground behind,
-    /// hairline separators that stop at the content's trailing edge.
-    func ledgerListRow() -> some View {
-        listRowInsets(EdgeInsets(
-            top: 0,
-            leading: Ledger.Metric.screenPadding,
-            bottom: 0,
-            trailing: Ledger.Metric.screenPadding
-        ))
-        .listRowBackground(Ledger.ground)
-        .listRowSeparatorTint(Ledger.hairline)
-        .alignmentGuide(.listRowSeparatorTrailing) { dimensions in
-            dimensions[.trailing]
-        }
-    }
-
-    /// A plain `List` on the ground, for Ledger rows.
-    func ledgerList() -> some View {
-        listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Ledger.ground)
     }
 }

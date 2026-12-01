@@ -108,7 +108,7 @@ struct FastingView: View {
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
             .padding(.top, isPresented ? 12 : 8)
-            .padding(.bottom, LedgerTabBarClearance.screenEnd)
+            .padding(.bottom, Ledger.Metric.screenPadding)
         }
         .ledgerScreenBackground()
         .ledgerStatusBarBackground()
@@ -116,25 +116,34 @@ struct FastingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .ledgerNavigationBar(isRoot: !isPresented)
         .sheet(isPresented: $showTipHelp) {
-            SafariView(url: HelpLink.url(for: .bodyTracking))
+            Group {
+                SafariView(url: HelpLink.url(for: .bodyTracking))
+            }
+            .ledgerSheet()
         }
         .task {
             fastingManager.refresh()
             await fastingManager.refreshFromServer()
         }
         .sheet(isPresented: $showAdjustStart) {
-            if let session = fastingManager.session {
-                FastingStartSheet(startedAt: session.startedAt) { newStart in
-                    Task { await fastingManager.changeStart(newStart) }
+            Group {
+                if let session = fastingManager.session {
+                    FastingStartSheet(startedAt: session.startedAt) { newStart in
+                        Task { await fastingManager.changeStart(newStart) }
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .sheet(item: $editingSession) { session in
-            FastingEditSheet(
-                session: session,
-                onSave: { fastingManager.updateHistory($0) },
-                onDelete: { fastingManager.deleteHistory(id: session.id) }
-            )
+            Group {
+                FastingEditSheet(
+                    session: session,
+                    onSave: { fastingManager.updateHistory($0) },
+                    onDelete: { fastingManager.deleteHistory(id: session.id) }
+                )
+            }
+            .ledgerSheet()
         }
         .confirmationDialog(
             L10n.fastingEndConfirmation,
@@ -191,7 +200,7 @@ enum FastingFormatting {
         if Calendar.current.isDateInToday(date) {
             return DateFormatting.timeString(from: date)
         }
-        return "\(LedgerDayLabel.medium(date)) \(DateFormatting.timeString(from: date))"
+        return "\(LedgerDateFormat.day(date)) \(DateFormatting.timeString(from: date))"
     }
 }
 
@@ -220,11 +229,11 @@ private struct FastingActiveSection: View {
             .accessibilityLabel(L10n.fastingAdjustStart)
             .accessibilityValue(FastingFormatting.startLabel(session.startedAt))
             LedgerChoiceRow(
-                label: L10n.fastingTarget,
+                L10n.fastingTarget,
                 selection: Binding(get: { session.targetHours }, set: onChangeTarget),
                 options: Array(Set([14, 16, 18, 20, 24, 36, session.targetHours])).sorted(),
-                title: { L10n.fastingTargetHours($0) },
-                valueType: .rowValueLarge
+                isNumeric: true,
+                title: { L10n.fastingTargetHours($0) }
             )
             .ledgerDivider()
             FastingValueRow(label: L10n.fastingEnds, value: DateFormatting.timeString(from: session.targetEndDate)) {
@@ -546,7 +555,7 @@ private struct FastingHistoryRow: View {
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(LedgerDayLabel.medium(session.startedAt))
+                    Text(LedgerDateFormat.day(session.startedAt))
                         .ledgerType(.rowValueLarge)
                         .foregroundStyle(Ledger.ink)
                     Text(subtitle)
@@ -612,7 +621,7 @@ struct FastingStartSheet: View {
                 }
                 .padding(.bottom, 10)
                 .ledgerBlockRow(top: 20)
-                LedgerTimePickerRow(
+                LedgerTimeRow(
                     L10n.fastingStartedAt,
                     selection: $startedAt,
                     in: DateFormatting.entryDateRange.lowerBound ... Date(),
@@ -638,7 +647,7 @@ struct FastingStartSheet: View {
                 }
             }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
     }
 }
@@ -714,7 +723,7 @@ struct FastingEditSheet: View {
                 }
             }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
     }
 }
 
@@ -726,14 +735,14 @@ private struct FastingEditFields: View {
     let onDelete: () -> Void
 
     var body: some View {
-        LedgerTimePickerRow(
+        LedgerTimeRow(
             L10n.fastingStarted,
             selection: $startedAt,
             in: DateFormatting.entryDateRange.lowerBound ... Date(),
             displayedComponents: [.date, .hourAndMinute]
         )
         .ledgerListRow()
-        LedgerTimePickerRow(
+        LedgerTimeRow(
             L10n.fastingEnded,
             selection: $endedAt,
             in: DateFormatting.entryDateRange.lowerBound ... Date(),
@@ -741,11 +750,11 @@ private struct FastingEditFields: View {
         )
         .ledgerListRow()
         LedgerChoiceRow(
-            label: L10n.fastingTarget,
+            L10n.fastingTarget,
             selection: $targetHours,
             options: Array(Set([12, 14, 16, 18, 20, 24, 36, 48, targetHours])).sorted(),
-            title: { L10n.fastingTargetHours($0) },
-            valueType: .rowValueLarge
+            isNumeric: true,
+            title: { L10n.fastingTargetHours($0) }
         )
         .ledgerListRow()
         Group {

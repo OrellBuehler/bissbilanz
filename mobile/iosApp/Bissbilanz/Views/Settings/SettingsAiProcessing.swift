@@ -45,7 +45,7 @@ struct SettingsAiProcessingSection: View {
 
     var body: some View {
         if !appModeManager.isLocal || PrivateCloudComputeSettings.isSupported {
-            SettingsSection(L10n.aiTaskProcessorSectionTitle) {
+            LedgerFormSection(L10n.aiTaskProcessorSectionTitle) {
                 if !appModeManager.isLocal {
                     SettingsAiProcessorRows(preferences: $preferences)
                 }
@@ -61,7 +61,7 @@ struct SettingsAiProcessingSection: View {
                 if !footerLines.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(footerLines, id: \.self) { line in
-                            SettingCaption(line)
+                            LedgerFormNote(line)
                         }
                     }
                     .padding(.top, 10)
@@ -121,7 +121,7 @@ private struct SettingsAiProcessorRows: View {
     }
 
     var body: some View {
-        SettingChoiceRow(L10n.aiTaskProcessorPickerLabel, selection: Binding(
+        LedgerChoiceRow(L10n.aiTaskProcessorPickerLabel, selection: Binding(
             get: { preferences.effectiveAiTaskProcessor },
             set: { newValue in
                 Task {
@@ -140,7 +140,7 @@ private struct SettingsAiProcessorRows: View {
         SettingsClaudeProcessorDetails(option: claudeOption, isChosen: isClaudeChosen)
 
         if showsAutoLogToggle {
-            SettingToggleRow(L10n.aiTaskProcessorAutoLogToggle, isOn: Binding(
+            LedgerToggleRow(L10n.aiTaskProcessorAutoLogToggle, isOn: Binding(
                 get: { preferences.aiTaskAutoLog },
                 set: { newValue in
                     Task {
@@ -175,13 +175,13 @@ private struct SettingsClaudeProcessorDetails: View {
                     systemImage: "exclamationmark.triangle",
                     tone: .warning
                 )
-                SettingCaption(L10n.aiTaskProcessorClaudePrivacy)
+                LedgerFormNote(L10n.aiTaskProcessorClaudePrivacy)
             }
             .padding(.vertical, 12)
             .ledgerDivider()
         case .selectable:
             VStack(alignment: .leading, spacing: 6) {
-                SettingCaption(L10n.aiTaskProcessorClaudePrivacy)
+                LedgerFormNote(L10n.aiTaskProcessorClaudePrivacy)
                 if isChosen, let remaining = preferencesRepository.claudeCapability?.remainingBudgetUsd {
                     Text(L10n.aiTaskProcessorClaudeRemaining(remaining))
                         .ledgerType(.metaLarge)
@@ -217,16 +217,16 @@ private struct SettingsAiDeviceRows: View {
                 .padding(.vertical, 12)
         }
 
-        SettingRowFrame {
-            SettingLabel(label: L10n.aiTaskProcessorCapabilityOnDeviceLabel, supportingText: onDeviceCapabilityText)
+        LedgerRowFrame {
+            LedgerRowLabel(label: L10n.aiTaskProcessorCapabilityOnDeviceLabel, supportingText: onDeviceCapabilityText)
         }
         .accessibilityElement(children: .combine)
-        SettingValueRow(
+        LedgerValueRow(
             label: L10n.aiTaskProcessorCapabilityPhotoLabel,
             value: mealEstimator.supportsPhotoInput ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported,
             isNumeric: false
         )
-        SettingValueRow(
+        LedgerValueRow(
             label: L10n.aiTaskProcessorCapabilityPccLabel,
             value: mealEstimator.isPrivateCloudComputeAvailable
                 ? L10n.aiTaskProcessorSupported : L10n.aiTaskProcessorNotSupported,

@@ -1,11 +1,10 @@
 import SwiftUI
 import UIKit
 
-// Ledger blocks for the sign-in, system and settings screens that the
-// foundation set does not cover: a notice (the raised block), the full-screen
-// state, a slider, a weekday picker and swipe-action fills. Android has the
-// same pieces in `ui/components/SettingsLedger.kt` (`LedgerNotice`,
-// `FullScreenState`, `LedgerSlider`, `LedgerWeekdayPicker`).
+// Ledger blocks beyond rows: a notice (the raised block), the full-screen
+// state, the app mark, a slider, a weekday picker and swipe-action fills.
+// Android has the same pieces in `ui/components/SettingsLedger.kt`
+// (`LedgerNotice`, `FullScreenState`, `LedgerSlider`, `LedgerWeekdayPicker`).
 
 // MARK: - Notice
 
@@ -194,18 +193,55 @@ extension LedgerFullScreenState where Extra == EmptyView {
     }
 }
 
-/// The app's mark (`AppLogo`): ink on light, light on dark once the new logo
-/// lands; the rounded clip only matters for the older full-bleed icon.
+/// The app's mark (`AppLogo`), its drawn edge on the text column: a logo with
+/// transparent margins (the new one carries about 19 %) is pulled left by its
+/// margin, measured from the image itself, so the mark lines up with the title
+/// under it whichever artwork the asset holds. A full-bleed icon keeps its
+/// rounded clip.
 struct LedgerAppMark: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
 
+    private static let leadingMargin: CGFloat = AppLogoMargin.leadingFraction()
+
     var body: some View {
+        let margin = Self.leadingMargin
         Image("AppLogo")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: margin > 0 ? 0 : size * 0.22, style: .continuous))
+            .padding(.leading, -size * margin)
             .accessibilityHidden(true)
+    }
+}
+
+/// The share of the logo's width that is transparent on its leading side.
+@MainActor
+private enum AppLogoMargin {
+    static func leadingFraction() -> CGFloat {
+        guard let image = UIImage(named: "AppLogo")?.cgImage else { return 0 }
+        let side = 64
+        var alpha = [UInt8](repeating: 0, count: side * side)
+        let drawn = alpha.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: side,
+                height: side,
+                bitsPerComponent: 8,
+                bytesPerRow: side,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return 0 }
+        for column in 0 ..< side {
+            for row in 0 ..< side where alpha[row * side + column] > 24 {
+                return CGFloat(column) / CGFloat(side)
+            }
+        }
+        return 0
     }
 }
 
@@ -295,9 +331,11 @@ struct LedgerWeekdayPicker: View {
         HStack(spacing: 0) {
             ForEach(labels.indices, id: \.self) { day in
                 if day > 0 {
+                    // Between two picked days the rule is the ground, so a
+                    // whole picked week still reads as seven days.
                     Rectangle()
-                        .fill(Ledger.ink)
-                        .frame(width: Ledger.Metric.hairline)
+                        .fill(selection.contains(day - 1) && selection.contains(day) ? Ledger.ground : Ledger.ink)
+                        .frame(width: Ledger.Metric.rule)
                 }
                 segment(day)
             }
@@ -335,23 +373,27 @@ struct LedgerWeekdayPicker: View {
 
 // MARK: - Swipe actions
 
-extension Color {
-    /// The fill of a neutral swipe action (edit, rename). The system draws the
-    /// glyph and title in white, so the fill stays dark in both themes: ink on
-    /// light, the hairline grey on dark.
-    static var ledgerSwipeNeutral: Color {
-        Color(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? Ledger.UI.hairline.resolvedColor(with: traits)
-                : Ledger.UI.ink.resolvedColor(with: traits)
-        })
+/// Fills for swipe actions. The system draws their glyphs and titles in white
+/// in both appearances, so the fills keep the light-mode token values, which
+/// carry white text at 4.5:1 or better; the dark-mode tokens are too light.
+@MainActor
+enum LedgerSwipe {
+    /// Delete, remove.
+    static var destructive: Color {
+        lightValue(Ledger.UI.destructive)
     }
 
-    /// The fill of a destructive swipe action: the light theme's destructive
-    /// red in both themes, which keeps the white title readable.
-    static var ledgerSwipeDestructive: Color {
-        Color(uiColor: UIColor { _ in
-            Ledger.UI.destructive.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
-        })
+    /// Edit, rename, move: the secondary grey.
+    static var neutral: Color {
+        lightValue(Ledger.UI.secondary)
+    }
+
+    /// An add affordance (favourite, log).
+    static var accent: Color {
+        lightValue(Ledger.UI.accent)
+    }
+
+    private static func lightValue(_ color: UIColor) -> Color {
+        Color(uiColor: color.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
     }
 }

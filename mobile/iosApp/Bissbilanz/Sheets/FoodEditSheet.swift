@@ -183,9 +183,12 @@ struct FoodEditForm: View {
         .toolbar(onClose == nil ? .automatic : .hidden, for: .navigationBar)
         .onAppear { prefill() }
         .sheet(isPresented: $showBarcodeScanner) {
-            BarcodeCaptureView { scanned in
-                barcode = scanned
+            Group {
+                BarcodeCaptureView { scanned in
+                    barcode = scanned
+                }
             }
+            .ledgerSheet()
         }
     }
 
@@ -531,7 +534,7 @@ private struct FoodEditMacros: View {
 
     var body: some View {
         LedgerFormSection(L10n.mainMacros, footer: L10n.macroBasisFooter) {
-            LedgerMenuRow(L10n.valuesPer, selection: $perHundredBasis, options: [false, true]) { basisTitle($0) }
+            LedgerChoiceRow(L10n.valuesPer, selection: $perHundredBasis, options: [false, true]) { basisTitle($0) }
             NutrientInputField(label: L10n.calories, text: $calories, unit: "kcal")
             NutrientInputField(label: L10n.protein, text: $protein, unit: "g")
             NutrientInputField(label: L10n.carbs, text: $carbs, unit: "g")
@@ -583,7 +586,7 @@ private struct FoodEditAdvanced: View {
                         }
                     }
                 } label: {
-                    LedgerAddLabel(title: L10n.addNutrient)
+                    LedgerAddRowLabel(title: L10n.addNutrient)
                 }
                 .buttonStyle(.ledgerPress)
             }

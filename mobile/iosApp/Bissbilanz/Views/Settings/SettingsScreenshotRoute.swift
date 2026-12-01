@@ -132,10 +132,16 @@ struct SettingsScreenshotPresentations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(item: $cover) { route in
-                SettingsScreenshotCover(route: route)
+                Group {
+                    SettingsScreenshotCover(route: route)
+                }
+                .ledgerSheet()
             }
             .sheet(item: $sheet) { _ in
-                SettingsScreenshotSheet()
+                Group {
+                    SettingsScreenshotSheet()
+                }
+                .ledgerSheet()
             }
     }
 }

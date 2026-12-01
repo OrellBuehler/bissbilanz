@@ -89,6 +89,8 @@ enum Ledger {
         static let compactRowHeight: CGFloat = 36
         /// Two-line picker rows (log food).
         static let pickerRowHeight: CGFloat = 60
+        /// Form and settings rows (a label with its value or control).
+        static let formRowHeight: CGFloat = 48
         static let touchTarget: CGFloat = 44
         static let controlHeight: CGFloat = 44
         static let largeControlHeight: CGFloat = 52

@@ -1,5 +1,17 @@
 import SwiftUI
 
+extension View {
+    /// A tab's content under the Ledger tab bar: the system bar hidden and the
+    /// Ledger chrome (banners and bar) in the tab's own bottom safe-area inset,
+    /// so every screen of the tab, the root and everything pushed onto its
+    /// stack, ends above the bar and pins its own bottom bar on top of it.
+    func ledgerTabContent<Chrome: View>(@ViewBuilder chrome: () -> Chrome) -> some View {
+        let chromeView = chrome()
+        return toolbar(.hidden, for: .tabBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) { chromeView }
+    }
+}
+
 /// One text item of `LedgerTabBar`.
 struct LedgerTabItem: Identifiable, Equatable {
     let id: String

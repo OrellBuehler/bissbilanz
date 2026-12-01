@@ -354,17 +354,26 @@ struct WeightView: View {
                 WeightHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
-                AddWeightSheet {
-                    Task { await loadEntries() }
+                Group {
+                    AddWeightSheet {
+                        Task { await loadEntries() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $editingEntry) { entry in
-                AddWeightSheet(existingEntry: entry) {
-                    Task { await loadEntries() }
+                Group {
+                    AddWeightSheet(existingEntry: entry) {
+                        Task { await loadEntries() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showTipHelp) {
-                SafariView(url: HelpLink.url(for: .mobileExtras))
+                Group {
+                    SafariView(url: HelpLink.url(for: .mobileExtras))
+                }
+                .ledgerSheet()
             }
             .refreshable { await loadEntries() }
             .task {
@@ -448,7 +457,7 @@ private struct WeightHeadline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(LedgerDayLabel.text(for: latest.entryDate))
+            Text(LedgerDateFormat.relativeDay(isoDay: latest.entryDate))
                 .ledgerType(.eyebrow)
                 .foregroundStyle(Ledger.secondary)
             LedgerHeroNumber(
@@ -520,7 +529,7 @@ private struct WeightTargetSection: View {
     let latestKg: Double?
 
     private var targetDateText: String? {
-        targetDate.map { LedgerDayLabel.medium(isoDay: $0) }
+        targetDate.map { LedgerDateFormat.day(isoDay: $0) }
     }
 
     var body: some View {
@@ -642,8 +651,8 @@ private struct WeightChart: View {
 
     var body: some View {
         // Formatted outside the chart builder, which is not main-actor bound.
-        let calloutCaption = selectedEntry.map { LedgerDayLabel.medium($0.date) } ?? ""
-        let dateFormat = LedgerDayLabel.axisDateFormat
+        let calloutCaption = selectedEntry.map { LedgerDateFormat.day($0.date) } ?? ""
+        let dateFormat = LedgerDateFormat.axisDate
         Chart {
             ForEach(chart.points) { point in
                 LineMark(
@@ -802,7 +811,7 @@ struct WeightEntryRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
 
     private var dateText: String {
-        LedgerDayLabel.medium(isoDay: entry.entryDate)
+        LedgerDateFormat.day(isoDay: entry.entryDate)
     }
 
     var body: some View {
@@ -894,9 +903,12 @@ struct WeightHistoryView: View {
             if entries.isEmpty { loadNextPage() }
         }
         .sheet(item: $editingEntry) { entry in
-            AddWeightSheet(existingEntry: entry) {
-                reloadLoadedWindow()
+            Group {
+                AddWeightSheet(existingEntry: entry) {
+                    reloadLoadedWindow()
+                }
             }
+            .ledgerSheet()
         }
         .alert(
             L10n.error,
@@ -992,7 +1004,7 @@ struct AddWeightSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -1049,7 +1061,7 @@ private struct AddWeightFields: View {
     @Binding var notes: String
 
     var body: some View {
-        LedgerInputRow(label: L10n.weight, fieldWidth: 132) {
+        LedgerFieldRow(L10n.weight, fieldWidth: 132) {
             HStack(spacing: 6) {
                 TextField("0.0", text: $weight)
                     .keyboardType(.decimalPad)
@@ -1062,7 +1074,7 @@ private struct AddWeightFields: View {
             }
         }
         .ledgerListRow()
-        LedgerDateRow(label: L10n.date, selection: $date)
+        LedgerDateRow(L10n.date, selection: $date)
             .ledgerListRow()
         TextField(L10n.notes, text: $notes, axis: .vertical)
             .lineLimit(1 ... 4)

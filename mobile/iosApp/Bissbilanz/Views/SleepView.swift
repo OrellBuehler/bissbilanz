@@ -128,17 +128,26 @@ struct SleepView: View {
                 SleepHistoryView()
             }
             .sheet(isPresented: $showAddSheet) {
-                AddSleepSheet {
-                    Task { await loadEntries() }
+                Group {
+                    AddSleepSheet {
+                        Task { await loadEntries() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $editingEntry) { entry in
-                AddSleepSheet(existingEntry: entry) {
-                    Task { await loadEntries() }
+                Group {
+                    AddSleepSheet(existingEntry: entry) {
+                        Task { await loadEntries() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(isPresented: $showTipHelp) {
-                SafariView(url: HelpLink.url(for: .mobileExtras))
+                Group {
+                    SafariView(url: HelpLink.url(for: .mobileExtras))
+                }
+                .ledgerSheet()
             }
             .refreshable { await loadEntries() }
             .task { await loadEntries(showSpinner: true) }
@@ -209,7 +218,7 @@ private struct SleepHeadline: View {
     }
 
     private var eyebrow: String {
-        "\(L10n.lastNight) \u{00B7} \(LedgerDayLabel.text(for: latest.entryDate))"
+        "\(L10n.lastNight) \u{00B7} \(LedgerDateFormat.relativeDay(isoDay: latest.entryDate))"
     }
 
     private var averageColumns: [LedgerMacroColumn] {
@@ -311,7 +320,7 @@ private struct SleepDurationChart: View {
     let points: [(date: Date, hours: Double)]
 
     var body: some View {
-        let dateFormat = LedgerDayLabel.axisDateFormat
+        let dateFormat = LedgerDateFormat.axisDate
         Chart {
             ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                 BarMark(
@@ -350,7 +359,7 @@ private struct SleepQualityChart: View {
     let points: [(date: Date, quality: Double)]
 
     var body: some View {
-        let dateFormat = LedgerDayLabel.axisDateFormat
+        let dateFormat = LedgerDateFormat.axisDate
         Chart {
             ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                 LineMark(
@@ -400,7 +409,7 @@ struct SleepEntryRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = Ledger.Metric.rowHeight
 
     private var dateText: String {
-        LedgerDayLabel.medium(isoDay: entry.entryDate)
+        LedgerDateFormat.day(isoDay: entry.entryDate)
     }
 
     var body: some View {
@@ -484,9 +493,12 @@ struct SleepHistoryView: View {
             if entries.isEmpty { loadNextPage() }
         }
         .sheet(item: $editingEntry) { entry in
-            AddSleepSheet(existingEntry: entry) {
-                reloadLoadedWindow()
+            Group {
+                AddSleepSheet(existingEntry: entry) {
+                    reloadLoadedWindow()
+                }
             }
+            .ledgerSheet()
         }
         .alert(
             L10n.error,
@@ -619,7 +631,7 @@ struct AddSleepSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
     }
 
     // MARK: - Time helpers
@@ -733,7 +745,7 @@ private struct AddSleepFields: View {
     @Binding var notes: String
 
     var body: some View {
-        LedgerDateRow(label: L10n.date, selection: $date)
+        LedgerDateRow(L10n.date, selection: $date)
             .ledgerListRow()
         SleepDurationRow(hours: $hours, minutes: $minutes)
             .ledgerListRow()
@@ -758,12 +770,12 @@ private struct AddSleepFields: View {
             .frame(minHeight: 48)
             .ledgerListRow()
         if timesEnabled {
-            LedgerTimePickerRow(L10n.bedtime, selection: $bedtime)
+            LedgerTimeRow(L10n.bedtime, selection: $bedtime)
                 .ledgerListRow()
-            LedgerTimePickerRow(L10n.wakeTime, selection: $wakeTime)
+            LedgerTimeRow(L10n.wakeTime, selection: $wakeTime)
                 .ledgerListRow()
         }
-        LedgerInputRow(label: L10n.wakeUps, fieldWidth: 80) {
+        LedgerFieldRow(L10n.wakeUps, fieldWidth: 80) {
             TextField("0", text: $wakeUps)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)

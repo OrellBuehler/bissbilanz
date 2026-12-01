@@ -93,7 +93,7 @@ struct SupplementEditSheet: View {
             .keyboardDismissable()
             .onAppear { prefill() }
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
     }
 
     private var isValid: Bool {
@@ -254,7 +254,7 @@ private struct SupplementScheduleFields: View {
         LedgerSectionHeader(L10n.schedule)
             .ledgerBlockRow(top: 26)
         LedgerChoiceRow(
-            label: L10n.type,
+            L10n.type,
             selection: $scheduleType,
             options: Self.scheduleTypes,
             title: { Self.scheduleLabel($0) }
@@ -266,7 +266,7 @@ private struct SupplementScheduleFields: View {
                 .ledgerListRow()
         }
         LedgerChoiceRow(
-            label: L10n.timeOfDay,
+            L10n.timeOfDay,
             selection: $timeOfDay,
             options: Self.timesOfDay,
             title: { Self.timeOfDayLabel($0) }
@@ -369,7 +369,7 @@ private struct SupplementReminderFields: View {
                 .ledgerListRow()
         } else {
             ForEach(Array(reminderTimes.enumerated()), id: \.offset) { index, _ in
-                LedgerTimePickerRow(L10n.ledgerBodyReminderNumber(index + 1), selection: reminderBinding(at: index))
+                LedgerTimeRow(L10n.ledgerBodyReminderNumber(index + 1), selection: reminderBinding(at: index))
                     .ledgerListRow()
             }
             .onDelete { offsets in

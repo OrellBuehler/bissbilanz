@@ -78,7 +78,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Status
 
     private var statusSection: some View {
-        SettingsSection(
+        LedgerFormSection(
             L10n.appleHealth,
             footer: isConnected ? L10n.healthDisconnectFooter : L10n.healthConnectFooter
         ) {
@@ -102,7 +102,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Reading from Health
 
     private var readingSection: some View {
-        SettingsSection(L10n.healthReadingSection, footer: L10n.healthReadingFooter) {
+        LedgerFormSection(L10n.healthReadingSection, footer: L10n.healthReadingFooter) {
             HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
@@ -138,7 +138,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Writing to Health
 
     private var writingSection: some View {
-        SettingsSection(L10n.healthWritingSection, footer: L10n.healthWritingFooter) {
+        LedgerFormSection(L10n.healthWritingSection, footer: L10n.healthWritingFooter) {
             HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
@@ -161,8 +161,8 @@ struct AppleHealthSettingsView: View {
     // MARK: - Nutrients
 
     private var nutrientSection: some View {
-        SettingsSection(L10n.healthNutrientsSection) {
-            SettingCaption(L10n.healthNutrientsFooter)
+        LedgerFormSection(L10n.healthNutrientsSection) {
+            LedgerFormNote(L10n.healthNutrientsFooter)
                 .padding(.top, 10)
             SettingButtonPair(
                 leading: L10n.selectAll,
@@ -268,7 +268,7 @@ private struct HealthSyncRow: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        SettingRowFrame {
+        LedgerRowFrame {
             Toggle(isOn: $isOn) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)

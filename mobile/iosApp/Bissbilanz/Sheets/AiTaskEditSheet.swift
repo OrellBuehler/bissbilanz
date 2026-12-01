@@ -120,14 +120,17 @@ struct AiTaskEditSheet: View {
                 if let errorMessage { Text(errorMessage) }
             }
             .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker(
-                    onImage: { image in
-                        showCamera = false
-                        attachCaptured(image)
-                    },
-                    onCancel: { showCamera = false }
-                )
-                .ignoresSafeArea()
+                Group {
+                    CameraPicker(
+                        onImage: { image in
+                            showCamera = false
+                            attachCaptured(image)
+                        },
+                        onCancel: { showCamera = false }
+                    )
+                    .ignoresSafeArea()
+                }
+                .ledgerSheet()
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -224,10 +227,10 @@ private struct AiTaskEditWhenGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.ledgerRecipesWhen)
-            LedgerDateRow(label: L10n.date, selection: $taskDate, range: DateFormatting.entryDateRange)
+            LedgerDateRow(L10n.date, selection: $taskDate, in: DateFormatting.entryDateRange)
                 .ledgerDivider()
-            LedgerMenuPickerRow(
-                label: L10n.meal,
+            LedgerChoiceRow(
+                L10n.meal,
                 selection: $mealType,
                 options: mealChoices,
                 title: { $0.map { L10n.mealName($0) } ?? L10n.aiTaskMealNone }
@@ -239,14 +242,8 @@ private struct AiTaskEditWhenGroup: View {
                 .frame(minHeight: Ledger.Metric.touchTarget)
                 .ledgerDivider()
             if setsTime {
-                VStack(spacing: 0) {
-                    TimePickerRow(L10n.time, selection: $eatenTime, caption: dayLabel)
-                }
-                .ledgerType(.bodyDense)
-                .frame(minHeight: Ledger.Metric.touchTarget)
-                .padding(.vertical, 2)
-                .ledgerDivider()
-                LedgerNote(L10n.aiTaskTimeOnDayHint(dayLabel))
+                LedgerTimeRow(L10n.time, selection: $eatenTime, supportingText: dayLabel)
+                LedgerFormNote(L10n.aiTaskTimeOnDayHint(dayLabel))
                     .padding(.top, 8)
             }
         }
@@ -318,7 +315,7 @@ private struct AiTaskEditPhotosGroup: View {
             }
             AiTaskPhotoNote(count: totalPhotoCount)
             if !canSave {
-                LedgerNote(L10n.aiTaskDescriptionOrPhotoRequired, tint: Ledger.warning)
+                LedgerFormNote(L10n.aiTaskDescriptionOrPhotoRequired, tint: Ledger.warning)
             }
         }
     }

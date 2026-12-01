@@ -182,13 +182,13 @@ struct ChatHomeView: View {
             } label: {
                 Label(L10n.delete, systemImage: "trash")
             }
-            .tint(.ledgerSwipeDestructive)
+            .tint(LedgerSwipe.destructive)
             Button {
                 beginRename(item)
             } label: {
                 Label(L10n.chatRename, systemImage: "pencil")
             }
-            .tint(.ledgerSwipeNeutral)
+            .tint(LedgerSwipe.neutral)
         }
         .contextMenu {
             Button {

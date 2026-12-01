@@ -51,17 +51,26 @@ struct FavoritesView: View {
             .refreshable { await loadFavorites() }
             .toast(message: $toastMessage)
             .sheet(item: $selectedFood) { food in
-                LogFoodSheet(food: food, date: DateFormatting.today, showsDetailsLink: true)
+                Group {
+                    LogFoodSheet(food: food, date: DateFormatting.today, showsDetailsLink: true)
+                }
+                .ledgerSheet()
             }
             .sheet(item: $editingFood) { food in
-                FoodEditSheet(food: food) { _ in
-                    Task { await loadFavorites() }
+                Group {
+                    FoodEditSheet(food: food) { _ in
+                        Task { await loadFavorites() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $selectedRecipe) { recipe in
-                LogRecipeSheet(recipe: recipe) {
-                    Task { await loadFavorites() }
+                Group {
+                    LogRecipeSheet(recipe: recipe) {
+                        Task { await loadFavorites() }
+                    }
                 }
+                .ledgerSheet()
             }
             .task { await loadFavorites() }
             #if DEBUG

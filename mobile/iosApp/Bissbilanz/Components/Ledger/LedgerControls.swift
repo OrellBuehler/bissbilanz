@@ -109,7 +109,7 @@ struct LedgerProgressViewStyle: ProgressViewStyle {
 extension View {
     /// The outlined field: 48 high, 1.5 ink outline, radius 10, optional
     /// leading icon, 16 text. Apply it to a `TextField` (or any input);
-    /// `.controlSize(.small)` makes it 36 high for inline use. A modifier
+    /// `.controlSize(.small)` makes it 44 high for use inside a row. A modifier
     /// rather than a `TextFieldStyle`: that protocol's `_body` is not
     /// main-actor isolated, and wrapping the field from there trips Swift 6
     /// region checking.
@@ -125,7 +125,7 @@ struct LedgerFieldChrome<Content: View>: View {
 
     @Environment(\.controlSize) private var controlSize
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = Ledger.Metric.fieldHeight
-    @ScaledMetric(relativeTo: .body) private var smallHeight: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) private var smallHeight: CGFloat = Ledger.Metric.controlHeight
     @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 17
 
     private var isSmall: Bool {

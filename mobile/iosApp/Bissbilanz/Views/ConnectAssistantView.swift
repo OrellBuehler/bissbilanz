@@ -100,7 +100,7 @@ struct ConnectAssistantView: View {
     }
 
     private var statusSection: some View {
-        SettingsSection(L10n.connectAssistantStatusTitle) {
+        LedgerFormSection(L10n.connectAssistantStatusTitle) {
             Image(systemName: mcpConnectionStatus.isConnected ? "checkmark" : "circle.dashed")
                 .font(.ledger(.footnote, weight: .semibold))
                 .foregroundStyle(mcpConnectionStatus.isConnected ? Ledger.positive : Ledger.secondary)
@@ -123,7 +123,7 @@ struct ConnectAssistantView: View {
     }
 
     private var claudeSection: some View {
-        SettingsSection(L10n.connectAssistantClaudeTitle, footer: L10n.connectAssistantClaudeNote) {
+        LedgerFormSection(L10n.connectAssistantClaudeTitle, footer: L10n.connectAssistantClaudeNote) {
             Button(L10n.connectAssistantClaudeButton) {
                 openURL(installURL)
             }
@@ -135,7 +135,7 @@ struct ConnectAssistantView: View {
     }
 
     private var chatGptSection: some View {
-        SettingsSection(L10n.connectAssistantChatGptTitle, footer: L10n.connectAssistantChatGptNote) {
+        LedgerFormSection(L10n.connectAssistantChatGptTitle, footer: L10n.connectAssistantChatGptNote) {
             Text(L10n.connectAssistantChatGptIntro)
                 .ledgerType(.bodyDense)
                 .foregroundStyle(Ledger.ink)
@@ -164,7 +164,7 @@ struct ConnectAssistantView: View {
     }
 
     private var geminiSection: some View {
-        SettingsSection(L10n.connectAssistantGeminiTitle) {
+        LedgerFormSection(L10n.connectAssistantGeminiTitle) {
             Text(L10n.connectAssistantGeminiNote)
                 .ledgerType(.bodyDense)
                 .foregroundStyle(Ledger.secondary)
@@ -174,7 +174,7 @@ struct ConnectAssistantView: View {
     }
 
     private var desktopSection: some View {
-        SettingsSection(L10n.connectAssistantDesktopTitle) {
+        LedgerFormSection(L10n.connectAssistantDesktopTitle) {
             Text(L10n.connectAssistantDesktopBody)
                 .ledgerType(.bodyDense)
                 .foregroundStyle(Ledger.secondary)
@@ -212,7 +212,7 @@ struct ConnectAssistantView: View {
                         .ledgerType(.eyebrow)
                         .foregroundStyle(Ledger.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    SettingRowMark(systemImage: isMoreExpanded ? "chevron.up" : "chevron.down")
+                    LedgerRowMark(systemImage: isMoreExpanded ? "chevron.up" : "chevron.down")
                 }
                 .padding(.bottom, 8)
                 .overlay(alignment: .bottom) {
@@ -234,7 +234,7 @@ struct ConnectAssistantView: View {
                 ) {
                     copy(claudeCodeCommand, target: .claudeCodeCommand)
                 }
-                SettingCaption(L10n.connectAssistantClaudeCodeThenMcp)
+                LedgerFormNote(L10n.connectAssistantClaudeCodeThenMcp)
                     .padding(.top, 10)
                 SettingSubheader(L10n.connectAssistantOtherClientsTitle)
                 Text(L10n.connectAssistantOtherClientsBody)

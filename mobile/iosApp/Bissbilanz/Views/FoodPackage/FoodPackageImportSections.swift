@@ -17,7 +17,7 @@ struct FoodPackageImportStart: View {
                 .foregroundStyle(Ledger.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let errorMessage {
-                LedgerNote(errorMessage, tint: Ledger.destructive)
+                LedgerFormNote(errorMessage, tint: Ledger.destructive)
             }
             Button(action: onChooseFile) {
                 Label(L10n.foodPackageChooseFile, systemImage: "doc.zipper")
@@ -39,7 +39,7 @@ struct FoodPackageReviewSummary: View {
         VStack(alignment: .leading, spacing: 8) {
             LedgerSectionHeader(L10n.ledgerPackageReview)
             if let errorMessage {
-                LedgerNote(errorMessage, tint: Ledger.destructive)
+                LedgerFormNote(errorMessage, tint: Ledger.destructive)
                     .padding(.top, 4)
             }
             Text(L10n.foodPackageNewCounts(
@@ -50,11 +50,11 @@ struct FoodPackageReviewSummary: View {
             .foregroundStyle(Ledger.ink)
             .padding(.top, 4)
             if newFoods.ingredientOnly > 0 {
-                LedgerNote(L10n.foodPackageIngredientOnly(newFoods.ingredientOnly))
+                LedgerFormNote(L10n.foodPackageIngredientOnly(newFoods.ingredientOnly))
             }
-            LedgerNote(conflicts > 0 ? L10n.foodPackageConflictCount(conflicts) : L10n.foodPackageNoConflicts)
+            LedgerFormNote(conflicts > 0 ? L10n.foodPackageConflictCount(conflicts) : L10n.foodPackageNoConflicts)
             ForEach(Array(preview.issues.enumerated()), id: \.offset) { _, issue in
-                LedgerNote(issue.message)
+                LedgerFormNote(issue.message)
             }
             Button(L10n.foodPackageChooseFile, action: onChooseFile)
                 .buttonStyle(.ledgerTertiary)
@@ -79,7 +79,7 @@ struct FoodPackageNewFoodsGroup: View {
                     onUndo: { mappings[item.ref] = nil }
                 )
             }
-            LedgerNote(L10n.foodPackageNewFoodsFooter)
+            LedgerFormNote(L10n.foodPackageNewFoodsFooter)
                 .padding(.top, 10)
         }
     }
@@ -323,7 +323,7 @@ private struct FoodPackageFoodConflictRow: View {
         VStack(alignment: .leading, spacing: 12) {
             LedgerStatusText(text: reasonLabel)
             if !conflict.alsoMatches.isEmpty {
-                LedgerNote(L10n.foodPackageAlsoMatches(conflict.alsoMatches.map(\.name).joined(separator: ", ")))
+                LedgerFormNote(L10n.foodPackageAlsoMatches(conflict.alsoMatches.map(\.name).joined(separator: ", ")))
             }
             HStack(alignment: .top, spacing: 16) {
                 FoodPackageFoodSide(title: L10n.foodPackageIncoming, item: conflict.incoming)
@@ -477,7 +477,7 @@ struct FoodPackageResultGroup: View {
             .ledgerType(.bodyDense)
             .foregroundStyle(Ledger.ink)
             ForEach(Array(result.issues.enumerated()), id: \.offset) { _, issue in
-                LedgerNote(issue.message)
+                LedgerFormNote(issue.message)
             }
         }
     }
@@ -546,13 +546,13 @@ private struct FoodPackageBulkInfo: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
             if info.recipeCount > 0 {
-                LedgerNote(L10n.bulkImportRecipesIgnored(info.recipeCount))
+                LedgerFormNote(L10n.bulkImportRecipesIgnored(info.recipeCount))
             }
             if wasStopped {
-                LedgerNote(L10n.bulkImportStopped)
+                LedgerFormNote(L10n.bulkImportStopped)
             }
             if let failure {
-                LedgerNote(failure, tint: Ledger.destructive)
+                LedgerFormNote(failure, tint: Ledger.destructive)
             }
         }
     }
@@ -599,16 +599,16 @@ private struct FoodPackageBulkSummary: View {
             .foregroundStyle(Ledger.ink)
             .fixedSize(horizontal: false, vertical: true)
             if summary.images + summary.imagesFailed > 0 {
-                LedgerNote(L10n.bulkImportPhotos(stored: summary.images, failed: summary.imagesFailed))
+                LedgerFormNote(L10n.bulkImportPhotos(stored: summary.images, failed: summary.imagesFailed))
             }
             if summary.recipesIgnored > 0 {
-                LedgerNote(L10n.bulkImportRecipesIgnored(summary.recipesIgnored))
+                LedgerFormNote(L10n.bulkImportRecipesIgnored(summary.recipesIgnored))
             }
             if summary.created > 0, !isLocal {
-                LedgerNote(L10n.bulkImportUploadNote)
+                LedgerFormNote(L10n.bulkImportUploadNote)
             }
             ForEach(Array(summary.issues.prefix(5).enumerated()), id: \.offset) { _, issue in
-                LedgerNote(issue)
+                LedgerFormNote(issue)
             }
         }
     }

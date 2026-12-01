@@ -55,12 +55,12 @@ struct RecipeEditForm: View {
                 suggestError: suggestLabelsError,
                 onSuggest: onSuggestLabels
             )
-            .ledgerFormListRow()
+            .ledgerListRow(top: 4, bottom: 4)
 
             if let inlineMessage {
                 Section {
-                    LedgerNote(inlineMessage, tint: Ledger.destructive)
-                        .ledgerListNoteRow()
+                    LedgerFormNote(inlineMessage, tint: Ledger.destructive)
+                        .ledgerBlockRow(top: 6, bottom: 6)
                 }
             }
         }
@@ -76,9 +76,9 @@ private struct RecipeEditPhotoSection: View {
     var body: some View {
         Section {
             LedgerSectionHeader(L10n.recipePhoto)
-                .ledgerListHeaderRow(top: 12)
+                .ledgerBlockRow(top: 12)
             FoodImageField(imageUrl: $imageUrl)
-                .ledgerFormListRow(top: 12, bottom: 12)
+                .ledgerListRow(top: 12, bottom: 12)
                 .listRowSeparator(.hidden)
         }
     }
@@ -95,20 +95,20 @@ private struct RecipeEditBasicsSection: View {
     var body: some View {
         Section {
             LedgerSectionHeader(L10n.recipe)
-                .ledgerListHeaderRow()
-            LedgerFieldStack(L10n.recipeName) {
+                .ledgerBlockRow()
+            LedgerLabeledField(L10n.recipeName) {
                 TextField(L10n.recipeName, text: $name)
             }
-            .ledgerFormListRow()
-            LedgerInputRow(L10n.totalServings, fieldWidth: 88) {
+            .ledgerListRow(top: 4, bottom: 4)
+            LedgerFieldRow(L10n.totalServings, fieldWidth: 88) {
                 TextField("1", text: $totalServings)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .ledgerType(.rowValueLarge)
                     .accessibilityLabel(L10n.totalServings)
             }
-            .ledgerFormListRow()
-            LedgerInputRow(L10n.cookedWeight, caption: cookedWeightCaption, fieldWidth: 104) {
+            .ledgerListRow(top: 4, bottom: 4)
+            LedgerFieldRow(L10n.cookedWeight, supportingText: cookedWeightCaption, fieldWidth: 104) {
                 HStack(spacing: 4) {
                     TextField("", text: $cookedWeight)
                         .keyboardType(.decimalPad)
@@ -121,14 +121,14 @@ private struct RecipeEditBasicsSection: View {
                         .accessibilityHidden(true)
                 }
             }
-            .ledgerFormListRow()
+            .ledgerListRow(top: 4, bottom: 4)
             Toggle(L10n.favorites, isOn: $isFavorite)
                 // Set here as well: the app-wide style did not reach this
                 // sheet's list, which drew the system switch.
                 .toggleStyle(LedgerToggleStyle())
                 .ledgerType(.bodyDense)
                 .frame(minHeight: Ledger.Metric.touchTarget)
-                .ledgerFormListRow()
+                .ledgerListRow(top: 4, bottom: 4)
         }
     }
 }
@@ -149,10 +149,10 @@ private struct RecipeEditIngredientsSection: View {
             LedgerSectionHeader(L10n.ingredients) {
                 LedgerSectionTotal("\(ingredients.count)")
             }
-            .ledgerListHeaderRow()
+            .ledgerBlockRow()
             ForEach($ingredients) { $ingredient in
                 RecipeIngredientEditRow(ingredient: $ingredient)
-                    .ledgerFormListRow()
+                    .ledgerListRow(top: 4, bottom: 4)
             }
             .onDelete { indices in
                 ingredients.remove(atOffsets: indices)
@@ -162,13 +162,13 @@ private struct RecipeEditIngredientsSection: View {
             }
             .buttonStyle(.ledgerPress)
             .disabled(isFull)
-            .ledgerFormListRow()
+            .ledgerListRow(top: 4, bottom: 4)
             Button(action: onAddFromRecipe) {
                 LedgerAddRowLabel(title: L10n.addFromRecipe, systemImage: "book.closed")
             }
             .buttonStyle(.ledgerPress)
             .disabled(isFull)
-            .ledgerFormListRow()
+            .ledgerListRow(top: 4, bottom: 4)
         }
     }
 }
@@ -249,7 +249,7 @@ private struct RecipeEditStepsSection: View {
                     .controlSize(.small)
                 }
             }
-            .ledgerListHeaderRow()
+            .ledgerBlockRow()
 
             if stepsLoaded {
                 ForEach(steps) { step in
@@ -265,7 +265,7 @@ private struct RecipeEditStepsSection: View {
                             steps[index].imageUrl = url
                         }
                     }
-                    .ledgerFormListRow(top: 10, bottom: 12)
+                    .ledgerListRow(top: 10, bottom: 12)
                 }
                 .onMove { source, destination in
                     steps.move(fromOffsets: source, toOffset: destination)
@@ -283,17 +283,17 @@ private struct RecipeEditStepsSection: View {
                         LedgerAddRowLabel(title: L10n.recipeStepAdd)
                     }
                     .buttonStyle(.ledgerPress)
-                    .ledgerFormListRow()
+                    .ledgerListRow(top: 4, bottom: 4)
                 } else {
-                    LedgerNote(L10n.recipeStepsLimit(RecipeStepLimits.maxSteps))
-                        .ledgerListNoteRow()
+                    LedgerFormNote(L10n.recipeStepsLimit(RecipeStepLimits.maxSteps))
+                        .ledgerBlockRow(top: 6, bottom: 6)
                 }
             } else {
-                LedgerNote(L10n.recipeStepsUnavailable)
-                    .ledgerListNoteRow()
+                LedgerFormNote(L10n.recipeStepsUnavailable)
+                    .ledgerBlockRow(top: 6, bottom: 6)
             }
-            LedgerNote(L10n.recipeStepsFooter)
-                .ledgerListNoteRow()
+            LedgerFormNote(L10n.recipeStepsFooter)
+                .ledgerBlockRow(top: 6, bottom: 6)
         }
     }
 

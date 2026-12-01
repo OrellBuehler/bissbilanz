@@ -118,15 +118,21 @@ struct RecipeCookingView: View {
         .sheet(isPresented: $showLogSheet, onDismiss: {
             if didLog { dismiss() }
         }) {
-            LogRecipeSheet(recipe: recipe) {
-                didLog = true
-                showLogSheet = false
+            Group {
+                LogRecipeSheet(recipe: recipe) {
+                    didLog = true
+                    showLogSheet = false
+                }
             }
+            .ledgerSheet()
         }
         .fullScreenCover(item: $zoomedPhoto) { photo in
-            AiTaskImageViewer(imageUrls: [photo.url], initialIndex: 0) {
-                zoomedPhoto = nil
+            Group {
+                AiTaskImageViewer(imageUrls: [photo.url], initialIndex: 0) {
+                    zoomedPhoto = nil
+                }
             }
+            .ledgerSheet()
         }
     }
 

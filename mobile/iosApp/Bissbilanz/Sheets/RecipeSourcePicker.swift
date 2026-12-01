@@ -175,9 +175,9 @@ struct RecipeAmountStep: View {
                         .ledgerType(.metaLarge)
                         .foregroundStyle(Ledger.ink)
                 }
-                LedgerNote(L10n.addFromRecipeSnapshotFooter)
+                LedgerFormNote(L10n.addFromRecipeSnapshotFooter)
                 if let errorMessage {
-                    LedgerNote(errorMessage, tint: Ledger.destructive)
+                    LedgerFormNote(errorMessage, tint: Ledger.destructive)
                 }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
@@ -280,7 +280,7 @@ private struct RecipeAmountInput: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 LedgerSectionHeader(L10n.amount)
-                LedgerInputRow(L10n.amount, caption: amountHint, fieldWidth: 104) {
+                LedgerFieldRow(L10n.amount, supportingText: amountHint, fieldWidth: 104) {
                     TextField("", text: $amountText)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)

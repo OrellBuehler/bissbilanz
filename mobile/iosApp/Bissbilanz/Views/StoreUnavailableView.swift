@@ -18,7 +18,7 @@ struct StoreUnavailableView: View {
             LedgerAppMark()
         } extra: {
             if hasBackup {
-                SettingCaption(L10n.storeUnavailableBackupNote)
+                LedgerFormNote(L10n.storeUnavailableBackupNote)
             }
         } actions: {
             if let url = Self.supportURL {

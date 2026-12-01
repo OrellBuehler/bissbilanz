@@ -87,29 +87,44 @@ struct RecipeDetailView: View {
             }
         }
         .sheet(isPresented: $showShareSheet) {
-            FoodPackageExportView(recipeIds: [recipeId])
+            Group {
+                FoodPackageExportView(recipeIds: [recipeId])
+            }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showEditSheet) {
-            if let recipe {
-                RecipeEditSheet(recipe: recipe) { updatedRecipe in
-                    self.recipe = updatedRecipe
+            Group {
+                if let recipe {
+                    RecipeEditSheet(recipe: recipe) { updatedRecipe in
+                        self.recipe = updatedRecipe
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showLogSheet) {
-            if let recipe {
-                LogRecipeSheet(recipe: recipe, initialServings: servings) {
-                    showLogSheet = false
+            Group {
+                if let recipe {
+                    LogRecipeSheet(recipe: recipe, initialServings: servings) {
+                        showLogSheet = false
+                    }
                 }
             }
+            .ledgerSheet()
         }
         .sheet(item: $duplicatedRecipe) { copy in
-            RecipeEditSheet(recipe: copy) { _ in }
+            Group {
+                RecipeEditSheet(recipe: copy) { _ in }
+            }
+            .ledgerSheet()
         }
         .fullScreenCover(isPresented: $showCooking) {
-            if let recipe {
-                RecipeCookingView(recipe: recipe, foodNames: foodNames, initialPage: cookingStartPage)
+            Group {
+                if let recipe {
+                    RecipeCookingView(recipe: recipe, foodNames: foodNames, initialPage: cookingStartPage)
+                }
             }
+            .ledgerSheet()
         }
         .confirmationDialog(L10n.delete, isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {
@@ -137,9 +152,12 @@ struct RecipeDetailView: View {
             if let deleteConflict { Text(L10n.recipeDeleteBlockedMessage(deleteConflict.entryCount)) }
         }
         .sheet(isPresented: $showUsage) {
-            WhereUsedSheet(title: L10n.whereItsLogged, name: recipe?.name ?? "") {
-                try await recipeRepository.whereUsed(id: recipeId)
+            Group {
+                WhereUsedSheet(title: L10n.whereItsLogged, name: recipe?.name ?? "") {
+                    try await recipeRepository.whereUsed(id: recipeId)
+                }
             }
+            .ledgerSheet()
         }
     }
 

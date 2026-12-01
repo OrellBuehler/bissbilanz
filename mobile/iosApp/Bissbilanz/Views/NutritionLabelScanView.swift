@@ -77,14 +77,17 @@ struct NutritionLabelScanView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker(
-                onImage: { image in
-                    showCamera = false
-                    process(image)
-                },
-                onCancel: { showCamera = false }
-            )
-            .ignoresSafeArea()
+            Group {
+                CameraPicker(
+                    onImage: { image in
+                        showCamera = false
+                        process(image)
+                    },
+                    onCancel: { showCamera = false }
+                )
+                .ignoresSafeArea()
+            }
+            .ledgerSheet()
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }

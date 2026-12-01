@@ -73,7 +73,7 @@ struct InsightsView: View {
                             tabContent
                                 .padding(.horizontal, Ledger.Metric.screenPadding)
                                 .padding(.top, 22)
-                                .padding(.bottom, LedgerTabBarClearance.screenEnd)
+                                .padding(.bottom, Ledger.Metric.screenPadding)
                         } header: {
                             LedgerUnderlineTabs(
                                 selection: $selectedTab.animation(reduceMotion ? nil : .default),
@@ -96,7 +96,10 @@ struct InsightsView: View {
                     Task { await loadChartData() }
                 }
                 .sheet(item: $macroSources) { macro in
-                    MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
+                    Group {
+                        MacroSourcesSheet(days: selectedRange, dailyStats: dailyStats, macro: macro)
+                    }
+                    .ledgerSheet()
                 }
                 .onChange(of: analytics.bundle != nil) { _, loaded in
                     if loaded, let anchor = Self.screenshotAnchor {

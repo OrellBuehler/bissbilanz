@@ -63,14 +63,14 @@ struct ReminderEditSheet: View {
                         Button(L10n.cancel) { dismiss() }
                             .buttonStyle(.ledgerQuiet)
                     }
-                    SettingsSection(L10n.ledgerSettingsReminder) {
-                        SettingChoiceRow(L10n.remindersKind, selection: $kind, valueLabel: kindLabel) {
+                    LedgerFormSection(L10n.ledgerSettingsReminder) {
+                        LedgerChoiceRow(L10n.remindersKind, selection: $kind, valueLabel: kindLabel) {
                             Text(L10n.remindersKindWeight).tag(ReminderKind.weight)
                             Text(L10n.remindersKindMeal).tag(ReminderKind.meal)
                             Text(L10n.remindersKindSleep).tag(ReminderKind.sleep)
                         }
                         if kind == .meal {
-                            SettingChoiceRow(
+                            LedgerChoiceRow(
                                 L10n.remindersMealType,
                                 selection: $mealType,
                                 valueLabel: L10n.mealName(mealType)
@@ -81,17 +81,17 @@ struct ReminderEditSheet: View {
                             }
                         }
                         LedgerTimeRow(L10n.remindersTime, selection: $time)
-                        SettingToggleRow(L10n.remindersEnabled, isOn: $enabled)
+                        LedgerToggleRow(L10n.remindersEnabled, isOn: $enabled)
                     }
                     if showsHealthKitHint {
                         LedgerNotice(L10n.remindersHealthKitHint, systemImage: "heart.text.square")
                     }
-                    SettingsSection(L10n.remindersWeekdays) {
+                    LedgerFormSection(L10n.remindersWeekdays) {
                         LedgerWeekdayPicker(selection: $weekdays, labels: weekdayLabels)
                             .padding(.top, 14)
                     }
                     if let errorMessage {
-                        SettingCaption(errorMessage, color: Ledger.destructive)
+                        LedgerFormNote(errorMessage, tint: Ledger.destructive)
                     }
                 }
                 .padding(.horizontal, Ledger.Metric.screenPadding)

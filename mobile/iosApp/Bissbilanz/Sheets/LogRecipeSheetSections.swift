@@ -72,7 +72,7 @@ struct LogRecipeAmountGroup: View {
                 .padding(.bottom, 6)
             }
             if logByWeight, hasWeight {
-                LedgerInputRow(L10n.gramsEaten, fieldWidth: 96) {
+                LedgerFieldRow(L10n.gramsEaten, fieldWidth: 96) {
                     HStack(spacing: 4) {
                         TextField("0", text: $gramsText)
                             .keyboardType(.decimalPad)
@@ -106,22 +106,16 @@ struct LogRecipeWhenGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.ledgerRecipesWhen)
-            LedgerMenuPickerRow(
-                label: L10n.meal,
+            LedgerChoiceRow(
+                L10n.meal,
                 selection: $mealType,
                 options: mealTypes,
                 title: { L10n.mealName($0) }
             )
             .ledgerDivider()
-            LedgerDateRow(label: L10n.date, selection: $date)
+            LedgerDateRow(L10n.date, selection: $date)
                 .ledgerDivider()
-            VStack(spacing: 0) {
-                TimePickerRow(L10n.time, selection: $eatenTime)
-            }
-            .ledgerType(.bodyDense)
-            .frame(minHeight: Ledger.Metric.touchTarget)
-            .padding(.vertical, 2)
-            .ledgerDivider()
+            LedgerTimeRow(L10n.time, selection: $eatenTime)
         }
     }
 }

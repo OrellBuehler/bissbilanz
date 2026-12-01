@@ -97,7 +97,7 @@ struct MacroSourcesSheet: View {
             .padding(.top, 20)
             .padding(.bottom, 32)
         }
-        .ledgerSheetBackground()
+        .ledgerSheet()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task { await load() }

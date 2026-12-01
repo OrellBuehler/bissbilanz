@@ -60,10 +60,13 @@ struct FoodDuplicatesView: View {
         .task { await loadDuplicates() }
         .toast(message: $toastMessage)
         .sheet(item: $mergeCandidates) { candidates in
-            FoodMergeSheet(candidates: candidates) { _ in
-                toastMessage = L10n.foodsMergeSuccess
-                Task { await loadDuplicates() }
+            Group {
+                FoodMergeSheet(candidates: candidates) { _ in
+                    toastMessage = L10n.foodsMergeSuccess
+                    Task { await loadDuplicates() }
+                }
             }
+            .ledgerSheet()
         }
         .alert(L10n.error, isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.ok, role: .cancel) {}

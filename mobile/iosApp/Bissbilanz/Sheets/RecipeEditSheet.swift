@@ -516,7 +516,7 @@ struct FoodPicker: View {
                 if isSearchingOff || !offResults.isEmpty {
                     Section {
                         LedgerSectionHeader(L10n.openFoodFacts)
-                            .ledgerListHeaderRow()
+                            .ledgerBlockRow()
                         if isSearchingOff {
                             HStack {
                                 Spacer()

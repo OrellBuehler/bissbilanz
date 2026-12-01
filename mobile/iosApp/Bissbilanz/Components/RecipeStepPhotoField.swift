@@ -78,24 +78,30 @@ struct RecipeStepPhotoField: View {
             Task { await loadFromLibrary(item) }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker(
-                onImage: { image in
-                    showCamera = false
-                    reviewCandidate = ReviewCandidate(image: image.uprightened())
-                },
-                onCancel: { showCamera = false }
-            )
-            .ignoresSafeArea()
+            Group {
+                CameraPicker(
+                    onImage: { image in
+                        showCamera = false
+                        reviewCandidate = ReviewCandidate(image: image.uprightened())
+                    },
+                    onCancel: { showCamera = false }
+                )
+                .ignoresSafeArea()
+            }
+            .ledgerSheet()
         }
         .fullScreenCover(item: $reviewCandidate) { candidate in
-            PhotoReviewSheet(
-                image: candidate.image,
-                onCancel: { reviewCandidate = nil },
-                onConfirm: { photo, transparent in
-                    reviewCandidate = nil
-                    Task { await store(photo, transparent: transparent) }
-                }
-            )
+            Group {
+                PhotoReviewSheet(
+                    image: candidate.image,
+                    onCancel: { reviewCandidate = nil },
+                    onConfirm: { photo, transparent in
+                        reviewCandidate = nil
+                        Task { await store(photo, transparent: transparent) }
+                    }
+                )
+            }
+            .ledgerSheet()
         }
     }
 

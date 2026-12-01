@@ -16,7 +16,7 @@ struct MaintenanceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
-                SettingsSection(L10n.period) {
+                LedgerFormSection(L10n.period) {
                     LedgerSegmentedRange(
                         selection: $selectedWeeks,
                         options: Self.weekOptions,
@@ -94,7 +94,7 @@ private struct MaintenanceComposition: View {
     }
 
     var body: some View {
-        SettingsSection(L10n.bodyComposition) {
+        LedgerFormSection(L10n.bodyComposition) {
             VStack(spacing: 4) {
                 LedgerSlider(
                     value: $bodyFatRatio,

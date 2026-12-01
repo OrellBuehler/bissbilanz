@@ -30,7 +30,7 @@ struct SettingsAccountActionsSection: View {
 
     var body: some View {
         if !appModeManager.isLocal {
-            SettingsSection(L10n.account) {
+            LedgerFormSection(L10n.account) {
                 exportButton
                 signOutButton
                 deleteAccountButton
@@ -96,16 +96,22 @@ struct SettingsAccountActionsSection: View {
             Text(L10n.deleteAccountConfirmation)
         }
         .sheet(item: $exportedArchive) { archive in
-            ShareSheet(url: archive.url)
+            Group {
+                ShareSheet(url: archive.url)
+            }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showDowngradeSheet) {
-            SettingsDowngradeSheet(
-                isFinished: downgradeFinished,
-                phase: downgradePhase,
-                error: downgradeError,
-                onConfirm: { downgradeToLocal() },
-                onClose: { showDowngradeSheet = false }
-            )
+            Group {
+                SettingsDowngradeSheet(
+                    isFinished: downgradeFinished,
+                    phase: downgradePhase,
+                    error: downgradeError,
+                    onConfirm: { downgradeToLocal() },
+                    onClose: { showDowngradeSheet = false }
+                )
+            }
+            .ledgerSheet()
         }
     }
 
@@ -267,7 +273,7 @@ private struct SettingsDowngradeContent: View {
                 .foregroundStyle(Ledger.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let error {
-                SettingCaption(error, color: Ledger.destructive)
+                LedgerFormNote(error, tint: Ledger.destructive)
             }
             Button(L10n.downgradeConfirm, action: onConfirm)
                 .buttonStyle(.ledgerPrimaryWide)

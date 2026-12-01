@@ -139,7 +139,6 @@ struct ImageCropSheet: View {
             }
             .background(Ledger.ground.ignoresSafeArea())
             .ledgerCameraAppearance()
-            .ledgerCameraNavigationBar()
             .navigationTitle(L10n.cropPhoto)
             .navigationBarTitleDisplayMode(.inline)
         }

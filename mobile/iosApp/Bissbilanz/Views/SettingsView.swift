@@ -128,14 +128,23 @@ private struct SettingsPresentations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $showHelpCenter) {
-                SafariView(url: HelpLink.url())
-                    .ignoresSafeArea()
+                Group {
+                    SafariView(url: HelpLink.url())
+                        .ignoresSafeArea()
+                }
+                .ledgerSheet()
             }
             .sheet(isPresented: $isEditingGoals) {
-                SettingsGoalsEditor(goals: $goals, preferences: $preferences, errorMessage: $errorMessage)
+                Group {
+                    SettingsGoalsEditor(goals: $goals, preferences: $preferences, errorMessage: $errorMessage)
+                }
+                .ledgerSheet()
             }
             .sheet(item: $signInPrompt) { prompt in
-                SignInProviderSheet(prompt: prompt)
+                Group {
+                    SignInProviderSheet(prompt: prompt)
+                }
+                .ledgerSheet()
             }
             .alert(
                 L10n.error,
@@ -174,7 +183,7 @@ struct MealTypesView: View {
                             } label: {
                                 Label(L10n.delete, systemImage: "trash")
                             }
-                            .tint(.ledgerSwipeDestructive)
+                            .tint(LedgerSwipe.destructive)
                         }
                 }
                 MealTypeAddRow(name: $newMealTypeName) {
@@ -280,7 +289,7 @@ struct SettingsListCaption: View {
     }
 
     var body: some View {
-        SettingCaption(text)
+        LedgerFormNote(text)
             .padding(.top, 10)
             .padding(.bottom, 6)
             .ledgerListRow()
@@ -363,9 +372,9 @@ private struct VisibleNutrientCategory: View {
     @Binding var isDirty: Bool
 
     var body: some View {
-        SettingsSection(title) {
+        LedgerFormSection(title) {
             ForEach(nutrients) { spec in
-                SettingToggleRow(spec.label, isOn: Binding(
+                LedgerToggleRow(spec.label, isOn: Binding(
                     get: { selection.contains(spec.key) },
                     set: { checked in
                         if checked {

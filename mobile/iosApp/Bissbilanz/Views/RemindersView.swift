@@ -52,19 +52,28 @@ struct RemindersView: View {
             }
         }
         .sheet(isPresented: $showCreateSheet) {
-            ReminderEditSheet { saved in
-                Task { await afterSave(isFirst: reminders.isEmpty, reminder: saved) }
+            Group {
+                ReminderEditSheet { saved in
+                    Task { await afterSave(isFirst: reminders.isEmpty, reminder: saved) }
+                }
             }
+            .ledgerSheet()
         }
         .sheet(item: $editingReminder) { reminder in
-            ReminderEditSheet(reminder: reminder) { saved in
-                Task { await afterSave(isFirst: false, reminder: saved) }
+            Group {
+                ReminderEditSheet(reminder: reminder) { saved in
+                    Task { await afterSave(isFirst: false, reminder: saved) }
+                }
             }
+            .ledgerSheet()
         }
         .sheet(item: $editingSupplement) { supplement in
-            SupplementEditSheet(supplement: supplement) { _ in
-                Task { await loadData() }
+            Group {
+                SupplementEditSheet(supplement: supplement) { _ in
+                    Task { await loadData() }
+                }
             }
+            .ledgerSheet()
         }
         .refreshable { await loadData() }
         .task {
@@ -103,7 +112,7 @@ struct RemindersView: View {
 
     private var notificationsSection: some View {
         Section {
-            SettingChoiceRow(
+            LedgerChoiceRow(
                 L10n.snoozeDuration,
                 selection: $snoozeMinutes,
                 valueLabel: snoozeLabel,
@@ -211,14 +220,14 @@ struct RemindersView: View {
             } label: {
                 Label(L10n.remindersDelete, systemImage: "trash")
             }
-            .tint(.ledgerSwipeDestructive)
+            .tint(LedgerSwipe.destructive)
 
             Button {
                 editingReminder = reminder
             } label: {
                 Label(L10n.edit, systemImage: "pencil")
             }
-            .tint(.ledgerSwipeNeutral)
+            .tint(LedgerSwipe.neutral)
         }
     }
 

@@ -27,7 +27,7 @@ struct SettingsAccountStatusSection: View {
 
     var body: some View {
         if needsAttention {
-            SettingsSection(L10n.ledgerSettingsSync) {
+            LedgerFormSection(L10n.ledgerSettingsSync) {
                 if isExpired {
                     LedgerSectionStatus(text: L10n.sessionExpiredTitle, tint: Ledger.warning)
                 }
@@ -65,7 +65,7 @@ private struct SettingsAccountStatusRows: View {
                 }
             }
             if let syncError = syncManager.errors.last {
-                SettingCaption(syncError, color: Ledger.destructive)
+                LedgerFormNote(syncError, tint: Ledger.destructive)
                     .padding(.vertical, 10)
             }
         }
@@ -87,8 +87,8 @@ struct SettingsBiologicalSexSection: View {
     }
 
     var body: some View {
-        SettingsSection(L10n.ledgerSettingsProfile, footer: L10n.biologicalSexHint) {
-            SettingChoiceRow(L10n.biologicalSex, selection: biologicalSexBinding, valueLabel: valueLabel) {
+        LedgerFormSection(L10n.ledgerSettingsProfile, footer: L10n.biologicalSexHint) {
+            LedgerChoiceRow(L10n.biologicalSex, selection: biologicalSexBinding, valueLabel: valueLabel) {
                 Text(L10n.biologicalSexNotSet).tag("")
                 Text(L10n.biologicalSexMale).tag("male")
                 Text(L10n.biologicalSexFemale).tag("female")
@@ -133,7 +133,7 @@ struct SettingsScreenSections: View {
     @Environment(AppModeManager.self) private var appModeManager
 
     var body: some View {
-        SettingsSection(L10n.settingsSectionFood) {
+        LedgerFormSection(L10n.settingsSectionFood) {
             SettingsScreenLink(tab: .foods)
             SettingsScreenLink(tab: .favorites)
             SettingsScreenLink(tab: .recipes)
@@ -141,7 +141,7 @@ struct SettingsScreenSections: View {
             SettingsEnhanceFoodsRow()
         }
 
-        SettingsSection(L10n.settingsSectionTracking) {
+        LedgerFormSection(L10n.settingsSectionTracking) {
             SettingsScreenLink(tab: .weight)
             SettingsScreenLink(tab: .sleep)
             SettingsScreenLink(tab: .fasting)
@@ -151,7 +151,7 @@ struct SettingsScreenSections: View {
             }
         }
 
-        SettingsSection(L10n.settingsSectionAnalysis) {
+        LedgerFormSection(L10n.settingsSectionAnalysis) {
             SettingsScreenLink(tab: .insights)
             SettingsScreenLink(tab: .calendar)
             // The maintenance calculator is server-computed — hidden in Local mode.
@@ -171,7 +171,7 @@ struct SettingsPersonalizationSection: View {
     @Binding var mealTypes: [MealType]
 
     var body: some View {
-        SettingsSection(L10n.settingsSectionPersonalization) {
+        LedgerFormSection(L10n.settingsSectionPersonalization) {
             SettingsTabsLink()
             SettingNavRow(L10n.dashboardLayout) {
                 DashboardLayoutView()
@@ -223,7 +223,7 @@ private struct SettingsFavoriteLoggingPicker: View {
     }
 
     var body: some View {
-        SettingChoiceRow(L10n.favoriteLogging, selection: Binding(
+        LedgerChoiceRow(L10n.favoriteLogging, selection: Binding(
             get: { preferences.favoriteMealAssignmentMode },
             set: { newValue in
                 Task {
@@ -244,7 +244,7 @@ private struct SettingsLanguagePicker: View {
     @Environment(\.modelContext) private var modelContext
 
     var body: some View {
-        SettingChoiceRow(L10n.language, selection: Binding(
+        LedgerChoiceRow(L10n.language, selection: Binding(
             get: { L10n.currentLocale },
             set: {
                 L10n.currentLocale = $0
@@ -266,7 +266,7 @@ private struct SettingsAppearancePicker: View {
     }
 
     var body: some View {
-        SettingChoiceRow(L10n.appearance, selection: Binding(
+        LedgerChoiceRow(L10n.appearance, selection: Binding(
             get: { theme },
             set: { appThemeRaw = $0.rawValue }
         ), valueLabel: theme.label) {
@@ -284,7 +284,7 @@ struct SettingsIntegrationsSection: View {
 
     var body: some View {
         if healthKitService.isAvailable || !appModeManager.isLocal {
-            SettingsSection(L10n.settingsSectionIntegrations) {
+            LedgerFormSection(L10n.settingsSectionIntegrations) {
                 // All Apple Health sync controls live on the subpage.
                 if healthKitService.isAvailable {
                     SettingNavRow(
@@ -321,7 +321,7 @@ struct SettingsFoodLabelsSection: View {
 
     var body: some View {
         if foodLabeler.deviceCapableOfLabeling || !appModeManager.isLocal {
-            SettingsSection(L10n.foodLabelsSectionTitle, footer: L10n.foodLabelProviderFooter) {
+            LedgerFormSection(L10n.foodLabelsSectionTitle, footer: L10n.foodLabelProviderFooter) {
                 SettingsFoodLabelProviderPicker()
                 // The rows below only do anything once the chosen provider can
                 // actually produce a result right now (`isAvailable` — false for
@@ -350,7 +350,7 @@ private struct SettingsFoodLabelProviderPicker: View {
     }
 
     var body: some View {
-        SettingChoiceRow(L10n.foodLabelProviderTitle, selection: Binding(
+        LedgerChoiceRow(L10n.foodLabelProviderTitle, selection: Binding(
             get: { selected },
             set: {
                 FoodLabelProviderSettings.selected = $0
@@ -425,11 +425,11 @@ struct SettingsHelpSection: View {
     @AppStorage(TipSettings.enabledKey) private var tipsEnabled = true
 
     var body: some View {
-        SettingsSection(L10n.settingsSectionHelp) {
+        LedgerFormSection(L10n.settingsSectionHelp) {
             SettingActionRow(L10n.helpAndGuides, systemImage: "arrow.up.right") {
                 showHelpCenter = true
             }
-            SettingToggleRow(
+            LedgerToggleRow(
                 L10n.showTips,
                 supportingText: tipsEnabled ? L10n.showTipsOnFooter : L10n.showTipsOffFooter,
                 isOn: $tipsEnabled
@@ -465,8 +465,8 @@ struct SettingsAboutSection: View {
     }
 
     var body: some View {
-        SettingsSection(L10n.about) {
-            SettingValueRow(label: L10n.version, value: version)
+        LedgerFormSection(L10n.about) {
+            LedgerValueRow(label: L10n.version, value: version)
             SettingLinkRow(L10n.privacyPolicy, destination: URL(string: "https://bissbilanz.orellbuehler.ch/privacy")!)
             #if DEBUG
             // Developer-only: verify the Sentry pipeline end-to-end.

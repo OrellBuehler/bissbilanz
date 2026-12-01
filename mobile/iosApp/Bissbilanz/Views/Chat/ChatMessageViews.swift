@@ -56,9 +56,12 @@ private struct ChatUserMessage: View {
             get: { galleryIndex != nil },
             set: { if !$0 { galleryIndex = nil } }
         )) {
-            AiTaskImageViewer(imageUrls: imageUrls, initialIndex: galleryIndex ?? 0) {
-                galleryIndex = nil
+            Group {
+                AiTaskImageViewer(imageUrls: imageUrls, initialIndex: galleryIndex ?? 0) {
+                    galleryIndex = nil
+                }
             }
+            .ledgerSheet()
         }
     }
 }

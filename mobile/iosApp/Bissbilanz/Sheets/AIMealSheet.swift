@@ -157,14 +157,17 @@ struct AIMealSheet: View {
                 ConnectAssistantView()
             }
             .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker(
-                    onImage: { image in
-                        showCamera = false
-                        attachCaptured(image)
-                    },
-                    onCancel: { showCamera = false }
-                )
-                .ignoresSafeArea()
+                Group {
+                    CameraPicker(
+                        onImage: { image in
+                            showCamera = false
+                            attachCaptured(image)
+                        },
+                        onCancel: { showCamera = false }
+                    )
+                    .ignoresSafeArea()
+                }
+                .ledgerSheet()
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -453,19 +456,14 @@ private struct AIMealWhenSection: View {
 
     var body: some View {
         LedgerFormSection(L10n.ledgerLogTo, footer: footer) {
-            LedgerMenuRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
             if showsTime {
                 LedgerToggleRow(L10n.aiTaskSetTime, isOn: $setsTime)
                 if setsTime {
                     // The picker only shows a clock, and the sheet can be open
                     // for yesterday's day card after midnight — name the day
                     // the time lands on.
-                    VStack(spacing: 0) {
-                        TimePickerRow(L10n.time, selection: $eatenTime, caption: dayLabel)
-                    }
-                    .ledgerType(.bodyDense)
-                    .padding(.vertical, 2)
-                    .ledgerDivider()
+                    LedgerTimeRow(L10n.time, selection: $eatenTime, supportingText: dayLabel)
                 }
             }
         }

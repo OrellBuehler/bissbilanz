@@ -126,7 +126,7 @@ private struct WhereUsedEntryLedger: View {
                 .buttonStyle(.ledgerPress)
                             }
             if usage.totalEntries > usage.entries.count {
-                LedgerNote(L10n.whereUsedShowingNewest(shown: usage.entries.count, total: usage.totalEntries))
+                LedgerFormNote(L10n.whereUsedShowingNewest(shown: usage.entries.count, total: usage.totalEntries))
                     .padding(.top, 10)
             }
         }

@@ -150,25 +150,3 @@ private struct DashboardHeaderTitle: View {
         }
     }
 }
-
-/// Dates as the Ledger headers print them, in the app's language.
-enum LedgerDateFormat {
-    @MainActor
-    static var locale: Locale {
-        let region = Locale.current.region?.identifier ?? "CH"
-        return Locale(identifier: "\(L10n.currentLocale.rawValue)_\(region)")
-    }
-
-    /// "Monday, 30 Nov".
-    @MainActor
-    static func weekdayDayMonth(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(locale))
-    }
-
-    /// "24 – 30 Nov" for the days `from` through `to`.
-    @MainActor
-    static func dayRange(from start: Date, to end: Date) -> String {
-        guard start < end else { return weekdayDayMonth(end) }
-        return (start ..< end).formatted(.interval.day().month(.abbreviated).locale(locale))
-    }
-}

@@ -146,7 +146,10 @@ struct FoodPackageExportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $exported) { archive in
-                ShareSheet(url: archive.url)
+                Group {
+                    ShareSheet(url: archive.url)
+                }
+                .ledgerSheet()
             }
             .task(id: mode) {
                 if mode == .filter { await loadFacets() }
@@ -291,10 +294,10 @@ private struct FoodPackageFacetGroup: View {
                 }
             }
             if options.isEmpty {
-                LedgerNote(L10n.foodPackageFilterEmpty)
+                LedgerFormNote(L10n.foodPackageFilterEmpty)
                     .padding(.top, 10)
             } else if visible.isEmpty {
-                LedgerNote(L10n.foodPackageFilterNoMatch)
+                LedgerFormNote(L10n.foodPackageFilterNoMatch)
                     .padding(.top, 10)
             }
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -356,7 +359,7 @@ private struct FoodPackageExportSummary: View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.ledgerPackageContents)
             if let errorMessage {
-                LedgerNote(errorMessage, tint: Ledger.destructive)
+                LedgerFormNote(errorMessage, tint: Ledger.destructive)
                     .padding(.top, 10)
             }
             if isLoading, summary == nil {
@@ -372,15 +375,15 @@ private struct FoodPackageExportSummary: View {
                     value: "~\(ByteCountFormatter.string(fromByteCount: Int64(summary.estimatedBytes), countStyle: .file))"
                 )
                 if summary.ingredientFoods > 0 {
-                    LedgerNote(L10n.foodPackageIngredientsAdded(summary.ingredientFoods))
+                    LedgerFormNote(L10n.foodPackageIngredientsAdded(summary.ingredientFoods))
                         .padding(.top, 10)
                 }
                 if summary.overLimit {
-                    LedgerNote(L10n.foodPackageTooLarge, tint: Ledger.destructive)
+                    LedgerFormNote(L10n.foodPackageTooLarge, tint: Ledger.destructive)
                         .padding(.top, 6)
                 }
             } else {
-                LedgerNote(L10n.foodPackageNothingSelected)
+                LedgerFormNote(L10n.foodPackageNothingSelected)
                     .padding(.top, 10)
             }
         }

@@ -139,7 +139,7 @@ private struct QuickEntryBasics: View {
             LedgerLabeledField(L10n.name) {
                 TextField(L10n.name, text: $name, prompt: ledgerPrompt(L10n.name))
             }
-            LedgerMenuRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
         }
     }
 }

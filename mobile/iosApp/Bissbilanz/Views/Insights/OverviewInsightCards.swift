@@ -161,7 +161,7 @@ private struct OverviewCalorieChart: View {
     let goal: Double?
 
     var body: some View {
-        let dateFormat = LedgerDayLabel.axisDateFormat
+        let dateFormat = LedgerDateFormat.axisDate
         Chart {
             ForEach(dailyStats, id: \.date) { stat in
                 LineMark(
@@ -508,7 +508,7 @@ struct OverviewMonthBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(LedgerDayLabel.monthYear(month))
+            Text(LedgerDateFormat.monthYear(month))
                 .ledgerType(.bodyStrong)
                 .foregroundStyle(Ledger.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)

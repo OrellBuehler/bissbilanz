@@ -141,19 +141,19 @@ struct ContentView: View {
         TabView(selection: tabSelection) {
             Tab(L10n.home, systemImage: "house", value: TabBarLayout.homeId) {
                 DashboardView()
-                    .toolbar(.hidden, for: .tabBar)
+                    .ledgerTabContent { tabChrome }
             }
 
             ForEach(visibleTabs) { tab in
                 Tab(tab.label, systemImage: tab.icon, value: tab.rawValue) {
                     tab.tabRoot
-                        .toolbar(.hidden, for: .tabBar)
+                        .ledgerTabContent { tabChrome }
                 }
             }
 
             Tab(L10n.settings, systemImage: "gear", value: TabBarLayout.settingsId) {
                 SettingsView()
-                    .toolbar(.hidden, for: .tabBar)
+                    .ledgerTabContent { tabChrome }
             }
         }
         // A widget's plain tap promises the dashboard, also when the app
@@ -163,24 +163,6 @@ struct ContentView: View {
             selectedTab = TabBarLayout.homeId
             deepLinkRouter.homeRequested = false
         }
-        // Outside the tabs so a lost offline edit is visible wherever the user
-        // happens to be. Sits above the tab bar, where every other transient
-        // message (`.toast`) already appears — at the top it covered the
-        // navigation title and read as a system alert (TestFlight feedback,
-        // 1.42.0). Zero-height while there are no notices.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                BulkUploadBanner()
-                SyncConflictBanner()
-                if !isKeyboardVisible {
-                    LedgerTabBar(items: tabBarItems, selection: tabSelection) {
-                        LogFoodPlusButton(onRequest: { requestLog($0) }) {
-                            deepLinkRouter.pending = .scanner
-                        }
-                    }
-                }
-            }
-        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
         }
@@ -188,20 +170,23 @@ struct ContentView: View {
             isKeyboardVisible = false
         }
         .sheet(item: $logLauncher.request, onDismiss: { logLauncher.dismissedCount += 1 }) { request in
-            switch request.kind {
-            case .search:
-                NavigationStack {
-                    FoodSearchView(date: request.date, initialMealType: request.mealType)
+            Group {
+                switch request.kind {
+                case .search:
+                    NavigationStack {
+                        FoodSearchView(date: request.date, initialMealType: request.mealType)
+                    }
+                case .quickEntry:
+                    QuickEntrySheet(date: request.date) {}
+                case .aiMeal:
+                    AIMealSheet(date: request.date, onLogged: { count in
+                        toastMessage = L10n.aiMealItemsLogged(count)
+                    }, onQueued: {
+                        toastMessage = L10n.aiTaskQueued
+                    })
                 }
-            case .quickEntry:
-                QuickEntrySheet(date: request.date) {}
-            case .aiMeal:
-                AIMealSheet(date: request.date, onLogged: { count in
-                    toastMessage = L10n.aiMealItemsLogged(count)
-                }, onQueued: {
-                    toastMessage = L10n.aiTaskQueued
-                })
             }
+            .ledgerSheet()
         }
         .toast(message: $toastMessage)
         // Widget deep links land here as sheets so they work regardless of
@@ -209,53 +194,59 @@ struct ContentView: View {
         // container: the scanner and WeightView bring their own
         // NavigationStack, the rest need one supplied.
         .sheet(item: $deepLinkRouter.pending, onDismiss: { deepLinkRouter.dismissedCount += 1 }) { link in
-            switch link {
-            case .logFood:
-                NavigationStack {
-                    FoodSearchView(date: DateFormatting.today)
-                }
-            case .scanner:
-                BarcodeScannerView()
-            case .weight:
-                WeightView()
-            case .sleep:
-                SleepView()
-            case .dashboard:
-                DashboardView()
-            case let .food(foodId):
-                NavigationStack {
-                    FoodDetailView(foodId: foodId, showsCloseButton: true)
-                }
-            case let .recipe(recipeId):
-                NavigationStack {
-                    RecipeDetailView(recipeId: recipeId)
-                }
-            case .supplements:
-                NavigationStack {
-                    SupplementsView()
-                }
-            case .aiTasks:
-                NavigationStack {
-                    AiTasksView()
-                }
-            case let .foodSearch(query):
-                NavigationStack {
-                    FoodSearchView(date: DateFormatting.today, initialQuery: query)
+            Group {
+                switch link {
+                case .logFood:
+                    NavigationStack {
+                        FoodSearchView(date: DateFormatting.today)
+                    }
+                case .scanner:
+                    BarcodeScannerView()
+                case .weight:
+                    WeightView()
+                case .sleep:
+                    SleepView()
+                case .dashboard:
+                    DashboardView()
+                case let .food(foodId):
+                    NavigationStack {
+                        FoodDetailView(foodId: foodId, showsCloseButton: true)
+                    }
+                case let .recipe(recipeId):
+                    NavigationStack {
+                        RecipeDetailView(recipeId: recipeId, showsCloseButton: true)
+                    }
+                case .supplements:
+                    NavigationStack {
+                        SupplementsView()
+                    }
+                case .aiTasks:
+                    NavigationStack {
+                        AiTasksView()
+                    }
+                case let .foodSearch(query):
+                    NavigationStack {
+                        FoodSearchView(date: DateFormatting.today, initialQuery: query)
+                    }
                 }
             }
+            .ledgerSheet()
         }
         // A food package opened from another app (Files, Mail, WhatsApp, …). It
         // waits in the inbox until this view exists, i.e. until sign-in or the
         // local-mode choice, and any data migration, are done.
         .sheet(item: $foodPackageInbox.pending, onDismiss: { foodPackageInbox.sheetDismissed() }) { pending in
-            NavigationStack {
-                FoodPackageImportView(fileURL: pending.url, initialError: pending.error)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.close) { foodPackageInbox.pending = nil }
+            Group {
+                NavigationStack {
+                    FoodPackageImportView(fileURL: pending.url, initialError: pending.error)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(L10n.close) { foodPackageInbox.pending = nil }
+                            }
                         }
-                    }
+                }
             }
+            .ledgerSheet()
         }
         // Only users who signed in initially are prompted — Local mode is
         // anonymous by choice and never sees this.
@@ -273,9 +264,34 @@ struct ContentView: View {
             Text(L10n.sessionExpiredMessage)
         }
         .sheet(item: $reauthPrompt) { prompt in
-            SignInProviderSheet(prompt: prompt)
+            Group {
+                SignInProviderSheet(prompt: prompt)
+            }
+            .ledgerSheet()
         }
         .environment(logLauncher)
+    }
+
+    /// The banners and the tab bar under every tab. Each tab carries its own
+    /// copy in a bottom safe-area inset, so every screen in it, the root and
+    /// everything pushed, ends above the bar and pins its own bottom bar (a
+    /// log bar, a composer) on top of it; an inset on the `TabView` itself
+    /// does not reach the tabs. The banners sit above the bar, where every
+    /// other transient message (`.toast`) appears: at the top a lost offline
+    /// edit covered the navigation title and read as a system alert
+    /// (TestFlight feedback, 1.42.0). Zero-height while there are no notices.
+    private var tabChrome: some View {
+        VStack(spacing: 0) {
+            BulkUploadBanner()
+            SyncConflictBanner()
+            if !isKeyboardVisible {
+                LedgerTabBar(items: tabBarItems, selection: tabSelection) {
+                    LogFoodPlusButton(onRequest: { requestLog($0) }) {
+                        deepLinkRouter.pending = .scanner
+                    }
+                }
+            }
+        }
     }
 
     private func beginReauth() {

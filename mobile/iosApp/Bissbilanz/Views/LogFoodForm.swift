@@ -162,7 +162,10 @@ struct LogFoodForm: View {
             }
         }
         .sheet(isPresented: $showShareSheet) {
-            FoodPackageExportView(foodIds: [food.id])
+            Group {
+                FoodPackageExportView(foodIds: [food.id])
+            }
+            .ledgerSheet()
         }
         .alert(
             L10n.error,
@@ -296,20 +299,15 @@ private struct LogFoodInputs: View {
 
     var body: some View {
         LedgerFormSection(L10n.ledgerEntryGroup) {
-            LedgerMenuRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
+            LedgerChoiceRow(L10n.meal, selection: $mealType, options: mealTypes) { L10n.mealName($0) }
             ServingsField(servings: $servings)
                 .ledgerType(.bodyDense)
                 .padding(.vertical, 6)
                 .frame(minHeight: Ledger.Metric.fieldHeight)
                 .ledgerDivider()
             LedgerRow(label: L10n.servingSize, value: servingSizeText)
-            LedgerFormDateRow(L10n.date, selection: $logDate)
-            VStack(spacing: 0) {
-                TimePickerRow(L10n.time, selection: $eatenTime)
-            }
-            .ledgerType(.bodyDense)
-            .padding(.vertical, 2)
-            .ledgerDivider()
+            LedgerDateRow(L10n.date, selection: $logDate)
+            LedgerTimeRow(L10n.time, selection: $eatenTime)
         }
     }
 }

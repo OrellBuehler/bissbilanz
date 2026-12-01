@@ -98,13 +98,16 @@ struct RecipeSuggestionsView: View {
             .refreshable { await load() }
             .task { await load() }
             .sheet(item: $pendingLog) { pending in
-                LogRecipeSheet(
-                    recipe: pending.recipe,
-                    initialServings: pending.servings,
-                    initialMealType: MealTiming.mealForCurrentTime()
-                ) {
-                    Task { await load() }
+                Group {
+                    LogRecipeSheet(
+                        recipe: pending.recipe,
+                        initialServings: pending.servings,
+                        initialMealType: MealTiming.mealForCurrentTime()
+                    ) {
+                        Task { await load() }
+                    }
                 }
+                .ledgerSheet()
             }
         }
     }

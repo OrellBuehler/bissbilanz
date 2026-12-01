@@ -98,34 +98,46 @@ struct DayLogView: View {
         // in `loadEntries` re-render the view, which cancels a refreshable task.
         .refreshable { await Task { await loadEntries() }.value }
         .sheet(isPresented: $showFoodSearch) {
-            NavigationStack {
-                FoodSearchView(date: date, initialMealType: searchMealType)
+            Group {
+                NavigationStack {
+                    FoodSearchView(date: date, initialMealType: searchMealType)
+                }
+                .onDisappear {
+                    Task { await loadEntries() }
+                }
             }
-            .onDisappear {
-                Task { await loadEntries() }
-            }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showQuickEntry) {
-            QuickEntrySheet(date: date) {
-                Task { await loadEntries() }
+            Group {
+                QuickEntrySheet(date: date) {
+                    Task { await loadEntries() }
+                }
             }
+            .ledgerSheet()
         }
         .sheet(isPresented: $showAIMeal) {
-            AIMealSheet(date: date, onLogged: { _ in
-                Task { await loadEntries() }
-            }, onQueued: {
-                toastMessage = L10n.aiTaskQueued
-            })
+            Group {
+                AIMealSheet(date: date, onLogged: { _ in
+                    Task { await loadEntries() }
+                }, onQueued: {
+                    toastMessage = L10n.aiTaskQueued
+                })
+            }
+            .ledgerSheet()
         }
         .sheet(item: $editingEntry) { entry in
-            // PATCH responses are raw DB rows without resolved macros — reload instead
-            EntryEditSheet(entry: entry, imageUrl: imageUrl(for: entry)) { updated in
-                if let movedDate = updated.date, movedDate != date {
-                    let label = DateFormatting.date(from: movedDate).map { L10n.dayLabel($0) } ?? movedDate
-                    toastMessage = L10n.entryMoved(to: label)
+            Group {
+                // PATCH responses are raw DB rows without resolved macros — reload instead
+                EntryEditSheet(entry: entry, imageUrl: imageUrl(for: entry)) { updated in
+                    if let movedDate = updated.date, movedDate != date {
+                        let label = DateFormatting.date(from: movedDate).map { L10n.dayLabel($0) } ?? movedDate
+                        toastMessage = L10n.entryMoved(to: label)
+                    }
+                    Task { await loadEntries() }
                 }
-                Task { await loadEntries() }
             }
+            .ledgerSheet()
         }
         .task { await loadEntries(showSpinner: true) }
         // `.task` doesn't re-run on foreground (same view identity), so

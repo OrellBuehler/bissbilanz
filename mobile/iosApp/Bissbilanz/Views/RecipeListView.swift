@@ -74,19 +74,28 @@ struct RecipeListView: View {
                 RecipeDetailView(recipeId: recipeId)
             }
             .sheet(isPresented: $showCreateSheet) {
-                RecipeEditSheet { _ in
-                    Task { await loadRecipes() }
+                Group {
+                    RecipeEditSheet { _ in
+                        Task { await loadRecipes() }
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $loggingRecipe) { recipe in
-                LogRecipeSheet(recipe: recipe) {
-                    loggingRecipe = nil
+                Group {
+                    LogRecipeSheet(recipe: recipe) {
+                        loggingRecipe = nil
+                    }
                 }
+                .ledgerSheet()
             }
             .sheet(item: $duplicatedRecipe) { copy in
-                RecipeEditSheet(recipe: copy) { _ in
-                    Task { await loadRecipes() }
+                Group {
+                    RecipeEditSheet(recipe: copy) { _ in
+                        Task { await loadRecipes() }
+                    }
                 }
+                .ledgerSheet()
             }
             .task { await loadRecipes() }
             .alert(
@@ -112,9 +121,12 @@ struct RecipeListView: View {
                 }
             }
             .sheet(item: $usageRecipe) { recipe in
-                WhereUsedSheet(title: L10n.whereItsLogged, name: recipe.name) {
-                    try await recipeRepository.whereUsed(id: recipe.id)
+                Group {
+                    WhereUsedSheet(title: L10n.whereItsLogged, name: recipe.name) {
+                        try await recipeRepository.whereUsed(id: recipe.id)
+                    }
                 }
+                .ledgerSheet()
             }
         }
     }
@@ -150,7 +162,7 @@ struct RecipeListView: View {
             LedgerSectionHeader(L10n.ledgerRecipesCount(visible.count)) {
                 LedgerSectionStatus(text: L10n.ledgerRecipesKcalPerServing)
             }
-            .ledgerListHeaderRow(top: 14)
+            .ledgerBlockRow(top: 14)
             ForEach(visible) { recipe in
                 recipeRow(recipe)
             }
@@ -175,13 +187,13 @@ struct RecipeListView: View {
             } label: {
                 Label(L10n.delete, systemImage: "trash")
             }
-            .tint(Color.ledgerFill(Ledger.UI.destructive))
+            .tint(LedgerSwipe.destructive)
             Button {
                 Task { await duplicateRecipe(recipe) }
             } label: {
                 Label(L10n.duplicateRecipe, systemImage: "doc.on.doc")
             }
-            .tint(Color.ledgerFill(Ledger.UI.ink))
+            .tint(LedgerSwipe.neutral)
         }
         .swipeActions(edge: .leading) {
             Button {
@@ -189,7 +201,7 @@ struct RecipeListView: View {
             } label: {
                 Label(L10n.log, systemImage: "plus")
             }
-            .tint(Color.ledgerFill(Ledger.UI.accent))
+            .tint(LedgerSwipe.accent)
         }
         .ledgerListRow()
     }

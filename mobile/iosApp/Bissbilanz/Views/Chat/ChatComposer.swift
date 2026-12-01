@@ -110,14 +110,17 @@ struct ChatComposer: View {
             matching: .images
         )
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker(
-                onImage: { image in
-                    showCamera = false
-                    if photoRoom > 0 { images.append(image) }
-                },
-                onCancel: { showCamera = false }
-            )
-            .ignoresSafeArea()
+            Group {
+                CameraPicker(
+                    onImage: { image in
+                        showCamera = false
+                        if photoRoom > 0 { images.append(image) }
+                    },
+                    onCancel: { showCamera = false }
+                )
+                .ignoresSafeArea()
+            }
+            .ledgerSheet()
         }
     }
 

@@ -47,7 +47,6 @@ struct PhotoReviewSheet: View {
             }
             .background(Ledger.ground.ignoresSafeArea())
             .ledgerCameraAppearance()
-            .ledgerCameraNavigationBar()
             .navigationTitle(L10n.reviewPhoto)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

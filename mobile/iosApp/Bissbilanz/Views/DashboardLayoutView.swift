@@ -48,7 +48,7 @@ struct DashboardLayoutView: View {
 
     private func row(for section: DashboardSection) -> some View {
         HStack(spacing: 12) {
-            SettingLabel(label: title(for: section), supportingText: description(for: section))
+            LedgerRowLabel(label: title(for: section), supportingText: description(for: section))
                 .accessibilityElement(children: .combine)
             if section.hasVisibilityToggle {
                 Toggle("", isOn: Binding(

@@ -90,7 +90,7 @@ struct MigrationView: View {
         ) {
             LedgerAppMark()
         } extra: {
-            SettingCaption(message, color: Ledger.destructive)
+            LedgerFormNote(message, tint: Ledger.destructive)
         } actions: {
             Button(L10n.retry) {
                 Task { await retry() }
