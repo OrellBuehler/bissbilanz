@@ -66,6 +66,7 @@ struct ChatActionCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
         .accessibilityElement(children: .contain)
         .task(id: part.expiresAt) {
             guard isServerPending, let expiresAt else { return }

@@ -13,9 +13,6 @@ struct RemindersView: View {
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(SyncManager.self) private var syncManager
 
-    /// Store screenshot runs: open the first reminder (or a new one) once loaded.
-    var opensEditorOnAppear = false
-
     @State private var reminders: [Reminder] = []
     @State private var supplements: [Supplement] = []
     @State private var isLoading = true
@@ -73,15 +70,6 @@ struct RemindersView: View {
         .task {
             await loadData()
             notificationsAuthorized = await SupplementReminderScheduler.authorizationStatus() == .authorized
-            if opensEditorOnAppear {
-                // After the push has settled: a sheet asked for mid-transition is dropped.
-                try? await Task.sleep(for: .milliseconds(800))
-                if let first = reminders.first {
-                    editingReminder = first
-                } else {
-                    showCreateSheet = true
-                }
-            }
         }
         // `reminders` is a manual snapshot, not a live query: a reminder
         // created just before this view appeared can have its optimistic

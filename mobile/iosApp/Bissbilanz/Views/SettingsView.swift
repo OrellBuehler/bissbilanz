@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var showHelpCenter = false
     @State private var screenshotRoute: SettingsScreenshotRoute?
     @State private var screenshotCover: SettingsScreenshotRoute?
+    @State private var screenshotSheet: SettingsScreenshotRoute?
 
     /// The sections live in their own views (Views/Settings): the whole screen
     /// as one body was a single huge generic type, and building its metadata
@@ -57,9 +58,7 @@ struct SettingsView: View {
             .navigationDestination(item: $screenshotRoute) { route in
                 SettingsScreenshotDestination(route: route, preferences: $preferences)
             }
-            .fullScreenCover(item: $screenshotCover) { route in
-                SettingsScreenshotCover(route: route)
-            }
+            .modifier(SettingsScreenshotPresentations(cover: $screenshotCover, sheet: $screenshotSheet))
             .modifier(SettingsPresentations(
                 showHelpCenter: $showHelpCenter,
                 isEditingGoals: $isEditingGoals,
@@ -108,6 +107,8 @@ struct SettingsView: View {
             signInPrompt = .choose
         } else if route.isCover {
             screenshotCover = route
+        } else if route.isSheet {
+            screenshotSheet = route
         } else if route.isPage {
             screenshotRoute = route
         }

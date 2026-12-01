@@ -48,18 +48,25 @@ enum SettingsScreenshotRoute: String, Hashable, Identifiable {
     /// Pushed onto Settings' own stack (the others are not pages).
     var isPage: Bool {
         switch self {
-        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable: false
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit,
+             .chatPreview: false
         default: true
         }
     }
 
-    /// The blocking root screens, shown full screen over Settings: the app
-    /// only reaches them through states a demo run cannot produce.
+    /// Shown full screen over Settings: the blocking root screens, which the
+    /// app only reaches through states a demo run cannot produce, and the chat
+    /// preview, whose composer would otherwise sit under the tab bar.
     var isCover: Bool {
         switch self {
-        case .updateRequired, .storeUnavailable: true
+        case .updateRequired, .storeUnavailable, .chatPreview: true
         default: false
         }
+    }
+
+    /// Opened as a sheet over Settings.
+    var isSheet: Bool {
+        self == .reminderEdit
     }
 }
 
@@ -85,8 +92,8 @@ struct SettingsScreenshotDestination: View {
 
     var body: some View {
         switch route {
-        case .reminders, .reminderEdit:
-            RemindersView(opensEditorOnAppear: route == .reminderEdit)
+        case .reminders:
+            RemindersView()
         case .tabs:
             TabSelectionView()
         case .layout:
@@ -101,15 +108,35 @@ struct SettingsScreenshotDestination: View {
             VisibleNutrientsView(preferences: $preferences)
         case .chat:
             ChatHomeView()
-        case .chatPreview:
-            #if DEBUG
-            ChatScreenshotPreview()
-            #else
-            EmptyView()
-            #endif
-        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable:
+        case .goals, .scrollCenter, .scrollBottom, .signIn, .updateRequired, .storeUnavailable, .reminderEdit,
+             .chatPreview:
             EmptyView()
         }
+    }
+}
+
+/// The sheet a screenshot route opens: the first demo reminder in its editor.
+struct SettingsScreenshotSheet: View {
+    @Environment(ReminderRepository.self) private var reminderRepository
+
+    var body: some View {
+        ReminderEditSheet(reminder: reminderRepository.reminders().first)
+    }
+}
+
+/// The cover and sheet of the screenshot routes, kept out of Settings' body.
+struct SettingsScreenshotPresentations: ViewModifier {
+    @Binding var cover: SettingsScreenshotRoute?
+    @Binding var sheet: SettingsScreenshotRoute?
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $cover) { route in
+                SettingsScreenshotCover(route: route)
+            }
+            .sheet(item: $sheet) { _ in
+                SettingsScreenshotSheet()
+            }
     }
 }
 
@@ -121,6 +148,14 @@ struct SettingsScreenshotCover: View {
         switch route {
         case .storeUnavailable:
             StoreUnavailableView(hasBackup: true)
+        case .chatPreview:
+            #if DEBUG
+            NavigationStack {
+                ChatScreenshotPreview()
+            }
+            #else
+            EmptyView()
+            #endif
         default:
             UpdateRequiredView(minVersion: "1.70.0")
         }

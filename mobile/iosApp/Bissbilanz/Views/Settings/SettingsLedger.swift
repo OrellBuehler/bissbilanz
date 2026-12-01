@@ -77,6 +77,7 @@ struct SettingLabel: View {
     let label: String
     var supportingText: String?
     var color: Color = Ledger.ink
+    var supportingColor: Color = Ledger.secondary
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -87,7 +88,7 @@ struct SettingLabel: View {
             if let supportingText, !supportingText.isEmpty {
                 Text(supportingText)
                     .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
+                    .foregroundStyle(supportingColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

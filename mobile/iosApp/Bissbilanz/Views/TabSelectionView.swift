@@ -122,7 +122,8 @@ struct TabSelectionView: View {
                 SettingLabel(
                     label: tab.label,
                     supportingText: needsAccount ? L10n.tabBarRequiresAccount : nil,
-                    color: canAdd ? Ledger.ink : Ledger.tertiary
+                    color: canAdd ? Ledger.ink : Ledger.tertiary,
+                    supportingColor: canAdd ? Ledger.secondary : Ledger.tertiary
                 )
             }
             .contentShape(Rectangle())

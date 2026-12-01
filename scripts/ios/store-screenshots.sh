@@ -19,7 +19,9 @@ xcrun simctl status_bar "$DEVICE_ID" override \
 
 # capture <locale> <name> <appearance> <tabs> <landing tab> [deep link] [insights tab]
 # APP_MODE (default local; "none" shows the sign-in screen) and SETTINGS_PAGE
-# (a SettingsScreenshotRoute, with landing tab "settings") may be set per call.
+# (a SettingsScreenshotRoute: a settings page, the goals or reminder editor,
+# the chat preview, the sign-in sheet or a blocking screen; with landing tab
+# "settings") may be set per call.
 capture() {
   local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}"
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
@@ -77,26 +79,16 @@ for locale in en de; do
   capture "$locale" calendar light "foods,calendar,insights" calendar
   capture "$locale" sleep light "foods,sleep,insights" sleep
   capture "$locale" favorites light "foods,favorites,insights" favorites
-  # Settings, sign-in and system screens (review captures).
+  # Settings, the chat and the sign-in screen (review captures).
   capture "$locale" settings light "foods,insights,weight" settings
   capture "$locale" settings-dark dark "foods,insights,weight" settings
   SETTINGS_PAGE=scroll-bottom capture "$locale" settings-bottom light "foods,insights,weight" settings
-  SETTINGS_PAGE=scroll-center capture "$locale" settings-center-dark dark "foods,insights,weight" settings
   SETTINGS_PAGE=goals capture "$locale" settings-goals light "foods,insights,weight" settings
   SETTINGS_PAGE=reminders capture "$locale" settings-reminders light "foods,insights,weight" settings
   SETTINGS_PAGE=reminder-edit capture "$locale" settings-reminder-edit dark "foods,insights,weight" settings
   SETTINGS_PAGE=tabs capture "$locale" settings-tabs light "foods,insights,weight" settings
-  SETTINGS_PAGE=layout capture "$locale" settings-layout dark "foods,insights,weight" settings
-  SETTINGS_PAGE=health capture "$locale" settings-health light "foods,insights,weight" settings
-  SETTINGS_PAGE=maintenance capture "$locale" settings-maintenance light "foods,insights,weight" settings
-  SETTINGS_PAGE=assistant capture "$locale" settings-assistant dark "foods,insights,weight" settings
-  SETTINGS_PAGE=nutrients capture "$locale" settings-nutrients light "foods,insights,weight" settings
-  SETTINGS_PAGE=chat capture "$locale" settings-chat light "foods,insights,weight" settings
   SETTINGS_PAGE=chat-preview capture "$locale" chat-preview light "foods,insights,weight" settings
   SETTINGS_PAGE=chat-preview capture "$locale" chat-preview-dark dark "foods,insights,weight" settings
-  SETTINGS_PAGE=sign-in capture "$locale" sign-in-sheet light "foods,insights,weight" settings
-  SETTINGS_PAGE=update-required capture "$locale" update-required light "foods,insights,weight" settings
-  SETTINGS_PAGE=store-unavailable capture "$locale" store-unavailable dark "foods,insights,weight" settings
   APP_MODE=none capture "$locale" login light "foods,insights,weight" home
   APP_MODE=none capture "$locale" login-dark dark "foods,insights,weight" home
 done

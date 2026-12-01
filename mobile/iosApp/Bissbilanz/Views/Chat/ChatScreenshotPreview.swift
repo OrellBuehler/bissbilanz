@@ -51,13 +51,13 @@ struct ChatScreenshotPreview: View {
             ChatMessage(
                 id: "demo-1",
                 role: "user",
-                status: "complete",
+                status: "completed",
                 parts: [ChatMessagePart(type: ChatMessagePart.textType, text: "How am I doing this week?")]
             ),
             ChatMessage(
                 id: "demo-2",
                 role: "assistant",
-                status: "complete",
+                status: "completed",
                 parts: [
                     ChatMessagePart(
                         type: ChatMessagePart.toolType,
@@ -71,13 +71,13 @@ struct ChatScreenshotPreview: View {
             ChatMessage(
                 id: "demo-3",
                 role: "user",
-                status: "complete",
+                status: "completed",
                 parts: [ChatMessagePart(type: ChatMessagePart.textType, text: "Log 150 g Greek yogurt for breakfast")]
             ),
             ChatMessage(
                 id: "demo-4",
                 role: "assistant",
-                status: "complete",
+                status: "completed",
                 parts: [
                     ChatMessagePart(type: ChatMessagePart.textType, text: "Here is the entry, ready to add:"),
                     ChatMessagePart(
