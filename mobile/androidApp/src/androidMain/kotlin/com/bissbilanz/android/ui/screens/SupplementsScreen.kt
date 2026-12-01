@@ -1,28 +1,38 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,19 +42,24 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.NAV_KEY_EDIT_SUPPLEMENT_ID
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
-import com.bissbilanz.android.ui.components.AppCardDefaults
-import com.bissbilanz.android.ui.components.AppProgressBar
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerBar
+import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ReviewSheetRequest
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.SectionIconAction
 import com.bissbilanz.android.ui.components.SupplementEditSheet
 import com.bissbilanz.android.ui.components.scheduleDisplayName
 import com.bissbilanz.android.ui.components.timeOfDayDisplayName
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.GentleSpring
-import com.bissbilanz.android.ui.theme.Motion
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.model.Supplement
 import com.bissbilanz.repository.SupplementRepository
@@ -68,6 +83,11 @@ private fun dosageSummary(supplement: Supplement): String {
     }
 }
 
+/**
+ * Supplements: how many of today's are taken as the headline figure over a bar, then
+ * today's checklist as a ledger (tick a line to log it, the pencil to edit it, the
+ * section's accent "+" to add one) and the inactive ones below.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupplementsScreen(
@@ -92,6 +112,8 @@ fun SupplementsScreen(
     var editingSupplementId by rememberSaveable { mutableStateOf<String?>(null) }
     val loadFailedMessage = stringResource(R.string.supplements_load_failed)
     val updateFailedMessage = stringResource(R.string.supplements_update_failed)
+
+    ReviewSheetRequest("supplement-add") { showCreateSheet = true }
 
     // The Reminders screen deep-links here to edit a specific supplement's reminder
     // times, the same savedStateHandle relay the barcode scanner uses for its own
@@ -139,6 +161,10 @@ fun SupplementsScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val openCreate = {
+        haptic(HapticFeedbackType.LongPress)
+        showCreateSheet = true
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -148,21 +174,15 @@ fun SupplementsScreen(
                 title = stringResource(R.string.chart_supplements),
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
                 actions = {
-                    IconButton(onClick = { navController.navigate("supplement-history") }) {
-                        Icon(Icons.Default.DateRange, stringResource(R.string.calendar_title))
-                    }
+                    HeaderIconAction(
+                        Icons.Default.DateRange,
+                        stringResource(R.string.calendar_title),
+                        { navController.navigate("supplement-history") },
+                    )
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(onClick = {
-                haptic(HapticFeedbackType.LongPress)
-                showCreateSheet = true
-            }) {
-                Icon(Icons.Default.Add, stringResource(R.string.supplements_add))
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (showCreateSheet) {
             SupplementEditSheet(
@@ -197,45 +217,60 @@ fun SupplementsScreen(
                 if (loading) {
                     LoadingScreen()
                 } else if (supplements.isEmpty()) {
-                    EmptyState(stringResource(R.string.supplements_empty))
+                    EmptyState(
+                        stringResource(R.string.supplements_empty),
+                        action = {
+                            PrimaryButton(
+                                text = stringResource(R.string.supplements_add),
+                                onClick = openCreate,
+                            )
+                        },
+                    )
                 } else {
                     val activeSupplements = supplements.filter { it.isActive }
+                    val takenCount = activeSupplements.count { it.id in takenIds }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding =
                             PaddingValues(
                                 start = Dimens.ScreenPadding,
-                                top = Dimens.ListGap,
+                                top = 4.dp,
                                 end = Dimens.ScreenPadding,
-                                bottom = Dimens.FabClearance,
+                                bottom = Dimens.ScreenPadding * 2,
                             ),
                     ) {
-                        item {
-                            Text(
-                                stringResource(R.string.supplements_today_checklist),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                stringResource(R.string.supplements_taken_count, takenIds.size, activeSupplements.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            if (activeSupplements.isNotEmpty()) {
-                                val animatedProgress by animateFloatAsState(
-                                    targetValue = takenIds.size.toFloat() / activeSupplements.size.toFloat(),
-                                    animationSpec = GentleSpring,
-                                    label = "supp-progress",
+                        item(key = "headline") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HeroFigure(
+                                    value = "$takenCount/${activeSupplements.size}",
+                                    unit = stringResource(R.string.ledger_supplements_taken_today),
+                                    style = Ledger.type.figure,
+                                    color = Ledger.colors.ink,
                                 )
-                                AppProgressBar(
-                                    progress = animatedProgress,
-                                    color = MaterialTheme.colorScheme.tertiary,
+                                if (activeSupplements.isNotEmpty()) {
+                                    Spacer(Modifier.height(12.dp))
+                                    LedgerBar(
+                                        progress = takenCount.toFloat() / activeSupplements.size.toFloat(),
+                                        color = Ledger.colors.positive,
+                                        height = Dimens.HeroBarHeight,
+                                    )
+                                }
+                            }
+                        }
+
+                        item(key = "checklist-header") {
+                            SectionHeader(
+                                stringResource(R.string.supplements_today_checklist),
+                                modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
+                            ) {
+                                SectionIconAction(
+                                    Icons.Default.Add,
+                                    stringResource(R.string.supplements_add),
+                                    openCreate,
+                                    tint = Ledger.colors.accent,
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
 
                         items(activeSupplements, key = { it.id }) { supplement ->
@@ -274,37 +309,19 @@ fun SupplementsScreen(
 
                         val inactiveSupplements = supplements.filter { !it.isActive }
                         if (inactiveSupplements.isNotEmpty()) {
-                            item {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
+                            item(key = "inactive-header") {
+                                SectionHeader(
                                     stringResource(R.string.supplements_inactive),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
                                 )
                             }
                             items(inactiveSupplements, key = { it.id }) { supplement ->
-                                AppCard(
-                                    modifier = Modifier.fillMaxWidth().animateItem(),
-                                    colors =
-                                        AppCardDefaults.colors(
-                                            containerColor =
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                                    .copy(alpha = 0.5f),
-                                        ),
-                                ) {
-                                    ListItem(
-                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                        headlineContent = {
-                                            Text(supplement.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        },
-                                        supportingContent = {
-                                            Text(
-                                                dosageSummary(supplement),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                            )
-                                        },
-                                    )
-                                }
+                                LedgerDetailRow(
+                                    title = supplement.name,
+                                    titleColor = Ledger.colors.secondary,
+                                    subtitle = dosageSummary(supplement),
+                                    modifier = Modifier.animateItem(),
+                                )
                             }
                         }
                     }
@@ -314,6 +331,11 @@ fun SupplementsScreen(
     }
 }
 
+/**
+ * One supplement of today's checklist as a ledger line: a checkbox, the name with its
+ * dosage, the schedule (and a multi-ingredient one's ingredients) under it, and a pencil
+ * to edit. The whole line ticks it; a taken one is struck through in the secondary colour.
+ */
 @Composable
 fun SupplementChecklistItem(
     supplement: Supplement,
@@ -322,78 +344,40 @@ fun SupplementChecklistItem(
     onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val defaultCardColor = AppCardDefaults.colors().containerColor
-    val cardColor by animateColorAsState(
-        targetValue = if (isTaken) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f) else defaultCardColor,
-        animationSpec = spring(dampingRatio = Motion.SNAP_DAMPING, stiffness = Motion.SNAP_STIFFNESS),
-        label = "supp-card",
+    val schedule =
+        listOfNotNull(
+            scheduleDisplayName(supplement.scheduleType, supplement.scheduleDays),
+            supplement.timeOfDay?.let { timeOfDayDisplayName(it.value) },
+        ).joinToString(" · ")
+    val ings = supplement.ingredients
+    val ingredients =
+        if (ings.size > 1) {
+            ings.joinToString(", ") { ing ->
+                val label = ing.food.ingredientsText
+                if (label.isNullOrBlank()) ing.food.name else "${ing.food.name} $label"
+            }
+        } else {
+            null
+        }
+    LedgerDetailRow(
+        title = supplement.name,
+        titleSuffix = dosageSummary(supplement).ifBlank { null },
+        titleStyle =
+            if (isTaken) Ledger.type.bodyDense.copy(textDecoration = TextDecoration.LineThrough) else Ledger.type.bodyDense,
+        titleColor = if (isTaken) Ledger.colors.secondary else Ledger.colors.ink,
+        subtitle = listOfNotNull(schedule.ifBlank { null }, ingredients).joinToString("\n"),
+        subtitleMaxLines = 3,
+        modifier =
+            modifier.toggleable(
+                value = isTaken,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            ),
+        leading = { Checkbox(checked = isTaken, onCheckedChange = null) },
+        trailing = {
+            onEdit?.let {
+                HeaderIconAction(Icons.Default.Edit, stringResource(R.string.supplements_edit), it, tint = Ledger.colors.secondary)
+            }
+        },
     )
-    AppCard(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onToggle,
-        colors = AppCardDefaults.colors(containerColor = cardColor),
-    ) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = {
-                Text(
-                    supplement.name,
-                    fontWeight = FontWeight.Medium,
-                    textDecoration = if (isTaken) TextDecoration.LineThrough else TextDecoration.None,
-                )
-            },
-            supportingContent = {
-                Column {
-                    Text(dosageSummary(supplement))
-                    Text(
-                        listOfNotNull(
-                            scheduleDisplayName(supplement.scheduleType, supplement.scheduleDays),
-                            supplement.timeOfDay?.let { timeOfDayDisplayName(it.value) },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val ings = supplement.ingredients
-                    if (ings.size > 1) {
-                        Text(
-                            ings.joinToString(", ") { ing ->
-                                val label = ing.food.ingredientsText
-                                if (label.isNullOrBlank()) ing.food.name else "${ing.food.name} $label"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            leadingContent = {
-                Checkbox(checked = isTaken, onCheckedChange = { onToggle() })
-            },
-            trailingContent = {
-                Row {
-                    onEdit?.let {
-                        IconButton(onClick = it) {
-                            Icon(
-                                Icons.Default.Edit,
-                                stringResource(R.string.supplements_edit),
-                                modifier =
-                                    androidx.compose.ui.Modifier
-                                        .size(20.dp),
-                            )
-                        }
-                    }
-                    // The slot stays when untaken, so ticking a row does not change its width.
-                    Box(modifier = Modifier.size(24.dp).align(Alignment.CenterVertically)) {
-                        if (isTaken) {
-                            Icon(
-                                Icons.Default.Check,
-                                stringResource(R.string.supplements_taken),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    }
-                }
-            },
-        )
-    }
 }

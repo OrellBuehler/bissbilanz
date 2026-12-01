@@ -4,16 +4,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -22,13 +21,23 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.bulk.formatCount
-import com.bissbilanz.android.ui.components.AppCard
-import com.bissbilanz.android.ui.components.AppCardDefaults
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.ErrorState
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.InlineSpinner
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LedgerProgressBar
+import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.NoticeTone
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SettingsSection
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.EnhanceFoodsViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatIsoDateTime
@@ -64,7 +73,7 @@ fun EnhanceFoodsScreen(navController: NavController) {
                 onBack = { navController.popBackStack() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             val status = state.status
@@ -106,121 +115,141 @@ internal fun EnhanceFoodsContent(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = Dimens.ScreenPadding)
+                .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
     ) {
         Text(
             stringResource(R.string.enhance_foods_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = Ledger.type.bodyDense,
+            color = Ledger.colors.secondary,
         )
         when {
-            !isOnline -> Notice(stringResource(R.string.enhance_foods_offline))
+            !isOnline ->
+                LedgerNotice(
+                    text = stringResource(R.string.enhance_foods_offline),
+                    icon = Icons.Outlined.CloudOff,
+                    tone = NoticeTone.Warning,
+                )
             state.loadStalled ->
-                Notice(stringResource(R.string.enhance_foods_load_failed)) {
-                    OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.action_retry), maxLines = 1) }
+                LedgerNotice(
+                    text = stringResource(R.string.enhance_foods_load_failed),
+                    icon = Icons.Outlined.ErrorOutline,
+                    tone = NoticeTone.Problem,
+                ) {
+                    LinkAction(stringResource(R.string.action_retry), onRetry)
                 }
         }
-        if (state.rateLimited) Notice(stringResource(R.string.enhance_foods_rate_limited))
+        if (state.rateLimited) {
+            LedgerNotice(
+                text = stringResource(R.string.enhance_foods_rate_limited),
+                icon = Icons.Outlined.HourglassEmpty,
+                tone = NoticeTone.Warning,
+            )
+        }
 
         val job = state.job
+        SettingsSection(stringResource(R.string.ledger_status_title)) {
+            if (job != null && state.isActive) {
+                ActiveRun(job)
+            } else {
+                Text(
+                    when {
+                        status.candidates > 0 -> stringResource(R.string.enhance_foods_candidates, formatCount(status.candidates))
+                        state.hasBarcodeFoods -> stringResource(R.string.enhance_foods_none)
+                        else -> stringResource(R.string.enhance_foods_no_barcodes)
+                    },
+                    style = Ledger.type.bodyStrong,
+                    color = Ledger.colors.ink,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+                job?.let {
+                    HairlineRule()
+                    LastRun(it)
+                }
+            }
+            HairlineRule()
+        }
+
         if (job != null && state.isActive) {
-            ActiveRunCard(job)
-            OutlinedButton(
+            SecondaryButton(
+                text = stringResource(R.string.enhance_foods_stop),
                 onClick = onStop,
                 enabled = isOnline && state.canStop,
+                large = true,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Default.Stop, null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.enhance_foods_stop), maxLines = 1)
-            }
-        } else {
-            Text(
-                when {
-                    status.candidates > 0 -> stringResource(R.string.enhance_foods_candidates, formatCount(status.candidates))
-                    state.hasBarcodeFoods -> stringResource(R.string.enhance_foods_none)
-                    else -> stringResource(R.string.enhance_foods_no_barcodes)
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
             )
-            job?.let { LastRunCard(it) }
-            Button(
+        } else {
+            PrimaryButton(
                 onClick = onStart,
                 enabled = isOnline && state.canStart,
+                large = true,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Default.AutoFixHigh, null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    InlineSpinner()
+                    Spacer(modifier = Modifier.width(10.dp))
                 }
-                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.enhance_foods_start), maxLines = 1)
             }
         }
     }
 }
 
+/** The running (or queued) job: progress in words and as a mono percentage over a thin bar. */
 @Composable
-private fun ActiveRunCard(job: FoodEnrichmentJob) {
+private fun ActiveRun(job: FoodEnrichmentJob) {
     val progress = if (job.total > 0) (job.processed.toFloat() / job.total).coerceIn(0f, 1f) else 0f
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (job.state == "queued") {
-                        stringResource(R.string.enhance_foods_queued)
-                    } else {
-                        stringResource(R.string.enhance_foods_progress, formatCount(job.processed), formatCount(job.total))
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                if (job.state != "queued") {
-                    Text(
-                        NumberFormat.getPercentInstance().format(progress),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-            if (job.state == "queued" || job.total == 0) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            }
-            CountsText(job)
+    val queued = job.state == "queued"
+    Column(modifier = Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                stringResource(R.string.enhance_foods_background),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (queued) {
+                    stringResource(R.string.enhance_foods_queued)
+                } else {
+                    stringResource(R.string.enhance_foods_progress, formatCount(job.processed), formatCount(job.total))
+                },
+                style = Ledger.type.bodyStrong,
+                color = Ledger.colors.ink,
+                modifier = Modifier.weight(1f),
             )
+            if (!queued) {
+                Text(
+                    NumberFormat.getPercentInstance().format(progress),
+                    style = Ledger.type.rowValueLarge,
+                    color = Ledger.colors.ink,
+                    maxLines = 1,
+                )
+            }
         }
+        LedgerProgressBar(progress = if (queued || job.total == 0) null else progress, modifier = Modifier.fillMaxWidth())
+        CountsText(job)
+        Text(
+            stringResource(R.string.enhance_foods_background),
+            style = Ledger.type.label,
+            color = Ledger.colors.secondary,
+        )
     }
 }
 
 @Composable
-private fun LastRunCard(job: FoodEnrichmentJob) {
+private fun LastRun(job: FoodEnrichmentJob) {
     val date = (job.finishedAt ?: job.startedAt)?.let { formatIsoDateTime(it) }
     val processed = formatCount(job.processed)
     val total = formatCount(job.total)
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (date != null) {
-                Text(
-                    when (job.state) {
-                        "cancelled" -> stringResource(R.string.enhance_foods_last_cancelled, date, processed, total)
-                        "failed" -> stringResource(R.string.enhance_foods_last_failed, date, processed, total)
-                        else -> stringResource(R.string.enhance_foods_last_completed, date, processed)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            CountsText(job)
+    Column(modifier = Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (date != null) {
+            Text(
+                when (job.state) {
+                    "cancelled" -> stringResource(R.string.enhance_foods_last_cancelled, date, processed, total)
+                    "failed" -> stringResource(R.string.enhance_foods_last_failed, date, processed, total)
+                    else -> stringResource(R.string.enhance_foods_last_completed, date, processed)
+                },
+                style = Ledger.type.bodyDense,
+                color = if (job.state == "failed") Ledger.colors.destructive else Ledger.colors.ink,
+            )
         }
+        CountsText(job)
     }
 }
 
@@ -228,32 +257,7 @@ private fun LastRunCard(job: FoodEnrichmentJob) {
 private fun CountsText(job: FoodEnrichmentJob) {
     Text(
         stringResource(R.string.enhance_foods_counts, formatCount(job.updated), formatCount(job.notFound), formatCount(job.failed)),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = Ledger.type.meta,
+        color = Ledger.colors.secondary,
     )
-}
-
-@Composable
-private fun Notice(
-    text: String,
-    action: (@Composable () -> Unit)? = null,
-) {
-    AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = AppCardDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.weight(1f),
-            )
-            action?.invoke()
-        }
-    }
 }

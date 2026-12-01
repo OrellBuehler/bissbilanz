@@ -1,8 +1,17 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -10,42 +19,80 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.*
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
+import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.BottomActionBar
+import com.bissbilanz.android.ui.components.CalorieSplitBar
+import com.bissbilanz.android.ui.components.DetailHeading
+import com.bissbilanz.android.ui.components.DialogAction
+import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
+import com.bissbilanz.android.ui.components.GramsMacroColumns
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
+import com.bissbilanz.android.ui.components.HeaderTextAction
+import com.bissbilanz.android.ui.components.HeroFigure
+import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerDropdownMenu
+import com.bissbilanz.android.ui.components.LedgerProgressBar
+import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
+import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeDeleteBlockedDialog
 import com.bissbilanz.android.ui.components.RecipeEditSheet
+import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.Stepper
+import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.WhereUsedSheet
+import com.bissbilanz.android.ui.components.ledgerMenuItemColors
+import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.ui.components.unitLabel
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.util.formatLocalizedNumber
+import com.bissbilanz.api.generated.model.RecipeStep
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.DeleteOutcome
@@ -54,12 +101,25 @@ import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.caloriesPerHundredGrams
 import com.bissbilanz.util.cookedWeightServingSize
-import com.bissbilanz.util.toDisplayString
+import com.bissbilanz.util.formatAsInt
+import com.bissbilanz.util.mealForCurrentTime
+import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import kotlin.time.Clock
 
+private const val SERVING_STEP = 0.5
+
+/**
+ * A recipe laid out like Food detail: the per-serving calorie figure for the amount on the
+ * stepper, the macro split, then ledgers of ingredients, steps and the whole batch. The
+ * bottom bar logs the amount to the meal for the time of day; "Log with details" in the
+ * menu opens the full log sheet.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeDetailScreen(
@@ -83,6 +143,11 @@ fun RecipeDetailScreen(
     var deleteConflict by remember { mutableStateOf<DeleteOutcome.Blocked?>(null) }
     var showUsage by rememberSaveable { mutableStateOf(false) }
     var showEditSheet by rememberSaveable { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    // The amount the screen shows and logs, in servings.
+    var servings by rememberSaveable { mutableDoubleStateOf(1.0) }
+    // What is typed into the stepper, kept as typed ("1," or empty) until it is a number again.
+    var typedServings by rememberSaveable { mutableStateOf<String?>(null) }
     // A recipe opened right after it was created (e.g. a duplicate) still has its temp id;
     // once loaded, its row carries the server id the create got.
     val currentId = recipe?.id ?: recipeId
@@ -109,6 +174,26 @@ fun RecipeDetailScreen(
         if (logAfterCooking && recipe != null) {
             showLogDialog = true
             savedStateHandle?.set(NAV_KEY_LOG_RECIPE_AFTER_COOKING, false)
+        }
+    }
+
+    // Debug-only: the design review screenshots open the edit or log sheet over the recipe.
+    if (BuildConfig.DEBUG) {
+        val screenshotSheet by StoreScreenshots.recipeSheet.collectAsStateWithLifecycle()
+        LaunchedEffect(screenshotSheet, recipe) {
+            if (recipe == null) return@LaunchedEffect
+            when (screenshotSheet) {
+                StoreScreenshots.SHEET_EDIT -> showEditSheet = true
+                StoreScreenshots.SHEET_LOG -> showLogDialog = true
+                StoreScreenshots.SHEET_DELETE -> showDeleteDialog = true
+                // The edit sheet opens its ingredient picker or "Add from recipe" and claims the request.
+                StoreScreenshots.SHEET_PICKER, StoreScreenshots.SHEET_SOURCE -> {
+                    showEditSheet = true
+                    return@LaunchedEffect
+                }
+                else -> return@LaunchedEffect
+            }
+            StoreScreenshots.consumeRecipeSheet()
         }
     }
 
@@ -198,17 +283,21 @@ fun RecipeDetailScreen(
             },
             macros = recipe?.let { MealPickerMacros(it.calories, it.protein, it.carbs, it.fat, it.fiber) },
             imageUrl = recipe?.imageUrl,
+            initialServings = servings,
             gramsPerServing = recipe?.let { cookedWeightServingSize(it.cookedWeight, it.totalServings) },
+            subject = recipe?.name,
         )
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.recipe_detail_delete_title)) },
-            text = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
+            title = stringResource(R.string.recipe_detail_delete_title),
+            body = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
             confirmButton = {
-                TextButton(
+                DialogAction(
+                    text = stringResource(R.string.action_delete),
+                    tone = DialogActionTone.Destructive,
                     onClick = {
                         showDeleteDialog = false
                         scope.launch {
@@ -224,11 +313,14 @@ fun RecipeDetailScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.action_delete)) }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+                DialogAction(
+                    stringResource(R.string.dialog_cancel),
+                    { showDeleteDialog = false },
+                    tone = DialogActionTone.Dismiss,
+                )
             },
         )
     }
@@ -269,71 +361,143 @@ fun RecipeDetailScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val meal = remember { mealForCurrentTime() }
+
+    // The bar's button logs the shown amount to the meal for the time of day, today; the
+    // menu's "Log with details" keeps the full sheet (meal, day, time, note).
+    fun logNow(r: Recipe) {
+        scope.launch {
+            try {
+                entryRepo.createEntry(
+                    EntryCreate(
+                        recipeId = r.id,
+                        mealType = meal,
+                        servings = servings,
+                        date = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString(),
+                    ),
+                    recipe = r,
+                )
+                snackbarHostState.showSnackbar(String.format(loggedMessageTemplate, r.name))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                snackbarHostState.showSnackbar(logFailedMessage)
+            }
+        }
+    }
+
+    fun duplicate(r: Recipe) {
+        isDuplicating = true
+        scope.launch {
+            try {
+                val copy = recipeRepo.duplicateRecipe(currentId, String.format(copyNameTemplate, r.name))
+                navController.navigate("recipe/${copy.id}")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                snackbarHostState.showSnackbar(duplicateFailedMessage)
+            }
+            isDuplicating = false
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
                 scrollBehavior = scrollBehavior,
-                title = {
-                    Text(
-                        recipe?.name ?: stringResource(R.string.recipe_detail_default_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                title = {},
+                navigationIcon = {
+                    TopBarCloseAction({ navController.popBackStack() })
                 },
-                onBack = { navController.popBackStack() },
                 actions = {
-                    if (recipe != null) {
-                        IconButton(onClick = { showEditSheet = true }) {
-                            Icon(Icons.Default.Edit, stringResource(R.string.action_edit))
+                    val r = recipe
+                    if (r != null) {
+                        Box {
+                            HeaderIconAction(Icons.Default.MoreVert, stringResource(R.string.food_detail_more_actions), { showMore = true })
+                            LedgerDropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.food_detail_log_details)) },
+                                    leadingIcon = { Icon(Icons.Default.Add, null) },
+                                    onClick = {
+                                        showMore = false
+                                        showLogDialog = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.recipe_detail_duplicate)) },
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
+                                    enabled = !isDuplicating,
+                                    onClick = {
+                                        showMore = false
+                                        duplicate(r)
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.food_package_share_recipe)) },
+                                    leadingIcon = { Icon(Icons.Default.Share, null) },
+                                    onClick = {
+                                        showMore = false
+                                        packageViewModel.startExport(recipeIds = listOf(currentId), recipesOnly = true)
+                                        showShareSheet = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_delete), color = Ledger.colors.destructive) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = Ledger.colors.destructive) },
+                                    onClick = {
+                                        showMore = false
+                                        showDeleteDialog = true
+                                    },
+                                    colors = ledgerMenuItemColors(),
+                                )
+                            }
                         }
-                        IconButton(
-                            enabled = !isDuplicating,
-                            onClick = {
-                                isDuplicating = true
-                                scope.launch {
-                                    try {
-                                        val copy =
-                                            recipeRepo.duplicateRecipe(
-                                                currentId,
-                                                String.format(copyNameTemplate, recipe!!.name),
-                                            )
-                                        navController.navigate("recipe/${copy.id}")
-                                    } catch (e: Exception) {
-                                        if (e is kotlinx.coroutines.CancellationException) throw e
-                                        errorReporter.captureException(e)
-                                        snackbarHostState.showSnackbar(duplicateFailedMessage)
-                                    }
-                                    isDuplicating = false
-                                }
-                            },
-                        ) {
-                            Icon(Icons.Default.ContentCopy, stringResource(R.string.recipe_detail_duplicate))
-                        }
-                        IconButton(onClick = {
-                            packageViewModel.startExport(recipeIds = listOf(currentId), recipesOnly = true)
-                            showShareSheet = true
-                        }) {
-                            Icon(Icons.Default.Share, stringResource(R.string.food_package_share_recipe))
-                        }
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                        }
+                        HeaderTextAction(
+                            stringResource(R.string.action_edit),
+                            { showEditSheet = true },
+                        )
                     }
                 },
             )
         },
-        floatingActionButton = {
-            if (recipe != null) {
-                ExtendedFloatingActionButton(
-                    onClick = { showLogDialog = true },
-                    icon = { Icon(Icons.Default.Add, stringResource(R.string.food_detail_log)) },
-                    text = { Text(stringResource(R.string.recipe_detail_log_recipe)) },
-                )
+        bottomBar = {
+            val r = recipe
+            if (r != null) {
+                BottomActionBar {
+                    Stepper(
+                        value = typedServings ?: formatLocalizedNumber(servings, 2),
+                        suffix = " ×",
+                        onValueChange = { text ->
+                            typedServings = text
+                            text.toLocalizedDoubleOrNull()?.takeIf { it > 0 }?.let { servings = it }
+                        },
+                        onDecrement = {
+                            typedServings = null
+                            servings = (servings - SERVING_STEP).coerceAtLeast(SERVING_STEP)
+                        },
+                        onIncrement = {
+                            typedServings = null
+                            servings += SERVING_STEP
+                        },
+                        decrementEnabled = servings > SERVING_STEP,
+                        decrementDescription = stringResource(R.string.log_food_less),
+                        incrementDescription = stringResource(R.string.log_food_more),
+                        height = Dimens.BarButtonHeight,
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.food_detail_log_to, mealTypeDisplayName(meal)),
+                        onClick = { logNow(r) },
+                        large = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (isLoading && recipe == null) {
             LoadingScreen()
@@ -361,156 +525,137 @@ fun RecipeDetailScreen(
                             Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(16.dp),
+                                .padding(horizontal = Dimens.ScreenPadding)
+                                .padding(top = 4.dp, bottom = Dimens.ScreenPadding),
                     ) {
-                        r.imageUrl?.let { url ->
-                            FoodImage(
-                                imageUrl = url,
-                                contentDescription = r.name,
-                                // Square, the shape the photo was cropped to.
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .size(200.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                            )
+                        if (isDuplicating) {
+                            LedgerProgressBar(progress = null)
                             Spacer(modifier = Modifier.height(12.dp))
                         }
-
-                        Text(
-                            stringResource(R.string.recipe_detail_servings, formatLocalizedNumber(r.totalServings, 2)),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        r.cookedWeight?.let { cookedWeight ->
-                            val perHundredG = caloriesPerHundredGrams(r.calories, cookedWeight, r.totalServings)
-                            Text(
-                                if (perHundredG != null) {
-                                    stringResource(
-                                        R.string.recipe_detail_cooked_weight,
-                                        cookedWeight.toInt(),
-                                        perHundredG.toInt(),
-                                    )
+                        DetailHeading(
+                            eyebrow =
+                                if (servings == 1.0) {
+                                    stringResource(R.string.ledger_foods_per_serving)
                                 } else {
-                                    stringResource(R.string.recipe_detail_cooked_weight_no_calories, cookedWeight.toInt())
+                                    stringResource(R.string.ledger_foods_per_servings, formatLocalizedNumber(servings, 2))
                                 },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                            title = r.name,
+                            imageUrl = r.imageUrl,
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        HeroFigure(
+                            value = (r.calories * servings).formatAsInt(),
+                            unit = stringResource(R.string.unit_kcal),
+                            style = Ledger.type.display,
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        CalorieSplitBar(r.protein, r.carbs, r.fat)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        GramsMacroColumns(
+                            protein = r.protein * servings,
+                            carbs = r.carbs * servings,
+                            fat = r.fat * servings,
+                            fiber = r.fiber * servings,
+                        )
 
                         val steps = r.steps.orEmpty().sortedBy { it.sortOrder }
                         if (steps.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
+                            SecondaryButton(
                                 onClick = { navController.navigate("recipe/$currentId/cook") },
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             ) {
-                                Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                                Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(stringResource(R.string.recipe_detail_start_cooking), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        val ingredients = r.ingredients
+                        val ingredients = r.ingredients.sortedBy { it.sortOrder }
                         if (ingredients.isNotEmpty()) {
-                            // Ingredients list
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        stringResource(R.string.food_detail_ingredients),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    ingredients.sortedBy { it.sortOrder }.forEach { ing ->
-                                        val qty = ing.quantity.toDisplayString()
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .then(
-                                                        if (foodNames.containsKey(ing.foodId)) {
-                                                            Modifier
-                                                                .clickable {
-                                                                    navController.navigate(
-                                                                        "food/${ing.foodId}",
-                                                                    )
-                                                                }.heightIn(min = 48.dp)
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ).padding(vertical = 4.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                foodNames[ing.foodId]
-                                                    ?: stringResource(R.string.food_detail_default_title),
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            Text(
-                                                "$qty ${ing.servingUnit.value}",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        if (ing != ingredients.last()) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                        }
-                                    }
-                                }
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
+                            SectionHeader(stringResource(R.string.food_detail_ingredients))
+                            val unknownFood = stringResource(R.string.food_detail_default_title)
+                            ingredients.forEach { ing ->
+                                val name = foodNames[ing.foodId]
+                                LedgerRow(
+                                    label = name ?: unknownFood,
+                                    value = "${formatLocalizedNumber(ing.quantity, 2)} ${unitLabel(ing.servingUnit.value)}",
+                                    onClick = if (name != null) ({ navController.navigate("food/${ing.foodId}") }) else null,
+                                    minHeight = 44.dp,
+                                )
                             }
                         }
 
                         if (steps.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        stringResource(R.string.recipe_detail_steps_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    steps.forEachIndexed { index, step ->
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Text(
-                                                "${index + 1}.",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                Text(step.text, style = MaterialTheme.typography.bodyLarge)
-                                                step.imageUrl?.let { url ->
-                                                    FoodImage(
-                                                        imageUrl = url,
-                                                        contentDescription =
-                                                            stringResource(R.string.recipe_detail_step_photo, index + 1),
-                                                        modifier =
-                                                            Modifier
-                                                                .size(96.dp)
-                                                                .clip(RoundedCornerShape(8.dp)),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            Spacer(modifier = Modifier.height(Dimens.CardGap))
+                            SectionHeader(stringResource(R.string.recipe_detail_steps_title))
+                            steps.forEachIndexed { index, step -> StepRow(number = index + 1, step = step) }
                         }
 
-                        Spacer(modifier = Modifier.height(80.dp))
+                        Spacer(modifier = Modifier.height(Dimens.CardGap))
+                        WholeRecipe(r)
                     }
                 }
             }
+        }
+    }
+}
+
+/** One step: its mono number, the text and, when there is one, the photo below it. */
+@Composable
+private fun StepRow(
+    number: Int,
+    step: RecipeStep,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            number.toString(),
+            style = Ledger.type.rowTotal,
+            color = Ledger.colors.ink,
+            modifier = Modifier.widthIn(min = 20.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(step.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+            step.imageUrl?.let { url ->
+                FoodImage(
+                    imageUrl = url,
+                    contentDescription = stringResource(R.string.recipe_detail_step_photo, number),
+                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Dimens.ControlRadius)),
+                )
+            }
+        }
+    }
+    HairlineRule()
+}
+
+/** The whole batch: how many servings it makes, its calories and, when weighed, the cooked weight. */
+@Composable
+private fun WholeRecipe(recipe: Recipe) {
+    val kcal = stringResource(R.string.unit_kcal)
+    SectionHeader(stringResource(R.string.ledger_foods_whole_recipe))
+    LedgerRow(
+        label = stringResource(R.string.meal_picker_servings_label),
+        value = formatLocalizedNumber(recipe.totalServings, 2),
+    )
+    LedgerRow(
+        label = stringResource(R.string.macro_calories),
+        value = "${(recipe.calories * recipe.totalServings).formatAsInt()} $kcal",
+    )
+    recipe.cookedWeight?.takeIf { it > 0 }?.let { cookedWeight ->
+        LedgerRow(
+            label = stringResource(R.string.ledger_foods_cooked_weight),
+            value = "${formatLocalizedNumber(cookedWeight, 0)} g",
+        )
+        caloriesPerHundredGrams(recipe.calories, cookedWeight, recipe.totalServings)?.let { perHundred ->
+            LedgerRow(
+                label = stringResource(R.string.ledger_foods_per_100_g),
+                value = "${perHundred.formatAsInt()} $kcal",
+            )
         }
     }
 }

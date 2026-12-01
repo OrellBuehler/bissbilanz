@@ -1,35 +1,36 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.screens.MacroRow
-import com.bissbilanz.android.ui.theme.CaloriesBlue
-import com.bissbilanz.android.ui.theme.CarbsOrange
 import com.bissbilanz.android.ui.theme.Dimens
-import com.bissbilanz.android.ui.theme.FatYellow
-import com.bissbilanz.android.ui.theme.FiberGreen
-import com.bissbilanz.android.ui.theme.ProteinRed
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.dayLabel
 import com.bissbilanz.android.util.toEditableString
+import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
@@ -38,7 +39,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * A food's or recipe's per-serving macros, scaled by the picked servings for the sheet's
@@ -71,6 +71,14 @@ internal fun gramsToServingsText(
     gramsPerServing: Double,
 ): String = (Math.round(grams / gramsPerServing * 1000) / 1000.0).toEditableString()
 
+private const val SERVING_STEP = 0.5
+
+/**
+ * Logs a food or recipe with details: the calorie figure and macros for the amount, the meal,
+ * day, time and a note as a ledger, and the amount stepper beside the log button in the
+ * bottom bar. [subject] (the food's name) heads the sheet when given, under [title] as the
+ * eyebrow. [gramsPerServing] (a recipe's cooked weight per serving) offers logging by grams.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MealPickerSheet(
@@ -86,6 +94,8 @@ fun MealPickerSheet(
     initialMeal: String? = null,
     /** Grams per serving implied by a recipe's cooked weight, if any — offers "log by grams". */
     gramsPerServing: Double? = null,
+    /** What is being logged (a food's or recipe's name), shown as the sheet's title. */
+    subject: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -102,224 +112,218 @@ fun MealPickerSheet(
     var notes by rememberSaveable { mutableStateOf("") }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var confirmed by rememberSaveable { mutableStateOf(false) }
+    val weighable = gramsPerServing != null && gramsPerServing > 0.0
     val servings =
-        if (byWeight && gramsPerServing != null && gramsPerServing > 0.0) {
-            (gramsText.toLocalizedDoubleOrNull() ?: 0.0) / gramsPerServing
+        if (byWeight && weighable) {
+            (gramsText.toLocalizedDoubleOrNull() ?: 0.0) / gramsPerServing!!
         } else {
             servingsText.toLocalizedDoubleOrNull() ?: 0.0
         }
 
     if (showDatePicker) {
-        val initialMillis =
-            runCatching { LocalDate.parse(selectedDate).toEpochDays().toLong() * 86_400_000L }
-                .getOrDefault(0L)
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dateState.selectedDateMillis?.let { millis ->
-                            selectedDate =
-                                Instant
-                                    .fromEpochMilliseconds(millis)
-                                    .toLocalDateTime(TimeZone.UTC)
-                                    .date
-                                    .toString()
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text(stringResource(R.string.dialog_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.dialog_cancel)) }
-            },
-        ) { DatePicker(state = dateState) }
+        LedgerDatePickerDialog(
+            initialDate = runCatching { LocalDate.parse(selectedDate) }.getOrNull(),
+            onConfirm = { selectedDate = it.toString() },
+            onDismiss = { showDatePicker = false },
+        )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .padding(horizontal = Dimens.SheetHorizontalPadding)
-                    .padding(bottom = Dimens.SheetBottomPadding)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    fun dismiss() {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    fun confirm() {
+        if (!confirmed && servings > 0) {
+            // invokeOnCompletion also fires when the hide animation is
+            // cancelled by a second tap, so guard against logging twice.
+            confirmed = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                onConfirm(
+                    MealLogDetails(
+                        mealType = selectedMeal,
+                        servings = servings,
+                        date = selectedDate,
+                        eatenAt = if (showDateTimeNotes) buildEatenAt(selectedDate, eatenHour, eatenMinute) else null,
+                        notes = if (showDateTimeNotes) notes.trim().ifBlank { null } else null,
+                    ),
+                )
+            }
+        }
+    }
+
+    LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LedgerSheetContent(
+            title = subject ?: title,
+            onClose = { dismiss() },
+            eyebrow = if (subject != null) title else null,
+            leading =
                 imageUrl?.let { url ->
-                    FoodImage(
-                        imageUrl = url,
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .size(Dimens.ThumbCard)
-                                .clip(MaterialTheme.shapes.small),
-                    )
-                }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            if (showMealPicker) {
-                ChoiceDropdown(
-                    label = stringResource(R.string.meal_picker_meal_label),
-                    selectedLabel = mealTypeDisplayName(selectedMeal),
-                    options = mealTypes.map { mealTypeDisplayName(it) to it },
-                    onSelect = { selectedMeal = it },
-                )
-            }
-
-            if (gramsPerServing != null && gramsPerServing > 0.0) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !byWeight,
-                        onClick = {
-                            if (byWeight) {
-                                gramsText.toLocalizedDoubleOrNull()?.let { servingsText = gramsToServingsText(it, gramsPerServing) }
-                            }
-                            byWeight = false
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) {
-                        Text(stringResource(R.string.meal_picker_mode_servings), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    SegmentedButton(
-                        selected = byWeight,
-                        onClick = {
-                            if (!byWeight) {
-                                servingsText.toLocalizedDoubleOrNull()?.let { gramsText = servingsToGramsText(it, gramsPerServing) }
-                            }
-                            byWeight = true
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) {
-                        Text(stringResource(R.string.meal_picker_mode_grams), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-
-            if (byWeight && gramsPerServing != null && gramsPerServing > 0.0) {
-                OutlinedTextField(
-                    value = gramsText,
-                    onValueChange = { gramsText = it },
-                    label = { Text(stringResource(R.string.meal_picker_grams_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            } else {
-                OutlinedTextField(
-                    value = servingsText,
-                    onValueChange = { servingsText = it },
-                    label = { Text(stringResource(R.string.meal_picker_servings_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            }
-
-            macros?.let {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.food_form_macros),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                    {
+                        FoodImage(
+                            imageUrl = url,
+                            contentDescription = null,
+                            modifier = Modifier.size(Dimens.TouchTarget).clip(RoundedCornerShape(Dimens.ControlRadius)),
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        MacroRow(stringResource(R.string.macro_calories), it.calories * servings, "kcal", CaloriesBlue)
-                        MacroRow(stringResource(R.string.macro_protein), it.protein * servings, "g", ProteinRed)
-                        MacroRow(stringResource(R.string.macro_carbs), it.carbs * servings, "g", CarbsOrange)
-                        MacroRow(stringResource(R.string.macro_fat), it.fat * servings, "g", FatYellow)
-                        MacroRow(stringResource(R.string.macro_fiber), it.fiber * servings, "g", FiberGreen)
+                        Spacer(Modifier.width(12.dp))
                     }
-                }
-            }
-
-            if (showDateTimeNotes) {
-                Text(stringResource(R.string.entry_edit_date_label), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                },
+            bottomBar = {
+                if (byWeight && weighable) {
+                    val gramsStep = gramsPerServing!! * SERVING_STEP
+                    val grams = gramsText.toLocalizedDoubleOrNull() ?: 0.0
+                    Stepper(
+                        value = gramsText,
+                        onValueChange = { gramsText = it },
+                        suffix = " g",
+                        onDecrement = {
+                            gramsText =
+                                servingsToGramsText((grams - gramsStep).coerceAtLeast(gramsStep) / gramsPerServing, gramsPerServing)
+                        },
+                        onIncrement = { gramsText = servingsToGramsText((grams + gramsStep) / gramsPerServing, gramsPerServing) },
+                        decrementEnabled = grams > gramsStep,
+                        decrementDescription = stringResource(R.string.log_food_less),
+                        incrementDescription = stringResource(R.string.log_food_more),
+                        height = Dimens.BarButtonHeight,
+                        valueMinWidth = 76.dp,
                     )
-                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(dayLabel(LocalDate.parse(selectedDate)))
+                } else {
+                    val current = servingsText.toLocalizedDoubleOrNull() ?: 0.0
+                    Stepper(
+                        value = servingsText,
+                        onValueChange = { servingsText = it },
+                        suffix = " ×",
+                        onDecrement = { servingsText = (current - SERVING_STEP).coerceAtLeast(SERVING_STEP).toEditableString() },
+                        onIncrement = { servingsText = (current + SERVING_STEP).toEditableString() },
+                        decrementEnabled = current > SERVING_STEP,
+                        decrementDescription = stringResource(R.string.log_food_less),
+                        incrementDescription = stringResource(R.string.log_food_more),
+                        height = Dimens.BarButtonHeight,
+                    )
                 }
-
-                EatenTimeRow(
-                    hour = eatenHour,
-                    minute = eatenMinute,
-                    onChange = { hour, minute ->
-                        eatenHour = hour
-                        eatenMinute = minute
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                PrimaryButton(
+                    text = stringResource(if (showMealPicker) R.string.meal_picker_log else R.string.meal_picker_confirm),
+                    onClick = { confirm() },
+                    enabled = !confirmed && servings > 0,
+                    large = true,
+                    modifier = Modifier.weight(1f),
                 )
-
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.weight_notes_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4,
+            },
+        ) {
+            macros?.let {
+                HeroFigure(
+                    value = (it.calories * servings).formatAsInt(),
+                    unit = stringResource(R.string.unit_kcal),
+                    style = Ledger.type.figure,
                 )
+                Spacer(Modifier.height(14.dp))
+                CalorieSplitBar(it.protein, it.carbs, it.fat)
+                Spacer(Modifier.height(10.dp))
+                GramsMacroColumns(
+                    protein = it.protein * servings,
+                    carbs = it.carbs * servings,
+                    fat = it.fat * servings,
+                    fiber = it.fiber * servings,
+                )
+                Spacer(Modifier.height(Dimens.CardGap))
             }
 
-            SheetActionRow {
-                OutlinedButton(
-                    onClick = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    Text(stringResource(R.string.dialog_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Button(
-                    onClick = {
-                        if (!confirmed && servings > 0) {
-                            // invokeOnCompletion also fires when the hide animation is
-                            // cancelled by a second tap, so guard against logging twice.
-                            confirmed = true
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                onConfirm(
-                                    MealLogDetails(
-                                        mealType = selectedMeal,
-                                        servings = servings,
-                                        date = selectedDate,
-                                        eatenAt = if (showDateTimeNotes) buildEatenAt(selectedDate, eatenHour, eatenMinute) else null,
-                                        notes = if (showDateTimeNotes) notes.trim().ifBlank { null } else null,
-                                    ),
-                                )
-                            }
+            if (weighable) {
+                AmountModeToggle(
+                    byWeight = byWeight,
+                    onServings = {
+                        if (byWeight) {
+                            gramsText.toLocalizedDoubleOrNull()?.let { servingsText = gramsToServingsText(it, gramsPerServing!!) }
                         }
+                        byWeight = false
                     },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enabled = !confirmed && servings > 0,
-                ) {
-                    Text(
-                        stringResource(if (showMealPicker) R.string.meal_picker_log else R.string.meal_picker_confirm),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    onGrams = {
+                        if (!byWeight) {
+                            servingsText.toLocalizedDoubleOrNull()?.let { gramsText = servingsToGramsText(it, gramsPerServing!!) }
+                        }
+                        byWeight = true
+                    },
+                )
+                Spacer(Modifier.height(Dimens.CardGap))
+            }
+
+            if (showMealPicker || showDateTimeNotes) {
+                SectionHeader(stringResource(R.string.ledger_foods_details))
+                if (showMealPicker) {
+                    MealRow(selected = selectedMeal, onSelect = { selectedMeal = it })
+                }
+                if (showDateTimeNotes) {
+                    PickerRow(
+                        label = stringResource(R.string.entry_edit_date_label),
+                        value = dayLabel(LocalDate.parse(selectedDate)),
+                        onClick = { showDatePicker = true },
+                        icon = Icons.Default.CalendarToday,
+                    )
+                    EatenTimeRow(
+                        hour = eatenHour,
+                        minute = eatenMinute,
+                        onChange = { hour, minute ->
+                            eatenHour = hour
+                            eatenMinute = minute
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(Dimens.CardGap))
+                    LedgerTextArea(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = stringResource(R.string.weight_notes_label),
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
     }
+}
+
+/** Log by servings or by grams: a two-part segmented control with word labels. */
+@Composable
+private fun AmountModeToggle(
+    byWeight: Boolean,
+    onServings: () -> Unit,
+    onGrams: () -> Unit,
+) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        LedgerSegmentedButton(
+            selected = !byWeight,
+            onClick = onServings,
+            index = 0,
+            count = 2,
+            numeric = false,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.meal_picker_mode_servings), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        LedgerSegmentedButton(
+            selected = byWeight,
+            onClick = onGrams,
+            index = 1,
+            count = 2,
+            numeric = false,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.meal_picker_mode_grams), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The meal as a ledger row; tapping it opens the list of meals. */
+@Composable
+private fun MealRow(
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    ChoiceRow(
+        label = stringResource(R.string.meal_picker_meal_label),
+        selectedLabel = mealTypeDisplayName(selected),
+        options = mealTypes.map { mealTypeDisplayName(it) to it },
+        selected = selected,
+        onSelect = onSelect,
+    )
 }

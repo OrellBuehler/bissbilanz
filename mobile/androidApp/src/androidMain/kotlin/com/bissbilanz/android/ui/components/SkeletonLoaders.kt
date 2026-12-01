@@ -1,148 +1,70 @@
 package com.bissbilanz.android.ui.components
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.android.ui.theme.Dimens
 
+/**
+ * Ledger sections while they load: per entry of [rowsPerSection], a section header's stub on
+ * its ink rule, then that many 40dp rows, each a short label stub and a figure stub on a
+ * hairline. The same lines the loaded ledger draws, without filled slabs.
+ */
+@Composable
+fun LedgerSkeleton(
+    rowsPerSection: List<Int>,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        rowsPerSection.forEachIndexed { section, rows ->
+            if (section > 0) Spacer(Modifier.height(Dimens.CardGap + 8.dp))
+            SkeletonStub(width = 90.dp)
+            Spacer(Modifier.height(Dimens.SectionRuleGap))
+            StrongRule()
+            repeat(rows) { index ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(Dimens.RowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkeletonStub(width = if (index % 2 == 0) 160.dp else 120.dp)
+                    Spacer(Modifier.weight(1f))
+                    SkeletonStub(width = 32.dp)
+                }
+                HairlineRule()
+            }
+        }
+    }
+}
+
+/** A text-sized placeholder that shimmers: a 12dp bar in the hairline colour, full width without [width]. */
+@Composable
+fun SkeletonStub(
+    width: Dp?,
+    modifier: Modifier = Modifier,
+    height: Dp = 12.dp,
+) {
+    Spacer(
+        modifier
+            .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+            .height(height)
+            .clip(RoundedCornerShape(Dimens.BarRadius))
+            .shimmer(),
+    )
+}
+
+/** The dashboard's sections under the hero while the day loads. */
 @Composable
 fun DashboardSkeleton() {
-    // Only the sections below the rings: the dashboard draws the real rings above it.
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        repeat(3) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .clip(MaterialTheme.shapes.large)
-                        .shimmer(),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-fun DayLogSkeleton(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-    ) {
-        // Meal header
-        Box(
-            modifier =
-                Modifier
-                    .width(100.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .shimmer(),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        // Entry rows
-        repeat(4) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .shimmer(),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        // Second meal header
-        Box(
-            modifier =
-                Modifier
-                    .width(80.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .shimmer(),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        repeat(2) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .shimmer(),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-    }
-}
-
-@Composable
-fun FavoritesSkeleton() {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        // Grid of 3x2 card placeholders
-        repeat(2) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                repeat(3) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .height(96.dp)
-                                .clip(MaterialTheme.shapes.large)
-                                .shimmer(),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-fun FoodSearchSkeleton() {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        repeat(5) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(40.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .shimmer(),
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(0.6f)
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .shimmer(),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(0.4f)
-                                .height(12.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .shimmer(),
-                    )
-                }
-            }
-        }
-    }
+    LedgerSkeleton(rowsPerSection = listOf(3, 2), modifier = Modifier.padding(vertical = 16.dp))
 }

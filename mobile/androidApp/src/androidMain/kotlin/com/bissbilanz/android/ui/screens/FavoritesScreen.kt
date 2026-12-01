@@ -1,38 +1,50 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
-import com.bissbilanz.android.ui.components.AppCard
+import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
 import com.bissbilanz.android.ui.components.EmptyState
-import com.bissbilanz.android.ui.components.FavoritesSkeleton
-import com.bissbilanz.android.ui.components.FoodImage
+import com.bissbilanz.android.ui.components.LedgerLoadingRow
+import com.bissbilanz.android.ui.components.LedgerPickRow
 import com.bissbilanz.android.ui.components.MealLogDetails
 import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
+import com.bissbilanz.android.ui.components.PickRowAddMark
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
-import com.bissbilanz.android.ui.theme.*
+import com.bissbilanz.android.ui.components.UnderlineTabs
+import com.bissbilanz.android.ui.components.macroLine
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.FavoritesViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.util.cookedWeightServingSize
+import com.bissbilanz.util.formatAsInt
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
@@ -76,6 +88,7 @@ fun FavoritesScreen(
             },
             macros = MealPickerMacros(food.calories, food.protein, food.carbs, food.fat, food.fiber),
             imageUrl = food.imageUrl,
+            subject = food.name,
         )
     }
 
@@ -89,6 +102,7 @@ fun FavoritesScreen(
             macros = MealPickerMacros(recipe.calories, recipe.protein, recipe.carbs, recipe.fat, recipe.fiber),
             imageUrl = recipe.imageUrl,
             gramsPerServing = cookedWeightServingSize(recipe.cookedWeight, recipe.totalServings),
+            subject = recipe.name,
         )
     }
 
@@ -110,6 +124,7 @@ fun FavoritesScreen(
             showDateTimeNotes = false,
             macros = MealPickerMacros(food.calories, food.protein, food.carbs, food.fat, food.fiber),
             imageUrl = food.imageUrl,
+            subject = food.name,
         )
     }
 
@@ -132,6 +147,7 @@ fun FavoritesScreen(
             macros = MealPickerMacros(recipe.calories, recipe.protein, recipe.carbs, recipe.fat, recipe.fiber),
             imageUrl = recipe.imageUrl,
             gramsPerServing = cookedWeightServingSize(recipe.cookedWeight, recipe.totalServings),
+            subject = recipe.name,
         )
     }
 
@@ -146,49 +162,39 @@ fun FavoritesScreen(
                 onBack = if (showBack) ({ navController.popBackStack() }) else null,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshWrapper(
             onRefresh = { refreshManager.refreshAll() },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Spacer(modifier = Modifier.height(8.dp))
-                val tabLabels =
-                    listOf(
-                        stringResource(R.string.favorites_tab_foods, favorites.size),
-                        stringResource(R.string.favorites_tab_recipes, favoriteRecipes.size),
-                    )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    tabLabels.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = selectedTab == index,
-                            onClick = { viewModel.selectTab(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size),
-                        ) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.ScreenPadding)) {
+                UnderlineTabs(
+                    tabs =
+                        listOf(
+                            stringResource(R.string.favorites_tab_foods, favorites.size),
+                            stringResource(R.string.favorites_tab_recipes, favoriteRecipes.size),
+                        ),
+                    selectedIndex = selectedTab,
+                    onSelect = { viewModel.selectTab(it) },
+                )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
+                val logLabel = stringResource(R.string.food_detail_log)
                 Crossfade(targetState = isLoading && favorites.isEmpty() && recipes.isEmpty(), label = "favorites") { loading ->
                     if (loading) {
-                        FavoritesSkeleton()
+                        LedgerLoadingRow()
                     } else if (selectedTab == 0) {
                         if (favorites.isEmpty()) {
-                            EmptyState(stringResource(R.string.favorites_no_foods))
+                            PullableFavoritesEmpty(stringResource(R.string.favorites_no_foods))
                         } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.ScreenPadding)) {
                                 items(favorites, key = { it.id }) { food ->
-                                    FavoriteCard(
+                                    FavoriteRow(
                                         name = food.name,
-                                        imageUrl = food.imageUrl,
+                                        meta = macroLine(food.protein, food.carbs, food.fat),
+                                        brand = food.brand,
+                                        calories = food.calories.formatAsInt(),
+                                        logLabel = logLabel,
                                         onQuickLog = {
                                             haptic(HapticFeedbackType.LongPress)
                                             handleQuickLog(
@@ -215,17 +221,15 @@ fun FavoritesScreen(
                         }
                     } else {
                         if (favoriteRecipes.isEmpty()) {
-                            EmptyState(stringResource(R.string.favorites_no_recipes))
+                            PullableFavoritesEmpty(stringResource(R.string.favorites_no_recipes))
                         } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.ScreenPadding)) {
                                 items(favoriteRecipes, key = { it.id }) { recipe ->
-                                    FavoriteCard(
+                                    FavoriteRow(
                                         name = recipe.name,
-                                        imageUrl = recipe.imageUrl,
+                                        meta = macroLine(recipe.protein, recipe.carbs, recipe.fat),
+                                        calories = recipe.calories.formatAsInt(),
+                                        logLabel = logLabel,
                                         onQuickLog = {
                                             haptic(HapticFeedbackType.LongPress)
                                             handleQuickLog(
@@ -281,33 +285,37 @@ private fun handleQuickLog(
     }
 }
 
+/** An empty state inside a scrollable, so pull-to-refresh still reaches it. */
 @Composable
-fun FavoriteCard(
+private fun PullableFavoritesEmpty(message: String) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item { Box(modifier = Modifier.fillParentMaxSize()) { EmptyState(message) } }
+    }
+}
+
+/**
+ * A favorite as a picker row. The whole row is the quick log, as the favorite tiles were:
+ * tapping logs one serving (or opens the servings sheet, per the user's setting), and the
+ * accent "+" marks it as the add action.
+ */
+@Composable
+fun FavoriteRow(
     name: String,
-    imageUrl: String? = null,
+    meta: String,
+    calories: String,
+    logLabel: String,
     onQuickLog: () -> Unit,
     modifier: Modifier = Modifier,
+    brand: String? = null,
 ) {
-    AppCard(onClick = onQuickLog, modifier = modifier) {
-        Column {
-            imageUrl?.let { url ->
-                FoodImage(
-                    imageUrl = url,
-                    contentDescription = name,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                )
-            }
-            Text(
-                name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(8.dp),
-            )
-        }
-    }
+    LedgerPickRow(
+        name = name,
+        meta = meta,
+        calories = calories,
+        onClick = onQuickLog,
+        onClickLabel = logLabel,
+        modifier = modifier,
+        brand = brand,
+        trailing = { PickRowAddMark() },
+    )
 }

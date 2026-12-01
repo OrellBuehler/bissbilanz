@@ -40,7 +40,7 @@ nothing. `docs/mcp-tools.json` is the generated snapshot of the surface.
 | Documentation URL   | `https://bissbilanz.orellbuehler.ch/help/ai-assistant` (public, no login)           |
 | Privacy policy URL  | `https://bissbilanz.orellbuehler.ch/privacy`                                        |
 | Support contact     | `https://bissbilanz.orellbuehler.ch/support` (also `me@orellbuehler.ch`)            |
-| Icon                | `static/icon-512.png` (512x512 PNG); the vector source is `static/icon.svg`         |
+| Icon                | `static/icon-512.png` (512x512 PNG); the vector source is `brand/icon-light.svg`    |
 | URL slug            | `bissbilanz` (permanent once published)                                             |
 
 Description (2,000 characters max):

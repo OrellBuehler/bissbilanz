@@ -6,6 +6,7 @@ import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import io.mockk.coEvery
@@ -35,6 +36,7 @@ class AddFoodViewModelTest {
     private lateinit var entryRepo: EntryRepository
     private lateinit var prefsRepo: PreferencesRepository
     private lateinit var errorReporter: ErrorReporter
+    private lateinit var goalsRepo: GoalsRepository
 
     @BeforeTest
     fun setup() {
@@ -54,6 +56,10 @@ class AddFoodViewModelTest {
                 every { preferences() } returns flowOf(null)
             }
         errorReporter = mockk(relaxed = true)
+        goalsRepo =
+            mockk(relaxed = true) {
+                every { goals() } returns flowOf(null)
+            }
     }
 
     @AfterTest
@@ -61,7 +67,7 @@ class AddFoodViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter)
+    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo)
 
     private fun testFood(id: String = "food-1") =
         Food(

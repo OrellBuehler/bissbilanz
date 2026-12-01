@@ -1,21 +1,25 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -24,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -33,7 +38,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LoadingScreen
+import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.components.horizontalBleed
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
 import com.bissbilanz.android.util.DashboardSection
@@ -82,51 +93,72 @@ fun DashboardLayoutScreen(navController: NavController) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding =
+                    PaddingValues(
+                        start = Dimens.ScreenPadding,
+                        end = Dimens.ScreenPadding,
+                        top = 8.dp,
+                        bottom = Dimens.ScreenPadding,
+                    ),
             ) {
+                item(key = "header") {
+                    SectionHeader(stringResource(R.string.dashboard_layout_widgets))
+                }
                 items(sections, key = { it.key }) { section ->
                     ReorderableItem(reorderableState, key = section.key) { isDragging ->
-                        val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, label = "dashboardRowElevation")
-                        Surface(shadowElevation = elevation) {
-                            ListItem(
-                                headlineContent = { Text(section.title()) },
-                                supportingContent = { Text(section.description()) },
-                                leadingContent = {
-                                    IconButton(
-                                        onClick = {},
-                                        modifier =
-                                            Modifier.draggableHandle(
-                                                onDragStarted = {
-                                                    haptic(HapticFeedbackType.GestureThresholdActivate)
-                                                },
-                                                onDragStopped = {
-                                                    haptic(HapticFeedbackType.GestureEnd)
-                                                    viewModel.updatePreference(
-                                                        PreferencesUpdate(
-                                                            widgetOrder = applyDashboardReorder(p.widgetOrder, sections),
-                                                        ),
-                                                    )
-                                                },
-                                            ),
-                                    ) {
-                                        Icon(Icons.Default.DragHandle, stringResource(R.string.dashboard_layout_drag_handle))
-                                    }
-                                },
-                                trailingContent =
-                                    if (section == DashboardSection.DAYLOG) {
-                                        null
-                                    } else {
-                                        {
-                                            Switch(
-                                                checked = section.isVisible(p),
-                                                onCheckedChange = { value ->
-                                                    haptic(HapticFeedbackType.LongPress)
-                                                    section.visibilityUpdate(value)?.let { viewModel.updatePreference(it) }
-                                                },
-                                            )
-                                        }
-                                    },
-                            )
+                        // The lifted row is the one raised block, not a shadow.
+                        Column(
+                            modifier =
+                                Modifier
+                                    .horizontalBleed(Dimens.ExpandedRowBleed)
+                                    .background(
+                                        if (isDragging) Ledger.colors.raised else Ledger.colors.ground,
+                                        RoundedCornerShape(Dimens.LargeRadius),
+                                    ).padding(horizontal = Dimens.ExpandedRowBleed),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.PickerRowHeight).padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(section.title(), style = Ledger.type.bodyDense, color = Ledger.colors.ink)
+                                    Text(section.description(), style = Ledger.type.label, color = Ledger.colors.secondary)
+                                }
+                                if (section != DashboardSection.DAYLOG) {
+                                    Switch(
+                                        checked = section.isVisible(p),
+                                        onCheckedChange = { value ->
+                                            haptic(HapticFeedbackType.LongPress)
+                                            section.visibilityUpdate(value)?.let { viewModel.updatePreference(it) }
+                                        },
+                                    )
+                                }
+                                HeaderIconAction(
+                                    icon = Icons.Default.DragHandle,
+                                    contentDescription = stringResource(R.string.dashboard_layout_drag_handle),
+                                    onClick = {},
+                                    tint = Ledger.colors.tertiary,
+                                    modifier =
+                                        Modifier.draggableHandle(
+                                            onDragStarted = {
+                                                haptic(HapticFeedbackType.GestureThresholdActivate)
+                                            },
+                                            onDragStopped = {
+                                                haptic(HapticFeedbackType.GestureEnd)
+                                                viewModel.updatePreference(
+                                                    PreferencesUpdate(
+                                                        widgetOrder = applyDashboardReorder(p.widgetOrder, sections),
+                                                    ),
+                                                )
+                                            },
+                                        ),
+                                )
+                            }
+                            if (isDragging) Spacer(Modifier.height(Dimens.Hairline)) else HairlineRule()
                         }
                     }
                 }

@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.theme.Dimens
+import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.sync.SyncManager
 import org.koin.compose.koinInject
 
@@ -50,34 +50,35 @@ fun SyncConflictBanner(modifier: Modifier = Modifier) {
         // so screens can draw under the status bar; when the banner is showing it
         // takes that inset itself.
         modifier = modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = Ledger.colors.raised,
+        contentColor = Ledger.colors.ink,
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = Dimens.ScreenPadding, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 Icons.Outlined.Info,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                tint = Ledger.colors.warning,
+                modifier = Modifier.size(18.dp),
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     pluralStringResource(R.plurals.sync_conflict_banner, notices.size, notices.size),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = Ledger.type.labelStrong,
+                    color = Ledger.colors.ink,
                 )
                 Text(
                     notices.first(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = Ledger.type.label,
+                    color = Ledger.colors.secondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = { syncManager.clearConflictNotices() }) {
-                Text(stringResource(R.string.sync_conflict_dismiss))
-            }
+            HeaderTextAction(stringResource(R.string.sync_conflict_dismiss), { syncManager.clearConflictNotices() })
         }
     }
 }
