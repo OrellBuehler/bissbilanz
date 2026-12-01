@@ -1,15 +1,11 @@
 <script lang="ts">
 	import DayLog from '$lib/components/entries/DayLog.svelte';
-	import MacroSummaryCard from '$lib/components/entries/MacroSummaryCard.svelte';
-	import DailyMacroChart from '$lib/components/charts/DailyMacroChart.svelte';
-	import GoalProgressRings from '$lib/components/charts/GoalProgressRings.svelte';
-	import DashboardCard from '$lib/components/dashboard/DashboardCard.svelte';
-	import DateNavigator from '$lib/components/entries/DateNavigator.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { type MacroTotals } from '$lib/utils/nutrition';
-	import { today } from '$lib/utils/dates';
+	import { today, shiftDate } from '$lib/utils/dates';
+	import { headerDayLabel } from '$lib/utils/ledger-dates';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
+	import { parseDate, type DateValue } from '@internationalized/date';
 	import SupplementChecklist from '$lib/components/supplements/SupplementChecklist.svelte';
 	import FavoritesWidget from '$lib/components/favorites/FavoritesWidget.svelte';
 	import RecipeSuggestionsWidget from '$lib/components/dashboard/RecipeSuggestionsWidget.svelte';
@@ -22,13 +18,19 @@
 	import DayActivityCard from '$lib/components/entries/DayActivityCard.svelte';
 	import DayNotesCard from '$lib/components/entries/DayNotesCard.svelte';
 	import PinnedInsights from '$lib/components/dashboard/PinnedInsights.svelte';
-	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
+	import TodayHeadline from '$lib/components/dashboard/TodayHeadline.svelte';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
+	import * as Popover from '$lib/components/ui/popover/index.js';
+	import { Calendar } from '$lib/components/ui/calendar/index.js';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { consumeQuickAction } from '$lib/stores/command-palette.svelte';
+	import { openLogFood } from '$lib/stores/log-food.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
-	import { normalizeSectionOrder } from '$lib/utils/widget-order';
+	import { todaySectionOrder } from '$lib/utils/widget-order';
 	import { adjustGoalsForActivity } from '$lib/utils/activity-goals';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
@@ -36,10 +38,9 @@
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { ScanBarcode } from '@lucide/svelte';
-	import ChartPie from '@lucide/svelte/icons/chart-pie';
-	import Target from '@lucide/svelte/icons/target';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
 
@@ -69,15 +70,19 @@
 			creditPercent: userPrefs?.activityCreditPercent ?? 100
 		})
 	);
-	let scanModalOpen = $state(false);
-	let addModalOpen = $state(false);
-	let addFoodId: string | null = $state(null);
-	let addRecipeId: string | null = $state(null);
-	let aiTaskCaptureOpen = $state(false);
+	let calendarOpen = $state(false);
 
 	const isToday = $derived(activeDate === today());
+	const dayTitle = $derived.by(() => {
+		const t = today();
+		if (activeDate === t) return m.dashboard_today();
+		if (activeDate === shiftDate(t, -1)) return m.dashboard_yesterday();
+		if (activeDate === shiftDate(t, 1)) return m.dashboard_tomorrow();
+		return m.ledger_day_log();
+	});
+
 	const order = $derived(
-		normalizeSectionOrder(
+		todaySectionOrder(
 			userPrefs?.widgetOrder ?? [
 				'fasting',
 				'water',
@@ -94,9 +99,32 @@
 		)
 	);
 
-	const SIDEBAR_WIDGETS = new Set(['streaks', 'favorites', 'sleep', 'supplements', 'weight']);
+	// On a wide screen the day's log stays in the main column and the
+	// secondary widgets form a second column of ledger groups.
+	const SIDEBAR_WIDGETS = new Set([
+		'streaks',
+		'favorites',
+		'sleep',
+		'supplements',
+		'weight',
+		'water',
+		'activity',
+		'notes',
+		'recipe-suggestions',
+		'top-foods',
+		'meal-breakdown'
+	]);
 	const mainOrder = $derived(order.filter((k) => !SIDEBAR_WIDGETS.has(k)));
 	const sidebarOrder = $derived(order.filter((k) => SIDEBAR_WIDGETS.has(k)));
+
+	const navigate = (isoDate: string) => goto(`/home?date=${isoDate}`, { replace: true });
+	const goToday = () => goto('/home', { replace: true });
+
+	const onCalendarChange = (value: DateValue | undefined) => {
+		if (!value) return;
+		calendarOpen = false;
+		void navigate(value.toString());
+	};
 
 	const toggleSupplement = async (supplementId: string, taken: boolean) => {
 		if (taken) {
@@ -115,12 +143,12 @@
 		// Check start page preference from cache
 		const prefs = prefsQuery.value;
 		if (prefs?.startPage === 'favorites') {
-			goto('/favorites', { replace: true });
+			void goto('/favorites', { replace: true });
 			return;
 		}
 		ready = true;
 
-		const mql = window.matchMedia('(min-width: 1024px)');
+		const mql = window.matchMedia('(min-width: 1280px)');
 		isLg = mql.matches;
 		const mqlHandler = (e: MediaQueryListEvent) => {
 			isLg = e.matches;
@@ -129,21 +157,21 @@
 		mqlCleanup = () => mql.removeEventListener('change', mqlHandler);
 
 		// Fire background refreshes
-		goalsService.refresh();
-		preferencesService.refresh();
-		weightService.refresh();
+		void goalsService.refresh();
+		void preferencesService.refresh();
+		void weightService.refresh();
 		supplementService.refreshChecklist(activeDate);
-		loadStreaks();
-		sleepService.refresh();
+		void loadStreaks();
+		void sleepService.refresh();
 
-		// Handle PWA shortcut query params
+		// PWA shortcuts
 		const params = new URLSearchParams(window.location.search);
 		if (params.get('scan') === 'true') {
-			scanModalOpen = true;
-			goto('/home', { replace: true });
+			openLogFood({ scan: true });
+			void goto('/home', { replace: true });
 		} else if (params.get('add') === 'true') {
-			addModalOpen = true;
-			goto('/home', { replace: true });
+			openLogFood();
+			void goto('/home', { replace: true });
 		}
 	});
 
@@ -153,22 +181,20 @@
 	$effect(() => {
 		const prefs = prefsQuery.value;
 		if (prefs?.startPage === 'favorites' && !ready) {
-			goto('/favorites', { replace: true });
+			void goto('/favorites', { replace: true });
 		}
 		if (prefs && !ready) ready = true;
 	});
 
-	// Dialogs requested from the command palette (it navigates here first).
+	// Requests from the command palette (it navigates here first).
 	$effect(() => {
 		const action = consumeQuickAction(['add-food', 'scan']);
 		if (!action) return;
 		if (action.type === 'scan') {
-			scanModalOpen = true;
+			openLogFood({ date: activeDate, scan: true });
 			return;
 		}
-		addFoodId = action.foodId ?? null;
-		addRecipeId = action.recipeId ?? null;
-		addModalOpen = true;
+		openLogFood({ date: activeDate, foodId: action.foodId, recipeId: action.recipeId });
 	});
 
 	// Refresh supplement checklist when date changes
@@ -178,19 +204,7 @@
 </script>
 
 {#snippet widget(sectionKey: string)}
-	{#if sectionKey === 'chart' && (userPrefs?.showChartWidget ?? true)}
-		{#if userGoals}
-			<DashboardCard title={m.dashboard_goal_progress()} Icon={Target} tone="primary">
-				<GoalProgressRings totals={daylogTotals} goals={effectiveGoals} />
-			</DashboardCard>
-		{:else}
-			<DashboardCard title={m.dashboard_summary()} Icon={ChartPie} tone="tertiary">
-				<div class="h-[200px] sm:h-[220px]">
-					<DailyMacroChart totals={daylogTotals} />
-				</div>
-			</DashboardCard>
-		{/if}
-	{:else if sectionKey === 'streaks' && streaks}
+	{#if sectionKey === 'streaks' && streaks}
 		<StreakWidget currentStreak={streaks.currentStreak} longestStreak={streaks.longestStreak} />
 	{:else if sectionKey === 'weight' && isToday && userPrefs?.showWeightWidget}
 		<WeightWidget
@@ -228,12 +242,6 @@
 		<DayNotesCard date={activeDate} />
 	{:else if sectionKey === 'sleep' && (userPrefs?.showSleepWidget ?? true)}
 		<SleepWidget date={activeDate} />
-	{:else if sectionKey === 'summary'}
-		<MacroSummaryCard
-			totals={daylogTotals}
-			activityCalories={daylogActivityCalories}
-			activityBonus={effectiveGoals?.activityBonus ?? 0}
-		/>
 	{:else if sectionKey === 'daylog'}
 		<DayLog
 			date={activeDate}
@@ -242,88 +250,77 @@
 			onTotalsChange={(t) => (daylogTotals = t)}
 			showFasting={userPrefs?.showFastingWidget ?? true}
 			showDayProperties={false}
-			bind:scanModalOpen
-			bind:addModalOpen
-			bind:initialFoodId={addFoodId}
-			bind:initialRecipeId={addRecipeId}
 		/>
 	{/if}
+	<!-- 'chart' and 'summary' are the headline and macro columns at the top now. -->
 {/snippet}
 
 {#if ready}
-	<div>
-		<div class="flex min-w-0 items-start justify-between gap-2">
-			<DateNavigator date={activeDate} />
-			<div class="hidden items-center gap-2 md:flex">
-				<Button variant="outline" size="sm" onclick={() => (aiTaskCaptureOpen = true)}>
-					<Sparkles class="h-4 w-4" />
-					{m.ai_tasks_capture_button()}
-				</Button>
-				<Button variant="outline" size="sm" onclick={() => (scanModalOpen = true)}>
-					<ScanBarcode class="h-4 w-4" />
-					{m.dashboard_scan()}
-				</Button>
-			</div>
-		</div>
+	<div class="flex flex-col gap-[22px]">
+		<ScreenHeader eyebrow={headerDayLabel(activeDate)} title={dayTitle}>
+			{#snippet actions()}
+				{#if !isToday}
+					<HeaderTextAction onclick={goToday}>{m.dashboard_go_to_today()}</HeaderTextAction>
+				{/if}
+				<HeaderAction
+					label={m.dashboard_previous_day()}
+					icon={ChevronLeft}
+					onclick={() => navigate(shiftDate(activeDate, -1))}
+				/>
+				<HeaderAction
+					label={m.dashboard_next_day()}
+					icon={ChevronRight}
+					tone={isToday ? 'secondary' : 'ink'}
+					onclick={() => navigate(shiftDate(activeDate, 1))}
+				/>
+				<Popover.Root bind:open={calendarOpen}>
+					<Popover.Trigger>
+						{#snippet child({ props })}
+							<HeaderAction {...props} label={m.ledger_choose_date()} icon={CalendarDays} />
+						{/snippet}
+					</Popover.Trigger>
+					<Popover.Content class="w-auto p-0" align="end">
+						<Calendar
+							type="single"
+							value={parseDate(activeDate)}
+							onValueChange={onCalendarChange}
+						/>
+					</Popover.Content>
+				</Popover.Root>
+			{/snippet}
+		</ScreenHeader>
 
 		{#if !isDismissed('getting-started')}
-			<div class="mt-4">
-				<HintCard
-					id="getting-started"
-					title={m.hint_getting_started_title()}
-					text={m.hint_getting_started_body()}
-					href="/help/getting-started"
-				/>
-			</div>
+			<HintCard
+				id="getting-started"
+				title={m.hint_getting_started_title()}
+				text={m.hint_getting_started_body()}
+				href="/help/getting-started"
+			/>
 		{/if}
 
-		<!-- Mobile FAB for AI task capture -->
-		<Button
-			variant="outline"
-			size="icon"
-			class="fixed bottom-[calc(9.25rem+env(safe-area-inset-bottom))] right-6 z-50 size-12 rounded-full border-border/60 bg-background text-foreground shadow-lg hover:bg-background active:scale-95 md:hidden"
-			onclick={() => (aiTaskCaptureOpen = true)}
-			aria-label={m.ai_tasks_capture_button()}
-		>
-			<Sparkles class="size-5" />
-		</Button>
-
-		<!-- Mobile FAB for barcode scanner -->
-		<Button
-			variant="default"
-			size="icon"
-			class="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 z-50 size-14 rounded-full shadow-lg active:scale-95 md:hidden"
-			onclick={() => (scanModalOpen = true)}
-			aria-label={m.dashboard_scan()}
-		>
-			<ScanBarcode class="size-6" />
-		</Button>
-
-		<AiTaskCaptureModal bind:open={aiTaskCaptureOpen} />
-
-		{#if isLg}
-			<!-- Desktop: main + sidebar -->
-			<div class="mt-5 flex gap-6">
-				<div class="min-w-0 flex-1 space-y-5">
-					{#each mainOrder as key (key)}
+		<div class="grid gap-x-14 gap-y-[22px] xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+			<div class="flex min-w-0 flex-col gap-[22px]">
+				<TodayHeadline
+					totals={daylogTotals}
+					goals={effectiveGoals}
+					activityBonus={effectiveGoals?.activityBonus ?? 0}
+				/>
+				{#each isLg ? mainOrder : order as key (key)}
+					{@render widget(key)}
+				{/each}
+				{#if !isLg}
+					<PinnedInsights />
+				{/if}
+			</div>
+			{#if isLg}
+				<div class="flex min-w-0 flex-col gap-[22px]">
+					{#each sidebarOrder as key (key)}
 						{@render widget(key)}
 					{/each}
 					<PinnedInsights />
 				</div>
-				<div class="w-[340px] shrink-0 space-y-4">
-					{#each sidebarOrder as key (key)}
-						{@render widget(key)}
-					{/each}
-				</div>
-			</div>
-		{:else}
-			<!-- Mobile: single column -->
-			<div class="mt-5 space-y-4">
-				{#each order as key (key)}
-					{@render widget(key)}
-				{/each}
-				<PinnedInsights />
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</div>
 {/if}

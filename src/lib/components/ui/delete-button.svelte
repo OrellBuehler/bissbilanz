@@ -19,7 +19,7 @@
 <Button
 	variant="ghost"
 	size="icon"
-	class="shrink-0 text-destructive hover:text-destructive {className}"
+	class="shrink-0 text-destructive hover:text-destructive {className ?? ''}"
 	onclick={(e: MouseEvent) => {
 		e.stopPropagation();
 		open = true;

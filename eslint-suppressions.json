@@ -44,11 +44,6 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/charts/GoalProgressRings.svelte": {
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
 	"src/lib/components/command/CommandPalette.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
@@ -77,18 +72,8 @@
 			"count": 1
 		}
 	},
-	"src/lib/components/entries/AddFoodModal.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 2
-		}
-	},
 	"src/lib/components/entries/AmountInput.svelte": {
 		"svelte/prefer-writable-derived": {
-			"count": 1
-		}
-	},
-	"src/lib/components/entries/DateNavigator.svelte": {
-		"@typescript-eslint/no-floating-promises": {
 			"count": 1
 		}
 	},
@@ -99,13 +84,7 @@
 	},
 	"src/lib/components/entries/DayLog.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 6
-		},
-		"@typescript-eslint/no-misused-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
+			"count": 5
 		}
 	},
 	"src/lib/components/entries/DayNotesCard.svelte": {
@@ -120,14 +99,6 @@
 	},
 	"src/lib/components/entries/EditEntryModal.svelte": {
 		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
-	"src/lib/components/entries/FoodPicker.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 2
-		},
-		"@typescript-eslint/no-misused-promises": {
 			"count": 1
 		}
 	},
@@ -232,11 +203,6 @@
 	},
 	"src/lib/components/label/LabelScanModal.svelte": {
 		"svelte/no-unused-svelte-ignore": {
-			"count": 1
-		}
-	},
-	"src/lib/components/navigation/app-sidebar.svelte": {
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -406,11 +372,6 @@
 			"count": 14
 		}
 	},
-	"src/routes/(app)/foods/[id]/+page.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 4
-		}
-	},
 	"src/routes/(app)/foods/duplicates/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
@@ -439,17 +400,12 @@
 			"count": 1
 		}
 	},
-	"src/routes/(app)/home/+page.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 9
-		}
-	},
 	"src/routes/(app)/insights/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 5
+			"count": 4
 		},
 		"svelte/require-each-key": {
-			"count": 2
+			"count": 1
 		}
 	},
 	"src/routes/(app)/maintenance/+page.svelte": {

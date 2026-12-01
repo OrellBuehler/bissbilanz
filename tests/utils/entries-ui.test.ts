@@ -1,5 +1,22 @@
 import { describe, expect, test } from 'vitest';
-import { formatEntryLabel } from '../../src/lib/utils/entries-ui';
+import { entryAmountSuffix, formatEntryLabel } from '../../src/lib/utils/entries-ui';
+
+describe('entryAmountSuffix', () => {
+	test('shows the amount when the serving has a size', () => {
+		expect(entryAmountSuffix(1.5, 100, 'g')).toBe('150 g');
+		expect(entryAmountSuffix(0.33, 100, 'ml')).toBe('33 ml');
+	});
+
+	test('shows a multiplier for a serving count', () => {
+		expect(entryAmountSuffix(1.2)).toBe('1.2×');
+		expect(entryAmountSuffix(0.333)).toBe('0.33×');
+	});
+
+	test('is empty for one serving without a size', () => {
+		expect(entryAmountSuffix(1)).toBe('');
+		expect(entryAmountSuffix(1, null, 'g')).toBe('');
+	});
+});
 
 describe('formatEntryLabel', () => {
 	test('formats entry label with servings', () => {

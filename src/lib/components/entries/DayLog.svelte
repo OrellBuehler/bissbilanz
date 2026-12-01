@@ -1,23 +1,18 @@
 <script lang="ts">
 	import MealSection from '$lib/components/entries/MealSection.svelte';
-	import AddFoodModal from '$lib/components/entries/AddFoodModal.svelte';
 	import EditEntryModal from '$lib/components/entries/EditEntryModal.svelte';
-	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { sumEntries, type MacroTotals } from '$lib/utils/nutrition';
-	import { getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
-	import { goto } from '$app/navigation';
+	import { orderMealTypes } from '$lib/utils/meals';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { api } from '$lib/api/client';
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import DayPropertiesCard from '$lib/components/entries/DayPropertiesCard.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { openLogFood } from '$lib/stores/log-food.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import UtensilsCrossed from '@lucide/svelte/icons/utensils-crossed';
-	import Timer from '@lucide/svelte/icons/timer';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { fastingService } from '$lib/services/fasting-service.svelte';
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { toast } from 'svelte-sonner';
@@ -31,7 +26,9 @@
 		dashboardStyle?: boolean;
 		highlightEntryId?: string | null;
 		onTotalsChange?: (totals: MacroTotals) => void;
+		/** Setting this opens the barcode scanner (through the app-wide Log food sheet). */
 		scanModalOpen?: boolean;
+		/** Setting this opens Log food for this day, with `initialFoodId`/`initialRecipeId` expanded. */
 		addModalOpen?: boolean;
 		initialFoodId?: string | null;
 		initialRecipeId?: string | null;
@@ -54,13 +51,10 @@
 
 	const entriesQuery = useLiveQuery(() => entryService.entriesByDate(date), []);
 	const fastsQuery = useLiveQuery(() => fastingService.sessions(), []);
-	const recipesQuery = useLiveQuery(() => recipeService.allRecipes(), []);
 
 	let entries = $derived(entriesQuery.value);
-	let recipes = $derived(recipesQuery.value);
 
 	let editModalOpen = $state(false);
-	let activeMeal = $state(getCurrentMealByTime());
 	let editingEntry: {
 		id: string;
 		servings: number;
@@ -81,8 +75,6 @@
 		imageUrl?: string | null;
 	} | null = $state(null);
 
-	let pendingBarcodeAction: (() => void) | null = $state(null);
-	let barcodeFoodId: string | null = $state(null);
 	let isFastingDay = $state(false);
 	let fastingLoading = $state(false);
 
@@ -134,10 +126,20 @@
 		fastingLoading = false;
 	}
 
-	const addEntry = async (payload: any) => {
-		await entryService.create({ ...payload, date });
+	// Adding and scanning go through the app-wide Log food sheet; the bindable
+	// flags stay so pages can still ask for them.
+	$effect(() => {
+		if (!addModalOpen) return;
+		openLogFood({ date, foodId: initialFoodId, recipeId: initialRecipeId });
 		addModalOpen = false;
-	};
+		initialFoodId = null;
+		initialRecipeId = null;
+	});
+	$effect(() => {
+		if (!scanModalOpen) return;
+		openLogFood({ date, scan: true });
+		scanModalOpen = false;
+	});
 
 	const updateEntry = async (payload: {
 		id: string;
@@ -208,33 +210,6 @@
 		editModalOpen = true;
 	};
 
-	const handleBarcodeScan = (barcode: string) => {
-		pendingBarcodeAction = async () => {
-			const food = await foodService.findByBarcode(barcode);
-			if (food) {
-				barcodeFoodId = food.id;
-				addModalOpen = true;
-				return;
-			}
-			try {
-				const { data } = await api.GET('/api/catalog/barcode/{code}', {
-					params: { path: { code: barcode } }
-				});
-				if (data?.found && data.result) {
-					const saved = await foodService.saveFromCatalog((data.result as { id: string }).id);
-					if (saved) {
-						barcodeFoodId = saved.id;
-						addModalOpen = true;
-						return;
-					}
-				}
-			} catch (err) {
-				Sentry.captureException(err, { extra: { barcode } });
-			}
-			goto(`/foods?barcode=${encodeURIComponent(barcode)}`);
-		};
-	};
-
 	const prefsQuery = useLiveQuery(() => preferencesService.preferences(), undefined);
 	const userPrefs = $derived(prefsQuery.value);
 
@@ -252,44 +227,42 @@
 	});
 </script>
 
-<div class="space-y-4">
-	{#each showFasting ? fastsToday : [] as fast (fast.id)}
-		<a
-			href="/fasting"
-			class="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 transition-colors hover:bg-muted/50"
-		>
-			<div class="flex min-w-0 items-center gap-2">
-				<Timer class="size-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-				<span class="truncate text-sm">
-					<span class="font-medium">
-						{m.day_log_fasted({
-							duration: formatDuration(Date.parse(fast.endedAt) - Date.parse(fast.startedAt))
-						})}
-					</span>
-					<span class="text-muted-foreground tabular-nums">
-						· {formatTime(fast.startedAt)} – {formatTime(fast.endedAt)}
-					</span>
-				</span>
-			</div>
-			<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
-		</a>
-	{/each}
-
-	{#if showFasting && !totals.calories}
-		<div
-			class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5"
-		>
-			<div class="flex items-center gap-2">
-				<UtensilsCrossed class="size-4 text-muted-foreground" />
-				<div>
-					<span class="text-sm font-medium">{m.fasting_day()}</span>
-					<p class="text-xs text-muted-foreground">{m.fasting_day_description()}</p>
-					<a href="/fasting" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">
-						{m.day_log_fasting_open()}
-					</a>
-				</div>
-			</div>
-			<Switch checked={isFastingDay} onCheckedChange={toggleFastingDay} disabled={fastingLoading} />
+<div class="flex flex-col gap-[22px]">
+	{#if (showFasting && fastsToday.length > 0) || (showFasting && !totals.calories)}
+		<div class="flex flex-col">
+			{#each showFasting ? fastsToday : [] as fast (fast.id)}
+				<LedgerRow
+					href="/fasting"
+					label={m.day_log_fasted({
+						duration: formatDuration(Date.parse(fast.endedAt) - Date.parse(fast.startedAt))
+					})}
+					value="{formatTime(fast.startedAt)} – {formatTime(fast.endedAt)}"
+					chevron
+				/>
+			{/each}
+			{#if showFasting && !totals.calories}
+				<LedgerRow
+					label={m.fasting_day()}
+					caption={m.fasting_day_description()}
+					labelSize="body"
+					class="min-h-15"
+				>
+					{#snippet valueContent()}
+						<Switch
+							checked={isFastingDay}
+							onCheckedChange={toggleFastingDay}
+							disabled={fastingLoading}
+							aria-label={m.fasting_day()}
+						/>
+					{/snippet}
+				</LedgerRow>
+				<a
+					href="/fasting"
+					class="type-label self-start py-2 font-medium text-ledger-accent hover:underline"
+				>
+					{m.day_log_fasting_open()}
+				</a>
+			{/if}
 		</div>
 	{/if}
 
@@ -297,38 +270,18 @@
 		<DayPropertiesCard {date} />
 	{/if}
 
-	<div class="grid gap-4">
-		{#each mealTypes as mealType}
-			<MealSection
-				title={mealType}
-				{dashboardStyle}
-				highlightEntryId={highlighted}
-				entries={entries.filter((e) => e.mealType === mealType)}
-				onAdd={() => {
-					addModalOpen = true;
-					activeMeal = mealType;
-				}}
-				onEdit={openEditModal}
-				onDelete={deleteEntry}
-			/>
-		{/each}
-	</div>
+	{#each mealTypes as mealType (mealType)}
+		<MealSection
+			title={mealType}
+			{dashboardStyle}
+			highlightEntryId={highlighted}
+			entries={entries.filter((e) => e.mealType === mealType)}
+			onAdd={() => openLogFood({ date, mealType })}
+			onEdit={openEditModal}
+			onDelete={deleteEntry}
+		/>
+	{/each}
 
-	<AddFoodModal
-		bind:open={addModalOpen}
-		{recipes}
-		{date}
-		mealType={activeMeal}
-		initialFoodId={barcodeFoodId ?? initialFoodId}
-		{initialRecipeId}
-		onClose={() => {
-			addModalOpen = false;
-			barcodeFoodId = null;
-			initialFoodId = null;
-			initialRecipeId = null;
-		}}
-		onSave={addEntry}
-	/>
 	<EditEntryModal
 		bind:open={editModalOpen}
 		{date}
@@ -339,17 +292,5 @@
 		}}
 		onSave={updateEntry}
 		onDelete={deleteEntry}
-	/>
-	<BarcodeScanModal
-		bind:open={scanModalOpen}
-		onClose={() => (scanModalOpen = false)}
-		onBarcode={handleBarcodeScan}
-		onClosed={() => {
-			if (pendingBarcodeAction) {
-				const action = pendingBarcodeAction;
-				pendingBarcodeAction = null;
-				action();
-			}
-		}}
 	/>
 </div>

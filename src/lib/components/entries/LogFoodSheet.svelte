@@ -1,0 +1,673 @@
+<script lang="ts">
+	import * as Sentry from '@sentry/sveltekit';
+	import { goto } from '$app/navigation';
+	import { dev } from '$app/env';
+	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import { parseDate, type DateValue } from '@internationalized/date';
+	import Search from '@lucide/svelte/icons/search';
+	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import X from '@lucide/svelte/icons/x';
+	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Calendar } from '$lib/components/ui/calendar/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
+	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
+	import LogFoodItemRow from './log-food/LogFoodItemRow.svelte';
+	import QuickFoodEntry, { type QuickLogPayload } from './QuickFoodEntry.svelte';
+	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
+	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
+	import { foodItem, recipeItem, type LogFoodItem } from './log-food/items';
+	import { logFood, openLogFood } from '$lib/stores/log-food.svelte';
+	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
+	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { foodService } from '$lib/services/food-service.svelte';
+	import { recipeService } from '$lib/services/recipe-service.svelte';
+	import { entryService } from '$lib/services/entry-service.svelte';
+	import { goalsService } from '$lib/services/goals-service.svelte';
+	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
+	import { filterRecipes } from '$lib/components/foods/foodFilters';
+	import { api } from '$lib/api/client';
+	import { sumEntries } from '$lib/utils/nutrition';
+	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
+	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
+	import { headerDayLabel } from '$lib/utils/ledger-dates';
+	import type { DexieFood, DexieRecipe, DexieFoodEntry } from '$lib/db/types';
+	import * as m from '$lib/paraglide/messages';
+
+	type Tab = 'recent' | 'favorites' | 'all' | 'recipes';
+	type CatalogHit = { id: string; name: string; brand: string | null; source: string };
+	type OffHit = { barcode: string; name: string; brand: string | null };
+
+	// ── Request ────────────────────────────────────────────────────────
+	let mealType = $state(getCurrentMealByTime());
+	let date = $state(today());
+	let view = $state<'list' | 'quick'>('list');
+	let tab = $state<Tab>('recent');
+	let query = $state('');
+	let dayPickerOpen = $state(false);
+	let scanOpen = $state(false);
+	let aiCaptureOpen = $state(false);
+	let searchField = $state<HTMLInputElement | null>(null);
+
+	// The item opened in place (stepper + Add), and items pinned above the list
+	// because the sheet was opened for them (a scan, "log this food").
+	let expandedKey = $state<string | null>(null);
+	let servings = $state(1);
+	let pinned = $state<LogFoodItem | null>(null);
+	let busyKey = $state<string | null>(null);
+
+	let handledSeq = 0;
+	$effect(() => {
+		const seq = logFood.seq;
+		if (seq === handledSeq) return;
+		handledSeq = seq;
+		untrack(() => applyRequest());
+	});
+
+	function applyRequest() {
+		const request = logFood.request;
+		mealType = request.mealType ?? getCurrentMealByTime();
+		date = request.date ?? today();
+		view = request.quick ? 'quick' : 'list';
+		dayPickerOpen = false;
+		expandedKey = null;
+		pinned = null;
+		if (request.scan) {
+			startScan(false);
+			return;
+		}
+		if (request.foodId) void pinFood(request.foodId);
+		else if (request.recipeId) pinRecipe(request.recipeId);
+		else {
+			query = '';
+			tab = 'recent';
+		}
+		void loadRecent();
+		void goalsService.refresh();
+		void entryService.refresh(date);
+		mealTypeService.refresh();
+	}
+
+	async function pinFood(foodId: string) {
+		let [food] = await foodService.getFoodsByIds([foodId]);
+		if (!food) {
+			await foodService.refreshById(foodId);
+			[food] = await foodService.getFoodsByIds([foodId]);
+		}
+		if (!food) return;
+		pin(foodItem(food));
+	}
+
+	function pinRecipe(recipeId: string) {
+		const recipe = recipes.find((r) => r.id === recipeId);
+		if (recipe) pin(recipeItem(recipe));
+		else pendingRecipeId = recipeId;
+	}
+
+	// The recipe list can arrive after the sheet opens.
+	let pendingRecipeId = $state<string | null>(null);
+	$effect(() => {
+		const wanted = pendingRecipeId;
+		if (!wanted) return;
+		const recipe = recipes.find((r) => r.id === wanted);
+		if (!recipe) return;
+		pendingRecipeId = null;
+		pin(recipeItem(recipe));
+	});
+
+	function pin(item: LogFoodItem) {
+		pinned = item;
+		expandedKey = item.key;
+		servings = item.lastServings ?? 1;
+	}
+
+	// ── Data ───────────────────────────────────────────────────────────
+	const recipesQuery = useLiveQuery(() => recipeService.allRecipes(), [] as DexieRecipe[]);
+	const recipes = $derived(recipesQuery.value);
+
+	const favoritesQuery = useLiveQuery(() => foodService.favorites(), [] as DexieFood[]);
+	const searchQuery = useLiveQuery(
+		() => foodService.search(tab === 'all' ? query : '', { limit: 100 }),
+		[] as DexieFood[]
+	);
+
+	let recentFoods = $state<Array<{ id: string; name: string; lastServings?: number }>>([]);
+	let recentLoaded = $state(false);
+	const recentMirror = useLiveQuery(
+		() => foodService.foodsByIds(recentFoods.map((f) => f.id)),
+		[] as DexieFood[]
+	);
+
+	async function loadRecent() {
+		try {
+			const { data } = await api.GET('/api/foods/recent');
+			if (data) recentFoods = data.foods ?? [];
+		} catch (err) {
+			if (dev) console.warn('Failed to load recent foods:', err);
+			if (navigator.onLine)
+				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.loadRecent' } });
+		} finally {
+			recentLoaded = true;
+		}
+	}
+
+	const goalsQuery = useLiveQuery(() => goalsService.goals(), undefined);
+	const entriesQuery = useLiveQuery(() => entryService.entriesByDate(date), [] as DexieFoodEntry[]);
+	const prefsQuery = useLiveQuery(() => preferencesService.preferences(), undefined);
+	const customMealsQuery = useLiveQuery(() => mealTypeService.mealTypes(), []);
+
+	const remainingKcal = $derived.by(() => {
+		const goal = goalsQuery.value?.calorieGoal;
+		if (!goal) return null;
+		return goal - sumEntries(entriesQuery.value).calories;
+	});
+
+	const mealOptions = $derived(
+		orderMealTypes(
+			[...DEFAULT_MEAL_TYPES, ...customMealsQuery.value.map((mt: { name: string }) => mt.name)],
+			prefsQuery.value?.mealOrder
+		)
+	);
+
+	// ── Online search (catalog, then Open Food Facts when sparse) ─────
+	let catalogResults = $state<CatalogHit[]>([]);
+	let offResults = $state<OffHit[]>([]);
+	let onlineLoading = $state(false);
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	const OFF_FALLBACK_THRESHOLD = 5;
+
+	$effect(() => {
+		const term = query.trim();
+		const active = logFood.open && tab === 'all';
+		clearTimeout(searchTimer);
+		if (!active || term.length < 2) {
+			catalogResults = [];
+			offResults = [];
+			onlineLoading = false;
+			return;
+		}
+		onlineLoading = true;
+		searchTimer = setTimeout(() => {
+			void untrack(() => runOnlineSearch(term));
+		}, 300);
+	});
+
+	async function runOnlineSearch(term: string) {
+		const localCount = searchQuery.value.length;
+		try {
+			const { data } = await api.GET('/api/catalog/search', { params: { query: { q: term } } });
+			if (term === query.trim()) catalogResults = (data?.results ?? []) as CatalogHit[];
+		} catch (err) {
+			if (navigator.onLine)
+				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.catalogSearch' } });
+			catalogResults = [];
+		}
+		if (term !== query.trim()) return;
+		if (localCount + catalogResults.length >= OFF_FALLBACK_THRESHOLD) {
+			offResults = [];
+			onlineLoading = false;
+			return;
+		}
+		try {
+			const { data } = await api.GET('/api/openfoodfacts/search', {
+				params: { query: { q: term } }
+			});
+			if (term === query.trim()) offResults = (data?.results ?? []) as OffHit[];
+		} catch (err) {
+			if (navigator.onLine)
+				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.offSearch' } });
+			offResults = [];
+		} finally {
+			if (term === query.trim()) onlineLoading = false;
+		}
+	}
+
+	// ── Rows per tab ───────────────────────────────────────────────────
+	const recentItems = $derived.by(() => {
+		const byId = new Map(recentMirror.value.map((f) => [f.id, f]));
+		return recentFoods
+			.map((r) => {
+				const food = byId.get(r.id);
+				return food ? foodItem(food, r.lastServings) : null;
+			})
+			.filter((item): item is LogFoodItem => item !== null);
+	});
+
+	const favoriteItems = $derived([
+		...favoritesQuery.value.map((f) => foodItem(f)),
+		...recipes.filter((r) => r.isFavorite).map(recipeItem)
+	]);
+
+	const matchesQuery = (item: LogFoodItem) =>
+		!query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase());
+
+	const listItems = $derived.by((): LogFoodItem[] => {
+		if (tab === 'recent') return recentItems.filter(matchesQuery);
+		if (tab === 'favorites') return favoriteItems.filter(matchesQuery);
+		if (tab === 'recipes') return filterRecipes(recipes, query).map(recipeItem);
+		return searchQuery.value.map((f) => foodItem(f));
+	});
+
+	// With a query, All foods also lists the recipes that match, as on mobile.
+	const recipeMatches = $derived(
+		tab === 'all' && query.trim() ? filterRecipes(recipes, query).map(recipeItem) : []
+	);
+
+	const onlineItems = $derived.by((): LogFoodItem[] => {
+		if (tab !== 'all') return [];
+		const localIds = new Set(listItems.map((i) => i.name.toLowerCase()));
+		return [
+			...catalogResults.map((hit) => ({
+				key: `catalog:${hit.id}`,
+				kind: 'catalog' as const,
+				id: hit.id,
+				name: hit.name,
+				brand: hit.brand,
+				calories: null,
+				protein: null,
+				carbs: null,
+				fat: null,
+				fiber: null,
+				servingSize: null,
+				servingUnit: null,
+				source: m.catalog_source_badge({ source: hit.source })
+			})),
+			...offResults.map((hit) => ({
+				key: `off:${hit.barcode}`,
+				kind: 'off' as const,
+				id: hit.barcode,
+				name: hit.name,
+				brand: hit.brand,
+				calories: null,
+				protein: null,
+				carbs: null,
+				fat: null,
+				fiber: null,
+				servingSize: null,
+				servingUnit: null,
+				source: m.add_food_off_badge()
+			}))
+		].filter((item) => !localIds.has(item.name.toLowerCase()));
+	});
+
+	const visible = (items: LogFoodItem[]) =>
+		pinned ? items.filter((item) => item.key !== pinned?.key) : items;
+
+	// ── Actions ────────────────────────────────────────────────────────
+	/** Online hits become foods first; returns the item to log or expand. */
+	async function resolve(item: LogFoodItem): Promise<LogFoodItem | null> {
+		if (item.kind === 'food' || item.kind === 'recipe') return item;
+		const food =
+			item.kind === 'catalog'
+				? await foodService.saveFromCatalog(item.id)
+				: await foodService.saveFromOFF(item.id);
+		if (!food) {
+			toast.error(
+				item.kind === 'catalog' ? m.add_food_catalog_add_failed() : m.add_food_off_add_failed()
+			);
+			return null;
+		}
+		return foodItem(food as DexieFood);
+	}
+
+	async function toggle(item: LogFoodItem) {
+		if (expandedKey === item.key) {
+			expandedKey = null;
+			return;
+		}
+		if (item.kind === 'catalog' || item.kind === 'off') {
+			busyKey = item.key;
+			const resolved = await resolve(item);
+			busyKey = null;
+			if (resolved) pin(resolved);
+			return;
+		}
+		expandedKey = item.key;
+		servings = item.lastServings ?? 1;
+	}
+
+	async function log(item: LogFoodItem, amount: number) {
+		busyKey = item.key;
+		try {
+			const resolved = await resolve(item);
+			if (!resolved) return;
+			await entryService.create({
+				...(resolved.kind === 'recipe' ? { recipeId: resolved.id } : { foodId: resolved.id }),
+				mealType,
+				servings: amount,
+				date,
+				eatenAt: timeToIsoString(currentTime24h(), date) ?? undefined
+			});
+			toast.success(m.ledger_logged({ name: resolved.name, meal: mealType }));
+			if (expandedKey === item.key || expandedKey === resolved.key) expandedKey = null;
+			if (pinned && (pinned.key === item.key || pinned.key === resolved.key)) pinned = null;
+		} catch (err) {
+			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.log', key: item.key } });
+			toast.error(m.ledger_log_failed({ name: item.name }));
+		} finally {
+			busyKey = null;
+		}
+	}
+
+	async function logQuick(payload: QuickLogPayload, eatenTime: string) {
+		try {
+			await entryService.create({
+				mealType,
+				servings: 1,
+				date,
+				eatenAt: timeToIsoString(eatenTime, date) ?? undefined,
+				...payload
+			});
+			toast.success(
+				m.ledger_logged({ name: payload.quickName ?? m.add_food_tab_quick(), meal: mealType })
+			);
+			view = 'list';
+		} catch (err) {
+			Sentry.captureException(err, { extra: { context: 'LogFoodSheet.logQuick' } });
+			toast.error(m.ledger_log_failed({ name: payload.quickName ?? m.add_food_tab_quick() }));
+		}
+	}
+
+	function setTab(next: string) {
+		tab = next as Tab;
+		expandedKey = pinned?.key ?? null;
+	}
+
+	// Typing on Recent or Favorites searches everything, as on mobile.
+	function onSearchInput() {
+		if (query.trim() && (tab === 'recent' || tab === 'favorites')) tab = 'all';
+	}
+
+	function createFood() {
+		logFood.open = false;
+		requestQuickAction({ type: 'new-food' });
+		void goto('/foods');
+	}
+
+	// ── Scanning ───────────────────────────────────────────────────────
+	let scannedBarcode: string | null = null;
+	let scanFromSheet = false;
+	let reopenAfterScan: { mealType: string; date: string } = { mealType: '', date: '' };
+
+	function startScan(fromSheet = true) {
+		reopenAfterScan = { mealType, date };
+		scanFromSheet = fromSheet;
+		logFood.open = false;
+		scannedBarcode = null;
+		scanOpen = true;
+	}
+
+	async function afterScan() {
+		const barcode = scannedBarcode;
+		scannedBarcode = null;
+		const back = reopenAfterScan;
+		if (!barcode) {
+			// Cancelled: back to the sheet only if the scan started there.
+			if (scanFromSheet) openLogFood(back);
+			return;
+		}
+		try {
+			const food = await foodService.findByBarcode(barcode);
+			if (food) {
+				openLogFood({ ...back, foodId: food.id });
+				return;
+			}
+			const { data } = await api.GET('/api/catalog/barcode/{code}', {
+				params: { path: { code: barcode } }
+			});
+			if (data?.found && data.result) {
+				const saved = await foodService.saveFromCatalog((data.result as { id: string }).id);
+				if (saved) {
+					openLogFood({ ...back, foodId: saved.id });
+					return;
+				}
+			}
+		} catch (err) {
+			Sentry.captureException(err, { extra: { barcode } });
+		}
+		void goto(`/foods?barcode=${encodeURIComponent(barcode)}`);
+	}
+
+	const dayValue = $derived(parseDate(date));
+	const isToday = $derived(date === today());
+	const eyebrow = $derived(
+		isToday ? m.ledger_log_to() : `${m.ledger_log_to()} · ${headerDayLabel(date)}`
+	);
+
+	const tabs = $derived([
+		{ id: 'recent', label: m.add_food_tab_recent() },
+		{ id: 'favorites', label: m.add_food_tab_favorites() },
+		{ id: 'all', label: m.ledger_tab_all() },
+		{ id: 'recipes', label: m.add_food_tab_recipes() }
+	]);
+</script>
+
+{#snippet row(item: LogFoodItem)}
+	<LogFoodItemRow
+		{item}
+		expanded={expandedKey === item.key}
+		{servings}
+		{remainingKcal}
+		busy={busyKey === item.key}
+		onToggle={() => toggle(item)}
+		onQuickAdd={() => log(item, 1)}
+		onServingsChange={(v) => (servings = v)}
+		onAdd={() => log(item, servings)}
+	/>
+{/snippet}
+
+{#snippet header()}
+	<div class="flex items-start justify-between gap-2">
+		<div class="flex min-w-0 flex-col gap-0.5">
+			<p class="type-eyebrow truncate text-ink-secondary">
+				{view === 'quick' ? `${eyebrow} · ${mealType}` : eyebrow}
+			</p>
+			{#if view === 'quick'}
+				<p class="type-title truncate text-ink">{m.ledger_quick_entry()}</p>
+			{:else}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<button
+								{...props}
+								type="button"
+								class="type-title -ml-1 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1 text-ink hover:bg-raised"
+								aria-label="{m.ledger_pick_meal()}: {mealType}"
+							>
+								<span class="truncate">{mealType}</span>
+								<ChevronDown class="size-[18px] shrink-0" strokeWidth={2} />
+							</button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="start" class="min-w-48">
+						<DropdownMenu.RadioGroup bind:value={mealType}>
+							{#each mealOptions as option (option)}
+								<DropdownMenu.RadioItem value={option}>{option}</DropdownMenu.RadioItem>
+							{/each}
+						</DropdownMenu.RadioGroup>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/if}
+		</div>
+		<div class="-mr-3 flex shrink-0 items-center">
+			{#if view === 'quick'}
+				<HeaderTextAction dismiss onclick={() => (view = 'list')}>
+					<ChevronLeft class="-ml-1 size-4" />{m.common_back()}
+				</HeaderTextAction>
+			{:else}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<HeaderAction {...props} label={m.ledger_more_ways()} icon={Ellipsis} />
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="min-w-56">
+						<DropdownMenu.Item onclick={() => (view = 'quick')}>
+							{m.ledger_quick_entry()}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onclick={() => (dayPickerOpen = !dayPickerOpen)}>
+							<span class="flex-1">{m.ledger_choose_date()}</span>
+							<span class="num text-xs text-ink-secondary">
+								{isToday ? m.ledger_today() : headerDayLabel(date)}
+							</span>
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onclick={() => (aiCaptureOpen = true)}>
+							{m.ai_tasks_capture_button()}
+						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/if}
+			<HeaderTextAction dismiss onclick={() => (logFood.open = false)}>
+				{m.ledger_close()}
+			</HeaderTextAction>
+		</div>
+	</div>
+{/snippet}
+
+<ResponsiveModal bind:open={logFood.open} title={m.ledger_log_food()} openFull {header}>
+	{#if view === 'quick'}
+		<QuickFoodEntry onSubmit={logQuick} />
+	{:else}
+		<div class="flex flex-col gap-[18px]">
+			{#if dayPickerOpen}
+				<div class="flex justify-center rounded-xl border border-hairline">
+					<Calendar
+						type="single"
+						value={dayValue}
+						onValueChange={(value: DateValue | undefined) => {
+							if (!value) return;
+							date = value.toString();
+							dayPickerOpen = false;
+							void entryService.refresh(date);
+						}}
+					/>
+				</div>
+			{/if}
+			<div class="flex gap-2.5">
+				<OutlinedField
+					class="flex-1"
+					icon={Search}
+					type="search"
+					placeholder={m.add_food_search_placeholder()}
+					label={m.add_food_search_placeholder()}
+					bind:value={query}
+					bind:ref={searchField}
+					oninput={onSearchInput}
+				>
+					{#snippet trailing()}
+						{#if query}
+							<button
+								type="button"
+								class="-mr-2 flex size-9 items-center justify-center rounded-md text-ink-secondary hover:text-ink"
+								aria-label={m.ledger_clear_search()}
+								onclick={() => {
+									query = '';
+									searchField?.focus();
+								}}
+							>
+								<X class="size-4" />
+							</button>
+						{/if}
+					{/snippet}
+				</OutlinedField>
+				<button
+					type="button"
+					class="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink transition-colors hover:bg-ink/88"
+					aria-label={m.ledger_scan()}
+					onclick={() => startScan()}
+				>
+					<ScanBarcode class="size-[22px]" strokeWidth={2} />
+				</button>
+			</div>
+
+			<UnderlineTabs
+				{tabs}
+				value={tab}
+				onChange={setTab}
+				label={m.ledger_log_food()}
+				idPrefix="log-food"
+			/>
+
+			<div
+				class="-mt-[18px] flex flex-col"
+				role="tabpanel"
+				id="log-food-panel-{tab}"
+				aria-labelledby="log-food-tab-{tab}"
+			>
+				{#if pinned}
+					<div class="pt-3 pb-1">{@render row(pinned)}</div>
+				{/if}
+				{#each visible(listItems) as item (item.key)}
+					{@render row(item)}
+				{/each}
+
+				{#if visible(listItems).length === 0 && !pinned}
+					{#if tab === 'recent' && !recentLoaded}
+						<p class="type-label py-6 text-ink-secondary">{m.add_food_loading()}</p>
+					{:else if query.trim() && tab === 'all' && !onlineLoading && onlineItems.length === 0 && recipeMatches.length === 0}
+						<EmptyState
+							title={m.ledger_no_matches({ query: query.trim() })}
+							message={m.ledger_no_matches_hint()}
+						>
+							{#snippet actions()}
+								<Button variant="outline" size="sm" onclick={() => startScan()}
+									>{m.ledger_scan()}</Button
+								>
+								<Button variant="outline" size="sm" onclick={createFood}>
+									{m.ledger_create_food()}
+								</Button>
+							{/snippet}
+						</EmptyState>
+					{:else if tab !== 'all'}
+						<p class="type-label py-6 text-ink-secondary">
+							{tab === 'recent'
+								? m.add_food_no_recent()
+								: tab === 'favorites'
+									? m.add_food_no_favorites()
+									: m.add_food_no_recipes()}
+						</p>
+					{/if}
+				{/if}
+
+				{#if recipeMatches.length > 0}
+					<SectionHeader title={m.add_food_tab_recipes()} level={3} class="mt-6" />
+					{#each visible(recipeMatches) as item (item.key)}
+						{@render row(item)}
+					{/each}
+				{/if}
+
+				{#if tab === 'all' && query.trim().length >= 2}
+					{#if onlineItems.length > 0}
+						<SectionHeader title={m.add_food_catalog_section()} level={3} class="mt-6" />
+						{#each visible(onlineItems) as item (item.key)}
+							{@render row(item)}
+						{/each}
+					{/if}
+					{#if onlineLoading}
+						<p class="type-label py-4 text-ink-secondary" aria-live="polite">
+							{m.add_food_catalog_searching()}
+						</p>
+					{/if}
+				{/if}
+			</div>
+		</div>
+	{/if}
+</ResponsiveModal>
+
+<BarcodeScanModal
+	bind:open={scanOpen}
+	onClose={() => (scanOpen = false)}
+	onBarcode={(code) => (scannedBarcode = code)}
+	onClosed={afterScan}
+/>
+<AiTaskCaptureModal bind:open={aiCaptureOpen} />

@@ -1,140 +1,170 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/manrope';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
 
+/* The `dark` class is set on <html> before first paint by the inline script in
+   app.html (System follows prefers-color-scheme; Light/Dark are a device-local
+   choice in Settings, see $lib/stores/theme.svelte.ts). */
 @custom-variant dark (&:is(.dark *));
 
 html {
 	scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
+
+/*
+ * Ledger tokens. One source for every colour in the app; screens use the
+ * Tailwind utilities generated from them (bg-ground, text-ink, border-hairline,
+ * text-ledger-accent, bg-protein ...) and never hex values.
+ */
 :root {
-	--radius: 1rem;
+	color-scheme: light;
 
-	/* Core surfaces */
-	--background: oklch(0.984 0.003 229);
-	--foreground: oklch(0.224 0.005 220);
+	--ground: #ffffff;
+	--ink: #0e1116;
+	--on-ink: #ffffff;
+	--ink-secondary: #5b6470;
+	--ink-tertiary: #9aa2ac;
+	--hairline: #e6e9ed;
+	--raised: #f3f5f7;
+	--ledger-accent: #1d4ed8;
+	--protein: #dc2626;
+	--carbs: #ea580c;
+	--fat: #eab308;
+	--fiber: #16a34a;
+	--positive: #15803d;
+	--positive-band: #bbf7d0;
+	--warning: #b45309;
+	--destructive: #dc2626;
+	--on-destructive: #ffffff;
 
-	/* Card = surface-container-lowest (white) */
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.224 0.005 220);
+	--radius: 10px;
 
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.224 0.005 220);
+	/* shadcn-svelte roles, mapped onto Ledger. */
+	--background: var(--ground);
+	--foreground: var(--ink);
+	--card: var(--ground);
+	--card-foreground: var(--ink);
+	--popover: var(--ground);
+	--popover-foreground: var(--ink);
+	--primary: var(--ink);
+	--primary-foreground: var(--on-ink);
+	--secondary: var(--raised);
+	--secondary-foreground: var(--ink);
+	--muted: var(--raised);
+	--muted-foreground: var(--ink-secondary);
+	/* shadcn's "accent" is the hover/highlight surface, not the Ledger accent. */
+	--accent: var(--raised);
+	--accent-foreground: var(--ink);
+	--border: var(--hairline);
+	--input: var(--ink);
+	--ring: var(--ledger-accent);
 
-	/* Primary = vitality green */
-	--primary: oklch(0.469 0.121 153);
-	--primary-foreground: oklch(1 0 0);
+	/* Charts: ink and hairlines, with the accent as the one meaningful colour. */
+	--chart-1: var(--ink);
+	--chart-2: var(--ledger-accent);
+	--chart-3: var(--ink-tertiary);
+	--chart-4: var(--ink-secondary);
+	--chart-5: var(--destructive);
 
-	/* Secondary = surface-container-high for button backgrounds */
-	--secondary: oklch(0.93 0.003 229);
-	--secondary-foreground: oklch(0.481 0.038 250);
+	--sidebar: var(--ground);
+	--sidebar-foreground: var(--ink);
+	--sidebar-primary: var(--ink);
+	--sidebar-primary-foreground: var(--on-ink);
+	--sidebar-accent: var(--raised);
+	--sidebar-accent-foreground: var(--ink);
+	--sidebar-border: var(--hairline);
+	--sidebar-ring: var(--ring);
 
-	/* Muted = surface-container */
-	--muted: oklch(0.948 0.003 229);
-	--muted-foreground: oklch(0.566 0.028 147);
-
-	/* Accent = surface-container-low */
-	--accent: oklch(0.966 0.003 229);
-	--accent-foreground: oklch(0.224 0.005 220);
-
-	/* Destructive */
-	--destructive: oklch(0.506 0.193 28);
-
-	/* Borders: ghost borders per spec (outline-variant at 15%) */
-	--border: oklch(0.825 0.028 145 / 15%);
-	--input: oklch(0.825 0.028 145 / 50%);
-	--ring: oklch(0.469 0.121 153);
-
-	/* Charts */
-	--chart-1: oklch(0.469 0.121 153);
-	--chart-2: oklch(0.479 0.113 242);
-	--chart-3: oklch(0.746 0.181 152);
-	--chart-4: oklch(0.481 0.038 250);
-	--chart-5: oklch(0.506 0.193 28);
-
-	/* Sidebar */
-	--sidebar: oklch(0.966 0.003 229);
-	--sidebar-foreground: oklch(0.224 0.005 220);
-	--sidebar-primary: oklch(0.469 0.121 153);
-	--sidebar-primary-foreground: oklch(1 0 0);
-	--sidebar-accent: oklch(0.948 0.003 229);
-	--sidebar-accent-foreground: oklch(0.224 0.005 220);
-	--sidebar-border: oklch(0.825 0.028 145 / 15%);
-	--sidebar-ring: oklch(0.469 0.121 153);
-
-	/* Design system custom tokens */
-	--primary-container: oklch(0.746 0.181 152);
-	--tertiary: oklch(0.479 0.113 242);
-	--outline-variant: oklch(0.825 0.028 145);
-	--surface-container-low: oklch(0.966 0.003 229);
-	--surface-container: oklch(0.948 0.003 229);
-	--surface-container-high: oklch(0.93 0.003 229);
-	--surface-container-highest: oklch(0.915 0.003 229);
+	/* Deprecated aliases from the previous palette, kept only so unconverted
+	   screens still render; remove each once nothing uses it. */
+	--tertiary: var(--ledger-accent);
+	--outline-variant: var(--hairline);
+	--surface-container-low: var(--raised);
+	--surface-container: var(--raised);
 }
 
 .dark {
-	--background: oklch(0.178 0.005 220);
-	--foreground: oklch(0.966 0.003 229);
+	color-scheme: dark;
 
-	--card: oklch(0.22 0.006 220);
-	--card-foreground: oklch(0.966 0.003 229);
-
-	--popover: oklch(0.22 0.006 220);
-	--popover-foreground: oklch(0.966 0.003 229);
-
-	--primary: oklch(0.746 0.181 152);
-	--primary-foreground: oklch(0.178 0.005 220);
-
-	--secondary: oklch(0.28 0.01 220);
-	--secondary-foreground: oklch(0.966 0.003 229);
-
-	--muted: oklch(0.28 0.01 220);
-	--muted-foreground: oklch(0.63 0.02 145);
-
-	--accent: oklch(0.28 0.01 220);
-	--accent-foreground: oklch(0.966 0.003 229);
-
-	--destructive: oklch(0.704 0.15 28);
-
-	--border: oklch(1 0 0 / 8%);
-	--input: oklch(1 0 0 / 12%);
-	--ring: oklch(0.746 0.181 152);
-
-	--chart-1: oklch(0.746 0.181 152);
-	--chart-2: oklch(0.579 0.113 242);
-	--chart-3: oklch(0.469 0.121 153);
-	--chart-4: oklch(0.581 0.038 250);
-	--chart-5: oklch(0.704 0.15 28);
-
-	--sidebar: oklch(0.22 0.006 220);
-	--sidebar-foreground: oklch(0.966 0.003 229);
-	--sidebar-primary: oklch(0.746 0.181 152);
-	--sidebar-primary-foreground: oklch(0.178 0.005 220);
-	--sidebar-accent: oklch(0.28 0.01 220);
-	--sidebar-accent-foreground: oklch(0.966 0.003 229);
-	--sidebar-border: oklch(1 0 0 / 8%);
-	--sidebar-ring: oklch(0.746 0.181 152);
-
-	--primary-container: oklch(0.469 0.121 153);
-	--tertiary: oklch(0.579 0.113 242);
-	--outline-variant: oklch(0.4 0.02 145);
-	--surface-container-low: oklch(0.24 0.006 220);
-	--surface-container: oklch(0.26 0.006 220);
-	--surface-container-high: oklch(0.28 0.01 220);
-	--surface-container-highest: oklch(0.3 0.01 220);
+	--ground: #0c0e11;
+	--ink: #f2f4f6;
+	--on-ink: #0c0e11;
+	--ink-secondary: #9ba4af;
+	--ink-tertiary: #5d6672;
+	--hairline: #252a31;
+	--raised: #171b20;
+	--ledger-accent: #7ca8ff;
+	--protein: #f87171;
+	--carbs: #fb923c;
+	--fat: #facc15;
+	--fiber: #4ade80;
+	--positive: #4ade80;
+	--positive-band: #14532d;
+	--warning: #fbbf24;
+	--destructive: #f87171;
+	--on-destructive: #0c0e11;
 }
 
 @theme inline {
-	--font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
-	--font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+	--font-sans: 'Geist Variable', 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-heading: var(--font-sans);
+	--font-mono:
+		'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
-	--radius-2xl: 2rem;
+	/* Radii: 10 for controls, 12 for large blocks. Nothing rounder except
+	   circles (rounded-full). */
+	--radius-xs: 4px;
+	--radius-sm: 6px;
+	--radius-md: 8px;
+	--radius-lg: 10px;
+	--radius-xl: 12px;
+	--radius-2xl: 12px;
+	--radius-3xl: 12px;
+	--radius-4xl: 12px;
+
+	/* No shadows or elevation anywhere. */
+	--shadow-2xs: 0 0 #0000;
+	--shadow-xs: 0 0 #0000;
+	--shadow-sm: 0 0 #0000;
+	--shadow-md: 0 0 #0000;
+	--shadow-lg: 0 0 #0000;
+	--shadow-xl: 0 0 #0000;
+	--shadow-2xl: 0 0 #0000;
+	--inset-shadow-2xs: 0 0 #0000;
+	--inset-shadow-xs: 0 0 #0000;
+	--inset-shadow-sm: 0 0 #0000;
+	--drop-shadow-xs: 0 0 #0000;
+	--drop-shadow-sm: 0 0 #0000;
+	--drop-shadow-md: 0 0 #0000;
+	--drop-shadow-lg: 0 0 #0000;
+	--drop-shadow-xl: 0 0 #0000;
+	--drop-shadow-2xl: 0 0 #0000;
+
+	--color-ground: var(--ground);
+	--color-ink: var(--ink);
+	--color-on-ink: var(--on-ink);
+	--color-ink-secondary: var(--ink-secondary);
+	--color-ink-tertiary: var(--ink-tertiary);
+	--color-hairline: var(--hairline);
+	--color-raised: var(--raised);
+	--color-ledger-accent: var(--ledger-accent);
+	--color-calories: var(--ledger-accent);
+	--color-protein: var(--protein);
+	--color-carbs: var(--carbs);
+	--color-fat: var(--fat);
+	--color-fiber: var(--fiber);
+	--color-positive: var(--positive);
+	--color-positive-band: var(--positive-band);
+	--color-warning: var(--warning);
+	--color-on-destructive: var(--on-destructive);
+
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -150,6 +180,7 @@ html {
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--on-destructive);
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
@@ -166,21 +197,175 @@ html {
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
-	--color-primary-container: var(--primary-container);
 	--color-tertiary: var(--tertiary);
+	--color-outline-variant: var(--outline-variant);
 	--color-surface-container-low: var(--surface-container-low);
 	--color-surface-container: var(--surface-container);
-	--color-surface-container-high: var(--surface-container-high);
-	--color-surface-container-highest: var(--surface-container-highest);
-	--color-outline-variant: var(--outline-variant);
+}
+
+/*
+ * Ledger type scale. Sizes are in rem so they follow the browser's text size.
+ * Every number uses the mono face: `type-*` mono styles for figures, `num` for
+ * any other number set inline in text.
+ */
+@utility num {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-hero {
+	font-family: var(--font-mono);
+	font-size: 5.75rem;
+	font-weight: 500;
+	letter-spacing: -0.3125rem;
+	line-height: 0.9;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-display {
+	font-family: var(--font-mono);
+	font-size: 4.5rem;
+	font-weight: 500;
+	letter-spacing: -0.25rem;
+	line-height: 0.9;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-figure {
+	font-family: var(--font-mono);
+	font-size: 2.75rem;
+	font-weight: 500;
+	letter-spacing: -0.125rem;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-emphasis {
+	font-family: var(--font-mono);
+	font-size: 1.375rem;
+	font-weight: 500;
+	line-height: 1.1;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-value {
+	font-family: var(--font-mono);
+	font-size: 1.25rem;
+	font-weight: 500;
+	letter-spacing: -0.03125rem;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-title-large {
+	font-family: var(--font-sans);
+	font-size: 1.875rem;
+	font-weight: 600;
+	letter-spacing: -0.05rem;
+	line-height: 1.15;
+}
+
+@utility type-title {
+	font-family: var(--font-sans);
+	font-size: 1.375rem;
+	font-weight: 600;
+	letter-spacing: -0.025rem;
+	line-height: 1.25;
+}
+
+@utility type-unit {
+	font-family: var(--font-sans);
+	font-size: 1.0625rem;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+@utility type-body {
+	font-family: var(--font-sans);
+	font-size: 1rem;
+	font-weight: 400;
+	line-height: 1.4;
+}
+
+@utility type-body-dense {
+	font-family: var(--font-sans);
+	font-size: 0.9375rem;
+	font-weight: 400;
+	line-height: 1.4;
+}
+
+@utility type-row-value {
+	font-family: var(--font-mono);
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-row-value-large {
+	font-family: var(--font-mono);
+	font-size: 0.9375rem;
+	font-weight: 400;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-label {
+	font-family: var(--font-sans);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	line-height: 1.35;
+}
+
+@utility type-meta {
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	font-weight: 400;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+}
+
+@utility type-eyebrow {
+	font-family: var(--font-sans);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.075rem;
+	line-height: 1.35;
+	text-transform: uppercase;
+}
+
+@utility type-tab {
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+@utility type-action {
+	font-family: var(--font-sans);
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+/* A 1.5px rule in ink: under a section header and around outlined controls. */
+@utility border-strong {
+	border-width: 1.5px;
+	border-color: var(--ink);
 }
 
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border outline-ring;
+	}
+	html {
+		background-color: var(--ground);
 	}
 	body {
 		@apply bg-background text-foreground font-sans;
+		font-feature-settings: normal;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
 	}
 	h1,
 	h2,
@@ -189,6 +374,15 @@ html {
 	h5,
 	h6 {
 		font-family: var(--font-heading);
+	}
+	::selection {
+		background-color: var(--ink);
+		color: var(--on-ink);
+	}
+	/* Visible focus for keyboard users everywhere, in both themes. */
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
 	}
 	@media (pointer: coarse) {
 		* {
@@ -227,6 +421,7 @@ html {
 		-webkit-appearance: none;
 		appearance: none;
 		min-width: 0;
+		font-family: var(--font-mono);
 	}
 	input[type='date']::-webkit-date-and-time-value,
 	input[type='time']::-webkit-date-and-time-value,
@@ -236,6 +431,9 @@ html {
 		text-align: left;
 		min-width: 0;
 		margin: 0;
+	}
+	input[type='number'] {
+		font-family: var(--font-mono);
 	}
 	@media (display-mode: standalone) {
 		html {
@@ -254,73 +452,47 @@ html {
 			padding-top: env(safe-area-inset-top);
 			padding-right: env(safe-area-inset-right);
 			padding-left: env(safe-area-inset-left);
-			/* Note: padding-bottom is NOT set here because:
-			   - The bottom tab bar handles its own safe area with pb-[env(safe-area-inset-bottom)]
-			   - Main content uses pb-20 to account for tab bar height
-			   - Adding body padding-bottom would double-count the safe area */
+			/* Note: padding-bottom is NOT set here because the Ledger tab bar
+			   handles its own safe area and the shell pads the content for it. */
 		}
 	}
 }
 
-/* Toast base styling */
+/* Toasts: a flat ink chip; errors and warnings are outlined in their colour. */
 [data-sonner-toaster] [data-sonner-toast] {
-	--normal-bg: var(--color-card) !important;
-	--normal-border: var(--color-border) !important;
-	--normal-text: var(--color-card-foreground) !important;
+	--normal-bg: var(--ink) !important;
+	--normal-border: var(--ink) !important;
+	--normal-text: var(--on-ink) !important;
+	--success-bg: var(--ink) !important;
+	--success-border: var(--ink) !important;
+	--success-text: var(--on-ink) !important;
+	--info-bg: var(--ink) !important;
+	--info-border: var(--ink) !important;
+	--info-text: var(--on-ink) !important;
+	--warning-bg: var(--ground) !important;
+	--warning-border: var(--warning) !important;
+	--warning-text: var(--ink) !important;
+	--error-bg: var(--ground) !important;
+	--error-border: var(--destructive) !important;
+	--error-text: var(--ink) !important;
 	font-family: var(--font-sans) !important;
-	box-shadow:
-		0 4px 24px oklch(0 0 0 / 6%),
-		0 1px 4px oklch(0 0 0 / 4%) !important;
-	border-radius: var(--radius-md) !important;
+	font-size: 0.875rem !important;
+	box-shadow: none !important;
+	border-radius: 10px !important;
 }
-
-/* Toast color variants — light */
-[data-sonner-toast][data-type='success'] {
-	--normal-bg: oklch(0.97 0.03 152) !important;
-	--normal-border: oklch(0.88 0.06 152) !important;
-	--normal-text: oklch(0.32 0.08 152) !important;
-}
-[data-sonner-toast][data-type='info'] {
-	--normal-bg: oklch(0.97 0.025 242) !important;
-	--normal-border: oklch(0.88 0.05 242) !important;
-	--normal-text: oklch(0.32 0.06 242) !important;
-}
+[data-sonner-toast][data-type='error'],
 [data-sonner-toast][data-type='warning'] {
-	--normal-bg: oklch(0.97 0.035 85) !important;
-	--normal-border: oklch(0.88 0.07 85) !important;
-	--normal-text: oklch(0.35 0.1 85) !important;
+	border-width: 1.5px !important;
 }
-[data-sonner-toast][data-type='error'] {
-	--normal-bg: oklch(0.97 0.03 25) !important;
-	--normal-border: oklch(0.88 0.06 25) !important;
-	--normal-text: oklch(0.35 0.12 25) !important;
+[data-sonner-toast] [data-description] {
+	opacity: 0.75;
 }
-
-/* Toast color variants — dark */
-.dark [data-sonner-toaster] [data-sonner-toast] {
-	box-shadow:
-		0 4px 24px oklch(0 0 0 / 25%),
-		0 1px 4px oklch(0 0 0 / 15%) !important;
-}
-.dark [data-sonner-toast][data-type='success'] {
-	--normal-bg: oklch(0.23 0.04 152) !important;
-	--normal-border: oklch(0.32 0.06 152) !important;
-	--normal-text: oklch(0.82 0.06 152) !important;
-}
-.dark [data-sonner-toast][data-type='info'] {
-	--normal-bg: oklch(0.23 0.035 242) !important;
-	--normal-border: oklch(0.32 0.05 242) !important;
-	--normal-text: oklch(0.82 0.05 242) !important;
-}
-.dark [data-sonner-toast][data-type='warning'] {
-	--normal-bg: oklch(0.23 0.04 85) !important;
-	--normal-border: oklch(0.32 0.06 85) !important;
-	--normal-text: oklch(0.82 0.06 85) !important;
-}
-.dark [data-sonner-toast][data-type='error'] {
-	--normal-bg: oklch(0.23 0.04 25) !important;
-	--normal-border: oklch(0.32 0.06 25) !important;
-	--normal-text: oklch(0.82 0.06 25) !important;
+[data-sonner-toast] [data-button] {
+	background: transparent !important;
+	color: inherit !important;
+	font-weight: 600 !important;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 /* View transition animations */
@@ -346,5 +518,12 @@ html {
 	::view-transition-old(root),
 	::view-transition-new(root) {
 		animation: none;
+	}
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
 	}
 }

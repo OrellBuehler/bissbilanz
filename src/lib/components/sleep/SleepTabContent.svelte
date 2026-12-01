@@ -15,6 +15,9 @@
 	import { daysAgo } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 
+	/** The Insights range; the sleep page leaves it unset (each card's own window). */
+	let { rangeDays }: { rangeDays?: number } = $props();
+
 	const live = useLiveQuery(() => sleepService.entries(), [] as DexieSleepEntry[]);
 	const entries = $derived(live.value);
 
@@ -113,5 +116,5 @@
 		</Card.Content>
 	</Card.Root>
 
-	<AnalyticsGroupSection group="sleep-insights" />
+	<AnalyticsGroupSection group="sleep-insights" {rangeDays} />
 </div>

@@ -8,17 +8,30 @@ test.beforeEach(async ({ page }) => {
 	await resetAndSeed();
 	await prepare(page, { fixedClock: true });
 	await gotoReady(page, DAY);
-	await page.getByRole('button', { name: 'Add Food' }).nth(2).click();
+	await page.getByRole('button', { name: 'Add to Lunch' }).click();
 	await expect(page.getByPlaceholder('Search foods...')).toBeVisible();
 });
 
-test('picker lists the food database', async ({ page }) => {
+test('Log food opens on recent foods for the chosen meal', async ({ page }) => {
+	const sheet = page.getByRole('dialog');
+	await expect(sheet.getByText('Log to', { exact: true })).toBeVisible();
+	await expect(sheet.getByRole('button', { name: 'Choose meal: Lunch' })).toBeVisible();
+	await expect(sheet.getByRole('tab', { name: 'Recent' })).toHaveAttribute('aria-selected', 'true');
+	await expect(sheet.getByRole('button', { name: /^Chicken Breast/ })).toBeVisible();
+});
+
+test('All foods lists the food database', async ({ page }) => {
+	await page.getByRole('tab', { name: 'All foods' }).click();
 	await expect(page.getByText('Basmati Rice')).toBeVisible();
 	await expect(page).toHaveScreenshot('food-picker.png');
 });
 
-test('searching narrows the picker', async ({ page }) => {
+test('searching narrows the list', async ({ page }) => {
 	await page.getByPlaceholder('Search foods...').fill('Apple');
+	await expect(page.getByRole('tab', { name: 'All foods' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
 	await expect(page.getByText('Apple').first()).toBeVisible();
 	await expect(page.getByText('Basmati Rice')).toHaveCount(0);
 	await expect(page).toHaveScreenshot('food-picker-search.png');
@@ -27,13 +40,18 @@ test('searching narrows the picker', async ({ page }) => {
 test('a search without a match shows the empty state', async ({ page }) => {
 	await page.getByPlaceholder('Search foods...').fill('zzzzzz');
 	await expect(page.getByText('Basmati Rice')).toHaveCount(0);
+	await expect(page.getByText('No foods match “zzzzzz”')).toBeVisible();
 	await expect(page).toHaveScreenshot('food-picker-no-results.png');
 });
 
-test('choosing a food moves on to the amount step', async ({ page }) => {
+test('tapping a food expands it in place with the amount and Add', async ({ page }) => {
 	await page.getByPlaceholder('Search foods...').fill('Apple');
-	await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+	await page
+		.getByRole('button', { name: /^Apple/ })
+		.first()
+		.click();
+	const sheet = page.getByRole('dialog');
+	await expect(sheet.getByRole('button', { name: 'Add 100 g' })).toBeVisible();
+	await expect(sheet.getByRole('group', { name: 'Servings' })).toBeVisible();
 	await expect(page).toHaveScreenshot('food-picker-amount.png');
 });

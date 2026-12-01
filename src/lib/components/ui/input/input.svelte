@@ -25,9 +25,8 @@
 		bind:this={ref}
 		data-slot={dataSlot}
 		class={cn(
-			'selection:bg-primary dark:bg-input/30 selection:text-primary-foreground border-input ring-offset-background placeholder:text-muted-foreground flex h-9 w-full min-w-0 rounded-xl border bg-transparent px-3 pt-1.5 text-sm font-medium shadow-none transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50',
-			'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-			'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
+			'border-ink placeholder:text-ink-secondary flex h-11 w-full min-w-0 rounded-[10px] border-[1.5px] bg-ground px-3 pt-2 text-sm text-ink disabled:cursor-not-allowed disabled:border-hairline disabled:text-ink-tertiary file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-ink',
+			'aria-invalid:border-destructive',
 			className
 		)}
 		type="file"
@@ -40,9 +39,8 @@
 		bind:this={ref}
 		data-slot={dataSlot}
 		class={cn(
-			'border-input bg-background selection:bg-primary dark:bg-input/30 selection:text-primary-foreground ring-offset-background placeholder:text-muted-foreground flex h-9 w-full min-w-0 rounded-xl border px-3 py-1 text-base shadow-none transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
-			'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-			'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
+			'border-ink placeholder:text-ink-secondary flex h-11 w-full min-w-0 rounded-[10px] border-[1.5px] bg-ground px-3.5 text-base text-ink disabled:cursor-not-allowed disabled:border-hairline disabled:text-ink-tertiary',
+			'aria-invalid:border-destructive',
 			className
 		)}
 		{type}

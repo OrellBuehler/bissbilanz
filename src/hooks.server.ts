@@ -98,6 +98,13 @@ export async function init() {
 	}
 }
 
+// Besides SvelteKit's default JS and CSS, preload the Latin cut of Geist and
+// Geist Mono: every screen sets text and numbers in them, so fetching them
+// with the CSS avoids a swap from the fallback face on first paint.
+const PRELOADED_FONTS = /\/geist(-mono)?-latin-wght-normal\.[^/]*\.woff2$/;
+const preloadAsset = ({ type, path }: { type: string; path: string }) =>
+	type === 'js' || type === 'css' || (type === 'font' && PRELOADED_FONTS.test(path));
+
 const paraglideHandle: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request: localizedRequest, locale }) => {
 		// Typed read-only since SvelteKit 3, but routes must see the de-localized request.
@@ -105,7 +112,8 @@ const paraglideHandle: Handle = ({ event, resolve }) =>
 		return resolve(event, {
 			transformPageChunk: ({ html }) => {
 				return html.replace('%lang%', locale);
-			}
+			},
+			preload: preloadAsset
 		});
 	});
 

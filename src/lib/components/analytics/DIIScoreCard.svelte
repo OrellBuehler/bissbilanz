@@ -3,6 +3,11 @@
 	import { computeDIIScore, type DIINutrient } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import { round2 } from '$lib/utils/number';
+	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
+	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -53,6 +58,12 @@
 		return computeDIIScore(dailyInputs);
 	});
 
+	const contributorLabel = (key: string) => {
+		if (key === 'fiber') return m.macro_fiber();
+		const def = NUTRIENT_BY_KEY.get(key);
+		return def ? nutrientName(def) : key;
+	};
+
 	const classLabel = $derived.by(() => {
 		const c = result?.classification;
 		if (c === 'anti-inflammatory') return m.analytics_dii_anti();
@@ -60,13 +71,18 @@
 		return m.analytics_dii_pro();
 	});
 
-	const classColor = $derived.by(() => {
+	const classTone = $derived.by((): SectionStatusTone => {
 		const c = result?.classification;
-		if (c === 'anti-inflammatory')
-			return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (c === 'neutral') return 'bg-muted text-muted-foreground';
-		return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+		if (c === 'anti-inflammatory') return 'positive';
+		if (c === 'neutral') return 'secondary';
+		return 'destructive';
 	});
+
+	// Same scale as the mobile apps: −5 to +5, the anti-inflammatory half marked good.
+	const LIMIT = 5;
+	const signed = (value: number) =>
+		value < 0 ? `−${Math.abs(value).toFixed(2)}` : `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
+	const scoreText = $derived(result ? signed(Math.round(result.score * 100) / 100) : '');
 </script>
 
 <InsightCard
@@ -75,44 +91,42 @@
 	headline={m.analytics_dii_headline({
 		score: (Math.round((result?.score ?? 0) * 100) / 100).toFixed(2)
 	})}
+	figure={result ? scoreText : undefined}
+	figureLabel={m.ledger_dii_label()}
+	status={result ? classLabel : undefined}
+	statusTone={classTone}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-rose-500"
 >
 	{#snippet children()}
 		{#if result}
-			<div class="space-y-3">
-				<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {classColor}">
-					{classLabel}
-				</span>
-				{#if result.contributors.length > 0}
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide mb-1">
-							{m.analytics_dii_contributors()}
-						</p>
-						<div class="space-y-1">
-							{#each result.contributors.slice(0, 3) as c (c.nutrient)}
-								<div class="flex items-center justify-between text-xs">
-									<span class="text-muted-foreground capitalize">{c.nutrient}</span>
-									<span
-										class="tabular-nums font-medium {c.impact < 0
-											? 'text-green-600 dark:text-green-400'
-											: 'text-red-600 dark:text-red-400'}"
-									>
-										{c.impact > 0 ? '+' : ''}{round2(c.impact).toFixed(2)}
-									</span>
-								</div>
-							{/each}
-						</div>
-					</div>
-				{/if}
-				<p class="text-[11px] text-muted-foreground">
-					{m.analytics_dii_coverage({
-						pct: Math.round(result.coverageFraction * 100).toString(),
-						band: result.neutralBand.toFixed(2)
-					})} · {m.analytics_dii_source()}
-				</p>
-			</div>
+			<ScaleBar
+				marker={(Math.max(-LIMIT, Math.min(LIMIT, result.score)) + LIMIT) / (2 * LIMIT)}
+				band={[0, 0.5]}
+				ticks={[
+					{ at: 0, label: '−5' },
+					{ at: 0.5, label: '0' },
+					{ at: 1, label: '+5' }
+				]}
+				label={m.ledger_dii_scale({ value: scoreText })}
+			/>
+			{#if result.contributors.length > 0}
+				<div class="flex flex-col">
+					{#each result.contributors.slice(0, 3) as c (c.nutrient)}
+						<LedgerRow
+							label={contributorLabel(c.nutrient)}
+							value={signed(round2(c.impact))}
+							density="dense"
+						/>
+					{/each}
+				</div>
+			{/if}
+			<p class="type-label text-ink-secondary">
+				{m.analytics_dii_coverage({
+					pct: Math.round(result.coverageFraction * 100).toString(),
+					band: result.neutralBand.toFixed(2)
+				})} · {m.analytics_dii_source()}
+			</p>
 		{/if}
 	{/snippet}
 </InsightCard>

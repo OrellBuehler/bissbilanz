@@ -1,48 +1,70 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { resetAndSeed, FIXED_DATE } from '../utils/db';
 import { prepare, gotoReady } from '../utils/app';
 
 const DAY = `/home?date=${FIXED_DATE}`;
+
+const entryRow = (page: Page, name: RegExp) => page.getByRole('button', { name });
 
 test.beforeEach(async ({ page }) => {
 	await resetAndSeed();
 	await prepare(page);
 });
 
-test('dashboard shows seeded totals', async ({ page }) => {
+test('dashboard shows seeded entries and calories left', async ({ page }) => {
 	await gotoReady(page, DAY);
-	await expect(page.getByText('Rolled Oats × 50 g')).toBeVisible();
-	await expect(page.getByText('Greek Yogurt × 150 g')).toBeVisible();
-	await expect(page.getByText('Chicken Breast × 150 g')).toBeVisible();
+	await expect(entryRow(page, /^Rolled Oats\s*50\s*g/)).toBeVisible();
+	await expect(entryRow(page, /^Greek Yogurt\s*150\s*g/)).toBeVisible();
+	await expect(entryRow(page, /^Chicken Breast\s*150\s*g/)).toBeVisible();
+	// 528 eaten of the 2000 goal: the headline is what is left.
 	await expect(page.getByText('528').first()).toBeVisible();
+	await expect(page.getByText('1472')).toBeVisible();
+	await expect(page.getByText('kcal left')).toBeVisible();
 });
 
 test('log a food to a meal and see totals update', async ({ page }) => {
 	await gotoReady(page, DAY);
-	await page.getByRole('button', { name: 'Add Food' }).nth(2).click();
+	await page.getByRole('button', { name: 'Add to Lunch' }).click();
 	await page.getByPlaceholder('Search foods...').fill('Apple');
-	await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByText('Apple × 100 g')).toBeVisible();
+	await page
+		.getByRole('button', { name: /^Apple/ })
+		.first()
+		.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Add 100 g' }).click();
+	await expect(page.getByText('Apple added to Lunch')).toBeVisible();
+	// The sheet stays open for the next food; close it to see the day.
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+	await expect(entryRow(page, /^Apple\s*100\s*g/)).toBeVisible();
 	await expect(page.getByText('580').first()).toBeVisible();
+});
+
+test('the + on a row logs one serving without leaving the list', async ({ page }) => {
+	await gotoReady(page, DAY);
+	await page.getByRole('button', { name: 'Add to Dinner' }).click();
+	await page.getByPlaceholder('Search foods...').fill('Apple');
+	await page.getByRole('button', { name: 'Add one serving of Apple' }).click();
+	await expect(page.getByText('Apple added to Dinner')).toBeVisible();
+	await expect(page.getByPlaceholder('Search foods...')).toBeVisible();
+	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+	await expect(entryRow(page, /^Apple\s*100\s*g/)).toBeVisible();
 });
 
 test('edit an entry changes its servings and totals', async ({ page }) => {
 	await gotoReady(page, DAY);
-	await page.getByText('Chicken Breast × 150 g').click();
+	await entryRow(page, /^Chicken Breast\s*150\s*g/).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
 	await dialog.locator('input').first().fill('2');
 	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByText('Chicken Breast × 200 g')).toBeVisible();
+	await expect(entryRow(page, /^Chicken Breast\s*200\s*g/)).toBeVisible();
 	await expect(page.getByText('610').first()).toBeVisible();
 });
 
 test('delete an entry removes it and lowers totals', async ({ page }) => {
 	await gotoReady(page, DAY);
-	await page.getByText('Chicken Breast × 150 g').click();
+	await entryRow(page, /^Chicken Breast\s*150\s*g/).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-	await expect(page.getByText('Chicken Breast × 150 g')).toHaveCount(0);
+	await expect(entryRow(page, /^Chicken Breast/)).toHaveCount(0);
 	await expect(page.getByText('280').first()).toBeVisible();
 });

@@ -2,10 +2,7 @@
 	import { browser } from '$app/env';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
-	import { PieChart } from 'layerchart';
-	import { ChartContainer, type ChartConfig } from '$lib/components/ui/chart/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
 	import CollapsibleCard from '$lib/components/ui/collapsible-card/CollapsibleCard.svelte';
 	import TrendsChart from '$lib/components/insights/TrendsChart.svelte';
 	import GoalAdherence from '$lib/components/insights/GoalAdherence.svelte';
@@ -23,16 +20,22 @@
 	import { filterDaysWithEntries } from '$lib/utils/insights';
 	import { summarizeGoalAdherence } from '$lib/analytics/goal-adherence';
 	import { weeklyWeightChange } from '$lib/analytics/tdee';
-	import Weight from '@lucide/svelte/icons/weight';
-	import History from '@lucide/svelte/icons/history';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { today, shiftDate, daysAgo, formatDateLabel } from '$lib/utils/dates';
+	import { rangeLabel as formatRange } from '$lib/utils/ledger-dates';
+	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
+	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
 	import { statsService } from '$lib/services/stats-service.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { MEAL_COLORS, DEFAULT_MEAL_COLOR } from '$lib/colors';
 	import MacroValue from '$lib/components/shared/MacroValue.svelte';
-	import { formatKcal, formatGrams, formatKg as formatKgValue } from '$lib/utils/number';
+	import { formatKcal, formatKg as formatKgValue } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import HintCard from '$lib/components/help/HintCard.svelte';
 	import { isDismissed } from '$lib/stores/hints.svelte';
@@ -44,20 +47,40 @@
 
 	let { data: pageData }: { data: PageData } = $props();
 
-	type Tab = 'nutrition' | 'weight' | 'sleep';
-	const activeTab = $derived<Tab>((page.url.searchParams.get('tab') as Tab) ?? 'nutrition');
+	type Tab = 'overview' | 'nutrition' | 'weight' | 'sleep';
+	const TABS: Tab[] = ['overview', 'nutrition', 'weight', 'sleep'];
+	const activeTab = $derived.by<Tab>(() => {
+		const tab = page.url.searchParams.get('tab') as Tab | null;
+		return tab && TABS.includes(tab) ? tab : 'overview';
+	});
 
-	const setTab = (tab: Tab) => {
+	// One range for the whole screen (7/30/90 days), as on mobile; in the URL so
+	// a reload or a shared link keeps it.
+	const RANGES = [7, 30, 90] as const;
+	const rangeDays = $derived.by(() => {
+		const value = Number(page.url.searchParams.get('range'));
+		return (RANGES as readonly number[]).includes(value) ? value : 30;
+	});
+	const hrefWith = (params: Record<string, string>) => {
 		const url = new URL(page.url.href);
-		url.searchParams.set('tab', tab);
-		goto(url.toString(), { reset: false });
+		for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+		return `${url.pathname}${url.search}`;
 	};
+	const setRange = (value: string) =>
+		goto(hrefWith({ range: value }), { replace: true, reset: false });
 
-	const tabs = [
-		{ id: 'nutrition' as Tab, label: m.insights_tab_nutrition },
-		{ id: 'weight' as Tab, label: m.insights_tab_weight },
-		{ id: 'sleep' as Tab, label: m.insights_tab_sleep }
-	];
+	const tabs = $derived([
+		{ id: 'overview', label: m.ledger_tab_overview(), href: hrefWith({ tab: 'overview' }) },
+		{ id: 'nutrition', label: m.insights_tab_nutrition(), href: hrefWith({ tab: 'nutrition' }) },
+		{ id: 'weight', label: m.insights_tab_weight(), href: hrefWith({ tab: 'weight' }) },
+		{ id: 'sleep', label: m.insights_tab_sleep(), href: hrefWith({ tab: 'sleep' }) }
+	]);
+	const rangeOptions = $derived([
+		{ value: '7', label: m.ledger_range_7_short(), description: m.ledger_range_7() },
+		{ value: '30', label: m.ledger_range_30_short(), description: m.ledger_range_30() },
+		{ value: '90', label: m.ledger_range_90_short(), description: m.ledger_range_90() }
+	]);
+	const rangeEyebrow = $derived(formatRange(shiftDate(today(), -(rangeDays - 1)), today()));
 
 	// --- Nutrition tab state ---
 
@@ -169,13 +192,6 @@
 			}))
 	);
 
-	const config = $derived(
-		Object.fromEntries(
-			chartData.map((d) => [d.key, { label: d.label, color: getMealColor(d.key) }])
-		) as ChartConfig
-	);
-
-	const colorRange = $derived(chartData.map((d) => getMealColor(d.key)));
 	const totalCalories = $derived(chartData.reduce((sum, d) => sum + d.value, 0));
 	const hasData = $derived(chartData.length > 0);
 
@@ -203,9 +219,6 @@
 	let chartTo = $state(today());
 
 	const latestEntry = $derived(entries[0] ?? null);
-	const latestTrend = $derived(
-		[...weightChartData].reverse().find((point) => point.moving_avg != null)?.moving_avg ?? null
-	);
 	const formatKg = (value: number | null) => (value == null ? '—' : `${formatKgValue(value)} kg`);
 
 	const loadWeightChart = async () => {
@@ -314,7 +327,21 @@
 	]);
 </script>
 
-<div class="mx-auto max-w-4xl space-y-6">
+<div class="flex flex-col gap-5">
+	<ScreenHeader eyebrow={rangeEyebrow} title={m.nav_insights()}>
+		{#snippet actions()}
+			<SegmentedRange
+				class="mr-3"
+				options={rangeOptions}
+				value={String(rangeDays)}
+				onChange={setRange}
+				label={m.ledger_insights_range()}
+			/>
+		{/snippet}
+	</ScreenHeader>
+
+	<UnderlineTabs {tabs} value={activeTab} label={m.ledger_insights_tabs()} />
+
 	{#if !isDismissed('insights')}
 		<HintCard
 			id="insights"
@@ -324,19 +351,7 @@
 		/>
 	{/if}
 
-	<div class="flex gap-1">
-		{#each tabs as tab}
-			<Button
-				variant={activeTab === tab.id ? 'default' : 'outline'}
-				size="sm"
-				onclick={() => setTab(tab.id)}
-			>
-				{tab.label()}
-			</Button>
-		{/each}
-	</div>
-
-	{#if activeTab === 'nutrition'}
+	{#if activeTab === 'overview'}
 		<InsightsSummary tiles={nutritionTiles} caption={nutritionCaption} />
 
 		<CollapsibleCard title={m.insights_trends()} sectionId="trends">
@@ -386,119 +401,36 @@
 						{m.add_food_loading()}
 					</div>
 				{:else if hasData}
-					<div class="flex flex-col gap-6 md:flex-row md:items-start">
-						<div class="h-[250px] w-full sm:h-[300px] md:w-1/2">
-							<ChartContainer {config} class="h-full w-full aspect-auto">
-								<div class="relative h-full w-full">
-									<PieChart
-										data={chartData}
-										key="key"
-										label="label"
-										value="value"
-										cRange={colorRange}
-										innerRadius={0.6}
-										cornerRadius={4}
-										padAngle={0.02}
-										legend={true}
-										tooltipContext={true}
-										props={{
-											tooltip: {
-												root: {
-													variant: 'none',
-													classes: {
-														root: 'bg-background text-foreground border border-border/50 rounded-lg shadow-xl text-xs px-3 py-2'
-													}
-												},
-												header: { class: 'font-medium text-foreground' },
-												item: {
-													classes: {
-														label: 'text-muted-foreground',
-														value: 'text-foreground font-medium tabular-nums'
-													}
-												}
-											}
-										}}
-									/>
-									<div
-										class="pointer-events-none absolute inset-0 bottom-8 flex flex-col items-center justify-center"
-									>
-										<span class="text-3xl font-bold tabular-nums text-foreground"
-											>{formatKcal(totalCalories)}</span
-										>
-										<span class="text-xs text-muted-foreground">{m.foods_kcal()}</span>
-									</div>
-								</div>
-							</ChartContainer>
+					<!-- Meals as a split bar in ink shades with a row per meal, as on mobile. -->
+					<div class="flex flex-col gap-3">
+						<div class="flex items-baseline gap-2.5">
+							<span class="type-figure text-ink">{formatKcal(totalCalories)}</span>
+							<span class="type-body-dense text-ink">{m.foods_kcal()}</span>
 						</div>
-
-						<div class="w-full md:w-1/2">
-							<div class="space-y-3 sm:hidden">
-								{#each data.filter((d) => d.calories > 0) as row (row.mealType)}
-									{@const pct =
-										totalCalories > 0 ? Math.round((row.calories / totalCalories) * 100) : 0}
-									<div class="rounded-lg border p-3">
-										<div class="flex items-center justify-between">
-											<div class="flex items-center gap-2">
-												<div
-													class="h-3 w-3 rounded-full"
-													style="background-color: {getMealColor(row.mealType)}"
-												></div>
-												<span class="text-sm font-medium">{row.mealType}</span>
-											</div>
-											<span class="text-muted-foreground text-xs tabular-nums">{pct}%</span>
-										</div>
-										<div class="mt-2 flex items-baseline gap-2">
-											<span class="text-sm font-semibold tabular-nums">
-												<MacroValue macro="calories" value={row.calories} unit="kcal" />
-											</span>
-										</div>
-										<div class="mt-1.5 flex gap-3 text-xs tabular-nums">
-											<MacroValue macro="protein" value={row.protein} suffix="P" />
-											<MacroValue macro="carbs" value={row.carbs} suffix="C" />
-											<MacroValue macro="fat" value={row.fat} suffix="F" />
-											<MacroValue macro="fiber" value={row.fiber} suffix="Fi" />
-										</div>
-									</div>
-								{/each}
-							</div>
-							<div class="hidden sm:block">
-								<table class="w-full text-sm">
-									<thead>
-										<tr class="text-muted-foreground border-b text-left">
-											<th class="pb-2 font-medium">{m.insights_meal()}</th>
-											<th class="pb-2 text-right font-medium">{m.macro_calories()}</th>
-											<th class="pb-2 text-right font-medium">{m.macro_protein()}</th>
-											<th class="pb-2 text-right font-medium">{m.macro_carbs()}</th>
-											<th class="pb-2 text-right font-medium">{m.macro_fat()}</th>
-											<th class="pb-2 text-right font-medium">{m.macro_fiber()}</th>
-											<th class="pb-2 text-right font-medium">%</th>
-										</tr>
-									</thead>
-									<tbody>
-										{#each data.filter((d) => d.calories > 0) as row (row.mealType)}
-											{@const pct =
-												totalCalories > 0 ? Math.round((row.calories / totalCalories) * 100) : 0}
-											<tr class="border-b last:border-0">
-												<td class="py-2">
-													<div class="flex items-center gap-2">
-														<div
-															class="h-3 w-3 rounded-full"
-															style="background-color: {getMealColor(row.mealType)}"
-														></div>
-														{row.mealType}
-													</div>
-												</td>
-												<td class="py-2 text-right tabular-nums">{formatKcal(row.calories)}</td>
-												<td class="py-2 text-right tabular-nums">{formatGrams(row.protein)}g</td>
-												<td class="py-2 text-right tabular-nums">{formatGrams(row.carbs)}g</td>
-												<td class="py-2 text-right tabular-nums">{formatGrams(row.fat)}g</td>
-												<td class="py-2 text-right tabular-nums">{formatGrams(row.fiber)}g</td>
-												<td class="text-muted-foreground py-2 text-right tabular-nums">{pct}%</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
-							</div>
+						<MacroSplitBar
+							label={m.insights_meal_distribution()}
+							segments={chartData.map((d) => ({ share: d.value, color: getMealColor(d.key) }))}
+						/>
+						<div class="flex flex-col">
+							{#each data.filter((d) => d.calories > 0) as row (row.mealType)}
+								{@const pct =
+									totalCalories > 0 ? Math.round((row.calories / totalCalories) * 100) : 0}
+								<LedgerRow
+									label={row.mealType}
+									meta={macroLine(row, { withFiber: true })}
+									value="{formatKcal(row.calories)} · {pct}%"
+									density="picker"
+									labelSize="dense"
+								>
+									{#snippet leading()}
+										<span
+											class="size-2.5 shrink-0 rounded-[2px]"
+											style:background-color={getMealColor(row.mealType)}
+											aria-hidden="true"
+										></span>
+									{/snippet}
+								</LedgerRow>
+							{/each}
 						</div>
 					</div>
 				{:else}
@@ -575,148 +507,48 @@
 				{/if}
 			</div>
 		</CollapsibleCard>
-
-		<AnalyticsGroupSection group="nutrition-correlations" />
-		<AnalyticsGroupSection group="nutrition-patterns" />
+	{:else if activeTab === 'nutrition'}
+		<div class="flex flex-col gap-10 pb-4">
+			<AnalyticsGroupSection group="nutrition-patterns" {rangeDays} />
+			<AnalyticsGroupSection group="nutrition-correlations" {rangeDays} />
+		</div>
 	{:else if activeTab === 'weight'}
-		<div class="space-y-6 pb-8">
+		<div class="flex flex-col gap-8 pb-4">
 			<InsightsSummary tiles={weightTiles} caption={m.insights_summary_period_last_30()} />
 
-			<Card.Root
-				class="overflow-hidden border-border/60 bg-linear-to-br from-blue-50/80 via-background to-emerald-50/60 dark:from-blue-950/20 dark:via-background dark:to-emerald-950/10"
-			>
-				<Card.Content class="relative p-4 sm:p-6">
-					<div
-						class="absolute -top-14 -right-10 h-36 w-36 rounded-full bg-blue-500/10 blur-2xl"
-					></div>
-					<div
-						class="absolute -bottom-16 left-8 h-32 w-32 rounded-full bg-emerald-500/10 blur-2xl"
-					></div>
-					<div class="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-						<div class="grid grid-cols-2 gap-2 sm:min-w-[360px] sm:gap-3">
-							<div class="rounded-xl border border-border/60 bg-background/85 p-3 backdrop-blur">
-								<div
-									class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-								>
-									{m.weight_actual()}
-								</div>
-								<div class="text-sm font-semibold tabular-nums sm:text-base">
-									{formatKg(latestEntry?.weightKg ?? null)}
-								</div>
-							</div>
-							<div class="rounded-xl border border-border/60 bg-background/85 p-3 backdrop-blur">
-								<div
-									class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-								>
-									{m.weight_trend()}
-								</div>
-								<div class="text-sm font-semibold tabular-nums sm:text-base">
-									{formatKg(latestTrend)}
-								</div>
-							</div>
-							<div class="rounded-xl border border-border/60 bg-background/85 p-3 backdrop-blur">
-								<div
-									class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-								>
-									{m.weight_history()}
-								</div>
-								<div class="text-sm font-semibold tabular-nums sm:text-base">
-									{entries.length}
-								</div>
-							</div>
-							<div class="rounded-xl border border-border/60 bg-background/85 p-3 backdrop-blur">
-								<div
-									class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase tracking-wider"
-								>
-									{m.weight_chart()}
-								</div>
-								<div class="text-sm font-semibold tabular-nums sm:text-base">
-									{weightChartData.length}
-								</div>
-							</div>
-						</div>
-					</div>
-				</Card.Content>
-			</Card.Root>
-
-			<Card.Root>
-				<Card.Header class="pb-3">
-					<div class="flex items-center gap-2">
-						<div
-							class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400"
-						>
-							<Weight class="size-4" />
-						</div>
-						<Card.Title class="text-base tracking-tight">{m.weight_log()}</Card.Title>
-					</div>
-				</Card.Header>
-				<Card.Content class="p-4 pt-0 sm:p-5 sm:pt-0">
-					<WeightLogForm onLogged={() => loadWeightChart()} />
-				</Card.Content>
-			</Card.Root>
+			<LedgerSection title={m.weight_log()} gap="tight">
+				<WeightLogForm onLogged={() => loadWeightChart()} />
+			</LedgerSection>
 
 			{#if weightLoading}
-				<div class="space-y-4">
-					<Card.Root>
-						<Card.Content class="p-3 sm:p-4">
-							<div class="bg-muted/50 h-[360px] animate-pulse rounded-xl"></div>
-						</Card.Content>
-					</Card.Root>
-					<Card.Root>
-						<Card.Content class="p-4">
-							<div class="bg-muted/50 h-[220px] animate-pulse rounded-xl"></div>
-						</Card.Content>
-					</Card.Root>
-				</div>
+				<div class="h-[360px] rounded-xl bg-raised motion-safe:animate-pulse"></div>
 			{:else}
-				<Card.Root class="overflow-hidden">
-					<Card.Content class="p-3 sm:p-4">
-						<WeightChart data={weightChartData} onRangeChange={handleRangeChange} />
-					</Card.Content>
-				</Card.Root>
+				<LedgerSection title={m.weight_chart()} gap="tight">
+					<WeightChart data={weightChartData} onRangeChange={handleRangeChange} />
+				</LedgerSection>
 
-				<Card.Root class="overflow-hidden">
-					<Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
-						<div class="flex items-center gap-2">
-							<div
-								class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-							>
-								<History class="size-4" />
-							</div>
-							<Card.Title class="text-base">{m.weight_history()}</Card.Title>
-						</div>
-						<div
-							class="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/80 px-2 py-1 text-[11px] font-medium tabular-nums text-muted-foreground"
-						>
-							<Weight class="size-3.5" />
-							{entries.length}
-						</div>
-					</Card.Header>
-					<Card.Content class="pt-0">
-						{@const previewLimit = 7}
-						<WeightHistoryList {entries} onChanged={() => loadWeightChart()} limit={previewLimit} />
-						{#if entries.length > previewLimit}
-							<div class="mt-3 flex justify-end border-t pt-3">
-								<Button variant="ghost" size="sm" href="/weight" class="gap-1.5">
-									{m.weight_view_all({ count: String(entries.length) })}
-									<ArrowRight class="size-3.5" />
-								</Button>
-							</div>
-						{/if}
-					</Card.Content>
-				</Card.Root>
+				<LedgerSection title={m.weight_history()} total={entries.length} gap="tight">
+					{@const previewLimit = 7}
+					<WeightHistoryList {entries} onChanged={() => loadWeightChart()} limit={previewLimit} />
+					{#if entries.length > previewLimit}
+						<Button variant="link" href="/weight" class="self-start">
+							{m.weight_view_all({ count: String(entries.length) })}
+							<ArrowRight class="size-3.5" />
+						</Button>
+					{/if}
+				</LedgerSection>
 			{/if}
 
-			<AnalyticsGroupSection group="weight-correlations" />
-			<AnalyticsGroupSection group="weight-insights" />
+			<AnalyticsGroupSection group="weight-insights" {rangeDays} />
+			<AnalyticsGroupSection group="weight-correlations" {rangeDays} />
 		</div>
 	{:else if activeTab === 'sleep'}
-		<div class="mx-auto flex max-w-4xl justify-end">
-			<Button variant="outline" size="sm" href="/sleep">
+		<div class="flex justify-end">
+			<Button variant="link" href="/sleep">
 				{m.sleep_open_page()}
 				<ArrowRight class="size-3.5" />
 			</Button>
 		</div>
-		<SleepTabContent />
+		<SleepTabContent {rangeDays} />
 	{/if}
 </div>

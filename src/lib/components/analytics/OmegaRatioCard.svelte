@@ -2,7 +2,9 @@
 	import InsightCard from './InsightCard.svelte';
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
-	import { formatNutrient } from '$lib/utils/number';
+	import { formatGrams } from '$lib/utils/number';
+	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
+	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -42,14 +44,19 @@
 		return '';
 	});
 
-	const statusClass = $derived.by(() => {
+	const statusTone = $derived.by((): SectionStatusTone => {
 		const s = result?.status;
-		if (s === 'optimal')
-			return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-		if (s === 'elevated')
-			return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
-		return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
+		if (s === 'optimal') return 'positive';
+		if (s === 'elevated') return 'warning';
+		return 'destructive';
 	});
+
+	// Same scale as the mobile apps: 1:1 to 10:1, the good zone up to 4:1.
+	const SCALE_MAX = 10;
+	const IDEAL_LIMIT = 4;
+	const ratioText = $derived(
+		result?.ratio != null ? `${(Math.round(result.ratio * 10) / 10).toString()}:1` : ''
+	);
 </script>
 
 <InsightCard
@@ -58,34 +65,31 @@
 	headline={result?.ratio != null
 		? m.analytics_omega_headline({ ratio: (Math.round(result.ratio * 10) / 10).toString() })
 		: m.analytics_omega_no_data()}
+	figure={result?.ratio != null ? ratioText : undefined}
+	status={result?.ratio != null ? statusLabel : undefined}
+	{statusTone}
 	confidence={result?.confidence ?? 'insufficient'}
 	sampleSize={result?.sampleSize ?? 0}
-	borderColor="border-green-500"
 >
+	{#snippet figureAside()}
+		{#if result}
+			<p>ω-3 {m.ledger_per_day({ value: formatGrams(result.avgOmega3) })}</p>
+			<p>ω-6 {m.ledger_per_day({ value: formatGrams(result.avgOmega6) })}</p>
+		{/if}
+	{/snippet}
 	{#snippet children()}
 		{#if result?.ratio != null}
-			<div class="space-y-3">
-				<div class="flex items-center gap-2">
-					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {statusClass}">
-						{statusLabel}
-					</span>
-				</div>
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">Omega-3</p>
-						<p class="text-sm font-semibold tabular-nums">
-							{formatNutrient(result.avgOmega3, 'g')}
-						</p>
-					</div>
-					<div>
-						<p class="text-[11px] text-muted-foreground uppercase tracking-wide">Omega-6</p>
-						<p class="text-sm font-semibold tabular-nums">
-							{formatNutrient(result.avgOmega6, 'g')}
-						</p>
-					</div>
-				</div>
-				<p class="text-xs text-muted-foreground">{m.analytics_omega_target()}</p>
-			</div>
+			<ScaleBar
+				marker={result.ratio / SCALE_MAX}
+				band={[0, IDEAL_LIMIT / SCALE_MAX]}
+				ticks={[
+					{ at: 0, label: '1:1' },
+					{ at: IDEAL_LIMIT / SCALE_MAX, label: m.ledger_omega_limit_tick() },
+					{ at: 1, label: '10:1' }
+				]}
+				label={m.ledger_omega_scale({ value: ratioText })}
+			/>
+			<p class="type-label text-ink-secondary">{m.analytics_omega_target()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

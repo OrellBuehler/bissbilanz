@@ -14,8 +14,8 @@
 	bind:this={ref}
 	data-slot="item-description"
 	class={cn(
-		'text-muted-foreground line-clamp-2 text-sm leading-normal font-normal text-balance',
-		'[&>a:hover]:text-primary [&>a]:underline [&>a]:underline-offset-4',
+		'line-clamp-2 text-ink-secondary text-sm leading-normal font-normal text-balance',
+		'[&>a:hover]:text-ink [&>a]:underline [&>a]:underline-offset-4',
 		className
 	)}
 	{...restProps}

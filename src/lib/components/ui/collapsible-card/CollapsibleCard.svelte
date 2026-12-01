@@ -1,9 +1,9 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { onMount, type Snippet } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
+	import { cn } from '$lib/utils.js';
 
 	let {
 		title,
@@ -50,24 +50,24 @@
 	}
 </script>
 
-<Card.Root>
-	<Collapsible.Root {open} onOpenChange={changeOpen}>
-		<Card.Header>
-			<Collapsible.Trigger
-				class="flex w-full items-center justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<span class="min-w-0"
-					><span class="block text-sm font-semibold">{title}</span>
-					{#if subtitle}<span class="mt-0.5 block text-xs text-muted-foreground">{subtitle}</span
-						>{/if}
-				</span>
-				<ChevronDown
-					class="size-4 shrink-0 transition-transform duration-200 {open ? '' : '-rotate-90'}"
-				/>
-			</Collapsible.Trigger>
-		</Card.Header>
-		<Collapsible.Content
-			><Card.Content class={contentClass}>{@render children()}</Card.Content></Collapsible.Content
-		>
-	</Collapsible.Root>
-</Card.Root>
+<Collapsible.Root {open} onOpenChange={changeOpen} class="flex flex-col">
+	<Collapsible.Trigger
+		class="type-eyebrow flex min-h-9 w-full items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2 text-left text-ink"
+	>
+		<span class="min-w-0"
+			><span class="block">{title}</span>
+			{#if subtitle}<span
+					class="mt-0.5 block text-xs font-normal tracking-normal text-ink-secondary normal-case"
+					>{subtitle}</span
+				>{/if}
+		</span>
+		<ChevronDown
+			class="size-4 shrink-0 text-ink-secondary transition-transform duration-200 {open
+				? ''
+				: '-rotate-90'}"
+		/>
+	</Collapsible.Trigger>
+	<Collapsible.Content
+		><div class={cn('pt-4', contentClass)}>{@render children()}</div></Collapsible.Content
+	>
+</Collapsible.Root>

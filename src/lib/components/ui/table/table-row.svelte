@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="table-row"
 	class={cn(
-		'hover:[&,&>svelte-css-wrapper]:[&>th,td]:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors',
+		'border-b border-hairline transition-colors hover:[&,&>svelte-css-wrapper]:[&>th,td]:bg-raised data-[state=selected]:bg-raised',
 		className
 	)}
 	{...restProps}

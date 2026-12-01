@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
+	import { cn } from '$lib/utils.js';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ListTree from '@lucide/svelte/icons/list-tree';
 	import * as m from '$lib/paraglide/messages';
@@ -60,7 +61,7 @@
 				</AlertDialog.Action>
 			{/if}
 			<AlertDialog.Action
-				class={buttonVariants({ variant: 'destructive' })}
+				class={cn(buttonVariants({ variant: 'destructive' }), 'disabled:bg-transparent')}
 				onclick={onConfirm}
 				disabled={forceDisabled}
 			>

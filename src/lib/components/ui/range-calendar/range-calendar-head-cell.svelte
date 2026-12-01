@@ -11,9 +11,6 @@
 
 <RangeCalendarPrimitive.HeadCell
 	bind:ref
-	class={cn(
-		'text-muted-foreground w-(--cell-size) rounded-md text-[0.8rem] font-normal',
-		className
-	)}
+	class={cn('type-eyebrow w-(--cell-size) text-ink-secondary', className)}
 	{...restProps}
 />

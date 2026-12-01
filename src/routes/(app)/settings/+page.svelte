@@ -8,6 +8,8 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import { theme, setThemePreference, type ThemePreference } from '$lib/stores/theme.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -324,6 +326,28 @@
 			</Card.Content>
 		</Card.Root>
 	</div>
+
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>{m.ledger_appearance()}</Card.Title>
+			<Card.Description>{m.ledger_appearance_desc()}</Card.Description>
+		</Card.Header>
+		<Card.Content>
+			<SegmentedRange
+				mono={false}
+				fill
+				class="max-w-sm"
+				label={m.ledger_appearance()}
+				value={theme.preference}
+				onChange={(value) => setThemePreference(value as ThemePreference)}
+				options={[
+					{ value: 'system', label: m.ledger_theme_system() },
+					{ value: 'light', label: m.ledger_theme_light() },
+					{ value: 'dark', label: m.ledger_theme_dark() }
+				]}
+			/>
+		</Card.Content>
+	</Card.Root>
 
 	<Card.Root>
 		<Card.Header>
