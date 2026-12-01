@@ -4,12 +4,11 @@
 	import NumberInput from '$lib/components/shared/NumberInput.svelte';
 	import ListPagination from '$lib/components/shared/ListPagination.svelte';
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Check from '@lucide/svelte/icons/check';
-	import X from '@lucide/svelte/icons/x';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
 	import { round2, formatKg } from '$lib/utils/number';
-	import { formatTime } from '$lib/utils/dates';
+	import { formatTime24h } from '$lib/utils/dates';
+	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
 	import type { DexieWeightEntry } from '$lib/db/types';
 
@@ -28,21 +27,21 @@
 	let editingId: string | null = $state(null);
 	let editWeight = $state<number | null>(null);
 	let editNotes = $state('');
+
 	const startEdit = (entry: DexieWeightEntry) => {
+		if (editingId === entry.id) {
+			editingId = null;
+			return;
+		}
 		editingId = entry.id;
 		editWeight = round2(entry.weightKg);
 		editNotes = entry.notes ?? '';
-	};
-
-	const cancelEdit = () => {
-		editingId = null;
 	};
 
 	const saveEdit = async () => {
 		if (!editingId) return;
 		const kg = editWeight;
 		if (kg == null || kg < 20 || kg > 500) return;
-
 		await weightService.update(editingId, { weightKg: kg, notes: editNotes || undefined });
 		editingId = null;
 		onChanged?.();
@@ -50,65 +49,72 @@
 
 	const deleteEntry = async (id: string) => {
 		await weightService.delete(id);
+		editingId = null;
 		onChanged?.();
 	};
 
-	const formatDate = (iso: string) =>
-		new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
+	const caption = (entry: DexieWeightEntry) =>
+		[formatTime24h(entry.loggedAt), entry.notes].filter(Boolean).join(' · ');
 </script>
 
-<div class="space-y-2">
-	{#if entries.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">{m.weight_no_entries()}</p>
-	{:else}
+{#if entries.length === 0}
+	<p class="type-body-dense py-6 text-ink-secondary">{m.weight_no_entries()}</p>
+{:else}
+	<ul class="flex flex-col">
 		{#each displayed as entry (entry.id)}
-			<div class="flex items-center gap-3 rounded-lg border px-3 py-2">
-				{#if editingId === entry.id}
-					<div class="flex flex-1 items-center gap-2">
-						<NumberInput class="w-24" bind:value={editWeight} />
-						<span class="text-sm text-muted-foreground">kg</span>
-						<Input
-							type="text"
-							class="flex-1"
-							placeholder={m.weight_notes_label()}
-							bind:value={editNotes}
-						/>
-					</div>
-					<Button variant="ghost" size="icon" onclick={saveEdit}>
-						<Check class="size-4" />
-					</Button>
-					<Button variant="ghost" size="icon" onclick={cancelEdit}>
-						<X class="size-4" />
-					</Button>
-				{:else}
-					<div class="flex-1 min-w-0">
-						<div class="flex items-baseline gap-2">
-							<span class="font-medium tabular-nums">{formatKg(entry.weightKg)} kg</span>
-							<span class="text-sm text-muted-foreground">{formatDate(entry.entryDate)}</span>
-							<span class="text-xs text-muted-foreground">{formatTime(entry.loggedAt)}</span>
+			{@const editing = editingId === entry.id}
+			<li>
+				{#if editing}
+					<!-- The tapped entry opens in place as the raised block, as on Log food. -->
+					<div class="-mx-4 my-1 flex flex-col gap-3 rounded-xl bg-raised px-4 py-3.5">
+						<div class="flex items-baseline justify-between gap-3">
+							<span class="type-body font-semibold text-ink">{shortDayLabel(entry.entryDate)}</span>
+							<span class="type-meta text-ink-secondary">{formatTime24h(entry.loggedAt)}</span>
 						</div>
-						{#if entry.notes}
-							<p class="text-sm text-muted-foreground truncate">{entry.notes}</p>
-						{/if}
+						<div class="flex flex-wrap items-center gap-2">
+							<label class="flex items-center gap-2">
+								<span class="sr-only">{m.weight_kg_label()}</span>
+								<NumberInput class="num w-24 bg-ground text-right" bind:value={editWeight} />
+								<span class="type-label text-ink-secondary">kg</span>
+							</label>
+							<Input
+								type="text"
+								class="min-w-40 flex-1 bg-ground"
+								placeholder={m.weight_notes_label()}
+								aria-label={m.weight_notes_label()}
+								bind:value={editNotes}
+							/>
+						</div>
+						<div class="flex items-center gap-2">
+							<Button size="sm" onclick={saveEdit}>{m.weight_save()}</Button>
+							<Button size="sm" variant="ghost" onclick={() => (editingId = null)}
+								>{m.cancel()}</Button
+							>
+							<DeleteButton
+								class="ml-auto"
+								onDelete={() => deleteEntry(entry.id)}
+								title={m.weight_delete()}
+								description={m.weight_confirm_delete()}
+							/>
+						</div>
 					</div>
-					<Button variant="ghost" size="icon" onclick={() => startEdit(entry)}>
-						<Pencil class="size-4" />
-					</Button>
-					<DeleteButton
-						onDelete={() => deleteEntry(entry.id)}
-						title={m.weight_delete()}
-						description={m.weight_confirm_delete()}
+				{:else}
+					<LedgerRow
+						label={shortDayLabel(entry.entryDate)}
+						caption={caption(entry) || undefined}
+						value="{formatKg(entry.weightKg)} kg"
+						valueTone="ink"
+						ariaLabel="{shortDayLabel(entry.entryDate)}, {formatKg(
+							entry.weightKg
+						)} kg, {m.weight_edit()}"
+						onclick={() => startEdit(entry)}
 					/>
 				{/if}
-			</div>
+			</li>
 		{/each}
-	{/if}
-</div>
+	</ul>
 
-{#if limit == null}
-	<ListPagination count={entries.length} perPage={PER_PAGE} bind:page />
+	{#if limit == null}
+		<ListPagination count={entries.length} perPage={PER_PAGE} bind:page />
+	{/if}
 {/if}

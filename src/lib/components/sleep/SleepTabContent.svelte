@@ -1,28 +1,40 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import Moon from '@lucide/svelte/icons/moon';
-	import History from '@lucide/svelte/icons/history';
+	import Plus from '@lucide/svelte/icons/plus';
 	import SleepLogForm from './SleepLogForm.svelte';
 	import SleepTrendChart from './SleepTrendChart.svelte';
 	import SleepHistoryList from './SleepHistoryList.svelte';
+	import SleepStatsHeader from './SleepStatsHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
+	import AnalyticsGroupSection from '$lib/components/insights/AnalyticsGroupSection.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
 	import type { DexieSleepEntry } from '$lib/db/types';
-	import AnalyticsGroupSection from '$lib/components/insights/AnalyticsGroupSection.svelte';
-	import InsightsSummary from '$lib/components/insights/InsightsSummary.svelte';
-	import type { SummaryTile } from '$lib/insights/summary';
 	import { daysAgo } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 
-	/** The Insights range; the sleep page leaves it unset (each card's own window). */
-	let { rangeDays }: { rangeDays?: number } = $props();
+	let {
+		rangeDays,
+		mode = 'page',
+		logOpen = $bindable(false)
+	}: {
+		/** The Insights range; the sleep page leaves it unset (the chart has its own control). */
+		rangeDays?: number;
+		/** `page`: the sleep screen (last night as the figure, full history). `tab`: inside Insights. */
+		mode?: 'page' | 'tab';
+		/** Opens the log form; the sleep screen's header "+" binds this. */
+		logOpen?: boolean;
+	} = $props();
 
 	const live = useLiveQuery(() => sleepService.entries(), [] as DexieSleepEntry[]);
 	const entries = $derived(live.value);
 
-	const summaryTiles = $derived.by((): SummaryTile[] => {
-		const since = daysAgo(30);
+	// The range average for the Insights tab: hours as the figure, quality on a 0-10 scale.
+	const rangeSummary = $derived.by(() => {
+		const since = daysAgo(rangeDays ?? 30);
 		const recent = entries.filter((e) => e.entryDate >= since);
 		const avg = (values: number[]) =>
 			values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
@@ -38,18 +50,7 @@
 				: imported > 0
 					? m.insights_summary_sleep_imported_excluded({ count: imported.toString() })
 					: null;
-		return [
-			{
-				label: m.insights_summary_avg_sleep(),
-				value: avgHours === null ? '—' : `${avgHours.toFixed(1)} h`
-			},
-			{
-				label: m.insights_summary_sleep_quality(),
-				value: avgQuality === null ? '—' : `${avgQuality.toFixed(1)}/10`,
-				hint: qualityHint
-			},
-			{ label: m.insights_summary_nights(), value: recent.length.toString() }
-		];
+		return { avgHours, avgQuality, qualityHint, nights: recent.length };
 	});
 
 	onMount(() => {
@@ -57,64 +58,78 @@
 	});
 </script>
 
-<div class="mx-auto max-w-4xl space-y-6 pb-8">
-	<InsightsSummary tiles={summaryTiles} caption={m.insights_summary_period_last_30()} />
+{#snippet addAction()}
+	<SectionAction label={m.sleep_log()} icon={Plus} onclick={() => (logOpen = true)} />
+{/snippet}
 
-	<Card.Root>
-		<Card.Header class="pb-3">
-			<div class="flex items-center gap-2">
-				<div
-					class="flex size-8 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400"
-				>
-					<Moon class="size-4" />
-				</div>
-				<Card.Title class="text-base tracking-tight">{m.sleep_log()}</Card.Title>
-			</div>
-		</Card.Header>
-		<Card.Content class="p-4 pt-0 sm:p-5 sm:pt-0">
-			{#if live.loading}
-				<div class="bg-muted/50 h-32 animate-pulse rounded-xl"></div>
-			{:else}
-				<SleepLogForm onLogged={() => sleepService.refresh()} />
-			{/if}
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root class="overflow-hidden">
-		<Card.Content class="p-3 sm:p-4">
-			{#if live.loading}
-				<div class="bg-muted/50 h-[320px] animate-pulse rounded-xl"></div>
-			{:else}
+<div class="flex flex-col gap-10 pb-8">
+	{#if live.loading}
+		<div class="h-64 rounded-lg bg-raised motion-safe:animate-pulse"></div>
+	{:else if mode === 'page'}
+		<!-- The sleep screen: last night as the headline, charts on the left, nights on the right. -->
+		<div
+			class="grid grid-cols-1 gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_30rem] xl:items-start"
+		>
+			<div class="flex min-w-0 flex-col gap-8">
+				<SleepStatsHeader {entries} />
 				<SleepTrendChart {entries} />
-			{/if}
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root class="overflow-hidden">
-		<Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
-			<div class="flex items-center gap-2">
-				<div
-					class="flex size-8 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400"
-				>
-					<History class="size-4" />
+			</div>
+			<LedgerSection title={m.sleep_history()} total={entries.length} id="sleep-history">
+				<SleepHistoryList {entries} onChanged={() => sleepService.refresh()} />
+			</LedgerSection>
+		</div>
+	{:else}
+		<div class="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-2 lg:items-start">
+			<LedgerSection title={m.nav_sleep()} trailing={addAction} gap="loose" id="insights-sleep">
+				<div class="flex flex-wrap items-baseline gap-x-2.5">
+					<span class="type-figure text-ink"
+						>{rangeSummary.avgHours === null ? '—' : rangeSummary.avgHours.toFixed(1)}</span
+					>
+					<span class="type-body-dense text-ink">{m.ledger_insights_sleep_avg_label()}</span>
 				</div>
-				<Card.Title class="text-base">{m.sleep_history()}</Card.Title>
-			</div>
-			<div
-				class="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/80 px-2 py-1 text-[11px] font-medium tabular-nums text-muted-foreground"
+				{#if rangeSummary.avgQuality !== null}
+					<div class="flex flex-col gap-2.5">
+						<div class="flex items-baseline justify-between gap-3">
+							<span class="type-body-dense text-ink">{m.sleep_stats_avg_quality()}</span>
+							<span class="type-row-value text-ink">{rangeSummary.avgQuality.toFixed(1)}/10</span>
+						</div>
+						<ScaleBar
+							marker={rangeSummary.avgQuality / 10}
+							ticks={[
+								{ at: 0, label: '0' },
+								{ at: 0.5, label: '5' },
+								{ at: 1, label: '10' }
+							]}
+							label={m.ledger_insights_sleep_quality_scale({
+								value: rangeSummary.avgQuality.toFixed(1)
+							})}
+						/>
+						{#if rangeSummary.qualityHint}
+							<p class="type-label text-ink-secondary">{rangeSummary.qualityHint}</p>
+						{/if}
+					</div>
+				{/if}
+				<LedgerRow
+					label={m.insights_summary_nights()}
+					value={rangeSummary.nights}
+					density="dense"
+					class="-mt-2"
+				/>
+				<SleepTrendChart {entries} {rangeDays} />
+			</LedgerSection>
+
+			<LedgerSection
+				title={m.ledger_insights_recent_sleep()}
+				total={entries.length}
+				id="insights-sleep-recent"
 			>
-				<Moon class="size-3.5" />
-				{entries.length}
-			</div>
-		</Card.Header>
-		<Card.Content class="pt-0">
-			{#if live.loading}
-				<div class="bg-muted/50 h-32 animate-pulse rounded-xl"></div>
-			{:else}
-				<SleepHistoryList {entries} />
-			{/if}
-		</Card.Content>
-	</Card.Root>
+				<SleepHistoryList {entries} limit={5} onChanged={() => sleepService.refresh()} />
+				<LedgerRow label={m.sleep_open_page()} href="/sleep" chevron divider={false} />
+			</LedgerSection>
+		</div>
+	{/if}
 
 	<AnalyticsGroupSection group="sleep-insights" {rangeDays} />
 </div>
+
+<SleepLogForm bind:open={logOpen} onLogged={() => sleepService.refresh()} />

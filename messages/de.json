@@ -1205,7 +1205,7 @@
 	"analytics_late_night_eating": "Spätes Essen an {pct}% der Tage",
 	"analytics_peak_times": "Hauptzeiten:",
 	"analytics_window_vs_weight": "Korrelation Essensfenster vs. Gewichtsänderung: ",
-	"analytics_window_vs_weight_hint": "(negativ = kleineres Fenster korreliert mit Gewichtsverlust)",
+	"analytics_window_vs_weight_hint": "(positiv = ein längeres Essensfenster ging mit einer Gewichtszunahme am nächsten Morgen einher)",
 	"analytics_error_loading": "Daten konnten nicht geladen werden",
 	"analytics_kg_per_week": "kg/Woche",
 	"analytics_caloric_lag_fluid_note": "Eine Reaktion nach 1–3 Tagen ist Glykogen und Wasser, kein Fett — Fettmasse reagiert über Monate",

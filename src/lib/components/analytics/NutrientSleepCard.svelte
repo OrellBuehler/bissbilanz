@@ -1,5 +1,14 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import {
+		signed,
+		correlationStrength,
+		correlationTone
+	} from '$lib/components/insights/ledger-insights';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
 	import { computeNutrientOutcomeCorrelations } from '$lib/analytics/nutrient-correlation';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import { RDA_VALUES } from '$lib/analytics/rda';
@@ -73,60 +82,55 @@
 	const sampleSize = $derived.by(() => sleepFoodData.filter((d) => d.sleepQuality !== null).length);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
 
-	const maxAbsR = $derived.by(() => {
-		const corrs = correlations;
-		if (corrs.length === 0) return 0;
-		return Math.max(...corrs.map((c) => Math.abs(c.correlation.r)));
-	});
+	const MACRO_LABELS: Record<string, () => string> = {
+		calories: m.macro_calories,
+		protein: m.macro_protein,
+		carbs: m.macro_carbs,
+		fat: m.macro_fat,
+		fiber: m.macro_fiber
+	};
+
+	const nutrientDisplayName = (key: string) => {
+		const macro = MACRO_LABELS[key];
+		if (macro) return macro();
+		const def = NUTRIENT_BY_KEY.get(key);
+		if (def) return nutrientName(def);
+		return availableRdas.find((r) => r.nutrientKey === key)?.label ?? key;
+	};
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_nutrient_sleep()}
 	headline={m.analytics_nutrient_sleep_headline()}
+	figure={correlations.length > 0 ? signed(correlations[0].correlation.r) : undefined}
+	figureLabel={correlations.length > 0
+		? m.ledger_insights_corr_with_sleep({ name: nutrientDisplayName(correlations[0].nutrientKey) })
+		: undefined}
+	status={correlations.length > 0 ? correlationStrength(correlations[0].correlation.r) : undefined}
 	{confidence}
 	{sampleSize}
 	sampleUnit="nights"
-	borderColor="border-purple-500"
 >
 	{#snippet children()}
 		{@const corrs = correlations}
-		{@const maxR = maxAbsR}
 		{#if corrs.length > 0}
-			<div class="space-y-2">
+			<CorrelationScale r={corrs[0].correlation.r} />
+			<div class="flex flex-col">
 				{#each corrs as nc (nc.nutrientKey)}
-					{@const rda = availableRdas.find((r) => r.nutrientKey === nc.nutrientKey)}
-					{@const label = rda?.label ?? nc.nutrientKey}
-					{@const absR = Math.abs(nc.correlation.r)}
-					{@const barPct = maxR > 0 ? (absR / maxR) * 100 : 0}
-					{@const isPositive = nc.correlation.r >= 0}
-					<div class="flex items-center gap-2">
-						<span class="w-28 shrink-0 text-xs truncate text-muted-foreground">
-							{label}
-						</span>
-						<div class="relative flex-1 h-4 bg-muted/40 rounded overflow-hidden">
-							<div
-								class="h-full rounded transition-all {isPositive
-									? 'bg-green-400/70 dark:bg-green-600/50'
-									: 'bg-red-400/70 dark:bg-red-600/50'}"
-								style="width: {barPct}%"
-							></div>
-						</div>
-						<span
-							class="w-12 shrink-0 text-right text-xs tabular-nums font-medium {isPositive
-								? 'text-green-600 dark:text-green-400'
-								: 'text-red-600 dark:text-red-400'}"
-						>
-							{nc.correlation.r > 0 ? '+' : ''}{nc.correlation.r.toFixed(2)}
-						</span>
-					</div>
+					<LedgerRow
+						label={nutrientDisplayName(nc.nutrientKey)}
+						value={signed(nc.correlation.r)}
+						valueTone={correlationTone(nc.correlation.r)}
+						density="dense"
+					/>
 				{/each}
-				<p class="text-[11px] text-muted-foreground pt-1">
-					{m.analytics_screened({ n: corrs[0].comparisons.toString() })} · {m.analytics_correlation_disclaimer()}
-				</p>
 			</div>
+			<p class="type-label text-ink-secondary">
+				{m.analytics_screened({ n: corrs[0].comparisons.toString() })} · {m.analytics_correlation_disclaimer()}
+			</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

@@ -3,6 +3,10 @@
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import { formatGrams } from '$lib/utils/number';
+	import {
+		OMEGA_RATIO_OPTIMAL_MAX,
+		OMEGA_RATIO_ELEVATED_MAX
+	} from '$lib/analytics/constants.generated';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -44,16 +48,19 @@
 		return '';
 	});
 
+	// Same tones as the Android card; no band carries an alarming red register.
 	const statusTone = $derived.by((): SectionStatusTone => {
 		const s = result?.status;
 		if (s === 'optimal') return 'positive';
-		if (s === 'elevated') return 'warning';
-		return 'destructive';
+		if (s === 'elevated') return 'secondary';
+		return 'warning';
 	});
 
-	// Same scale as the mobile apps: 1:1 to 10:1, the good zone up to 4:1.
-	const SCALE_MAX = 10;
-	const IDEAL_LIMIT = 4;
+	// The scale draws the bands the status is computed from: optimal up to 11:1
+	// (the adequate-intake proportions), elevated up to 20:1, high beyond.
+	const SCALE_MIN = 1;
+	const SCALE_MAX = OMEGA_RATIO_ELEVATED_MAX;
+	const position = (ratio: number) => (ratio - SCALE_MIN) / (SCALE_MAX - SCALE_MIN);
 	const ratioText = $derived(
 		result?.ratio != null ? `${(Math.round(result.ratio * 10) / 10).toString()}:1` : ''
 	);
@@ -80,14 +87,21 @@
 	{#snippet children()}
 		{#if result?.ratio != null}
 			<ScaleBar
-				marker={result.ratio / SCALE_MAX}
-				band={[0, IDEAL_LIMIT / SCALE_MAX]}
+				marker={position(result.ratio)}
+				band={[0, position(OMEGA_RATIO_OPTIMAL_MAX)]}
 				ticks={[
 					{ at: 0, label: '1:1' },
-					{ at: IDEAL_LIMIT / SCALE_MAX, label: m.ledger_omega_limit_tick() },
-					{ at: 1, label: '10:1' }
+					{
+						at: position(OMEGA_RATIO_OPTIMAL_MAX),
+						label: m.ledger_insights_omega_limit_tick({ limit: OMEGA_RATIO_OPTIMAL_MAX })
+					},
+					{ at: 1, label: `${SCALE_MAX}:1` }
 				]}
-				label={m.ledger_omega_scale({ value: ratioText })}
+				label={m.ledger_insights_omega_scale({
+					value: ratioText,
+					max: SCALE_MAX,
+					limit: OMEGA_RATIO_OPTIMAL_MAX
+				})}
 			/>
 			<p class="type-label text-ink-secondary">{m.analytics_omega_target()}</p>
 		{/if}

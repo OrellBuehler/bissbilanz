@@ -1,9 +1,6 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card/index.js';
-	import Moon from '@lucide/svelte/icons/moon';
-	import Clock from '@lucide/svelte/icons/clock';
-	import Sunrise from '@lucide/svelte/icons/sunrise';
-	import Star from '@lucide/svelte/icons/star';
+	import HeroNumber from '$lib/components/ledger/HeroNumber.svelte';
+	import InsightsSummary from '$lib/components/insights/InsightsSummary.svelte';
 	import { computeSleepStats, formatClockMinutes } from '$lib/utils/sleep-stats';
 	import * as m from '$lib/paraglide/messages';
 	import type { DexieSleepEntry } from '$lib/db/types';
@@ -18,57 +15,45 @@
 		if (rest === 0) return m.sleep_hours_exact({ hours: String(hours) });
 		return m.sleep_hours({ hours: String(hours), minutes: String(rest) });
 	};
+	const formatQuality = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(1));
 
-	const cards = $derived([
-		{
-			label: m.sleep_stats_last_night(),
-			icon: Moon,
-			value: stats.lastNight ? formatDuration(stats.lastNight.durationMinutes) : null,
-			hint: stats.lastNight
-				? m.sleep_stats_quality_value({ quality: String(stats.lastNight.quality) })
-				: null
-		},
-		{
-			label: m.sleep_stats_avg_duration(),
-			icon: Clock,
-			value:
-				stats.averageDurationMinutes === null ? null : formatDuration(stats.averageDurationMinutes),
-			hint: stats.nights > 0 ? m.sleep_stats_nights({ count: String(stats.nights) }) : null
-		},
-		{
-			label: m.sleep_stats_avg_schedule(),
-			icon: Sunrise,
-			value:
-				stats.averageBedtimeMinutes === null && stats.averageWakeTimeMinutes === null
-					? null
-					: `${stats.averageBedtimeMinutes === null ? '--:--' : formatClockMinutes(stats.averageBedtimeMinutes)} – ${stats.averageWakeTimeMinutes === null ? '--:--' : formatClockMinutes(stats.averageWakeTimeMinutes)}`,
-			hint: m.sleep_stats_bedtime_wake()
-		},
-		{
-			label: m.sleep_stats_avg_quality(),
-			icon: Star,
-			value: stats.averageQuality === null ? null : `${stats.averageQuality.toFixed(1)} / 10`,
-			hint: null
-		}
-	]);
+	const schedule = $derived(
+		stats.averageBedtimeMinutes === null && stats.averageWakeTimeMinutes === null
+			? '—'
+			: `${stats.averageBedtimeMinutes === null ? '--:--' : formatClockMinutes(stats.averageBedtimeMinutes)} – ${stats.averageWakeTimeMinutes === null ? '--:--' : formatClockMinutes(stats.averageWakeTimeMinutes)}`
+	);
 </script>
 
-<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-	{#each cards as card (card.label)}
-		{@const Icon = card.icon}
-		<Card.Root class="overflow-hidden">
-			<Card.Content class="flex flex-col gap-1 p-3 sm:p-4">
-				<div class="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-					<Icon class="size-3.5 text-purple-600 dark:text-purple-400" />
-					<span class="truncate">{card.label}</span>
-				</div>
-				<span class="text-xl font-semibold tabular-nums sm:text-2xl">
-					{card.value ?? '—'}
-				</span>
-				{#if card.value && card.hint}
-					<span class="text-muted-foreground truncate text-xs">{card.hint}</span>
-				{/if}
-			</Card.Content>
-		</Card.Root>
-	{/each}
+<!-- Last night's hours as the one headline figure, then the averages as mono columns. -->
+<div class="flex flex-col gap-5">
+	<HeroNumber
+		value={stats.lastNight ? (stats.lastNight.durationMinutes / 60).toFixed(1) : '—'}
+		unit="h"
+		size="display"
+		tone="ink"
+		leftCaption={stats.lastNight
+			? m.sleep_stats_quality_value({ quality: formatQuality(stats.lastNight.quality) })
+			: m.sleep_widget_no_data()}
+	/>
+	<InsightsSummary
+		tiles={[
+			{
+				label: m.sleep_stats_avg_duration(),
+				value:
+					stats.averageDurationMinutes === null
+						? '—'
+						: formatDuration(stats.averageDurationMinutes),
+				hint: stats.nights > 0 ? m.sleep_stats_nights({ count: String(stats.nights) }) : null
+			},
+			{
+				label: m.sleep_stats_avg_quality(),
+				value: stats.averageQuality === null ? '—' : `${stats.averageQuality.toFixed(1)}/10`
+			},
+			{
+				label: m.sleep_stats_avg_schedule(),
+				value: schedule,
+				hint: m.sleep_stats_bedtime_wake()
+			}
+		]}
+	/>
 </div>

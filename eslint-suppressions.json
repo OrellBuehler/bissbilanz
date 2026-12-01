@@ -1,9 +1,4 @@
 {
-	"src/lib/components/MacroSliders.svelte": {
-		"svelte/require-each-key": {
-			"count": 1
-		}
-	},
 	"src/lib/components/Seo.svelte": {
 		"svelte/no-at-html-tags": {
 			"count": 1
@@ -36,11 +31,6 @@
 	},
 	"src/lib/components/analytics/WeekdayWeekendCard.svelte": {
 		"svelte/prefer-svelte-reactivity": {
-			"count": 1
-		}
-	},
-	"src/lib/components/charts/ChartRangeSelector.svelte": {
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -135,27 +125,6 @@
 	"src/lib/components/insights/CalendarHeatmap.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 2
-		}
-	},
-	"src/lib/components/insights/DayOfWeekChart.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
-	"src/lib/components/insights/GoalAdherence.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
-	"src/lib/components/insights/MacroRadar.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 4
 		}
 	},
 	"src/lib/components/insights/MacroSourcesModal.svelte": {
@@ -164,11 +133,6 @@
 		}
 	},
 	"src/lib/components/insights/StreakInsight.svelte": {
-		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		}
-	},
-	"src/lib/components/insights/TrendsChart.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 1
 		}
@@ -237,14 +201,6 @@
 	"src/lib/components/usage/WhereUsedDialog.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 4
-		}
-	},
-	"src/lib/components/weight/WeightChart.svelte": {
-		"svelte/prefer-svelte-reactivity": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/lib/components/weight/WeightLogForm.svelte": {
@@ -337,17 +293,11 @@
 	},
 	"src/routes/(app)/insights/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 4
-		},
-		"svelte/require-each-key": {
-			"count": 1
+			"count": 3
 		}
 	},
 	"src/routes/(app)/maintenance/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 1
-		},
-		"svelte/require-each-key": {
 			"count": 1
 		}
 	},
@@ -439,9 +389,6 @@
 	"src/routes/(app)/weight/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
 			"count": 3
-		},
-		"svelte/require-each-key": {
-			"count": 1
 		}
 	},
 	"src/routes/oauth/consent/+page.svelte": {

@@ -21,8 +21,13 @@ test('edit calorie goal and persist it', async ({ page }) => {
 
 test('log a weight and see it in the history', async ({ page }) => {
 	await gotoReady(page, '/weight');
-	await page.getByPlaceholder('75.0').fill('79.9');
+	// The header "+" opens the log form in the shared modal.
 	await page.getByRole('button', { name: 'Log Weight' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByPlaceholder('75.0').fill('79.9');
+	await dialog.getByRole('button', { name: 'Log Weight' }).click();
+	await expect(dialog).toBeHidden();
 	await expect(page.getByText('79.9 kg').first()).toBeVisible();
-	await expect(page.getByText('Latest').locator('..')).toContainText('79.9 kg');
+	// The latest weigh-in is the screen's headline figure.
+	await expect(page.locator('[data-weight-headline]')).toContainText('79.9');
 });

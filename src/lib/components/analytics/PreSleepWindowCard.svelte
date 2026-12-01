@@ -1,5 +1,12 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
+	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
+	import {
+		signed,
+		correlationStrength,
+		correlationTone
+	} from '$lib/components/insights/ledger-insights';
 	import { pearsonCorrelation, getConfidenceLevel } from '$lib/analytics/correlation';
 	import * as m from '$lib/paraglide/messages';
 	import type { MealEntry } from './types';
@@ -79,6 +86,8 @@
 		return { corr, avgGap: Math.round(avgGap * 10) / 10, sampleSize: pairs.length };
 	});
 
+	const bound = (value: number) => value.toFixed(2).replace('-', '−');
+
 	const sampleSize = $derived.by(() => analysis?.sampleSize ?? 0);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
 
@@ -93,42 +102,35 @@
 	{loading}
 	title={m.analytics_presleep_window()}
 	{headline}
+	figure={analysis ? analysis.avgGap.toFixed(1) : undefined}
+	figureLabel={m.ledger_insights_presleep_label()}
+	status={analysis?.corr ? correlationStrength(analysis.corr.r) : undefined}
 	{confidence}
 	{sampleSize}
 	sampleUnit="nights"
-	borderColor="border-purple-500"
 	skeletonClass="h-16"
 >
 	{#snippet children()}
 		{@const a = analysis}
 		{#if a}
-			<div class="space-y-2">
-				<div class="rounded-lg bg-muted/30 p-3 text-xs space-y-1">
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{m.analytics_presleep_avg_gap()}</span>
-						<span class="font-semibold tabular-nums">{a.avgGap}h</span>
-					</div>
-					{#if a.corr}
-						<div class="flex justify-between">
-							<span class="text-muted-foreground">{m.analytics_presleep_correlation()}</span>
-							<span
-								class="font-semibold tabular-nums {a.corr.r > 0
-									? 'text-green-600 dark:text-green-400'
-									: 'text-red-600 dark:text-red-400'}"
-							>
-								r = {a.corr.r > 0 ? '+' : ''}{a.corr.r.toFixed(2)}
-							</span>
-						</div>
-						<p class="text-[10px] text-muted-foreground tabular-nums text-right">
-							{m.analytics_ci95({ low: a.corr.ciLow.toFixed(2), high: a.corr.ciHigh.toFixed(2) })}
-							· {m.analytics_p_value({ p: a.corr.pValue.toFixed(3) })}
-						</p>
-					{/if}
+			{#if a.corr}
+				<CorrelationScale r={a.corr.r} />
+				<div class="flex flex-col">
+					<LedgerRow
+						label={m.analytics_presleep_correlation()}
+						value={signed(a.corr.r)}
+						valueTone={correlationTone(a.corr.r)}
+						density="dense"
+					/>
 				</div>
-				<p class="text-[11px] text-muted-foreground">{m.analytics_correlation_disclaimer()}</p>
-			</div>
+				<p class="type-meta text-ink-secondary">
+					{m.analytics_ci95({ low: bound(a.corr.ciLow), high: bound(a.corr.ciHigh) })}
+					· {m.analytics_p_value({ p: a.corr.pValue.toFixed(3) })}
+				</p>
+			{/if}
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.insights_no_data()}</p>
+			<p class="type-body-dense text-ink-secondary">{m.insights_no_data()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

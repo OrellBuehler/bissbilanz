@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import { signed, correlationStrength } from '$lib/components/insights/ledger-insights';
 	import { computeCaloricLag } from '$lib/analytics/caloric-lag';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
@@ -31,6 +34,10 @@
 
 	const bestLag = $derived.by(() => overrideLag ?? lagResult?.bestLag ?? null);
 
+	const bestR = $derived.by(
+		() => lagResult?.results.find((r) => r.lag === bestLag)?.correlation?.r ?? null
+	);
+
 	const sampleSize = $derived.by(() => {
 		const result = lagResult;
 		if (!result) return 0;
@@ -59,6 +66,11 @@
 		return max;
 	});
 
+	const lagOptions = $derived([
+		{ value: 'auto', label: m.ledger_insights_caloric_lag_auto() },
+		...[1, 2, 3, 4, 5, 6, 7].map((day) => ({ value: String(day), label: String(day) }))
+	]);
+
 	let initialOverride: number | null = null;
 
 	const saveOverride = (lag: number | null) => {
@@ -85,81 +97,52 @@
 	{loading}
 	title={m.analytics_caloric_lag()}
 	{headline}
+	figure={bestLag !== null ? bestLag.toString() : undefined}
+	figureLabel={bestLag === 1
+		? m.ledger_insights_caloric_lag_unit_one()
+		: m.ledger_insights_caloric_lag_unit_other()}
+	status={bestR !== null ? correlationStrength(bestR) : undefined}
 	{confidence}
 	{sampleSize}
-	borderColor="border-blue-500"
 >
 	{#snippet children()}
 		{#if lagResult}
-			<div class="space-y-3">
-				<div class="space-y-1.5">
-					{#each lagResult?.results ?? [] as result (result.lag)}
-						{@const r = result.correlation?.r ?? 0}
-						{@const absR = Math.abs(r)}
-						{@const isActive = result.lag === bestLag}
-						{@const barPct = maxAbsR > 0 ? (absR / maxAbsR) * 100 : 0}
-						<div class="flex items-center gap-2">
-							<span class="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">
-								{m.analytics_caloric_lag_day({ n: result.lag.toString() })}
-							</span>
-							<div class="relative flex-1 h-5 bg-muted/40 rounded overflow-hidden">
-								<div
-									class="h-full rounded transition-all {isActive
-										? 'bg-blue-500'
-										: 'bg-blue-300/60 dark:bg-blue-700/40'}"
-									style="width: {barPct}%"
-								></div>
-							</div>
-							<span
-								class="w-12 shrink-0 text-right text-xs tabular-nums {isActive
-									? 'font-semibold text-blue-600 dark:text-blue-400'
-									: 'text-muted-foreground'}"
-							>
-								{result.correlation ? result.correlation.r.toFixed(2) : '—'}
-							</span>
-							<span class="w-14 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
-								{result.qValue !== null ? m.analytics_q_value({ q: result.qValue.toFixed(2) }) : ''}
-							</span>
-						</div>
-					{/each}
-				</div>
-				<p class="text-[11px] text-muted-foreground">
-					{m.analytics_caloric_lag_tested({ n: (lagResult?.comparisons ?? 0).toString() })} ·
-					{m.analytics_caloric_lag_fluid_note()}
-				</p>
-
-				<div class="flex items-center gap-2 pt-1">
-					<span class="text-xs text-muted-foreground">{m.analytics_caloric_lag_override()}</span>
-					<div class="flex gap-1">
-						<button
-							class="rounded px-2 py-0.5 text-xs {overrideLag === null
-								? 'bg-blue-500 text-white'
-								: 'bg-muted text-muted-foreground hover:bg-muted/70'}"
-							onclick={() => {
-								overrideLag = null;
-								saveOverride(null);
-							}}
-						>
-							{m.analytics_caloric_lag_auto()}
-						</button>
-						{#each [1, 2, 3, 4, 5, 6, 7] as day (day)}
-							<button
-								class="rounded px-2 py-0.5 text-xs {overrideLag === day
-									? 'bg-blue-500 text-white'
-									: 'bg-muted text-muted-foreground hover:bg-muted/70'}"
-								onclick={() => {
-									overrideLag = day;
-									saveOverride(day);
-								}}
-							>
-								{day}
-							</button>
-						{/each}
-					</div>
-				</div>
-
-				<p class="text-[11px] text-muted-foreground">{m.analytics_correlation_disclaimer()}</p>
+			<div class="flex flex-col">
+				{#each lagResult.results as result (result.lag)}
+					{@const isActive = result.lag === bestLag}
+					<InsightBarRow
+						label={m.analytics_caloric_lag_day({ n: result.lag.toString() })}
+						value={result.correlation ? signed(result.correlation.r) : '—'}
+						valueTone={isActive ? 'ink' : 'secondary'}
+						progress={result.correlation && maxAbsR > 0
+							? Math.abs(result.correlation.r) / maxAbsR
+							: 0}
+						fillClass={isActive ? 'bg-ink' : 'bg-ink-tertiary'}
+						caption={result.qValue !== null
+							? m.analytics_q_value({ q: result.qValue.toFixed(2) })
+							: undefined}
+					/>
+				{/each}
 			</div>
+			<p class="type-label text-ink-secondary">
+				{m.analytics_caloric_lag_tested({ n: lagResult.comparisons.toString() })} ·
+				{m.analytics_caloric_lag_fluid_note()}
+			</p>
+			<div class="flex flex-col gap-2">
+				<p class="type-label text-ink-secondary">{m.analytics_caloric_lag_override()}</p>
+				<SegmentedRange
+					fill
+					label={m.analytics_caloric_lag_override()}
+					options={lagOptions}
+					value={overrideLag === null ? 'auto' : String(overrideLag)}
+					onChange={(value) => {
+						const lag = value === 'auto' ? null : Number(value);
+						overrideLag = lag;
+						saveOverride(lag);
+					}}
+				/>
+			</div>
+			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>

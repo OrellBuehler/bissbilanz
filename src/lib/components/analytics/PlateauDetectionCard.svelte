@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeAdaptiveTDEE, detectPlateau, projectWeight } from '$lib/analytics/tdee';
 	import { computeGoalProjection } from '$lib/analytics/weight-goal';
 	import { today } from '$lib/utils/dates';
@@ -47,74 +48,68 @@
 		if (!p || !p.isPlateaued) return m.analytics_plateau_none();
 		return m.analytics_plateau_detected({ days: p.plateauDays.toString() });
 	});
+
+	const deficitText = (kcal: number) => {
+		const rounded = Math.round(kcal);
+		return `${rounded < 0 ? '−' : ''}${Math.abs(rounded)} kcal`;
+	};
 </script>
 
 <InsightCard
 	{loading}
 	title={m.analytics_plateau()}
 	{headline}
+	figure={plateau ? plateau.plateauDays.toString() : undefined}
+	figureLabel={m.ledger_insights_plateau_days()}
+	status={plateau
+		? plateau.isPlateaued
+			? m.ledger_insights_plateau_status()
+			: m.ledger_insights_plateau_status_none()
+		: undefined}
+	statusTone={plateau?.isPlateaued ? 'warning' : 'positive'}
 	confidence={plateau?.confidence ?? 'insufficient'}
 	sampleSize={plateau?.sampleSize ?? 0}
 	sampleUnit="weigh-ins"
-	borderColor="border-amber-500"
 >
 	{#snippet children()}
 		{#if plateau}
-			<div class="space-y-3">
-				{#if plateau.isPlateaued}
-					<div class="flex items-center gap-2">
-						<span
-							class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-						>
-							{m.analytics_plateau_detected({ days: plateau.plateauDays.toString() })}
-						</span>
-					</div>
-
-					{#if plateau.cause === 'intake_variance'}
-						<p class="text-sm text-foreground">{m.analytics_plateau_cause_variance()}</p>
+			{#if plateau.isPlateaued || targetProjection}
+				<div class="flex flex-col">
+					{#if plateau.isPlateaued}
+						<LedgerRow label={m.ledger_insights_plateau_cause()} density="dense">
+							{#snippet valueContent()}
+								<span class="type-body-dense text-ink-secondary">
+									{plateau.cause === 'intake_variance'
+										? m.ledger_insights_plateau_cause_variance()
+										: m.ledger_insights_plateau_cause_none()}
+								</span>
+							{/snippet}
+						</LedgerRow>
+						{#if plateau.estimatedDeficit !== null}
+							<LedgerRow
+								label={m.analytics_plateau_deficit()}
+								value={deficitText(plateau.estimatedDeficit)}
+								density="dense"
+							/>
+						{/if}
 					{/if}
-
-					{#if plateau.estimatedDeficit !== null}
-						<div class="flex items-center justify-between border-t pt-2">
-							<span class="text-xs text-muted-foreground">{m.analytics_plateau_deficit()}</span>
-							<span class="text-sm font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-								{Math.round(plateau.estimatedDeficit)} kcal
-							</span>
-						</div>
-					{/if}
-
 					{#if targetProjection}
-						<div class="flex items-center justify-between border-t pt-2">
-							<span class="text-xs text-muted-foreground">{m.analytics_target_distance()}</span>
-							<span class="text-sm font-semibold tabular-nums">
-								{targetProjection.reached
-									? m.weight_target_reached()
-									: `${formatKg(Math.abs(targetProjection.remainingKg))} kg`}
-							</span>
-						</div>
+						<LedgerRow
+							label={m.analytics_target_distance()}
+							value={targetProjection.reached
+								? m.weight_target_reached()
+								: `${formatKg(Math.abs(targetProjection.remainingKg))} kg`}
+							density="dense"
+						/>
 					{/if}
-
-					<p class="text-[11px] text-muted-foreground">{m.analytics_plateau_span_note()}</p>
-				{:else}
-					<div class="flex items-center gap-2">
-						<span
-							class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
-						>
-							{m.analytics_plateau_none()}
-						</span>
-					</div>
-					{#if targetProjection}
-						<div class="flex items-center justify-between border-t pt-2">
-							<span class="text-xs text-muted-foreground">{m.analytics_target_distance()}</span>
-							<span class="text-sm font-semibold tabular-nums">
-								{targetProjection.reached
-									? m.weight_target_reached()
-									: `${formatKg(Math.abs(targetProjection.remainingKg))} kg`}
-							</span>
-						</div>
-					{/if}
+				</div>
+			{/if}
+			{#if plateau.isPlateaued}
+				{#if plateau.cause === 'intake_variance'}
+					<p class="type-label text-ink">{m.analytics_plateau_cause_variance()}</p>
 				{/if}
-			</div>
+				<p class="type-label text-ink-secondary">{m.analytics_plateau_span_note()}</p>
+			{/if}
 		{/if}
 	{/snippet}
 </InsightCard>
