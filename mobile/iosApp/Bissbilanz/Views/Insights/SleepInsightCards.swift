@@ -8,6 +8,7 @@ import SwiftUI
 
 struct FoodSleepCard: View {
     let result: FoodSleepResult?
+    let rangeDays: Int
 
     var body: some View {
         InsightCardView(title: L10n.insightsFoodSleepTitle, sectionId: "food_sleep") {
@@ -16,6 +17,7 @@ struct FoodSleepCard: View {
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsLateFoodNights)
             }
+            InsightBasisNote(kind: .foodSleep, rangeDays: rangeDays)
         }
     }
 }
@@ -49,6 +51,7 @@ private struct FoodSleepBody: View {
 
 struct NutrientSleepCard: View {
     let correlations: [NutrientCorrelation]
+    let rangeDays: Int
 
     private var ranked: [NutrientCorrelation] {
         correlations
@@ -69,6 +72,7 @@ struct NutrientSleepCard: View {
                 // A plus means more of it went with better sleep.
                 InsightCorrelationLedger(correlations: strongestFirst) { L10n.ledgerInsightCorrelationWithSleep($0) }
             }
+            InsightBasisNote(kind: .nutrientSleep, rangeDays: rangeDays)
         }
     }
 }
@@ -124,6 +128,7 @@ private struct PreSleepWindowBody: View {
 
 struct CaffeineSleepCard: View {
     let result: CaffeineSleepResult?
+    let rangeDays: Int
 
     var body: some View {
         InsightCardView(title: L10n.insightsCaffeineSleepTitle, sectionId: "caffeine_sleep") {
@@ -132,7 +137,9 @@ struct CaffeineSleepCard: View {
             } else {
                 InsightEmptyState(message: L10n.insightsNeedsCaffeineNights7)
             }
+            InsightBasisNote(kind: .caffeineSleep, rangeDays: rangeDays)
         }
+        .insightScrollAnchor("caffeine_sleep")
     }
 }
 

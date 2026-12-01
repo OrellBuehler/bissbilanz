@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { computeWeekdayWeekendSplit } from '$lib/analytics/weekday-weekend';
@@ -68,6 +69,20 @@
 		if (result.pValue !== null) parts.push(m.analytics_p_value({ p: result.pValue.toFixed(3) }));
 		return parts.join(' · ');
 	});
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate(
+			'weekday-weekend',
+			result?.confidence ?? 'insufficient',
+			result ? Math.min(result.weekday.days, result.weekend.days) : 0,
+			() =>
+				m.ledger_insights_rough_weekday_weekend({
+					weekdays: result?.weekday.days ?? 0,
+					weekend: result?.weekend.days ?? 0
+				})
+		)
+	);
 </script>
 
 <InsightCard
@@ -84,7 +99,7 @@
 			: m.ledger_insights_weekend_even()
 		: undefined}
 	statusTone={uneven ? 'warning' : 'positive'}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

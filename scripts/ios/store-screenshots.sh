@@ -190,6 +190,20 @@ review_set() {
   EXPAND=time SETTINGS_PAGE=reminder-edit capture "$locale" reminder-time dark "foods,insights,weight" settings
   capture_logging "$locale" entry-edit-dark dark entry-edit
   capture_logging "$locale" quick-entry-dark dark quick-entry
+
+  # Insight windows and rough estimates: every analytics tab at 7 and at 30
+  # days, from the top and scrolled to a section further down.
+  local days
+  for days in 7 30; do
+    capture "$locale" "insights-nutrition-${days}d" light "foods,insights,weight" insights "" "nutrition::$days"
+    capture "$locale" "insights-nutrition-${days}d-2" light "foods,insights,weight" insights "" "nutrition:tef:$days"
+    capture "$locale" "insights-nutrition-${days}d-3" light "foods,insights,weight" insights "" "nutrition:weekday_weekend:$days"
+    capture "$locale" "insights-weight-${days}d" light "foods,insights,weight" insights "" "weight::$days"
+    capture "$locale" "insights-weight-${days}d-2" light "foods,insights,weight" insights "" "weight:caloric_lag:$days"
+    capture "$locale" "insights-weight-${days}d-3" light "foods,insights,weight" insights "" "weight:meal_timing_weight:$days"
+    capture "$locale" "insights-sleep-${days}d" light "foods,insights,weight" insights "" "sleep::$days"
+    capture "$locale" "insights-sleep-${days}d-2" light "foods,insights,weight" insights "" "sleep:caffeine_sleep:$days"
+  done
 }
 
 # The first launch after an install is slow enough to be captured blank, so

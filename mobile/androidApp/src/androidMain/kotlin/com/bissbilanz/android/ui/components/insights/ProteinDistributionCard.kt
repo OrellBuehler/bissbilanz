@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.ProteinDistributionResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -27,9 +29,11 @@ private const val DISTRIBUTION_MIXED_SCORE = 40.0
  */
 @Composable
 fun ProteinDistributionCard(result: ProteinDistributionResult) {
-    if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
+    // Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
+    val rough = InsightKind.PROTEIN_DISTRIBUTION.isRoughEstimate(result.confidence, result.sampleSize)
+    if (result.confidence == ConfidenceLevel.INSUFFICIENT && !rough) {
         CollapsibleCard(title = stringResource(R.string.insights_protein_distribution_title), sectionId = "protein_dist") {
-            InsightNote(stringResource(R.string.insights_needs_food_days_7))
+            InsightNote(stringResource(R.string.insights_needs_food_days, INSIGHT_ROUGH_MIN_DAYS))
         }
         return
     }
@@ -71,5 +75,6 @@ fun ProteinDistributionCard(result: ProteinDistributionResult) {
             value = "${result.mealsBelowThreshold} / ${result.totalMeals}",
             minHeight = 36.dp,
         )
+        if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }
 }

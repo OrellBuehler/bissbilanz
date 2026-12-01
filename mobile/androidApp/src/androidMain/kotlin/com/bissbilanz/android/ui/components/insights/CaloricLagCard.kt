@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.CaloricLagResult
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.LedgerRow
@@ -17,7 +18,10 @@ import com.bissbilanz.android.ui.theme.Ledger
  * winning one set in ink.
  */
 @Composable
-fun CaloricLagCard(result: CaloricLagResult) {
+fun CaloricLagCard(
+    result: CaloricLagResult,
+    rangeDays: Int,
+) {
     val bestLag = result.bestLag
     val best = result.results.firstOrNull { it.lag == bestLag }?.correlation
     CollapsibleCard(
@@ -27,6 +31,7 @@ fun CaloricLagCard(result: CaloricLagResult) {
     ) {
         if (bestLag == null) {
             InsightNote(stringResource(R.string.insights_caloric_lag_none))
+            InsightBasisNote(InsightKind.CALORIC_LAG, rangeDays)
             return@CollapsibleCard
         }
         InsightFigure("$bestLag", pluralStringResource(R.plurals.insights_caloric_lag_unit, bestLag))
@@ -42,5 +47,6 @@ fun CaloricLagCard(result: CaloricLagResult) {
                 minHeight = 36.dp,
             )
         }
+        InsightBasisNote(InsightKind.CALORIC_LAG, rangeDays)
     }
 }

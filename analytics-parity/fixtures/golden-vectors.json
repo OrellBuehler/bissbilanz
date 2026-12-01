@@ -722,7 +722,10 @@
         "avgIntake": 2100,
         "weeklyRate": -0.3500000000000011,
         "confidence": "medium",
-        "sampleSize": 15
+        "sampleSize": 15,
+        "calorieDays": 15,
+        "spanDays": 15,
+        "roughEstimate": false
       }
     },
     {
@@ -773,7 +776,10 @@
         "avgIntake": 2000,
         "weeklyRate": 0,
         "confidence": "insufficient",
-        "sampleSize": 4
+        "sampleSize": 4,
+        "calorieDays": 4,
+        "spanDays": 4,
+        "roughEstimate": false
       }
     },
     {
@@ -936,7 +942,10 @@
         "avgIntake": 2720,
         "weeklyRate": 0.2800000000000008,
         "confidence": "medium",
-        "sampleSize": 15
+        "sampleSize": 15,
+        "calorieDays": 15,
+        "spanDays": 15,
+        "roughEstimate": false
       }
     },
     {
@@ -1491,7 +1500,10 @@
         "avgIntake": 2000,
         "weeklyRate": -0.35000000000000453,
         "confidence": "low",
-        "sampleSize": 5
+        "sampleSize": 5,
+        "calorieDays": 14,
+        "spanDays": 14,
+        "roughEstimate": false
       }
     },
     {
@@ -1589,7 +1601,8 @@
         "day60": 85.0202808196109,
         "day90": 83.32481464183817,
         "sampleSize": 20,
-        "confidence": "medium"
+        "confidence": "medium",
+        "roughEstimate": false
       }
     },
     {
@@ -1627,7 +1640,8 @@
         "day60": 70,
         "day90": 70,
         "sampleSize": 5,
-        "confidence": "insufficient"
+        "confidence": "insufficient",
+        "roughEstimate": false
       }
     },
     {
@@ -1726,8 +1740,1398 @@
         "day60": 85.0202808196109,
         "day90": 83.32481464183817,
         "sampleSize": 20,
-        "confidence": "low"
+        "confidence": "low",
+        "roughEstimate": false
       }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "rough_three_weighins",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 84
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 83.76
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 83.52
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": 2562.0000000000036,
+        "trend": "loss",
+        "avgIntake": 2100,
+        "weeklyRate": -0.4200000000000035,
+        "confidence": "low",
+        "sampleSize": 3,
+        "calorieDays": 6,
+        "spanDays": 9,
+        "roughEstimate": true
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "rough_option_off",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 84
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 83.76
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 83.52
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": false
+      },
+      "expected": {
+        "estimatedTDEE": null,
+        "trend": "maintenance",
+        "avgIntake": 2100,
+        "weeklyRate": 0,
+        "confidence": "insufficient",
+        "sampleSize": 3,
+        "calorieDays": 6,
+        "spanDays": 9,
+        "roughEstimate": false
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "rough_span_too_short",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 84
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 83.88
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 83.76
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2000
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": null,
+        "trend": "maintenance",
+        "avgIntake": 2100,
+        "weeklyRate": 0,
+        "confidence": "insufficient",
+        "sampleSize": 3,
+        "calorieDays": 6,
+        "spanDays": 5,
+        "roughEstimate": false
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "rough_too_few_days",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 84
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 83.76
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 83.52
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2000
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2150
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2150
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": null,
+        "trend": "maintenance",
+        "avgIntake": 2112.5,
+        "weeklyRate": 0,
+        "confidence": "insufficient",
+        "sampleSize": 3,
+        "calorieDays": 4,
+        "spanDays": 9,
+        "roughEstimate": false
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "rough_calories_short",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 80
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 79.96
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 79.92
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 79.88
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 79.84
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 79.8
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 79.76
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 79.72
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 79.68
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 79.64
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2200
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2200
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": 2507.999999999995,
+        "trend": "loss",
+        "avgIntake": 2200,
+        "weeklyRate": -0.27999999999999553,
+        "confidence": "low",
+        "sampleSize": 10,
+        "calorieDays": 7,
+        "spanDays": 10,
+        "roughEstimate": true
+      }
+    },
+    {
+      "fn": "computeAdaptiveTDEE",
+      "name": "normal_with_option",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 82
+          },
+          {
+            "date": "2025-01-02",
+            "weightKg": 81.95
+          },
+          {
+            "date": "2025-01-03",
+            "weightKg": 81.9
+          },
+          {
+            "date": "2025-01-04",
+            "weightKg": 81.85
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 81.8
+          },
+          {
+            "date": "2025-01-06",
+            "weightKg": 81.75
+          },
+          {
+            "date": "2025-01-07",
+            "weightKg": 81.7
+          },
+          {
+            "date": "2025-01-08",
+            "weightKg": 81.65
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 81.6
+          },
+          {
+            "date": "2025-01-10",
+            "weightKg": 81.55
+          },
+          {
+            "date": "2025-01-11",
+            "weightKg": 81.5
+          },
+          {
+            "date": "2025-01-12",
+            "weightKg": 81.45
+          },
+          {
+            "date": "2025-01-13",
+            "weightKg": 81.4
+          },
+          {
+            "date": "2025-01-14",
+            "weightKg": 81.35
+          },
+          {
+            "date": "2025-01-15",
+            "weightKg": 81.3
+          },
+          {
+            "date": "2025-01-16",
+            "weightKg": 81.25
+          },
+          {
+            "date": "2025-01-17",
+            "weightKg": 81.2
+          },
+          {
+            "date": "2025-01-18",
+            "weightKg": 81.15
+          },
+          {
+            "date": "2025-01-19",
+            "weightKg": 81.1
+          },
+          {
+            "date": "2025-01-20",
+            "weightKg": 81.05
+          },
+          {
+            "date": "2025-01-21",
+            "weightKg": 81
+          }
+        ],
+        "calorieSeries": [
+          {
+            "date": "2025-01-01",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-02",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-03",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-04",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-05",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-06",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-07",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-08",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-09",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-10",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-11",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-12",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-13",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-14",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-15",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-16",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-17",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-18",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-19",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-20",
+            "calories": 2100
+          },
+          {
+            "date": "2025-01-21",
+            "calories": 2100
+          }
+        ],
+        "windowDays": 14,
+        "allowRough": true
+      },
+      "expected": {
+        "estimatedTDEE": 2485.0000000000014,
+        "trend": "loss",
+        "avgIntake": 2100,
+        "weeklyRate": -0.3500000000000011,
+        "confidence": "medium",
+        "sampleSize": 15,
+        "calorieDays": 15,
+        "spanDays": 15,
+        "roughEstimate": false
+      }
+    },
+    {
+      "fn": "projectWeight",
+      "name": "rough_rate_carried",
+      "input": {
+        "weightSeries": [
+          {
+            "date": "2025-01-01",
+            "weightKg": 84
+          },
+          {
+            "date": "2025-01-05",
+            "weightKg": 83.76
+          },
+          {
+            "date": "2025-01-09",
+            "weightKg": 83.52
+          }
+        ],
+        "weeklyRate": -0.4,
+        "rateConfidence": "low",
+        "rateRough": true
+      },
+      "expected": {
+        "currentWeight": 83.64,
+        "weeklyRate": -0.4,
+        "day30": 81.99712876913784,
+        "day60": 80.48920883233542,
+        "day90": 79.10515480966382,
+        "sampleSize": 3,
+        "confidence": "low",
+        "roughEstimate": true
+      }
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nova-score_7",
+      "input": {
+        "kind": "nova-score",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nova-score_30",
+      "input": {
+        "kind": "nova-score",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nova-score_90",
+      "input": {
+        "kind": "nova-score",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "omega-ratio_7",
+      "input": {
+        "kind": "omega-ratio",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "omega-ratio_30",
+      "input": {
+        "kind": "omega-ratio",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "omega-ratio_90",
+      "input": {
+        "kind": "omega-ratio",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "dii-score_7",
+      "input": {
+        "kind": "dii-score",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "dii-score_30",
+      "input": {
+        "kind": "dii-score",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "dii-score_90",
+      "input": {
+        "kind": "dii-score",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "tef_7",
+      "input": {
+        "kind": "tef",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "tef_30",
+      "input": {
+        "kind": "tef",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "tef_90",
+      "input": {
+        "kind": "tef",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "protein-distribution_7",
+      "input": {
+        "kind": "protein-distribution",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "protein-distribution_30",
+      "input": {
+        "kind": "protein-distribution",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "protein-distribution_90",
+      "input": {
+        "kind": "protein-distribution",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-front-loading_7",
+      "input": {
+        "kind": "calorie-front-loading",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-front-loading_30",
+      "input": {
+        "kind": "calorie-front-loading",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-front-loading_90",
+      "input": {
+        "kind": "calorie-front-loading",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-cycling_7",
+      "input": {
+        "kind": "calorie-cycling",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-cycling_30",
+      "input": {
+        "kind": "calorie-cycling",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "calorie-cycling_90",
+      "input": {
+        "kind": "calorie-cycling",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-regularity_7",
+      "input": {
+        "kind": "meal-regularity",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-regularity_30",
+      "input": {
+        "kind": "meal-regularity",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-regularity_90",
+      "input": {
+        "kind": "meal-regularity",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "eating-window_7",
+      "input": {
+        "kind": "eating-window",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "eating-window_30",
+      "input": {
+        "kind": "eating-window",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "eating-window_90",
+      "input": {
+        "kind": "eating-window",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-spacing_7",
+      "input": {
+        "kind": "meal-spacing",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-spacing_30",
+      "input": {
+        "kind": "meal-spacing",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-spacing_90",
+      "input": {
+        "kind": "meal-spacing",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing_7",
+      "input": {
+        "kind": "meal-timing",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing_30",
+      "input": {
+        "kind": "meal-timing",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing_90",
+      "input": {
+        "kind": "meal-timing",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-adequacy_7",
+      "input": {
+        "kind": "nutrient-adequacy",
+        "rangeDays": 7
+      },
+      "expected": 7
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-adequacy_30",
+      "input": {
+        "kind": "nutrient-adequacy",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-adequacy_90",
+      "input": {
+        "kind": "nutrient-adequacy",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weekday-weekend_7",
+      "input": {
+        "kind": "weekday-weekend",
+        "rangeDays": 7
+      },
+      "expected": 28
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weekday-weekend_30",
+      "input": {
+        "kind": "weekday-weekend",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weekday-weekend_90",
+      "input": {
+        "kind": "weekday-weekend",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-diversity_7",
+      "input": {
+        "kind": "food-diversity",
+        "rangeDays": 7
+      },
+      "expected": 49
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-diversity_30",
+      "input": {
+        "kind": "food-diversity",
+        "rangeDays": 30
+      },
+      "expected": 49
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-diversity_90",
+      "input": {
+        "kind": "food-diversity",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "adaptive-tdee_7",
+      "input": {
+        "kind": "adaptive-tdee",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "adaptive-tdee_30",
+      "input": {
+        "kind": "adaptive-tdee",
+        "rangeDays": 30
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "adaptive-tdee_90",
+      "input": {
+        "kind": "adaptive-tdee",
+        "rangeDays": 90
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "plateau-detection_7",
+      "input": {
+        "kind": "plateau-detection",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "plateau-detection_30",
+      "input": {
+        "kind": "plateau-detection",
+        "rangeDays": 30
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "plateau-detection_90",
+      "input": {
+        "kind": "plateau-detection",
+        "rangeDays": 90
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weight-forecast_7",
+      "input": {
+        "kind": "weight-forecast",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weight-forecast_30",
+      "input": {
+        "kind": "weight-forecast",
+        "rangeDays": 30
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "weight-forecast_90",
+      "input": {
+        "kind": "weight-forecast",
+        "rangeDays": 90
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "sodium-weight_7",
+      "input": {
+        "kind": "sodium-weight",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "sodium-weight_30",
+      "input": {
+        "kind": "sodium-weight",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "sodium-weight_90",
+      "input": {
+        "kind": "sodium-weight",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caloric-lag_7",
+      "input": {
+        "kind": "caloric-lag",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caloric-lag_30",
+      "input": {
+        "kind": "caloric-lag",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caloric-lag_90",
+      "input": {
+        "kind": "caloric-lag",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "macro-impact_7",
+      "input": {
+        "kind": "macro-impact",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "macro-impact_30",
+      "input": {
+        "kind": "macro-impact",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "macro-impact_90",
+      "input": {
+        "kind": "macro-impact",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing-weight_7",
+      "input": {
+        "kind": "meal-timing-weight",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing-weight_30",
+      "input": {
+        "kind": "meal-timing-weight",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "meal-timing-weight_90",
+      "input": {
+        "kind": "meal-timing-weight",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "micronutrient-gaps_7",
+      "input": {
+        "kind": "micronutrient-gaps",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "micronutrient-gaps_30",
+      "input": {
+        "kind": "micronutrient-gaps",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "micronutrient-gaps_90",
+      "input": {
+        "kind": "micronutrient-gaps",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-sleep_7",
+      "input": {
+        "kind": "food-sleep",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-sleep_30",
+      "input": {
+        "kind": "food-sleep",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "food-sleep_90",
+      "input": {
+        "kind": "food-sleep",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-sleep_7",
+      "input": {
+        "kind": "nutrient-sleep",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-sleep_30",
+      "input": {
+        "kind": "nutrient-sleep",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "nutrient-sleep_90",
+      "input": {
+        "kind": "nutrient-sleep",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "pre-sleep-window_7",
+      "input": {
+        "kind": "pre-sleep-window",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "pre-sleep-window_30",
+      "input": {
+        "kind": "pre-sleep-window",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "pre-sleep-window_90",
+      "input": {
+        "kind": "pre-sleep-window",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caffeine-sleep_7",
+      "input": {
+        "kind": "caffeine-sleep",
+        "rangeDays": 7
+      },
+      "expected": 14
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caffeine-sleep_30",
+      "input": {
+        "kind": "caffeine-sleep",
+        "rangeDays": 30
+      },
+      "expected": 30
+    },
+    {
+      "fn": "insightWindowDays",
+      "name": "caffeine-sleep_90",
+      "input": {
+        "kind": "caffeine-sleep",
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "insightsLoadDays",
+      "name": "range_7",
+      "input": {
+        "rangeDays": 7
+      },
+      "expected": 49
+    },
+    {
+      "fn": "insightsLoadDays",
+      "name": "range_30",
+      "input": {
+        "rangeDays": 30
+      },
+      "expected": 49
+    },
+    {
+      "fn": "insightsLoadDays",
+      "name": "range_90",
+      "input": {
+        "rangeDays": 90
+      },
+      "expected": 90
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "dii-score_insufficient_2",
+      "input": {
+        "kind": "dii-score",
+        "confidence": "insufficient",
+        "sampleSize": 2
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "dii-score_insufficient_3",
+      "input": {
+        "kind": "dii-score",
+        "confidence": "insufficient",
+        "sampleSize": 3
+      },
+      "expected": true
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "dii-score_low_7",
+      "input": {
+        "kind": "dii-score",
+        "confidence": "low",
+        "sampleSize": 7
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "nutrient-adequacy_insufficient_6",
+      "input": {
+        "kind": "nutrient-adequacy",
+        "confidence": "insufficient",
+        "sampleSize": 6
+      },
+      "expected": true
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "weekday-weekend_insufficient_1",
+      "input": {
+        "kind": "weekday-weekend",
+        "confidence": "insufficient",
+        "sampleSize": 1
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "weekday-weekend_insufficient_2",
+      "input": {
+        "kind": "weekday-weekend",
+        "confidence": "insufficient",
+        "sampleSize": 2
+      },
+      "expected": true
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "food-diversity_insufficient_1",
+      "input": {
+        "kind": "food-diversity",
+        "confidence": "insufficient",
+        "sampleSize": 1
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "food-diversity_insufficient_2",
+      "input": {
+        "kind": "food-diversity",
+        "confidence": "insufficient",
+        "sampleSize": 2
+      },
+      "expected": true
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "nova-score_insufficient_5",
+      "input": {
+        "kind": "nova-score",
+        "confidence": "insufficient",
+        "sampleSize": 5
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "adaptive-tdee_insufficient_4",
+      "input": {
+        "kind": "adaptive-tdee",
+        "confidence": "insufficient",
+        "sampleSize": 4
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "sodium-weight_insufficient_6",
+      "input": {
+        "kind": "sodium-weight",
+        "confidence": "insufficient",
+        "sampleSize": 6
+      },
+      "expected": false
+    },
+    {
+      "fn": "isRoughEstimate",
+      "name": "caffeine-sleep_insufficient_6",
+      "input": {
+        "kind": "caffeine-sleep",
+        "confidence": "insufficient",
+        "sampleSize": 6
+      },
+      "expected": false
     },
     {
       "fn": "calculateMaintenance",

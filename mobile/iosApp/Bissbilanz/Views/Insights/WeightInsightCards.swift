@@ -11,6 +11,7 @@ import SwiftUI
 
 struct AdaptiveTDEECard: View {
     let result: TDEEResult
+    let rangeDays: Int
 
     private var trendLabel: String {
         switch result.trend {
@@ -32,10 +33,16 @@ struct AdaptiveTDEECard: View {
             status: isInsufficient ? nil : trendLabel
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsTdeeData)
+                InsightEmptyState(message: TDEENeedsText.message(for: result))
             } else {
                 AdaptiveTDEEBody(result: result)
+                if result.roughEstimate {
+                    InsightRoughNote(
+                        text: L10n.insightsRoughTdee(weighIns: Int(result.sampleSize), days: Int(result.calorieDays))
+                    )
+                }
             }
+            InsightBasisNote(kind: .adaptiveTdee, rangeDays: rangeDays)
         }
     }
 }
@@ -78,6 +85,7 @@ private struct AdaptiveTDEEBody: View {
 
 struct PlateauDetectionCard: View {
     let result: PlateauResult
+    let rangeDays: Int
 
     private var isInsufficient: Bool {
         result.confidence == .insufficient
@@ -95,6 +103,7 @@ struct PlateauDetectionCard: View {
             } else {
                 PlateauDetectionBody(result: result)
             }
+            InsightBasisNote(kind: .plateauDetection, rangeDays: rangeDays)
         }
     }
 }
@@ -136,16 +145,21 @@ private struct PlateauDetectionBody: View {
 
 struct WeightForecastCard: View {
     let result: WeightForecast
+    /// The forecast rests on the TDEE model's weekly rate, so it shows exactly when TDEE does.
+    let tdee: TDEEResult
+    let rangeDays: Int
 
     var body: some View {
         InsightCardView(title: L10n.insightsWeightForecastTitle, sectionId: "weight_forecast") {
             if result.confidence == .insufficient {
-                InsightEmptyState(message: L10n.insightsNeedsTdeeData)
+                InsightEmptyState(message: TDEENeedsText.message(for: tdee))
             } else if let current = result.currentWeight?.doubleValue {
                 WeightForecastBody(result: result, current: current)
+                if result.roughEstimate { InsightRoughNote(text: L10n.insightsRoughForecast) }
             } else {
                 InsightEmptyState(message: L10n.insightsNoRecentWeightEntries)
             }
+            InsightBasisNote(kind: .weightForecast, rangeDays: rangeDays)
         }
     }
 }
@@ -181,6 +195,7 @@ private struct WeightForecastBody: View {
 
 struct SodiumWeightCard: View {
     let result: SodiumWeightResult
+    let rangeDays: Int
 
     private var isInsufficient: Bool {
         result.confidence == .insufficient
@@ -197,6 +212,7 @@ struct SodiumWeightCard: View {
             } else {
                 SodiumWeightBody(result: result)
             }
+            InsightBasisNote(kind: .sodiumWeight, rangeDays: rangeDays)
         }
     }
 }
@@ -229,6 +245,7 @@ private struct SodiumWeightBody: View {
 
 struct CaloricLagCard: View {
     let result: CaloricLagResult
+    let rangeDays: Int
 
     private var best: CorrelationResult? {
         guard let bestLag = result.bestLag.map({ Int(truncating: $0) }) else { return nil }
@@ -246,6 +263,7 @@ struct CaloricLagCard: View {
             } else {
                 InsightEmptyState(message: L10n.insightsCaloricLagNone)
             }
+            InsightBasisNote(kind: .caloricLag, rangeDays: rangeDays)
         }
         .insightScrollAnchor("caloric_lag")
     }
@@ -282,6 +300,7 @@ private struct CaloricLagBody: View {
 
 struct MacroImpactCard: View {
     let correlations: [NutrientCorrelation]
+    let rangeDays: Int
 
     /// Strongest relationships first; anything the shared analytics marked
     /// insufficient never reaches the card.
@@ -304,6 +323,7 @@ struct MacroImpactCard: View {
                 // A plus means more of it went with a higher weight.
                 InsightCorrelationLedger(correlations: strongestFirst) { L10n.ledgerInsightCorrelationWithWeight($0) }
             }
+            InsightBasisNote(kind: .macroImpact, rangeDays: rangeDays)
         }
     }
 }
@@ -355,13 +375,30 @@ private struct MealTimingWeightBody: View {
 
 struct NutrientAdequacyCard: View {
     let items: [NutrientAdequacyItem]
+    /// Days in the range with food logged.
+    let days: Int
+
+    /// Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.nutrientAdequacy.isRoughEstimate(
+            confidence: CorrelationKt.getConfidenceLevel(sampleSize: Int32(days)),
+            sampleSize: Int32(days)
+        )
+    }
+
+    private var isInsufficient: Bool {
+        items.isEmpty || (CorrelationKt.getConfidenceLevel(sampleSize: Int32(days)) == .insufficient && !isRough)
+    }
 
     var body: some View {
         InsightCardView(title: L10n.insightsNutrientAdequacyTitle, sectionId: "nutrient_adequacy") {
-            if items.isEmpty {
-                InsightEmptyState()
+            if isInsufficient {
+                InsightEmptyState(
+                    message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS))
+                )
             } else {
                 NutrientAdequacyBody(items: items)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(days)) }
             }
         }
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
@@ -24,6 +25,8 @@
 	const sex = $derived(report?.biologicalSex ?? null);
 	const sampleSize = $derived(report?.days ?? 0);
 	const confidence = $derived(getConfidenceLevel(sampleSize));
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(cardEstimate('nutrient-adequacy', confidence, sampleSize));
 
 	const adequate = $derived(nutrients.filter((n) => n.verdict === 'likely_adequate').length);
 
@@ -86,7 +89,7 @@
 	headline={m.analytics_nutrient_adequacy_headline()}
 	figure={nutrients.length > 0 ? `${adequate}/${nutrients.length}` : undefined}
 	figureLabel={m.ledger_insights_adequacy_label()}
-	{confidence}
+	{...estimate}
 	{sampleSize}
 	skeletonClass="h-48"
 >

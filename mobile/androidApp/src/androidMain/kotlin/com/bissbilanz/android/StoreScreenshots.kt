@@ -36,7 +36,8 @@ import kotlin.time.Clock
  * preference before the launch and flips the emulator's night mode.
  *
  * Screens: `home`, `log-food`, `foods`, `favorites`, `insights` (with
- * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`), `weight`,
+ * `--es store_screenshot_insights_tab overview|nutrition|weight|sleep`, optionally followed by
+ * `:7`, `:30` or `:90` for the range in days; 30 without), `weight`,
  * `log-food` (with `--es store_screenshot_query <text>` typed into the search field),
  * `sleep`, `calendar`, `recipes`, `recipe`, `recipe-bowl`, `nutrients`, `settings`, and any other
  * route of the nav graph by name. For the design review also `daylog`, `entry-edit`,
@@ -180,6 +181,12 @@ object StoreScreenshots {
     /** The Insights tab to open on, claimed once by the Insights view model. */
     fun takeInsightsTab(): Int? = insightsTab.also { insightsTab = null }
 
+    @Volatile
+    private var insightsRangeDays: Int? = null
+
+    /** The Insights range in days to open on, claimed once with the tab. */
+    fun takeInsightsRangeDays(): Int? = insightsRangeDays.also { insightsRangeDays = null }
+
     fun isRequested(intent: Intent): Boolean = BuildConfig.DEBUG && intent.hasExtra(EXTRA_SCREEN)
 
     /**
@@ -230,7 +237,8 @@ object StoreScreenshots {
                         .commit()
                     Log.i(TAG, "seeded")
                 }
-                insightsTab = insightsTabName?.let { insightsTabs.indexOf(it) }?.takeIf { it >= 0 }
+                insightsTab = insightsTabName?.substringBefore(':')?.let { insightsTabs.indexOf(it) }?.takeIf { it >= 0 }
+                insightsRangeDays = insightsTabName?.substringAfter(':', "")?.toIntOrNull()
                 if (screen in StoreScreenshotDiarySeed.SCREENS) StoreScreenshotDiarySeed.seedOnce(context, koin, german)
                 when (screen) {
                     in diaryReviewScreens ->

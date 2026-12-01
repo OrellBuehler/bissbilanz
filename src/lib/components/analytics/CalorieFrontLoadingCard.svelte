@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeCalorieFrontLoading } from '$lib/analytics/calorie-patterns';
@@ -28,6 +29,15 @@
 	const before = $derived(Math.max(0, Math.min(100, Math.round(result?.avgMorningPct ?? 0))));
 	const after = $derived(100 - before);
 	const frontLoaded = $derived(before >= 50);
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate(
+			'calorie-front-loading',
+			result?.confidence ?? 'insufficient',
+			result?.sampleSize ?? 0
+		)
+	);
 </script>
 
 <InsightCard
@@ -44,7 +54,7 @@
 			: m.ledger_insights_back_loaded()
 		: undefined}
 	statusTone={frontLoaded ? 'positive' : 'secondary'}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

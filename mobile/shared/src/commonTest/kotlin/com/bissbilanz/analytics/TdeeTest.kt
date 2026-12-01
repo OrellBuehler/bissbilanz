@@ -206,4 +206,56 @@ class TdeeTest {
         assertEquals(false, result.isPlateaued)
         assertEquals(ConfidenceLevel.INSUFFICIENT, result.confidence)
     }
+
+    // --- rough estimates below the normal thresholds ---------------------------
+
+    private val nineDays = (1..9).map { "2024-01-${pad2(it)}" }
+    private val threeWeighIns = makeWeights(listOf(nineDays[0], nineDays[4], nineDays[8]), listOf(80.0, 79.7, 79.4))
+
+    @Test
+    fun roughEstimateNeedsTheCallerToAskForIt() {
+        val calories = makeCalories(nineDays.take(6), List(6) { 2000.0 })
+
+        val off = computeAdaptiveTDEE(threeWeighIns, calories)
+        assertNull(off.estimatedTDEE)
+        assertEquals(ConfidenceLevel.INSUFFICIENT, off.confidence)
+        assertEquals(6, off.calorieDays)
+        assertEquals(9, off.spanDays)
+
+        val on = computeAdaptiveTDEE(threeWeighIns, calories, allowRough = true)
+        assertNotNull(on.estimatedTDEE)
+        assertTrue(on.roughEstimate)
+        assertEquals(ConfidenceLevel.LOW, on.confidence)
+    }
+
+    @Test
+    fun roughEstimateKeepsAHardFloor() {
+        val close = makeWeights(nineDays.take(3), listOf(80.0, 79.9, 79.8))
+        val shortSpan = computeAdaptiveTDEE(close, makeCalories(nineDays, List(9) { 2000.0 }), allowRough = true)
+        assertEquals(ConfidenceLevel.INSUFFICIENT, shortSpan.confidence)
+        assertEquals(TDEEShortfall(0, 0, true), tdeeShortfall(shortSpan))
+
+        val fewDays = computeAdaptiveTDEE(threeWeighIns.drop(1), makeCalories(nineDays.take(4), List(4) { 2000.0 }), allowRough = true)
+        assertEquals(ConfidenceLevel.INSUFFICIENT, fewDays.confidence)
+        assertEquals(TDEEShortfall(1, 1, false), tdeeShortfall(fewDays))
+    }
+
+    @Test
+    fun aNormalEstimateIsNeverRough() {
+        val dates = (1..20).map { "2024-01-${pad2(it)}" }
+        val result =
+            computeAdaptiveTDEE(
+                makeWeights(dates, (1..20).map { 80.0 - it * 0.05 }),
+                makeCalories(dates, (1..20).map { 2000.0 }),
+                allowRough = true,
+            )
+        assertEquals(false, result.roughEstimate)
+        assertEquals(TDEEShortfall(0, 0, false), tdeeShortfall(result))
+    }
+
+    @Test
+    fun theForecastCarriesTheRoughFlag() {
+        assertTrue(projectWeight(threeWeighIns, -0.4, ConfidenceLevel.LOW, rateRough = true).roughEstimate)
+        assertEquals(false, projectWeight(threeWeighIns, -0.4, ConfidenceLevel.LOW).roughEstimate)
+    }
 }
