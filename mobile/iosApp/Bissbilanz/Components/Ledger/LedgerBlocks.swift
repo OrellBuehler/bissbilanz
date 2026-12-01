@@ -265,10 +265,13 @@ extension View {
     /// Ground under the status bar of a root screen without a navigation bar,
     /// so content scrolling up does not run behind the clock.
     func ledgerStatusBarBackground() -> some View {
-        overlay(alignment: .top) {
-            Ledger.ground
+        // A zero-height top inset whose ground reaches up under the clock:
+        // drawn above the scrolling content, where a plain overlay of zero
+        // height let the content (and the iOS 26 edge blur) show through.
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear
                 .frame(height: 0)
-                .ignoresSafeArea(edges: .top)
+                .background(Ledger.ground.ignoresSafeArea(edges: .top))
                 .allowsHitTesting(false)
         }
     }
