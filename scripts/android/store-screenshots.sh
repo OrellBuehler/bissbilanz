@@ -9,7 +9,8 @@
 # Needs: adb with exactly one emulator running and the Debug APK installed.
 # REVIEW_SHOTS=1 also captures more screens into <output dir>/<locale>/review/ for design
 # review; they are not store screenshots. REVIEW_PART=a|b captures one half of them,
-# REVIEW_ONLY=1 leaves out the store set, LOCALES picks the languages (default "en de").
+# REVIEW_ONLY=1 leaves out the store set, LOCALES picks the languages (default "en de"),
+# ONLY limits the run to the named shots (e.g. "review/widgets-today review/widgets-today-dark").
 set -euo pipefail
 
 OUT_DIR="$1"
@@ -489,6 +490,23 @@ review_extra() {
 log_food_menu() { g3_tap "$log_more"; }
 log_food_quick() { g3_tap "$log_more" "$log_quick"; }
 
+# --- Review shots: home-screen widgets ------------------------------------------------------
+# The Debug build's WidgetGalleryActivity draws the widgets from the RemoteViews Glance makes
+# (the demo day for the data widgets, fixed data for the other states) and the picker
+# previews, on a grey backdrop. It opens over the dashboard, so the demo data is seeded first.
+widget_gallery() { adb shell am start -n "$PKG/.widget.WidgetGalleryActivity" --es page "$1" >/dev/null; }
+widgets_today() { widget_gallery a; }
+widgets_logging() { widget_gallery b; }
+widgets_previews() { widget_gallery previews; }
+
+review_widgets() {
+  local suffix="${1:-}"
+  shoot "$locale" "review/widgets-today$suffix" home "" "$breakfast" widgets_today "Day overview 4x4" || failed=1
+  shoot "$locale" "review/widgets-logging$suffix" home "" "$breakfast" widgets_logging "Favorites 5x2" || failed=1
+  shoot "$locale" "review/widgets-previews$suffix" home "" "$breakfast" widgets_previews "Weight / loading" || failed=1
+}
+# --- end of widget review shots ---------------------------------------------------------------
+
 review_dark() {
   LAUNCH_QUERY="$SEARCH_QUERY"
   shoot "$locale" review/log-food-dark log-food "" "$log_food_result" || failed=1
@@ -660,12 +678,14 @@ for locale in ${LOCALES:-en de}; do
   if review_part b; then
     review_g1_light
     review_extra
+    review_widgets
   fi
 
   set_night yes
   [ -n "${REVIEW_ONLY:-}" ] || store_dark
   if review_part b; then
     review_dark
+    review_widgets -dark
   fi
   # Insights overview, weight and sleep (Ledger group 4): the dark ones first, then light.
   if review_part a; then

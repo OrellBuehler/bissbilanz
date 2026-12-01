@@ -13,6 +13,10 @@ on:
         description: Also capture the extra design-review screens (not store screenshots)
         type: boolean
         default: false
+      only:
+        description: With review, capture only these review shots (space-separated names such as review/widgets-today)
+        type: string
+        default: ''
   # Also when the capture itself changes, so a broken script or seed shows up
   # on the pull request instead of on the next manual run.
   pull_request:
@@ -156,6 +160,9 @@ jobs:
       # and no display cutout pushing the status bar clock off to one side.
       - name: Capture screenshots on emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          # Read by the script: an empty value captures every review shot.
+          ONLY: ${{ inputs.only }}
         with:
           api-level: 31
           target: google_apis
