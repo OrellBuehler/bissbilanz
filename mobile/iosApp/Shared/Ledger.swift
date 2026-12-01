@@ -1,89 +1,105 @@
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
+
+/// One Ledger colour: its light and dark value, with optional variants for
+/// Increase Contrast. The hex values live here and nowhere else.
+struct LedgerTone: Sendable {
+    let light: UInt32
+    let dark: UInt32
+    var lightHigh: UInt32?
+    var darkHigh: UInt32?
+}
+
+/// The Ledger palette. Compiled into the app, its widgets, the Apple Watch app
+/// and its complications (`Shared/`), so every surface draws from these values.
+enum LedgerPalette {
+    static let ground = LedgerTone(light: 0xFFFFFF, dark: 0x0C0E11)
+    static let ink = LedgerTone(light: 0x0E1116, dark: 0xF2F4F6)
+    static let onInk = LedgerTone(light: 0xFFFFFF, dark: 0x0C0E11)
+    static let secondary = LedgerTone(light: 0x5B6470, dark: 0x9BA4AF, lightHigh: 0x3E4650, darkHigh: 0xC2C9D1)
+    static let tertiary = LedgerTone(light: 0x9AA2AC, dark: 0x5D6672, lightHigh: 0x6B737D, darkHigh: 0x8A939E)
+    static let hairline = LedgerTone(light: 0xE6E9ED, dark: 0x252A31, lightHigh: 0xA9B0B8, darkHigh: 0x535B66)
+    static let raised = LedgerTone(light: 0xF3F5F7, dark: 0x171B20)
+    static let accent = LedgerTone(light: 0x1D4ED8, dark: 0x7CA8FF)
+    static let onAccent = LedgerTone(light: 0xFFFFFF, dark: 0x0C0E11)
+    static let protein = LedgerTone(light: 0xDC2626, dark: 0xF87171)
+    static let carbs = LedgerTone(light: 0xEA580C, dark: 0xFB923C)
+    static let fat = LedgerTone(light: 0xEAB308, dark: 0xFACC15)
+    static let fiber = LedgerTone(light: 0x16A34A, dark: 0x4ADE80)
+    static let positive = LedgerTone(light: 0x15803D, dark: 0x4ADE80)
+    static let positiveBand = LedgerTone(light: 0xBBF7D0, dark: 0x14532D)
+    static let warning = LedgerTone(light: 0xB45309, dark: 0xFBBF24)
+    static let destructive = LedgerTone(light: 0xDC2626, dark: 0xF87171)
+    static let water = LedgerTone(light: 0x0891B2, dark: 0x22D3EE)
+    static let activity = LedgerTone(light: 0x7C3AED, dark: 0xA78BFA)
+    static let fasting = LedgerTone(light: 0x4F46E5, dark: 0x818CF8)
+}
 
 /// The Ledger design language: the one token source for colour, type, radii and
-/// spacing. Light and dark values follow the trait collection (and with it the
-/// System/Light/Dark override from `AppTheme`). Screens read colours and text
-/// styles from here; no hex values or font sizes in views.
+/// spacing. On iOS (the app and its widgets) the colours follow the trait
+/// collection, and with it the System/Light/Dark override from `AppTheme` and
+/// the light and dark renders of a widget. The watch is always dark, on true
+/// black. Screens read colours and text styles from here; no hex values or font
+/// sizes in views.
 enum Ledger {
     // MARK: - Colour
 
-    /// Screen, bars and sheets.
-    static let ground = Color(uiColor: UI.ground)
+    /// Screen, bars and sheets. True black on the watch, the ground a watch
+    /// expects for battery and burn-in.
+    #if os(watchOS)
+    static let ground = Color.black
+    #else
+    static let ground = color(LedgerPalette.ground)
+    #endif
     /// Primary text, strong rules, solid buttons.
-    static let ink = Color(uiColor: UI.ink)
+    static let ink = color(LedgerPalette.ink)
     /// Text and icons on a solid ink button.
-    static let onInk = Color(uiColor: UI.onInk)
-    static let secondary = Color(uiColor: UI.secondary)
+    static let onInk = color(LedgerPalette.onInk)
+    static let secondary = color(LedgerPalette.secondary)
     /// Disabled text and tertiary icons.
-    static let tertiary = Color(uiColor: UI.tertiary)
+    static let tertiary = color(LedgerPalette.tertiary)
     /// Row dividers, bar tracks, the tab bar's top border.
-    static let hairline = Color(uiColor: UI.hairline)
+    static let hairline = color(LedgerPalette.hairline)
     /// The one filled surface: the expanded row, and a text field that needs a fill.
-    static let raised = Color(uiColor: UI.raised)
+    static let raised = color(LedgerPalette.raised)
     /// The calorie figure, "add" affordances and links.
-    static let accent = Color(uiColor: UI.accent)
+    static let accent = color(LedgerPalette.accent)
     /// Text on an accent fill.
-    static let onAccent = Color(uiColor: UI.onAccent)
-    static let protein = Color(uiColor: UI.protein)
-    static let carbs = Color(uiColor: UI.carbs)
-    static let fat = Color(uiColor: UI.fat)
-    static let fiber = Color(uiColor: UI.fiber)
-    static let positive = Color(uiColor: UI.positive)
+    static let onAccent = color(LedgerPalette.onAccent)
+    static let protein = color(LedgerPalette.protein)
+    static let carbs = color(LedgerPalette.carbs)
+    static let fat = color(LedgerPalette.fat)
+    static let fiber = color(LedgerPalette.fiber)
+    static let positive = color(LedgerPalette.positive)
     /// The "good" zone of a scale bar.
-    static let positiveBand = Color(uiColor: UI.positiveBand)
-    static let warning = Color(uiColor: UI.warning)
-    static let destructive = Color(uiColor: UI.destructive)
+    static let positiveBand = color(LedgerPalette.positiveBand)
+    static let warning = color(LedgerPalette.warning)
+    static let destructive = color(LedgerPalette.destructive)
     /// Thin-bar tints for the non-macro day metrics (water, activity, fasting).
-    static let water = Color(uiColor: UI.water)
-    static let activity = Color(uiColor: UI.activity)
-    static let fasting = Color(uiColor: UI.fasting)
+    static let water = color(LedgerPalette.water)
+    static let activity = color(LedgerPalette.activity)
+    static let fasting = color(LedgerPalette.fasting)
 
     /// The official Nutri-Score letter colours, A to E, the same in both
     /// appearances (they are a public scale, not part of the palette).
-    static let nutriScore: [Color] = ([0x038141, 0x85BB2F, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(fixed)
+    static let nutriScore: [Color] = ([0x038141, 0x85BB2F, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(Color.init(hex:))
     /// The NOVA group colours, 1 to 4, as Open Food Facts draws them.
-    static let nova: [Color] = ([0x038141, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(fixed)
+    static let nova: [Color] = ([0x038141, 0xFECB02, 0xEE8100, 0xE63E11] as [UInt32]).map(Color.init(hex:))
     /// Readable text on each Nutri-Score colour: light ink on the light ones.
-    static let onNutriScore: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(fixed)
+    static let onNutriScore: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(Color.init(hex:))
     /// Readable text on each NOVA colour.
-    static let onNova: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(fixed)
+    static let onNova: [Color] = ([0xFFFFFF, 0x0E1116, 0x0E1116, 0xFFFFFF] as [UInt32]).map(Color.init(hex:))
 
-    private static func fixed(_ hex: UInt32) -> Color {
-        Color(uiColor: .ledger(light: hex, dark: hex))
-    }
-
-    /// The same tokens as `UIColor`, for the UIKit appearance proxies.
-    enum UI {
-        static var ground: UIColor { .ledger(light: 0xFFFFFF, dark: 0x0C0E11) }
-        static var ink: UIColor { .ledger(light: 0x0E1116, dark: 0xF2F4F6) }
-        static var onInk: UIColor { .ledger(light: 0xFFFFFF, dark: 0x0C0E11) }
-        static var secondary: UIColor {
-            .ledger(light: 0x5B6470, dark: 0x9BA4AF, lightHigh: 0x3E4650, darkHigh: 0xC2C9D1)
-        }
-
-        static var tertiary: UIColor {
-            .ledger(light: 0x9AA2AC, dark: 0x5D6672, lightHigh: 0x6B737D, darkHigh: 0x8A939E)
-        }
-
-        static var hairline: UIColor {
-            .ledger(light: 0xE6E9ED, dark: 0x252A31, lightHigh: 0xA9B0B8, darkHigh: 0x535B66)
-        }
-
-        static var raised: UIColor { .ledger(light: 0xF3F5F7, dark: 0x171B20) }
-        static var accent: UIColor { .ledger(light: 0x1D4ED8, dark: 0x7CA8FF) }
-        static var onAccent: UIColor { .ledger(light: 0xFFFFFF, dark: 0x0C0E11) }
-        static var protein: UIColor { .ledger(light: 0xDC2626, dark: 0xF87171) }
-        static var carbs: UIColor { .ledger(light: 0xEA580C, dark: 0xFB923C) }
-        static var fat: UIColor { .ledger(light: 0xEAB308, dark: 0xFACC15) }
-        static var fiber: UIColor { .ledger(light: 0x16A34A, dark: 0x4ADE80) }
-        static var positive: UIColor { .ledger(light: 0x15803D, dark: 0x4ADE80) }
-        static var positiveBand: UIColor { .ledger(light: 0xBBF7D0, dark: 0x14532D) }
-        static var warning: UIColor { .ledger(light: 0xB45309, dark: 0xFBBF24) }
-        static var destructive: UIColor { .ledger(light: 0xDC2626, dark: 0xF87171) }
-        static var water: UIColor { .ledger(light: 0x0891B2, dark: 0x22D3EE) }
-        static var activity: UIColor { .ledger(light: 0x7C3AED, dark: 0xA78BFA) }
-        static var fasting: UIColor { .ledger(light: 0x4F46E5, dark: 0x818CF8) }
+    /// A palette entry as a SwiftUI colour: trait-following on iOS, the dark
+    /// value on the always-dark watch.
+    static func color(_ tone: LedgerTone) -> Color {
+        #if os(iOS)
+        Color(uiColor: .ledger(tone))
+        #else
+        Color(hex: tone.dark)
+        #endif
     }
 
     // MARK: - Layout
@@ -131,8 +147,9 @@ enum Ledger {
 
     // MARK: - Type
 
-    /// The bundled faces (`Resources/Fonts`, registered through `UIAppFonts`).
-    enum Face: String {
+    /// The bundled faces (`Shared/Fonts`, registered through `UIAppFonts` in
+    /// each target's Info.plist).
+    enum Face: String, Sendable {
         case regular = "Geist-Regular"
         case medium = "Geist-Medium"
         case semibold = "Geist-SemiBold"
@@ -171,11 +188,6 @@ struct LedgerType {
 
     var font: Font {
         .custom(face.rawValue, size: size, relativeTo: relativeTo)
-    }
-
-    var uiFont: UIFont {
-        let base = UIFont(name: face.rawValue, size: size) ?? .systemFont(ofSize: size)
-        return UIFontMetrics(forTextStyle: relativeTo.uiTextStyle).scaledFont(for: base)
     }
 
     /// The headline number of a screen (kcal left).
@@ -293,7 +305,58 @@ extension Font.TextStyle {
         default: (16, .regular)
         }
     }
+}
 
+extension Color {
+    /// A fixed sRGB colour from a 0xRRGGBB value.
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: 1
+        )
+    }
+}
+
+// MARK: - UIKit (iOS)
+
+#if os(iOS)
+extension Ledger {
+    /// The same tokens as `UIColor`, for the UIKit appearance proxies.
+    enum UI {
+        static var ground: UIColor { .ledger(LedgerPalette.ground) }
+        static var ink: UIColor { .ledger(LedgerPalette.ink) }
+        static var onInk: UIColor { .ledger(LedgerPalette.onInk) }
+        static var secondary: UIColor { .ledger(LedgerPalette.secondary) }
+        static var tertiary: UIColor { .ledger(LedgerPalette.tertiary) }
+        static var hairline: UIColor { .ledger(LedgerPalette.hairline) }
+        static var raised: UIColor { .ledger(LedgerPalette.raised) }
+        static var accent: UIColor { .ledger(LedgerPalette.accent) }
+        static var onAccent: UIColor { .ledger(LedgerPalette.onAccent) }
+        static var protein: UIColor { .ledger(LedgerPalette.protein) }
+        static var carbs: UIColor { .ledger(LedgerPalette.carbs) }
+        static var fat: UIColor { .ledger(LedgerPalette.fat) }
+        static var fiber: UIColor { .ledger(LedgerPalette.fiber) }
+        static var positive: UIColor { .ledger(LedgerPalette.positive) }
+        static var positiveBand: UIColor { .ledger(LedgerPalette.positiveBand) }
+        static var warning: UIColor { .ledger(LedgerPalette.warning) }
+        static var destructive: UIColor { .ledger(LedgerPalette.destructive) }
+        static var water: UIColor { .ledger(LedgerPalette.water) }
+        static var activity: UIColor { .ledger(LedgerPalette.activity) }
+        static var fasting: UIColor { .ledger(LedgerPalette.fasting) }
+    }
+}
+
+extension LedgerType {
+    var uiFont: UIFont {
+        let base = UIFont(name: face.rawValue, size: size) ?? .systemFont(ofSize: size)
+        return UIFontMetrics(forTextStyle: relativeTo.uiTextStyle).scaledFont(for: base)
+    }
+}
+
+extension Font.TextStyle {
     var uiTextStyle: UIFont.TextStyle {
         switch self {
         case .largeTitle: .largeTitle
@@ -312,6 +375,11 @@ extension Font.TextStyle {
 }
 
 extension UIColor {
+    /// A palette entry as a trait-following colour.
+    static func ledger(_ tone: LedgerTone) -> UIColor {
+        ledger(light: tone.light, dark: tone.dark, lightHigh: tone.lightHigh, darkHigh: tone.darkHigh)
+    }
+
     /// A trait-following colour from light/dark hex values, with optional
     /// variants for Increase Contrast.
     static func ledger(light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil) -> UIColor {
@@ -331,3 +399,4 @@ extension UIColor {
         }
     }
 }
+#endif

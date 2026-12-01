@@ -4,6 +4,9 @@ import SwiftUI
 /// single glance in its own `NavigationStack`; logging opens from the toolbar
 /// (a sheet for weight and sleep, a pushed detail for food). Complication deep
 /// links (`bissbilanz://log`, `…://weight`, `…://sleep`) jump straight to a tab.
+///
+/// The watch is always Ledger's dark appearance on true black: ink text, Geist
+/// and Geist Mono, colour only on the calorie figure and thin bars.
 struct WatchRootView: View {
     private enum Tab: Hashable {
         case insights
@@ -18,10 +21,10 @@ struct WatchRootView: View {
         #if DEBUG
         guard WatchScreenshotSeed.isRequested else { return .insights }
         switch WatchScreenshotSeed.screen {
-        case .insights, .meals: return .insights
-        case .log: return .log
-        case .weight: return .weight
-        case .sleep: return .sleep
+        case .insights, .meals, .complications: return .insights
+        case .log, .logDetail, .voice, .voiceConfirm: return .log
+        case .weight, .weightLog: return .weight
+        case .sleep, .sleepLog: return .sleep
         }
         #else
         return .insights
@@ -29,29 +32,49 @@ struct WatchRootView: View {
     }
 
     var body: some View {
+        Group {
+            #if DEBUG
+            if WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .complications {
+                WatchComplicationGallery()
+            } else {
+                tabs
+            }
+            #else
+            tabs
+            #endif
+        }
+        // No app-wide tint: on watchOS a tinted toolbar button is filled with
+        // the tint, which turned the system close button and the "+" into
+        // blank ink circles. The one tinted button is the solid ink confirm.
+        .foregroundStyle(Ledger.ink)
+        .font(WatchType.body.font)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             NavigationStack {
                 InsightsView()
             }
-            .watchTabBackground(MacroColors.calories)
+            .watchLedgerBackground()
             .tag(Tab.insights)
 
             NavigationStack {
                 LogListView()
             }
-            .watchTabBackground(MacroColors.carbs)
+            .watchLedgerBackground()
             .tag(Tab.log)
 
             NavigationStack {
                 WeightView()
             }
-            .watchTabBackground(.teal)
+            .watchLedgerBackground()
             .tag(Tab.weight)
 
             NavigationStack {
                 SleepView()
             }
-            .watchTabBackground(.indigo)
+            .watchLedgerBackground()
             .tag(Tab.sleep)
         }
         .tabViewStyle(.page)
@@ -67,9 +90,15 @@ struct WatchRootView: View {
 }
 
 extension View {
-    /// Subtle tinted gradient behind a tab, the way Apple's own watch apps
-    /// identify each page — kept faint so the data stays the loudest thing.
-    func watchTabBackground(_ color: Color) -> some View {
-        containerBackground(color.opacity(0.35).gradient, for: .tabView)
+    /// True black behind a tab: the Ledger ground on the watch, with no tinted
+    /// gradient of its own.
+    func watchLedgerBackground() -> some View {
+        containerBackground(Ledger.ground, for: .tabView)
+    }
+
+    /// True black behind a sheet's navigation stack, in place of the system's
+    /// sheet material (which lit up behind the focused stepper).
+    func watchLedgerSheetBackground() -> some View {
+        containerBackground(Ledger.ground, for: .navigation)
     }
 }

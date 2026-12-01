@@ -6,7 +6,7 @@ import WatchKit
 struct SleepView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
 
-    @State private var isLogging = false
+    @State private var isLogging = Self.seededLogger
 
     private var strings: WatchStrings {
         connectivity.state.strings
@@ -16,9 +16,17 @@ struct SleepView: View {
         connectivity.state.sleep
     }
 
+    private static var seededLogger: Bool {
+        #if DEBUG
+        WatchScreenshotSeed.isRequested && WatchScreenshotSeed.screen == .sleepLog
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
-        VStack(spacing: 4) {
-            glance
+        VStack(spacing: 6) {
+            SleepGlance(sleep: sleep, strings: strings)
             PendingLogsLabel()
         }
         .navigationTitle(strings.sleep)
@@ -28,6 +36,7 @@ struct SleepView: View {
                     isLogging = true
                 } label: {
                     Image(systemName: "plus")
+                        .foregroundStyle(Ledger.ink)
                 }
                 .accessibilityLabel(strings.log)
             }
@@ -35,71 +44,70 @@ struct SleepView: View {
         .sheet(isPresented: $isLogging) {
             NavigationStack {
                 SleepLoggerView(startMinutes: sleep?.durationMinutes, startQuality: sleep?.quality)
+                    .watchLedgerSheetBackground()
             }
-        }
-    }
-
-    @ViewBuilder
-    private var glance: some View {
-        if let sleep {
-            VStack(spacing: 8) {
-                VStack(spacing: 0) {
-                    Text(strings.sleepDuration(sleep.durationMinutes))
-                        .font(.system(size: 44, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text(strings.lastNight)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-
-                VStack(spacing: 4) {
-                    HStack {
-                        Text(strings.quality)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(strings.qualityScore(sleep.quality))
-                            .monospacedDigit()
-                    }
-                    .font(.footnote)
-                    QualityBar(quality: sleep.quality)
-                }
-                .padding(.horizontal, 8)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ContentUnavailableView(strings.noSleep, systemImage: "moon.zzz")
         }
     }
 }
 
-/// Ten segments showing a 1–10 sleep-quality score. Segments are flexible, so
-/// the bar fits the smallest watch as well as the largest instead of ten
-/// fixed-size dots overflowing a 41mm screen.
-private struct QualityBar: View {
-    let quality: Double
-    var height: CGFloat = 4
-
-    private var filled: Int {
-        min(max(Int(quality.rounded()), 0), 10)
-    }
+/// Last night's duration in Geist Mono, then the quality as a ledger line over
+/// a thin bar.
+private struct SleepGlance: View {
+    let sleep: WatchSleepInfo?
+    let strings: WatchStrings
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(1 ... 10, id: \.self) { index in
-                Capsule()
-                    .fill(index <= filled ? Color.indigo : Color.secondary.opacity(0.3))
-                    .frame(height: height)
+        if let sleep {
+            VStack(spacing: 10) {
+                VStack(spacing: 2) {
+                    Text(strings.sleepDuration(sleep.durationMinutes))
+                        .ledgerType(WatchType.figure)
+                        .foregroundStyle(Ledger.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(strings.lastNight)
+                        .ledgerType(WatchType.label)
+                        .foregroundStyle(Ledger.secondary)
+                }
+                .accessibilityElement(children: .combine)
+
+                SleepQualityLine(quality: sleep.quality, strings: strings)
+                    .padding(.horizontal, 6)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            WatchEmptyMessage(text: strings.noSleep)
         }
+    }
+}
+
+/// "Quality ······ 8/10" over a thin ink bar of the 1–10 score.
+private struct SleepQualityLine: View {
+    let quality: Double
+    let strings: WatchStrings
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(strings.quality)
+                    .ledgerType(WatchType.label)
+                    .foregroundStyle(Ledger.secondary)
+                Spacer(minLength: 6)
+                Text(strings.qualityScore(quality))
+                    .ledgerType(WatchType.rowValue)
+                    .foregroundStyle(Ledger.ink)
+            }
+            LedgerBar(value: quality / 10, tint: Ledger.ink, height: 4)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(strings.quality)
+        .accessibilityValue(strings.qualityScore(quality))
     }
 }
 
 /// Sleep logger: duration in 15-minute steps and quality on the app's real
-/// 1–10 scale, both driven by the Digital Crown. Tapping a value moves crown
-/// focus to it — the screen is far too small for ten tappable targets, and a
-/// five-dot control could never express an odd score.
+/// 1–10 scale, each an outlined stepper the Digital Crown drives. Tapping a
+/// value moves crown focus to it; the ink outline marks which one it steps.
 private struct SleepLoggerView: View {
     private enum CrownField: Hashable {
         case duration
@@ -131,47 +139,52 @@ private struct SleepLoggerView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(strings.sleepDuration(Int(minutes)))
-                .font(.system(size: 40, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .focusable()
-                .focused($focusedField, equals: .duration)
-                .digitalCrownRotation(
-                    $minutes,
-                    from: Self.minMinutes,
-                    through: Self.maxMinutes,
-                    by: 15,
-                    sensitivity: .medium,
-                    isContinuous: false,
-                    isHapticFeedbackEnabled: true
-                )
-
-            VStack(spacing: 4) {
-                HStack {
-                    Text(strings.quality)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(strings.qualityScore(quality))
-                        .monospacedDigit()
-                }
-                .font(.footnote)
-                QualityBar(quality: quality, height: 5)
+            WatchStepper(
+                isActive: focusedField == .duration,
+                strings: strings,
+                onDecrement: { minutes = max(minutes - 15, Self.minMinutes) },
+                onIncrement: { minutes = min(minutes + 15, Self.maxMinutes) }
+            ) {
+                WatchStepperValue(text: strings.sleepDuration(Int(minutes)))
+                    .focusable()
+                    .focused($focusedField, equals: .duration)
+                    .digitalCrownRotation(
+                        $minutes,
+                        from: Self.minMinutes,
+                        through: Self.maxMinutes,
+                        by: 15,
+                        sensitivity: .medium,
+                        isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
             }
-            .padding(8)
-            .focusable()
-            .focused($focusedField, equals: .quality)
-            .digitalCrownRotation(
-                $quality,
-                from: 1,
-                through: 10,
-                by: 1,
-                sensitivity: .low,
-                isContinuous: false,
-                isHapticFeedbackEnabled: true
-            )
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(strings.sleep)
+
+            WatchStepper(
+                isActive: focusedField == .quality,
+                strings: strings,
+                onDecrement: { quality = max(quality - 1, 1) },
+                onIncrement: { quality = min(quality + 1, 10) }
+            ) {
+                WatchStepperValue(text: strings.qualityScore(quality))
+                    .focusable()
+                    .focused($focusedField, equals: .quality)
+                    .digitalCrownRotation(
+                        $quality,
+                        from: 1,
+                        through: 10,
+                        by: 1,
+                        sensitivity: .low,
+                        isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(strings.quality)
+
+            LedgerBar(value: quality / 10, tint: Ledger.ink, height: 4)
+                .padding(.horizontal, 4)
 
             if didFail {
                 LogFailedText(strings: strings)

@@ -7,8 +7,10 @@ name: Store Screenshots (iOS)
 # The Apple Watch captures are its `watch/` folder; they are the raws for
 # store/promo/screens-watch/.
 # With review=true, two more jobs capture the design-review screens (every
-# screen the store set does not show), one language each, into
-# `ios-review-<locale>` artifacts.
+# screen the store set does not show, the widget gallery among them), one
+# language each, into `ios-review-<locale>` artifacts; `shots` limits them to
+# the named captures. The store job also captures the watch's review screens
+# into `watch-review/`.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +18,10 @@ on:
         description: Also capture the extra design-review screens (not store screenshots)
         type: boolean
         default: false
+      shots:
+        description: Review only these shots (space-separated names, e.g. "widgets-small widgets-lock"); empty for all
+        type: string
+        default: ''
   # Also when the capture itself changes, so a broken script or seed shows up
   # on the pull request instead of on the next manual run.
   pull_request:
@@ -24,6 +30,7 @@ on:
       - scripts/ios/store-screenshots.sh
       - scripts/ios/store-screenshots-watch.sh
       - mobile/iosApp/Bissbilanz/Utilities/StoreScreenshotSeed.swift
+      - mobile/iosApp/Bissbilanz/Utilities/WidgetGallery.swift
       - mobile/iosApp/BissbilanzWatch/WatchScreenshotSeed.swift
 
 concurrency:
@@ -127,6 +134,25 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
 
+      # The Ledger fonts must be bundled and registered (UIAppFonts) in the
+      # widget extension, the watch app and the watch complications too, or
+      # they silently fall back to the system font there.
+      - name: Check the bundled fonts
+        working-directory: mobile/iosApp/build/DerivedData/Build/Products
+        run: |
+          for bundle in \
+            Debug-iphonesimulator/Bissbilanz.app \
+            Debug-iphonesimulator/Bissbilanz.app/PlugIns/BissbilanzWidgets.appex \
+            Debug-watchsimulator/BissbilanzWatch.app \
+            Debug-watchsimulator/BissbilanzWatch.app/PlugIns/BissbilanzWatchWidgets.appex; do
+            for font in Geist-Regular Geist-Medium Geist-SemiBold Geist-Bold GeistMono-Regular GeistMono-Medium GeistMono-SemiBold; do
+              test -f "$bundle/$font.ttf" || { echo "$bundle lacks $font.ttf" >&2; exit 1; }
+              plutil -extract UIAppFonts json -o - "$bundle/Info.plist" | grep -q "\"$font.ttf\"" \
+                || { echo "$bundle does not register $font.ttf" >&2; exit 1; }
+            done
+            echo "$bundle: 7 fonts bundled and registered"
+          done
+
       - name: Boot watch simulator and install app
         working-directory: mobile/iosApp
         run: |
@@ -137,6 +163,39 @@ jobs:
       - name: Capture watch screenshots
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch"
+
+      # The watch screens the store set does not show (loggers, the meal
+      # breakdown, the complication faces), in their own folder so they never
+      # end up among the store raws.
+      - name: Capture watch review screenshots
+        working-directory: ${{ github.workspace }}
+        run: REVIEW=1 scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch-review"
+
+      # The same screens on the smallest watch the runner offers, so German
+      # labels are checked where they are tightest. Review only, best effort.
+      - name: Capture the smallest watch
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        run: |
+          xcrun simctl shutdown "$WATCH_ID" || true
+          SMALL_ID=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+             | select(.key | test("watchOS"))
+             | .value[]
+             | select(.name | test("\\(([0-9]+)mm\\)"))
+             | {udid, mm: (.name | capture("\\((?<mm>[0-9]+)mm\\)").mm | tonumber)}]
+            | sort_by(.mm) | first | .udid')
+          if [ -z "$SMALL_ID" ] || [ "$SMALL_ID" = "null" ]; then
+            echo "No small Apple Watch simulator available" >&2
+            exit 0
+          fi
+          xcrun simctl list devices available | grep "$SMALL_ID"
+          xcrun simctl boot "$SMALL_ID"
+          xcrun simctl bootstatus "$SMALL_ID" -b
+          xcrun simctl install "$SMALL_ID" mobile/iosApp/build/DerivedData/Build/Products/Debug-watchsimulator/BissbilanzWatch.app
+          scripts/ios/store-screenshots-watch.sh "$SMALL_ID" "$RUNNER_TEMP/store-screenshots/watch-small"
+          REVIEW=1 scripts/ios/store-screenshots-watch.sh "$SMALL_ID" "$RUNNER_TEMP/store-screenshots/watch-small"
+          xcrun simctl shutdown "$SMALL_ID" || true
 
       - name: Capture screenshots
         working-directory: ${{ github.workspace }}
@@ -223,6 +282,8 @@ jobs:
 
       - name: Capture review screenshots
         working-directory: ${{ github.workspace }}
+        env:
+          SHOTS: ${{ inputs.shots }}
         run: REVIEW=1 LOCALES=${{ matrix.locale }} scripts/ios/store-screenshots.sh "$DEVICE_ID" "$RUNNER_TEMP/review-screenshots"
 
       - name: Upload screenshots

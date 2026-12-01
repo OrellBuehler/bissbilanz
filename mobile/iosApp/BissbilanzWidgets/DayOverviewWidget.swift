@@ -1,8 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-/// Large widget: per-meal calorie breakdown, totals for all five macros and
-/// a "Log food" shortcut into the app.
+/// Large widget: Today on the Home Screen — calories left, the macro columns,
+/// calories per meal and a "Log food" shortcut into the app.
 struct DayOverviewWidget: Widget {
     var body: some WidgetConfiguration {
         let strings = WidgetStrings(localeCode: WidgetSnapshotStore.currentLocaleCode())
@@ -43,219 +43,21 @@ struct DayOverviewWidgetView: View {
     let entry: SnapshotTimelineEntry
 
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
-    private var snapshot: WidgetSnapshot {
-        entry.snapshot
-    }
-
-    private var strings: WidgetStrings {
-        snapshot.strings
-    }
-
-    private static let standardMeals = ["breakfast", "lunch", "dinner", "snacks"]
-
-    /// Standard meals always show (zero when unlogged); custom meal types
-    /// with entries are appended.
-    private var mealRows: [(key: String, calories: Double)] {
-        let byType = Dictionary(snapshot.meals.map { ($0.mealType, $0.calories) }, uniquingKeysWith: +)
-        let standard = Self.standardMeals.map { ($0, byType[$0] ?? 0) }
-        let custom = byType.keys
-            .filter { !Self.standardMeals.contains($0) }
-            .sorted()
-            .map { ($0, byType[$0] ?? 0) }
-        return standard + custom
+    private var isExpanded: Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            return family == .systemExtraLargePortrait
+        }
+        #endif
+        return false
     }
 
     var body: some View {
-        content
+        DayOverviewContent(snapshot: entry.snapshot, tone: WidgetTone(renderingMode), expanded: isExpanded)
+            .widgetTypeLimit()
             .widgetURL(WidgetDeepLink.today)
             .bissbilanzWidgetBackground()
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27, *), family == .systemExtraLargePortrait {
-            expandedLayout
-        } else {
-            standardLayout
-        }
-        #else
-        standardLayout
-        #endif
-    }
-
-    private var standardLayout: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(strings.today)
-                    .font(.headline)
-                Spacer()
-                Text("\(strings.integer(snapshot.calories)) / \(strings.integer(snapshot.calorieGoal)) kcal")
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-
-            mealRowsList
-
-            Divider()
-
-            HStack(spacing: 0) {
-                WidgetMacroValue(
-                    value: snapshot.calories,
-                    label: strings.calories,
-                    color: MacroColors.calories,
-                    strings: strings
-                )
-                WidgetMacroValue(
-                    value: snapshot.protein,
-                    label: strings.protein,
-                    color: MacroColors.protein,
-                    strings: strings
-                )
-                WidgetMacroValue(
-                    value: snapshot.carbs,
-                    label: strings.carbs,
-                    color: MacroColors.carbs,
-                    strings: strings
-                )
-                WidgetMacroValue(value: snapshot.fat, label: strings.fat, color: MacroColors.fat, strings: strings)
-                WidgetMacroValue(
-                    value: snapshot.fiber,
-                    label: strings.fiber,
-                    color: MacroColors.fiber,
-                    strings: strings
-                )
-            }
-
-            Spacer(minLength: 0)
-
-            logFoodLink
-        }
-    }
-
-    /// Extra-large portrait has roughly twice the height of `.systemLarge`
-    /// with no more width, so the totals become progress rings (goal context
-    /// the plain value/label columns below don't carry) and the meal
-    /// breakdown gets room to sit in its own section below them rather than
-    /// being squeezed above a single totals row.
-    private var expandedLayout: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(strings.today)
-                    .font(.title3)
-                    .fontWeight(.semibold)
-                Spacer()
-                if let formatted = strings.shortDate(fromIso: snapshot.date) {
-                    Text(formatted)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            WidgetMacroRing(
-                value: snapshot.calories,
-                goal: snapshot.calorieGoal,
-                color: MacroColors.calories,
-                label: strings.calories,
-                strings: strings,
-                size: 96,
-                lineWidth: 9
-            )
-            .frame(maxWidth: .infinity)
-
-            HStack(spacing: 0) {
-                WidgetMacroRing(
-                    value: snapshot.protein,
-                    goal: snapshot.proteinGoal,
-                    color: MacroColors.protein,
-                    label: strings.protein,
-                    strings: strings,
-                    size: 60,
-                    lineWidth: 6
-                )
-                .frame(maxWidth: .infinity)
-                WidgetMacroRing(
-                    value: snapshot.carbs,
-                    goal: snapshot.carbGoal,
-                    color: MacroColors.carbs,
-                    label: strings.carbs,
-                    strings: strings,
-                    size: 60,
-                    lineWidth: 6
-                )
-                .frame(maxWidth: .infinity)
-                WidgetMacroRing(
-                    value: snapshot.fat,
-                    goal: snapshot.fatGoal,
-                    color: MacroColors.fat,
-                    label: strings.fat,
-                    strings: strings,
-                    size: 60,
-                    lineWidth: 6
-                )
-                .frame(maxWidth: .infinity)
-                WidgetMacroRing(
-                    value: snapshot.fiber,
-                    goal: snapshot.fiberGoal,
-                    color: MacroColors.fiber,
-                    label: strings.fiber,
-                    strings: strings,
-                    size: 60,
-                    lineWidth: 6
-                )
-                .frame(maxWidth: .infinity)
-            }
-
-            Divider()
-
-            mealRowsList
-
-            Spacer(minLength: 0)
-
-            logFoodLink
-        }
-    }
-
-    private var mealRowsList: some View {
-        VStack(spacing: 8) {
-            ForEach(mealRows, id: \.key) { meal in
-                HStack {
-                    Text(strings.mealName(meal.key))
-                        .font(.subheadline)
-                        .foregroundStyle(meal.calories > 0 ? .primary : .secondary)
-                    Spacer()
-                    if meal.calories > 0 {
-                        Text("\(strings.integer(meal.calories)) kcal")
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("–")
-                            .font(.subheadline)
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var logFoodLink: some View {
-        if let url = WidgetDeepLink.logFood {
-            Link(destination: url) {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.circle.fill")
-                    Text(strings.logFood)
-                        .fontWeight(.medium)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(MacroColors.calories.opacity(0.12), in: Capsule())
-                .foregroundStyle(MacroColors.calories)
-            }
-        }
     }
 }

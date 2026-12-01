@@ -32,52 +32,14 @@ enum MacroKindAppEnum: String, AppEnum, CaseIterable {
         ]
     }
 
-    /// Matches the app-wide macro color coding (calories blue, protein red,
-    /// carbs orange, fat yellow, fiber green).
-    var color: Color {
+    /// The plain metric the shared widget views draw.
+    var metric: WidgetMetric {
         switch self {
-        case .calories: MacroColors.calories
-        case .protein: MacroColors.protein
-        case .carbs: MacroColors.carbs
-        case .fat: MacroColors.fat
-        case .fiber: MacroColors.fiber
-        }
-    }
-
-    /// "kcal" for calories, "g" for every macro — matches the
-    /// `accessoryCircular` gauge's unit label on the existing widgets.
-    var unit: String {
-        self == .calories ? "kcal" : "g"
-    }
-
-    func value(in snapshot: WidgetSnapshot) -> Double {
-        switch self {
-        case .calories: snapshot.calories
-        case .protein: snapshot.protein
-        case .carbs: snapshot.carbs
-        case .fat: snapshot.fat
-        case .fiber: snapshot.fiber
-        }
-    }
-
-    func goal(in snapshot: WidgetSnapshot) -> Double {
-        switch self {
-        case .calories: snapshot.calorieGoal
-        case .protein: snapshot.proteinGoal
-        case .carbs: snapshot.carbGoal
-        case .fat: snapshot.fatGoal
-        case .fiber: snapshot.fiberGoal
-        }
-    }
-
-    /// The `small` ring's caption ("kcal today" / "g protein today" / ...).
-    func valueLabel(_ strings: WidgetStrings) -> String {
-        switch self {
-        case .calories: strings.kcalToday
-        case .protein: strings.gProtein
-        case .carbs: strings.gCarbsToday
-        case .fat: strings.gFatToday
-        case .fiber: strings.gFiberToday
+        case .calories: .calories
+        case .protein: .protein
+        case .carbs: .carbs
+        case .fat: .fat
+        case .fiber: .fiber
         }
     }
 }
@@ -131,76 +93,23 @@ struct MacroSnapshotProvider<Intent: MacroWidgetConfigurationIntent>: AppIntentT
     }
 }
 
-/// Single-macro view shared by `CaloriesWidget`/`ProteinWidget` — identical
-/// to the previous per-metric views, parameterized on `entry.macro` instead
-/// of hardcoding calories/protein.
+/// Single-metric view shared by `CaloriesWidget`/`ProteinWidget`, drawn by
+/// `MacroWidgetContent` for `entry.macro`.
 struct MacroWidgetView: View {
     let entry: MacroSnapshotEntry
 
     @Environment(\.widgetFamily) private var family
-
-    private var snapshot: WidgetSnapshot {
-        entry.snapshot
-    }
-
-    private var macro: MacroKindAppEnum {
-        entry.macro
-    }
-
-    private var strings: WidgetStrings {
-        snapshot.strings
-    }
-
-    private var value: Double {
-        macro.value(in: snapshot)
-    }
-
-    private var goal: Double {
-        macro.goal(in: snapshot)
-    }
-
-    private var progress: Double {
-        guard goal > 0 else { return 0 }
-        return min(value / goal, 1.0)
-    }
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        Group {
-            switch family {
-            case .accessoryCircular:
-                circular
-            case .accessoryInline:
-                inline
-            default:
-                small
-            }
-        }
+        MacroWidgetContent(
+            snapshot: entry.snapshot,
+            metric: entry.macro.metric,
+            family: family,
+            tone: WidgetTone(renderingMode)
+        )
+        .widgetTypeLimit()
         .widgetURL(WidgetDeepLink.today)
         .bissbilanzWidgetBackground()
-    }
-
-    private var small: some View {
-        WidgetRingGauge(
-            value: value,
-            goal: goal,
-            color: macro.color,
-            valueLabel: macro.valueLabel(strings),
-            strings: strings
-        )
-    }
-
-    private var circular: some View {
-        Gauge(value: progress) {
-            Text(macro.unit)
-        } currentValueLabel: {
-            Text(strings.integer(value))
-                .minimumScaleFactor(0.6)
-        }
-        .gaugeStyle(.accessoryCircular)
-        .tint(macro.color)
-    }
-
-    private var inline: some View {
-        Text("\(strings.integer(value)) / \(strings.integer(goal)) \(macro.unit)")
     }
 }
