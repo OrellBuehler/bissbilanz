@@ -53,7 +53,7 @@ fun BulkUploadCard(modifier: Modifier = Modifier) {
             } else {
                 stringResource(R.string.bulk_upload_progress, formatCount(counts.done), formatCount(counts.total))
             },
-            style = Ledger.type.rowValue,
+            style = Ledger.type.bodyDense,
             color = Ledger.colors.ink,
         )
         LedgerProgressLine(progress = { progress }, height = Dimens.MacroBarHeight)

@@ -27,7 +27,7 @@ fun MergeConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    LedgerAlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         title = stringResource(R.string.food_merge_confirm_title),
         text = { Text(message) },

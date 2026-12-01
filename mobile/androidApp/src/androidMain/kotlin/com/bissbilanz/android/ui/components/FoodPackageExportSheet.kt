@@ -205,7 +205,7 @@ fun FoodPackageExportSheet(
                                 summary.images,
                                 formatBytes(summary.estimatedBytes.toLong()),
                             ),
-                            style = Ledger.type.rowValue,
+                            style = Ledger.type.bodyDense,
                             color = Ledger.colors.ink,
                         )
                         if (summary.ingredientFoods > 0) {

@@ -420,36 +420,19 @@ fun FoodEditSheet(
                 }
 
                 // Basic info
-                LedgerTextField(
+                LedgerLabeledField(
                     value = name,
                     onValueChange = { name = it },
                     label = stringResource(R.string.food_form_name),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                LedgerTextField(
+                LedgerLabeledField(
                     value = brand,
                     onValueChange = { brand = it },
                     label = stringResource(R.string.food_form_brand),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LedgerTextField(
-                        value = servingSize,
-                        onValueChange = { servingSize = it },
-                        label = stringResource(R.string.food_form_serving_size),
-                        numeric = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LedgerSelectField(
-                        label = stringResource(R.string.food_form_unit),
-                        selectedLabel = unitLabel(servingUnit.value),
-                        options = ServingUnit.entries.map { unitLabel(it.value) to it },
-                        onSelect = { servingUnit = it },
-                        numeric = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                LedgerTextField(
+                LedgerLabeledField(
                     value = barcode,
                     onValueChange = { barcode = it },
                     label = stringResource(R.string.food_form_barcode),
@@ -490,8 +473,22 @@ fun FoodEditSheet(
                     HairlineRule()
                 }
 
-                // Macros
+                // Macros, for the serving defined first.
                 FormSection(stringResource(R.string.food_form_macros)) {
+                    LedgerAmountRow(
+                        label = stringResource(R.string.food_form_serving_size),
+                        value = servingSize,
+                        onValueChange = { servingSize = it },
+                        fieldWidth = 96.dp,
+                        trailing = {
+                            LedgerCompactSelect(
+                                selectedLabel = unitLabel(servingUnit.value),
+                                options = ServingUnit.entries.map { unitLabel(it.value) to it },
+                                onSelect = { servingUnit = it },
+                                contentDescription = stringResource(R.string.food_form_unit),
+                            )
+                        },
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             stringResource(R.string.food_form_values_per),

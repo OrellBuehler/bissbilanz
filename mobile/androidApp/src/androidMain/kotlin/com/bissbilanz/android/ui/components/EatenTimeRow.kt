@@ -17,7 +17,7 @@ import com.bissbilanz.android.ui.theme.Ledger
 
 /**
  * The time an entry was eaten as a ledger row ("Time · 12:30"); tapping it opens the
- * [LedgerTimePickerDialog].
+ * [FoodsTimePickerDialog].
  */
 @Composable
 fun EatenTimeRow(
@@ -29,7 +29,7 @@ fun EatenTimeRow(
     var showPicker by remember { mutableStateOf(false) }
 
     if (showPicker) {
-        LedgerTimePickerDialog(
+        FoodsTimePickerDialog(
             hour = hour,
             minute = minute,
             onPicked = onChange,

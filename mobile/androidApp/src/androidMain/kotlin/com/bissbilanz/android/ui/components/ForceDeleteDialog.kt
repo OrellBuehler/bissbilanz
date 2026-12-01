@@ -46,7 +46,7 @@ fun ForceDeleteDialog(
             supplementCount > 0 -> pluralStringResource(R.plurals.delete_conflict_supplements, supplementCount, supplementCount)
             else -> null
         }
-    LedgerAlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = onCancel,
         title = stringResource(R.string.delete_conflict_title),
         text = {
@@ -78,7 +78,7 @@ fun RecipeDeleteBlockedDialog(
     onShowUsage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    LedgerAlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.recipe_delete_blocked_title),
         text = { Text(stringResource(R.string.recipe_delete_blocked_text, outcome.entryCount)) },

@@ -216,7 +216,7 @@ private fun ledgerFieldColors() =
  * [isError].
  */
 @Composable
-fun LedgerTextField(
+fun LedgerLabeledField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -243,7 +243,7 @@ fun LedgerTextField(
     // rather than indented the way Material draws it.
     if (supportingText != null) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LedgerTextField(
+            LedgerLabeledField(
                 value = value,
                 onValueChange = onValueChange,
                 label = label,
@@ -316,7 +316,7 @@ fun LedgerTextField(
 }
 
 /**
- * A read-only [LedgerTextField] that opens a menu of [options]: the Ledger dropdown for a
+ * A read-only [LedgerLabeledField] that opens a menu of [options]: the Ledger dropdown for a
  * choice with translatable labels (units, meals, sort orders). Same height and outline as
  * the text fields beside it.
  */
@@ -337,7 +337,7 @@ fun <T> LedgerSelectField(
         onExpandedChange = { if (enabled) expanded = it },
         modifier = modifier,
     ) {
-        LedgerTextField(
+        LedgerLabeledField(
             value = selectedLabel,
             onValueChange = {},
             label = label,
@@ -372,7 +372,8 @@ fun <T> LedgerSelectField(
 
 /**
  * A small outlined number field for a ledger row (an ingredient's amount): 44dp high, mono,
- * right-aligned, no floating label, so [contentDescription] names it for TalkBack.
+ * right-aligned, an optional unit [suffix] in the secondary colour, no floating label, so
+ * [contentDescription] names it for TalkBack.
  */
 @Composable
 fun LedgerCompactField(
@@ -382,6 +383,7 @@ fun LedgerCompactField(
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     width: Dp = 76.dp,
+    suffix: String? = null,
 ) {
     val border = if (isError) Ledger.colors.destructive else Ledger.colors.ink
     BasicTextField(
@@ -397,15 +399,72 @@ fun LedgerCompactField(
                 .height(Dimens.ButtonHeight)
                 .semantics { this.contentDescription = contentDescription },
         decorationBox = { inner ->
-            Box(
+            Row(
                 modifier =
                     Modifier
                         .border(Dimens.StrongRule, border, ControlShape)
                         .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) { inner() }
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { inner() }
+                if (!suffix.isNullOrEmpty()) {
+                    Text(
+                        suffix,
+                        style = Ledger.type.label,
+                        color = Ledger.colors.secondary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
         },
     )
+}
+
+/**
+ * A number typed into a ledger line: [label] left (two lines at most, so German fits), a
+ * [LedgerCompactField] right (and [trailing], a unit menu), a [note] under it (destructive
+ * with [isError]) and a hairline below. The same pattern as the nutrient rows.
+ */
+@Composable
+fun LedgerAmountRow(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    suffix: String? = null,
+    isError: Boolean = false,
+    note: String? = null,
+    fieldWidth: Dp = 112.dp,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                label,
+                style = Ledger.type.bodyDense,
+                color = Ledger.colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
+            )
+            LedgerCompactField(
+                value = value,
+                onValueChange = onValueChange,
+                contentDescription = label,
+                isError = isError,
+                width = fieldWidth,
+                suffix = suffix,
+            )
+            trailing?.invoke(this)
+        }
+        if (note != null) FormNote(note, isError = isError, modifier = Modifier.padding(bottom = 8.dp))
+        HairlineRule()
+    }
 }
 
 /**
@@ -724,7 +783,7 @@ fun LedgerRemovableChip(
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun LedgerAlertDialog(
+fun FoodsLedgerDialog(
     onDismissRequest: () -> Unit,
     title: String,
     confirmButton: @Composable () -> Unit,
@@ -779,7 +838,7 @@ fun DialogDismissButton(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LedgerDatePickerDialog(
+fun FoodsDatePickerDialog(
     initialDate: String,
     onPicked: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -844,12 +903,12 @@ fun LedgerDatePickerDialog(
 }
 
 /**
- * Material's time picker in a [LedgerAlertDialog]: ink selector and period toggle, a raised
+ * Material's time picker in a [FoodsLedgerDialog]: ink selector and period toggle, a raised
  * dial, mono figures. [onPicked] gets hour and minute.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LedgerTimePickerDialog(
+fun FoodsTimePickerDialog(
     hour: Int,
     minute: Int,
     onPicked: (Int, Int) -> Unit,
@@ -858,7 +917,7 @@ fun LedgerTimePickerDialog(
 ) {
     val state = rememberTimePickerState(initialHour = hour, initialMinute = minute)
     val c = Ledger.colors
-    LedgerAlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmButton = {

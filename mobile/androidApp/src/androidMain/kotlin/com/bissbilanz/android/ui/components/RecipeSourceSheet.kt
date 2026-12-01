@@ -276,23 +276,22 @@ fun RecipeSourceSheet(
                             }
                     }
                 }
-                LedgerTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
+                LedgerAmountRow(
                     label =
                         if (mode == RecipeScaleMode.Servings) {
                             stringResource(R.string.meal_picker_servings_label)
                         } else {
                             stringResource(R.string.recipe_source_grams_label)
                         },
-                    numeric = true,
-                    supportingText =
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    note =
                         if (mode == RecipeScaleMode.Servings || cookedWeight == null) {
                             stringResource(R.string.recipe_source_of_servings, source.totalServings.toDisplayString())
                         } else {
                             stringResource(R.string.recipe_source_of_grams, cookedWeight.toDisplayString())
                         },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 FormNote(stringResource(R.string.recipe_source_snapshot_hint))
                 errorMessage?.let { FormNote(it, isError = true) }

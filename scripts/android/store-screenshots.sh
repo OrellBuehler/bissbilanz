@@ -265,6 +265,11 @@ next_cook_page() {
   adb shell input swipe 900 1000 150 1000 300
 }
 
+# Scrolls a detail screen from inside its content, above the bottom action bar.
+scroll_detail() {
+  adb shell input swipe 540 1450 540 250 1500
+}
+
 # The log sheet's Date and Time rows, where the 1080x1920 capture draws them.
 tap_log_date() {
   adb shell input tap 540 1180
@@ -366,7 +371,7 @@ for locale in en de; do
     shoot "$locale" review/recipe-log recipe-log "" "$details_ready" || failed=1
     shoot "$locale" review/recipe-cook recipe-cook "" "$cook_ready" || failed=1
     shoot "$locale" review/recipe-cook-step recipe-cook "" "$cook_ready" next_cook_page "$cook_step_ready" || failed=1
-    shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_to_nutrients "$whole_recipe_ready" || failed=1
+    shoot "$locale" review/recipe-ledgers recipe "" "$recipe_ready" scroll_detail "$whole_recipe_ready" || failed=1
     shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
     shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
     shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1

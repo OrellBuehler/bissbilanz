@@ -125,7 +125,7 @@ fun MealPickerSheet(
         }
 
     if (showDatePicker) {
-        LedgerDatePickerDialog(
+        FoodsDatePickerDialog(
             initialDate = selectedDate,
             onPicked = { selectedDate = it },
             onDismiss = { showDatePicker = false },
@@ -282,7 +282,7 @@ fun MealPickerSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(Dimens.CardGap))
-                    LedgerTextField(
+                    LedgerLabeledField(
                         value = notes,
                         onValueChange = { notes = it },
                         label = stringResource(R.string.weight_notes_label),

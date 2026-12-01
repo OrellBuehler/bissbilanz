@@ -80,7 +80,7 @@ fun RecipeStepsEditor(
                             tint = Ledger.colors.destructive,
                         )
                     }
-                    LedgerTextField(
+                    LedgerLabeledField(
                         value = step.text,
                         onValueChange = { text ->
                             if (text.length <= MAX_RECIPE_STEP_TEXT) {

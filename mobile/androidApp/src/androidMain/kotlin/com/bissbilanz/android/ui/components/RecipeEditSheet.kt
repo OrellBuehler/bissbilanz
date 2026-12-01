@@ -409,33 +409,10 @@ fun RecipeEditSheet(
                     onUploadingChange = { isCoverUploading = it },
                 )
 
-                LedgerTextField(
+                LedgerLabeledField(
                     value = name,
                     onValueChange = { if (it.length <= MAX_RECIPE_NAME) name = it },
                     label = stringResource(R.string.recipe_edit_name),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                LedgerTextField(
-                    value = totalServings,
-                    onValueChange = { totalServings = it },
-                    label = stringResource(R.string.recipe_edit_total_servings),
-                    numeric = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = servingsValue == null || servingsValue <= 0.0,
-                )
-                val cookedWeightVal = cookedWeightText.toLocalizedDoubleOrNull()
-                val perHundredG =
-                    loadedCalories?.let { cals ->
-                        caloriesPerHundredGrams(cals, cookedWeightVal, servingsValue?.takeIf { it > 0.0 } ?: 1.0)
-                    }
-                LedgerTextField(
-                    value = cookedWeightText,
-                    onValueChange = { cookedWeightText = it },
-                    label = stringResource(R.string.recipe_edit_cooked_weight),
-                    numeric = true,
-                    supportingText =
-                        perHundredG?.let { stringResource(R.string.recipe_edit_cooked_weight_per_100g, it.toInt()) }
-                            ?: stringResource(R.string.recipe_edit_cooked_weight_hint),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FoodLabelsInput(
@@ -452,7 +429,27 @@ fun RecipeEditSheet(
                     onRemove = { label -> labels = labels - label },
                     hint = stringResource(R.string.recipe_edit_labels_hint),
                 )
+                // The batch: how many servings it makes and what it weighs cooked, as a ledger.
+                val cookedWeightVal = cookedWeightText.toLocalizedDoubleOrNull()
+                val perHundredG =
+                    loadedCalories?.let { cals ->
+                        caloriesPerHundredGrams(cals, cookedWeightVal, servingsValue?.takeIf { it > 0.0 } ?: 1.0)
+                    }
                 Column {
+                    LedgerAmountRow(
+                        label = stringResource(R.string.recipe_edit_total_servings),
+                        value = totalServings,
+                        onValueChange = { totalServings = it },
+                        isError = servingsValue == null || servingsValue <= 0.0,
+                    )
+                    LedgerAmountRow(
+                        label = stringResource(R.string.recipe_edit_cooked_weight),
+                        value = cookedWeightText,
+                        onValueChange = { cookedWeightText = it },
+                        note =
+                            perHundredG?.let { stringResource(R.string.recipe_edit_cooked_weight_per_100g, it.toInt()) }
+                                ?: stringResource(R.string.recipe_edit_cooked_weight_hint),
+                    )
                     ToggleRow(
                         label = stringResource(R.string.action_favorite),
                         checked = isFavorite,

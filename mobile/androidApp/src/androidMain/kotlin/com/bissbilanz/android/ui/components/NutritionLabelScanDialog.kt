@@ -110,7 +110,7 @@ fun NutritionLabelScanDialog(
             if (success && uri != null) process { requireUprightBitmap(context, uri) }
         }
 
-    LedgerAlertDialog(
+    FoodsLedgerDialog(
         onDismissRequest = { if (!isProcessing) onDismiss() },
         title = stringResource(R.string.scan_label_title),
         text = {

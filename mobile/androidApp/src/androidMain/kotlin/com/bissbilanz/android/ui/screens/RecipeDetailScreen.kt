@@ -63,12 +63,12 @@ import com.bissbilanz.android.ui.components.DialogDismissButton
 import com.bissbilanz.android.ui.components.ErrorState
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.FoodPackageExportSheet
+import com.bissbilanz.android.ui.components.FoodsLedgerDialog
 import com.bissbilanz.android.ui.components.GramsMacroColumns
 import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeaderTextAction
 import com.bissbilanz.android.ui.components.HeroFigure
-import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.LedgerDropdownMenu
 import com.bissbilanz.android.ui.components.LedgerProgressLine
 import com.bissbilanz.android.ui.components.LedgerRow
@@ -287,7 +287,7 @@ fun RecipeDetailScreen(
     }
 
     if (showDeleteDialog) {
-        LedgerAlertDialog(
+        FoodsLedgerDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = stringResource(R.string.recipe_detail_delete_title),
             text = { Text(stringResource(R.string.recipe_detail_delete_text, recipe?.name ?: "")) },
