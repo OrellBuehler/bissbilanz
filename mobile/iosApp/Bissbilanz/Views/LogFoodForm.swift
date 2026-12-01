@@ -303,7 +303,7 @@ private struct LogFoodInputs: View {
                 .frame(minHeight: Ledger.Metric.fieldHeight)
                 .ledgerDivider()
             LedgerRow(label: L10n.servingSize, value: servingSizeText)
-            LedgerDateRow(L10n.date, selection: $logDate)
+            LedgerFormDateRow(L10n.date, selection: $logDate)
             VStack(spacing: 0) {
                 TimePickerRow(L10n.time, selection: $eatenTime)
             }

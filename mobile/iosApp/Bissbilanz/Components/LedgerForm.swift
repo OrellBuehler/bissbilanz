@@ -243,7 +243,7 @@ struct LedgerValueChip: View {
 
 /// A labelled date: the mono date in an outlined chip that opens the
 /// graphical calendar in place, the way `TimePickerRow` opens its wheels.
-struct LedgerDateRow: View {
+struct LedgerFormDateRow: View {
     let label: String
     @Binding var selection: Date
     var range: ClosedRange<Date>?

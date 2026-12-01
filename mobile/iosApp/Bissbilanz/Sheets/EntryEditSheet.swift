@@ -320,7 +320,7 @@ private struct EntryEditInputs: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            LedgerDateRow(L10n.date, selection: $entryDate, in: DateFormatting.entryDateRange)
+            LedgerFormDateRow(L10n.date, selection: $entryDate, in: DateFormatting.entryDateRange)
             VStack(spacing: 0) {
                 TimePickerRow(L10n.time, selection: $eatenTime)
             }
