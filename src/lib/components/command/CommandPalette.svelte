@@ -4,6 +4,10 @@
 	import { liveQuery } from 'dexie';
 	import { goto } from '$app/navigation';
 	import * as Command from '$lib/components/ui/command/index.js';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
+	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
+	import X from '@lucide/svelte/icons/x';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
@@ -214,88 +218,116 @@
 	});
 </script>
 
-<Command.Dialog
-	bind:open={commandPalette.open}
-	shouldFilter={false}
-	loop
-	title={m.command_palette_title()}
-	description={m.command_palette_description()}
->
-	<Command.Input placeholder={m.command_placeholder()} bind:value={query} />
-	<Command.List>
-		{#if resultCount === 0}
-			<Command.Empty forceMount>{m.command_empty()}</Command.Empty>
-		{/if}
-
-		{#if pages.length}
-			<Command.Group heading={m.command_group_pages()}>
-				{#each pages as item (item.href)}
-					{@const Icon = item.icon}
-					<Command.Item value={`page:${item.href}`} onSelect={() => openPage(item.href)}>
-						<Icon />
-						<span class="truncate">{item.title()}</span>
-					</Command.Item>
-				{/each}
-			</Command.Group>
-		{/if}
-
-		{#if matchedActions.length || parsedDate}
-			<Command.Group heading={m.command_group_actions()}>
-				{#if parsedDate}
-					<Command.Item
-						value="action:go-to-date"
-						onSelect={() => openPage(`/home?date=${parsedDate}`)}
-					>
-						<CalendarDays />
-						<span class="truncate"
-							>{m.command_action_go_to_date({ date: formatDateLabel(parsedDate) })}</span
-						>
-					</Command.Item>
+<!-- Search as a Ledger sheet: an ink-ruled input, eyebrow groups, raised highlight. -->
+<Dialog.Root bind:open={commandPalette.open}>
+	<Dialog.Content
+		showCloseButton={false}
+		class="top-[max(1rem,8vh)] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
+	>
+		<Dialog.Title class="sr-only">{m.command_palette_title()}</Dialog.Title>
+		<Dialog.Description class="sr-only">{m.command_palette_description()}</Dialog.Description>
+		<Command.Root
+			shouldFilter={false}
+			loop
+			class="relative rounded-none **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:ps-4 **:data-[slot=command-input-wrapper]:pe-14 md:**:data-[slot=command-input-wrapper]:pe-24 [&_[data-command-input-wrapper]_svg]:size-[18px] [&_[data-command-input-wrapper]_svg]:text-ink [&_[data-command-item]]:min-h-11 [&_[data-command-item]_svg]:size-[18px]"
+		>
+			<Command.Input placeholder={m.command_placeholder()} bind:value={query} />
+			<div class="absolute top-1.5 right-1.5">
+				<HeaderTextAction dismiss onclick={close} class="hidden md:inline-flex">
+					{m.ledger_close()}
+				</HeaderTextAction>
+				<HeaderAction
+					label={m.ledger_close()}
+					icon={X}
+					tone="secondary"
+					class="md:hidden"
+					onclick={close}
+				/>
+			</div>
+			<Command.List class="max-h-[min(60vh,28rem)] px-1.5 pb-1.5">
+				{#if resultCount === 0}
+					<Command.Empty forceMount>{m.command_empty()}</Command.Empty>
 				{/if}
-				{#each matchedActions as action (action.id)}
-					{@const Icon = action.icon}
-					<Command.Item value={`action:${action.id}`} onSelect={action.run}>
-						<Icon />
-						<span class="truncate">{action.label}</span>
-					</Command.Item>
-				{/each}
-			</Command.Group>
-		{/if}
 
-		{#if matchedFoods.length}
-			<Command.Group heading={query.trim() ? m.command_group_foods() : m.command_group_recent()}>
-				{#each matchedFoods as food (food.id)}
-					<Command.Item value={`food:${food.id}`} onSelect={() => logFood(food.id)}>
-						<Utensils />
-						<span class="truncate">{food.name}</span>
-					</Command.Item>
-				{/each}
-			</Command.Group>
-		{/if}
+				{#if pages.length}
+					<Command.Group heading={m.command_group_pages()}>
+						{#each pages as item (item.href)}
+							{@const Icon = item.icon}
+							<Command.Item value={`page:${item.href}`} onSelect={() => openPage(item.href)}>
+								<Icon />
+								<span class="truncate">{item.title()}</span>
+							</Command.Item>
+						{/each}
+					</Command.Group>
+				{/if}
 
-		{#if matchedRecipes.length}
-			<Command.Group heading={m.command_group_recipes()}>
-				{#each matchedRecipes as recipe (recipe.id)}
-					<Command.Item value={`recipe:${recipe.id}`} onSelect={() => logRecipe(recipe.id)}>
-						<CookingPot />
-						<span class="truncate">{recipe.name}</span>
-					</Command.Item>
-				{/each}
-			</Command.Group>
-		{/if}
+				{#if matchedActions.length || parsedDate}
+					<Command.Group heading={m.command_group_actions()}>
+						{#if parsedDate}
+							<Command.Item
+								value="action:go-to-date"
+								onSelect={() => openPage(`/home?date=${parsedDate}`)}
+							>
+								<CalendarDays />
+								<span class="truncate"
+									>{m.command_action_go_to_date({ date: formatDateLabel(parsedDate) })}</span
+								>
+							</Command.Item>
+						{/if}
+						{#each matchedActions as action (action.id)}
+							{@const Icon = action.icon}
+							<Command.Item value={`action:${action.id}`} onSelect={action.run}>
+								<Icon />
+								<span class="truncate">{action.label}</span>
+							</Command.Item>
+						{/each}
+					</Command.Group>
+				{/if}
 
-		{#if favorites.length}
-			<Command.Group heading={m.command_group_favorites()}>
-				{#each favorites as favorite (favorite.id)}
-					<Command.Item
-						value={`favorite:${favorite.id}`}
-						onSelect={() => (favorite.food ? logFood(favorite.id) : logRecipe(favorite.id))}
+				{#if matchedFoods.length}
+					<Command.Group
+						heading={query.trim() ? m.command_group_foods() : m.command_group_recent()}
 					>
-						<Heart />
-						<span class="truncate">{favorite.name}</span>
-					</Command.Item>
-				{/each}
-			</Command.Group>
-		{/if}
-	</Command.List>
-</Command.Dialog>
+						{#each matchedFoods as food (food.id)}
+							<Command.Item value={`food:${food.id}`} onSelect={() => logFood(food.id)}>
+								<Utensils />
+								<span class="truncate">{food.name}</span>
+							</Command.Item>
+						{/each}
+					</Command.Group>
+				{/if}
+
+				{#if matchedRecipes.length}
+					<Command.Group heading={m.command_group_recipes()}>
+						{#each matchedRecipes as recipe (recipe.id)}
+							<Command.Item value={`recipe:${recipe.id}`} onSelect={() => logRecipe(recipe.id)}>
+								<CookingPot />
+								<span class="truncate">{recipe.name}</span>
+							</Command.Item>
+						{/each}
+					</Command.Group>
+				{/if}
+
+				{#if favorites.length}
+					<Command.Group heading={m.command_group_favorites()}>
+						{#each favorites as favorite (favorite.id)}
+							<Command.Item
+								value={`favorite:${favorite.id}`}
+								onSelect={() => (favorite.food ? logFood(favorite.id) : logRecipe(favorite.id))}
+							>
+								<Heart />
+								<span class="truncate">{favorite.name}</span>
+							</Command.Item>
+						{/each}
+					</Command.Group>
+				{/if}
+			</Command.List>
+			<p
+				class="type-meta hidden border-t border-hairline px-4 py-2.5 text-ink-secondary md:block"
+				aria-hidden="true"
+			>
+				{m.ledger_settings_palette_keys()}
+			</p>
+		</Command.Root>
+	</Dialog.Content>
+</Dialog.Root>

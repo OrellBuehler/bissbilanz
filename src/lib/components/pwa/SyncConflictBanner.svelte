@@ -1,29 +1,27 @@
 <script lang="ts">
 	import { getSyncState, clearSyncConflicts } from '$lib/stores/sync-state.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import Info from '@lucide/svelte/icons/info';
+	import StatusStrip from './StatusStrip.svelte';
+	import MonoNumbers from '$lib/components/settings/MonoNumbers.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	const sync = getSyncState();
 </script>
 
 {#if sync.conflicts.length > 0}
-	<div
-		class="flex items-center justify-between gap-2 bg-muted px-4 py-1 text-xs text-muted-foreground"
-	>
-		<span class="flex min-w-0 items-center gap-2">
-			<Info class="h-3 w-3 shrink-0" />
-			<span class="truncate">
-				{m.sync_conflict_banner({ count: sync.conflicts.length })} — {sync.conflicts[0]}
-			</span>
+	<StatusStrip icon={Info} tone="secondary">
+		<span class="line-clamp-2">
+			<MonoNumbers text={m.sync_conflict_banner({ count: sync.conflicts.length })} /> — {sync
+				.conflicts[0]}
 		</span>
-		<Button
-			size="sm"
-			variant="ghost"
-			class="h-6 shrink-0 px-2 text-xs"
-			onclick={clearSyncConflicts}
-		>
-			{m.sync_conflict_dismiss()}
-		</Button>
-	</div>
+		{#snippet actions()}
+			<button
+				type="button"
+				class="type-label h-9 rounded-md px-2 font-semibold text-ink transition-colors hover:bg-raised"
+				onclick={clearSyncConflicts}
+			>
+				{m.sync_conflict_dismiss()}
+			</button>
+		{/snippet}
+	</StatusStrip>
 {/if}
