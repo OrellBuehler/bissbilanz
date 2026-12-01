@@ -132,13 +132,22 @@ fun FoodSearchScreen(
         }
     }
 
-    // Debug-only: the design review screenshots open the food form on a demo food.
+    // Debug-only: the design review screenshots open the food form on a demo food, or the
+    // share-foods sheet.
     if (BuildConfig.DEBUG) {
         val screenshotEditFood by StoreScreenshots.editFoodId.collectAsStateWithLifecycle()
         LaunchedEffect(screenshotEditFood) {
             screenshotEditFood?.let {
                 foodToEditId = it
                 StoreScreenshots.consumeEditFoodId()
+            }
+        }
+        val screenshotExport by StoreScreenshots.exportFoods.collectAsStateWithLifecycle()
+        LaunchedEffect(screenshotExport) {
+            if (screenshotExport) {
+                packageViewModel.startExport()
+                showExportSheet = true
+                StoreScreenshots.consumeExportFoods()
             }
         }
     }

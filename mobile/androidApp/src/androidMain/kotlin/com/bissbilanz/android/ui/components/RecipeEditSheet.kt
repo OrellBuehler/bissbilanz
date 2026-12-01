@@ -33,8 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
+import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.foodpackage.MAX_RECIPE_INGREDIENTS
@@ -201,6 +204,17 @@ fun RecipeEditSheet(
                 errorMessage = loadFailedMessage
             }
             isLoading = false
+        }
+    }
+
+    // Debug-only: the design review screenshots open the ingredient picker over the form.
+    if (BuildConfig.DEBUG) {
+        val screenshotSheet by StoreScreenshots.recipeSheet.collectAsStateWithLifecycle()
+        LaunchedEffect(screenshotSheet, loaded) {
+            if (loaded && screenshotSheet == StoreScreenshots.SHEET_PICKER) {
+                showFoodPicker = true
+                StoreScreenshots.consumeRecipeSheet()
+            }
         }
     }
 

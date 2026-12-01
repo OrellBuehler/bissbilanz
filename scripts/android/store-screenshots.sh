@@ -265,6 +265,15 @@ next_cook_page() {
   adb shell input swipe 900 1000 150 1000 300
 }
 
+# The log sheet's Date and Time rows, where the 1080x1920 capture draws them.
+tap_log_date() {
+  adb shell input tap 540 1180
+}
+
+tap_log_time() {
+  adb shell input tap 540 1308
+}
+
 prepare_device
 failed=0
 
@@ -296,6 +305,9 @@ for locale in en de; do
     calories_field_ready="Calories (kcal) *"
     ingredient_ready="Rolled oats"
     step_ready="STEP 1"
+    picker_ready="Add Ingredient"
+    export_ready="Export and share"
+    delete_ready="Delete Recipe"
   else
     breakfast="FRÜHSTÜCK"
     log_food_result="Basmatireis"
@@ -321,6 +333,9 @@ for locale in en de; do
     calories_field_ready="Kalorien (kcal) *"
     ingredient_ready="Haferflocken"
     step_ready="SCHRITT 1"
+    picker_ready="Zutat hinzufügen"
+    export_ready="Exportieren und teilen"
+    delete_ready="Rezept löschen"
   fi
 
   reset_app "$locale"
@@ -355,6 +370,11 @@ for locale in en de; do
     shoot "$locale" review/food-edit-macros food-edit "" "$food_edit_ready" scroll_sheet "$calories_field_ready" || failed=1
     shoot "$locale" review/recipe-edit-ingredients recipe-edit "" "$recipe_edit_ready" scroll_sheet "$ingredient_ready" || failed=1
     shoot "$locale" review/recipe-edit-steps recipe-edit "" "$recipe_edit_ready" scroll_sheet_twice "$step_ready" || failed=1
+    shoot "$locale" review/food-picker recipe-picker "" "$picker_ready" || failed=1
+    shoot "$locale" review/food-export food-export "" "$export_ready" || failed=1
+    shoot "$locale" review/recipe-delete recipe-delete "" "$delete_ready" || failed=1
+    shoot "$locale" review/date-picker recipe-log "" "$details_ready" tap_log_date 'text="OK"' || failed=1
+    shoot "$locale" review/time-picker recipe-log "" "$details_ready" tap_log_time 'text="OK"' || failed=1
   fi
 
   adb shell cmd uimode night yes
@@ -370,6 +390,7 @@ for locale in en de; do
     shoot "$locale" review/foods-dark foods "" "$foods_ready" || failed=1
     shoot "$locale" review/recipe-dark recipe "" "$recipe_ready" || failed=1
     shoot "$locale" review/food-edit-dark food-edit "" "$food_edit_ready" || failed=1
+    shoot "$locale" review/recipe-delete-dark recipe-delete "" "$delete_ready" || failed=1
   fi
 done
 
