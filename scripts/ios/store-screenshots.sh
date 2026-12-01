@@ -76,9 +76,10 @@ done
 
 # --- Logging and food screens ------------------------------------------------
 # No link reaches the day log, the log and entry forms, quick entry, the AI
-# meal sheet and review, the food editor, the merge review or Enhance Foods,
-# so Favorites opens them over itself (StoreScreenshotLoggingHook) when the
-# app is launched with -store_screenshot_g1 <screen>.
+# meal sheet and review, the food editor, the merge review, Enhance Foods, the
+# label sweep, the label scan or the photo screens, so Favorites opens them
+# over itself (StoreScreenshotLoggingHook) when the app is launched with
+# -store_screenshot_g1 <screen>.
 capture_logging() {
   local locale="$1" name="$2" appearance="$3" screen="$4"
   xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
@@ -107,6 +108,11 @@ for locale in en de; do
   capture_logging "$locale" food-create light food-create
   capture_logging "$locale" food-merge light food-merge
   capture_logging "$locale" enhance-foods light enhance-foods
+  capture_logging "$locale" food-edit-bottom light food-edit-bottom
+  capture_logging "$locale" label-sweep light label-sweep
+  capture_logging "$locale" nutrition-label light nutrition-label
+  capture_logging "$locale" photo-review light photo-review
+  capture_logging "$locale" image-crop light image-crop
   # The simulator has no camera: granted, the scanner shows its header and
   # frame over black; revoked, the permission screen.
   xcrun simctl privacy "$DEVICE_ID" grant camera "$BUNDLE_ID" || true

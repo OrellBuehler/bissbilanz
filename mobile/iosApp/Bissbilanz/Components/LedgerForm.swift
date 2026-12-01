@@ -260,7 +260,7 @@ struct LedgerDateRow: View {
     }
 
     private var valueText: String {
-        DateFormatting.displayString(from: selection)
+        LedgerDateText.day(selection)
     }
 
     var body: some View {
@@ -286,6 +286,15 @@ struct LedgerDateRow: View {
             }
         }
         .ledgerDivider(showsDivider)
+    }
+}
+
+/// Dates in form chips, in the app's language rather than the region's
+/// ("1 Dec 2026" / "1. Dez. 2026"), like the Ledger headers.
+enum LedgerDateText {
+    @MainActor
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(LedgerDateFormat.locale))
     }
 }
 

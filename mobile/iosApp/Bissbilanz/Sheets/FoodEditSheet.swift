@@ -248,13 +248,14 @@ struct FoodEditForm: View {
         name = food.name
         brand = food.brand ?? ""
         barcode = food.barcode ?? ""
-        servingSize = "\(food.servingSize)"
+        // Without a trailing ".0", so the mono fields read "150", not "150.0".
+        servingSize = Self.numberString(food.servingSize)
         servingUnit = food.servingUnit
-        calories = "\(food.calories)"
-        protein = "\(food.protein)"
-        carbs = "\(food.carbs)"
-        fat = "\(food.fat)"
-        fiber = "\(food.fiber)"
+        calories = Self.numberString(food.calories)
+        protein = Self.numberString(food.protein)
+        carbs = Self.numberString(food.carbs)
+        fat = Self.numberString(food.fat)
+        fiber = Self.numberString(food.fiber)
         isFavorite = food.isFavorite
         imageUrl = food.imageUrl
         originalImageUrl = food.imageUrl

@@ -161,7 +161,7 @@ struct EntryEditSheet: View {
                     LedgerSheetTopBar(onClose: { dismiss() })
                         .padding(.top, 8)
                     LedgerFigureHeadline(
-                        eyebrow: L10n.editEntry,
+                        eyebrow: LedgerDateFormat.weekdayDayMonth(entryDate),
                         title: entry.displayName,
                         imageUrl: imageUrl,
                         totals: totals,

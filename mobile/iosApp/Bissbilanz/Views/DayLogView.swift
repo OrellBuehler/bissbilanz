@@ -243,7 +243,9 @@ struct DayLogView: View {
                     MealLedgerHeader(mealType: mealType, entries: mealEntries) {
                         openFoodSearch(mealType: mealType)
                     }
-                    .padding(.top, 18)
+                    // The plain list already spaces its sections; this brings
+                    // the gap between meals near the Today screen's.
+                    .padding(.top, 6)
                     .padding(.horizontal, Ledger.Metric.screenPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Ledger.ground)

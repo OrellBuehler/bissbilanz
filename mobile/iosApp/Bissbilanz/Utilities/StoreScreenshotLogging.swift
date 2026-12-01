@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Store-screenshot hook for the logging and food screens no deep link
 /// reaches (day log, log form, entry editor, quick entry, AI meal sheet and
-/// review, food editor, merge review, Enhance Foods). Launched with
+/// review, food editor, merge review, Enhance Foods, the label sweep, the
+/// nutrition label scan and the photo review and crop screens). Launched with
 /// `-store_screenshot_g1 <screen>` next to `-store_screenshots YES` and the
 /// Favorites tab as landing tab, Favorites opens the named screen over itself
 /// once the demo data is in place (`scripts/ios/store-screenshots.sh`).
@@ -22,6 +23,12 @@ struct StoreScreenshotLoggingHook: ViewModifier {
         case foodCreate = "food-create"
         case foodMerge = "food-merge"
         case enhanceFoods = "enhance-foods"
+        /// The food editor scrolled to its end: macros, advanced, labels.
+        case foodEditBottom = "food-edit-bottom"
+        case labelSweep = "label-sweep"
+        case nutritionLabel = "nutrition-label"
+        case photoReview = "photo-review"
+        case imageCrop = "image-crop"
 
         var id: String {
             rawValue
@@ -29,7 +36,7 @@ struct StoreScreenshotLoggingHook: ViewModifier {
 
         var isPushed: Bool {
             switch self {
-            case .dayLog, .enhanceFoods: true
+            case .dayLog, .enhanceFoods, .labelSweep, .nutritionLabel: true
             default: false
             }
         }
@@ -86,6 +93,10 @@ private struct StoreScreenshotLoggingPushed: View {
         switch screen {
         case .dayLog:
             DayLogView(date: DateFormatting.today)
+        case .labelSweep:
+            LabelUnlabeledFoodsView()
+        case .nutritionLabel:
+            NutritionLabelScanView { _ in }
         default:
             EnhanceFoodsView()
         }
@@ -126,8 +137,34 @@ private struct StoreScreenshotLoggingSheet: View {
             if let yogurt, let cottage {
                 FoodMergeSheet(candidates: FoodMergeCandidates(foods: [yogurt, cottage])) { _ in }
             }
-        case .dayLog, .enhanceFoods:
+        case .foodEditBottom:
+            if let yogurt {
+                FoodEditSheet(food: yogurt)
+                    .defaultScrollAnchor(.bottom)
+            }
+        case .photoReview:
+            PhotoReviewSheet(image: Self.demoPhoto, onCancel: {}, onConfirm: { _, _ in })
+        case .imageCrop:
+            ImageCropSheet(image: Self.demoPhoto, onCancel: {}, onCropped: { _, _ in })
+        case .dayLog, .enhanceFoods, .labelSweep, .nutritionLabel:
             EmptyView()
+        }
+    }
+
+    /// A stand-in photo for the photo screens: a bowl on a table.
+    private static var demoPhoto: UIImage {
+        let size = CGSize(width: 900, height: 1200)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            Ledger.UI.raised.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            Ledger.UI.hairline.setFill()
+            context.fill(CGRect(x: 0, y: 760, width: size.width, height: 440))
+            Ledger.UI.carbs.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 170, y: 380, width: 560, height: 560))
+            Ledger.UI.fiber.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 300, y: 470, width: 200, height: 200))
+            Ledger.UI.fat.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 470, y: 600, width: 160, height: 160))
         }
     }
 

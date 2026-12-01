@@ -38,7 +38,7 @@ struct TimePickerRow: View {
     /// would, so the row still reads as the value it edits.
     private var valueText: String {
         guard components.contains(.date) else { return DateFormatting.timeString(from: selection) }
-        return "\(DateFormatting.displayString(from: selection)), \(DateFormatting.timeString(from: selection))"
+        return "\(LedgerDateText.day(selection)), \(DateFormatting.timeString(from: selection))"
     }
 
     var body: some View {
