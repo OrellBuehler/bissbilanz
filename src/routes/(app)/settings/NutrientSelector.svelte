@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import {
@@ -21,13 +23,21 @@
 
 	let { initialVisible, onSave }: Props = $props();
 
+	let open = $state(false);
 	let visibleNutrients = $state<Set<string>>(new Set(DEFAULT_VISIBLE_NUTRIENTS));
 	let saving = $state(false);
 
+	const savedCount = $derived(
+		(initialVisible ?? DEFAULT_VISIBLE_NUTRIENTS).filter((key) =>
+			ALL_NUTRIENTS.some((n) => n.key === key)
+		).length
+	);
+
+	// Opening starts from what is saved, not from an abandoned edit; a background
+	// refresh while the sheet is open does not reset the choices.
 	$effect(() => {
-		if (initialVisible) {
-			visibleNutrients = new Set(initialVisible);
-		}
+		if (!open) return;
+		visibleNutrients = new Set(untrack(() => initialVisible) ?? DEFAULT_VISIBLE_NUTRIENTS);
 	});
 
 	function toggleNutrient(key: string) {
@@ -49,8 +59,10 @@
 		saving = true;
 		try {
 			const ok = await onSave([...visibleNutrients]);
-			if (ok) toast.success(m.settings_saved(), { duration: 1500 });
-			else toast.error(m.settings_save_failed());
+			if (ok) {
+				toast.success(m.settings_saved(), { duration: 1500 });
+				open = false;
+			} else toast.error(m.settings_save_failed());
 		} catch (err) {
 			Sentry.captureException(err);
 			toast.error(m.settings_save_failed());
@@ -60,44 +72,62 @@
 	}
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{m.settings_visible_nutrients()}</Card.Title>
-		<Card.Description>{m.settings_visible_nutrients_desc()}</Card.Description>
-	</Card.Header>
-	<Card.Content class="space-y-4">
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={selectAll}>
-				{m.settings_select_all()}
-			</Button>
-			<Button variant="outline" size="sm" onclick={deselectAll}>
-				{m.settings_deselect_all()}
-			</Button>
-		</div>
-		{#each CATEGORY_ORDER as category}
-			{@const nutrients = NUTRIENTS_BY_CATEGORY[category]}
-			<div>
-				<p class="mb-2 text-sm font-medium">{categoryLabel(category)}</p>
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-					{#each nutrients as nutrient}
-						<div class="flex items-center gap-2">
-							<Checkbox
-								id={`nutrient-${nutrient.key}`}
-								checked={visibleNutrients.has(nutrient.key)}
-								onCheckedChange={() => toggleNutrient(nutrient.key)}
-							/>
-							<Label for={`nutrient-${nutrient.key}`} class="text-sm">
-								{nutrientLabel(nutrient)}
-							</Label>
-						</div>
-					{/each}
-				</div>
-			</div>
-		{/each}
-		<div class="flex justify-end">
-			<Button onclick={save} disabled={saving}>
-				{saving ? m.goals_saving() : m.goals_save()}
-			</Button>
-		</div>
-	</Card.Content>
-</Card.Root>
+<SettingRow
+	label={m.settings_visible_nutrients()}
+	description={m.settings_visible_nutrients_desc()}
+	value={m.ledger_settings_count_of({
+		count: String(savedCount),
+		total: String(ALL_NUTRIENTS.length)
+	})}
+	chevron
+	onclick={() => (open = true)}
+/>
+
+<ResponsiveModal
+	bind:open
+	title={m.settings_visible_nutrients()}
+	description={m.settings_visible_nutrients_desc()}
+	openFull
+>
+	<div class="flex flex-wrap gap-x-1 gap-y-0 pb-1">
+		<Button variant="link" class="h-9! px-2! first:-ml-2" onclick={selectAll}>
+			{m.settings_select_all()}
+		</Button>
+		<Button variant="link" class="h-9! px-2!" onclick={deselectAll}>
+			{m.settings_deselect_all()}
+		</Button>
+	</div>
+	{#each CATEGORY_ORDER as category (category)}
+		{@const nutrients = NUTRIENTS_BY_CATEGORY[category]}
+		<SettingsSubheader title={categoryLabel(category)} />
+		<ul class="grid sm:grid-cols-2 sm:gap-x-8">
+			{#each nutrients as nutrient (nutrient.key)}
+				<li class="flex min-h-11 items-center gap-3 border-b border-hairline">
+					<Checkbox
+						id={`nutrient-${nutrient.key}`}
+						checked={visibleNutrients.has(nutrient.key)}
+						onCheckedChange={() => toggleNutrient(nutrient.key)}
+					/>
+					<label
+						for={`nutrient-${nutrient.key}`}
+						class="type-body-dense min-w-0 flex-1 cursor-pointer py-2.5 text-ink"
+					>
+						{nutrientLabel(nutrient)}
+					</label>
+				</li>
+			{/each}
+		</ul>
+	{/each}
+
+	{#snippet footer()}
+		<span class="type-meta shrink-0 text-ink-secondary">
+			{m.ledger_settings_count_of({
+				count: String(visibleNutrients.size),
+				total: String(ALL_NUTRIENTS.length)
+			})}
+		</span>
+		<Button size="lg" class="flex-1" onclick={save} disabled={saving}>
+			{saving ? m.goals_saving() : m.goals_save()}
+		</Button>
+	{/snippet}
+</ResponsiveModal>

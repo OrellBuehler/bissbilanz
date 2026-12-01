@@ -4,25 +4,35 @@
 		type ReminderPayload
 	} from '$lib/components/reminders/ReminderForm.svelte';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import DeleteButton from '$lib/components/ui/delete-button.svelte';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Scale from '@lucide/svelte/icons/scale';
-	import Utensils from '@lucide/svelte/icons/utensils';
-	import Moon from '@lucide/svelte/icons/moon';
-	import BellRing from '@lucide/svelte/icons/bell-ring';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { reminderService } from '$lib/services/reminder-service.svelte';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { db } from '$lib/db';
+	import { liveQuery } from 'dexie';
+	import { mealLabel } from '$lib/utils/meal-label';
+	import { cn } from '$lib/utils';
 	import type { DexieReminder, DexieSupplement } from '$lib/db/types';
 	import PushNotifications from '../PushNotifications.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	const allReminders = useLiveQuery(() => reminderService.reminders(), [] as DexieReminder[]);
+	// Sorted here: the service's orderBy('time') needs an index the local
+	// reminders table does not have, so its query fails and the list stays empty.
+	const allReminders = useLiveQuery(
+		() =>
+			liveQuery(async () =>
+				(await db.reminders.toArray()).sort((a, b) => a.time.localeCompare(b.time))
+			),
+		[] as DexieReminder[]
+	);
 	const reminders = $derived(allReminders.value);
 
 	const allSupplements = useLiveQuery(
@@ -35,8 +45,11 @@
 
 	let showForm = $state(false);
 	let editingReminder: DexieReminder | null = $state(null);
+	let formValid = $state(true);
+	let confirmDelete = $state(false);
+	// Remounts the form on every open so it starts from the reminder being edited.
+	let formKey = $state(0);
 
-	const kindIcons = { weight: Scale, meal: Utensils, sleep: Moon } as const;
 	const kindLabels = {
 		weight: () => m.reminders_kind_weight(),
 		meal: () => m.reminders_kind_meal(),
@@ -61,9 +74,9 @@
 					.map((d) => dayLabels[d]())
 					.join(', ');
 
-	const reminderSummary = (reminder: DexieReminder) => {
-		const parts = [reminder.time, formatWeekdays(reminder.weekdays)];
-		if (reminder.kind === 'meal' && reminder.mealType) parts.push(reminder.mealType);
+	const reminderCaption = (reminder: DexieReminder) => {
+		const parts = [formatWeekdays(reminder.weekdays)];
+		if (reminder.kind === 'meal' && reminder.mealType) parts.push(mealLabel(reminder.mealType));
 		return parts.join(' · ');
 	};
 
@@ -75,11 +88,14 @@
 	const updateReminder = async (payload: ReminderPayload) => {
 		if (!editingReminder) return;
 		await reminderService.update(editingReminder.id, payload);
-		editingReminder = null;
 		showForm = false;
 	};
 
-	const deleteReminder = async (id: string) => {
+	const deleteReminder = async () => {
+		if (!editingReminder) return;
+		const id = editingReminder.id;
+		confirmDelete = false;
+		showForm = false;
 		await reminderService.delete(id);
 	};
 
@@ -87,14 +103,16 @@
 		await reminderService.update(reminder.id, { enabled: !reminder.enabled });
 	};
 
-	const openEdit = (reminder: DexieReminder) => {
-		editingReminder = reminder;
+	const openAdd = () => {
+		editingReminder = null;
+		formKey += 1;
 		showForm = true;
 	};
 
-	const closeForm = () => {
-		showForm = false;
-		editingReminder = null;
+	const openEdit = (reminder: DexieReminder) => {
+		editingReminder = reminder;
+		formKey += 1;
+		showForm = true;
 	};
 
 	onMount(() => {
@@ -104,82 +122,111 @@
 	});
 </script>
 
-<div class="mx-auto max-w-2xl space-y-6">
-	<PushNotifications />
-
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h2 class="text-lg font-semibold">{m.reminders_title()}</h2>
-		<Button size="sm" onclick={() => (showForm = true)}>
-			<Plus class="mr-1.5 size-4" />
-			{m.reminders_add()}
-		</Button>
-	</div>
-
-	{#if reminders.length === 0}
-		<p class="py-8 text-center text-sm text-muted-foreground">{m.reminders_empty()}</p>
-	{:else}
-		<div class="space-y-3">
+<div class="flex max-w-2xl flex-col gap-8">
+	<LedgerSection title={m.ledger_settings_your_reminders()} id="reminders-list">
+		{#snippet trailing()}
+			<SectionAction label={m.reminders_add()} icon={Plus} onclick={openAdd} />
+		{/snippet}
+		{#if reminders.length === 0}
+			<p class="type-body-dense border-b border-hairline py-3 text-ink-secondary">
+				{m.reminders_empty()}
+			</p>
+		{:else}
 			{#each reminders as reminder (reminder.id)}
-				{@const Icon = kindIcons[reminder.kind]}
-				<Card.Root class={reminder.enabled ? '' : 'opacity-60'}>
-					<Card.Content class="flex items-center gap-4 py-3">
-						<Icon class="size-5 shrink-0 text-muted-foreground" />
-						<div class="min-w-0 flex-1">
-							<div class="font-medium">{kindLabels[reminder.kind]()}</div>
-							<div class="text-sm text-muted-foreground">{reminderSummary(reminder)}</div>
-						</div>
-						<Switch checked={reminder.enabled} onCheckedChange={() => toggleEnabled(reminder)} />
-						<Button variant="ghost" size="icon" onclick={() => openEdit(reminder)}>
-							<Pencil class="size-4" />
-						</Button>
-						<DeleteButton
-							onDelete={() => deleteReminder(reminder.id)}
-							title={m.reminders_delete()}
-							description={m.reminders_delete_confirm()}
+				<SettingRow
+					label={kindLabels[reminder.kind]()}
+					description={reminderCaption(reminder)}
+					value={reminder.time}
+					mono
+					ariaLabel={`${m.reminders_edit()}: ${kindLabels[reminder.kind]()}, ${reminder.time}`}
+					onclick={() => openEdit(reminder)}
+					class={cn(!reminder.enabled && '[&_.type-body]:text-ink-secondary')}
+				>
+					{#snippet control()}
+						<Switch
+							checked={reminder.enabled}
+							aria-label={`${m.reminders_enabled()}: ${kindLabels[reminder.kind]()}, ${reminder.time}`}
+							onCheckedChange={() => toggleEnabled(reminder)}
 						/>
-					</Card.Content>
-				</Card.Root>
+					{/snippet}
+				</SettingRow>
 			{/each}
-		</div>
-	{/if}
+		{/if}
+	</LedgerSection>
+
+	<LedgerSection title={m.reminders_supplements_title()} id="reminders-supplements">
+		<p class="type-body-dense pt-3 pb-1 text-ink-secondary">{m.reminders_supplements_desc()}</p>
+		{#if supplementReminders.length === 0}
+			<p class="type-body-dense border-b border-hairline py-3 text-ink-secondary">
+				{m.reminders_supplements_empty()}
+			</p>
+		{:else}
+			{#each supplementReminders as supplement (supplement.id)}
+				<SettingRow
+					label={supplement.name}
+					value={supplement.reminderTimes?.join(', ')}
+					mono
+					href={`/supplements?edit=${supplement.id}`}
+					chevron
+				/>
+			{/each}
+		{/if}
+	</LedgerSection>
+
+	<PushNotifications />
 </div>
 
 <ResponsiveModal
 	bind:open={showForm}
+	eyebrow={m.reminders_title()}
 	title={editingReminder ? m.reminders_edit() : m.reminders_add()}
+	width="narrow"
+	openFull
 >
-	<ReminderForm
-		reminder={editingReminder}
-		onSave={editingReminder ? updateReminder : createReminder}
-		onCancel={closeForm}
-	/>
+	{#key formKey}
+		<ReminderForm
+			reminder={editingReminder}
+			onSave={editingReminder ? updateReminder : createReminder}
+			bind:valid={formValid}
+		/>
+	{/key}
+	{#snippet footer()}
+		{#if editingReminder}
+			<Button
+				variant="destructive"
+				size="lg"
+				class="shrink-0"
+				onclick={() => (confirmDelete = true)}
+				aria-label={m.reminders_delete()}
+			>
+				<Trash2 class="size-[18px]" />
+				<span class="hidden sm:inline">{m.reminders_delete()}</span>
+			</Button>
+		{/if}
+		<Button type="submit" form="reminder-form" size="lg" class="flex-1" disabled={!formValid}>
+			{m.reminders_save()}
+		</Button>
+	{/snippet}
 </ResponsiveModal>
 
-<div class="mx-auto max-w-2xl">
-	<Card.Root class="mt-6">
-		<Card.Header>
-			<Card.Title class="flex items-center gap-2">
-				<BellRing class="size-4" />
-				{m.reminders_supplements_title()}
-			</Card.Title>
-			<Card.Description>{m.reminders_supplements_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			{#if supplementReminders.length === 0}
-				<p class="text-sm text-muted-foreground">{m.reminders_supplements_empty()}</p>
-			{:else}
-				<div class="space-y-2">
-					{#each supplementReminders as supplement (supplement.id)}
-						<a
-							href={`/supplements?edit=${supplement.id}`}
-							class="flex items-center justify-between gap-2 rounded-md border p-3 text-sm hover:bg-muted/50"
-						>
-							<span class="font-medium">{supplement.name}</span>
-							<span class="text-muted-foreground">{supplement.reminderTimes?.join(', ')}</span>
-						</a>
-					{/each}
-				</div>
-			{/if}
-		</Card.Content>
-	</Card.Root>
-</div>
+<AlertDialog.Root bind:open={confirmDelete}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="text-left">{m.reminders_delete()}</AlertDialog.Title>
+			<AlertDialog.Description>{m.reminders_delete_confirm()}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{m.cancel()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class={buttonVariants({ variant: 'destructive' })}
+				onclick={(e) => {
+					e.preventDefault();
+					void deleteReminder();
+				}}
+			>
+				<Trash2 class="size-4" />
+				{m.reminders_delete()}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

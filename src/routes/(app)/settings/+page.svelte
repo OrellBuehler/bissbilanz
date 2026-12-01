@@ -1,30 +1,33 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
-	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
-	import { buttonVariants } from '$lib/components/ui/button/index.js';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
-	import SegmentedRange from '$lib/components/ledger/SegmentedRange.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
+	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { theme, setThemePreference, type ThemePreference } from '$lib/stores/theme.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Plus from '@lucide/svelte/icons/plus';
 	import Download from '@lucide/svelte/icons/download';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
-	import CircleHelp from '@lucide/svelte/icons/circle-help';
-	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import { getUser } from '$lib/stores/auth.svelte';
 	import { resetAll as resetDismissedHints } from '$lib/stores/hints.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import { api } from '$lib/api/client';
 	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { db } from '$lib/db';
+	import { liveQuery } from 'dexie';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { goalsService } from '$lib/services/goals-service.svelte';
+	import { reminderService } from '$lib/services/reminder-service.svelte';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
+	import { mealLabel } from '$lib/utils/meal-label';
 	import { inputText } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import NutrientSelector from './NutrientSelector.svelte';
@@ -39,6 +42,9 @@
 	import ConnectedAccounts from './ConnectedAccounts.svelte';
 	import DataImport from './DataImport.svelte';
 	import FoodEnrichment from './FoodEnrichment.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
 
 	let mealTypes: Array<{ id: string; name: string; sortOrder: number }> = $state([]);
 	let deleteAccountOpen = $state(false);
@@ -54,8 +60,12 @@
 	let favoriteMealTimeframes = $state<TimeframeDraft[]>([]);
 
 	const cachedPrefs = useLiveQuery(() => preferencesService.preferences(), undefined);
+	const goalsQuery = useLiveQuery(() => goalsService.goals(), undefined);
+	// Counted directly: the service's time-ordered query needs an index the local table lacks.
+	const reminderCount = useLiveQuery(() => liveQuery(() => db.reminders.count()), 0);
 
 	const prefsLoaded = $derived(cachedPrefs.value != null);
+	const calorieGoal = $derived(goalsQuery.value?.calorieGoal ?? null);
 
 	const widgetOrderKeys = $derived(
 		cachedPrefs.value?.widgetOrder ?? [
@@ -257,6 +267,8 @@
 
 	onMount(() => {
 		loadMealTypes();
+		void goalsService.refresh();
+		void reminderService.refresh();
 	});
 
 	async function exportData() {
@@ -302,324 +314,282 @@
 	}
 </script>
 
-<div class="mx-auto max-w-4xl space-y-6">
-	<!-- Account & Language — compact, side by side on desktop -->
-	<div class="grid gap-6 lg:grid-cols-2">
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>{m.settings_account()}</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				{#if user}
-					<p class="font-bold">{user.name ?? ''}</p>
-					<p class="text-muted-foreground text-sm">{user.email ?? ''}</p>
-				{/if}
-			</Card.Content>
-		</Card.Root>
-
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>{m.settings_language()}</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<LanguageSwitcher {savePreference} />
-			</Card.Content>
-		</Card.Root>
-	</div>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.ledger_appearance()}</Card.Title>
-			<Card.Description>{m.ledger_appearance_desc()}</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			<SegmentedRange
-				mono={false}
-				fill
-				class="max-w-sm"
-				label={m.ledger_appearance()}
-				value={theme.preference}
-				onChange={(value) => setThemePreference(value as ThemePreference)}
-				options={[
-					{ value: 'system', label: m.ledger_theme_system() },
-					{ value: 'light', label: m.ledger_theme_light() },
-					{ value: 'dark', label: m.ledger_theme_dark() }
-				]}
+<!--
+	Settings as a ledger: groups as on the mobile apps, one hairline row per
+	setting with its current value on the right. Two columns on a wide screen.
+-->
+<div class="grid items-start gap-x-14 gap-y-8 xl:grid-cols-2">
+	<div class="flex min-w-0 flex-col gap-8">
+		<LedgerSection title={m.ledger_settings_group_food()} id="settings-food">
+			<NutrientSelector
+				initialVisible={cachedPrefs.value?.visibleNutrients}
+				onSave={saveVisibleNutrients}
 			/>
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.connected_accounts()}</Card.Title>
-			<Card.Description>{m.connected_accounts_description()}</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			<ConnectedAccounts />
-		</Card.Content>
-	</Card.Root>
-
-	{#if prefsLoaded}
-		<WidgetOrderEditor
-			order={widgetOrderKeys}
-			visibility={widgetVisibility}
-			onSavePreference={savePreference}
-		/>
-	{/if}
-
-	<!-- Meal Types (order + custom) -->
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_custom_meals()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_meal_order_desc()}</p>
-		</Card.Header>
-		<Card.Content class="space-y-4">
+			<SettingsSubheader
+				title={m.settings_custom_meals()}
+				description={m.settings_meal_order_desc()}
+			/>
 			{#if prefsLoaded}
-				<SortableList.Root gap={8} ondrop={handleMealSort}>
+				<SortableList.Root gap={0} ondrop={handleMealSort}>
 					{#each mealOrder as meal, index (meal.id)}
+						{@const customMeal = meal.isDefault
+							? undefined
+							: mealTypes.find((mt) => mt.name === meal.name)}
 						<SortableList.Item id={meal.id} {index}>
-							<div class="flex items-center gap-3 rounded-md border p-3">
+							<div class="flex min-h-12 items-center gap-2 border-b border-hairline bg-ground">
 								<SortableList.ItemHandle>
-									<GripVertical class="text-muted-foreground h-5 w-5 cursor-grab" />
+									<span
+										class="-ml-2 flex size-9 cursor-grab items-center justify-center text-ink-tertiary"
+									>
+										<GripVertical class="size-[18px]" />
+									</span>
 								</SortableList.ItemHandle>
-								<div class="flex-1">
-									<p class="text-sm font-medium">{meal.name}</p>
-									{#if meal.isDefault}
-										<p class="text-muted-foreground text-xs">{m.settings_default_meal()}</p>
-									{/if}
-								</div>
-								{#if !meal.isDefault}
-									{@const customMeal = mealTypes.find((mt) => mt.name === meal.name)}
-									{#if customMeal}
-										<Button
-											variant="outline"
-											size="icon"
-											disabled={referencedCustomMealTypeIds.has(customMeal.id)}
-											aria-label={m.settings_remove()}
-											onclick={() => removeMealType(customMeal.id)}
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
-									{/if}
+								<span class="type-body min-w-0 flex-1 break-words text-ink">
+									{meal.isDefault ? mealLabel(meal.name) : meal.name}
+								</span>
+								{#if meal.isDefault}
+									<span class="type-label shrink-0 text-ink-secondary">
+										{m.settings_default_meal()}
+									</span>
+								{:else if customMeal}
+									<Button
+										variant="ghost"
+										size="icon"
+										class="-mr-2.5 text-ink-secondary hover:text-destructive"
+										disabled={referencedCustomMealTypeIds.has(customMeal.id)}
+										aria-label={`${m.settings_remove()}: ${meal.name}`}
+										title={referencedCustomMealTypeIds.has(customMeal.id)
+											? m.settings_remove_favorites_timeframe_first()
+											: m.settings_remove()}
+										onclick={() => removeMealType(customMeal.id)}
+									>
+										<Trash2 class="size-[18px]" />
+									</Button>
 								{/if}
 							</div>
 						</SortableList.Item>
 					{/each}
 				</SortableList.Root>
 			{/if}
-			<div class="mt-2 flex gap-2">
+			<form
+				class="flex gap-2 pt-3"
+				onsubmit={(event) => {
+					event.preventDefault();
+					void addMealType();
+				}}
+			>
 				<Input
-					class="flex-1"
+					class="min-w-0 flex-1"
 					placeholder={m.settings_add_meal_placeholder()}
+					aria-label={m.settings_add_meal_placeholder()}
 					bind:value={newName}
-					onkeydown={(e) => e.key === 'Enter' && addMealType()}
 				/>
-				<Button onclick={addMealType}>{m.settings_add()}</Button>
-			</div>
-		</Card.Content>
-	</Card.Root>
-
-	<FavoriteMealTimeframeManager
-		bind:mode={favoriteMealAssignmentMode}
-		bind:timeframes={favoriteMealTimeframes}
-		{mealTypes}
-		onSave={saveFavoriteLogging}
-	/>
-
-	<NutrientSelector
-		initialVisible={cachedPrefs.value?.visibleNutrients}
-		onSave={saveVisibleNutrients}
-	/>
-
-	<FoodEnrichment />
-
-	<AiTaskProcessorSelector
-		initialProcessor={cachedPrefs.value ? effectiveProcessor(cachedPrefs.value) : undefined}
-		claude={cachedPrefs.value?.claude}
-		initialAutoLog={cachedPrefs.value?.aiTaskAutoLog}
-		onSave={saveAiTaskProcessor}
-	/>
-
-	<AssistantOptions prefs={cachedPrefs.value} onSave={saveAssistantOptions} />
-
-	<!-- About & Start Page — compact, side by side on desktop -->
-	<div class="grid gap-6 lg:grid-cols-2">
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>{m.settings_about()}</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<p class="text-muted-foreground text-sm">{m.settings_version()} {appVersion}</p>
-			</Card.Content>
-		</Card.Root>
-
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>{m.settings_start_page()}</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<RadioGroup.Root
-					value={startPage}
-					onValueChange={(v) => {
-						startPage = v;
-						savePreference('startPage', v);
-					}}
-					class="flex flex-col gap-3"
+				<Button
+					type="submit"
+					variant="outline"
+					size="icon"
+					disabled={!newName.trim()}
+					aria-label={m.settings_add()}
+					title={m.settings_add()}
 				>
+					<Plus class="size-5" />
+				</Button>
+			</form>
+		</LedgerSection>
+
+		<LedgerSection title={m.ledger_settings_group_tracking()} id="settings-tracking">
+			<SettingRow
+				label={m.ledger_settings_daily_goals()}
+				href="/goals"
+				value={calorieGoal != null ? `${calorieGoal} ${m.ledger_kcal()}` : undefined}
+				chevron
+			/>
+			<SettingRow
+				label={m.settings_water_goal()}
+				description={m.settings_water_goal_desc()}
+				labelFor="water-goal"
+			>
+				{#snippet control()}
 					<div class="flex items-center gap-2">
-						<RadioGroup.Item value="dashboard" id="start-dashboard" />
-						<Label for="start-dashboard">{m.settings_start_page_dashboard()}</Label>
+						<Input
+							id="water-goal"
+							type="number"
+							inputmode="numeric"
+							min="250"
+							max="10000"
+							step="50"
+							class="h-9 w-[5.5rem] text-right"
+							aria-label={m.settings_water_goal_label()}
+							bind:value={waterGoalMl}
+							onblur={saveWaterGoal}
+							onkeydown={(e: KeyboardEvent) => e.key === 'Enter' && saveWaterGoal()}
+						/>
+						<span class="type-label w-6 text-ink-secondary">{m.day_unit_ml()}</span>
 					</div>
-					<div class="flex items-center gap-2">
-						<RadioGroup.Item value="favorites" id="start-favorites" />
-						<Label for="start-favorites">{m.settings_start_page_favorites()}</Label>
-					</div>
-				</RadioGroup.Root>
-			</Card.Content>
-		</Card.Root>
-	</div>
+				{/snippet}
+			</SettingRow>
+			<SettingRow
+				label={m.settings_tab_reminders()}
+				href="/settings/reminders"
+				value={reminderCount.value > 0 ? reminderCount.value : undefined}
+				chevron
+			/>
+		</LedgerSection>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_help_title()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_help_desc()}</p>
-		</Card.Header>
-		<Card.Content class="flex flex-wrap gap-2">
-			<Button variant="outline" href="/help">
-				<CircleHelp class="size-4" />
-				{m.settings_help_link()}
-			</Button>
-			<Button variant="outline" onclick={showTipsAgain}>
-				<Lightbulb class="size-4" />
-				{m.settings_show_tips_again()}
-			</Button>
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_water_goal()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_water_goal_desc()}</p>
-		</Card.Header>
-		<Card.Content>
-			<div class="flex items-center gap-2">
-				<Label class="sr-only" for="water-goal">{m.settings_water_goal_label()}</Label>
-				<Input
-					id="water-goal"
-					type="number"
-					inputmode="numeric"
-					min="250"
-					max="10000"
-					step="50"
-					class="w-32"
-					bind:value={waterGoalMl}
-					onblur={saveWaterGoal}
-					onkeydown={(e: KeyboardEvent) => e.key === 'Enter' && saveWaterGoal()}
-				/>
-				<span class="text-muted-foreground text-sm">{m.day_unit_ml()}</span>
-			</div>
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_biological_sex()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_biological_sex_desc()}</p>
-		</Card.Header>
-		<Card.Content>
-			<RadioGroup.Root
+		<LedgerSection title={m.ledger_settings_group_analysis()} id="settings-analysis">
+			<SettingChoiceRow
+				label={m.settings_biological_sex()}
+				description={m.settings_biological_sex_desc()}
 				value={biologicalSex}
-				onValueChange={(v) => {
+				options={[
+					{ value: 'female', label: m.settings_sex_female() },
+					{ value: 'male', label: m.settings_sex_male() },
+					{ value: 'unset', label: m.settings_sex_unset() }
+				]}
+				onChange={(v) => {
 					biologicalSex = v;
 					savePreference('biologicalSex', v === 'unset' ? null : v);
 				}}
-				class="flex flex-col gap-3"
-			>
-				<div class="flex items-center gap-2">
-					<RadioGroup.Item value="female" id="sex-female" />
-					<Label for="sex-female">{m.settings_sex_female()}</Label>
+			/>
+		</LedgerSection>
+
+		<LedgerSection title={m.ledger_settings_group_integrations()} id="settings-integrations">
+			{#if data.mcpEnabled}
+				<SettingRow label={m.mcp_connect_title()} href="/settings/mcp" chevron />
+			{/if}
+			<AiTaskProcessorSelector
+				initialProcessor={cachedPrefs.value ? effectiveProcessor(cachedPrefs.value) : undefined}
+				claude={cachedPrefs.value?.claude}
+				initialAutoLog={cachedPrefs.value?.aiTaskAutoLog}
+				onSave={saveAiTaskProcessor}
+			/>
+			<AssistantOptions prefs={cachedPrefs.value} onSave={saveAssistantOptions} />
+			<FoodEnrichment />
+		</LedgerSection>
+	</div>
+
+	<div class="flex min-w-0 flex-col gap-8">
+		<LedgerSection title={m.ledger_settings_group_personalization()} id="settings-personalization">
+			<LanguageSwitcher {savePreference} />
+			<SettingChoiceRow
+				label={m.ledger_appearance()}
+				description={m.ledger_appearance_desc()}
+				value={theme.preference}
+				options={[
+					{ value: 'system', label: m.ledger_theme_system() },
+					{ value: 'light', label: m.ledger_theme_light() },
+					{ value: 'dark', label: m.ledger_theme_dark() }
+				]}
+				onChange={(value) => setThemePreference(value as ThemePreference)}
+			/>
+			<SettingChoiceRow
+				label={m.settings_start_page()}
+				value={startPage}
+				options={[
+					{ value: 'dashboard', label: m.settings_start_page_dashboard() },
+					{ value: 'favorites', label: m.settings_start_page_favorites() }
+				]}
+				onChange={(v) => {
+					startPage = v;
+					savePreference('startPage', v);
+				}}
+			/>
+			{#if prefsLoaded}
+				<WidgetOrderEditor
+					order={widgetOrderKeys}
+					visibility={widgetVisibility}
+					onSavePreference={savePreference}
+				/>
+			{/if}
+			<FavoriteMealTimeframeManager
+				bind:mode={favoriteMealAssignmentMode}
+				bind:timeframes={favoriteMealTimeframes}
+				{mealTypes}
+				onSave={saveFavoriteLogging}
+				onModeChange={(mode) => savePreference('favoriteMealAssignmentMode', mode)}
+			/>
+		</LedgerSection>
+
+		<LedgerSection title={m.settings_account()} id="settings-account">
+			{#if user}
+				<div class="flex min-h-12 flex-col justify-center gap-0.5 border-b border-hairline py-3">
+					<p class="type-body break-words text-ink">{user.name || user.email}</p>
+					{#if user.name && user.email}
+						<p class="type-label break-all text-ink-secondary">{user.email}</p>
+					{/if}
 				</div>
-				<div class="flex items-center gap-2">
-					<RadioGroup.Item value="male" id="sex-male" />
-					<Label for="sex-male">{m.settings_sex_male()}</Label>
-				</div>
-				<div class="flex items-center gap-2">
-					<RadioGroup.Item value="unset" id="sex-unset" />
-					<Label for="sex-unset">{m.settings_sex_unset()}</Label>
-				</div>
-			</RadioGroup.Root>
-		</Card.Content>
-	</Card.Root>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{m.settings_export_data()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_export_data_desc()}</p>
-		</Card.Header>
-		<Card.Content>
-			<Button variant="outline" disabled={exportingData} onclick={exportData}>
-				{#if exportingData}
-					<LoaderCircle class="size-4 animate-spin" />
-				{:else}
-					<Download class="size-4" />
-				{/if}
-				{m.settings_export_download()}
-			</Button>
-		</Card.Content>
-	</Card.Root>
-
-	<DataImport />
-
-	<Card.Root class="border-destructive/50">
-		<Card.Header>
-			<Card.Title class="text-destructive">{m.settings_danger_zone()}</Card.Title>
-			<p class="text-muted-foreground text-sm">{m.settings_delete_account_desc()}</p>
-		</Card.Header>
-		<Card.Content>
-			<Button variant="destructive" onclick={() => (deleteAccountOpen = true)}>
-				<Trash2 class="size-4" />
-				{m.settings_delete_account()}
-			</Button>
-		</Card.Content>
-	</Card.Root>
-
-	<AlertDialog.Root bind:open={deleteAccountOpen}>
-		<AlertDialog.Content>
-			<AlertDialog.Header>
-				<AlertDialog.Title class="text-left">
-					{m.settings_delete_account_confirm_title()}
-				</AlertDialog.Title>
-				<AlertDialog.Description>
-					{m.settings_delete_account_confirm_desc()}
-				</AlertDialog.Description>
-			</AlertDialog.Header>
-			<Button
-				variant="outline"
-				class="w-full"
-				disabled={exportingData || deletingAccount}
+			{/if}
+			<ConnectedAccounts />
+			<SettingsSubheader title={m.ledger_settings_your_data()} />
+			<SettingRow
+				label={m.settings_export_download()}
+				description={m.settings_export_data_desc()}
+				icon={Download}
+				busy={exportingData}
 				onclick={exportData}
-			>
-				{#if exportingData}
-					<LoaderCircle class="size-4 animate-spin" />
-				{:else}
-					<Download class="size-4" />
-				{/if}
-				{m.settings_delete_account_export_first()}
-			</Button>
-			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={deletingAccount}>{m.cancel()}</AlertDialog.Cancel>
-				<AlertDialog.Action
-					class={buttonVariants({ variant: 'destructive' })}
-					disabled={deletingAccount}
-					onclick={(e) => {
-						e.preventDefault();
-						deleteAccount();
-					}}
-				>
-					<Trash2 class="size-4" />
-					{m.settings_delete_account_confirm()}
-				</AlertDialog.Action>
-			</AlertDialog.Footer>
-		</AlertDialog.Content>
-	</AlertDialog.Root>
+			/>
+			<DataImport />
+			<SettingRow
+				label={m.settings_delete_account()}
+				description={m.settings_delete_account_desc()}
+				tone="destructive"
+				icon={Trash2}
+				onclick={() => (deleteAccountOpen = true)}
+			/>
+		</LedgerSection>
+
+		<LedgerSection title={m.settings_help_title()} id="settings-help">
+			<SettingRow
+				label={m.settings_help_link()}
+				description={m.settings_help_desc()}
+				href="/help"
+				chevron
+			/>
+			<SettingRow label={m.settings_show_tips_again()} onclick={showTipsAgain} />
+			<SettingRow label={m.ledger_settings_privacy_policy()} href="/privacy" chevron />
+			<p class="type-meta pt-3 text-ink-secondary">
+				{m.settings_version()} <span data-testid="app-version">{appVersion}</span>
+			</p>
+		</LedgerSection>
+	</div>
 </div>
+
+<AlertDialog.Root bind:open={deleteAccountOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="text-left">
+				{m.settings_delete_account_confirm_title()}
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				{m.settings_delete_account_confirm_desc()}
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<Button
+			variant="outline"
+			class="w-full"
+			disabled={exportingData || deletingAccount}
+			onclick={exportData}
+		>
+			{#if exportingData}
+				<LoaderCircle class="size-4 animate-spin" />
+			{:else}
+				<Download class="size-4" />
+			{/if}
+			{m.settings_delete_account_export_first()}
+		</Button>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel disabled={deletingAccount}>{m.cancel()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class={buttonVariants({ variant: 'destructive' })}
+				disabled={deletingAccount}
+				onclick={(e) => {
+					e.preventDefault();
+					deleteAccount();
+				}}
+			>
+				<Trash2 class="size-4" />
+				{m.settings_delete_account_confirm()}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
-	import X from '@lucide/svelte/icons/x';
-	import Check from '@lucide/svelte/icons/check';
+	import SettingChoiceRow from '$lib/components/settings/SettingChoiceRow.svelte';
+	import SettingRow from '$lib/components/settings/SettingRow.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
+	import { mealLabel } from '$lib/utils/meal-label';
+	import { cn } from '$lib/utils';
 	import type { DexieCustomMealType, DexieReminder } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
 
@@ -25,11 +24,14 @@
 	let {
 		reminder,
 		onSave,
-		onCancel
+		formId = 'reminder-form',
+		valid = $bindable(true)
 	}: {
 		reminder?: DexieReminder | null;
 		onSave: (payload: ReminderPayload) => void;
-		onCancel: () => void;
+		/** The form's id, for a submit button outside it (the sheet's bottom bar). */
+		formId?: string;
+		valid?: boolean;
 	} = $props();
 
 	const customMealTypes = useLiveQuery(
@@ -83,94 +85,81 @@
 		timeRe.test(time) && weekdays.length > 0 && (kind !== 'meal' || mealType.trim().length > 0)
 	);
 
-	const handleSubmit = () => {
+	$effect(() => {
+		valid = isValid;
+	});
+
+	const handleSubmit = (event: SubmitEvent) => {
+		event.preventDefault();
+		if (!isValid) return;
 		onSave({
 			kind,
 			mealType: kind === 'meal' ? mealType : null,
 			time,
-			weekdays,
+			// A plain copy: IndexedDB cannot store the reactive proxy.
+			weekdays: [...weekdays],
 			enabled
 		});
 	};
 </script>
 
-<form onsubmit={handleSubmit} class="space-y-4">
-	<div class="space-y-2">
-		<Label>{m.reminders_kind()}</Label>
-		<Select.Root type="single" value={kind} onValueChange={(v) => (kind = v as ReminderKind)}>
-			<Select.Trigger class="w-full">
-				<span>{kindOptions.find((k) => k.value === kind)?.label() ?? kind}</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each kindOptions as opt}
-					<Select.Item value={opt.value}>{opt.label()}</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	</div>
+<form id={formId} onsubmit={handleSubmit} class="flex flex-col">
+	<SettingChoiceRow
+		label={m.reminders_kind()}
+		value={kind}
+		options={kindOptions.map((k) => ({ value: k.value, label: k.label() }))}
+		onChange={(v) => (kind = v as ReminderKind)}
+		class="border-t border-hairline"
+	/>
 
 	{#if kind === 'meal'}
-		<div class="space-y-2">
-			<Label>{m.reminders_meal_type()}</Label>
-			<Select.Root type="single" value={mealType} onValueChange={(v) => (mealType = v)}>
-				<Select.Trigger class="w-full">
-					<span>{mealType}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each mealTypeOptions as opt}
-						<Select.Item value={opt}>{opt}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<SettingChoiceRow
+			label={m.reminders_meal_type()}
+			value={mealType}
+			options={mealTypeOptions.map((name) => ({ value: name, label: mealLabel(name) }))}
+			onChange={(v) => (mealType = v)}
+		/>
 	{/if}
 
-	<div class="space-y-2">
-		<Label for="reminder-time">{m.reminders_time()}</Label>
-		<Input id="reminder-time" type="time" bind:value={time} required />
-	</div>
+	<SettingRow label={m.reminders_time()} labelFor="reminder-time">
+		{#snippet control()}
+			<Input
+				id="reminder-time"
+				type="time"
+				class="h-9 w-[7.5rem] px-2 sm:w-36"
+				bind:value={time}
+				required
+			/>
+		{/snippet}
+	</SettingRow>
 
-	<div class="space-y-2">
-		<Label>{m.reminders_weekdays()}</Label>
-		<div class="grid grid-cols-4 gap-1 sm:grid-cols-7">
-			{#each dayLabels as dayLabel, i}
-				<Button
+	<div class="flex flex-col gap-2.5 border-b border-hairline pt-4 pb-4">
+		<p id="reminder-days-label" class="type-eyebrow text-ink-secondary">{m.reminders_weekdays()}</p>
+		<div
+			role="group"
+			aria-labelledby="reminder-days-label"
+			class="grid grid-cols-7 gap-[3px] rounded-[10px] border-[1.5px] border-ink p-[3px]"
+		>
+			{#each dayLabels as dayLabel, i (i)}
+				{@const selected = weekdays.includes(i)}
+				<button
 					type="button"
-					size="sm"
-					variant={weekdays.includes(i) ? 'default' : 'outline'}
-					class="w-full px-1 text-xs"
+					aria-pressed={selected}
+					class={cn(
+						'flex h-10 min-w-0 items-center justify-center rounded-[7px] text-[0.8125rem] transition-colors',
+						selected ? 'bg-ink font-semibold text-on-ink' : 'font-medium text-ink hover:bg-raised'
+					)}
 					onclick={() => toggleDay(i)}
 				>
 					{dayLabel()}
-				</Button>
+				</button>
 			{/each}
 		</div>
 	</div>
 
-	<div class="flex items-center justify-between gap-4">
-		<Label for="reminder-enabled" class="text-sm font-medium">{m.reminders_enabled()}</Label>
-		<Switch id="reminder-enabled" checked={enabled} onCheckedChange={(v) => (enabled = v)} />
-	</div>
-
-	<div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-		<Button
-			type="button"
-			variant="outline"
-			class="w-full sm:w-auto"
-			aria-label={m.cancel()}
-			onclick={onCancel}
-		>
-			<X class="size-4" />
-			<span class="sm:inline">{m.cancel()}</span>
-		</Button>
-		<Button
-			type="submit"
-			class="w-full sm:w-auto"
-			aria-label={m.reminders_save()}
-			disabled={!isValid}
-		>
-			<Check class="size-4" />
-			<span>{m.reminders_save()}</span>
-		</Button>
-	</div>
+	<SettingRow label={m.reminders_enabled()} labelFor="reminder-enabled">
+		{#snippet control()}
+			<Switch id="reminder-enabled" checked={enabled} onCheckedChange={(v) => (enabled = v)} />
+		{/snippet}
+	</SettingRow>
 </form>
