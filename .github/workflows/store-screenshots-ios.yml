@@ -9,8 +9,9 @@ name: Store Screenshots (iOS)
 # With review=true, two more jobs capture the design-review screens (every
 # screen the store set does not show, the widget gallery among them), one
 # language each, into `ios-review-<locale>` artifacts; `shots` limits them to
-# the named captures. The store job also captures the watch's review screens
-# into `watch-review/`.
+# the named captures. The store job then also captures the watch's review
+# screens into `watch-review/` and the smallest watch into `watch-small/`;
+# pull requests and plain runs skip both to stay well inside the time limit.
 on:
   workflow_dispatch:
     inputs:
@@ -170,15 +171,17 @@ jobs:
 
       # The watch screens the store set does not show (loggers, the meal
       # breakdown, the complication faces), in their own folder so they never
-      # end up among the store raws.
+      # end up among the store raws. Review runs only.
       - name: Capture watch review screenshots
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.review }}
         timeout-minutes: 15
         working-directory: ${{ github.workspace }}
         run: REVIEW=1 scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch-review"
 
       # The same screens on the smallest watch the runner offers, so German
-      # labels are checked where they are tightest. Review only, best effort.
+      # labels are checked where they are tightest. Review runs only, best effort.
       - name: Capture the smallest watch
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.review }}
         timeout-minutes: 20
         continue-on-error: true
         working-directory: ${{ github.workspace }}
