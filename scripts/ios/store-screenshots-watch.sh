@@ -18,22 +18,57 @@ SETTLE_SECONDS="${SETTLE_SECONDS:-8}"
 MIN_BYTES="${MIN_BYTES:-15000}"
 ATTEMPTS=4
 
+# shellcheck source=scripts/ios/simctl-limits.sh
+source "$(dirname "$0")/simctl-limits.sh"
+
+apply_status_bar() {
+  if ! limited "$SIMCTL_LIMIT" xcrun simctl status_bar "$DEVICE_ID" override --time "9:41"; then
+    echo "warning: this watch simulator does not take a status bar override, the real clock stays in the captures" >&2
+  fi
+}
+
+# The first launch after an install or a boot is slow enough to be captured
+# blank, so start the app once and throw that launch away.
+warm_up() {
+  # A failure here only warns: the first capture retries and revives the simulator.
+  limited "$LAUNCH_LIMIT" xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES >/dev/null ||
+    echo "::warning::the warm-up launch failed or hit its time limit" >&2
+  sleep 20
+}
+
+# Called by revive_simulator once a rebooted simulator is back.
+after_reboot() {
+  apply_status_bar
+  warm_up
+}
+
 # capture <locale> <name> <screen>
 capture() {
+  local locale="$1" name="$2"
+  echo "$(date -u +%H:%M:%S) $locale/$name" >&2
+  with_retry "$locale/$name" "$DEVICE_ID" "$BUNDLE_ID" capture_once "$@"
+}
+
+# One attempt at a capture. Runs as a condition (see with_retry), where set -e
+# does not apply, so every step returns on failure itself.
+capture_once() {
   local locale="$1" name="$2" screen="$3"
-  xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" \
+  local status=0
+  # Fails when the app is not running, which is fine; only a hang counts.
+  limited "$SIMCTL_LIMIT" xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || status=$?
+  [ "$status" -ne 124 ] || return 1
+  limited "$LAUNCH_LIMIT" xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" \
     -store_screenshots YES \
     -app_locale "$locale" \
     -AppleLanguages "($locale)" \
     -AppleLocale "${locale}_CH" \
-    -store_screenshot_screen "$screen" >/dev/null
-  mkdir -p "$OUT_DIR/$locale"
+    -store_screenshot_screen "$screen" >/dev/null || return 1
+  mkdir -p "$OUT_DIR/$locale" || return 1
   local file="$OUT_DIR/$locale/$name.png"
   local attempt
   for attempt in $(seq 1 "$ATTEMPTS"); do
     sleep "$SETTLE_SECONDS"
-    xcrun simctl io "$DEVICE_ID" screenshot "$file"
+    limited "$SIMCTL_LIMIT" xcrun simctl io "$DEVICE_ID" screenshot "$file" || return 1
     # A blank screen compresses to well under this; a real one never does.
     if [ "$(stat -f%z "$file")" -ge "$MIN_BYTES" ]; then
       local width height
@@ -48,14 +83,8 @@ capture() {
   return 1
 }
 
-if ! xcrun simctl status_bar "$DEVICE_ID" override --time "9:41"; then
-  echo "warning: this watch simulator does not take a status bar override, the real clock stays in the captures" >&2
-fi
-
-# The first launch after an install is slow enough to be captured blank, so
-# start the app once and throw that launch away.
-xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES >/dev/null
-sleep 20
+apply_status_bar
+warm_up
 
 for locale in en de; do
   if [ -n "${REVIEW:-}" ]; then
@@ -74,4 +103,4 @@ for locale in en de; do
   fi
 done
 
-xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
+limited "$SIMCTL_LIMIT" xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
