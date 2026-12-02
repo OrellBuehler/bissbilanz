@@ -61,4 +61,26 @@ class WeightProjectionsTest {
             weightProjections(listOf(entry("nope", 1.0), entry("2026-11-20", 100.0), entry("2026-11-30", 99.0))),
         )
     }
+
+    @Test
+    fun weeklyDeltaComparesTheTwoLatestWeeks() {
+        val delta =
+            weightDelta7d(
+                listOf(
+                    entry("2026-11-30", 99.0),
+                    entry("2026-11-24", 100.0),
+                    entry("2026-11-23", 101.0),
+                    entry("2026-11-17", 102.0),
+                    entry("2026-11-16", 110.0),
+                ),
+            )!!
+        assertEquals(-2.0, delta, 1e-9)
+    }
+
+    @Test
+    fun weeklyDeltaNeedsBothWeeks() {
+        assertNull(weightDelta7d(emptyList()))
+        assertNull(weightDelta7d(listOf(entry("2026-11-30", 99.0), entry("2026-11-28", 100.0))))
+        assertNull(weightDelta7d(listOf(entry("2026-11-30", 99.0), entry("2026-11-10", 100.0))))
+    }
 }

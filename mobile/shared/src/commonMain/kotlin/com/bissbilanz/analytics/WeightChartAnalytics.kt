@@ -150,3 +150,21 @@ fun weightProjections(
     fun project(days: Int): Double = kotlin.math.round((fit.slope * (lastX + days) + fit.intercept) * 10) / 10
     return WeightProjections(in14d = project(14), in30d = project(30), in60d = project(60))
 }
+
+/**
+ * The weekly change under the weight headline: the mean of the entries in the
+ * seven days up to the newest entry minus the mean of the seven days before
+ * that. Averaging smooths the day-to-day fluctuation a point-to-point delta
+ * would amplify. Null when either week has no entry.
+ */
+fun weightDelta7d(entries: List<WeightChartInput>): Double? {
+    val dated =
+        entries.mapNotNull { entry ->
+            runCatching { LocalDate.parse(entry.date.take(10)) }.getOrNull()?.let { it.toEpochDays() to entry.weightKg }
+        }
+    val newest = dated.maxOfOrNull { it.first } ?: return null
+    val recent = dated.filter { newest - it.first < 7 }.map { it.second }
+    val previous = dated.filter { newest - it.first in 7 until 14 }.map { it.second }
+    if (recent.isEmpty() || previous.isEmpty()) return null
+    return recent.average() - previous.average()
+}

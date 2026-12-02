@@ -1075,14 +1075,8 @@
     <string name="weight_target_line_no_date">Ziel %1$s kg</string>
     <string name="weight_target_remaining">Noch %1$s kg</string>
     <string name="weight_target_reached">Ziel erreicht</string>
-    <string name="weight_target_set">Gewichtsziel festlegen</string>
     <string name="weight_target_edit_content_desc">Gewichtsziel bearbeiten</string>
     <string name="weight_target_dialog_title">Gewichtsziel</string>
-    <string name="weight_target_kg_label">Zielgewicht (kg)</string>
-    <string name="weight_target_date_label">Zieldatum (optional)</string>
-    <string name="weight_target_clear">Ziel löschen</string>
-    <string name="weight_target_update_failed">Ziel konnte nicht aktualisiert werden</string>
-    <string name="weight_target_invalid">Gültiges Gewicht eingeben</string>
 
     <!-- Extra nutrient full names (settings nutrient toggle list) -->
     <string name="nutrient_monounsaturated_fat_full">Einfach ungesättigte Fettsäuren</string>

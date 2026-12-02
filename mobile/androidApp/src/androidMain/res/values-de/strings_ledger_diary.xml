@@ -12,14 +12,17 @@
     <!-- Weight -->
     <string name="ledger_weight_chart_description">Diagramm des Gewichtsverlaufs</string>
     <string name="ledger_weight_trend">Trend</string>
-    <string name="ledger_weight_change">Veränderung</string>
     <string name="ledger_weight_projected">Prognose</string>
     <string name="ledger_weight_projection_basis">Basis %1$dd</string>
-    <string name="ledger_weight_projection">Prognose</string>
-    <string name="ledger_weight_entries">Einträge</string>
+    <string name="ledger_weight_trend_rising">Steigend</string>
+    <string name="ledger_weight_trend_falling">Fallend</string>
+    <string name="ledger_weight_trend_steady">Stabil</string>
+    <string name="ledger_weight_delta_per_week">%1$s / 7d</string>
+    <string name="ledger_weight_average_7d">7d Ø</string>
+    <string name="ledger_weight_not_enough_data">Noch nicht genug Daten.</string>
     <string name="ledger_weight_target">Ziel</string>
     <string name="ledger_weight_target_date">Zieldatum</string>
-    <string name="ledger_weight_to_go">Noch</string>
+    <string name="ledger_weight_to_go">Verbleibend</string>
 
     <!-- Sleep -->
     <string name="ledger_sleep_quality">Qualität</string>

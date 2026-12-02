@@ -513,7 +513,7 @@ private struct WeightProjectionColumns: View {
 }
 
 /// The goal editor's optional weight target and how far the latest weight
-/// sits from it. No forecast math — that's the chart's projection.
+/// sits from it (or that it is reached). No forecast math — that's the chart's projection.
 private struct WeightTargetSection: View {
     let targetKg: Double
     let targetDate: String?
@@ -536,11 +536,16 @@ private struct WeightTargetSection: View {
                 LedgerRow(label: L10n.ledgerBodyTargetDate, value: targetDateText, valueType: .rowValueLarge)
             }
             if let latestKg {
-                LedgerRow(
-                    label: L10n.weightTargetRemaining,
-                    value: L10n.weightKgValue((latestKg - targetKg).ledgerSigned(decimals: 1)),
-                    valueType: .rowValueLarge
-                )
+                let remaining = abs(latestKg - targetKg)
+                if remaining < 0.05 {
+                    LedgerRow(label: L10n.weightTargetReached, value: "", labelColor: Ledger.positive)
+                } else {
+                    LedgerRow(
+                        label: L10n.weightTargetRemaining,
+                        value: MacroFormat.kg(remaining),
+                        valueType: .rowValueLarge
+                    )
+                }
             }
         }
     }

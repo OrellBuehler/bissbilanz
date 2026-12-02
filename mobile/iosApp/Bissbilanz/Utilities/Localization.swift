@@ -5351,6 +5351,10 @@ enum L10n {
         localized("weight_target_remaining", en: "To go", de: "Verbleibend")
     }
 
+    static var weightTargetReached: String {
+        localized("weight_target_reached", en: "Target reached", de: "Ziel erreicht")
+    }
+
     static func weightTargetValue(_ kg: String, date: String?) -> String {
         if let date {
             return localized(
