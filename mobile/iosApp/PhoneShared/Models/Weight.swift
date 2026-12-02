@@ -74,13 +74,15 @@ struct WeightStats {
     let projected30d: Double?
     let projected60d: Double?
 
+    static let windowDays = 90
+
     static func computed(from entries: [WeightEntry]) -> WeightStats? {
         let dated = entries.compactMap { entry -> (date: Date, kg: Double)? in
             guard let date = DateFormatting.date(from: entry.entryDate) else { return nil }
             return (date, entry.weightKg)
         }
         guard let newest = dated.map(\.date).max() else { return nil }
-        let window = dated.filter { newest.timeIntervalSince($0.date) / 86400 <= 90 }
+        let window = dated.filter { newest.timeIntervalSince($0.date) / 86400 <= Double(windowDays) }
         guard window.count >= 3, let first = window.map(\.date).min() else { return nil }
 
         let points = window.map { (x: $0.date.timeIntervalSince(first) / 86400, y: $0.kg) }

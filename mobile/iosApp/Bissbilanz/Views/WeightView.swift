@@ -504,7 +504,9 @@ private struct WeightProjectionColumns: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            LedgerSectionHeader(L10n.projected)
+            LedgerSectionHeader(L10n.projected) {
+                LedgerSectionStatus(text: L10n.ledgerWeightProjectionBasis(WeightStats.windowDays))
+            }
             LedgerMacroColumns(columns: columns)
         }
     }

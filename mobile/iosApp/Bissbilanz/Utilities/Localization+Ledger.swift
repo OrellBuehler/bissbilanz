@@ -101,6 +101,10 @@ extension L10n {
         localized("ledger_range_short", en: "\(days)d", de: "\(days)T")
     }
 
+    static func ledgerWeightProjectionBasis(_ days: Int) -> String {
+        localized("ledger_weight_projection_basis", en: "based on \(days)d", de: "Basis \(days)T")
+    }
+
     static func ledgerNovaEntries(_ count: Int, tagged: Int) -> String {
         localized("ledger_nova_entries", en: "\(count) entries, \(tagged)% tagged", de: "\(count) Einträge, \(tagged)% zugeordnet")
     }
