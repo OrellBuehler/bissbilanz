@@ -17,10 +17,14 @@
     <!-- Weight -->
     <string name="ledger_weight_chart_description">Weight trend chart</string>
     <string name="ledger_weight_trend">Trend</string>
-    <string name="ledger_weight_change">Change</string>
     <string name="ledger_weight_projected">Projected</string>
-    <string name="ledger_weight_projection">Projection</string>
-    <string name="ledger_weight_entries">Entries</string>
+    <string name="ledger_weight_projection_basis">based on %1$dd</string>
+    <string name="ledger_weight_trend_rising">Rising</string>
+    <string name="ledger_weight_trend_falling">Falling</string>
+    <string name="ledger_weight_trend_steady">Steady</string>
+    <string name="ledger_weight_delta_per_week">%1$s / 7d</string>
+    <string name="ledger_weight_average_7d">7d avg</string>
+    <string name="ledger_weight_not_enough_data">Not enough data yet.</string>
     <string name="ledger_weight_target">Target</string>
     <string name="ledger_weight_target_date">Target date</string>
     <string name="ledger_weight_to_go">To go</string>

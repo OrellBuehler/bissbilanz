@@ -42,23 +42,6 @@ class WeightViewModel(
             .goals()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Preserves every other goal field; only the target changes. */
-    fun setTarget(
-        targetWeightKg: Double?,
-        targetDate: String?,
-    ) {
-        viewModelScope.launch {
-            try {
-                val current = goals.value ?: return@launch
-                goalsRepo.setGoals(current.copy(targetWeightKg = targetWeightKg, targetDate = targetDate))
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                errorReporter.captureException(e)
-                _snackbarMessage.value = UiMessage(R.string.weight_target_update_failed)
-            }
-        }
-    }
-
     // Backed by SavedStateHandle so range/projection survive process death.
     val selectedRange: StateFlow<Int> = savedStateHandle.getStateFlow(KEY_SELECTED_RANGE, 1) // default 30d
 

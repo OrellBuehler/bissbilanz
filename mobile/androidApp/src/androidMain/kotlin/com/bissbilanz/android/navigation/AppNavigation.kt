@@ -114,6 +114,7 @@ private val pushedRoutes =
     setOf(
         "scanner",
         "supplement-history",
+        "weight-history",
         "maintenance",
         "pending-sync",
         "health",
@@ -433,6 +434,10 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     tabCandidate(Screen.Weight) { showBack ->
         com.bissbilanz.android.ui.screens
             .WeightScreen(navController, showBack)
+    }
+    composable("weight-history") {
+        com.bissbilanz.android.ui.screens
+            .WeightHistoryScreen(navController)
     }
     tabCandidate(Screen.Sleep) { showBack ->
         com.bissbilanz.android.ui.screens
