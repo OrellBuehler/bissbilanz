@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.WEIGHT_PROJECTION_WINDOW_DAYS
+import com.bissbilanz.analytics.WeightChartInput
+import com.bissbilanz.analytics.WeightProjections
+import com.bissbilanz.analytics.weightProjections
 import com.bissbilanz.android.R
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthSyncPreferences
@@ -75,7 +79,6 @@ import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SectionTextAction
 import com.bissbilanz.android.ui.components.SegmentedRange
 import com.bissbilanz.android.ui.components.WeightTrendChart
-import com.bissbilanz.android.ui.components.linearRegression
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
@@ -146,6 +149,11 @@ fun WeightScreen(
 
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
     ReviewSheetRequest("weight-log") { showAddDialog = true }
+
+    val projections =
+        remember(entries) {
+            weightProjections(entries.map { WeightChartInput(date = it.entryDate, weightKg = it.weightKg, loggedAt = it.loggedAt) })
+        }
 
     val ranges = listOf("7d", "30d", "90d", stringResource(R.string.weight_range_all))
     val projectionOptions = listOf(0, 14, 30, 60)
@@ -306,7 +314,13 @@ fun WeightScreen(
                         }
 
                         item(key = "headline") {
-                            WeightHeadline(latest = entries.firstOrNull(), trendData = trendData, projectionDays = projectionDays)
+                            WeightHeadline(latest = entries.firstOrNull(), trendData = trendData)
+                        }
+
+                        projections?.let {
+                            item(key = "projected") {
+                                WeightProjectionSection(it, modifier = Modifier.padding(top = Dimens.CardGap + 8.dp))
+                            }
                         }
 
                         item(key = "chart") {
@@ -388,16 +402,14 @@ fun WeightScreen(
 }
 
 /**
- * The latest weight as the display figure under its day, then the moving average, the
- * change over the range and (with a projection on) the projected weight as mono columns.
+ * The latest weight as the display figure under its day, then the moving average and the
+ * change over the range as mono columns.
  */
 @Composable
 private fun WeightHeadline(
     latest: WeightEntry?,
     trendData: List<WeightTrendEntry>,
-    projectionDays: Int,
 ) {
-    val errorReporter: ErrorReporter = koinInject()
     Column(modifier = Modifier.fillMaxWidth()) {
         latest?.let { entry ->
             runCatching { LocalDate.parse(entry.entryDate.take(10)) }.getOrNull()?.let { Eyebrow(headerDayLabel(it)) }
@@ -413,29 +425,11 @@ private fun WeightHeadline(
         val last = trendData.lastOrNull()
         if (first != null && last != null) {
             val delta = last.weightKg - first.weightKg
-            val projected =
-                if (projectionDays > 0 && trendData.size >= 3) {
-                    try {
-                        val firstDate = LocalDate.parse(trendData.first().entryDate.take(10))
-                        val points =
-                            trendData.map { entry ->
-                                val date = LocalDate.parse(entry.entryDate.take(10))
-                                (date.toEpochDays() - firstDate.toEpochDays()).toFloat() to entry.weightKg.toFloat()
-                            }
-                        val (slope, intercept) = linearRegression(points) ?: (0f to trendData.last().weightKg.toFloat())
-                        slope * (points.last().first + projectionDays) + intercept
-                    } catch (e: Exception) {
-                        errorReporter.captureException(e)
-                        null
-                    }
-                } else {
-                    null
-                }
             val kg = " " + stringResource(R.string.weight_kg_unit)
             Spacer(Modifier.height(18.dp))
             MacroColumns(
                 columns =
-                    listOfNotNull(
+                    listOf(
                         MacroColumn(stringResource(R.string.ledger_weight_trend), decimal1(last.movingAvg), kg, Ledger.colors.ink),
                         MacroColumn(
                             stringResource(R.string.ledger_weight_change),
@@ -451,17 +445,40 @@ private fun WeightHeadline(
                             kg,
                             Ledger.colors.ink,
                         ),
-                        projected?.let {
-                            MacroColumn(
-                                stringResource(R.string.ledger_weight_projected),
-                                decimal1(it.toDouble()),
-                                kg,
-                                Ledger.colors.ink,
-                            )
-                        },
                     ),
             )
         }
+    }
+}
+
+/**
+ * The weights the fit over the last 90 days projects, as columns. The header says which
+ * days it rests on, because the chart's dashed line fits the chosen range instead.
+ */
+@Composable
+private fun WeightProjectionSection(
+    projections: WeightProjections,
+    modifier: Modifier = Modifier,
+) {
+    val kg = " " + stringResource(R.string.weight_kg_unit)
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.ledger_weight_projected)) {
+            Text(
+                stringResource(R.string.ledger_weight_projection_basis, WEIGHT_PROJECTION_WINDOW_DAYS),
+                style = Ledger.type.caption,
+                color = Ledger.colors.secondary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        MacroColumns(
+            columns =
+                listOf(
+                    MacroColumn("14d", decimal1(projections.in14d), kg, Ledger.colors.ink),
+                    MacroColumn("30d", decimal1(projections.in30d), kg, Ledger.colors.ink),
+                    MacroColumn("60d", decimal1(projections.in60d), kg, Ledger.colors.ink),
+                ),
+        )
     }
 }
 

@@ -111,3 +111,42 @@ fun linearRegression(
     val slope = num / den
     return LinearFit(slope = slope, intercept = yMean - slope * xMean)
 }
+
+/** The weights a [WEIGHT_PROJECTION_WINDOW_DAYS]-day fit projects 14, 30 and 60 days past the newest entry, in kg. */
+data class WeightProjections(
+    val in14d: Double,
+    val in30d: Double,
+    val in60d: Double,
+)
+
+const val WEIGHT_PROJECTION_WINDOW_DAYS = 90
+
+/**
+ * The projected-weight figures of the weight screen: a least-squares line over
+ * the entries of the last [windowDays] days before the newest entry, on real
+ * day offsets, extrapolated from the newest entry's day and rounded to 0.1 kg.
+ * Null with fewer than three dated entries in the window or when they all fall
+ * on one day. Independent of the chart's range, which fits its own line.
+ */
+fun weightProjections(
+    entries: List<WeightChartInput>,
+    windowDays: Int = WEIGHT_PROJECTION_WINDOW_DAYS,
+): WeightProjections? {
+    val dated =
+        entries.mapNotNull { entry ->
+            runCatching { LocalDate.parse(entry.date.take(10)) }.getOrNull()?.let { it.toEpochDays() to entry.weightKg }
+        }
+    val newest = dated.maxOfOrNull { it.first } ?: return null
+    val window = dated.filter { newest - it.first <= windowDays }
+    if (window.size < 3) return null
+    val first = window.minOf { it.first }
+    val fit =
+        linearRegression(
+            xs = window.map { (it.first - first).toDouble() },
+            ys = window.map { it.second },
+        ) ?: return null
+    val lastX = (newest - first).toDouble()
+
+    fun project(days: Int): Double = kotlin.math.round((fit.slope * (lastX + days) + fit.intercept) * 10) / 10
+    return WeightProjections(in14d = project(14), in30d = project(30), in60d = project(60))
+}
