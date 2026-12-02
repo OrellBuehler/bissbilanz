@@ -5,9 +5,11 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.analytics.InsightsInput
 import com.bissbilanz.analytics.computeInsights
 import com.bissbilanz.android.R
+import com.bissbilanz.api.generated.model.Preferences.BiologicalSex
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.CalendarDay
+import com.bissbilanz.model.Preferences
 import com.bissbilanz.model.SleepCreate
 import com.bissbilanz.model.SleepEntry
 import com.bissbilanz.model.SleepFoodCorrelationEntry
@@ -77,7 +79,7 @@ class InsightsViewModelTest {
             mockk(relaxed = true) {
                 // A real bundle rather than a relaxed mock, so the per-tab fan-out
                 // below asserts against values the shared computation actually produces.
-                coEvery { getInsights(any(), any(), any()) } returns emptyRangeBundle()
+                coEvery { getInsights(any(), any(), any(), any()) } returns emptyRangeBundle()
             }
         appModeManager = AppModeManager(InMemoryKeyValueStore())
         goalsRepo =
@@ -95,7 +97,7 @@ class InsightsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() =
+    private fun createViewModel(preferences: MutableStateFlow<Preferences?> = MutableStateFlow(null)) =
         InsightsViewModel(
             statsRepo,
             goalsRepo,
@@ -105,7 +107,7 @@ class InsightsViewModelTest {
             appModeManager,
             SavedStateHandle(),
             mockk<PreferencesRepository>(relaxed = true) {
-                every { preferences() } returns MutableStateFlow(null)
+                every { preferences() } returns preferences
             },
         )
 
@@ -242,8 +244,32 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(1)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertNotNull(viewModel.foodDiversityResult.value)
+        }
+
+    @Test
+    fun insightsAreComputedForTheStoredBiologicalSex() =
+        runTest {
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithSex(BiologicalSex.male)))
+
+            viewModel.selectTab(1)
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "male") }
+        }
+
+    @Test
+    fun changingTheBiologicalSexRecomputesTheOpenTab() =
+        runTest {
+            val preferences = MutableStateFlow<Preferences?>(null)
+            val viewModel = createViewModel(preferences)
+            viewModel.selectTab(1)
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null) }
+
+            preferences.value = preferencesWithSex(BiologicalSex.female)
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "female") }
+            assertNotNull(viewModel.omegaResult.value)
         }
 
     @Test
@@ -254,7 +280,7 @@ class InsightsViewModelTest {
             viewModel.selectTab(1)
             viewModel.selectTab(1)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
         }
 
     @Test
@@ -265,7 +291,7 @@ class InsightsViewModelTest {
             viewModel.selectTab(1)
             viewModel.selectRange(0)
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
         }
 
     @Test
@@ -293,7 +319,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(2)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertNotNull(viewModel.tdeeResult.value)
         }
 
@@ -304,7 +330,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(3)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertNotNull(viewModel.caffeineSleepResult.value)
         }
 
@@ -316,23 +342,23 @@ class InsightsViewModelTest {
             viewModel.selectTab(2)
             viewModel.selectTab(2)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
         }
 
     @Test
     fun emptyTabLoadShowsAnErrorAndIsRetriedOnNextSelect() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any()) } returns null
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } returns null
             val viewModel = createViewModel()
 
             viewModel.selectTab(1)
             assertEquals(UiMessage(R.string.insights_load_failed), viewModel.snackbarMessage.value)
 
-            coEvery { analyticsRepo.getInsights(any(), any(), any()) } returns emptyRangeBundle()
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } returns emptyRangeBundle()
             viewModel.selectTab(0)
             viewModel.selectTab(1)
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertNotNull(viewModel.foodDiversityResult.value)
         }
 
@@ -344,13 +370,13 @@ class InsightsViewModelTest {
             viewModel.selectTab(2)
             viewModel.refresh()
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
         }
 
     @Test
     fun nutritionLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadNutritionAnalytics()
@@ -361,7 +387,7 @@ class InsightsViewModelTest {
     @Test
     fun weightLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadWeightAnalytics()
@@ -372,7 +398,7 @@ class InsightsViewModelTest {
     @Test
     fun sleepAnalyticsLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadSleepAnalytics()
@@ -433,7 +459,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(1)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertEquals(false, viewModel.nutritionLoading.value)
         }
 
@@ -445,7 +471,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(2)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertEquals(false, viewModel.weightLoading.value)
         }
 
@@ -457,7 +483,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(3)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
             assertEquals(false, viewModel.sleepLoading.value)
         }
 
@@ -476,6 +502,11 @@ class InsightsViewModelTest {
 
     companion object {
         /** The shared computation over an empty range: every card present, all INSUFFICIENT. */
+        fun preferencesWithSex(sex: BiologicalSex): Preferences =
+            mockk(relaxed = true) {
+                every { biologicalSex } returns sex
+            }
+
         fun emptyRangeBundle() =
             computeInsights(
                 InsightsInput(

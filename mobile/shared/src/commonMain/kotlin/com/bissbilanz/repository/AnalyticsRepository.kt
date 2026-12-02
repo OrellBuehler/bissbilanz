@@ -60,7 +60,8 @@ class AnalyticsRepository(
         startDate: String,
         endDate: String,
         timeZoneId: String,
-    ): InsightsBundle? = compute { local.insights(startDate, endDate, timeZoneId) }
+        biologicalSex: String? = null,
+    ): InsightsBundle? = compute { local.insights(startDate, endDate, timeZoneId, biologicalSex) }
 
     /** Null when the range lacks the inputs (fewer than two weight entries or no logged days). */
     suspend fun getMaintenance(

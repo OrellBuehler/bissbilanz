@@ -30,6 +30,8 @@ struct InsightBarRow: View {
     var caption: String?
     var rank: String?
     var labelType: LedgerType = .bodyDense
+    /// `.meta` (mono 12) for numbers, `.label` for a caption that is mostly words.
+    var captionType: LedgerType = .meta
 
     @ScaledMetric(relativeTo: .subheadline) private var rankWidth: CGFloat = 20
 
@@ -70,7 +72,7 @@ struct InsightBarRow: View {
                 LedgerBar(value: progress, tint: tint, height: 4)
                 if let caption {
                     Text(caption)
-                        .ledgerType(.meta)
+                        .ledgerType(captionType)
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(2)
                 }

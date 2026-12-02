@@ -22,7 +22,8 @@ enum LocalInsights {
     ///
     /// `timeZoneId` drives the time-of-day analytics (meal timing, regularity,
     /// calorie front-loading, the caffeine cutoff), which bucket a stored UTC
-    /// instant into the user's local hours.
+    /// instant into the user's local hours. `biologicalSex` ("male", "female"
+    /// or nil) picks the adequate intakes the omega card judges against.
     ///
     /// `startDate`...`endDate` is the selected range. Insights that need more
     /// days than the range holds (TDEE, the correlations, weekly patterns) get
@@ -33,6 +34,7 @@ enum LocalInsights {
         context: ModelContext,
         startDate: String,
         endDate: String,
+        biologicalSex: String?,
         timeZoneId: String = TimeZone.current.identifier
     ) -> InsightsBundle? {
         // dayDistance answers .max for a date it cannot parse.
@@ -83,7 +85,8 @@ enum LocalInsights {
                 },
                 timeZoneId: timeZoneId,
                 endDate: endDate,
-                rangeDays: Int32(rangeDays)
+                rangeDays: Int32(rangeDays),
+                biologicalSex: biologicalSex
             )
         )
     }

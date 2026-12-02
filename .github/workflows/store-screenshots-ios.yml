@@ -29,6 +29,7 @@ on:
       - .github/workflows/store-screenshots-ios.yml
       - scripts/ios/store-screenshots.sh
       - scripts/ios/store-screenshots-watch.sh
+      - scripts/ios/simctl-limits.sh
       - mobile/iosApp/Bissbilanz/Utilities/StoreScreenshotSeed.swift
       - mobile/iosApp/Bissbilanz/Utilities/WidgetGallery.swift
       - mobile/iosApp/BissbilanzWatch/WatchScreenshotSeed.swift
@@ -98,6 +99,7 @@ jobs:
             ARCHS=arm64
 
       - name: Boot simulator and install app
+        timeout-minutes: 20
         working-directory: mobile/iosApp
         run: |
           xcrun simctl boot "$DEVICE_ID"
@@ -154,6 +156,7 @@ jobs:
           done
 
       - name: Boot watch simulator and install app
+        timeout-minutes: 15
         working-directory: mobile/iosApp
         run: |
           xcrun simctl boot "$WATCH_ID"
@@ -161,6 +164,7 @@ jobs:
           xcrun simctl install "$WATCH_ID" build/DerivedData/Build/Products/Debug-watchsimulator/BissbilanzWatch.app
 
       - name: Capture watch screenshots
+        timeout-minutes: 15
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch"
 
@@ -168,12 +172,14 @@ jobs:
       # breakdown, the complication faces), in their own folder so they never
       # end up among the store raws.
       - name: Capture watch review screenshots
+        timeout-minutes: 15
         working-directory: ${{ github.workspace }}
         run: REVIEW=1 scripts/ios/store-screenshots-watch.sh "$WATCH_ID" "$RUNNER_TEMP/store-screenshots/watch-review"
 
       # The same screens on the smallest watch the runner offers, so German
       # labels are checked where they are tightest. Review only, best effort.
       - name: Capture the smallest watch
+        timeout-minutes: 20
         continue-on-error: true
         working-directory: ${{ github.workspace }}
         run: |
@@ -197,7 +203,13 @@ jobs:
           REVIEW=1 scripts/ios/store-screenshots-watch.sh "$SMALL_ID" "$RUNNER_TEMP/store-screenshots/watch-small"
           xcrun simctl shutdown "$SMALL_ID" || true
 
+      # Every simctl call in the capture scripts has its own limit and one
+      # retry (scripts/ios/simctl-limits.sh). The step limits here, two to three
+      # times the slowest healthy run, are the backstop: a step that runs over
+      # fails with its log and the upload kept, where a job timeout discards
+      # both. The store set itself takes 8 to 12 minutes.
       - name: Capture screenshots
+        timeout-minutes: 25
         working-directory: ${{ github.workspace }}
         run: scripts/ios/store-screenshots.sh "$DEVICE_ID" "$RUNNER_TEMP/store-screenshots"
 
@@ -274,6 +286,7 @@ jobs:
             ARCHS=arm64
 
       - name: Boot simulator and install app
+        timeout-minutes: 20
         working-directory: mobile/iosApp
         run: |
           xcrun simctl boot "$DEVICE_ID"

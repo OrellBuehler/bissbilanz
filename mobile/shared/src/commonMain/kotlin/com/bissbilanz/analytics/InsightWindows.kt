@@ -18,8 +18,9 @@ package com.bissbilanz.analytics
  *   [computeAdaptiveTDEE], so the table carries none for them.
  * - Correlations need 7 or more pairs (or 5 nights per side) and keep their
  *   significance filters, so they get a wider window but no rough tier.
- * - NOVA counts entries (7 come within two or three days), omega is out of scope
- *   here; both follow the range without a rough tier.
+ * - NOVA counts entries (7 come within two or three days), so it follows the
+ *   range without a rough tier. Omega averages days like the other summaries and
+ *   reads them with the nutrient-adequacy rule, so it shares that card's tier.
  */
 enum class InsightKind(
     val id: String,
@@ -34,7 +35,7 @@ enum class InsightKind(
     val roughFloor: Int?,
 ) {
     NOVA_SCORE("nova-score", 0, false, null),
-    OMEGA_RATIO("omega-ratio", 0, false, null),
+    OMEGA_RATIO("omega-ratio", 0, false, INSIGHT_ROUGH_MIN_DAYS),
     DII_SCORE("dii-score", 0, false, INSIGHT_ROUGH_MIN_DAYS),
     TEF("tef", 0, false, INSIGHT_ROUGH_MIN_DAYS),
     PROTEIN_DISTRIBUTION("protein-distribution", 0, false, INSIGHT_ROUGH_MIN_DAYS),

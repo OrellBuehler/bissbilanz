@@ -87,12 +87,13 @@ const exactly = (days: number): InsightWindowRule => ({
  *   `computeAdaptiveTDEE`, so the table carries none for them.
  * - Correlations need 7 or more pairs (or 5 nights per side) and keep their
  *   significance filters, so they get a wider window but no rough tier.
- * - NOVA counts entries (7 come within two or three days), omega is out of
- *   scope here; both follow the range without a rough tier.
+ * - NOVA counts entries (7 come within two or three days), so it follows the
+ *   range without a rough tier. Omega averages days like the other summaries and
+ *   reads them with the nutrient-adequacy rule, so it shares that card's tier.
  */
 export const INSIGHT_WINDOWS: Record<InsightKind, InsightWindowRule> = {
 	'nova-score': range(null),
-	'omega-ratio': range(null),
+	'omega-ratio': range(INSIGHT_ROUGH_MIN_DAYS),
 	'dii-score': range(INSIGHT_ROUGH_MIN_DAYS),
 	tef: range(INSIGHT_ROUGH_MIN_DAYS),
 	'protein-distribution': range(INSIGHT_ROUGH_MIN_DAYS),

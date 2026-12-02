@@ -4803,8 +4803,12 @@ enum L10n {
         localized("insights_needs_food_entries_7", en: "Needs at least 7 food entries.", de: "Braucht mindestens 7 Lebensmitteleinträge.")
     }
 
-    static var insightsNeedsOmegaDays7: String {
-        localized("insights_needs_omega_days_7", en: "Needs 7 days where most logged foods carry omega-3 and omega-6 values.", de: "Braucht 7 Tage, an denen die meisten erfassten Lebensmittel Omega-3- und Omega-6-Werte haben.")
+    static func insightsNeedsOmegaDays(_ count: Int) -> String {
+        localized(
+            "insights_needs_omega_days",
+            en: "Needs \(count) days where most logged foods carry omega-3 and omega-6 values.",
+            de: "Braucht \(count) Tage, an denen die meisten erfassten Lebensmittel Omega-3- und Omega-6-Werte haben."
+        )
     }
 
     static var insightsNeedsWeighIns7: String {
@@ -4865,26 +4869,6 @@ enum L10n {
 
     static var insightsNutrientSleepTitle: String {
         localized("insights_nutrient_sleep_title", en: "Nutrients & Sleep", de: "Nährstoffe & Schlaf")
-    }
-
-    static var insightsOmegaCritical: String {
-        localized("insights_omega_critical", en: "Critical", de: "Kritisch")
-    }
-
-    static var insightsOmegaElevated: String {
-        localized("insights_omega_elevated", en: "Elevated", de: "Erhöht")
-    }
-
-    static var insightsOmegaHigh: String {
-        localized("insights_omega_high", en: "High", de: "Hoch")
-    }
-
-    static var insightsOmegaIdealRatio: String {
-        localized("insights_omega_ideal_ratio", en: "Ideal ratio is 4:1 or lower", de: "Ideales Verhältnis ist 4:1 oder niedriger")
-    }
-
-    static var insightsOmegaOptimal: String {
-        localized("insights_omega_optimal", en: "Optimal", de: "Optimal")
     }
 
     static var insightsOmegaRatioLabel: String {

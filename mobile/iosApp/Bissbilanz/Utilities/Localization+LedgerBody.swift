@@ -41,6 +41,70 @@ extension L10n {
             : localized("ledger_insight_nights", en: "\(count) nights", de: "\(count) Nächte")
     }
 
+    // MARK: - Insights: omega card
+
+    /// The adequate intake a fatty acid is read against ("AI 1.6 g").
+    static func insightsOmegaReference(_ amount: String) -> String {
+        localized("insights_omega_reference", en: "AI \(amount)", de: "AI \(amount)")
+    }
+
+    static var insightsOmegaNote: String {
+        localized(
+            "insights_omega_note",
+            en: "FAO/WHO, EFSA and the Nordic Nutrition Recommendations set no target for this ratio. "
+                + "What counts is getting enough of each. Eating less omega-6 is not supported by the evidence: "
+                + "a higher intake of linoleic acid, the main omega-6 in food, is linked to a lower risk of heart disease.",
+            de: "FAO/WHO, EFSA und die Nordic Nutrition Recommendations legen keinen Zielwert für dieses Verhältnis fest. "
+                + "Entscheidend ist, von beidem genug zu bekommen. Die Studienlage spricht nicht dafür, weniger Omega-6 zu essen: "
+                + "Eine höhere Zufuhr von Linolsäure, der wichtigsten Omega-6-Fettsäure in der Nahrung, geht mit einem geringeren Risiko für Herzkrankheiten einher."
+        )
+    }
+
+    static var insightsOmegaLimitation: String {
+        localized(
+            "insights_omega_limitation",
+            en: "The app counts total omega-3, so it cannot tell plant omega-3 (ALA) from the marine forms (EPA, DHA).",
+            de: "Die App zählt Omega-3 insgesamt und kann daher pflanzliches Omega-3 (ALA) nicht von den marinen Formen "
+                + "(EPA, DHA) unterscheiden."
+        )
+    }
+
+    static var insightsOmegaSources: String {
+        localized(
+            "insights_omega_sources",
+            en: "Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "Adequate intakes (AI): US Dietary Reference Intakes 2005.",
+            de: "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "Angemessene Zufuhr (AI): US Dietary Reference Intakes 2005."
+        )
+    }
+
+    static var insightsAdequacyLikelyAdequate: String {
+        localized("insights_adequacy_likely_adequate", en: "Likely adequate", de: "Wahrscheinlich ausreichend")
+    }
+
+    static var insightsAdequacyNoConclusion: String {
+        localized(
+            "insights_adequacy_no_conclusion",
+            en: "Below AI \u{2014} no conclusion",
+            de: "Unter AI \u{2014} keine Aussage möglich"
+        )
+    }
+
+    static var insightsAdequacyDependsOnSex: String {
+        localized("insights_adequacy_depends_on_sex", en: "Depends on sex", de: "Abhängig vom Geschlecht")
+    }
+
+    static var insightsAdequacySetSex: String {
+        localized(
+            "insights_adequacy_set_sex",
+            en: "Set your biological sex in Settings for sex-specific references.",
+            de: "Lege dein biologisches Geschlecht in den Einstellungen fest für geschlechtsspezifische Referenzen."
+        )
+    }
+
     // MARK: - Insights: correlations
 
     static var ledgerInsightCorrelationStrong: String {

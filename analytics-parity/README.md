@@ -69,7 +69,7 @@ null handling, DST) rather than to restate whatever the code currently returns.
 
 `constants.json` is the single source of truth for the analytics constants both
 languages share (RDA table, DII coefficient/mean/SD tables, energy densities,
-TDEE plateau threshold, omega-ratio thresholds). Edit it, then regenerate the
+TDEE plateau threshold). Edit it, then regenerate the
 checked-in outputs:
 
 ```bash

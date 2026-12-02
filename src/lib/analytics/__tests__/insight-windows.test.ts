@@ -53,6 +53,15 @@ describe('isRoughEstimate', () => {
 		expect(isRoughEstimate('tef', 'low', 7)).toBe(false);
 	});
 
+	it('gives the omega card the nutrient-adequacy tier over the range', () => {
+		expect(INSIGHT_WINDOWS['omega-ratio'].roughFloor).toBe(
+			INSIGHT_WINDOWS['nutrient-adequacy'].roughFloor
+		);
+		expect(isRoughEstimate('omega-ratio', 'insufficient', 2)).toBe(false);
+		expect(isRoughEstimate('omega-ratio', 'insufficient', 3)).toBe(true);
+		expect(insightWindowDays('omega-ratio', 30)).toBe(30);
+	});
+
 	it('counts weeks for food diversity and the smaller side for weekday/weekend', () => {
 		expect(isRoughEstimate('food-diversity', 'insufficient', 2)).toBe(true);
 		expect(isRoughEstimate('weekday-weekend', 'insufficient', 1)).toBe(false);

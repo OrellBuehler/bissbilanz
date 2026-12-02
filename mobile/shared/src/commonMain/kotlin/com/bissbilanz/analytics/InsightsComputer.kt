@@ -67,6 +67,11 @@ data class InsightsInput(
      */
     val endDate: String? = null,
     val rangeDays: Int? = null,
+    /**
+     * "male", "female" or null when unset: picks the adequate intakes the omega
+     * card judges each fatty acid against.
+     */
+    val biologicalSex: String? = null,
 )
 
 /**
@@ -135,6 +140,7 @@ fun defaultInsightsInput(
     timeZoneId: String,
     endDate: String,
     rangeDays: Int,
+    biologicalSex: String?,
 ): InsightsInput =
     InsightsInput(
         entries = entries,
@@ -145,6 +151,7 @@ fun defaultInsightsInput(
         timeZoneId = timeZoneId,
         endDate = endDate,
         rangeDays = rangeDays,
+        biologicalSex = biologicalSex,
     )
 
 /** Runs every insights analytic over [input]. Pure: same input, same bundle. */
@@ -201,6 +208,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 dailyData.map {
                     OmegaDay(it.date, it.omega3 ?: 0.0, it.omega6 ?: 0.0, minOf(it.omega3Coverage, it.omega6Coverage))
                 },
+                input.biologicalSex,
             ),
         dii =
             computeDIIScore(

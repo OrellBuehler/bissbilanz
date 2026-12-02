@@ -16,10 +16,6 @@
 		"roughMinSpanDays": 7,
 		"roughMinCalorieDays": 5
 	},
-	"omegaRatio": {
-		"optimalMax": 11,
-		"elevatedMax": 20
-	},
 	"dii": {
 		"zeroValidNutrients": ["alcohol", "transFat", "caffeine"],
 		"neutralCutpoint": 1.0,

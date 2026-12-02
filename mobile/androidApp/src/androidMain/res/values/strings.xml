@@ -59,7 +59,7 @@
     <string name="sleep_delete_failed">Failed to delete</string>
     <string name="insights_load_failed">Failed to load insights</string>
     <string name="insights_needs_food_entries_7">Needs at least 7 food entries.</string>
-    <string name="insights_needs_omega_days_7">Needs 7 days where most logged foods carry omega-3 and omega-6 values.</string>
+    <string name="insights_needs_omega_days">Needs %1$d days where most logged foods carry omega-3 and omega-6 values.</string>
     <string name="insights_needs_weigh_ins_7">Needs 7 weigh-ins over at least 10 days within the last 14 days.</string>
     <string name="insights_needs_sodium_weight_days_7">Needs 7 days with sodium data plus a weigh-in on that day and the next.</string>
     <string name="insights_needs_macro_weight_days_7">Needs 7 days with food logged and weigh-ins on consecutive days. Shown once a clear pattern emerges.</string>
@@ -1273,12 +1273,15 @@
     <!-- Insights: omega ratio card -->
     <string name="insights_omega_ratio_title">Omega Ratio</string>
     <string name="insights_omega_ratio_label">Omega-6 : Omega-3</string>
-    <string name="insights_omega_optimal">Optimal</string>
-    <string name="insights_omega_elevated">Elevated</string>
-    <string name="insights_omega_high">High</string>
-    <string name="insights_omega_critical">Critical</string>
     <string name="insights_grams_per_day">%1$s g/day</string>
-    <string name="insights_omega_ideal_ratio">Ideal ratio is 4:1 or lower</string>
+    <string name="insights_omega_reference">AI %1$s</string>
+    <string name="insights_omega_note">FAO/WHO, EFSA and the Nordic Nutrition Recommendations set no target for this ratio. What counts is getting enough of each. Eating less omega-6 is not supported by the evidence: a higher intake of linoleic acid, the main omega-6 in food, is linked to a lower risk of heart disease.</string>
+    <string name="insights_omega_limitation">The app counts total omega-3, so it cannot tell plant omega-3 (ALA) from the marine forms (EPA, DHA).</string>
+    <string name="insights_omega_sources">Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Adequate intakes (AI): US Dietary Reference Intakes 2005.</string>
+    <string name="insights_adequacy_likely_adequate">Likely adequate</string>
+    <string name="insights_adequacy_no_conclusion">Below AI — no conclusion</string>
+    <string name="insights_adequacy_depends_on_sex">Depends on sex</string>
+    <string name="insights_adequacy_set_sex">Set your biological sex in Settings for sex-specific references.</string>
 
     <!-- Insights: DII score card -->
     <string name="insights_dii_title">Dietary Inflammatory Index</string>
@@ -1805,8 +1808,6 @@
     <string name="insights_nova_unprocessed">Unprocessed</string>
     <string name="insights_nova_processed">Processed</string>
     <string name="insights_nova_split_description">%1$d percent unprocessed, %2$d percent processed</string>
-    <string name="insights_omega_limit_tick">4:1 ideal limit</string>
-    <string name="insights_omega_scale_description">Omega 6 to 3 ratio %1$s on a scale from 1:1 to 10:1, the good zone ending at 4:1</string>
     <string name="insights_dii_scale_description">Inflammatory index %1$s on a scale from minus 5 to plus 5</string>
     <string name="insights_score_scale_description">%1$s of 100</string>
     <string name="insights_range_7_short">7d</string>

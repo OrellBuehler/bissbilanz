@@ -22,17 +22,23 @@ data class OmegaDay(
     val coverage: Double = 1.0,
 )
 
+/**
+ * The ratio is reported, not graded. FAO/WHO (2010), EFSA (2010) and the Nordic
+ * Nutrition Recommendations (2023) set no target ratio, and the AHA (2009)
+ * concluded that reducing omega-6 intake would more likely raise than lower
+ * heart-disease risk, so each fatty acid is judged on its own: its average intake
+ * against the US adequate intake (IOM 2005), read with the AI rule of
+ * [assessAdequacy]. At or above the AI is likely adequate, below it says nothing,
+ * and there is no upper verdict for omega-6.
+ */
 data class OmegaResult(
     /** Null when there is no day with both omegas logged — there is no ratio to show. */
     val ratio: Double?,
     val avgOmega3: Double,
     val avgOmega6: Double,
-    /**
-     * "optimal" (at or under the IOM adequate-intake proportions, ≈ 10.6:1),
-     * "elevated", "high" or "insufficient". No band carries a clinical "critical"
-     * register any more.
-     */
-    val status: String,
+    /** Null when no day has both values. */
+    val omega3Adequacy: AdequacyAssessment?,
+    val omega6Adequacy: AdequacyAssessment?,
     val confidence: ConfidenceLevel,
     val sampleSize: Int,
 )
@@ -123,8 +129,10 @@ fun computeNOVAScore(entries: List<Pair<Double, Int?>>): NOVAResult {
     )
 }
 
+/** [biologicalSex] is "male", "female" or null when the user has not set it. */
 fun computeOmegaRatio(
     dailyNutrients: List<OmegaDay>,
+    biologicalSex: String? = null,
     minCoverage: Double = MIN_NUTRIENT_COVERAGE,
 ): OmegaResult {
     val filtered = dailyNutrients.filter { it.omega3 > 0 && it.omega6 > 0 && it.coverage >= minCoverage }
@@ -134,29 +142,26 @@ fun computeOmegaRatio(
             ratio = null,
             avgOmega3 = 0.0,
             avgOmega6 = 0.0,
-            status = "insufficient",
+            omega3Adequacy = null,
+            omega6Adequacy = null,
             confidence = ConfidenceLevel.INSUFFICIENT,
             sampleSize = 0,
         )
     }
     val avgOmega3 = filtered.sumOf { it.omega3 } / sampleSize
     val avgOmega6 = filtered.sumOf { it.omega6 } / sampleSize
-    val ratio = if (avgOmega3 > 0) avgOmega6 / avgOmega3 else null
-    val status =
-        when {
-            ratio == null || ratio <= OMEGA_RATIO_OPTIMAL_MAX -> "optimal"
-            ratio <= OMEGA_RATIO_ELEVATED_MAX -> "elevated"
-            else -> "high"
-        }
     return OmegaResult(
-        ratio = ratio,
+        ratio = if (avgOmega3 > 0) avgOmega6 / avgOmega3 else null,
         avgOmega3 = avgOmega3,
         avgOmega6 = avgOmega6,
-        status = status,
+        omega3Adequacy = assessAdequacy(rdaEntry("omega3"), avgOmega3, biologicalSex),
+        omega6Adequacy = assessAdequacy(rdaEntry("omega6"), avgOmega6, biologicalSex),
         confidence = getConfidenceLevel(sampleSize),
         sampleSize = sampleSize,
     )
 }
+
+private fun rdaEntry(key: String): RdaEntry = RDA_VALUES.firstOrNull { it.nutrientKey == key } ?: error("No reference intake for $key")
 
 /**
  * Dietary Inflammatory Index over the parameters this app tracks, following

@@ -3,6 +3,7 @@ package com.bissbilanz.analytics
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FoodQualityTest {
@@ -57,7 +58,7 @@ class FoodQualityTest {
     }
 
     @Test
-    fun omegaRatioOptimal() {
+    fun omegaRatioIsReportedWithoutAVerdict() {
         val days =
             listOf(
                 OmegaDay("2024-01-01", 2.0, 4.0),
@@ -65,28 +66,91 @@ class FoodQualityTest {
                 OmegaDay("2024-01-03", 2.0, 4.0),
             )
         val result = computeOmegaRatio(days)
-        assertEquals("optimal", result.status)
         assertEquals(2.0, result.ratio)
+        assertEquals(2.0, result.avgOmega3)
+        assertEquals(4.0, result.avgOmega6)
     }
 
     @Test
-    fun omegaRatioHighAbove20() {
-        val days = listOf(OmegaDay("2024-01-01", 0.5, 15.0))
-        val result = computeOmegaRatio(days)
-        assertEquals("high", result.status)
-        assertTrue(result.ratio!! > 20.0)
+    fun aHighRatioIsNotAVerdictEachFattyAcidIsJudgedOnItsOwn() {
+        // 25:1, which the old bands called "high": both intakes still meet the male AI.
+        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.6, 40.0)), "male")
+        assertEquals(25.0, result.ratio!!, 1e-9)
+        assertEquals("likely_adequate", result.omega3Adequacy?.verdict)
+        assertEquals("likely_adequate", result.omega6Adequacy?.verdict)
     }
 
     @Test
-    fun omegaRatioAtTheAdequateIntakeProportionsIsOptimal() {
-        // 17 g n-6 / 1.6 g n-3 (male AI) ≈ 10.6:1 — the app's own reference table.
-        assertEquals("optimal", computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.6, 17.0))).status)
+    fun omega6HasNoUpperVerdict() {
+        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 2.0, 80.0)), "female")
+        assertEquals("likely_adequate", result.omega6Adequacy?.verdict)
+        assertEquals(80.0 / 12.0 * 100.0, result.omega6Adequacy!!.pct, 1e-9)
     }
 
     @Test
-    fun omegaRatioElevated() {
-        val days = listOf(OmegaDay("2024-01-01", 1.0, 15.0))
-        assertEquals("elevated", computeOmegaRatio(days).status)
+    fun menAreJudgedAgainstTheMaleAdequateIntakes() {
+        val at = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.6, 17.0)), "male")
+        assertEquals("likely_adequate", at.omega3Adequacy?.verdict)
+        assertEquals(1.6, at.omega3Adequacy?.target)
+        assertEquals("likely_adequate", at.omega6Adequacy?.verdict)
+        assertEquals(17.0, at.omega6Adequacy?.target)
+        assertEquals("ai", at.omega6Adequacy?.type)
+
+        val below = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.5, 16.0)), "male")
+        assertEquals("no_conclusion", below.omega3Adequacy?.verdict)
+        assertEquals("no_conclusion", below.omega6Adequacy?.verdict)
+    }
+
+    @Test
+    fun womenAreJudgedAgainstTheFemaleAdequateIntakes() {
+        val female = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.2, 13.0)), "female")
+        assertEquals("likely_adequate", female.omega3Adequacy?.verdict)
+        assertEquals(1.1, female.omega3Adequacy?.target)
+        assertEquals("likely_adequate", female.omega6Adequacy?.verdict)
+        assertEquals(12.0, female.omega6Adequacy?.target)
+
+        val male = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.2, 13.0)), "male")
+        assertEquals("no_conclusion", male.omega3Adequacy?.verdict)
+        assertEquals("no_conclusion", male.omega6Adequacy?.verdict)
+    }
+
+    @Test
+    fun withSexUnknownAnIntakeBetweenTheReferencesDependsOnSex() {
+        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.3, 14.0)))
+        val omega3 = result.omega3Adequacy!!
+        assertEquals("depends_on_sex", omega3.verdict)
+        assertEquals(1.6, omega3.target)
+        assertEquals(1.1, omega3.targetLow)
+        assertEquals(1.6, omega3.targetHigh)
+        assertEquals(1.3 / 1.6 * 100.0, omega3.pct, 1e-9)
+        assertEquals("depends_on_sex", result.omega6Adequacy?.verdict)
+        assertEquals(12.0, result.omega6Adequacy?.targetLow)
+        assertEquals(17.0, result.omega6Adequacy?.targetHigh)
+    }
+
+    @Test
+    fun withSexUnknownIntakesOnTheSameSideOfBothReferencesAgree() {
+        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 2.0, 6.0)))
+        assertEquals("likely_adequate", result.omega3Adequacy?.verdict)
+        assertEquals("no_conclusion", result.omega6Adequacy?.verdict)
+    }
+
+    @Test
+    fun adequacyIsJudgedOnTheSameDaysAndMeansAsTheRatio() {
+        val result =
+            computeOmegaRatio(
+                listOf(
+                    OmegaDay("2024-01-01", 1.0, 10.0),
+                    OmegaDay("2024-01-02", 3.0, 20.0),
+                    OmegaDay("2024-01-03", 0.1, 30.0, coverage = 0.4),
+                ),
+                "female",
+            )
+        assertEquals(2, result.sampleSize)
+        assertEquals(2.0, result.avgOmega3)
+        assertEquals(15.0, result.avgOmega6)
+        assertEquals(2.0 / 1.1 * 100.0, result.omega3Adequacy!!.pct, 1e-9)
+        assertEquals(15.0 / 12.0 * 100.0, result.omega6Adequacy!!.pct, 1e-9)
     }
 
     @Test
@@ -225,15 +289,17 @@ class FoodQualityTest {
     fun omegaSingleDay() {
         val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 2.0, 8.0)))
         assertEquals(4.0, result.ratio!!, 1e-9)
-        assertEquals("optimal", result.status)
         assertEquals(1, result.sampleSize)
     }
 
     @Test
     fun omegaBothZeroFiltered() {
-        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 0.0, 0.0)))
+        val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 0.0, 0.0)), "male")
         assertEquals(0, result.sampleSize)
-        assertEquals("insufficient", result.status)
+        assertEquals(ConfidenceLevel.INSUFFICIENT, result.confidence)
+        assertNull(result.ratio)
+        assertNull(result.omega3Adequacy)
+        assertNull(result.omega6Adequacy)
     }
 
     @Test

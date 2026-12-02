@@ -21,9 +21,34 @@ LOCALES="${LOCALES:-en de}"
 REVIEW="${REVIEW:-}"
 SHOTS="${SHOTS:-}"
 
-xcrun simctl status_bar "$DEVICE_ID" override \
-  --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
-  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+# shellcheck source=scripts/ios/simctl-limits.sh
+source "$(dirname "$0")/simctl-limits.sh"
+
+apply_status_bar() {
+  limited "$SIMCTL_LIMIT" xcrun simctl status_bar "$DEVICE_ID" override \
+    --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+}
+
+# The first launch after an install or a boot is slow enough to be captured
+# blank, so start the app once and throw that launch away.
+warm_up() {
+  # A failure here only warns: the first capture retries and revives the simulator.
+  limited "$LAUNCH_LIMIT" xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES -app_mode local >/dev/null ||
+    echo "::warning::the warm-up launch failed or hit its time limit" >&2
+  sleep 20
+}
+
+# Called by revive_simulator once a rebooted simulator is back.
+after_reboot() {
+  apply_status_bar || echo "::warning::status bar override failed after the reboot" >&2
+  warm_up
+}
+
+if ! apply_status_bar; then
+  echo "::error::the status bar override failed or hit its time limit" >&2
+  exit 1
+fi
 
 # capture <locale> <name> <appearance> <tabs> <landing tab> [deep link] [insights tab] [sheet to present]
 #
@@ -39,12 +64,24 @@ xcrun simctl status_bar "$DEVICE_ID" override \
 #               picker open
 # WIDGETS       a WidgetGalleryPage: the debug widget gallery over the app
 capture() {
-  local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
+  local locale="$1" name="$2"
   if [ -n "$SHOTS" ] && [[ " $SHOTS " != *" $name "* ]]; then
     return 0
   fi
-  xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
-  xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || true
+  # A timestamp per capture, so a slow or stuck run shows which screen it was on.
+  echo "$(date -u +%H:%M:%S) $locale/$name" >&2
+  with_retry "$locale/$name" "$DEVICE_ID" "$BUNDLE_ID" capture_once "$@"
+}
+
+# One attempt at a capture. Runs as a condition (see with_retry), where set -e
+# does not apply, so every step returns on failure itself.
+capture_once() {
+  local locale="$1" name="$2" appearance="$3" tabs="$4" landing="$5" link="${6:-}" insights_tab="${7:-}" present="${8:-}"
+  local status=0
+  limited "$SIMCTL_LIMIT" xcrun simctl ui "$DEVICE_ID" appearance "$appearance" || return 1
+  # Fails when the app is not running, which is fine; only a hang counts.
+  limited "$SIMCTL_LIMIT" xcrun simctl terminate "$DEVICE_ID" "$BUNDLE_ID" 2>/dev/null || status=$?
+  [ "$status" -ne 124 ] || return 1
   local args=(
     -store_screenshots YES
     -app_mode "${APP_MODE:-local}"
@@ -75,16 +112,16 @@ capture() {
   if [ -n "${WIDGETS:-}" ]; then
     args+=(-store_screenshot_widgets "$WIDGETS")
   fi
-  xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null
+  limited "$LAUNCH_LIMIT" xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" "${args[@]}" >/dev/null || return 1
   sleep "$SETTLE_SECONDS"
-  mkdir -p "$OUT_DIR/$locale"
+  mkdir -p "$OUT_DIR/$locale" || return 1
   local file="$OUT_DIR/$locale/$name.png"
-  xcrun simctl io "$DEVICE_ID" screenshot "$file"
+  limited "$SIMCTL_LIMIT" xcrun simctl io "$DEVICE_ID" screenshot "$file" || return 1
   # A blank screen compresses to well under this; a real one never does.
   if [ "$(stat -f%z "$file")" -lt 150000 ]; then
     echo "$locale/$name looks blank, waiting and capturing again" >&2
     sleep "$SETTLE_SECONDS"
-    xcrun simctl io "$DEVICE_ID" screenshot "$file"
+    limited "$SIMCTL_LIMIT" xcrun simctl io "$DEVICE_ID" screenshot "$file" || return 1
   fi
 }
 
@@ -165,6 +202,8 @@ review_set() {
   capture "$locale" calendar-dark dark "foods,calendar,insights" calendar
   capture "$locale" insights-weight-dark dark "foods,insights,weight" insights "" weight
   # "tab:section:days" opens Insights on a section further down, over 30 days of demo data.
+  capture "$locale" insights-omega light "foods,insights,weight" insights "" "nutrition:omega_ratio:30"
+  capture "$locale" insights-omega-dark dark "foods,insights,weight" insights "" "nutrition:omega_ratio:30"
   capture "$locale" insights-nutrition-2 light "foods,insights,weight" insights "" "nutrition:tef:30"
   capture "$locale" insights-nutrition-3 light "foods,insights,weight" insights "" "nutrition:weekday_weekend:30"
   capture "$locale" insights-weight-30 light "foods,insights,weight" insights "" "weight::30"
@@ -232,10 +271,7 @@ review_set() {
   done
 }
 
-# The first launch after an install is slow enough to be captured blank, so
-# start the app once and throw that launch away.
-xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" -store_screenshots YES -app_mode local >/dev/null
-sleep 20
+warm_up
 
 for locale in $LOCALES; do
   if [ -n "$REVIEW" ]; then
@@ -245,5 +281,5 @@ for locale in $LOCALES; do
   fi
 done
 
-xcrun simctl ui "$DEVICE_ID" appearance light
-xcrun simctl status_bar "$DEVICE_ID" clear
+limited "$SIMCTL_LIMIT" xcrun simctl ui "$DEVICE_ID" appearance light || true
+limited "$SIMCTL_LIMIT" xcrun simctl status_bar "$DEVICE_ID" clear || true

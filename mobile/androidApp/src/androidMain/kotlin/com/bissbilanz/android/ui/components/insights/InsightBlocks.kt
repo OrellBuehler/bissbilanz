@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.components.HeroFigure
@@ -60,8 +61,9 @@ fun InsightNote(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = Ledger.colors.secondary,
+    style: TextStyle = Ledger.type.label,
 ) {
-    Text(text, modifier = modifier, style = Ledger.type.label, color = color)
+    Text(text, modifier = modifier, style = style, color = color)
 }
 
 /** A decimal with an explicit sign and a real minus ("−1.7", "+0.3"), in the UI locale. */

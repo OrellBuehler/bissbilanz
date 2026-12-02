@@ -50,6 +50,14 @@ class InsightWindowsTest {
     }
 
     @Test
+    fun omegaSharesTheNutrientAdequacyTier() {
+        assertEquals(InsightKind.NUTRIENT_ADEQUACY.roughFloor, InsightKind.OMEGA_RATIO.roughFloor)
+        assertFalse(InsightKind.OMEGA_RATIO.isRoughEstimate(ConfidenceLevel.INSUFFICIENT, 2))
+        assertTrue(InsightKind.OMEGA_RATIO.isRoughEstimate(ConfidenceLevel.INSUFFICIENT, 3))
+        assertEquals(30, InsightKind.OMEGA_RATIO.windowDays(30))
+    }
+
+    @Test
     fun correlationsAreNeverRelaxed() {
         InsightKind.entries.filter { it.roughFloor == null }.forEach {
             assertFalse(it.isRoughEstimate(ConfidenceLevel.INSUFFICIENT, 6), it.id)

@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.*
@@ -36,7 +40,7 @@ class InsightsViewModel(
     private val analyticsRepo: AnalyticsRepository,
     appModeManager: AppModeManager,
     private val savedStateHandle: SavedStateHandle,
-    prefsRepo: PreferencesRepository,
+    private val prefsRepo: PreferencesRepository,
 ) : ViewModel() {
     /**
      * True when the app runs in anonymous Local mode. Server-only insights (weekly/monthly
@@ -184,23 +188,43 @@ class InsightsViewModel(
     private var dataJob: Job? = null
     private var calendarJob: Job? = null
 
-    private var cachedInsights: Pair<Pair<String, String>, InsightsBundle>? = null
-    private var inFlightInsights: Pair<Pair<String, String>, Deferred<InsightsBundle?>>? = null
+    /** The omega card judges each fatty acid against the adequate intake for the user's sex. */
+    private data class InsightsKey(
+        val range: Pair<String, String>,
+        val biologicalSex: String?,
+    )
+
+    private var cachedInsights: Pair<InsightsKey, InsightsBundle>? = null
+    private var inFlightInsights: Pair<InsightsKey, Deferred<InsightsBundle?>>? = null
 
     /**
      * All three analytics tabs read the same bundle; compute it once per range. Tabs
      * opened while it is still computing wait for the same computation.
      */
     private suspend fun getInsights(): InsightsBundle? {
-        val range = dateRange()
-        cachedInsights?.let { (cachedRange, bundle) -> if (cachedRange == range) return bundle }
+        val key =
+            InsightsKey(
+                dateRange(),
+                prefsRepo
+                    .preferences()
+                    .first()
+                    ?.biologicalSex
+                    ?.value,
+            )
+        cachedInsights?.let { (cachedKey, bundle) -> if (cachedKey == key) return bundle }
         val deferred =
-            inFlightInsights?.takeIf { it.first == range }?.second
+            inFlightInsights?.takeIf { it.first == key }?.second
                 ?: viewModelScope
-                    .async { analyticsRepo.getInsights(range.first, range.second, TimeZone.currentSystemDefault().id) }
-                    .also { inFlightInsights = range to it }
+                    .async {
+                        analyticsRepo.getInsights(
+                            key.range.first,
+                            key.range.second,
+                            TimeZone.currentSystemDefault().id,
+                            key.biologicalSex,
+                        )
+                    }.also { inFlightInsights = key to it }
         return try {
-            deferred.await()?.also { cachedInsights = range to it }
+            deferred.await()?.also { cachedInsights = key to it }
         } finally {
             if (inFlightInsights?.second === deferred && deferred.isCompleted) inFlightInsights = null
         }
@@ -222,6 +246,18 @@ class InsightsViewModel(
         // After process death the restored tab's analytics have not been loaded
         // in this instance yet — re-trigger its load.
         loadTabIfNeeded(selectedTab.value)
+        // A changed biological sex changes the omega card's references.
+        viewModelScope.launch {
+            prefsRepo
+                .preferences()
+                .map { it?.biologicalSex }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    invalidateAnalytics()
+                    loadTabIfNeeded(selectedTab.value)
+                }
+        }
     }
 
     fun selectTab(index: Int) {

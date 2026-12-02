@@ -34,6 +34,11 @@ final class InsightsAnalyticsModel {
     /// waste — the sync queue keeps the local store current in between.
     private var backfilledRanges: Set<Int> = []
 
+    /// "male", "female" or nil: the omega card judges each fatty acid against
+    /// the adequate intake for this sex. Read from the preferences on every
+    /// load, so a change made in Settings shows the next time a tab opens.
+    var biologicalSex: String?
+
     /// Recomputes from whatever is cached, then backfills and recomputes if this
     /// window has not been pulled yet this session.
     func load(context: ModelContext, entries: EntryRepository, foods: FoodRepository) async {
@@ -59,7 +64,12 @@ final class InsightsAnalyticsModel {
 
     private func compute(context: ModelContext) {
         let (start, end) = dateRange()
-        bundle = LocalInsights.compute(context: context, startDate: start, endDate: end)
+        bundle = LocalInsights.compute(
+            context: context,
+            startDate: start,
+            endDate: end,
+            biologicalSex: biologicalSex
+        )
     }
 
     /// Best-effort: a failure here just means the cards render on whatever is

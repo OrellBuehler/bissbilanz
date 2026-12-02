@@ -1,14 +1,15 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
+	import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
+	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
+	import { nutrientName } from '$lib/nutrients-i18n';
+	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { formatGrams } from '$lib/utils/number';
-	import {
-		OMEGA_RATIO_OPTIMAL_MAX,
-		OMEGA_RATIO_ELEVATED_MAX
-	} from '$lib/analytics/constants.generated';
-	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
-	import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -26,6 +27,9 @@
 		loading: boolean;
 	} = $props();
 
+	const prefs = useLiveQuery(() => preferencesService.preferences(), undefined);
+	const sex = $derived(prefs.value?.biologicalSex ?? null);
+
 	const dailyAggregates = $derived.by(() =>
 		aggregateEntriesByDay(nutrientEntries, ['omega3', 'omega6'] as const).map((day) => ({
 			date: day.date,
@@ -35,35 +39,63 @@
 		}))
 	);
 
+	// The ratio is reported without a verdict; each fatty acid is judged on its own
+	// adequate intake (see OmegaResult in food-quality.ts), as on Android and iOS.
 	const result = $derived.by(() => {
 		if (dailyAggregates.length === 0) return null;
-		return computeOmegaRatio(dailyAggregates);
+		return computeOmegaRatio(dailyAggregates, sex);
 	});
 
-	const statusLabel = $derived.by(() => {
-		const s = result?.status;
-		if (s === 'optimal') return m.analytics_omega_optimal();
-		if (s === 'elevated') return m.analytics_omega_elevated();
-		if (s === 'high') return m.analytics_omega_high();
-		return '';
-	});
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('omega-ratio', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 
-	// Same tones as the Android card; no band carries an alarming red register.
-	const statusTone = $derived.by((): SectionStatusTone => {
-		const s = result?.status;
-		if (s === 'optimal') return 'positive';
-		if (s === 'elevated') return 'secondary';
-		return 'warning';
-	});
-
-	// The scale draws the bands the status is computed from: optimal up to 11:1
-	// (the adequate-intake proportions), elevated up to 20:1, high beyond.
-	const SCALE_MIN = 1;
-	const SCALE_MAX = OMEGA_RATIO_ELEVATED_MAX;
-	const position = (ratio: number) => (ratio - SCALE_MIN) / (SCALE_MAX - SCALE_MIN);
 	const ratioText = $derived(
 		result?.ratio != null ? `${(Math.round(result.ratio * 10) / 10).toString()}:1` : ''
 	);
+
+	const rows = $derived(
+		result
+			? [
+					{ key: 'omega3', intake: result.avgOmega3, adequacy: result.omega3Adequacy },
+					{ key: 'omega6', intake: result.avgOmega6, adequacy: result.omega6Adequacy }
+				]
+			: []
+	);
+
+	// Only while the biological sex is unset do the two references differ.
+	const sexUnknown = $derived(
+		result?.omega3Adequacy != null &&
+			result.omega3Adequacy.targetLow !== result.omega3Adequacy.targetHigh
+	);
+
+	const label = (key: string) => {
+		const def = NUTRIENT_BY_KEY.get(key);
+		return def ? nutrientName(def) : key;
+	};
+
+	const reference = (a: AdequacyAssessment) =>
+		m.ledger_insights_omega_reference({
+			amount:
+				a.targetLow !== a.targetHigh
+					? `${formatGrams(a.targetLow)}–${formatGrams(a.targetHigh)} g`
+					: `${formatGrams(a.target)} g`
+		});
+
+	// An adequate intake only yields these three; the wording and tones are the
+	// nutrient adequacy card's, so below the AI stays secondary, not a warning.
+	const verdictLabel = (a: AdequacyAssessment) => {
+		if (a.verdict === 'likely_adequate') return m.analytics_adequacy_likely_adequate();
+		if (a.verdict === 'depends_on_sex') return m.analytics_adequacy_depends_on_sex();
+		return m.analytics_adequacy_no_conclusion();
+	};
+
+	const verdictTone = (a: AdequacyAssessment) => {
+		if (a.verdict === 'likely_adequate') return 'ink' as const;
+		if (a.verdict === 'depends_on_sex') return 'warning' as const;
+		return 'secondary' as const;
+	};
 </script>
 
 <InsightCard
@@ -73,37 +105,36 @@
 		? m.analytics_omega_headline({ ratio: (Math.round(result.ratio * 10) / 10).toString() })
 		: m.analytics_omega_no_data()}
 	figure={result?.ratio != null ? ratioText : undefined}
-	status={result?.ratio != null ? statusLabel : undefined}
-	{statusTone}
-	confidence={result?.confidence ?? 'insufficient'}
+	figureLabel={m.ledger_insights_omega_ratio_label()}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
-	{#snippet figureAside()}
-		{#if result}
-			<p>ω-3 {m.ledger_per_day({ value: formatGrams(result.avgOmega3) })}</p>
-			<p>ω-6 {m.ledger_per_day({ value: formatGrams(result.avgOmega6) })}</p>
-		{/if}
-	{/snippet}
 	{#snippet children()}
 		{#if result?.ratio != null}
-			<ScaleBar
-				marker={position(result.ratio)}
-				band={[0, position(OMEGA_RATIO_OPTIMAL_MAX)]}
-				ticks={[
-					{ at: 0, label: '1:1' },
-					{
-						at: position(OMEGA_RATIO_OPTIMAL_MAX),
-						label: m.ledger_insights_omega_limit_tick({ limit: OMEGA_RATIO_OPTIMAL_MAX })
-					},
-					{ at: 1, label: `${SCALE_MAX}:1` }
-				]}
-				label={m.ledger_insights_omega_scale({
-					value: ratioText,
-					max: SCALE_MAX,
-					limit: OMEGA_RATIO_OPTIMAL_MAX
-				})}
-			/>
-			<p class="type-label text-ink-secondary">{m.analytics_omega_target()}</p>
+			<div class="flex flex-col">
+				{#each rows as row (row.key)}
+					{#if row.adequacy}
+						{@const value = m.ledger_per_day({ value: formatGrams(row.intake) })}
+						<InsightBarRow
+							label={label(row.key)}
+							suffix={reference(row.adequacy)}
+							{value}
+							valueTone={verdictTone(row.adequacy)}
+							progress={Math.min(row.adequacy.pct, 100) / 100}
+							fillClass={row.adequacy.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
+							barText="{value}, {reference(row.adequacy)}"
+							caption={verdictLabel(row.adequacy)}
+							captionStyle="label"
+						/>
+					{/if}
+				{/each}
+			</div>
+			{#if sexUnknown}
+				<p class="type-label text-ink-secondary">{m.analytics_adequacy_set_sex()}</p>
+			{/if}
+			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_note()}</p>
+			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_limitation()}</p>
+			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_sources()}</p>
 		{/if}
 	{/snippet}
 </InsightCard>
