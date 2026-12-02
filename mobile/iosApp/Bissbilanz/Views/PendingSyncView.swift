@@ -45,6 +45,7 @@ struct PendingSyncView: View {
                             selected = PendingSyncSelection(id: row.id)
                         }
                         .ledgerListRow()
+                        .ledgerGroupEnd(row.id == parked.last?.id)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 discardTarget = PendingSyncSelection(id: row.id)
@@ -75,6 +76,7 @@ struct PendingSyncView: View {
                             selected = PendingSyncSelection(id: row.id)
                         }
                         .ledgerListRow()
+                        .ledgerGroupEnd(row.id == pending.last?.id)
                     }
                 }
             }

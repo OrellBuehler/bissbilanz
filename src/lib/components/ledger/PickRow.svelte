@@ -100,8 +100,8 @@
 		<span
 			aria-hidden="true"
 			class={cn(
-				'flex size-5 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-ink',
-				selected ? 'bg-ink text-on-ink' : 'bg-ground'
+				'flex size-5 shrink-0 items-center justify-center rounded-[5px] border-[1.5px]',
+				selected ? 'border-ink bg-ink text-on-ink' : 'border-ink-secondary bg-ground'
 			)}
 		>
 			{#if selected}<Check class="size-3.5" strokeWidth={3} />{/if}

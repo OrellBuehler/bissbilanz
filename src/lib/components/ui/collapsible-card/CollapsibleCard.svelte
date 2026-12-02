@@ -52,7 +52,8 @@
 
 <Collapsible.Root {open} onOpenChange={changeOpen} class="flex flex-col">
 	<Collapsible.Trigger
-		class="type-eyebrow flex min-h-9 w-full items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2 text-left text-ink"
+		data-section-header
+		class="type-eyebrow flex min-h-9 w-full items-end justify-between gap-3 border-b-[1.5px] border-rule pb-2 text-left text-ink"
 	>
 		<span class="min-w-0"
 			><span class="block">{title}</span>

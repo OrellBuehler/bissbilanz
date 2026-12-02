@@ -243,6 +243,7 @@ private struct SupplementRows: View {
                 }
             )
             .ledgerListRow()
+            .ledgerGroupEnd(supplement.id == supplements.last?.id)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive) {
                     onDelete(supplement)

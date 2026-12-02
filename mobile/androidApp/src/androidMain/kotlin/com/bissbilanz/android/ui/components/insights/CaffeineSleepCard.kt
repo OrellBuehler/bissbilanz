@@ -39,12 +39,14 @@ fun CaffeineSleepCard(
         }
         if (result.hourlyImpact.isNotEmpty()) {
             InsightGap(8.dp)
-            result.hourlyImpact.take(8).forEach { impact ->
+            val shown = result.hourlyImpact.take(8)
+            shown.forEachIndexed { index, impact ->
                 InsightBarRow(
                     label = formatTimeOfDay(impact.hour, 0),
                     labelStyle = Ledger.type.rowValueLarge,
                     value = formatLocalizedNumber(impact.avgQuality, 1, minDecimals = 1),
                     progress = (impact.avgQuality / 10.0).toFloat(),
+                    divider = index != shown.lastIndex,
                     valueColor =
                         when {
                             impact.avgQuality >= GOOD_QUALITY -> Ledger.colors.positive

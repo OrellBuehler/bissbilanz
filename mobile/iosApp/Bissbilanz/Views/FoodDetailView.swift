@@ -572,6 +572,7 @@ private struct FoodDetailFacts: View {
                 LedgerRow(label: L10n.barcode, value: barcode, minHeight: Ledger.Metric.detailRowHeight)
             }
         }
+        .ledgerHidingLastDivider()
     }
 }
 
@@ -593,6 +594,7 @@ struct FoodNutrientLedger: View {
                     )
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 }

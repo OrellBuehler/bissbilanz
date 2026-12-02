@@ -44,7 +44,7 @@ import com.bissbilanz.android.ui.theme.Ledger
 private val SettingRowMinHeight = Dimens.FieldHeight
 
 /**
- * A group of settings: the eyebrow [title] on the ink rule (with an optional [trailing] action
+ * A group of settings: the eyebrow [title] on the rule (with an optional [trailing] action
  * or status), an optional [description] line, then the group's rows.
  */
 @Composable

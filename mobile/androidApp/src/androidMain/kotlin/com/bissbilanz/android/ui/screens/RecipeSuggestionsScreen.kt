@@ -186,8 +186,12 @@ fun RecipeSuggestionsScreen(
                             remaining?.let { RemainingHeadline(it) }
                             Spacer(Modifier.height(Dimens.CardGap + 8.dp))
                             SectionHeader(stringResource(R.string.ledger_suggestions_section))
-                            suggestions.forEach { suggested ->
-                                SuggestionRow(suggested = suggested, onClick = { recipeToLog = suggested })
+                            suggestions.forEachIndexed { index, suggested ->
+                                SuggestionRow(
+                                    suggested = suggested,
+                                    onClick = { recipeToLog = suggested },
+                                    divider = index != suggestions.lastIndex,
+                                )
                             }
                         }
                     }
@@ -228,6 +232,7 @@ private fun RemainingHeadline(remaining: MacroBudget) {
 private fun SuggestionRow(
     suggested: SuggestedRecipe,
     onClick: () -> Unit,
+    divider: Boolean,
 ) {
     val recipe = suggested.recipe
     val macros = suggested.suggestion.macros
@@ -287,6 +292,6 @@ private fun SuggestionRow(
             }
             Text(macros.calories.formatAsInt(), style = Ledger.type.rowValueLarge, color = Ledger.colors.ink, maxLines = 1)
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }

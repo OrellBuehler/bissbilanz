@@ -286,6 +286,7 @@ fun SupplementHistoryScreen(navController: NavController) {
                             value = formatShortDate(toDate),
                             onClick = { showToPicker = true },
                             icon = Icons.Default.CalendarToday,
+                            divider = false,
                         )
                         Spacer(Modifier.height(14.dp))
                         PrimaryButton(
@@ -346,8 +347,9 @@ private fun DayAdherenceLedger(
                 color = if (day.missed.isEmpty()) Ledger.colors.positive else Ledger.colors.secondary,
             )
         }
-        day.taken.forEach { item ->
+        day.taken.forEachIndexed { index, item ->
             HistorySupplementRow(
+                divider = index != day.taken.lastIndex || day.missed.isNotEmpty(),
                 item = item,
                 taken = true,
                 itemKey = "${day.date}-taken-${item.name}",
@@ -355,8 +357,9 @@ private fun DayAdherenceLedger(
                 onToggleExpand = onToggleExpand,
             )
         }
-        day.missed.forEach { item ->
+        day.missed.forEachIndexed { index, item ->
             HistorySupplementRow(
+                divider = index != day.missed.lastIndex,
                 item = item,
                 taken = false,
                 itemKey = "${day.date}-missed-${item.name}",
@@ -374,6 +377,7 @@ private fun HistorySupplementRow(
     itemKey: String,
     expandedItems: Set<String>,
     onToggleExpand: (String) -> Unit,
+    divider: Boolean = true,
 ) {
     val hasIngredients = item.ingredients.size > 1
     val isExpanded = expandedItems.contains(itemKey)
@@ -435,6 +439,6 @@ private fun HistorySupplementRow(
                 }
             }
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }

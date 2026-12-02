@@ -80,7 +80,8 @@ struct AppleHealthSettingsView: View {
     private var statusSection: some View {
         LedgerFormSection(
             L10n.appleHealth,
-            footer: isConnected ? L10n.healthDisconnectFooter : L10n.healthConnectFooter
+            footer: isConnected ? L10n.healthDisconnectFooter : L10n.healthConnectFooter,
+            endsOnRow: true
         ) {
             LedgerSectionStatus(
                 text: isConnected ? L10n.healthConnected : L10n.healthNotConnected,
@@ -102,7 +103,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Reading from Health
 
     private var readingSection: some View {
-        LedgerFormSection(L10n.healthReadingSection, footer: L10n.healthReadingFooter) {
+        LedgerFormSection(L10n.healthReadingSection, footer: L10n.healthReadingFooter, endsOnRow: true) {
             HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
@@ -138,7 +139,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Writing to Health
 
     private var writingSection: some View {
-        LedgerFormSection(L10n.healthWritingSection, footer: L10n.healthWritingFooter) {
+        LedgerFormSection(L10n.healthWritingSection, footer: L10n.healthWritingFooter, endsOnRow: true) {
             HealthSyncRow(
                 name: L10n.weight,
                 identifier: HKQuantityTypeIdentifier.bodyMass.rawValue,
@@ -161,7 +162,7 @@ struct AppleHealthSettingsView: View {
     // MARK: - Nutrients
 
     private var nutrientSection: some View {
-        LedgerFormSection(L10n.healthNutrientsSection) {
+        LedgerFormSection(L10n.healthNutrientsSection, endsOnRow: true) {
             LedgerFormNote(L10n.healthNutrientsFooter)
                 .padding(.top, 10)
             SettingButtonPair(

@@ -74,6 +74,7 @@ fun ProteinDistributionCard(result: ProteinDistributionResult) {
             label = stringResource(R.string.insights_meals_below_threshold_label),
             value = "${result.mealsBelowThreshold} / ${result.totalMeals}",
             minHeight = 36.dp,
+            divider = false,
         )
         if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }

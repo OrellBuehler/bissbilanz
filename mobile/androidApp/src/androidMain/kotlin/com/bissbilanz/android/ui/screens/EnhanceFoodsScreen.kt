@@ -168,7 +168,6 @@ internal fun EnhanceFoodsContent(
                     LastRun(it)
                 }
             }
-            HairlineRule()
         }
 
         if (job != null && state.isActive) {

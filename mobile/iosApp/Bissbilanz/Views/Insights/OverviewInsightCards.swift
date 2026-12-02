@@ -88,7 +88,6 @@ private struct OverviewNote: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 12)
-            .ledgerDivider()
     }
 }
 
@@ -110,7 +109,8 @@ private struct OverviewStreaksSection: View {
                 label: L10n.longestStreak,
                 value: "\(streaks.longestStreak)",
                 valueColor: Ledger.ink,
-                valueType: .rowValueLarge
+                valueType: .rowValueLarge,
+                showsDivider: false
             )
         }
     }
@@ -151,6 +151,7 @@ private struct OverviewTrendsSection: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
             }
         }
     }
@@ -292,6 +293,7 @@ private struct OverviewMacroBalanceSection: View {
                         .accessibilityHint(L10n.macroSourcesHint)
                     }
                 }
+                .ledgerHidingLastDivider()
             }
         }
     }
@@ -367,6 +369,7 @@ private struct OverviewMealSection: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
                 .padding(.top, 4)
             }
         }
@@ -477,6 +480,7 @@ private struct OverviewGoalSection: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
                 .padding(.top, 4)
             }
         }
@@ -684,6 +688,7 @@ private struct OverviewComparisonSection: View {
                 row(L10n.fat, weekly.fat, monthly.fat, unit: "g")
                 row(L10n.fiber, weekly.fiber, monthly.fiber, unit: "g")
             }
+            .ledgerHidingLastDivider()
         }
     }
 
@@ -713,6 +718,7 @@ private struct OverviewTopFoodsSection: View {
                     OverviewTopFoodRow(rank: index + 1, food: food)
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 }

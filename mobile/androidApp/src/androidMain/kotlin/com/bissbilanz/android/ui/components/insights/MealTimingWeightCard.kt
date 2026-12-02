@@ -41,6 +41,7 @@ fun MealTimingWeightCard(summary: MealTimingSummary?) {
             suffix = stringResource(R.string.insights_of_days),
             value = "${summary.lateNightFrequency.roundToInt()}%",
             minHeight = 36.dp,
+            divider = false,
         )
     }
 }

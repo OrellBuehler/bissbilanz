@@ -324,10 +324,15 @@ struct WeightView: View {
                             Task { await deleteEntry(entry) }
                         }
                         .ledgerListRow()
+                        .ledgerGroupEnd(
+                            entries.count <= Self.historyPreviewCount
+                                && entry.id == entries.prefix(Self.historyPreviewCount).last?.id
+                        )
                     }
                     if entries.count > Self.historyPreviewCount {
                         LedgerShowAllRow(count: entries.count) { showsHistory = true }
                             .ledgerListRow()
+                            .ledgerGroupEnd()
                     }
                 }
                 Color.clear
@@ -530,20 +535,32 @@ private struct WeightTargetSection: View {
                 label: L10n.ledgerBodyTarget,
                 value: MacroFormat.kg(targetKg),
                 valueColor: Ledger.ink,
-                valueType: .rowValueLarge
+                valueType: .rowValueLarge,
+                showsDivider: targetDateText != nil || latestKg != nil
             )
             if let targetDateText {
-                LedgerRow(label: L10n.ledgerBodyTargetDate, value: targetDateText, valueType: .rowValueLarge)
+                LedgerRow(
+                    label: L10n.ledgerBodyTargetDate,
+                    value: targetDateText,
+                    valueType: .rowValueLarge,
+                    showsDivider: latestKg != nil
+                )
             }
             if let latestKg {
                 let remaining = abs(latestKg - targetKg)
                 if remaining < 0.05 {
-                    LedgerRow(label: L10n.weightTargetReached, value: "", labelColor: Ledger.positive)
+                    LedgerRow(
+                        label: L10n.weightTargetReached,
+                        value: "",
+                        labelColor: Ledger.positive,
+                        showsDivider: false
+                    )
                 } else {
                     LedgerRow(
                         label: L10n.weightTargetRemaining,
                         value: MacroFormat.kg(remaining),
-                        valueType: .rowValueLarge
+                        valueType: .rowValueLarge,
+                        showsDivider: false
                     )
                 }
             }
@@ -883,6 +900,7 @@ struct WeightHistoryView: View {
                     Task { await deleteEntry(entry) }
                 }
                 .ledgerListRow()
+                .ledgerGroupEnd(entry.id == entries.last?.id)
                 .onAppear {
                     if entry.id == entries.last?.id {
                         loadNextPage()

@@ -57,7 +57,7 @@ struct MealLedgerRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(entries) { entry in
-                MealCardRow(entry: entry)
+                MealCardRow(entry: entry, showsDivider: entry.id != entries.last?.id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,6 +67,7 @@ struct MealLedgerRows: View {
 
 private struct MealCardRow: View {
     let entry: Entry
+    let showsDivider: Bool
 
     /// "1.5×" next to the name; nothing for a single serving.
     private var portion: String? {
@@ -77,7 +78,8 @@ private struct MealCardRow: View {
         LedgerRow(
             label: entry.displayName,
             suffix: portion,
-            value: MacroFormat.kcal(entry.totalCalories)
+            value: MacroFormat.kcal(entry.totalCalories),
+            showsDivider: showsDivider
         )
     }
 }

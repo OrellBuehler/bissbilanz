@@ -187,6 +187,7 @@ fun MaintenanceScreen(navController: NavController) {
                     LedgerRow(
                         stringResource(R.string.maintenance_muscle_mass_change),
                         value = "${formatLocalizedNumber(r.muscleMassKg, 1, minDecimals = 1)} kg",
+                        divider = false,
                     )
                 }
 
@@ -210,6 +211,7 @@ fun MaintenanceScreen(navController: NavController) {
                     LedgerRow(
                         stringResource(R.string.maintenance_end_weight),
                         value = "${formatLocalizedNumber(m.lastWeight, 1, minDecimals = 1)} kg",
+                        divider = false,
                     )
 
                     if (m.coverage < 0.7) {

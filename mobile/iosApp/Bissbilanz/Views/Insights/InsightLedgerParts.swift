@@ -32,6 +32,7 @@ struct InsightBarRow: View {
     var labelType: LedgerType = .bodyDense
     /// `.meta` (mono 12) for numbers, `.label` for a caption that is mostly words.
     var captionType: LedgerType = .meta
+    var showsDivider = true
 
     @ScaledMetric(relativeTo: .subheadline) private var rankWidth: CGFloat = 20
 
@@ -80,7 +81,7 @@ struct InsightBarRow: View {
         }
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ledgerDivider()
+        .ledgerDivider(showsDivider)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
         .accessibilityValue([value, caption].compactMap { $0 }.joined(separator: ", "))
@@ -136,6 +137,7 @@ struct InsightCorrelationLedger: View {
                         InsightCorrelationRow(item: item)
                     }
                 }
+                .ledgerHidingLastDivider()
                 .padding(.top, 4)
             }
         }

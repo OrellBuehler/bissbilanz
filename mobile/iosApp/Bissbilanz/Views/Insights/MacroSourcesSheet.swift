@@ -124,6 +124,7 @@ private struct MacroSourcesContent: View {
                         MacroSourceRow(rank: index + 1, food: food, macro: macro, periodTotal: periodTotal)
                     }
                 }
+                .ledgerHidingLastDivider()
             }
         } else {
             ProgressView()

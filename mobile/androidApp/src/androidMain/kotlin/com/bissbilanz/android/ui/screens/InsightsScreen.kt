@@ -240,6 +240,7 @@ fun InsightsScreen(
                                 value = "${s.longestStreak}",
                                 valueColor = Ledger.colors.ink,
                                 valueStyle = Ledger.type.rowValueLarge,
+                                divider = false,
                             )
                             Spacer(modifier = Modifier.height(Dimens.CardGap))
                         }
@@ -296,7 +297,7 @@ fun InsightsScreen(
                         // 6. Top Foods
                         if (topFoods.isNotEmpty()) {
                             CollapsibleCard(title = stringResource(R.string.insights_top_foods), sectionId = "topfoods") {
-                                topFoods.forEachIndexed { i, f -> TopFoodRow(rank = i + 1, food = f) }
+                                topFoods.forEachIndexed { i, f -> TopFoodRow(rank = i + 1, food = f, divider = i != topFoods.lastIndex) }
                             }
                         }
                     }
@@ -663,6 +664,7 @@ private fun MealDistributionSection(
                         (entry.calories / totalCalories * 100).formatAsInt(),
                     ),
                 minHeight = 36.dp,
+                divider = index != valid.lastIndex,
                 leading = { ShadeSwatch(shades[index]) },
             )
         }
@@ -694,7 +696,7 @@ private fun MacroBalanceSection(
         MacroRadarChart(axes = MacroSource.entries.map { RadarAxis(stringResource(it.label), shares.getValue(it), it.color) })
         InsightGap(8.dp)
         val sourcesLabel = stringResource(R.string.insights_macro_sources_title)
-        MacroSource.entries.forEach { source ->
+        MacroSource.entries.forEachIndexed { index, source ->
             LedgerRow(
                 label = stringResource(source.label),
                 suffix = stringResource(R.string.insights_of_goal),
@@ -702,6 +704,7 @@ private fun MacroBalanceSection(
                 valueColor = Ledger.colors.ink,
                 minHeight = 40.dp,
                 onClick = onSources?.let { { it(source) } },
+                divider = index != MacroSource.entries.lastIndex,
                 leading = { ShadeSwatch(source.color) },
                 trailing =
                     onSources?.let {
@@ -723,6 +726,7 @@ private fun MacroBalanceSection(
 private fun TopFoodRow(
     rank: Int,
     food: TopFoodEntry,
+    divider: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -748,7 +752,7 @@ private fun TopFoodRow(
                 )
             }
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }
 
@@ -790,7 +794,7 @@ private fun GoalAdherenceCard(
         )
         InsightGap(8.dp)
 
-        rows.forEach { row ->
+        rows.forEachIndexed { index, row ->
             val (label, color) =
                 when (row.macro) {
                     GoalMacro.CALORIES -> stringResource(R.string.macro_calories) to Ledger.colors.accent
@@ -825,6 +829,7 @@ private fun GoalAdherenceCard(
                 color = color,
                 caption = misses.takeIf { it.isNotEmpty() }?.joinToString(" · "),
                 captionStyle = Ledger.type.caption,
+                divider = index != rows.lastIndex,
             )
         }
     }
@@ -902,7 +907,7 @@ private fun SleepSection(
         }
 
         SubLabel(stringResource(R.string.sleep_recent))
-        recentSleep.forEach { entry ->
+        recentSleep.forEachIndexed { index, entry ->
             LedgerRow(
                 label = formatIsoDate(entry.entryDate),
                 labelStyle = Ledger.type.rowValueLarge,
@@ -913,6 +918,7 @@ private fun SleepSection(
                         formatLocalizedNumber(entry.quality, 1),
                     ),
                 minHeight = Dimens.TouchTarget,
+                divider = index != recentSleep.lastIndex,
                 trailing = {
                     HeaderIconAction(
                         Icons.Default.Delete,
@@ -960,6 +966,7 @@ private fun EveningEatingSection(correlation: List<SleepFoodCorrelationEntry>) {
             suffix = stringResource(R.string.insights_above_avg_cal, avgCalories.formatAsInt()),
             value = stringResource(R.string.insights_quality_out_of_10, formatLocalizedNumber(highCalAvgQuality, 1, minDecimals = 1)),
             progress = (highCalAvgQuality / 10.0).toFloat(),
+            divider = false,
         )
         if (kotlin.math.abs(delta) > 0.3) {
             InsightGap(8.dp)

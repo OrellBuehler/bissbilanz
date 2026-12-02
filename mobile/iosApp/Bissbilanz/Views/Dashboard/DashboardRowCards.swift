@@ -5,13 +5,15 @@ import SwiftUI
 // position in the dashboard layout (`DashboardSection`).
 
 struct DashboardFastingCard: View {
+    var showsDivider = true
+
     @Environment(FastingTimerManager.self) private var fastingManager
 
     var body: some View {
         NavigationLink {
             FastingView()
         } label: {
-            DashboardFastingCardLabel(session: fastingManager.session)
+            DashboardFastingCardLabel(session: fastingManager.session, showsDivider: showsDivider)
         }
         .buttonStyle(.ledgerPress)
         .accessibilityElement(children: .combine)
@@ -20,6 +22,7 @@ struct DashboardFastingCard: View {
 
 private struct DashboardFastingCardLabel: View {
     let session: FastingSession?
+    let showsDivider: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,7 +53,7 @@ private struct DashboardFastingCardLabel: View {
             }
             .padding(.vertical, 10)
             .frame(minHeight: Ledger.Metric.rowHeight)
-            .ledgerDivider()
+            .ledgerDivider(showsDivider)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -75,7 +78,6 @@ struct DashboardFastingDayCard: View {
         }
         .padding(.vertical, 10)
         .frame(minHeight: Ledger.Metric.rowHeight)
-        .ledgerDivider()
         .accessibilityHint(L10n.fastingDayDescription)
     }
 }
@@ -169,7 +171,7 @@ struct DashboardSupplementsCard: View {
                     .foregroundStyle(takenCount == items.count ? Ledger.positive : Ledger.ink)
             }
             ForEach(items) { item in
-                DashboardSupplementRow(item: item) { onToggle(item) }
+                DashboardSupplementRow(item: item, showsDivider: item.id != items.last?.id) { onToggle(item) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,6 +180,7 @@ struct DashboardSupplementsCard: View {
 
 private struct DashboardSupplementRow: View {
     let item: SupplementChecklist
+    let showsDivider: Bool
     let onToggle: () -> Void
 
     var body: some View {
@@ -191,7 +194,7 @@ private struct DashboardSupplementRow: View {
                 LedgerCheckbox(isOn: item.taken)
             }
             .frame(minHeight: Ledger.Metric.touchTarget)
-            .ledgerDivider()
+            .ledgerDivider(showsDivider)
             .contentShape(Rectangle())
         }
         .buttonStyle(.ledgerPress)

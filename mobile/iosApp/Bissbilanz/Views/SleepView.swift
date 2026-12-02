@@ -98,10 +98,15 @@ struct SleepView: View {
                             Task { await deleteEntry(entry) }
                         }
                         .ledgerListRow()
+                        .ledgerGroupEnd(
+                            entries.count <= Self.historyPreviewCount
+                                && entry.id == entries.prefix(Self.historyPreviewCount).last?.id
+                        )
                     }
                     if entries.count > Self.historyPreviewCount {
                         LedgerShowAllRow(count: entries.count) { showsHistory = true }
                             .ledgerListRow()
+                            .ledgerGroupEnd()
                     }
                 }
                 Color.clear
@@ -470,6 +475,7 @@ struct SleepHistoryView: View {
                     Task { await deleteEntry(entry) }
                 }
                 .ledgerListRow()
+                .ledgerGroupEnd(entry.id == entries.last?.id)
                 .onAppear {
                     if entry.id == entries.last?.id {
                         loadNextPage()

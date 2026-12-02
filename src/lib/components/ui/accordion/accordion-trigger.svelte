@@ -19,7 +19,7 @@
 		data-slot="accordion-trigger"
 		bind:ref
 		class={cn(
-			'type-eyebrow flex flex-1 items-end justify-between gap-4 border-b-[1.5px] border-ink pt-4 pb-2 text-start text-ink transition-colors disabled:pointer-events-none disabled:text-ink-tertiary [&[data-state=open]>svg]:rotate-180',
+			'type-eyebrow flex flex-1 items-end justify-between gap-4 border-b-[1.5px] border-rule pt-4 pb-2 text-start text-ink transition-colors disabled:pointer-events-none disabled:text-ink-tertiary [&[data-state=open]>svg]:rotate-180',
 			className
 		)}
 		{...restProps}

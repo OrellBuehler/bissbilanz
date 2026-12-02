@@ -108,9 +108,10 @@ struct InsightRow: View {
     let label: String
     let value: String
     var tint: Color = .primary
+    var showsDivider = true
 
     var body: some View {
-        LedgerRow(label: label, value: value, minHeight: Ledger.Metric.compactRowHeight)
+        LedgerRow(label: label, value: value, minHeight: Ledger.Metric.compactRowHeight, showsDivider: showsDivider)
     }
 }
 

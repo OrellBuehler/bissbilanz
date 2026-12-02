@@ -54,7 +54,7 @@
 			{m.help_index_empty()}
 		</p>
 	{:else}
-		<ul class="grid border-t-[1.5px] border-ink md:grid-cols-2 md:gap-x-14">
+		<ul class="grid border-t-[1.5px] border-rule md:grid-cols-2 md:gap-x-14">
 			{#each filtered as guide (guide.slug)}
 				<li class="border-b border-hairline">
 					<a

@@ -241,7 +241,7 @@ struct DayLogView: View {
             ForEach(mealGroups, id: \.0) { mealType, mealEntries in
                 Section {
                     ForEach(sortedByTime(mealEntries)) { entry in
-                        entryRow(entry)
+                        entryRow(entry, isLast: entry.id == sortedByTime(mealEntries).last?.id)
                     }
                 } header: {
                     MealLedgerHeader(mealType: mealType, entries: mealEntries) {
@@ -260,7 +260,7 @@ struct DayLogView: View {
         .ledgerList()
     }
 
-    private func entryRow(_ entry: Entry) -> some View {
+    private func entryRow(_ entry: Entry, isLast: Bool) -> some View {
         Button {
             editingEntry = entry
         } label: {
@@ -278,6 +278,7 @@ struct DayLogView: View {
         ))
         .listRowBackground(entry.id == highlightedEntryId ? Ledger.raised : Ledger.ground)
         .listRowSeparatorTint(Ledger.hairline)
+        .listRowSeparator(isLast ? .hidden : .automatic, edges: .bottom)
         .alignmentGuide(.listRowSeparatorTrailing) { dimensions in
             dimensions[.trailing]
         }

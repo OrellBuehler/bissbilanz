@@ -65,7 +65,7 @@ fun MealRegularityCard(result: MealRegularityResult) {
         )
         if (result.meals.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            result.meals.forEach { meal ->
+            result.meals.forEachIndexed { index, meal ->
                 val regularityColor =
                     when (meal.regularity) {
                         "high" -> Ledger.colors.positive
@@ -85,6 +85,7 @@ fun MealRegularityCard(result: MealRegularityResult) {
                     valueStyle = Ledger.type.labelMedium,
                     valueColor = regularityColor,
                     minHeight = 36.dp,
+                    divider = index != result.meals.lastIndex,
                 )
             }
         }

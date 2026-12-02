@@ -53,9 +53,10 @@ fun SleepWidget(
                 value = "${formatLocalizedNumber((latest.durationMinutes / 60.0), 1, minDecimals = 1)} h",
                 valueStyle = Ledger.type.rowValueLarge,
                 valueColor = Ledger.colors.ink,
+                divider = false,
             )
         } else if (loadedEntries != null) {
-            LedgerRow(label = stringResource(R.string.sleep_no_entries), labelColor = Ledger.colors.secondary)
+            LedgerRow(label = stringResource(R.string.sleep_no_entries), labelColor = Ledger.colors.secondary, divider = false)
         }
     }
 }

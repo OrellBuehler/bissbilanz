@@ -184,8 +184,8 @@ private fun DuplicateGroup(
                 )
             },
         )
-        group.foods.forEach { food ->
-            LedgerRow(label = food.name, suffix = food.brand)
+        group.foods.forEachIndexed { index, food ->
+            LedgerRow(label = food.name, suffix = food.brand, divider = index != group.foods.lastIndex)
         }
     }
 }
@@ -210,12 +210,13 @@ private fun GroupKeeperPickerDialog(
     ) {
         Column {
             HairlineRule()
-            group.foods.forEach { food ->
+            group.foods.forEachIndexed { index, food ->
                 LedgerRow(
                     label = food.name,
                     suffix = food.brand,
                     onClick = { onSelected(food) },
                     minHeight = Dimens.TouchTarget + 4.dp,
+                    divider = index != group.foods.lastIndex,
                 )
             }
         }

@@ -103,7 +103,7 @@ internal fun AiTaskProcessorCard(
             options = processorOptions,
             onSelect = { if (it.value != effective) onProcessorChange(it) },
             enabledOf = { it != GenPreferencesUpdate.AiTaskProcessor.claude || claudeAvailable },
-            divider = notes.isEmpty(),
+            divider = notes.isEmpty() && (deviceSelected || claudeSelected),
         )
         if (notes.isNotEmpty()) {
             Column(modifier = Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -111,7 +111,7 @@ internal fun AiTaskProcessorCard(
                     SettingCaption(text, color = if (problem) Ledger.colors.destructive else Ledger.colors.secondary)
                 }
             }
-            HairlineRule()
+            if (deviceSelected || claudeSelected) HairlineRule()
         }
         if (deviceSelected || claudeSelected) {
             SettingToggleRow(
@@ -124,6 +124,7 @@ internal fun AiTaskProcessorCard(
                     },
                 checked = prefs?.aiTaskAutoLog ?: false,
                 onCheckedChange = { onAutoLogChange(it) },
+                divider = false,
             )
         }
     }
@@ -148,9 +149,10 @@ internal fun CustomMealTypesSection(
     ) {
         if (customMealTypes.isEmpty()) {
             SettingCaption(stringResource(R.string.settings_default_meals_only), Modifier.padding(vertical = 10.dp))
-            HairlineRule()
         } else {
-            customMealTypes.forEach { mealType -> LedgerRow(label = mealType.name) }
+            customMealTypes.forEachIndexed { index, mealType ->
+                LedgerRow(label = mealType.name, divider = index != customMealTypes.lastIndex)
+            }
         }
     }
 }
@@ -160,6 +162,7 @@ internal fun CustomMealTypesSection(
 internal fun FavoriteLoggingRow(
     mode: String,
     onModeChange: (GenPreferencesUpdate.FavoriteMealAssignmentMode) -> Unit,
+    divider: Boolean = true,
 ) {
     val options =
         listOf(
@@ -171,6 +174,7 @@ internal fun FavoriteLoggingRow(
         selectedLabel = (options.firstOrNull { it.second.value == mode } ?: options.first()).first,
         options = options,
         onSelect = onModeChange,
+        divider = divider,
     )
 }
 
@@ -190,10 +194,11 @@ internal fun VisibleNutrientsSection(
             LinkAction(stringResource(R.string.settings_deselect_all), { onSelectionChange(emptySet()) })
         }
         selected?.let { selected ->
-            nutrientCategories().forEach { (category, nutrients) ->
+            val categories = nutrientCategories()
+            categories.forEachIndexed { categoryIndex, (category, nutrients) ->
                 SettingSubheader(category)
                 HairlineRule()
-                nutrients.forEach { (key, label) ->
+                nutrients.forEachIndexed { nutrientIndex, (key, label) ->
                     CheckboxRow(
                         label = label,
                         checked = key in selected,
@@ -201,7 +206,7 @@ internal fun VisibleNutrientsSection(
                             onSelectionChange(if (checked) selected + key else selected - key)
                         },
                     )
-                    HairlineRule()
+                    if (categoryIndex != categories.lastIndex || nutrientIndex != nutrients.lastIndex) HairlineRule()
                 }
             }
         }
@@ -225,7 +230,7 @@ internal fun VisibleNutrientsSection(
  * rebuilding the activity, which is why picking a language restarts this screen there.
  */
 @Composable
-internal fun LanguageRow() {
+internal fun LanguageRow(divider: Boolean = true) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf(AppLanguage.current(context)) }
     val options =
@@ -244,12 +249,13 @@ internal fun LanguageRow() {
                 AppLanguage.applyAndRefresh(context, tag)
             }
         },
+        divider = divider,
     )
 }
 
 /** Light, dark, or the system's choice. Device-local, like the language. */
 @Composable
-internal fun AppearanceRow() {
+internal fun AppearanceRow(divider: Boolean = true) {
     val context = LocalContext.current
     val prefs = remember(context) { ThemeMode.prefs(context) }
     val mode by rememberPreference(prefs) { ThemeMode.read(prefs) }
@@ -264,5 +270,6 @@ internal fun AppearanceRow() {
         selectedLabel = options.first { it.second == mode }.first,
         options = options,
         onSelect = { ThemeMode.save(context, it) },
+        divider = divider,
     )
 }

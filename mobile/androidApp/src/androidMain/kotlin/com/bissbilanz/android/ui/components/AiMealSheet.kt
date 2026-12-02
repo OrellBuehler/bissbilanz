@@ -414,6 +414,7 @@ fun AiMealSheet(
                     } else {
                         null
                     },
+                divider = false,
             )
             Text(
                 if (eatenHour != null) {

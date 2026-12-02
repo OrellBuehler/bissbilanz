@@ -101,7 +101,7 @@ struct LedgerSectionHeader<Trailing: View>: View {
             }
             .padding(.bottom, 8)
             Rectangle()
-                .fill(Ledger.ink)
+                .fill(Ledger.rule)
                 .frame(height: Ledger.Metric.rule)
         }
     }
@@ -241,6 +241,15 @@ extension View {
                     .fill(Ledger.hairline)
                     .frame(height: Ledger.Metric.hairline)
             }
+        }
+    }
+
+    /// For a stacked group whose last child is a ledger row: masks the
+    /// hairline-high strip at the bottom of the group, which is where that
+    /// row's divider sits, without changing the group's height.
+    func ledgerHidingLastDivider() -> some View {
+        mask(alignment: .top) {
+            Rectangle().padding(.bottom, Ledger.Metric.hairline)
         }
     }
 

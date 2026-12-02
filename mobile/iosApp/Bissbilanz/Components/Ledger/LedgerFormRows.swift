@@ -13,17 +13,20 @@ import SwiftUI
 struct LedgerFormSection<Content: View, Trailing: View>: View {
     let title: String
     var footer: String?
+    var endsOnRow = false
     let trailing: Trailing
     let content: Content
 
     init(
         _ title: String,
         footer: String? = nil,
+        endsOnRow: Bool = false,
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.footer = footer
+        self.endsOnRow = endsOnRow
         self.trailing = trailing()
         self.content = content()
     }
@@ -31,7 +34,14 @@ struct LedgerFormSection<Content: View, Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(title) { trailing }
-            content
+            if endsOnRow {
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                }
+                .ledgerHidingLastDivider()
+            } else {
+                content
+            }
             if let footer, !footer.isEmpty {
                 LedgerFormNote(footer)
                     .padding(.top, 10)
@@ -42,8 +52,8 @@ struct LedgerFormSection<Content: View, Trailing: View>: View {
 }
 
 extension LedgerFormSection where Trailing == EmptyView {
-    init(_ title: String, footer: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title, footer: footer, trailing: { EmptyView() }, content: content)
+    init(_ title: String, footer: String? = nil, endsOnRow: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title, footer: footer, endsOnRow: endsOnRow, trailing: { EmptyView() }, content: content)
     }
 }
 

@@ -176,10 +176,10 @@ fun HeaderTextAction(
     }
 }
 
-/** The 1.5dp ink rule under a section header. */
+/** The 1.5dp rule under a section header. */
 @Composable
 fun StrongRule(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier = modifier, thickness = Dimens.StrongRule, color = Ledger.colors.ink)
+    HorizontalDivider(modifier = modifier, thickness = Dimens.StrongRule, color = Ledger.colors.rule)
 }
 
 /** The 1dp hairline between rows. */
@@ -190,7 +190,7 @@ fun HairlineRule(modifier: Modifier = Modifier) {
 
 /**
  * Eyebrow text left, an optional [trailing] (a mono total, a status, a text action) right,
- * 8dp below, then the 1.5dp ink rule. The way every group of rows starts.
+ * 8dp below, then the 1.5dp rule. The way every group of rows starts.
  */
 @Composable
 fun SectionHeader(

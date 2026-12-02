@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -104,7 +104,7 @@ fun DashboardLayoutScreen(navController: NavController) {
                 item(key = "header") {
                     SectionHeader(stringResource(R.string.dashboard_layout_widgets))
                 }
-                items(sections, key = { it.key }) { section ->
+                itemsIndexed(sections, key = { _, section -> section.key }) { index, section ->
                     ReorderableItem(reorderableState, key = section.key) { isDragging ->
                         // The lifted row is the one raised block, not a shadow.
                         Column(
@@ -158,7 +158,11 @@ fun DashboardLayoutScreen(navController: NavController) {
                                         ),
                                 )
                             }
-                            if (isDragging) Spacer(Modifier.height(Dimens.Hairline)) else HairlineRule()
+                            if (isDragging) {
+                                Spacer(Modifier.height(Dimens.Hairline))
+                            } else if (index != sections.lastIndex) {
+                                HairlineRule()
+                            }
                         }
                     }
                 }

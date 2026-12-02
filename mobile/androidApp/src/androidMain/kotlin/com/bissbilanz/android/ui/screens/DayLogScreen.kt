@@ -132,6 +132,7 @@ private sealed interface DayLogItem {
 
     data class Row(
         val entry: Entry,
+        val last: Boolean,
     ) : DayLogItem {
         override val key = entry.id
     }
@@ -247,7 +248,7 @@ fun DayLogScreen(
                 meals.forEach { meal ->
                     val mealEntries = groups[meal].orEmpty()
                     add(DayLogItem.MealHeader(meal, mealEntries))
-                    mealEntries.forEach { add(DayLogItem.Row(it)) }
+                    mealEntries.forEachIndexed { index, entry -> add(DayLogItem.Row(entry, last = index == mealEntries.lastIndex)) }
                     if (mealEntries.isNotEmpty()) add(DayLogItem.MealFooter(meal, mealEntries))
                 }
                 if (matchingEntries.isEmpty()) add(DayLogItem.Empty)
@@ -492,6 +493,7 @@ fun DayLogScreen(
                                             }
                                         },
                                         onClick = { editingEntryId = entry.id },
+                                        divider = !item.last,
                                     )
                                 }
                             }
@@ -563,6 +565,7 @@ fun SwipeToDismissEntry(
     onClick: () -> Unit,
     onEdit: () -> Unit = onClick,
     highlighted: Boolean = false,
+    divider: Boolean = true,
 ) {
     // Trailing swipe deletes, leading swipe edits — the same two directions the
     // iOS day log offers. Neither settles into a dismissed state; both fire an
@@ -598,7 +601,7 @@ fun SwipeToDismissEntry(
             }
         },
     ) {
-        EntryListItem(entry, onClick, highlighted)
+        EntryListItem(entry, onClick, highlighted, divider)
     }
 }
 
@@ -612,6 +615,7 @@ fun EntryListItem(
     entry: Entry,
     onClick: () -> Unit,
     highlighted: Boolean = false,
+    divider: Boolean = true,
 ) {
     val suffix =
         listOfNotNull(
@@ -624,6 +628,7 @@ fun EntryListItem(
         suffix = suffix,
         value = entry.resolvedCalories().formatAsInt(),
         onClick = onClick,
+        divider = divider,
         modifier =
             if (highlighted) {
                 Modifier

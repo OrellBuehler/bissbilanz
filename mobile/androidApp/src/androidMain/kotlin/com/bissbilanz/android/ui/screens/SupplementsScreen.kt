@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -48,6 +47,7 @@ import com.bissbilanz.android.ui.components.EmptyState
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.HeroFigure
 import com.bissbilanz.android.ui.components.LedgerBar
+import com.bissbilanz.android.ui.components.LedgerCheckbox
 import com.bissbilanz.android.ui.components.LedgerDetailRow
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PrimaryButton
@@ -273,13 +273,14 @@ fun SupplementsScreen(
                             }
                         }
 
-                        items(activeSupplements, key = { it.id }) { supplement ->
+                        itemsIndexed(activeSupplements, key = { _, supplement -> supplement.id }) { index, supplement ->
                             val isTaken = takenIds.contains(supplement.id)
                             SupplementChecklistItem(
                                 supplement = supplement,
                                 isTaken = isTaken,
                                 onEdit = { editingSupplementId = supplement.id },
                                 modifier = Modifier.animateItem(),
+                                divider = index != activeSupplements.lastIndex,
                                 onToggle = toggle@{
                                     if (supplement.id in pendingIds) return@toggle
                                     pendingIds = pendingIds + supplement.id
@@ -315,12 +316,13 @@ fun SupplementsScreen(
                                     modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
                                 )
                             }
-                            items(inactiveSupplements, key = { it.id }) { supplement ->
+                            itemsIndexed(inactiveSupplements, key = { _, supplement -> supplement.id }) { index, supplement ->
                                 LedgerDetailRow(
                                     title = supplement.name,
                                     titleColor = Ledger.colors.secondary,
                                     subtitle = dosageSummary(supplement),
                                     modifier = Modifier.animateItem(),
+                                    divider = index != inactiveSupplements.lastIndex,
                                 )
                             }
                         }
@@ -343,6 +345,7 @@ fun SupplementChecklistItem(
     onToggle: () -> Unit,
     onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    divider: Boolean = true,
 ) {
     val schedule =
         listOfNotNull(
@@ -373,7 +376,8 @@ fun SupplementChecklistItem(
                 role = Role.Checkbox,
                 onValueChange = { onToggle() },
             ),
-        leading = { Checkbox(checked = isTaken, onCheckedChange = null) },
+        divider = divider,
+        leading = { LedgerCheckbox(checked = isTaken) },
         trailing = {
             onEdit?.let {
                 HeaderIconAction(Icons.Default.Edit, stringResource(R.string.supplements_edit), it, tint = Ledger.colors.secondary)

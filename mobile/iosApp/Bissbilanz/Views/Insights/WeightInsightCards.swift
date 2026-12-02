@@ -79,6 +79,7 @@ private struct AdaptiveTDEEBody: View {
                     value: L10n.insightsKgPerWeek("", result.weeklyRate.ledgerSigned(decimals: 2))
                 )
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -139,6 +140,7 @@ private struct PlateauDetectionBody: View {
                     )
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -182,6 +184,7 @@ private struct WeightForecastBody: View {
                 forecastRow(L10n.insightsForecast60Days, result.day60)
                 forecastRow(L10n.insightsForecast90Days, result.day90)
             }
+            .ledgerHidingLastDivider()
         }
     }
 
@@ -238,6 +241,7 @@ private struct SodiumWeightBody: View {
                     )
                 }
             }
+            .ledgerHidingLastDivider()
             .padding(.top, 4)
         }
     }
@@ -294,6 +298,7 @@ private struct CaloricLagBody: View {
                     }
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -369,6 +374,7 @@ private struct MealTimingWeightBody: View {
                     minHeight: Ledger.Metric.compactRowHeight
                 )
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -427,6 +433,7 @@ private struct NutrientAdequacyBody: View {
                     )
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 

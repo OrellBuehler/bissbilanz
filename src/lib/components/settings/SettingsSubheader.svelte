@@ -17,7 +17,7 @@
 </script>
 
 <!-- A sub-group inside a settings group: a secondary eyebrow on a hairline. -->
-<div class={cn('flex flex-col pt-5', className)}>
+<div data-section-header class={cn('flex flex-col pt-5', className)}>
 	<div class="flex min-h-9 items-end justify-between gap-3 border-b border-hairline pb-2">
 		<svelte:element this={`h${level}`} {id} class="type-eyebrow min-w-0 text-ink-secondary">
 			{title}

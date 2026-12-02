@@ -39,6 +39,12 @@ extension View {
             .listRowSeparator(.hidden)
     }
 
+    /// The last row of a group in a ledger `List` draws no hairline below it:
+    /// the next section's rule or the end of the screen closes the group.
+    func ledgerGroupEnd(_ isLast: Bool = true) -> some View {
+        listRowSeparator(isLast ? .hidden : .automatic, edges: .bottom)
+    }
+
     /// A screen that can be a tab root and also be pushed (from Settings or
     /// the dashboard) or shown in a sheet: as a root it hides the navigation
     /// bar and draws a `LedgerScreenHeader` instead; pushed or presented it

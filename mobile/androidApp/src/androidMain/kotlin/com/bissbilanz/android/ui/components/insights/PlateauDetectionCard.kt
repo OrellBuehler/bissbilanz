@@ -50,12 +50,14 @@ fun PlateauDetectionCard(
             value = causeLabel,
             valueStyle = Ledger.type.labelMedium,
             minHeight = 36.dp,
+            divider = result.estimatedDeficit != null,
         )
         result.estimatedDeficit?.let { deficit ->
             LedgerRow(
                 label = stringResource(R.string.insights_plateau_est_deficit),
                 value = stringResource(R.string.insights_kcal_per_day, deficit.roundToInt()),
                 minHeight = 36.dp,
+                divider = false,
             )
         }
         InsightBasisNote(InsightKind.PLATEAU_DETECTION, rangeDays)

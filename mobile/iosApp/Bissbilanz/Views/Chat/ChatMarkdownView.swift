@@ -250,7 +250,7 @@ private struct ChatMarkdownTableView: View {
                         .gridColumnAlignment(table.isNumeric(column: column) ? .trailing : .leading)
                 }
             }
-            rule(Ledger.ink, height: Ledger.Metric.rule)
+            rule(Ledger.rule, height: Ledger.Metric.rule)
             ForEach(table.rows.indices, id: \.self) { row in
                 GridRow {
                     ForEach(table.rows[row].indices, id: \.self) { column in

@@ -36,6 +36,7 @@ fun TEFCard(result: TEFResult) {
             label = stringResource(R.string.insights_tef_share_label),
             value = "${result.avgTEFPct.roundToInt()}%",
             minHeight = 36.dp,
+            divider = false,
         )
         Spacer(Modifier.height(8.dp))
         InsightNote(stringResource(R.string.insights_tef_explanation))

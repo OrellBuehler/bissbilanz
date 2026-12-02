@@ -365,7 +365,7 @@ private struct VisibleNutrientCategory: View {
     @Binding var isDirty: Bool
 
     var body: some View {
-        LedgerFormSection(title) {
+        LedgerFormSection(title, endsOnRow: true) {
             ForEach(nutrients) { spec in
                 LedgerToggleRow(spec.label, isOn: Binding(
                     get: { selection.contains(spec.key) },

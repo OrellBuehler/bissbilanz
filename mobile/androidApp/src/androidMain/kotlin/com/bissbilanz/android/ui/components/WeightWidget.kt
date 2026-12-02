@@ -60,6 +60,7 @@ fun WeightWidget(
                 value = stringResource(R.string.weight_kg_value, formatLocalizedNumber(latestEntry.weightKg, 1)),
                 valueStyle = Ledger.type.rowValueLarge,
                 valueColor = Ledger.colors.ink,
+                divider = false,
             )
         }
 

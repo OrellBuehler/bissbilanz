@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,12 +122,13 @@ private fun WhereUsedList(
     ) {
         if (usage.recipes.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.where_used_recipes_heading, usage.recipes.size)) }
-            items(usage.recipes, key = { "recipe-${it.id}" }) { recipe ->
+            itemsIndexed(usage.recipes, key = { _, recipe -> "recipe-${recipe.id}" }) { index, recipe ->
                 LedgerRow(
                     label = recipe.name,
                     suffix = if (recipe.isLastIngredient) stringResource(R.string.where_used_last_ingredient) else null,
                     onClick = onOpenRecipe?.let { open -> { open(recipe) } },
                     minHeight = 44.dp,
+                    divider = index != usage.recipes.lastIndex,
                     trailing = if (onOpenRecipe != null) ({ Chevron() }) else null,
                 )
             }
@@ -135,11 +136,12 @@ private fun WhereUsedList(
         }
         if (usage.supplements.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.where_used_supplements_heading, usage.supplements.size)) }
-            items(usage.supplements, key = { "supplement-${it.id}" }) { supplement ->
+            itemsIndexed(usage.supplements, key = { _, supplement -> "supplement-${supplement.id}" }) { index, supplement ->
                 LedgerRow(
                     label = supplement.name,
                     onClick = onOpenSupplement?.let { open -> { open(supplement) } },
                     minHeight = 44.dp,
+                    divider = index != usage.supplements.lastIndex,
                     trailing = if (onOpenSupplement != null) ({ Chevron() }) else null,
                 )
             }
@@ -147,13 +149,14 @@ private fun WhereUsedList(
         }
         if (usage.totalEntries > 0) {
             item { SectionHeader(stringResource(R.string.where_used_entries_heading, usage.totalEntries)) }
-            items(usage.entries, key = { "entry-${it.id}" }) { entry ->
+            itemsIndexed(usage.entries, key = { _, entry -> "entry-${entry.id}" }) { index, entry ->
                 LedgerRow(
                     label = dayLabel(LocalDate.parse(entry.date)),
                     suffix = mealTypeDisplayName(entry.mealType),
                     value = stringResource(R.string.where_used_servings, formatLocalizedNumber(entry.servings, 2)),
                     onClick = { onOpenEntry(entry) },
                     minHeight = 44.dp,
+                    divider = index != usage.entries.lastIndex,
                 )
             }
             if (usage.totalEntries > usage.entries.size) {

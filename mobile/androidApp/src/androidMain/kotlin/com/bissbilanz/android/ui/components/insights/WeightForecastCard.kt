@@ -45,7 +45,7 @@ fun WeightForecastCard(
         )
         ForecastRow(label = stringResource(R.string.insights_forecast_30_days), value = result.day30)
         ForecastRow(label = stringResource(R.string.insights_forecast_60_days), value = result.day60)
-        ForecastRow(label = stringResource(R.string.insights_forecast_90_days), value = result.day90)
+        ForecastRow(label = stringResource(R.string.insights_forecast_90_days), value = result.day90, divider = false)
         if (result.roughEstimate) InsightRoughNote(stringResource(R.string.insights_rough_forecast))
         InsightBasisNote(InsightKind.WEIGHT_FORECAST, rangeDays)
     }
@@ -55,10 +55,12 @@ fun WeightForecastCard(
 private fun ForecastRow(
     label: String,
     value: Double?,
+    divider: Boolean = true,
 ) {
     LedgerRow(
         label = label,
         value = value?.let { stringResource(R.string.weight_kg_value, formatLocalizedNumber(it, 1, minDecimals = 1)) } ?: "—",
         minHeight = 36.dp,
+        divider = divider,
     )
 }

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -327,7 +327,7 @@ fun SleepScreen(
                                 modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
                             )
                         }
-                        items(entries, key = { it.id }) { entry ->
+                        itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                             LedgerDetailRow(
                                 title = formatIsoDate(entry.entryDate),
                                 titleStyle = Ledger.type.rowValueLarge,
@@ -336,6 +336,7 @@ fun SleepScreen(
                                 onClick = { entryToEditId = entry.id },
                                 onClickLabel = stringResource(R.string.sleep_edit_content_desc),
                                 modifier = Modifier.animateItem(),
+                                divider = index != entries.lastIndex,
                                 trailing = {
                                     HeaderIconAction(
                                         Icons.Default.Delete,
@@ -639,6 +640,7 @@ private fun SleepEditSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 placeholder = "0",
                 fieldWidth = 88.dp,
+                divider = false,
             )
 
             Spacer(Modifier.height(Dimens.CardGap))

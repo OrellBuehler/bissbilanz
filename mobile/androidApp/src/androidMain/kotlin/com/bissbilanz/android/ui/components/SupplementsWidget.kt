@@ -41,7 +41,7 @@ fun SupplementsWidget(
             )
             SectionTextAction(stringResource(R.string.chart_view_all), onViewAll)
         }
-        supplements.forEach { supplement ->
+        supplements.forEachIndexed { index, supplement ->
             val isTaken = takenIds?.contains(supplement.id) == true
             val ings = supplement.ingredients
             val summary =
@@ -70,8 +70,9 @@ fun SupplementsWidget(
                         onValueChange = { checked -> viewModel.setSupplementTaken(supplement.id, date, checked) },
                     ),
                 leading = {
-                    Checkbox(checked = isTaken, enabled = takenIds != null, onCheckedChange = null)
+                    LedgerCheckbox(checked = isTaken, enabled = takenIds != null)
                 },
+                divider = index != supplements.lastIndex,
             )
         }
     }

@@ -44,6 +44,7 @@ private struct FoodSleepBody: View {
                     .accessibilityHint(impact.delta >= 0 ? L10n.insightsBetterSleep : L10n.insightsWorseSleep)
                 }
             }
+            .ledgerHidingLastDivider()
             .padding(.top, 4)
         }
     }
@@ -122,6 +123,7 @@ private struct PreSleepWindowBody: View {
                     valueType: .rowValueStrong
                 )
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -180,6 +182,7 @@ private struct CaffeineSleepBody: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
             }
         }
     }

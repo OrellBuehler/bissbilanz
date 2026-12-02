@@ -18,7 +18,7 @@ import com.bissbilanz.android.ui.theme.Dimens
 
 /**
  * Ledger sections while they load: per entry of [rowsPerSection], a section header's stub on
- * its ink rule, then that many 40dp rows, each a short label stub and a figure stub on a
+ * its rule, then that many 40dp rows, each a short label stub and a figure stub on a
  * hairline. The same lines the loaded ledger draws, without filled slabs.
  */
 @Composable

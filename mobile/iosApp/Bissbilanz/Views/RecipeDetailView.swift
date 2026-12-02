@@ -495,6 +495,7 @@ private struct RecipeIngredientLedger: View {
                     row(ingredient)
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 
@@ -535,6 +536,7 @@ private struct RecipeStepLedger: View {
                     RecipeStepRow(step: step, number: index + 1)
                 }
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -598,6 +600,7 @@ private struct RecipeWholeLedger: View {
                 }
             }
         }
+        .ledgerHidingLastDivider()
     }
 
     private func row(_ label: String, _ value: String) -> some View {

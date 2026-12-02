@@ -30,7 +30,7 @@ struct SettingsAccountActionsSection: View {
 
     var body: some View {
         if !appModeManager.isLocal {
-            LedgerFormSection(L10n.account) {
+            LedgerFormSection(L10n.account, endsOnRow: true) {
                 exportButton
                 signOutButton
                 deleteAccountButton

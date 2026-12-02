@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -295,12 +295,14 @@ fun WeightScreen(
                                 modifier = blockGap,
                             )
                         }
-                        items(entries.take(HISTORY_PREVIEW_COUNT), key = { it.id }) { entry ->
+                        val preview = entries.take(HISTORY_PREVIEW_COUNT)
+                        itemsIndexed(preview, key = { _, entry -> entry.id }) { index, entry ->
                             WeightEntryRow(
                                 entry = entry,
                                 onEdit = { entryToEditId = entry.id },
                                 onDelete = { entryToDeleteId = entry.id },
                                 modifier = Modifier.animateItem(),
+                                divider = index != preview.lastIndex || entries.size > HISTORY_PREVIEW_COUNT,
                             )
                         }
                         if (entries.size > HISTORY_PREVIEW_COUNT) {
@@ -360,12 +362,13 @@ fun WeightHistoryScreen(navController: NavController) {
                     bottom = Dimens.ScreenPadding * 2,
                 ),
         ) {
-            items(entries, key = { it.id }) { entry ->
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 WeightEntryRow(
                     entry = entry,
                     onEdit = { entryToEditId = entry.id },
                     onDelete = { entryToDeleteId = entry.id },
                     modifier = Modifier.animateItem(),
+                    divider = index != entries.lastIndex,
                 )
             }
         }
@@ -447,6 +450,7 @@ private fun WeightEntryRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    divider: Boolean = true,
 ) {
     LedgerDetailRow(
         title = formatIsoDate(entry.entryDate),
@@ -457,6 +461,7 @@ private fun WeightEntryRow(
         onClick = onEdit,
         onClickLabel = stringResource(R.string.weight_edit_content_desc),
         modifier = modifier,
+        divider = divider,
         trailing = {
             HeaderIconAction(
                 Icons.Default.Delete,
@@ -480,6 +485,7 @@ private fun ShowAllRow(
         labelColor = Ledger.colors.accent,
         value = count.toString(),
         onClick = onClick,
+        divider = false,
         trailing = {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -693,23 +699,26 @@ private fun WeightTargetSection(
             value = stringResource(R.string.weight_kg_value, decimal1(targetWeightKg)),
             valueColor = Ledger.colors.ink,
             valueStyle = Ledger.type.rowValueLarge,
+            divider = targetDate != null || latestWeightKg != null,
         )
         if (targetDate != null) {
             LedgerRow(
                 label = stringResource(R.string.ledger_weight_target_date),
                 value = formatIsoDate(targetDate),
                 valueStyle = Ledger.type.rowValueLarge,
+                divider = latestWeightKg != null,
             )
         }
         if (latestWeightKg != null) {
             val remaining = latestWeightKg - targetWeightKg
             if (abs(remaining) < 0.05) {
-                LedgerRow(label = stringResource(R.string.weight_target_reached), labelColor = Ledger.colors.positive)
+                LedgerRow(label = stringResource(R.string.weight_target_reached), labelColor = Ledger.colors.positive, divider = false)
             } else {
                 LedgerRow(
                     label = stringResource(R.string.ledger_weight_to_go),
                     value = stringResource(R.string.weight_kg_value, decimal1(abs(remaining))),
                     valueStyle = Ledger.type.rowValueLarge,
+                    divider = false,
                 )
             }
         }

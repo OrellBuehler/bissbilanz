@@ -38,7 +38,6 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
-import com.bissbilanz.android.ui.components.HairlineRule
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -235,7 +234,6 @@ private fun ConnectionStatus(
                 modifier = Modifier.weight(1f),
             )
         }
-        HairlineRule()
     }
 }
 

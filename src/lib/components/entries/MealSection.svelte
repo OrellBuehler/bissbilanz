@@ -132,7 +132,7 @@
 				</li>
 			{/if}
 		{:else}
-			<li class="type-label flex min-h-10 items-center border-b border-hairline text-ink-secondary">
+			<li class="type-label flex min-h-10 items-center text-ink-secondary">
 				{m.meal_no_entries()}
 			</li>
 		{/each}

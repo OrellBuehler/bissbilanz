@@ -59,6 +59,7 @@ fun CalorieFrontLoadingCard(result: FrontLoadingResult) {
             label = stringResource(R.string.insights_front_loading_days_label),
             value = "${result.daysAbove50Pct} / ${result.totalDays}",
             minHeight = 36.dp,
+            divider = false,
         )
         if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }

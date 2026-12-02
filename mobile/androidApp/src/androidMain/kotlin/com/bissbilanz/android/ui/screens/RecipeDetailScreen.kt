@@ -577,13 +577,14 @@ fun RecipeDetailScreen(
                             Spacer(modifier = Modifier.height(Dimens.CardGap))
                             SectionHeader(stringResource(R.string.food_detail_ingredients))
                             val unknownFood = stringResource(R.string.food_detail_default_title)
-                            ingredients.forEach { ing ->
+                            ingredients.forEachIndexed { index, ing ->
                                 val name = foodNames[ing.foodId]
                                 LedgerRow(
                                     label = name ?: unknownFood,
                                     value = "${formatLocalizedNumber(ing.quantity, 2)} ${unitLabel(ing.servingUnit.value)}",
                                     onClick = if (name != null) ({ navController.navigate("food/${ing.foodId}") }) else null,
                                     minHeight = 44.dp,
+                                    divider = index != ingredients.lastIndex,
                                 )
                             }
                         }
@@ -591,7 +592,9 @@ fun RecipeDetailScreen(
                         if (steps.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(Dimens.CardGap))
                             SectionHeader(stringResource(R.string.recipe_detail_steps_title))
-                            steps.forEachIndexed { index, step -> StepRow(number = index + 1, step = step) }
+                            steps.forEachIndexed { index, step ->
+                                StepRow(number = index + 1, step = step, divider = index != steps.lastIndex)
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(Dimens.CardGap))
@@ -608,6 +611,7 @@ fun RecipeDetailScreen(
 private fun StepRow(
     number: Int,
     step: RecipeStep,
+    divider: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -630,13 +634,15 @@ private fun StepRow(
             }
         }
     }
-    HairlineRule()
+    if (divider) HairlineRule()
 }
 
 /** The whole batch: how many servings it makes, its calories and, when weighed, the cooked weight. */
 @Composable
 private fun WholeRecipe(recipe: Recipe) {
     val kcal = stringResource(R.string.unit_kcal)
+    val cookedWeight = recipe.cookedWeight?.takeIf { it > 0 }
+    val perHundred = cookedWeight?.let { caloriesPerHundredGrams(recipe.calories, it, recipe.totalServings) }
     SectionHeader(stringResource(R.string.ledger_foods_whole_recipe))
     LedgerRow(
         label = stringResource(R.string.meal_picker_servings_label),
@@ -645,16 +651,19 @@ private fun WholeRecipe(recipe: Recipe) {
     LedgerRow(
         label = stringResource(R.string.macro_calories),
         value = "${(recipe.calories * recipe.totalServings).formatAsInt()} $kcal",
+        divider = cookedWeight != null,
     )
-    recipe.cookedWeight?.takeIf { it > 0 }?.let { cookedWeight ->
+    if (cookedWeight != null) {
         LedgerRow(
             label = stringResource(R.string.ledger_foods_cooked_weight),
             value = "${formatLocalizedNumber(cookedWeight, 0)} g",
+            divider = perHundred != null,
         )
-        caloriesPerHundredGrams(recipe.calories, cookedWeight, recipe.totalServings)?.let { perHundred ->
+        if (perHundred != null) {
             LedgerRow(
                 label = stringResource(R.string.ledger_foods_per_100_g),
                 value = "${perHundred.formatAsInt()} $kcal",
+                divider = false,
             )
         }
     }

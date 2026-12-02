@@ -78,6 +78,7 @@ fun CalorieCyclingCard(result: CalorieCyclingResult) {
             label = stringResource(R.string.insights_low_days_label),
             value = result.lowDays.toString(),
             minHeight = 36.dp,
+            divider = false,
         )
         if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }

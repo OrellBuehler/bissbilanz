@@ -81,6 +81,7 @@ private struct NOVAScoreBody: View {
                     InsightRow(label: L10n.insightsNovaRowFormat(id, label), value: "\(pct.rounded0)%")
                 }
             }
+            .ledgerHidingLastDivider()
             InsightFootnote(
                 text: L10n.insightsNovaBasedOn(Int(result.sampleSize), result.coveragePct.rounded0)
             )
@@ -181,6 +182,7 @@ private struct OmegaRatioBody: View {
                     OmegaAdequacyRow(label: L10n.nutrientOmega6, intake: result.avgOmega6, adequacy: omega6)
                 }
             }
+            .ledgerHidingLastDivider()
             if sexUnknown {
                 InsightFootnote(text: L10n.insightsAdequacySetSex)
             }
@@ -330,6 +332,7 @@ private struct DIIScoreBody: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
             }
         }
     }
@@ -368,7 +371,7 @@ private struct TEFBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             InsightHeadline(value: "\(result.avgTEF.rounded0)", caption: L10n.ledgerInsightKcalPerDayUnit)
-            InsightRow(label: L10n.ledgerInsightTefShare, value: "\(result.avgTEFPct.rounded0)%")
+            InsightRow(label: L10n.ledgerInsightTefShare, value: "\(result.avgTEFPct.rounded0)%", showsDivider: false)
             InsightFootnote(text: L10n.insightsTefExplanation)
         }
     }
@@ -441,6 +444,7 @@ private struct ProteinDistributionBody: View {
                     value: "\(result.mealsBelowThreshold) / \(result.totalMeals)"
                 )
             }
+            .ledgerHidingLastDivider()
             .padding(.top, 4)
         }
     }
@@ -497,7 +501,8 @@ private struct CalorieFrontLoadingBody: View {
             )
             InsightRow(
                 label: L10n.ledgerInsightFrontLoadedDays,
-                value: "\(result.daysAbove50Pct) / \(result.totalDays)"
+                value: "\(result.daysAbove50Pct) / \(result.totalDays)",
+                showsDivider: false
             )
         }
     }
@@ -565,6 +570,7 @@ private struct CalorieCyclingBody: View {
                 InsightRow(label: L10n.ledgerInsightHighDays, value: "\(result.highDays)")
                 InsightRow(label: L10n.ledgerInsightLowDays, value: "\(result.lowDays)")
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -641,6 +647,7 @@ private struct WeekdayWeekendBody: View {
                     values: ["\(result.weekday.avgFat.rounded0) g", "\(result.weekend.avgFat.rounded0) g"]
                 )
             }
+            .ledgerHidingLastDivider()
         }
     }
 }
@@ -763,6 +770,7 @@ private struct MealRegularityBody: View {
                         )
                     }
                 }
+                .ledgerHidingLastDivider()
                 .padding(.top, 4)
             }
         }
