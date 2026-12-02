@@ -99,7 +99,12 @@ struct DashboardFavoritesSection: View {
                     }
                 }
                 ForEach(foods.prefix(Self.limit)) { food in
-                    DashboardFavoriteRow(food: food, onSelect: onSelect, onQuickLog: onQuickLog)
+                    DashboardFavoriteRow(
+                        food: food,
+                        showsDivider: food.id != foods.prefix(Self.limit).last?.id,
+                        onSelect: onSelect,
+                        onQuickLog: onQuickLog
+                    )
                 }
             }
         }
@@ -108,6 +113,7 @@ struct DashboardFavoritesSection: View {
 
 private struct DashboardFavoriteRow: View {
     let food: Food
+    let showsDivider: Bool
     let onSelect: (Food) -> Void
     let onQuickLog: (Food) -> Void
 
@@ -138,7 +144,7 @@ private struct DashboardFavoriteRow: View {
             }
             .padding(.trailing, -10)
         }
-        .ledgerDivider()
+        .ledgerDivider(showsDivider)
     }
 }
 
@@ -171,7 +177,8 @@ struct DashboardRecipeSuggestionsCard: View {
                     LedgerRow(
                         label: item.recipe.name,
                         suffix: "\(MacroFormat.servings(item.suggestion.servings))\u{00D7}",
-                        value: MacroFormat.kcal(item.suggestion.calories)
+                        value: MacroFormat.kcal(item.suggestion.calories),
+                        showsDivider: item.id != suggestions.last?.id
                     )
                 }
             }
@@ -196,7 +203,11 @@ struct DashboardMealBreakdownCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 LedgerSectionHeader(L10n.mealBreakdown)
                 ForEach(slices) { item in
-                    DashboardMealBreakdownRow(item: item, peak: slices.first?.calories ?? 0)
+                    DashboardMealBreakdownRow(
+                        item: item,
+                        peak: slices.first?.calories ?? 0,
+                        showsDivider: item.id != slices.last?.id
+                    )
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -207,6 +218,7 @@ struct DashboardMealBreakdownCard: View {
 private struct DashboardMealBreakdownRow: View {
     let item: DashboardMealSlice
     let peak: Double
+    let showsDivider: Bool
 
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 92
     @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 52
@@ -226,7 +238,7 @@ private struct DashboardMealBreakdownRow: View {
                 .frame(width: valueWidth, alignment: .trailing)
         }
         .frame(minHeight: Ledger.Metric.rowHeight)
-        .ledgerDivider()
+        .ledgerDivider(showsDivider)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.mealName(item.meal))
         .accessibilityValue("\(MacroFormat.kcal(item.calories)) kcal")
@@ -248,7 +260,8 @@ struct DashboardTopFoodsCard: View {
                     LedgerRow(
                         label: food.name,
                         suffix: "\(food.count)\u{00D7}",
-                        value: MacroFormat.kcal(food.calories)
+                        value: MacroFormat.kcal(food.calories),
+                        showsDivider: food.id != foods.last?.id
                     )
                 }
             }

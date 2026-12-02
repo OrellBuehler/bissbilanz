@@ -182,7 +182,7 @@ fun CalendarScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Day of week headers over an ink rule, like a section header.
+                    // Day of week headers over a rule, like a section header.
                     Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.SectionRuleGap)) {
                         DayOfWeek.entries.map { it.displayName() }.forEach { day ->
                             Text(
@@ -205,7 +205,7 @@ fun CalendarScreen(
                     val todayStr = remember(today) { today.toString() }
                     val goalCalories = goals?.calorieGoal
 
-                    weeks.forEach { week ->
+                    weeks.forEachIndexed { weekIndex, week ->
                         Row(modifier = Modifier.fillMaxWidth().height(60.dp)) {
                             week.forEachIndexed { index, day ->
                                 val calDay = day?.let { dayMap[it.dateStr] }
@@ -220,7 +220,7 @@ fun CalendarScreen(
                                 )
                             }
                         }
-                        HairlineRule()
+                        if (weekIndex != weeks.lastIndex) HairlineRule()
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))

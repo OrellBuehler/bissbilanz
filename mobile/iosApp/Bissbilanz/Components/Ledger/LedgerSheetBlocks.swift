@@ -177,7 +177,7 @@ struct LedgerPhotoRemoveButton: View {
 
 // MARK: - Check box
 
-/// The Ledger check: a 1.5 ink outlined square that fills with ink and an
+/// The Ledger check: a 1.5 secondary outlined square that fills with ink and an
 /// on-ink check when on. A graphic only; the row around it is the control.
 struct LedgerCheckbox: View {
     let isOn: Bool
@@ -189,7 +189,7 @@ struct LedgerCheckbox: View {
             .fill(isOn ? Ledger.ink : Ledger.ground)
             .overlay {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+                    .strokeBorder(isOn ? Ledger.ink : Ledger.secondary, lineWidth: Ledger.Metric.rule)
             }
             .overlay {
                 if isOn {

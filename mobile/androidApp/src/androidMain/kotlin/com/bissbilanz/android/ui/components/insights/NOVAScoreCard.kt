@@ -73,12 +73,13 @@ fun NOVAScoreCard(result: NOVAResult) {
                 3 to stringResource(R.string.food_detail_nova_3),
                 4 to stringResource(R.string.insights_nova_group_4),
             )
-        for (group in 1..4) {
-            if (result.groupDistribution[group] == null) continue
+        val groups = (1..4).filter { result.groupDistribution[it] != null }
+        for (group in groups) {
             LedgerRow(
                 label = stringResource(R.string.insights_nova_row_format, group, groupLabels.getValue(group)),
                 value = "${share(group).roundToInt()}%",
                 minHeight = 36.dp,
+                divider = group != groups.last(),
             )
         }
     }

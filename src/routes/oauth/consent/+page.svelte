@@ -42,7 +42,7 @@
 				<strong class="font-semibold">{data.clientName ?? m.oauth_consent_default_app()}</strong>
 				{m.oauth_consent_requesting_access()}
 			</p>
-			<dl class="flex flex-col border-t-[1.5px] border-ink">
+			<dl class="flex flex-col border-t-[1.5px] border-rule">
 				{#if data.clientHost}
 					<div
 						class="flex min-h-10 items-center justify-between gap-4 border-b border-hairline py-2"

@@ -64,6 +64,7 @@ fun AdaptiveTDEECard(
             label = stringResource(R.string.insights_weekly_rate),
             value = stringResource(R.string.insights_kg_per_week, "", signedNumber(result.weeklyRate, 2)),
             minHeight = 36.dp,
+            divider = false,
         )
         if (result.roughEstimate) {
             InsightRoughNote(stringResource(R.string.insights_rough_tdee, result.sampleSize, result.calorieDays))

@@ -423,6 +423,7 @@ private fun EntryEditForm(
                 Text(brand, style = Ledger.type.label, color = Ledger.colors.secondary, modifier = Modifier.padding(bottom = 12.dp))
             }
 
+            val servingAmount = if (isEditing && entry != null && !isQuickEntry) entryServingAmount(entry, recipe) else null
             SectionHeader(stringResource(R.string.ledger_entry_details_section))
             ChoiceRow(
                 label = stringResource(R.string.entry_edit_meal_type_label),
@@ -430,6 +431,7 @@ private fun EntryEditForm(
                 options = mealTypes.map { mealTypeDisplayName(it) to it },
                 selected = mealType,
                 onSelect = { mealType = it },
+                divider = isEditing,
             )
 
             // Date (edit mode) — lets a wrong-day AI log get moved to the right day.
@@ -445,8 +447,8 @@ private fun EntryEditForm(
                     value = formatTimeOfDay(eatenHour, eatenMinute),
                     onClick = { showTimePicker = true },
                     icon = Icons.Default.Schedule,
+                    divider = servingAmount != null,
                 )
-                val servingAmount = if (entry != null && !isQuickEntry) entryServingAmount(entry, recipe) else null
                 if (servingAmount != null) {
                     ServingAmountRow(
                         text = servingAmountText(servingAmount, servingsValue),
@@ -535,6 +537,7 @@ private fun ServingAmountRow(
         value = text,
         valueStyle = Ledger.type.rowValueLarge,
         minHeight = Dimens.FieldHeight,
+        divider = false,
     )
     if (isEstimated) {
         Text(

@@ -51,7 +51,7 @@
 	{#if loading}
 		<p class="type-label flex min-h-10 items-center text-ink-secondary">{m.add_food_loading()}</p>
 	{:else if foods.length === 0}
-		<p class="type-label flex min-h-10 items-center border-b border-hairline text-ink-secondary">
+		<p class="type-label flex min-h-10 items-center text-ink-secondary">
 			{m.insights_no_data()}
 		</p>
 	{:else}

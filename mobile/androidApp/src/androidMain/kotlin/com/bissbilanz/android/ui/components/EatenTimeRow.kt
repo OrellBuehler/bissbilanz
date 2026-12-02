@@ -21,6 +21,7 @@ fun EatenTimeRow(
     minute: Int,
     onChange: (hour: Int, minute: Int) -> Unit,
     modifier: Modifier = Modifier,
+    divider: Boolean = true,
 ) {
     var showPicker by remember { mutableStateOf(false) }
 
@@ -39,5 +40,6 @@ fun EatenTimeRow(
         onClick = { showPicker = true },
         icon = Icons.Default.Schedule,
         modifier = modifier,
+        divider = divider,
     )
 }

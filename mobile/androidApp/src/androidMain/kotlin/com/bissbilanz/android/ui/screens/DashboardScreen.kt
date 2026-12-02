@@ -397,7 +397,10 @@ fun DashboardScreen(navController: NavController) {
                                         DashboardSection.FASTING -> {
                                             if (selectedDate == today) {
                                                 Spacer(modifier = Modifier.height(Dimens.CardGap))
-                                                FastingCard(onClick = { navController.openDestination("fasting", barRoutes) })
+                                                FastingCard(
+                                                    onClick = { navController.openDestination("fasting", barRoutes) },
+                                                    divider = totalCalories == 0.0 && !refreshFailed,
+                                                )
                                             }
 
                                             if (totalCalories == 0.0 && !refreshFailed) {

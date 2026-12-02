@@ -13,7 +13,7 @@ struct SettingsGoalsSection: View {
     @FocusState private var waterGoalFocused: Bool
 
     var body: some View {
-        LedgerFormSection(L10n.goals) {
+        LedgerFormSection(L10n.goals, endsOnRow: true) {
             LedgerSectionAction(title: L10n.edit, accessibilityLabel: L10n.editGoals) {
                 isEditingGoals = true
             }
@@ -333,7 +333,7 @@ private struct SettingsWeightTargetFields: View {
     let canClear: Bool
 
     var body: some View {
-        LedgerFormSection(L10n.weightTarget) {
+        LedgerFormSection(L10n.weightTarget, endsOnRow: true) {
             LedgerFieldRow(L10n.goalsTargetWeightLabel) {
                 TextField("", text: $targetWeight)
                     .keyboardType(.decimalPad)
@@ -357,7 +357,7 @@ private struct SettingsActivityGoalFields: View {
     @Binding var creditPercent: Int
 
     var body: some View {
-        LedgerFormSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter) {
+        LedgerFormSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter, endsOnRow: true) {
             LedgerToggleRow(L10n.goalsActivityAdjustmentToggle, isOn: $isOn)
             if isOn {
                 LedgerRowFrame {

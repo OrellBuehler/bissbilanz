@@ -202,7 +202,7 @@ fun SettingsScreen(navController: NavController) {
                 SettingsSection(stringResource(R.string.settings_daily_goals)) {
                     DailyGoalRows(goals = goals, onSave = { viewModel.setGoals(it) })
                     WaterGoalRow(waterGoalMl = prefs?.waterGoalMl, onUpdate = { viewModel.updateWaterGoal(it) })
-                    BiologicalSexRow(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) })
+                    BiologicalSexRow(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) }, divider = false)
                 }
 
                 ActivityGoalAdjustmentSection(
@@ -225,11 +225,12 @@ fun SettingsScreen(navController: NavController) {
                         navController.navigate("dashboard-layout") { launchSingleTop = true }
                     })
                     LanguageRow()
-                    AppearanceRow()
+                    AppearanceRow(divider = prefs != null)
                     prefs?.let { p ->
                         FavoriteLoggingRow(
                             mode = p.favoriteMealAssignmentMode,
                             onModeChange = { viewModel.updateFavoriteMealAssignmentMode(it) },
+                            divider = false,
                         )
                     }
                 }

@@ -375,10 +375,11 @@ fun TopFoodsWidget(
 
             else ->
                 Column {
-                    foods?.forEach { item ->
+                    foods?.forEachIndexed { index, item ->
                         LedgerRow(
                             label = item.foodName,
                             value = stringResource(R.string.dashboard_top_foods_count, item.count),
+                            divider = index != foods?.lastIndex,
                         )
                     }
                 }
@@ -521,7 +522,7 @@ fun RecipeSuggestionsWidget(
 
             else ->
                 Column {
-                    suggestions.forEach { suggested ->
+                    suggestions.forEachIndexed { index, suggested ->
                         LedgerRow(
                             label = suggested.recipe.name,
                             suffix =
@@ -533,6 +534,7 @@ fun RecipeSuggestionsWidget(
                                 suggested.suggestion.macros.calories
                                     .formatAsInt(),
                             onClick = { pendingSuggestion = suggested },
+                            divider = index != suggestions.lastIndex,
                         )
                     }
                 }

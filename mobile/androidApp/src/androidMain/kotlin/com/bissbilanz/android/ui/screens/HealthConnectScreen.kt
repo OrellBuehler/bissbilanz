@@ -241,7 +241,6 @@ fun HealthConnectScreen(navController: NavController) {
                         )
                     }
                 }
-                HairlineRule()
 
                 if (needsUpdate) {
                     Spacer(modifier = Modifier.height(14.dp))
@@ -327,12 +326,14 @@ fun HealthConnectScreen(navController: NavController) {
                         enabled = readWeight || readSleep || readActivity,
                         busy = isImporting,
                         color = Ledger.colors.accent,
+                        divider = readSleep,
                     )
                     if (readSleep) {
                         SettingActionRow(
                             label = stringResource(R.string.health_reimport_sleep),
                             onClick = { showReimportConfirm = true },
                             busy = isReimporting,
+                            divider = false,
                         )
                     }
                 }
@@ -349,7 +350,7 @@ fun HealthConnectScreen(navController: NavController) {
                         writeSleep = it
                         prefs.writeSleep = it
                     }
-                    HealthToggle(stringResource(R.string.health_nutrition), writeNutrition) {
+                    HealthToggle(stringResource(R.string.health_nutrition), writeNutrition, divider = false) {
                         writeNutrition = it
                         prefs.writeNutrition = it
                     }
@@ -370,11 +371,12 @@ fun HealthConnectScreen(navController: NavController) {
                                 EXTENDED_HEALTH_NUTRIENTS.forEach { nutrientsEnabled[it.key] = false }
                             })
                         }
-                        extendedNutrientCategories.forEach { (category, nutrients) ->
+                        extendedNutrientCategories.forEachIndexed { categoryIndex, (category, nutrients) ->
                             SettingSubheader(category)
                             HairlineRule()
-                            nutrients.forEach { (key, label) ->
+                            nutrients.forEachIndexed { nutrientIndex, (key, label) ->
                                 SettingToggleRow(
+                                    divider = categoryIndex != extendedNutrientCategories.lastIndex || nutrientIndex != nutrients.lastIndex,
                                     label = label,
                                     checked = nutrientsEnabled[key] ?: false,
                                     onCheckedChange = { checked ->
@@ -395,7 +397,8 @@ fun HealthConnectScreen(navController: NavController) {
 private fun HealthToggle(
     label: String,
     checked: Boolean,
+    divider: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    SettingToggleRow(label = label, checked = checked, onCheckedChange = onCheckedChange)
+    SettingToggleRow(label = label, checked = checked, onCheckedChange = onCheckedChange, divider = divider)
 }

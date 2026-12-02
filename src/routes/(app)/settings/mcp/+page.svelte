@@ -86,12 +86,12 @@
 
 <!-- A section header that opens and closes its section: eyebrow on the ink rule. -->
 {#snippet disclosureHeader(title: string, id: string, open: boolean, toggle: () => void)}
-	<h2 class="flex">
+	<h2 class="flex" data-section-header>
 		<button
 			type="button"
 			{id}
 			aria-expanded={open}
-			class="flex min-h-11 flex-1 items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2 text-left"
+			class="flex min-h-11 flex-1 items-end justify-between gap-3 border-b-[1.5px] border-rule pb-2 text-left"
 			onclick={toggle}
 		>
 			<span class="type-eyebrow min-w-0 text-ink">{title}</span>
@@ -215,7 +215,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="type-body-dense border-b border-hairline py-3 text-ink-secondary">
+				<p class="type-body-dense py-3 text-ink-secondary">
 					{m.mcp_no_connected_apps()}
 				</p>
 			{/if}

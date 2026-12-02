@@ -36,8 +36,9 @@ fun CaloricLagCard(
         }
         InsightFigure("$bestLag", pluralStringResource(R.plurals.insights_caloric_lag_unit, bestLag))
         InsightGap(8.dp)
-        result.results.forEach { lagResult ->
-            val correlation = lagResult.correlation ?: return@forEach
+        val shown = result.results.filter { it.correlation != null }
+        shown.forEachIndexed { index, lagResult ->
+            val correlation = lagResult.correlation ?: return@forEachIndexed
             val isBest = lagResult.lag == bestLag
             LedgerRow(
                 label = stringResource(R.string.insights_caloric_lag_day, lagResult.lag),
@@ -45,6 +46,7 @@ fun CaloricLagCard(
                 valueStyle = if (isBest) Ledger.type.rowTotal else Ledger.type.rowValue,
                 valueColor = if (isBest) Ledger.colors.ink else Ledger.colors.secondary,
                 minHeight = 36.dp,
+                divider = index != shown.lastIndex,
             )
         }
         InsightBasisNote(InsightKind.CALORIC_LAG, rangeDays)

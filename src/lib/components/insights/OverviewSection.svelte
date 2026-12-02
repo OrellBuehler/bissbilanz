@@ -55,7 +55,10 @@
 
 <!-- An overview section: eyebrow and status on an ink rule (tap to collapse), then its content. -->
 <section class={cn('flex min-w-0 flex-col gap-2.5', className)} aria-labelledby="{contentId}-title">
-	<div class="flex min-h-9 items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2">
+	<div
+		data-section-header
+		class="flex min-h-9 items-end justify-between gap-3 border-b-[1.5px] border-rule pb-2"
+	>
 		<h2 id="{contentId}-title" class="type-eyebrow min-w-0 text-ink">
 			<button
 				type="button"

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -65,7 +63,7 @@ fun ClaudeProposalCard(
             )
         }
         val newFood = stringResource(R.string.ai_tasks_proposal_new_food)
-        proposal.items.forEach { item ->
+        proposal.items.forEachIndexed { index, item ->
             val isSelected = item.id in selected
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -82,19 +80,7 @@ fun ClaudeProposalCard(
                                 onValueChange = { stored = current.toggled(item.id) },
                             ).padding(vertical = 6.dp),
                 ) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = null,
-                        enabled = !busy,
-                        colors =
-                            CheckboxDefaults.colors(
-                                checkedColor = Ledger.colors.ink,
-                                uncheckedColor = Ledger.colors.ink,
-                                checkmarkColor = Ledger.colors.onInk,
-                                disabledCheckedColor = Ledger.colors.tertiary,
-                                disabledUncheckedColor = Ledger.colors.tertiary,
-                            ),
-                    )
+                    LedgerCheckbox(checked = isSelected, enabled = !busy)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -127,7 +113,7 @@ fun ClaudeProposalCard(
                         maxLines = 1,
                     )
                 }
-                HairlineRule()
+                if (index != proposal.items.lastIndex) HairlineRule()
             }
         }
         if (chosen.isEmpty()) {

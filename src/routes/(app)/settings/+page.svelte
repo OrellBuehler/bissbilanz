@@ -547,7 +547,12 @@
 				chevron
 			/>
 			<SettingRow label={m.settings_show_tips_again()} onclick={showTipsAgain} />
-			<SettingRow label={m.ledger_settings_privacy_policy()} href="/privacy" chevron />
+			<SettingRow
+				label={m.ledger_settings_privacy_policy()}
+				href="/privacy"
+				chevron
+				divider={false}
+			/>
 			<p class="type-meta pt-3 text-ink-secondary">
 				{m.settings_version()} <span data-testid="app-version">{appVersion}</span>
 			</p>

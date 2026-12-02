@@ -20,7 +20,10 @@ import kotlin.time.Clock
  * elapsed timer while one is running, matching iOS.
  */
 @Composable
-fun FastingCard(onClick: () -> Unit) {
+fun FastingCard(
+    onClick: () -> Unit,
+    divider: Boolean = true,
+) {
     val fastingManager: FastingManager = koinInject()
     val session by fastingManager.session.collectAsStateWithLifecycle()
 
@@ -43,5 +46,6 @@ fun FastingCard(onClick: () -> Unit) {
         valueStyle = if (session != null) Ledger.type.rowValueLarge else Ledger.type.labelMedium,
         onClick = onClick,
         minHeight = Dimens.RowHeight,
+        divider = divider,
     )
 }

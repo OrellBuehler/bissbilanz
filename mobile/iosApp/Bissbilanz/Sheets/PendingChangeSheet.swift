@@ -247,7 +247,7 @@ private struct PendingChangeSectionRows: View {
                 .ledgerBlockRow(top: 24)
         } else {
             Rectangle()
-                .fill(Ledger.ink)
+                .fill(Ledger.rule)
                 .frame(height: Ledger.Metric.rule)
                 .ledgerBlockRow(top: 24)
         }

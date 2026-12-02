@@ -390,6 +390,7 @@ private fun ActiveFastSection(
             value = formatTime(session.targetEnd),
             valueStyle = Ledger.type.rowValueLarge,
             minHeight = Dimens.FieldHeight,
+            divider = false,
         )
     }
 }
@@ -461,6 +462,7 @@ private fun StartSection(
             value = startOverride?.let { formatDateTime(it) } ?: stringResource(R.string.fasting_start_now),
             onClick = onPickStart,
             icon = Icons.Default.Edit,
+            divider = startOverride != null,
         )
         if (startOverride != null) {
             LinkAction(stringResource(R.string.fasting_start_now), onResetStart)
@@ -476,7 +478,7 @@ private fun HistorySection(
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.fasting_history))
         if (history.isEmpty()) {
-            LedgerRow(label = stringResource(R.string.fasting_no_history), labelColor = Ledger.colors.secondary)
+            LedgerRow(label = stringResource(R.string.fasting_no_history), labelColor = Ledger.colors.secondary, divider = false)
         } else {
             HistoryRows(history, onEdit)
         }
@@ -489,7 +491,8 @@ private fun HistoryRows(
     onEdit: (FastingSession) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        history.take(15).forEach { session ->
+        val shown = history.take(15)
+        shown.forEachIndexed { index, session ->
             val target = stringResource(R.string.fasting_target_hours, session.targetHours)
             LedgerDetailRow(
                 title = formatDate(session.startedAt),
@@ -499,6 +502,7 @@ private fun HistoryRows(
                 valueColor = if (session.reachedTarget) Ledger.colors.positive else Ledger.colors.ink,
                 onClick = { onEdit(session) },
                 onClickLabel = stringResource(R.string.fasting_edit_fast),
+                divider = index != shown.lastIndex,
                 trailing = {
                     if (session.reachedTarget) {
                         Icon(

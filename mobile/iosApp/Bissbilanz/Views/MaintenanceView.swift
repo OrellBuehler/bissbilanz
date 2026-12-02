@@ -161,6 +161,7 @@ private struct MaintenanceResult: View {
                 LedgerRow(label: L10n.muscleChange, value: MacroFormat.kg(muscleChange))
             }
         }
+        .ledgerHidingLastDivider()
     }
 }
 
@@ -178,7 +179,7 @@ private struct MaintenanceCoverage: View {
             LedgerRow(label: L10n.foodEntryDays, value: "\(result.foodEntryDays)")
             LedgerRow(label: L10n.coverage, value: MacroFormat.percent(result.coveragePercent))
             LedgerRow(label: L10n.startWeight, value: MacroFormat.kg(result.startWeight))
-            LedgerRow(label: L10n.endWeight, value: MacroFormat.kg(result.endWeight))
+            LedgerRow(label: L10n.endWeight, value: MacroFormat.kg(result.endWeight), showsDivider: false)
 
             if result.coveragePercent < 70 {
                 LedgerNotice(L10n.lowCoverageWarning, systemImage: "exclamationmark.triangle", tone: .warning)

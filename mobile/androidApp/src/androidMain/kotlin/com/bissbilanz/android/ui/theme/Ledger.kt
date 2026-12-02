@@ -40,7 +40,7 @@ val GeistMono =
 data class LedgerColors(
     /** Screen, bars and sheets. */
     val ground: Color,
-    /** Primary text, strong rules, solid buttons. */
+    /** Primary text, strokes, solid buttons. */
     val ink: Color,
     /** Text and icons on a solid ink button. */
     val onInk: Color,
@@ -49,6 +49,8 @@ data class LedgerColors(
     val tertiary: Color,
     /** Row dividers, bar tracks, the tab bar's top border. */
     val hairline: Color,
+    /** The 1.5dp rule under a section header: ink in light, a softer grey in dark. */
+    val rule: Color,
     /** The one filled surface: the expanded row, and a text field fill where one is needed. */
     val raised: Color,
     /** The calorie figure, add icons and links. */
@@ -75,6 +77,7 @@ val LightLedgerColors =
         secondary = Color(0xFF5B6470),
         tertiary = Color(0xFF9AA2AC),
         hairline = Color(0xFFE6E9ED),
+        rule = Color(0xFF0E1116),
         raised = Color(0xFFF3F5F7),
         accent = Color(0xFF1D4ED8),
         protein = Color(0xFFDC2626),
@@ -97,6 +100,7 @@ val DarkLedgerColors =
         secondary = Color(0xFF9BA4AF),
         tertiary = Color(0xFF5D6672),
         hairline = Color(0xFF252A31),
+        rule = Color(0xFF717A86),
         raised = Color(0xFF171B20),
         accent = Color(0xFF7CA8FF),
         protein = Color(0xFFF87171),

@@ -35,13 +35,15 @@ fun FoodSleepCard(
         InsightGap()
         SleepQualityScale(result.overallAvgQuality, quality)
         InsightGap(8.dp)
-        result.foodImpacts.take(5).forEach { impact ->
+        val shown = result.foodImpacts.take(5)
+        shown.forEachIndexed { index, impact ->
             LedgerRow(
                 label = impact.foodName,
                 suffix = pluralStringResource(R.plurals.insights_nights, impact.occurrences, impact.occurrences),
                 value = signedNumber(impact.delta, 1),
                 valueColor = if (impact.delta >= 0) Ledger.colors.positive else Ledger.colors.destructive,
                 minHeight = 36.dp,
+                divider = index != shown.lastIndex,
             )
         }
         InsightBasisNote(InsightKind.FOOD_SLEEP, rangeDays)

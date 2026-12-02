@@ -32,6 +32,7 @@ html {
 	--ink-secondary: #5b6470;
 	--ink-tertiary: #9aa2ac;
 	--hairline: #e6e9ed;
+	--rule: #0e1116;
 	--raised: #f3f5f7;
 	--ledger-accent: #1d4ed8;
 	--protein: #dc2626;
@@ -122,6 +123,7 @@ html {
 	--ink-secondary: #9ba4af;
 	--ink-tertiary: #5d6672;
 	--hairline: #252a31;
+	--rule: #717a86;
 	--raised: #171b20;
 	--ledger-accent: #7ca8ff;
 	--protein: #f87171;
@@ -177,6 +179,7 @@ html {
 	--color-ink-secondary: var(--ink-secondary);
 	--color-ink-tertiary: var(--ink-tertiary);
 	--color-hairline: var(--hairline);
+	--color-rule: var(--rule);
 	--color-raised: var(--raised);
 	--color-ledger-accent: var(--ledger-accent);
 	--color-calories: var(--ledger-accent);
@@ -581,4 +584,38 @@ html {
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 	}
+}
+
+/* The last row of a group (or the row before a sub-header) has no hairline: a
+   group is the run of rows after a section header, so the hairline never meets
+   the next section's rule. A row is any element drawn with a bottom hairline; it
+   may sit up to four wrappers deep, as long as each is the last child. */
+:is(:has(> [data-section-header]), :has(+ [data-section-header])) {
+	& > :is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):last-child,
+	&
+		> :last-child
+		> :is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):last-child,
+	&
+		> :last-child
+		> :last-child
+		> :is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):last-child,
+	&
+		> :last-child
+		> :last-child
+		> :last-child
+		> :is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):last-child,
+	&
+		> :last-child
+		> :last-child
+		> :last-child
+		> :last-child
+		> :is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):last-child {
+		border-bottom-width: 0;
+	}
+}
+
+:is([class~='border-b'][class~='border-hairline']):not([data-section-header] > *):has(
+		+ [data-section-header]
+	) {
+	border-bottom-width: 0;
 }

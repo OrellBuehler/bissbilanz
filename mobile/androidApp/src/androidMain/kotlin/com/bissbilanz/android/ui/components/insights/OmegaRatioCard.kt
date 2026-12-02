@@ -41,8 +41,8 @@ fun OmegaRatioCard(result: OmegaResult) {
             label = stringResource(R.string.insights_omega_ratio_label),
         )
         InsightGap(8.dp)
-        OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy)
-        OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy)
+        OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy, divider = result.omega6Adequacy != null)
+        OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy, divider = false)
         InsightGap()
         if (result.omega3Adequacy?.let { it.targetLow != it.targetHigh } == true) {
             InsightNote(stringResource(R.string.insights_adequacy_set_sex))
@@ -67,6 +67,7 @@ private fun OmegaAdequacyRow(
     nutrientKey: String,
     intake: Double,
     adequacy: AdequacyAssessment?,
+    divider: Boolean,
 ) {
     adequacy ?: return
     val reference =
@@ -84,6 +85,7 @@ private fun OmegaAdequacyRow(
         color = if (adequacy.verdict == "no_conclusion") Ledger.colors.tertiary else Ledger.colors.ink,
         caption = verdictLabel(adequacy.verdict),
         captionStyle = Ledger.type.label,
+        divider = divider,
     )
 }
 

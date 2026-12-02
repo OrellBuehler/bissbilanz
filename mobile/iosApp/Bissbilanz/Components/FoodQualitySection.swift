@@ -39,6 +39,7 @@ struct FoodQualityRows: View {
                 FoodIngredientsRow(text: ingredients)
             }
         }
+        .ledgerHidingLastDivider()
     }
 }
 

@@ -290,7 +290,7 @@
 			>
 				{m.landing_features_title()}
 			</h2>
-			<ul class="grid border-t-[1.5px] border-ink sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
+			<ul class="grid border-t-[1.5px] border-rule sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
 				{#each features as feature (feature.title)}
 					{@const Icon = feature.icon}
 					<li class="flex gap-3.5 border-b border-hairline py-5">
@@ -324,7 +324,7 @@
 					{m.landing_apps_subtitle()}
 				</p>
 			</div>
-			<ul class="grid gap-x-10 border-t-[1.5px] border-ink sm:grid-cols-3">
+			<ul class="grid gap-x-10 border-t-[1.5px] border-rule sm:grid-cols-3">
 				{#each apps as app (app.title)}
 					{@const Icon = app.icon}
 					<li class="flex flex-col gap-3 border-b border-hairline py-6">
@@ -349,7 +349,7 @@
 	<!-- Closing call to action. -->
 	<section class="pt-6 pb-20" aria-labelledby="cta-title">
 		<div class="mx-auto max-w-5xl px-6">
-			<div class="flex flex-col gap-6 border-t-[1.5px] border-ink pt-12">
+			<div class="flex flex-col gap-6 border-t-[1.5px] border-rule pt-12">
 				<h2
 					id="cta-title"
 					class="text-[2rem] leading-tight font-semibold tracking-[-0.035em] text-ink sm:text-[2.75rem]"

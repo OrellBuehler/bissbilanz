@@ -291,7 +291,6 @@ fun SupplementEditSheet(
                 checked = isActive,
                 onCheckedChange = { isActive = it },
             )
-            HairlineRule()
 
             // Schedule
             Spacer(Modifier.height(Dimens.CardGap))
@@ -340,6 +339,7 @@ fun SupplementEditSheet(
                 options = timeOptions.map { timeOfDayDisplayName(it) to it },
                 selected = timeOfDay,
                 onSelect = { timeOfDay = it },
+                divider = false,
             )
 
             Spacer(Modifier.height(Dimens.CardGap))
@@ -511,7 +511,7 @@ private fun ReminderTimesSection(
     }
 
     if (times.isEmpty()) {
-        LedgerRow(label = stringResource(R.string.supplement_reminders_none), labelColor = Ledger.colors.secondary)
+        LedgerRow(label = stringResource(R.string.supplement_reminders_none), labelColor = Ledger.colors.secondary, divider = false)
     } else {
         times.forEachIndexed { index, time ->
             LedgerRow(
@@ -519,6 +519,7 @@ private fun ReminderTimesSection(
                 labelStyle = Ledger.type.rowValueLarge,
                 onClick = { editingIndex = index },
                 minHeight = Dimens.FieldHeight,
+                divider = index != times.lastIndex,
                 trailing = {
                     HeaderIconAction(
                         Icons.Default.Close,

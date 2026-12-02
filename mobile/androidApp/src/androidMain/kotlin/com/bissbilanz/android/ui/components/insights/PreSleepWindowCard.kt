@@ -47,6 +47,7 @@ fun PreSleepWindowCard(summary: MealTimingSummary?) {
                     else -> Ledger.colors.destructive
                 },
             minHeight = 36.dp,
+            divider = false,
         )
     }
 }

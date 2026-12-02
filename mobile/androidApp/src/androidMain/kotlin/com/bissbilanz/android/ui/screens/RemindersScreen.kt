@@ -172,9 +172,8 @@ fun RemindersScreen(navController: NavController) {
                 SettingsSection(stringResource(R.string.reminders_list_title)) {
                     if (reminders.isEmpty()) {
                         SettingCaption(stringResource(R.string.reminders_empty), Modifier.padding(vertical = 12.dp))
-                        HairlineRule()
                     } else {
-                        reminders.forEach { reminder ->
+                        reminders.forEachIndexed { index, reminder ->
                             ReminderRow(
                                 reminder = reminder,
                                 onClick = {
@@ -184,6 +183,7 @@ fun RemindersScreen(navController: NavController) {
                                 onToggle = {
                                     viewModel.updateReminder(reminder.id, ReminderUpdate(enabled = !reminder.enabled))
                                 },
+                                divider = index != reminders.lastIndex,
                             )
                         }
                     }
@@ -198,9 +198,8 @@ fun RemindersScreen(navController: NavController) {
                             stringResource(R.string.reminders_supplements_empty),
                             Modifier.padding(vertical = 12.dp),
                         )
-                        HairlineRule()
                     } else {
-                        supplementReminders.forEach { supplement ->
+                        supplementReminders.forEachIndexed { index, supplement ->
                             SettingNavRow(
                                 label = supplement.name,
                                 value = supplement.reminderTimes.orEmpty().joinToString(", "),
@@ -210,6 +209,7 @@ fun RemindersScreen(navController: NavController) {
                                         ?.savedStateHandle
                                         ?.set(NAV_KEY_EDIT_SUPPLEMENT_ID, supplement.id)
                                 },
+                                divider = index != supplementReminders.lastIndex,
                             )
                         }
                     }
@@ -227,6 +227,7 @@ fun RemindersScreen(navController: NavController) {
                             snoozeMinutes = minutes
                             reminderPrefs.snoozeMinutes = minutes
                         },
+                        divider = false,
                     )
 
                     SettingCaption(
@@ -254,6 +255,7 @@ private fun ReminderRow(
     reminder: Reminder,
     onClick: () -> Unit,
     onToggle: () -> Unit,
+    divider: Boolean,
 ) {
     val dayLabels = weekdayLabels()
     val days =
@@ -301,6 +303,6 @@ private fun ReminderRow(
             }
             Switch(checked = reminder.enabled, onCheckedChange = { onToggle() })
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }

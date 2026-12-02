@@ -637,8 +637,8 @@ fun NutrientCategoryCard(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title)
-        nutrients.forEach { (label, valueUnit) ->
-            MacroRow(label, valueUnit.first, valueUnit.second)
+        nutrients.forEachIndexed { index, (label, valueUnit) ->
+            MacroRow(label, valueUnit.first, valueUnit.second, divider = index != nutrients.lastIndex)
         }
     }
 }
@@ -810,11 +810,13 @@ fun MacroRow(
     value: Double,
     unit: String,
     @Suppress("UNUSED_PARAMETER") color: Color = Ledger.colors.ink,
+    divider: Boolean = true,
 ) {
     LedgerRow(
         label = label,
         value = "${formatLocalizedNumber(value, if (value < 10) 1 else 0)} $unit",
         minHeight = 38.dp,
+        divider = divider,
     )
 }
 
@@ -831,18 +833,26 @@ fun FoodQualityCard(food: Food) {
 
     Spacer(modifier = Modifier.height(Dimens.CardGap))
     SectionHeader(stringResource(R.string.food_detail_quality))
+    val hasNova = food.novaGroup in 1..4
+    val hasAdditives = !food.additives.isNullOrEmpty()
+    val hasIngredients = !food.ingredientsText.isNullOrBlank()
+    val hasBarcode = food.barcode != null
     food.nutriScore?.let { score ->
-        LedgerRow(label = stringResource(R.string.food_detail_nutriscore), trailing = { NutriScoreLetters(score) })
+        LedgerRow(
+            label = stringResource(R.string.food_detail_nutriscore),
+            divider = hasNova || hasAdditives || hasIngredients || hasBarcode,
+            trailing = { NutriScoreLetters(score) },
+        )
     }
-    food.novaGroup?.let { group -> NovaGroupRow(group) }
-    if (!food.additives.isNullOrEmpty()) {
-        AdditivesSection(food.additives!!)
+    food.novaGroup?.let { group -> NovaGroupRow(group, divider = hasAdditives || hasIngredients || hasBarcode) }
+    if (hasAdditives) {
+        AdditivesSection(food.additives!!, divider = hasIngredients || hasBarcode)
     }
     food.ingredientsText?.takeIf { it.isNotBlank() }?.let { text ->
-        IngredientsSection(text)
+        IngredientsSection(text, divider = hasBarcode)
     }
     food.barcode?.let { barcode ->
-        LedgerRow(label = stringResource(R.string.food_detail_barcode), value = barcode)
+        LedgerRow(label = stringResource(R.string.food_detail_barcode), value = barcode, divider = false)
     }
 }
 
@@ -874,7 +884,10 @@ private fun NutriScoreLetters(score: String) {
 }
 
 @Composable
-private fun NovaGroupRow(group: Int) {
+private fun NovaGroupRow(
+    group: Int,
+    divider: Boolean,
+) {
     val description =
         when (group) {
             1 -> stringResource(R.string.food_detail_nova_1)
@@ -886,6 +899,7 @@ private fun NovaGroupRow(group: Int) {
     LedgerRow(
         label = stringResource(R.string.food_detail_nova_group),
         suffix = description,
+        divider = divider,
         trailing = {
             Box(
                 modifier =
@@ -907,7 +921,10 @@ private fun NovaGroupRow(group: Int) {
 }
 
 @Composable
-private fun AdditivesSection(additives: List<String>) {
+private fun AdditivesSection(
+    additives: List<String>,
+    divider: Boolean,
+) {
     LedgerRow(
         label = stringResource(R.string.food_detail_additives),
         value = additives.size.toString(),
@@ -918,7 +935,7 @@ private fun AdditivesSection(additives: List<String>) {
             Text(formatAdditive(additive), style = Ledger.type.label, color = Ledger.colors.secondary)
         }
     }
-    HairlineRule()
+    if (divider) HairlineRule()
 }
 
 private fun formatAdditive(raw: String): String {
@@ -936,7 +953,10 @@ private fun formatAdditive(raw: String): String {
 }
 
 @Composable
-private fun IngredientsSection(text: String) {
+private fun IngredientsSection(
+    text: String,
+    divider: Boolean,
+) {
     var expanded by remember { mutableStateOf(false) }
     val isLong = text.length > 150
 
@@ -973,5 +993,5 @@ private fun IngredientsSection(text: String) {
             overflow = TextOverflow.Ellipsis,
         )
     }
-    HairlineRule()
+    if (divider) HairlineRule()
 }

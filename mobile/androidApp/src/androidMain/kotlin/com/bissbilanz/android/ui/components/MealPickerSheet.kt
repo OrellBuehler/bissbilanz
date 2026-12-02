@@ -249,7 +249,7 @@ fun MealPickerSheet(
             if (showMealPicker || showDateTimeNotes) {
                 SectionHeader(stringResource(R.string.ledger_foods_details))
                 if (showMealPicker) {
-                    MealRow(selected = selectedMeal, onSelect = { selectedMeal = it })
+                    MealRow(selected = selectedMeal, onSelect = { selectedMeal = it }, divider = showDateTimeNotes)
                 }
                 if (showDateTimeNotes) {
                     PickerRow(
@@ -266,6 +266,7 @@ fun MealPickerSheet(
                             eatenMinute = minute
                         },
                         modifier = Modifier.fillMaxWidth(),
+                        divider = false,
                     )
                     Spacer(Modifier.height(Dimens.CardGap))
                     LedgerTextArea(
@@ -318,6 +319,7 @@ private fun AmountModeToggle(
 private fun MealRow(
     selected: String,
     onSelect: (String) -> Unit,
+    divider: Boolean,
 ) {
     ChoiceRow(
         label = stringResource(R.string.meal_picker_meal_label),
@@ -325,5 +327,6 @@ private fun MealRow(
         options = mealTypes.map { mealTypeDisplayName(it) to it },
         selected = selected,
         onSelect = onSelect,
+        divider = divider,
     )
 }

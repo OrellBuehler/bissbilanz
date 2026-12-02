@@ -49,12 +49,14 @@ fun SodiumWeightCard(
             label = stringResource(R.string.insights_sodium_high_days),
             value = "${result.highSodiumDays}",
             minHeight = 36.dp,
+            divider = result.avgWeightDeltaAfterHighSodium != null,
         )
         result.avgWeightDeltaAfterHighSodium?.let { delta ->
             LedgerRow(
                 label = stringResource(R.string.insights_sodium_next_day_label),
                 value = stringResource(R.string.weight_kg_value, signedNumber(delta, 2)),
                 minHeight = 36.dp,
+                divider = false,
             )
         }
         InsightBasisNote(InsightKind.SODIUM_WEIGHT, rangeDays)

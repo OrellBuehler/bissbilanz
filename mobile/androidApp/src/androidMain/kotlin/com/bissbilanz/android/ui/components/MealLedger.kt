@@ -17,7 +17,7 @@ import com.bissbilanz.util.resolvedCalories
 import com.bissbilanz.util.resolvedName
 
 /**
- * One meal of a day as a ledger: the meal name and its kcal total over an ink rule (with an
+ * One meal of a day as a ledger: the meal name and its kcal total over a rule (with an
  * accent "+" that logs to this meal), then one 40dp row per entry with its servings suffix
  * ("1.2×") and calories. A meal with nothing logged is just its header.
  */
@@ -45,7 +45,7 @@ fun MealLedger(
         } else {
             SectionHeader(title = name, value = total.formatAsInt()) { add() }
         }
-        entries.forEach { entry ->
+        entries.forEachIndexed { index, entry ->
             // Keyed so a delete or an insert moves each row's remembered state with
             // it instead of leaving it behind in a slot the next entry now occupies.
             key(entry.id) {
@@ -54,6 +54,7 @@ fun MealLedger(
                     suffix = entry.servings.takeIf { it != 1.0 }?.let { "${formatServings(it)}×" },
                     value = entry.resolvedCalories().formatAsInt(),
                     onClick = { onEntryClick(entry) },
+                    divider = index != entries.lastIndex,
                 )
             }
         }

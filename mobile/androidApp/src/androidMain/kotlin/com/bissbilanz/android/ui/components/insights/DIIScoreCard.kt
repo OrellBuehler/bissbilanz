@@ -66,11 +66,13 @@ fun DIIScoreCard(result: DIIResult) {
         )
         if (result.contributors.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            result.contributors.take(3).forEach { contributor ->
+            val shown = result.contributors.take(3)
+            shown.forEachIndexed { index, contributor ->
                 LedgerRow(
                     label = nutrientDisplayName(contributor.nutrient),
                     value = signedNumber(contributor.impact, 2),
                     minHeight = 36.dp,
+                    divider = index != shown.lastIndex,
                 )
             }
         }

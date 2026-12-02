@@ -34,6 +34,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -764,4 +766,27 @@ fun LinkAction(
         if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(text, style = Ledger.type.labelMedium, color = tint, maxLines = 2)
     }
+}
+
+/** The tick box of a checklist row: an empty box outlined in the secondary colour, a ticked one solid ink. */
+@Composable
+fun LedgerCheckbox(
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Checkbox(
+        checked = checked,
+        onCheckedChange = null,
+        modifier = modifier,
+        enabled = enabled,
+        colors =
+            CheckboxDefaults.colors(
+                checkedColor = Ledger.colors.ink,
+                uncheckedColor = Ledger.colors.secondary,
+                checkmarkColor = Ledger.colors.onInk,
+                disabledCheckedColor = Ledger.colors.tertiary,
+                disabledUncheckedColor = Ledger.colors.tertiary,
+            ),
+    )
 }

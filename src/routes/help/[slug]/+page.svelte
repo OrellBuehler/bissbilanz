@@ -79,7 +79,7 @@
 		{#if prevGuide || nextGuide}
 			<nav
 				aria-label={m.help_index_title()}
-				class="grid grid-cols-2 gap-6 border-t-[1.5px] border-ink pt-4"
+				class="grid grid-cols-2 gap-6 border-t-[1.5px] border-rule pt-4"
 			>
 				{#if prevGuide}
 					<a

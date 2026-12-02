@@ -193,7 +193,7 @@ struct EnhanceRunningSection: View {
     let note: String
 
     var body: some View {
-        LedgerFormSection(L10n.ledgerStatusGroup, footer: note) {
+        LedgerFormSection(L10n.ledgerStatusGroup, footer: note, endsOnRow: true) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     ProgressView()
@@ -233,7 +233,7 @@ struct EnhanceIdleSection: View {
     var summaryImage: String?
 
     var body: some View {
-        LedgerFormSection(L10n.ledgerStatusGroup) {
+        LedgerFormSection(L10n.ledgerStatusGroup, endsOnRow: true) {
             if let candidates {
                 Text(candidates)
                     .ledgerType(.bodyDense)

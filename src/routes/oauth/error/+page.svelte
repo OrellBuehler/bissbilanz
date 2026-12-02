@@ -37,7 +37,7 @@
 		</div>
 
 		<div class="flex flex-col gap-4">
-			<p class="type-body border-t-[1.5px] border-ink pt-4 text-ink">{message}</p>
+			<p class="type-body border-t-[1.5px] border-rule pt-4 text-ink">{message}</p>
 			{#if detail}
 				<CodeBlock value={detail} label={m.oauth_error_description()} />
 			{/if}

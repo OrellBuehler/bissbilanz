@@ -234,7 +234,11 @@ private struct FastingActiveSection: View {
                 title: { L10n.fastingTargetHours($0) }
             )
             .ledgerDivider()
-            FastingValueRow(label: L10n.fastingEnds, value: DateFormatting.timeString(from: session.targetEndDate)) {
+            FastingValueRow(
+                label: L10n.fastingEnds,
+                value: DateFormatting.timeString(from: session.targetEndDate),
+                showsDivider: false
+            ) {
                 EmptyView()
             }
         }
@@ -291,6 +295,7 @@ private struct FastingElapsedFigure: View {
 private struct FastingValueRow<Accessory: View>: View {
     let label: String
     let value: String
+    var showsDivider = true
     @ViewBuilder let accessory: Accessory
 
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = 48
@@ -310,7 +315,7 @@ private struct FastingValueRow<Accessory: View>: View {
         }
         .frame(minHeight: minHeight)
         .contentShape(Rectangle())
-        .ledgerDivider()
+        .ledgerDivider(showsDivider)
     }
 }
 
@@ -404,7 +409,8 @@ private struct FastingStartTimeRow: View {
                     } label: {
                         FastingValueRow(
                             label: L10n.fastingStartedAt,
-                            value: FastingFormatting.startLabel(start)
+                            value: FastingFormatting.startLabel(start),
+                            showsDivider: false
                         ) {
                             Image(systemName: "pencil")
                                 .font(.ledger(.footnote, weight: .semibold))
@@ -443,7 +449,7 @@ private struct FastingStartTimeRow: View {
                     customStart = Date()
                     showsPicker = true
                 } label: {
-                    FastingValueRow(label: L10n.fastingStartedAt, value: L10n.fastingStartNow) {
+                    FastingValueRow(label: L10n.fastingStartedAt, value: L10n.fastingStartNow, showsDivider: false) {
                         Image(systemName: "pencil")
                             .font(.ledger(.footnote, weight: .semibold))
                             .foregroundStyle(Ledger.secondary)
@@ -492,7 +498,6 @@ private struct FastingNote: View {
     var body: some View {
         LedgerFormNote(text, systemImage: systemImage)
             .padding(.bottom, 12)
-            .ledgerDivider()
     }
 }
 
@@ -505,10 +510,15 @@ private struct FastingHistorySection: View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerSectionHeader(L10n.history)
             if history.isEmpty {
-                LedgerRow(label: L10n.fastingNoHistory, value: "", labelColor: Ledger.secondary)
+                LedgerRow(label: L10n.fastingNoHistory, value: "", labelColor: Ledger.secondary, showsDivider: false)
             } else {
                 ForEach(Array(history.prefix(15))) { session in
-                    FastingHistoryRow(session: session, onEdit: onEdit, onDelete: onDelete)
+                    FastingHistoryRow(
+                        session: session,
+                        showsDivider: session.id != history.prefix(15).last?.id,
+                        onEdit: onEdit,
+                        onDelete: onDelete
+                    )
                 }
                 Text(L10n.fastingHistoryHint)
                     .ledgerType(.label)
@@ -524,6 +534,7 @@ private struct FastingHistorySection: View {
 /// target.
 private struct FastingHistoryRow: View {
     let session: FastingSession
+    let showsDivider: Bool
     let onEdit: (FastingSession) -> Void
     let onDelete: (FastingSession) -> Void
 
@@ -568,7 +579,7 @@ private struct FastingHistoryRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.ledgerPress)
-        .ledgerDivider()
+        .ledgerDivider(showsDivider)
         .accessibilityElement(children: .combine)
         .contextMenu {
             Button {

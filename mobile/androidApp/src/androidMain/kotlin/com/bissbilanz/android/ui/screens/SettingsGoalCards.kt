@@ -206,6 +206,7 @@ private fun DerivedGoalRow(
 internal fun BiologicalSexRow(
     prefs: Preferences?,
     onSelect: (GenPreferencesUpdate.BiologicalSex?) -> Unit,
+    divider: Boolean = true,
 ) {
     val sexOptions =
         listOf(
@@ -219,6 +220,7 @@ internal fun BiologicalSexRow(
         selectedLabel = (sexOptions.firstOrNull { it.second?.value == prefs?.biologicalSex?.value } ?: sexOptions.first()).first,
         options = sexOptions,
         onSelect = onSelect,
+        divider = divider,
     )
 }
 
@@ -238,6 +240,7 @@ internal fun ActivityGoalAdjustmentSection(
             supportingText = stringResource(R.string.settings_activity_goal_adjustment_desc),
             checked = prefs?.activityGoalAdjustment ?: false,
             onCheckedChange = { onAdjustmentChange(it) },
+            divider = prefs?.activityGoalAdjustment == true,
         )
         if (prefs?.activityGoalAdjustment == true) {
             var creditDraft by
@@ -252,6 +255,7 @@ internal fun ActivityGoalAdjustmentSection(
                 onValueChangeFinished = { onCreditPercentChange(creditDraft) },
                 valueRange = 0f..100f,
                 steps = 19,
+                divider = false,
             )
         }
     }

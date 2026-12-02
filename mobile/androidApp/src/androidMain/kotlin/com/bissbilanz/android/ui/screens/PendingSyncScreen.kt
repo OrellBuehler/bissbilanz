@@ -2,7 +2,7 @@ package com.bissbilanz.android.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
@@ -126,7 +126,7 @@ fun PendingSyncScreen(navController: NavController) {
                             )
                         }
                     }
-                    items(parked, key = { "parked-${it.id}" }) { request ->
+                    itemsIndexed(parked, key = { _, request -> "parked-${request.id}" }) { index, request ->
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                             Text(
                                 stringResource(labelFor(request.operation)),
@@ -153,7 +153,7 @@ fun PendingSyncScreen(navController: NavController) {
                                     color = Ledger.colors.destructive,
                                 )
                             }
-                            HairlineRule()
+                            if (index != parked.lastIndex) HairlineRule()
                         }
                     }
                     item(key = "parked-gap") { Spacer(modifier = Modifier.height(Dimens.CardGap + 8.dp)) }
@@ -163,7 +163,7 @@ fun PendingSyncScreen(navController: NavController) {
                     item(key = "waiting-header") {
                         SectionHeader(stringResource(R.string.pending_sync_waiting_title), value = waiting.size.toString())
                     }
-                    items(waiting, key = { it.id }) { request ->
+                    itemsIndexed(waiting, key = { _, request -> request.id }) { index, request ->
                         LedgerRow(
                             label = stringResource(labelFor(request.operation)),
                             value =
@@ -175,6 +175,7 @@ fun PendingSyncScreen(navController: NavController) {
                             valueStyle = Ledger.type.label,
                             valueColor = Ledger.colors.warning,
                             minHeight = Dimens.RowHeight + 4.dp,
+                            divider = index != waiting.lastIndex,
                         )
                     }
                 }

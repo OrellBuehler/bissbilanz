@@ -48,8 +48,9 @@
 </script>
 
 <div
+	data-section-header
 	class={cn(
-		'flex min-h-9 items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2',
+		'flex min-h-9 items-end justify-between gap-3 border-b-[1.5px] border-rule pb-2',
 		className
 	)}
 >

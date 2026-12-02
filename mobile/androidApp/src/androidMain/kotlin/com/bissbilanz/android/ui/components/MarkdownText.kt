@@ -49,7 +49,7 @@ import com.bissbilanz.android.util.MdSpan
 /**
  * Renders the Markdown of an assistant answer with native text, see [Markdown], set the
  * Ledger way: Geist text with every number in Geist Mono, links in the accent colour, code on
- * the raised fill, and pipe tables ([MarkdownTables]) as ledgers with an ink rule under the
+ * the raised fill, and pipe tables ([MarkdownTables]) as ledgers with a rule under the
  * header and right-aligned mono numbers.
  */
 @Composable
@@ -138,7 +138,7 @@ private fun MarkdownBlock(
 }
 
 /**
- * A pipe table as a ledger: header in 12sp semibold secondary over the 1.5dp ink rule, rows
+ * A pipe table as a ledger: header in 12sp semibold secondary over the 1.5dp rule, rows
  * on hairlines, numeric columns right-aligned in mono. Columns get their natural width and
  * the spare room goes to the text columns; a table wider than the screen scrolls sideways.
  */
@@ -208,7 +208,7 @@ private fun MarkdownTable(
                     )
                 }
             }
-            HorizontalDivider(modifier = Modifier.width(total), thickness = Dimens.StrongRule, color = Ledger.colors.ink)
+            HorizontalDivider(modifier = Modifier.width(total), thickness = Dimens.StrongRule, color = Ledger.colors.rule)
             table.rows.forEach { row ->
                 Row(
                     modifier = Modifier.width(total).heightIn(min = Dimens.RowHeightCompact).padding(vertical = 8.dp),

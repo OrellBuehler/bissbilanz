@@ -37,11 +37,12 @@ fun NutrientAdequacyCard(
         val adequate = adequacy.count { it.ratio >= ADEQUATE }
         InsightFigure("$adequate/${adequacy.size}", stringResource(R.string.insights_adequacy_figure_label))
         InsightGap(8.dp)
-        adequacy.forEach { (rda, ratio) ->
+        adequacy.forEachIndexed { index, (rda, ratio) ->
             InsightBarRow(
                 label = nutrientDisplayName(rda.nutrientKey),
                 value = "${(ratio * 100).roundToInt()}%",
                 progress = ratio.coerceIn(0.0, 1.0).toFloat(),
+                divider = index != adequacy.lastIndex,
                 valueColor =
                     when {
                         ratio < LOW -> Ledger.colors.destructive

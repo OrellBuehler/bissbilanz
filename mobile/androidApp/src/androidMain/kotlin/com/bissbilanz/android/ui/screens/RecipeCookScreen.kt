@@ -26,8 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -68,6 +66,7 @@ import com.bissbilanz.android.ui.components.BottomActionBar
 import com.bissbilanz.android.ui.components.Eyebrow
 import com.bissbilanz.android.ui.components.FoodImage
 import com.bissbilanz.android.ui.components.HairlineRule
+import com.bissbilanz.android.ui.components.LedgerCheckbox
 import com.bissbilanz.android.ui.components.LoadingScreen
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
@@ -372,16 +371,7 @@ private fun IngredientsPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Checkbox(
-                    checked = isChecked,
-                    onCheckedChange = null,
-                    colors =
-                        CheckboxDefaults.colors(
-                            checkedColor = Ledger.colors.ink,
-                            uncheckedColor = Ledger.colors.ink,
-                            checkmarkColor = Ledger.colors.onInk,
-                        ),
-                )
+                LedgerCheckbox(checked = isChecked)
                 Text(
                     foodNames[ingredient.foodId] ?: unknownFood,
                     style = Ledger.type.body,
@@ -397,7 +387,7 @@ private fun IngredientsPage(
                     maxLines = 1,
                 )
             }
-            HairlineRule()
+            if (position != ingredients.lastIndex) HairlineRule()
         }
     }
 }

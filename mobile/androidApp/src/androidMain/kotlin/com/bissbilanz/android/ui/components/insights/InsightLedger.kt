@@ -48,7 +48,7 @@ import kotlin.math.abs
 /**
  * A ledger row with a thin bar under it: [label] (with an optional 13sp [suffix]) left, a mono
  * [value] right, then a 4dp bar filled to [progress] in [color] on a hairline track, an
- * optional mono [caption] and the hairline. Used where every row of a ledger has its own
+ * optional mono [caption] and the hairline (unless [divider] is off, for the last row of a ledger). Used where every row of a ledger has its own
  * share or score: goal adherence, nutrient adequacy, a macro's top sources, caffeine by hour.
  */
 @Composable
@@ -64,6 +64,7 @@ fun InsightBarRow(
     labelStyle: TextStyle = Ledger.type.bodyDense,
     captionStyle: TextStyle = Ledger.type.meta,
     onClick: (() -> Unit)? = null,
+    divider: Boolean = true,
     leading: (@Composable RowScope.() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -103,7 +104,7 @@ fun InsightBarRow(
             }
             trailing?.invoke(this)
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }
 
@@ -141,7 +142,7 @@ fun CorrelationLedger(
     InsightGap()
     CorrelationScale(top.correlation.r, stringResource(R.string.insights_correlation_scale_description, topText))
     InsightGap(8.dp)
-    correlations.forEach { nc ->
+    correlations.forEachIndexed { index, nc ->
         val strong = abs(nc.correlation.r) >= 0.5
         LedgerRow(
             label = nutrientDisplayName(nc.nutrientKey),
@@ -149,6 +150,7 @@ fun CorrelationLedger(
             valueStyle = if (strong) Ledger.type.rowTotal else Ledger.type.rowValue,
             valueColor = if (strong) Ledger.colors.ink else Ledger.colors.secondary,
             minHeight = 36.dp,
+            divider = index != correlations.lastIndex,
         )
     }
 }

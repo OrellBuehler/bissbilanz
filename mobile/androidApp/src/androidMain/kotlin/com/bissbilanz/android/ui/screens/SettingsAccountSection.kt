@@ -101,6 +101,7 @@ internal fun AccountSection(
                 label = stringResource(R.string.settings_delete_account),
                 onClick = onDeleteAccount,
                 color = Ledger.colors.destructive,
+                divider = false,
             )
         }
     }
@@ -125,6 +126,7 @@ internal fun HelpSection(onShowTipsAgain: () -> Unit) {
             label = stringResource(R.string.settings_privacy_policy),
             onClick = { uriHandler.openUri("https://bissbilanz.orellbuehler.ch/privacy") },
             trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+            divider = false,
         )
         Text(
             stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),

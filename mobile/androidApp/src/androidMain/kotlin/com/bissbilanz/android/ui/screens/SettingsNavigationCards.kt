@@ -57,7 +57,7 @@ internal fun SettingsDestinationSections(
         SettingNavRow(stringResource(R.string.food_search_title), { open("foods") })
         SettingNavRow(stringResource(R.string.favorites_title), { open("favorites") })
         SettingNavRow(stringResource(R.string.recipe_list_title), { open("recipes") })
-        SettingNavRow(stringResource(R.string.recipe_suggestions_title), { open("recipe-suggestions") })
+        SettingNavRow(stringResource(R.string.recipe_suggestions_title), { open("recipe-suggestions") }, divider = false)
     }
 
     SettingsSection(stringResource(R.string.settings_section_tracking)) {
@@ -65,21 +65,21 @@ internal fun SettingsDestinationSections(
         SettingNavRow(stringResource(R.string.sleep_section_title), { open("sleep") })
         SettingNavRow(stringResource(R.string.fasting_title), { open("fasting") })
         SettingNavRow(stringResource(R.string.chart_supplements), { open("supplements") })
-        SettingNavRow(stringResource(R.string.reminders_title), { push("reminders") })
+        SettingNavRow(stringResource(R.string.reminders_title), { push("reminders") }, divider = false)
     }
 
     SettingsSection(stringResource(R.string.settings_section_analysis)) {
         SettingNavRow(stringResource(R.string.settings_nav_insights), { open("insights") })
-        SettingNavRow(stringResource(R.string.settings_nav_calendar), { open("calendar") })
+        SettingNavRow(stringResource(R.string.settings_nav_calendar), { open("calendar") }, divider = !isLocalMode)
         if (!isLocalMode) {
-            SettingNavRow(stringResource(R.string.maintenance_title), { push("maintenance") })
+            SettingNavRow(stringResource(R.string.maintenance_title), { push("maintenance") }, divider = false)
         }
     }
 
     if (healthAvailable || !isLocalMode) {
         SettingsSection(stringResource(R.string.settings_section_integrations)) {
             if (healthAvailable) {
-                SettingNavRow(stringResource(R.string.health_connect_title), { push("health") })
+                SettingNavRow(stringResource(R.string.health_connect_title), { push("health") }, divider = !isLocalMode)
             }
             // The queue, the chat and the assistant connection only exist server-side, so
             // they have no meaning in Local mode.
@@ -87,7 +87,7 @@ internal fun SettingsDestinationSections(
                 SettingNavRow(stringResource(R.string.connect_assistant_title), { push("connect-claude") })
                 SettingNavRow(stringResource(R.string.ai_tasks_title), { open("ai-tasks") })
                 SettingNavRow(stringResource(R.string.chat_title), { open("chat") })
-                SettingNavRow(stringResource(R.string.enhance_foods_title), { push("enhance-foods") })
+                SettingNavRow(stringResource(R.string.enhance_foods_title), { push("enhance-foods") }, divider = false)
             }
         }
     }
@@ -112,6 +112,7 @@ internal fun NavigationTabsSection(
     ) {
         SettingSubheader(stringResource(R.string.settings_nav_tabs_chosen))
         HairlineRule()
+        val available = NavTabs.CANDIDATES - tabs.toSet()
         val moveUpLabel = stringResource(R.string.settings_nav_tabs_move_up)
         val moveDownLabel = stringResource(R.string.settings_nav_tabs_move_down)
         ReorderableColumn(
@@ -133,6 +134,7 @@ internal fun NavigationTabsSection(
                         label = label,
                         hint = if (NavTabs.isAllowed(id, signedIn)) null else stringResource(R.string.settings_nav_tabs_after_sign_in),
                         lifted = isDragging,
+                        divider = index != tabs.lastIndex || available.isNotEmpty(),
                         modifier =
                             Modifier.semantics {
                                 customActions =
@@ -170,7 +172,6 @@ internal fun NavigationTabsSection(
             }
         }
 
-        val available = NavTabs.CANDIDATES - tabs.toSet()
         if (available.isNotEmpty()) {
             SettingSubheader(stringResource(R.string.settings_nav_tabs_available))
             if (tabs.size >= NavTabs.MAX) {
@@ -180,13 +181,14 @@ internal fun NavigationTabsSection(
                 )
             }
             HairlineRule()
-            available.forEach { id ->
+            available.forEachIndexed { index, id ->
                 val screen = tabScreen(id)
                 val label = stringResource(screen.titleRes)
                 val canAdd = NavTabs.canAdd(tabs, id, signedIn)
                 NavTabRow(
                     label = label,
                     hint = if (NavTabs.isAllowed(id, signedIn)) null else stringResource(R.string.settings_nav_tabs_requires_sign_in),
+                    divider = index != available.lastIndex,
                 ) {
                     HeaderIconAction(
                         icon = Icons.Default.Add,
@@ -213,6 +215,7 @@ internal fun NavigationTabsSection(
             selectedLabel = landingOptions.first { it.second == selectedLanding }.first,
             options = landingOptions,
             onSelect = onLandingChange,
+            divider = false,
         )
     }
 }
@@ -228,6 +231,7 @@ private fun NavTabRow(
     hint: String?,
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
+    divider: Boolean = true,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val dimmed = hint != null
@@ -257,6 +261,10 @@ private fun NavTabRow(
             }
             actions()
         }
-        if (lifted) Spacer(Modifier.height(Dimens.Hairline)) else HairlineRule()
+        if (lifted) {
+            Spacer(Modifier.height(Dimens.Hairline))
+        } else if (divider) {
+            HairlineRule()
+        }
     }
 }

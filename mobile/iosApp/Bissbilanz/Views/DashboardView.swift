@@ -402,7 +402,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var fastingSection: some View {
         if selectedDate.isToday {
-            DashboardFastingCard()
+            DashboardFastingCard(showsDivider: totalCalories == 0 && !refreshFailed)
         }
         if totalCalories == 0, !refreshFailed {
             fastingDayToggleCard

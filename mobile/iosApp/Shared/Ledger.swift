@@ -21,6 +21,7 @@ enum LedgerPalette {
     static let secondary = LedgerTone(light: 0x5B6470, dark: 0x9BA4AF, lightHigh: 0x3E4650, darkHigh: 0xC2C9D1)
     static let tertiary = LedgerTone(light: 0x9AA2AC, dark: 0x5D6672, lightHigh: 0x6B737D, darkHigh: 0x8A939E)
     static let hairline = LedgerTone(light: 0xE6E9ED, dark: 0x252A31, lightHigh: 0xA9B0B8, darkHigh: 0x535B66)
+    static let rule = LedgerTone(light: 0x0E1116, dark: 0x717A86, lightHigh: 0x0E1116, darkHigh: 0xF2F4F6)
     static let raised = LedgerTone(light: 0xF3F5F7, dark: 0x171B20)
     static let accent = LedgerTone(light: 0x1D4ED8, dark: 0x7CA8FF)
     static let onAccent = LedgerTone(light: 0xFFFFFF, dark: 0x0C0E11)
@@ -62,6 +63,8 @@ enum Ledger {
     static let tertiary = color(LedgerPalette.tertiary)
     /// Row dividers, bar tracks, the tab bar's top border.
     static let hairline = color(LedgerPalette.hairline)
+    /// The rule on a section header.
+    static let rule = color(LedgerPalette.rule)
     /// The one filled surface: the expanded row, and a text field that needs a fill.
     static let raised = color(LedgerPalette.raised)
     /// The calorie figure, "add" affordances and links.
@@ -332,6 +335,7 @@ extension Ledger {
         static var secondary: UIColor { .ledger(LedgerPalette.secondary) }
         static var tertiary: UIColor { .ledger(LedgerPalette.tertiary) }
         static var hairline: UIColor { .ledger(LedgerPalette.hairline) }
+        static var rule: UIColor { .ledger(LedgerPalette.rule) }
         static var raised: UIColor { .ledger(LedgerPalette.raised) }
         static var accent: UIColor { .ledger(LedgerPalette.accent) }
         static var onAccent: UIColor { .ledger(LedgerPalette.onAccent) }

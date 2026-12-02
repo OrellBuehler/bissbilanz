@@ -150,7 +150,7 @@ private struct CalendarMonthGrid: View {
                 }
             }
             Rectangle()
-                .fill(Ledger.ink)
+                .fill(Ledger.rule)
                 .frame(height: Ledger.Metric.rule)
             LazyVGrid(columns: columns, spacing: 0) {
                 ForEach(CalendarGrid.cells(for: month)) { cell in

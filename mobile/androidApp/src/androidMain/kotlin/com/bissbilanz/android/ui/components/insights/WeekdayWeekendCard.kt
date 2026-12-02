@@ -64,7 +64,7 @@ fun WeekdayWeekendCard(
         )
         ComparisonRow(stringResource(R.string.macro_protein), grams(result.weekday.avgProtein), grams(result.weekend.avgProtein))
         ComparisonRow(stringResource(R.string.macro_carbs), grams(result.weekday.avgCarbs), grams(result.weekend.avgCarbs))
-        ComparisonRow(stringResource(R.string.macro_fat), grams(result.weekday.avgFat), grams(result.weekend.avgFat))
+        ComparisonRow(stringResource(R.string.macro_fat), grams(result.weekday.avgFat), grams(result.weekend.avgFat), divider = false)
         if (rough) {
             InsightRoughNote(
                 stringResource(R.string.insights_rough_weekday_weekend, result.weekday.days, result.weekend.days),
@@ -109,6 +109,7 @@ private fun ComparisonRow(
     label: String,
     weekday: String,
     weekend: String,
+    divider: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -127,7 +128,7 @@ private fun ComparisonRow(
             ComparisonValue(weekday)
             ComparisonValue(weekend)
         }
-        HairlineRule()
+        if (divider) HairlineRule()
     }
 }
 

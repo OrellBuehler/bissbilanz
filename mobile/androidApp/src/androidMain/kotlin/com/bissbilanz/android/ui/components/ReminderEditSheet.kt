@@ -300,6 +300,7 @@ fun ReminderEditSheet(
                     label = stringResource(R.string.reminders_enabled),
                     checked = enabled,
                     onCheckedChange = { enabled = it },
+                    divider = false,
                 )
 
                 if (!notificationsEnabled) {

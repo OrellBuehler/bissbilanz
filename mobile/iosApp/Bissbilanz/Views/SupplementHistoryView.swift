@@ -100,6 +100,7 @@ private struct SupplementHistoryPeriod: View {
             in: startDate ... max(DateFormatting.entryDateRange.upperBound, startDate)
         )
         .ledgerListRow()
+        .ledgerGroupEnd()
     }
 }
 
@@ -123,6 +124,7 @@ private struct SupplementHistoryDay: View {
         ForEach(items) { item in
             SupplementHistoryRow(item: item)
                 .ledgerListRow()
+                .ledgerGroupEnd(item.id == items.last?.id)
         }
     }
 }
