@@ -37,7 +37,7 @@
 	const headline = $derived.by(() => {
 		const f = forecast;
 		if (!f || f.day30 === null) return m.analytics_forecast_no_data();
-		return m.analytics_forecast_headline({ weight: f.day30.toFixed(1) });
+		return m.analytics_forecast_headline({ weight: formatKg(f.day30) });
 	});
 
 	const targetProjection = $derived(
@@ -64,7 +64,7 @@
 		neutral: 'secondary'
 	};
 
-	const formatWeight = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)} kg`);
+	const formatWeight = (v: number | null) => (v === null ? '—' : `${formatKg(v)} kg`);
 
 	const rateTone = $derived<LedgerRowTone>(
 		forecast ? TONE[classifyWeightChangeTone(forecast.weeklyRate, goalDirection)] : 'secondary'
@@ -76,7 +76,7 @@
 	title={m.analytics_forecast()}
 	{headline}
 	figure={forecast && forecast.currentWeight !== null
-		? forecast.currentWeight.toFixed(1)
+		? formatKg(forecast.currentWeight)
 		: undefined}
 	figureLabel={m.ledger_day_kg()}
 	confidence={forecast?.confidence ?? 'insufficient'}

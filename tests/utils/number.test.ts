@@ -1,14 +1,26 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
 	round2,
 	roundMacroValue,
 	parseDecimalInput,
 	inputText,
+	formatNumber,
+	formatServings,
 	formatKcal,
 	formatGrams,
 	formatKg,
 	formatNutrient
 } from '../../src/lib/utils/number';
+
+const app = vi.hoisted(() => ({ locale: 'en' }));
+vi.mock('$lib/paraglide/runtime', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getLocale: () => app.locale
+}));
+
+afterEach(() => {
+	app.locale = 'en';
+});
 
 describe('round2', () => {
 	test('rounds positive numbers to 2 decimal places', () => {
@@ -104,10 +116,61 @@ describe('roundMacroValue', () => {
 	});
 });
 
+describe('formatNumber', () => {
+	test('keeps every digit with a point in English', () => {
+		expect(formatNumber(7.5)).toBe('7.5');
+		expect(formatNumber(0.33)).toBe('0.33');
+		expect(formatNumber(-1.25)).toBe('-1.25');
+	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(formatNumber(7.5)).toBe('7,5');
+		expect(formatNumber(0.33)).toBe('0,33');
+		expect(formatNumber(-1.25)).toBe('-1,25');
+	});
+
+	test('fixes the places like toFixed', () => {
+		expect(formatNumber(70, 1)).toBe('70.0');
+		expect(formatNumber(0.0321, 3)).toBe('0.032');
+		app.locale = 'de';
+		expect(formatNumber(70, 1)).toBe('70,0');
+		expect(formatNumber(0.0321, 3)).toBe('0,032');
+		expect(formatNumber(7.46, 0)).toBe('7');
+	});
+
+	test('never groups thousands, as the mobile apps print them', () => {
+		expect(formatNumber(2385)).toBe('2385');
+		expect(formatNumber(12345.6, 1)).toBe('12345.6');
+		app.locale = 'de';
+		expect(formatNumber(2385)).toBe('2385');
+		expect(formatNumber(12345.6, 1)).toBe('12345,6');
+	});
+});
+
+describe('formatServings', () => {
+	test('rounds to at most two decimals', () => {
+		expect(formatServings(1.333)).toBe('1.33');
+		expect(formatServings(1.5)).toBe('1.5');
+		expect(formatServings(2)).toBe('2');
+	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(formatServings(1.333)).toBe('1,33');
+		expect(formatServings(2)).toBe('2');
+	});
+});
+
 describe('formatKcal', () => {
 	test('rounds to the nearest whole number', () => {
 		expect(formatKcal(1234.6)).toBe('1235');
 		expect(formatKcal(1234.4)).toBe('1234');
+	});
+
+	test('stays plain digits in German', () => {
+		app.locale = 'de';
+		expect(formatKcal(2385.4)).toBe('2385');
 	});
 
 	test('handles zero and negative values', () => {
@@ -133,6 +196,12 @@ describe('formatGrams', () => {
 		expect(formatGrams(-4.24)).toBe('-4.2');
 		expect(formatGrams(-12.6)).toBe('-13');
 	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(formatGrams(4.24)).toBe('4,2');
+		expect(formatGrams(145.6)).toBe('146');
+	});
 });
 
 describe('formatKg', () => {
@@ -141,6 +210,12 @@ describe('formatKg', () => {
 		expect(formatKg(70.04)).toBe('70.0');
 		expect(formatKg(70.06)).toBe('70.1');
 	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(formatKg(76.84)).toBe('76,8');
+		expect(formatKg(70)).toBe('70,0');
+	});
 });
 
 describe('formatNutrient', () => {
@@ -148,6 +223,11 @@ describe('formatNutrient', () => {
 		expect(formatNutrient(4.24, 'g')).toBe('4.2g');
 		expect(formatNutrient(150, 'mg')).toBe('150mg');
 		expect(formatNutrient(0, 'µg')).toBe('0µg');
+	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(formatNutrient(4.24, 'g')).toBe('4,2g');
 	});
 });
 

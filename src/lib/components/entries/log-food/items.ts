@@ -1,4 +1,4 @@
-import { formatGrams } from '$lib/utils/number';
+import { formatGrams, formatNumber } from '$lib/utils/number';
 import type { DexieFood, DexieRecipe } from '$lib/db/types';
 import { cookedWeightServingSize } from '$lib/utils/recipe-yield';
 
@@ -66,7 +66,7 @@ export const amountLabel = (item: LogFoodItem, servings: number): string => {
 	if (item.servingSize && item.servingUnit) {
 		return `${formatGrams(round1(servings * item.servingSize))} ${item.servingUnit}`;
 	}
-	return `${round1(servings)} ×`;
+	return `${formatNumber(round1(servings))} ×`;
 };
 
 /** "Alpenhof · 150 g": brand and serving, the expanded row's second line. */

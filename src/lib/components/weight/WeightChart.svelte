@@ -15,6 +15,7 @@
 	import { rangeLabel } from '$lib/utils/ledger-dates';
 	import { today, daysAgo, shiftDate } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
+	import { formatKg, formatNumber } from '$lib/utils/number';
 
 	type ChartPoint = {
 		entry_date: string;
@@ -206,8 +207,8 @@
 			class="h-60 sm:h-72"
 			role="img"
 			aria-label={m.ledger_insights_weight_chart_label({
-				first: Number(firstPoint?.weight_kg ?? 0).toFixed(1),
-				last: Number(latestPoint?.weight_kg ?? 0).toFixed(1),
+				first: formatKg(Number(firstPoint?.weight_kg ?? 0)),
+				last: formatKg(Number(latestPoint?.weight_kg ?? 0)),
 				count: data.length
 			})}
 		>
@@ -227,7 +228,7 @@
 							ticks: 4,
 							// The bottom tick would sit on the first date label.
 							format: (v: number) =>
-								v === yDomain[0] ? '' : Number.isInteger(v) ? String(v) : v.toFixed(1),
+								v === yDomain[0] ? '' : formatNumber(v, Number.isInteger(v) ? 0 : 1),
 							tickLabelProps: LEDGER_TICK_LABEL
 						},
 						tooltip: {
@@ -235,7 +236,7 @@
 							hideTotal: true,
 							item: {
 								...LEDGER_TOOLTIP.item,
-								format: (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kg`)
+								format: (v: number | null) => (v == null ? '—' : `${formatKg(v)} kg`)
 							}
 						}
 					}}
@@ -285,7 +286,7 @@
 					<LedgerRow
 						label={m.weight_projected()}
 						suffix={m.ledger_insights_in_days({ count: projectionDays })}
-						value="{projectedWeight.toFixed(1)} kg"
+						value="{formatKg(projectedWeight)} kg"
 						valueTone="ink"
 						density="dense"
 						divider={false}

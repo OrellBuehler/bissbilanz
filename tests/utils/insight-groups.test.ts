@@ -1,6 +1,16 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { INSIGHT_GROUPS } from '$lib/insights/groups';
 import type { AnalyticsBundle } from '$lib/insights/sources';
+
+const app = vi.hoisted(() => ({ locale: 'en' }));
+vi.mock('$lib/paraglide/runtime', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getLocale: () => app.locale
+}));
+
+afterEach(() => {
+	app.locale = 'en';
+});
 
 const bundle = (parts: Partial<AnalyticsBundle>) =>
 	({ mealTiming30: [], weightFood90: [], ...parts }) as unknown as AnalyticsBundle;
@@ -46,6 +56,18 @@ describe('insight group teasers', () => {
 		expect(teaser).toContain('−0.5');
 		expect(
 			INSIGHT_GROUPS['weight-insights'].teaser(bundle({ weightFood90: rows.slice(0, 1) as never }))
+		).toBeNull();
+	});
+
+	test('the sleep teaser prints the average hours in the app language', () => {
+		const nights = bundle({
+			sleepFood60: [{ sleepDurationMinutes: 450 }, { sleepDurationMinutes: 420 }] as never
+		});
+		expect(INSIGHT_GROUPS['sleep-insights'].teaser(nights)).toBe('7.3 h average sleep');
+		app.locale = 'de';
+		expect(INSIGHT_GROUPS['sleep-insights'].teaser(nights)).toBe('7,3 h Schlaf im Durchschnitt');
+		expect(
+			INSIGHT_GROUPS['sleep-insights'].teaser(bundle({ sleepFood60: [] as never }))
 		).toBeNull();
 	});
 });

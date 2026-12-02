@@ -4,6 +4,7 @@
 	import { computeSleepStats, formatClockMinutes } from '$lib/utils/sleep-stats';
 	import * as m from '$lib/paraglide/messages';
 	import type { DexieSleepEntry } from '$lib/db/types';
+	import { formatNumber } from '$lib/utils/number';
 
 	let { entries }: { entries: DexieSleepEntry[] } = $props();
 
@@ -15,7 +16,7 @@
 		if (rest === 0) return m.sleep_hours_exact({ hours: String(hours) });
 		return m.sleep_hours({ hours: String(hours), minutes: String(rest) });
 	};
-	const formatQuality = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(1));
+	const formatQuality = (q: number) => formatNumber(q, Number.isInteger(q) ? 0 : 1);
 
 	const schedule = $derived(
 		stats.averageBedtimeMinutes === null && stats.averageWakeTimeMinutes === null
@@ -27,7 +28,7 @@
 <!-- Last night's hours as the one headline figure, then the averages as mono columns. -->
 <div class="flex flex-col gap-5">
 	<HeroNumber
-		value={stats.lastNight ? (stats.lastNight.durationMinutes / 60).toFixed(1) : '—'}
+		value={stats.lastNight ? formatNumber(stats.lastNight.durationMinutes / 60, 1) : '—'}
 		unit="h"
 		size="display"
 		tone="ink"
@@ -47,7 +48,7 @@
 			},
 			{
 				label: m.sleep_stats_avg_quality(),
-				value: stats.averageQuality === null ? '—' : `${stats.averageQuality.toFixed(1)}/10`
+				value: stats.averageQuality === null ? '—' : `${formatNumber(stats.averageQuality, 1)}/10`
 			},
 			{
 				label: m.sleep_stats_avg_schedule(),

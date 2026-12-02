@@ -15,6 +15,7 @@
 	import { shiftDate } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint, MealEntry } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		weightFoodData: WeightFoodPoint[];
@@ -68,7 +69,7 @@
 	);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
 
-	const bound = (value: number) => value.toFixed(2).replace('-', '−');
+	const bound = (value: number) => formatNumber(value, 2).replace('-', '−');
 
 	const windowHours = $derived.by(() => {
 		const analysis = timingAnalysis;
@@ -81,7 +82,7 @@
 	{loading}
 	title={m.analytics_meal_timing_weight()}
 	headline={m.analytics_meal_timing_headline({ hours: avgWindowHours.toString() })}
-	figure={timingAnalysis ? windowHours.toFixed(1) : undefined}
+	figure={timingAnalysis ? formatNumber(windowHours, 1) : undefined}
 	figureLabel={m.ledger_insights_window_label()}
 	status={correlationResult ? correlationStrength(correlationResult.r) : undefined}
 	{confidence}
@@ -116,7 +117,7 @@
 					{m.analytics_ci95({
 						low: bound(correlationResult.ciLow),
 						high: bound(correlationResult.ciHigh)
-					})} · {m.analytics_p_value({ p: correlationResult.pValue.toFixed(3) })}
+					})} · {m.analytics_p_value({ p: formatNumber(correlationResult.pValue, 3) })}
 				</p>
 			{/if}
 			<p class="type-label text-ink-secondary">{m.analytics_meal_timing_evidence()}</p>

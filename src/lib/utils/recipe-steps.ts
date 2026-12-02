@@ -1,3 +1,5 @@
+import { formatNumber } from '$lib/utils/number';
+
 export const MAX_RECIPE_STEPS = 50;
 export const MAX_RECIPE_STEP_TEXT = 2000;
 
@@ -46,5 +48,5 @@ const UNIT_SHORT: Record<string, string> = {
 /** Compact ingredient amount for the cooking checklist, e.g. "250 g" or "1.5 tbsp". */
 export const formatIngredientAmount = (quantity: number, unit: string): string => {
 	const rounded = Math.round(quantity * 100) / 100;
-	return `${rounded} ${UNIT_SHORT[unit] ?? unit}`;
+	return `${formatNumber(rounded)} ${UNIT_SHORT[unit] ?? unit}`;
 };

@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/sveltekit';
 import type { components } from '$lib/api/generated/schema';
 import { MAX_PACKAGE_BYTES, PACKAGE_TOO_LARGE } from '$lib/food-package-limits';
 import { isSameUnitDimension, type ServingUnit } from '$lib/units';
+import { formatNumber } from '$lib/utils/number';
 
 export type PackageAction = components['schemas']['FoodPackageAction'];
 export type FoodPackagePreview = components['schemas']['FoodPackagePreviewResponse'];
@@ -219,7 +220,7 @@ export function filenameFromContentDisposition(
 
 export const formatBytes = (bytes: number): string => {
 	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-	return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+	return `${formatNumber(bytes / 1024 / 1024, 1)} MB`;
 };
 
 export const isPackageTooLarge = (file: Pick<File, 'size'>): boolean =>

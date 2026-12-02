@@ -8,6 +8,7 @@
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import type { components } from '$lib/api/generated/schema';
 	import * as m from '$lib/paraglide/messages';
+	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientGapsReport = components['schemas']['NutrientGapsResponse'];
 
@@ -30,7 +31,7 @@
 
 	const adequate = $derived(nutrients.filter((n) => n.verdict === 'likely_adequate').length);
 
-	const round = (value: number) => Math.round(value * 10) / 10;
+	const round = (value: number) => formatNumber(Math.round(value * 10) / 10);
 
 	// The server labels are English-only; the app's own nutrient names follow the locale.
 	const displayName = (n: { key: string; label: string }) => {

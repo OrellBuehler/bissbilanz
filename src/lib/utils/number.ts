@@ -1,3 +1,5 @@
+import { getLocale } from '$lib/paraglide/runtime';
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -39,8 +41,23 @@ export const parseDecimalInput = (value: string | number | null | undefined): nu
 export const inputText = (value: string | number | null | undefined): string =>
 	value == null ? '' : String(value).trim();
 
+/**
+ * A number as the app language prints it, like the mobile apps: "7.5" in
+ * English, "7,5" in German, never grouped ("2385"). Without `decimals` it keeps
+ * every digit (`String`), with them it fixes the places (`toFixed`). Display
+ * only: API values, `type="number"` inputs and attributes keep the plain form.
+ */
+export const formatNumber = (value: number, decimals?: number): string => {
+	const text = decimals === undefined ? String(value) : value.toFixed(decimals);
+	return getLocale() === 'de' ? text.replace('.', ',') : text;
+};
+
+/** A serving count to at most 2 decimals, e.g. `formatServings(1.333)` -> `"1.33"`. */
+export const formatServings = (value: number): string =>
+	formatNumber(Math.round(value * 100) / 100);
+
 /** Integer kcal, e.g. `formatKcal(1234.6)` -> `"1235"`. */
-export const formatKcal = (value: number): string => String(Math.round(value));
+export const formatKcal = (value: number): string => formatNumber(Math.round(value));
 
 /**
  * Grams with sensible rounding: 1 decimal below 10g (small per-serving
@@ -48,10 +65,10 @@ export const formatKcal = (value: number): string => String(Math.round(value));
  * Matches the dominant convention across food cards and dashboard summaries.
  */
 export const formatGrams = (value: number): string =>
-	Math.abs(value) < 10 ? (Math.round(value * 10) / 10).toString() : String(Math.round(value));
+	formatNumber(Math.abs(value) < 10 ? Math.round(value * 10) / 10 : Math.round(value));
 
 /** 1-decimal kg, always showing the decimal, e.g. `formatKg(70)` -> `"70.0"`. */
-export const formatKg = (value: number): string => value.toFixed(1);
+export const formatKg = (value: number): string => formatNumber(value, 1);
 
 /** Generic value+unit nutrient display, e.g. `formatNutrient(4.2, 'g')` -> `"4.2g"`. */
 export const formatNutrient = (value: number, unit: string): string =>

@@ -12,7 +12,7 @@
 		weekdayName
 	} from '$lib/components/charts/ledger-chart';
 	import type { MacroKey, DayRow, Goals } from '$lib/utils/insights';
-	import { formatKcal, formatGrams } from '$lib/utils/number';
+	import { formatGrams, formatKcal, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	let { rows, goals }: { rows: DayRow[]; goals: Goals | null } = $props();
@@ -115,7 +115,7 @@
 							v === 0
 								? ''
 								: metric === 'calories' && v >= 1000
-									? `${(v / 1000).toFixed(1)}k`
+									? `${formatNumber(v / 1000, 1)}k`
 									: String(Math.round(v)),
 						tickLabelProps: LEDGER_TICK_LABEL
 					},

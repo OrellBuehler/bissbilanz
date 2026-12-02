@@ -6,7 +6,7 @@
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { weightService } from '$lib/services/weight-service.svelte';
-	import { parseDecimalInput } from '$lib/utils/number';
+	import { formatKg, parseDecimalInput } from '$lib/utils/number';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
@@ -79,7 +79,7 @@
 							id="weight-kg"
 							type="text"
 							inputmode="decimal"
-							placeholder="75.0"
+							placeholder={formatKg(75)}
 							bind:value={weightKg}
 							required
 							class="num pr-10 text-right"

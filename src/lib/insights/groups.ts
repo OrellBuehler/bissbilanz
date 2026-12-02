@@ -1,5 +1,5 @@
 import * as m from '$lib/paraglide/messages';
-import { formatKcal } from '$lib/utils/number';
+import { formatKcal, formatNumber } from '$lib/utils/number';
 import { signed } from '$lib/components/insights/ledger-insights';
 import { extractMealTimingPatterns } from '$lib/analytics/meal-timing';
 import { deviceTimeZone } from '$lib/analytics/local-time';
@@ -96,7 +96,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 			const hours = avgEatingWindowHours(b.mealTiming30);
 			return hours === null
 				? null
-				: m.insights_teaser_eating_window({ hours: round1(hours).toString() });
+				: m.insights_teaser_eating_window({ hours: formatNumber(round1(hours)) });
 		}
 	},
 	'weight-insights': {
@@ -130,7 +130,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 			const hours = avgSleepHours(b.sleepFood60);
 			return hours === null
 				? null
-				: m.insights_teaser_avg_sleep({ hours: round1(hours).toString() });
+				: m.insights_teaser_avg_sleep({ hours: formatNumber(round1(hours)) });
 		}
 	}
 };

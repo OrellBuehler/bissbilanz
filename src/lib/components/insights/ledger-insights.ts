@@ -1,10 +1,11 @@
 import * as m from '$lib/paraglide/messages';
 import type { SectionStatusTone } from '$lib/components/ledger/SectionHeader.svelte';
+import { formatNumber } from '$lib/utils/number';
 
 /** A number with an explicit sign and a real minus: "−1.70", "+0.03", "0.00". */
 export const signed = (value: number, decimals = 2): string => {
 	const rounded = Number(value.toFixed(decimals));
-	const text = Math.abs(rounded).toFixed(decimals);
+	const text = formatNumber(Math.abs(rounded), decimals);
 	if (rounded < 0) return `−${text}`;
 	if (rounded > 0) return `+${text}`;
 	return text;

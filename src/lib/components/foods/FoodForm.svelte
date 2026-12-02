@@ -19,7 +19,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
 	import { servingUnitValues, type ServingUnit } from '$lib/units';
-	import { round2 } from '$lib/utils/number';
+	import { formatNumber, round2 } from '$lib/utils/number';
 	import { ALL_NUTRIENTS, DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
 	import NutrientCategoryInputs from '$lib/components/foods/NutrientCategoryInputs.svelte';
 	import FoodLabelsInput from '$lib/components/foods/FoodLabelsInput.svelte';
@@ -307,7 +307,7 @@
 				<NumText
 					text={m.food_form_calorie_hint({
 						expected: String(expectedCalories),
-						actual: String(form.calories)
+						actual: formatNumber(form.calories)
 					})}
 				/>
 			</p>

@@ -6,6 +6,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import FoodMappingSearch from './FoodMappingSearch.svelte';
 	import type { MappedFood, MappingState, NewFoodItem } from './foodPackage';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		/** New foods to show, including the ones already mapped (so the choice can be undone). */
@@ -66,8 +67,8 @@
 						<p class="truncate text-ink-secondary">
 							{#if item.brand}<span class="type-label">{item.brand}</span>{/if}<span
 								class="type-meta"
-								>{item.brand ? ' · ' : ''}{item.servingSize}
-								{unit(item.servingUnit)} · {item.calories} kcal</span
+								>{item.brand ? ' · ' : ''}{formatNumber(item.servingSize)}
+								{unit(item.servingUnit)} · {formatNumber(item.calories)} kcal</span
 							>
 						</p>
 					</div>

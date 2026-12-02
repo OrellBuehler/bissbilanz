@@ -15,7 +15,7 @@
 	import type { DexieRecipe } from '$lib/db/types';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import { excludeRecipe, recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
-	import { formatKcal } from '$lib/utils/number';
+	import { formatKcal, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 
@@ -231,8 +231,10 @@
 							/>
 							<span class="type-label text-ink-secondary">
 								{mode === 'servings'
-									? m.add_from_recipe_servings_hint({ count: String(selected.totalServings) })
-									: m.add_from_recipe_grams_hint({ grams: String(selected.cookedWeight) })}
+									? m.add_from_recipe_servings_hint({ count: formatNumber(selected.totalServings) })
+									: m.add_from_recipe_grams_hint({
+											grams: formatNumber(selected.cookedWeight ?? 0)
+										})}
 							</span>
 						</div>
 					</div>

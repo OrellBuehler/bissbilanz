@@ -5,7 +5,7 @@
 	import DeleteButton from '$lib/components/ui/delete-button.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { sleepService } from '$lib/services/sleep-service.svelte';
-	import { parseDecimalInput } from '$lib/utils/number';
+	import { formatNumber, parseDecimalInput } from '$lib/utils/number';
 	import { formatTime24h } from '$lib/utils/dates';
 	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { toast } from 'svelte-sonner';
@@ -74,7 +74,7 @@
 
 	// Synced sources can carry a decimal score (e.g. 9.7); manual entries are
 	// whole numbers — show one decimal only when it isn't a round value.
-	const formatQuality = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(1));
+	const formatQuality = (q: number) => formatNumber(q, Number.isInteger(q) ? 0 : 1);
 
 	const caption = (entry: DexieSleepEntry) => {
 		const parts: string[] = [];

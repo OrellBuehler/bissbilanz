@@ -12,6 +12,7 @@
 	import { formatDuration, summarizeFasts, type CompletedFast } from '$lib/utils/fasting';
 	import * as m from '$lib/paraglide/messages';
 	import type { MealEntry } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		mealTimingData: MealEntry[];
@@ -55,8 +56,8 @@
 <InsightCard
 	{loading}
 	title={m.analytics_eating_window()}
-	headline={m.analytics_eating_window_headline({ hours: avgWindowHours.toString() })}
-	figure={analysis ? avgWindowHours.toFixed(1) : undefined}
+	headline={m.analytics_eating_window_headline({ hours: formatNumber(avgWindowHours) })}
+	figure={analysis ? formatNumber(avgWindowHours, 1) : undefined}
 	figureLabel={m.ledger_insights_window_label()}
 	{...estimate}
 	{sampleSize}
@@ -106,7 +107,7 @@
 						bars={windowTrend.map((d) => ({
 							key: d.date,
 							value: d.hours,
-							title: `${shortDateTick(d.date)}: ${d.hours} h`
+							title: `${shortDateTick(d.date)}: ${formatNumber(d.hours)} h`
 						}))}
 						ticks={[
 							{ at: 0, label: shortDateTick(windowTrend[0].date) },

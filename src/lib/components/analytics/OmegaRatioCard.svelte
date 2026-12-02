@@ -9,7 +9,7 @@
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
-	import { formatGrams } from '$lib/utils/number';
+	import { formatGrams, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -52,7 +52,7 @@
 	);
 
 	const ratioText = $derived(
-		result?.ratio != null ? `${(Math.round(result.ratio * 10) / 10).toString()}:1` : ''
+		result?.ratio != null ? `${formatNumber(Math.round(result.ratio * 10) / 10)}:1` : ''
 	);
 
 	const rows = $derived(
@@ -102,7 +102,7 @@
 	{loading}
 	title={m.analytics_omega()}
 	headline={result?.ratio != null
-		? m.analytics_omega_headline({ ratio: (Math.round(result.ratio * 10) / 10).toString() })
+		? m.analytics_omega_headline({ ratio: formatNumber(Math.round(result.ratio * 10) / 10) })
 		: m.analytics_omega_no_data()}
 	figure={result?.ratio != null ? ratioText : undefined}
 	figureLabel={m.ledger_insights_omega_ratio_label()}

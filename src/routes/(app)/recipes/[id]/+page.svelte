@@ -35,7 +35,7 @@
 	import { perServing } from '$lib/utils/recipe-serving';
 	import { caloriesPerHundredGrams, cookedWeightServingSize } from '$lib/utils/recipe-yield';
 	import { formatIngredientAmount } from '$lib/utils/recipe-steps';
-	import { formatGrams, formatKcal } from '$lib/utils/number';
+	import { formatGrams, formatKcal, formatServings } from '$lib/utils/number';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
@@ -68,7 +68,6 @@
 	let extended = $state<Record<string, number | null | undefined> | null>(null);
 
 	const meal = getCurrentMealByTime();
-	const formatServings = (v: number) => String(Math.round(v * 100) / 100);
 
 	// A deep link can open before the recipe was ever cached: wait for the first
 	// fetch before claiming it does not exist. The fetch also brings the

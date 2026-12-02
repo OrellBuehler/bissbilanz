@@ -9,7 +9,7 @@
 	import { dayLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import * as Sentry from '@sentry/sveltekit';
-	import { round2 } from '$lib/utils/number';
+	import { formatServings } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type Usage = {
@@ -149,7 +149,9 @@
 						>
 							{#snippet valueContent()}
 								<span class="type-label text-ink-secondary"
-									><NumText text={m.usage_servings({ count: round2(entry.servings) })} /></span
+									><NumText
+										text={m.usage_servings({ count: formatServings(entry.servings) })}
+									/></span
 								>
 							{/snippet}
 						</LedgerRow>

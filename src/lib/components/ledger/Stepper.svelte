@@ -2,7 +2,7 @@
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { cn } from '$lib/utils';
-	import { parseDecimalInput } from '$lib/utils/number';
+	import { formatServings, parseDecimalInput } from '$lib/utils/number';
 
 	type Props = {
 		value: number;
@@ -35,7 +35,7 @@
 		step = 0.5,
 		min = 0,
 		max = 9999,
-		format = (v: number) => String(Math.round(v * 100) / 100),
+		format = formatServings,
 		parse = (text: string) => parseDecimalInput(text),
 		suffix = '',
 		label,

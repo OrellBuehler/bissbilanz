@@ -4,7 +4,7 @@
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { computeWeekdayWeekendSplit } from '$lib/analytics/weekday-weekend';
-	import { formatKcal } from '$lib/utils/number';
+	import { formatKcal, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type NutrientEntry = {
@@ -66,7 +66,8 @@
 			`${signed(result.calorieDeltaPct, 0)}%`,
 			m.analytics_weekend_days({ n: result.weekend.days.toString() })
 		];
-		if (result.pValue !== null) parts.push(m.analytics_p_value({ p: result.pValue.toFixed(3) }));
+		if (result.pValue !== null)
+			parts.push(m.analytics_p_value({ p: formatNumber(result.pValue, 3) }));
 		return parts.join(' · ');
 	});
 

@@ -12,6 +12,7 @@
 		type MappedFood,
 		type NewFoodItem
 	} from './foodPackage';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		item: Pick<NewFoodItem, 'name' | 'servingUnit'>;
@@ -72,7 +73,7 @@
 							{/if}
 						</span>
 						<span class="type-row-value shrink-0 text-ink-secondary">
-							{food.servingSize}
+							{formatNumber(food.servingSize)}
 							{food.servingUnit.replace('_', ' ')}
 						</span>
 					</button>

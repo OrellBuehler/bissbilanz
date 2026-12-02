@@ -3,6 +3,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { cn } from '$lib/utils';
 	import NumText from './NumText.svelte';
+	import { formatNumber } from '$lib/utils/number';
 	import type { Component, Snippet } from 'svelte';
 
 	export type LedgerRowTone =
@@ -132,6 +133,7 @@
 				: 'type-row-value'
 	);
 	const hasValue = $derived(value !== undefined && value !== null && value !== '');
+	const valueText = $derived(typeof value === 'number' ? formatNumber(value) : (value ?? ''));
 </script>
 
 {#snippet main()}
@@ -172,7 +174,7 @@
 				'shrink-0 text-right',
 				strong ? 'font-semibold text-ink' : toneClass[valueTone]
 			)}
-			>{#if valueFont === 'text'}<NumText text={String(value)} />{:else}{value}{/if}</span
+			>{#if valueFont === 'text'}<NumText text={valueText} />{:else}{valueText}{/if}</span
 		>
 	{/if}
 	{#if busy}

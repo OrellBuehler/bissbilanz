@@ -14,6 +14,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { today, daysAgo } from '$lib/utils/dates';
 	import type { DexieSleepEntry } from '$lib/db/types';
+	import { formatNumber } from '$lib/utils/number';
 
 	let {
 		entries,
@@ -68,7 +69,7 @@
 		filtered.length > 0 ? filtered.reduce((s, e) => s + e.quality, 0) / filtered.length : null
 	);
 	// The zero tick would sit on the first date label.
-	const hideZero = (v: number) => (v === 0 ? '' : String(v));
+	const hideZero = (v: number) => (v === 0 ? '' : formatNumber(v));
 	const maxHours = $derived(Math.max(8, ...chartData.map((d) => d.durationHours)));
 
 	const config: ChartConfig = {
@@ -98,7 +99,7 @@
 				id="sleep-duration-trend"
 				title={m.ledger_insights_duration_trend()}
 				total={avgDuration != null
-					? m.ledger_insights_avg_value({ value: `${avgDuration.toFixed(1)} h` })
+					? m.ledger_insights_avg_value({ value: `${formatNumber(avgDuration, 1)} h` })
 					: undefined}
 				level={3}
 			/>
@@ -106,7 +107,7 @@
 				class="h-48"
 				role="img"
 				aria-label={m.ledger_insights_sleep_duration_chart({
-					avg: avgDuration?.toFixed(1) ?? '—',
+					avg: avgDuration != null ? formatNumber(avgDuration, 1) : '—',
 					count: filtered.length
 				})}
 			>
@@ -130,7 +131,7 @@
 								hideTotal: true,
 								item: {
 									...LEDGER_TOOLTIP.item,
-									format: (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} h`)
+									format: (v: number | null) => (v == null ? '—' : `${formatNumber(v, 1)} h`)
 								}
 							}
 						}}
@@ -144,7 +145,7 @@
 				id="sleep-quality-trend"
 				title={m.ledger_insights_quality_trend()}
 				total={avgQuality != null
-					? m.ledger_insights_avg_value({ value: `${avgQuality.toFixed(1)}/10` })
+					? m.ledger_insights_avg_value({ value: `${formatNumber(avgQuality, 1)}/10` })
 					: undefined}
 				level={3}
 			/>
@@ -152,7 +153,7 @@
 				class="h-40"
 				role="img"
 				aria-label={m.ledger_insights_sleep_quality_chart({
-					avg: avgQuality?.toFixed(1) ?? '—',
+					avg: avgQuality != null ? formatNumber(avgQuality, 1) : '—',
 					count: filtered.length
 				})}
 			>
@@ -175,7 +176,7 @@
 								hideTotal: true,
 								item: {
 									...LEDGER_TOOLTIP.item,
-									format: (v: number | null) => (v == null ? '—' : `${v}/10`)
+									format: (v: number | null) => (v == null ? '—' : `${formatNumber(v)}/10`)
 								}
 							}
 						}}

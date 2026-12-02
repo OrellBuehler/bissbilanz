@@ -3,7 +3,7 @@
 	import { cardEstimate } from '$lib/insights/estimate';
 	import { computeDIIScore, type DIINutrient } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
-	import { round2 } from '$lib/utils/number';
+	import { formatNumber, round2 } from '$lib/utils/number';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
@@ -82,7 +82,9 @@
 	// Same scale as the mobile apps: −5 to +5, the anti-inflammatory half marked good.
 	const LIMIT = 5;
 	const signed = (value: number) =>
-		value < 0 ? `−${Math.abs(value).toFixed(2)}` : `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
+		value < 0
+			? `−${formatNumber(Math.abs(value), 2)}`
+			: `${value > 0 ? '+' : ''}${formatNumber(value, 2)}`;
 	const scoreText = $derived(result ? signed(Math.round(result.score * 100) / 100) : '');
 
 	// Below the normal threshold but above the rough floor: a rough estimate.
@@ -95,7 +97,7 @@
 	{loading}
 	title={m.analytics_dii()}
 	headline={m.analytics_dii_headline({
-		score: (Math.round((result?.score ?? 0) * 100) / 100).toFixed(2)
+		score: formatNumber(Math.round((result?.score ?? 0) * 100) / 100, 2)
 	})}
 	figure={result ? scoreText : undefined}
 	figureLabel={m.ledger_dii_label()}
@@ -130,7 +132,7 @@
 			<p class="type-label text-ink-secondary">
 				{m.analytics_dii_coverage({
 					pct: Math.round(result.coverageFraction * 100).toString(),
-					band: result.neutralBand.toFixed(2)
+					band: formatNumber(result.neutralBand, 2)
 				})} · {m.analytics_dii_source()}
 			</p>
 		{/if}

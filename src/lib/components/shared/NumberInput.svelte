@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { cn } from '$lib/utils.js';
-	import { parseDecimalInput } from '$lib/utils/number';
+	import { formatNumber, parseDecimalInput } from '$lib/utils/number';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	type Props = Omit<HTMLInputAttributes, 'type' | 'value' | 'files'> & {
@@ -10,7 +10,7 @@
 
 	let { value = $bindable(null), class: className, ...restProps }: Props = $props();
 
-	const format = (v: number | null): string => (v == null ? '' : String(v));
+	const format = (v: number | null): string => (v == null ? '' : formatNumber(v));
 
 	// Captures the initial value once — the string mirror is otherwise kept in
 	// sync by the effect below, not by re-reading `value` on every render.

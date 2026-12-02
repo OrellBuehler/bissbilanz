@@ -20,6 +20,8 @@
 </script>
 
 <script lang="ts">
+	import { formatNumber } from '$lib/utils/number';
+
 	type Props =
 		| {
 				/** A message with one placeholder, e.g. `(v) => m.ledger_kcal_goal({ value: v })`. */
@@ -43,7 +45,10 @@
 					const [before, after] = splitAroundValue(props.format);
 					return [
 						{ text: before, num: false },
-						{ text: String(props.value), num: true },
+						{
+							text: typeof props.value === 'number' ? formatNumber(props.value) : props.value,
+							num: true
+						},
 						{ text: after, num: false }
 					];
 				})()

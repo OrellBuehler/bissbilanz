@@ -8,6 +8,7 @@
 	import { sleepService } from '$lib/services/sleep-service.svelte';
 	import { timeLabel } from '$lib/utils/ledger-dates';
 	import * as m from '$lib/paraglide/messages';
+	import { formatNumber } from '$lib/utils/number';
 
 	let { date }: { date: string } = $props();
 
@@ -39,7 +40,7 @@
 				<span class="block">
 					<NumText
 						format={(v) => `${m.sleep_widget_quality_label()} ${v}`}
-						value="{entry.quality}/10"
+						value="{formatNumber(entry.quality)}/10"
 					/>
 				</span>
 				{#if entry.bedtime || entry.wakeTime}

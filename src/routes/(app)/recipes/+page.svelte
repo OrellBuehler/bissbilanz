@@ -29,6 +29,7 @@
 	import { isDismissed } from '$lib/stores/hints.svelte';
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 	import { perServing } from '$lib/utils/recipe-serving';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Sort = 'name' | 'recent' | 'calories';
 
@@ -205,7 +206,7 @@
 								name={recipe.name}
 								macros={recipe.calories != null ? per : null}
 								meta={recipe.calories == null
-									? m.recipes_servings({ count: recipe.totalServings })
+									? m.recipes_servings({ count: formatNumber(recipe.totalServings) })
 									: undefined}
 								calories={recipe.calories != null ? per.calories : null}
 								href="/recipes/{recipe.id}"
