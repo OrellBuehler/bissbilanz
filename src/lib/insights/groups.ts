@@ -4,6 +4,10 @@ import { signed } from '$lib/components/insights/ledger-insights';
 import { extractMealTimingPatterns } from '$lib/analytics/meal-timing';
 import { deviceTimeZone } from '$lib/analytics/local-time';
 import type { AnalyticsBundle } from './sources';
+import {
+	INSIGHT_ROUGH_MIN_DAYS,
+	TDEE_ROUGH_MIN_WEIGH_INS
+} from '$lib/analytics/constants.generated';
 
 export const INSIGHT_GROUP_IDS = [
 	'nutrition-patterns',
@@ -20,6 +24,10 @@ export type InsightGroupMeta = {
 	title: () => string;
 	/** Days of usable data behind the group; drives the "needs N more days" hint. */
 	days: (bundle: AnalyticsBundle) => number;
+	/**
+	 * The least any card of the group shows anything on (its rough floor where it
+	 * has one), so the group never folds away a card that has something to show.
+	 */
 	minDays: number;
 	teaser: (bundle: AnalyticsBundle) => string | null;
 };
@@ -72,7 +80,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 	'nutrition-patterns': {
 		id: 'nutrition-patterns',
 		title: m.insights_group_nutrition_patterns,
-		minDays: 7,
+		minDays: INSIGHT_ROUGH_MIN_DAYS,
 		days: (b) => uniqueDates(b.nutrientsExtended90),
 		teaser: (b) => {
 			const avg = avgDailyCalories(b.nutrientsExtended90);
@@ -82,7 +90,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 	'nutrition-correlations': {
 		id: 'nutrition-correlations',
 		title: m.insights_group_nutrition_correlations,
-		minDays: 7,
+		minDays: INSIGHT_ROUGH_MIN_DAYS,
 		days: (b) => uniqueDates(b.mealTiming30),
 		teaser: (b) => {
 			const hours = avgEatingWindowHours(b.mealTiming30);
@@ -94,7 +102,7 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 	'weight-insights': {
 		id: 'weight-insights',
 		title: m.insights_group_weight_insights,
-		minDays: 14,
+		minDays: TDEE_ROUGH_MIN_WEIGH_INS,
 		days: (b) => b.weightFood90.filter((r) => r.weightKg !== null).length,
 		teaser: (b) => {
 			const rate = weeklyWeightRate(b.weightFood90);
@@ -105,7 +113,8 @@ export const INSIGHT_GROUPS: Record<InsightGroupId, InsightGroupMeta> = {
 	'weight-correlations': {
 		id: 'weight-correlations',
 		title: m.insights_group_weight_correlations,
-		minDays: 14,
+		// The correlations need 7 paired days.
+		minDays: 7,
 		days: (b) => pairedWeightFoodDays(b.weightFood30),
 		teaser: (b) => {
 			const days = pairedWeightFoodDays(b.weightFood30);

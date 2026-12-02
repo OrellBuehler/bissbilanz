@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { INSIGHT_CARD_IDS, MAX_PINNED_INSIGHTS } from '../card-ids';
-import { INSIGHT_CARDS, INSIGHT_CARD_LIST, cardsForGroup, sourcesForCards } from '../registry';
+import {
+	INSIGHT_CARDS,
+	INSIGHT_CARD_LIST,
+	cardsForGroup,
+	sourceDaysForCards,
+	sourcesForCards
+} from '../registry';
 import { INSIGHT_GROUPS, INSIGHT_GROUP_IDS } from '../groups';
 import { ANALYTICS_SOURCES, EMPTY_ANALYTICS_BUNDLE } from '../sources';
 import { preferencesUpdateSchema } from '$lib/server/validation/preferences';
@@ -72,5 +78,25 @@ describe('insight card registry', () => {
 				pinnedInsights: INSIGHT_CARD_IDS.slice(0, MAX_PINNED_INSIGHTS + 1)
 			}).success
 		).toBe(false);
+	});
+});
+
+describe('sourceDaysForCards', () => {
+	it('loads a shared source for the widest window among its cards', () => {
+		const weight = sourceDaysForCards(cardsForGroup('weight-insights'), 7);
+		// TDEE needs 14 days, sodium 14 at least; the 7-day range alone would starve both.
+		expect(weight.weightFood90).toBe(14);
+		expect(weight.nutrientsExtended90).toBe(14);
+
+		const patterns = sourceDaysForCards(cardsForGroup('nutrition-patterns'), 7);
+		// Food diversity counts weeks; weekday/weekend needs four weekends.
+		expect(patterns.foodDiversity90).toBe(49);
+		expect(patterns.nutrientsExtended90).toBe(28);
+		expect(patterns.mealTiming90).toBe(7);
+	});
+
+	it('follows a long range', () => {
+		const weight = sourceDaysForCards(cardsForGroup('weight-insights'), 90);
+		expect(weight.weightFood90).toBe(90);
 	});
 });

@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.CaffeineSleepResult
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.formatTimeOfDay
@@ -20,10 +21,14 @@ private const val FAIR_QUALITY = 5.0
  * 10 scale, the number in the positive, warning or destructive tone.
  */
 @Composable
-fun CaffeineSleepCard(result: CaffeineSleepResult?) {
+fun CaffeineSleepCard(
+    result: CaffeineSleepResult?,
+    rangeDays: Int,
+) {
     CollapsibleCard(title = stringResource(R.string.insights_caffeine_sleep_title), sectionId = "caffeine_sleep") {
         if (result == null || result.confidence == ConfidenceLevel.INSUFFICIENT) {
             InsightNote(stringResource(R.string.insights_needs_caffeine_nights_7))
+            InsightBasisNote(InsightKind.CAFFEINE_SLEEP, rangeDays)
             return@CollapsibleCard
         }
         val cutoffHour = result.estimatedCutoffHour
@@ -49,5 +54,6 @@ fun CaffeineSleepCard(result: CaffeineSleepResult?) {
                 )
             }
         }
+        InsightBasisNote(InsightKind.CAFFEINE_SLEEP, rangeDays)
     }
 }

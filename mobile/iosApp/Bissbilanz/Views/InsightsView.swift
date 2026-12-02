@@ -26,9 +26,11 @@ struct InsightsView: View {
         screenshotRequest.first.flatMap { Tab(rawValue: $0) } ?? .overview
     }
 
+    /// 30 days, as on the web and Android, unless a screenshot run asks for another.
     private static var initialRange: Int {
         let request = screenshotRequest
-        return request.count > 2 ? Int(request[2]) ?? 7 : 7
+        let fallback = Int(GeneratedAnalyticsConstantsKt.INSIGHTS_DEFAULT_RANGE_DAYS)
+        return request.count > 2 ? Int(request[2]) ?? fallback : fallback
     }
 
     private static var screenshotAnchor: String? {
@@ -124,9 +126,9 @@ struct InsightsView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .overview: overviewContent
-        case .nutrition: analyticsTab { NutritionInsightsTab(bundle: $0) }
-        case .weight: analyticsTab { WeightInsightsTab(bundle: $0) }
-        case .sleep: analyticsTab { SleepInsightsTab(bundle: $0) }
+        case .nutrition: analyticsTab { NutritionInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
+        case .weight: analyticsTab { WeightInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
+        case .sleep: analyticsTab { SleepInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
         }
     }
 

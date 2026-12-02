@@ -14,6 +14,14 @@ import { pearsonCorrelation } from '../src/lib/analytics/correlation';
 import { movingAverage, weightMovingAverage } from '../src/lib/analytics/moving-average';
 import { computeAdaptiveTDEE, detectPlateau, projectWeight } from '../src/lib/analytics/tdee';
 import {
+	INSIGHT_KINDS,
+	insightWindowDays,
+	insightsLoadDays,
+	isRoughEstimate,
+	type InsightKind
+} from '../src/lib/analytics/insight-windows';
+import type { ConfidenceLevel } from '../src/lib/analytics/correlation';
+import {
 	aggregateDailyNutrientTotals,
 	type AggEntry,
 	type AggFood,
@@ -275,6 +283,105 @@ function round(v: number, dp: number): number {
 		{ weightSeries: w, weeklyRate: -0.49, rateConfidence: 'low' },
 		projectWeight(w, -0.49, 'low')
 	);
+}
+
+// --- rough TDEE estimates and the forecast built on them ----------------------
+{
+	const tdeeCase = (
+		name: string,
+		weights: ReturnType<typeof weightSeries>,
+		calories: ReturnType<typeof calorieSeries>,
+		allowRough: boolean
+	) =>
+		add(
+			'computeAdaptiveTDEE',
+			name,
+			{ weightSeries: weights, calorieSeries: calories, windowDays: 14, allowRough },
+			computeAdaptiveTDEE(weights, calories, 14, { allowRough })
+		);
+	const dense = weightSeries(9, 84, -0.06);
+	const pick = <T>(rows: T[], days: number[]) => days.map((d) => rows[d]);
+	const sixDays = pick(
+		calorieSeries(9, (i) => 2000 + (i % 2) * 150),
+		[0, 1, 3, 5, 7, 8]
+	);
+
+	// Three weigh-ins over nine days and six logged days: above the rough floor.
+	tdeeCase('rough_three_weighins', pick(dense, [0, 4, 8]), sixDays, true);
+	// The same data without the option keeps the old verdict.
+	tdeeCase('rough_option_off', pick(dense, [0, 4, 8]), sixDays, false);
+	// Three weigh-ins within five days do not span a week.
+	tdeeCase('rough_span_too_short', pick(dense, [0, 2, 4]), sixDays, true);
+	// Four logged days are below the rough floor.
+	tdeeCase('rough_too_few_days', pick(dense, [0, 4, 8]), sixDays.slice(0, 4), true);
+	// Enough weigh-ins, too few logged days for the normal estimate.
+	tdeeCase(
+		'rough_calories_short',
+		weightSeries(10, 80, -0.04),
+		pick(
+			calorieSeries(10, () => 2200),
+			[0, 1, 2, 4, 6, 7, 9]
+		),
+		true
+	);
+	// Above the normal thresholds the option changes nothing.
+	tdeeCase(
+		'normal_with_option',
+		weightSeries(21, 82, -0.05),
+		calorieSeries(21, () => 2100),
+		true
+	);
+
+	add(
+		'projectWeight',
+		'rough_rate_carried',
+		{
+			weightSeries: pick(dense, [0, 4, 8]),
+			weeklyRate: -0.4,
+			rateConfidence: 'low',
+			rateRough: true
+		},
+		projectWeight(pick(dense, [0, 4, 8]), -0.4, 'low', true)
+	);
+}
+
+// --- insight windows and rough floors -------------------------------------------
+{
+	for (const kind of INSIGHT_KINDS) {
+		for (const rangeDays of [7, 30, 90]) {
+			add(
+				'insightWindowDays',
+				`${kind}_${rangeDays}`,
+				{ kind, rangeDays },
+				insightWindowDays(kind, rangeDays)
+			);
+		}
+	}
+	for (const rangeDays of [7, 30, 90]) {
+		add('insightsLoadDays', `range_${rangeDays}`, { rangeDays }, insightsLoadDays(rangeDays));
+	}
+	const roughCases: [InsightKind, ConfidenceLevel, number][] = [
+		['dii-score', 'insufficient', 2],
+		['dii-score', 'insufficient', 3],
+		['dii-score', 'low', 7],
+		['nutrient-adequacy', 'insufficient', 6],
+		['weekday-weekend', 'insufficient', 1],
+		['weekday-weekend', 'insufficient', 2],
+		['food-diversity', 'insufficient', 1],
+		['food-diversity', 'insufficient', 2],
+		['nova-score', 'insufficient', 5],
+		['adaptive-tdee', 'insufficient', 4],
+		['sodium-weight', 'insufficient', 6],
+		['caffeine-sleep', 'insufficient', 6]
+	];
+	for (const [kind, confidence, sampleSize] of roughCases) {
+		add(
+			'isRoughEstimate',
+			`${kind}_${confidence}_${sampleSize}`,
+			{ kind, confidence, sampleSize },
+			isRoughEstimate(kind, confidence, sampleSize)
+		);
+	}
 }
 
 // --- calculateMaintenance ---------------------------------------------------

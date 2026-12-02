@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.TDEEResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -18,7 +19,10 @@ import kotlin.math.roundToInt
  * rate of change.
  */
 @Composable
-fun AdaptiveTDEECard(result: TDEEResult) {
+fun AdaptiveTDEECard(
+    result: TDEEResult,
+    rangeDays: Int,
+) {
     val insufficient = result.confidence == ConfidenceLevel.INSUFFICIENT
     val trendLabel =
         when (result.trend) {
@@ -33,7 +37,8 @@ fun AdaptiveTDEECard(result: TDEEResult) {
         status = if (insufficient) null else ({ SectionStatus(trendLabel) }),
     ) {
         if (insufficient) {
-            InsightNote(stringResource(R.string.insights_needs_tdee_data))
+            InsightNote(tdeeNeedsMessage(result))
+            InsightBasisNote(InsightKind.ADAPTIVE_TDEE, rangeDays)
             return@CollapsibleCard
         }
         val tdee = result.estimatedTDEE
@@ -60,5 +65,9 @@ fun AdaptiveTDEECard(result: TDEEResult) {
             value = stringResource(R.string.insights_kg_per_week, "", signedNumber(result.weeklyRate, 2)),
             minHeight = 36.dp,
         )
+        if (result.roughEstimate) {
+            InsightRoughNote(stringResource(R.string.insights_rough_tdee, result.sampleSize, result.calorieDays))
+        }
+        InsightBasisNote(InsightKind.ADAPTIVE_TDEE, rangeDays)
     }
 }

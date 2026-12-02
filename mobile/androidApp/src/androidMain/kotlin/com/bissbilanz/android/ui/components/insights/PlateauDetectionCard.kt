@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.PlateauResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -17,10 +18,14 @@ import kotlin.math.roundToInt
  * test covered as the figure, then the likely cause and the estimated deficit.
  */
 @Composable
-fun PlateauDetectionCard(result: PlateauResult) {
+fun PlateauDetectionCard(
+    result: PlateauResult,
+    rangeDays: Int,
+) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_plateau_title), sectionId = "plateau_detect") {
             InsightNote(stringResource(R.string.insights_needs_weigh_ins_7))
+            InsightBasisNote(InsightKind.PLATEAU_DETECTION, rangeDays)
         }
         return
     }
@@ -53,5 +58,6 @@ fun PlateauDetectionCard(result: PlateauResult) {
                 minHeight = 36.dp,
             )
         }
+        InsightBasisNote(InsightKind.PLATEAU_DETECTION, rangeDays)
     }
 }

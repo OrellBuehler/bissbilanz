@@ -129,6 +129,7 @@ fun InsightsScreen(
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val selectedRange by viewModel.selectedRange.collectAsStateWithLifecycle()
+    val rangeDays = InsightsViewModel.RANGE_DAYS.getOrElse(selectedRange) { InsightsViewModel.RANGE_DAYS.last() }
     val calendarDays by viewModel.calendarDays.collectAsStateWithLifecycle()
     val calendarMonth by viewModel.calendarMonth.collectAsStateWithLifecycle()
     val calendarYear by viewModel.calendarYear.collectAsStateWithLifecycle()
@@ -175,12 +176,7 @@ fun InsightsScreen(
         LaunchedEffect(source) { viewModel.loadMacroSources(source.key) }
         MacroSourcesSheet(
             macro = source,
-            days =
-                when (selectedRange) {
-                    0 -> 7
-                    1 -> 30
-                    else -> 90
-                },
+            days = rangeDays,
             dailyStats = dailyStats,
             state = macroSourcesState,
             onDismiss = { macroSources = null },
@@ -191,12 +187,6 @@ fun InsightsScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            val rangeDays =
-                when (selectedRange) {
-                    0 -> 7
-                    1 -> 30
-                    else -> 90
-                }
             AppTopBar(
                 stringResource(R.string.settings_nav_insights),
                 scrollBehavior,
@@ -366,7 +356,7 @@ fun InsightsScreen(
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             weekdayWeekendResult?.let {
-                                WeekdayWeekendCard(it)
+                                WeekdayWeekendCard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             mealRegularityResult?.let {
@@ -374,7 +364,7 @@ fun InsightsScreen(
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             foodDiversityResult?.let {
-                                FoodDiversityCard(it)
+                                FoodDiversityCard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                         }
@@ -389,6 +379,7 @@ fun InsightsScreen(
                         val macroImpactResult by viewModel.macroImpactResult.collectAsStateWithLifecycle()
                         val mealTimingSummary by viewModel.mealTimingSummary.collectAsStateWithLifecycle()
                         val nutrientAdequacyResult by viewModel.nutrientAdequacyResult.collectAsStateWithLifecycle()
+                        val nutrientAdequacyDays by viewModel.nutrientAdequacyDays.collectAsStateWithLifecycle()
                         val hasWeightContent =
                             listOf(tdeeResult, plateauResult, weightForecastResult, sodiumWeightResult, caloricLagResult, mealTimingSummary)
                                 .any { it != null } ||
@@ -397,33 +388,33 @@ fun InsightsScreen(
                         AnalyticsLoadingIndicator(weightLoading, hasWeightContent)
                         if (hasWeightContent || !weightLoading) {
                             tdeeResult?.let {
-                                AdaptiveTDEECard(it)
+                                AdaptiveTDEECard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             plateauResult?.let {
-                                PlateauDetectionCard(it)
+                                PlateauDetectionCard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
-                            weightForecastResult?.let {
-                                WeightForecastCard(it)
+                            weightForecastResult?.let { forecast ->
+                                tdeeResult?.let { WeightForecastCard(forecast, it, rangeDays) }
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             sodiumWeightResult?.let {
-                                SodiumWeightCard(it)
+                                SodiumWeightCard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             caloricLagResult?.let {
-                                CaloricLagCard(it)
+                                CaloricLagCard(it, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             if (macroImpactResult.isNotEmpty()) {
-                                MacroImpactCard(macroImpactResult)
+                                MacroImpactCard(macroImpactResult, rangeDays)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             MealTimingWeightCard(mealTimingSummary)
                             Spacer(Modifier.height(Dimens.CardGap))
                             if (nutrientAdequacyResult.isNotEmpty()) {
-                                NutrientAdequacyCard(nutrientAdequacyResult)
+                                NutrientAdequacyCard(nutrientAdequacyResult, nutrientAdequacyDays)
                             }
                         }
                     }
@@ -459,13 +450,13 @@ fun InsightsScreen(
                                 nutrientSleepCorrelations.isNotEmpty()
                         AnalyticsLoadingIndicator(sleepLoading, hasSleepContent)
                         if (hasSleepContent || !sleepLoading) {
-                            FoodSleepCard(foodSleepResult)
+                            FoodSleepCard(foodSleepResult, rangeDays)
                             Spacer(Modifier.height(Dimens.CardGap))
-                            NutrientSleepCard(nutrientSleepCorrelations)
+                            NutrientSleepCard(nutrientSleepCorrelations, rangeDays)
                             Spacer(Modifier.height(Dimens.CardGap))
                             PreSleepWindowCard(preSleepTimingSummary)
                             Spacer(Modifier.height(Dimens.CardGap))
-                            CaffeineSleepCard(caffeineSleepResult)
+                            CaffeineSleepCard(caffeineSleepResult, rangeDays)
                         }
 
                         sleepEntryToDelete?.let { entry ->

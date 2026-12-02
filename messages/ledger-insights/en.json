@@ -98,5 +98,12 @@
 	"ledger_insights_macro_chart": "{macros} per day over {days} days, stacked",
 	"ledger_insights_distribution_even": "Even",
 	"ledger_insights_distribution_mixed": "Mixed",
-	"ledger_insights_distribution_uneven": "Uneven"
+	"ledger_insights_distribution_uneven": "Uneven",
+	"ledger_insights_based_on_days": "Based on the last {count} days",
+	"ledger_insights_rough_days": "Rough estimate: {count} days of data. More data makes this more accurate.",
+	"ledger_insights_rough_weeks": "Rough estimate: {count} weeks of data. More data makes this more accurate.",
+	"ledger_insights_rough_weekday_weekend": "Rough estimate: {weekdays} weekdays and {weekend} weekend days. More data makes this more accurate.",
+	"ledger_insights_rough_tdee": "Rough estimate: {weighins} weigh-ins and {days} logged days. More data makes this more accurate.",
+	"ledger_insights_rough_forecast": "Rough estimate: the weight trend rests on few weigh-ins. More data makes this more accurate.",
+	"ledger_insights_tdee_needs_span": "Needs weigh-ins spread over at least {count} days"
 }

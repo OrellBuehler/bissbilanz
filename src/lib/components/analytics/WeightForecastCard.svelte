@@ -3,6 +3,7 @@
 	import LedgerRow, { type LedgerRowTone } from '$lib/components/ledger/LedgerRow.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { computeAdaptiveTDEE, projectWeight } from '$lib/analytics/tdee';
+	import { TDEE_ROUGH_MIN_WEIGH_INS, TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 	import { computeGoalProjection } from '$lib/analytics/weight-goal';
 	import { classifyWeightChangeTone, type DirectionTone } from '$lib/analytics/weight-direction';
 	import { today } from '$lib/utils/dates';
@@ -27,8 +28,10 @@
 		if (weightFoodData.length === 0) return null;
 		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
 		const calorieSeries = weightFoodData.map((d) => ({ date: d.date, calories: d.calories }));
-		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, 14);
-		return projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence);
+		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS, {
+			allowRough: true
+		});
+		return projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence, tdee.roughEstimate);
 	});
 
 	const headline = $derived.by(() => {
@@ -78,6 +81,9 @@
 	figureLabel={m.ledger_day_kg()}
 	confidence={forecast?.confidence ?? 'insufficient'}
 	sampleSize={forecast?.sampleSize ?? 0}
+	sampleUnit="weigh-ins"
+	minSampleSize={TDEE_ROUGH_MIN_WEIGH_INS}
+	roughNote={forecast?.roughEstimate ? m.ledger_insights_rough_forecast() : undefined}
 >
 	{#snippet children()}
 		{#if forecast && forecast.currentWeight !== null}

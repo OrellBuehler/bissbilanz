@@ -3,7 +3,11 @@ package com.bissbilanz.android.ui.components.insights
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.NutrientAdequacyItem
+import com.bissbilanz.analytics.getConfidenceLevel
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.theme.Ledger
@@ -18,10 +22,16 @@ private const val LOW = 0.5
  * under 50% in the destructive one.
  */
 @Composable
-fun NutrientAdequacyCard(adequacy: List<NutrientAdequacyItem>) {
+fun NutrientAdequacyCard(
+    adequacy: List<NutrientAdequacyItem>,
+    days: Int,
+) {
+    // Fewer than 7 logged days but at least the rough floor: shown as a rough estimate.
+    val confidence = getConfidenceLevel(days)
+    val rough = InsightKind.NUTRIENT_ADEQUACY.isRoughEstimate(confidence, days)
     CollapsibleCard(title = stringResource(R.string.insights_nutrient_adequacy_title), sectionId = "nutrient_adequacy") {
-        if (adequacy.isEmpty()) {
-            InsightNote(stringResource(R.string.insights_not_enough_data))
+        if (adequacy.isEmpty() || (confidence == ConfidenceLevel.INSUFFICIENT && !rough)) {
+            InsightNote(stringResource(R.string.insights_needs_food_days, INSIGHT_ROUGH_MIN_DAYS))
             return@CollapsibleCard
         }
         val adequate = adequacy.count { it.ratio >= ADEQUATE }
@@ -40,5 +50,6 @@ fun NutrientAdequacyCard(adequacy: List<NutrientAdequacyItem>) {
                     },
             )
         }
+        if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, days))
     }
 }

@@ -5,6 +5,11 @@ import { resolve } from 'node:path';
 import { pearsonCorrelation } from '../../src/lib/analytics/correlation';
 import { movingAverage, weightMovingAverage } from '../../src/lib/analytics/moving-average';
 import { computeAdaptiveTDEE, detectPlateau, projectWeight } from '../../src/lib/analytics/tdee';
+import {
+	insightWindowDays,
+	insightsLoadDays,
+	isRoughEstimate
+} from '../../src/lib/analytics/insight-windows';
 import { aggregateDailyNutrientTotals } from '../../src/lib/analytics/aggregation';
 import { calculateMaintenance, smoothedWeightChange } from '../../src/lib/utils/maintenance';
 import {
@@ -62,11 +67,18 @@ function runFn(fn: string, input: any): unknown {
 		case 'weightMovingAverage':
 			return weightMovingAverage(input.entries, input.windowDays);
 		case 'computeAdaptiveTDEE':
-			return computeAdaptiveTDEE(input.weightSeries, input.calorieSeries, input.windowDays);
+			return computeAdaptiveTDEE(input.weightSeries, input.calorieSeries, input.windowDays, {
+				allowRough: input.allowRough === true
+			});
 		case 'detectPlateau':
 			return detectPlateau(input.weightSeries, input.calorieSeries, input.estimatedTDEE);
 		case 'projectWeight':
-			return projectWeight(input.weightSeries, input.weeklyRate, input.rateConfidence);
+			return projectWeight(
+				input.weightSeries,
+				input.weeklyRate,
+				input.rateConfidence,
+				input.rateRough === true
+			);
 		case 'calculateMaintenance':
 			return calculateMaintenance(input);
 		case 'smoothedWeightChange':
@@ -137,6 +149,12 @@ function runFn(fn: string, input: any): unknown {
 			return classifyGoalOutcome(input.rule, input.value, input.goal);
 		case 'nullSum':
 			return nullSum(input.values);
+		case 'insightWindowDays':
+			return insightWindowDays(input.kind, input.rangeDays);
+		case 'insightsLoadDays':
+			return insightsLoadDays(input.rangeDays);
+		case 'isRoughEstimate':
+			return isRoughEstimate(input.kind, input.confidence, input.sampleSize);
 		default:
 			throw new Error(`Unknown fn in fixtures: ${fn}`);
 	}

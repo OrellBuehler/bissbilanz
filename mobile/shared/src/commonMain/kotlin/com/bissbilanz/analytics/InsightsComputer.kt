@@ -59,6 +59,14 @@ data class InsightsInput(
      * agree with the server.
      */
     val lateMealCutoffHour: Int = LATE_MEAL_CUTOFF_HOUR,
+    /**
+     * Last day of the selected range and its length in days. With both set, the
+     * input carries [insightsLoadDays] days of data and every insight is computed
+     * on its own window ([InsightKind.windowDays]); without them every insight
+     * runs over the whole input, as before.
+     */
+    val endDate: String? = null,
+    val rangeDays: Int? = null,
 )
 
 /**
@@ -100,6 +108,8 @@ data class InsightsBundle(
     val nutrientSleep: List<NutrientCorrelation>,
     val preSleepTiming: MealTimingSummary,
     val caffeineSleep: CaffeineSleepResult,
+    /** Days in the range with food logged: the sample the nutrient adequacy card counts. */
+    val nutrientAdequacyDays: Int = 0,
 )
 
 /**
@@ -123,6 +133,8 @@ fun defaultInsightsInput(
     weights: List<WeightRow>,
     sleep: List<InsightsSleepRow>,
     timeZoneId: String,
+    endDate: String,
+    rangeDays: Int,
 ): InsightsInput =
     InsightsInput(
         entries = entries,
@@ -131,6 +143,8 @@ fun defaultInsightsInput(
         weights = weights,
         sleep = sleep,
         timeZoneId = timeZoneId,
+        endDate = endDate,
+        rangeDays = rangeDays,
     )
 
 /** Runs every insights analytic over [input]. Pure: same input, same bundle. */
@@ -142,31 +156,43 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
 
     // The same six aggregations the server does in SQL, once, and shared by every
     // analytic below — the old per-card loads each rebuilt these from scratch.
-    val extData = extendedNutrientEntries(entries, foods, recipes)
-    val dailyData = aggregateDailyNutrientTotals(entries, foods, recipes)
-    val timingData = mealTimingRows(entries, foods, recipes)
-    val divData = foodDiversityRows(entries, foods)
-    val weightFoodData = weightFoodSeries(entries, foods, recipes, input.weights)
+    // They cover the whole input; each insight then takes its own window of days.
+    val extAll = extendedNutrientEntries(entries, foods, recipes)
+    val dailyAll = aggregateDailyNutrientTotals(entries, foods, recipes)
+    val timingAll = mealTimingRows(entries, foods, recipes)
+    val divAll = foodDiversityRows(entries, foods)
+    val weightFoodAll = weightFoodSeries(entries, foods, recipes, input.weights)
 
     val eveningEntries = entries.filter { it.isAfterLocalHour(input.eveningCutoffHour, tz) }
     // sleepFoodCorrelation takes an Int quality (it mirrors the server's integer
     // column), so the round-trip through SleepRow truncates — keep that, the
     // correlation has always been computed on the truncated value.
     val sleepRows = input.sleep.map { SleepRow(it.entryDate, it.durationMinutes, it.quality.toInt()) }
-    val sleepFoodData = sleepFoodCorrelation(eveningEntries, foods, recipes, sleepRows)
+    val sleepFoodAll = sleepFoodCorrelation(eveningEntries, foods, recipes, sleepRows)
 
-    // TDEE feeds the plateau and forecast cards too, so estimate it once.
-    val weightSeries = weightFoodData.map { Pair(it.date, it.weightKg) }
-    val calorieSeries = weightFoodData.map { Pair(it.date, it.calories) }
-    val tdee = computeAdaptiveTDEE(weightSeries, calorieSeries)
+    val windows = InsightWindowStarts(input.endDate, input.rangeDays)
+    // Plain summaries of the range read these.
+    val extData = extAll.since(windows.range) { it.date }
+    val dailyData = dailyAll.since(windows.range) { it.date }
+    val timingData = timingAll.since(windows.range) { it.date }
+
+    // TDEE feeds the plateau and forecast cards too, so estimate it once, on the
+    // TDEE window whatever the range, with a rough estimate below the normal
+    // thresholds.
+    val tdeeData = weightFoodAll.since(windows.of(InsightKind.ADAPTIVE_TDEE)) { it.date }
+    val weightSeries = tdeeData.map { Pair(it.date, it.weightKg) }
+    val calorieSeries = tdeeData.map { Pair(it.date, it.calories) }
+    val tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, allowRough = true)
     // The weight tab's timing card and the sleep tab's pre-sleep card show the
     // same summary.
     val mealTiming = mealTimingOf(timingData, tz)
-    // Nutrient/weight screens correlate against the day-over-day weight *change*:
-    // intake and body weight both trend, and two trending levels correlate
-    // spuriously.
-    val weightDeltas = weightDeltasOf(weightFoodData)
     val latestWeightKg = input.weights.maxByOrNull { it.entryDate }?.weightKg
+
+    fun weightFood(kind: InsightKind) = weightFoodAll.since(windows.of(kind)) { it.date }
+
+    fun daily(kind: InsightKind) = dailyAll.since(windows.of(kind)) { it.date }
+
+    fun sleepFood(kind: InsightKind) = sleepFoodAll.since(windows.of(kind)) { it.date }
 
     return InsightsBundle(
         nova = computeNOVAScore(extData.map { Pair(it.calories, it.novaGroup) }),
@@ -213,46 +239,86 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
         calorieCycling = computeCalorieCycling(dailyData.map { Pair(it.date, it.calories) }),
         weekdayWeekend =
             computeWeekdayWeekendSplit(
-                dailyData.map { DayEntry(it.date, it.calories, it.protein, it.carbs, it.fat, it.fiber) },
+                daily(InsightKind.WEEKDAY_WEEKEND).map { DayEntry(it.date, it.calories, it.protein, it.carbs, it.fat, it.fiber) },
             ),
         mealRegularity =
             computeMealRegularity(timingData.map { RegularityInputEntry(it.date, it.mealType, it.eatenAt) }, tz),
-        foodDiversity = computeFoodDiversity(divData.map { FoodEntry(it.date, it.foodId, it.recipeId, it.foodName) }),
+        foodDiversity =
+            computeFoodDiversity(
+                divAll.since(windows.of(InsightKind.FOOD_DIVERSITY)) { it.date }.map {
+                    FoodEntry(it.date, it.foodId, it.recipeId, it.foodName)
+                },
+            ),
         tdee = tdee,
         plateau = detectPlateau(weightSeries, calorieSeries, tdee.estimatedTDEE),
-        weightForecast = projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence),
+        weightForecast = projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence, tdee.roughEstimate),
         sodiumWeight =
             computeSodiumWeightCorrelation(
-                dailyData.mapNotNull { day -> day.sodium?.let { SodiumDay(day.date, it, day.sodiumCoverage) } },
-                weightSeries,
+                daily(InsightKind.SODIUM_WEIGHT).mapNotNull { day -> day.sodium?.let { SodiumDay(day.date, it, day.sodiumCoverage) } },
+                weightFood(InsightKind.SODIUM_WEIGHT).map { Pair(it.date, it.weightKg) },
             ),
-        caloricLag = computeCaloricLag(calorieSeries, weightSeries),
+        caloricLag =
+            weightFood(InsightKind.CALORIC_LAG).let { series ->
+                computeCaloricLag(series.map { Pair(it.date, it.calories) }, series.map { Pair(it.date, it.weightKg) })
+            },
+        // Nutrient/weight screens correlate against the day-over-day weight *change*:
+        // intake and body weight both trend, and two trending level series correlate
+        // spuriously.
         macroImpact =
             computeNutrientOutcomeCorrelations(
-                dailyData.map { Pair(it.date, macroMapOf(it.protein, it.carbs, it.fat, it.fiber)) },
-                weightDeltas,
+                daily(InsightKind.MACRO_IMPACT).map { Pair(it.date, macroMapOf(it.protein, it.carbs, it.fat, it.fiber)) },
+                weightDeltasOf(weightFood(InsightKind.MACRO_IMPACT)),
             ),
         mealTiming = mealTiming,
         nutrientAdequacy = computeNutrientAdequacy(dailyData),
         foodSleep =
             detectFoodSleepPatterns(
-                lateMealFoods(extData, tz, input.lateMealCutoffHour),
-                sleepFoodData.map { SleepQualityPoint(it.date, it.sleepQuality.toDouble()) },
+                lateMealFoods(extAll.since(windows.of(InsightKind.FOOD_SLEEP)) { it.date }, tz, input.lateMealCutoffHour),
+                sleepFood(InsightKind.FOOD_SLEEP).map { SleepQualityPoint(it.date, it.sleepQuality.toDouble()) },
             ),
         nutrientSleep =
             computeNutrientOutcomeCorrelations(
-                dailyData.map { Pair(it.date, macroMapOf(it.protein, it.carbs, it.fat, it.fiber)) },
-                sleepFoodData.map { Pair(it.date, it.sleepQuality.toDouble()) },
+                daily(InsightKind.NUTRIENT_SLEEP).map { Pair(it.date, macroMapOf(it.protein, it.carbs, it.fat, it.fiber)) },
+                sleepFood(InsightKind.NUTRIENT_SLEEP).map { Pair(it.date, it.sleepQuality.toDouble()) },
             ),
         preSleepTiming = mealTiming,
+        // Sleep runs one night past the range on purpose (see LocalAnalytics.insights):
+        // a day's last coffee pairs with the following night.
         caffeineSleep =
             computeCaffeineSleepCutoff(
-                extData.filter { (it.caffeine ?: 0.0) > 0.0 }.map { CaffeineEntry(it.date, it.eatenAt, it.caffeine!!) },
+                extAll.since(windows.of(InsightKind.CAFFEINE_SLEEP)) { it.date }.filter { (it.caffeine ?: 0.0) > 0.0 }.map {
+                    CaffeineEntry(it.date, it.eatenAt, it.caffeine!!)
+                },
                 input.sleep.map { SleepDataPoint(it.entryDate, it.quality, it.durationMinutes.toDouble()) },
                 tz,
             ),
+        nutrientAdequacyDays = dailyData.size,
     )
 }
+
+/**
+ * First day of each insight's window: the range's own start for the plain
+ * summaries, [InsightKind.windowDays] back from [endDate] for the rest. Null when
+ * the input carries no range, which keeps every insight on the whole input.
+ */
+private class InsightWindowStarts(
+    private val endDate: String?,
+    private val rangeDays: Int?,
+) {
+    val range: String? = startFor(rangeDays)
+
+    fun of(kind: InsightKind): String? = startFor(rangeDays?.let { kind.windowDays(it) })
+
+    private fun startFor(days: Int?): String? {
+        val end = endDate ?: return null
+        return days?.let { shiftDate(end, 1 - it) }
+    }
+}
+
+private inline fun <T> List<T>.since(
+    start: String?,
+    date: (T) -> String,
+): List<T> = if (start == null) this else filter { date(it) >= start }
 
 /**
  * Average intake per tracked nutrient, as a fraction of its reference.

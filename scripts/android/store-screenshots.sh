@@ -562,6 +562,28 @@ review_g4() {
   g4_pages sleep "$g4_sleep" 2
 }
 
+# --- Review shots: insight windows and rough estimates per range ---------------------------
+# range_pages <days> <tab> <ready text> <pages>: an Insights tab at a given range, then each
+# page below it ("review/insights-weight-7d", "review/insights-weight-7d-1", ...).
+range_pages() {
+  local days="$1" tab="$2" ready="$3" pages="$4" page
+  shoot "$locale" "review/insights-$tab-${days}d" insights "$tab:$days" "$ready" || failed=1
+  for page in $(seq 1 "$pages"); do
+    shoot "$locale" "review/insights-$tab-${days}d-$page" insights "$tab:$days" "$ready" "scroll_pages $page" "$g4_title" || failed=1
+  done
+}
+
+# Light mode. Every analytics tab at 7 and at 30 days.
+review_ranges() {
+  local days
+  for days in 7 30; do
+    range_pages "$days" nutrition "$nutrition_tab" 5
+    range_pages "$days" weight "$g4_weight" 3
+    range_pages "$days" sleep "$g4_sleep" 2
+  done
+}
+# --- end of the insight window review shots ------------------------------------------------
+
 prepare_device
 failed=0
 
@@ -695,6 +717,7 @@ for locale in ${LOCALES:-en de}; do
   # Insights overview, weight and sleep (Ledger group 4): the dark ones first, then light.
   if review_part a; then
     review_g4
+    review_ranges
   fi
 done
 

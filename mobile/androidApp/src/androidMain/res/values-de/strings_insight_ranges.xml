@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="insights_based_on_days">Basierend auf den letzten %1$d Tagen</string>
+    <string name="insights_rough_days">Grobe Schätzung: Daten von %1$d Tagen. Mehr Daten machen sie genauer.</string>
+    <string name="insights_rough_weeks">Grobe Schätzung: Daten von %1$d Wochen. Mehr Daten machen sie genauer.</string>
+    <string name="insights_rough_weekday_weekend">Grobe Schätzung: %1$d Wochentage und %2$d Wochenendtage. Mehr Daten machen sie genauer.</string>
+    <string name="insights_rough_tdee">Grobe Schätzung: %1$d Gewichtsmessungen und %2$d erfasste Tage. Mehr Daten machen sie genauer.</string>
+    <string name="insights_rough_forecast">Grobe Schätzung: Der Gewichtstrend beruht auf wenigen Gewichtsmessungen. Mehr Daten machen sie genauer.</string>
+    <string name="insights_tdee_needs_weighins">Noch %1$d weitere Gewichtsmessungen nötig, um dies zu schätzen</string>
+    <string name="insights_tdee_needs_days">Noch %1$d weitere Tage mit erfassten Mahlzeiten nötig, um dies zu schätzen</string>
+    <string name="insights_tdee_needs_both">Benötigt noch %1$d weitere Gewichtsmessungen und %2$d weitere Tage mit erfassten Mahlzeiten</string>
+    <string name="insights_tdee_needs_span">Braucht Gewichtsmessungen über mindestens %1$d Tage verteilt</string>
+    <string name="insights_needs_food_days">Braucht %1$d Tage mit erfassten Mahlzeiten.</string>
+    <string name="insights_needs_timed_food_days">Braucht %1$d Tage mit Mahlzeiten inklusive Uhrzeit.</string>
+    <string name="insights_needs_weekday_weekend_days">Braucht %1$d erfasste Wochentage und %1$d erfasste Wochenendtage.</string>
+    <string name="insights_needs_food_weeks">Braucht %1$d Wochen mit erfassten Mahlzeiten.</string>
+</resources>

@@ -10,8 +10,13 @@ vi.mock('$lib/api/client', () => ({
 	api: { GET: (...args: unknown[]) => getMock(...args) }
 }));
 
-const { ANALYTICS_SOURCES, AnalyticsSourceError, loadAnalyticsSources, EMPTY_ANALYTICS_BUNDLE } =
-	await import('../sources');
+const {
+	ANALYTICS_SOURCES,
+	AnalyticsSourceError,
+	loadAnalyticsSources,
+	EMPTY_ANALYTICS_BUNDLE,
+	sliceBundle
+} = await import('../sources');
 
 function setOnline(online: boolean) {
 	Object.defineProperty(globalThis, 'navigator', {
@@ -139,5 +144,47 @@ describe('loadAnalyticsSources', () => {
 			loadAnalyticsSources(['nutrientsExtended90'], controller.signal)
 		).rejects.toMatchObject({ name: 'AbortError' });
 		expect(captureExceptionMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('insight windows on the Insights page', () => {
+	it('loads each source for the days asked of it, else its own default', async () => {
+		getMock.mockResolvedValue({ data: { data: [] } });
+
+		await loadAnalyticsSources(['weightFood90', 'mealTiming30'], new AbortController().signal, {
+			weightFood90: 14
+		});
+
+		const span = (path: string) => {
+			const call = getMock.mock.calls.find(([p]) => p === path);
+			const query = (call?.[1] as { params: { query: { startDate: string; endDate: string } } })
+				.params.query;
+			return Math.round((Date.parse(query.endDate) - Date.parse(query.startDate)) / 86_400_000) + 1;
+		};
+		expect(span('/api/analytics/weight-food')).toBe(14);
+		expect(span('/api/analytics/meal-timing')).toBe(30);
+	});
+
+	it('cuts dated rows to a card window and leaves the rest alone', () => {
+		const bundle = {
+			...EMPTY_ANALYTICS_BUNDLE,
+			weightFood90: [
+				{ date: '2026-03-01', calories: 2000, weightKg: 80, movingAvg: null },
+				{ date: '2026-03-10', calories: 2100, weightKg: 79.8, movingAvg: null }
+			],
+			sleepBedtimes60: [
+				{ entryDate: '2026-03-02', bedtime: '2026-03-02T22:00:00Z' },
+				{ entryDate: '2026-03-12', bedtime: '2026-03-12T22:00:00Z' }
+			],
+			mealTiming30: [{ date: '2026-03-01' }] as typeof EMPTY_ANALYTICS_BUNDLE.mealTiming30
+		};
+
+		const sliced = sliceBundle(bundle, ['weightFood90', 'sleepBedtimes60'], '2026-03-05');
+
+		expect(sliced.weightFood90.map((r) => r.date)).toEqual(['2026-03-10']);
+		expect(sliced.sleepBedtimes60.map((r) => r.entryDate)).toEqual(['2026-03-12']);
+		// Not one of the sources asked for: untouched.
+		expect(sliced.mealTiming30).toHaveLength(1);
+		expect(bundle.weightFood90).toHaveLength(2);
 	});
 });

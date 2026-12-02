@@ -18,6 +18,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS_PER_SIDE
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.WeekdayWeekendResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -33,10 +35,17 @@ private const val LABEL_WEIGHT = 1.3f
  * it, then a two-column table of the average calories and macros on weekdays and weekends.
  */
 @Composable
-fun WeekdayWeekendCard(result: WeekdayWeekendResult) {
-    if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
+fun WeekdayWeekendCard(
+    result: WeekdayWeekendResult,
+    rangeDays: Int,
+) {
+    // Fewer than 7 days on a side but at least the rough floor: shown as a rough estimate.
+    val kind = InsightKind.WEEKDAY_WEEKEND
+    val rough = kind.isRoughEstimate(result.confidence, minOf(result.weekday.days, result.weekend.days))
+    if (result.confidence == ConfidenceLevel.INSUFFICIENT && !rough) {
         CollapsibleCard(title = stringResource(R.string.insights_weekday_weekend_title), sectionId = "weekday_weekend") {
-            InsightNote(stringResource(R.string.insights_needs_weekday_weekend))
+            InsightNote(stringResource(R.string.insights_needs_weekday_weekend_days, INSIGHT_ROUGH_MIN_DAYS_PER_SIDE))
+            InsightBasisNote(kind, rangeDays)
         }
         return
     }
@@ -56,6 +65,12 @@ fun WeekdayWeekendCard(result: WeekdayWeekendResult) {
         ComparisonRow(stringResource(R.string.macro_protein), grams(result.weekday.avgProtein), grams(result.weekend.avgProtein))
         ComparisonRow(stringResource(R.string.macro_carbs), grams(result.weekday.avgCarbs), grams(result.weekend.avgCarbs))
         ComparisonRow(stringResource(R.string.macro_fat), grams(result.weekday.avgFat), grams(result.weekend.avgFat))
+        if (rough) {
+            InsightRoughNote(
+                stringResource(R.string.insights_rough_weekday_weekend, result.weekday.days, result.weekend.days),
+            )
+        }
+        InsightBasisNote(kind, rangeDays)
     }
 }
 

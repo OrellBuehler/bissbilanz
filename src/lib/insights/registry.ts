@@ -4,6 +4,7 @@ import { INSIGHT_CARD_IDS } from './card-ids';
 import type { InsightCardId } from './card-ids';
 import type { AnalyticsBundle, AnalyticsSourceId } from './sources';
 import type { InsightGroupId } from './groups';
+import { insightWindowDays } from '$lib/analytics/insight-windows';
 
 import NOVAScoreCard from '$lib/components/analytics/NOVAScoreCard.svelte';
 import OmegaRatioCard from '$lib/components/analytics/OmegaRatioCard.svelte';
@@ -303,3 +304,20 @@ export const cardsForGroup = (group: InsightGroupId): InsightCardDefinition[] =>
 export const sourcesForCards = (ids: readonly InsightCardId[]): AnalyticsSourceId[] => [
 	...new Set(ids.flatMap((id) => INSIGHT_CARDS[id].sources))
 ];
+
+/**
+ * Days each source has to cover on the Insights page so every card reading it
+ * finds its own window (`insightWindowDays`) in it: the range for the plain
+ * summaries, more for the insights that need more days than the range holds.
+ */
+export const sourceDaysForCards = (
+	cards: readonly InsightCardDefinition[],
+	rangeDays: number
+): Partial<Record<AnalyticsSourceId, number>> => {
+	const days: Partial<Record<AnalyticsSourceId, number>> = {};
+	for (const card of cards) {
+		const window = insightWindowDays(card.id, rangeDays);
+		for (const source of card.sources) days[source] = Math.max(days[source] ?? 0, window);
+	}
+	return days;
+};

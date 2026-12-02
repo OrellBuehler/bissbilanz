@@ -4,7 +4,13 @@ import {
 	KCAL_PER_KG_FAT,
 	EXPENDITURE_PER_KG_KCAL_PER_DAY,
 	PLATEAU_THRESHOLD_KG_PER_WEEK,
-	PLATEAU_MIN_SPAN_DAYS
+	PLATEAU_MIN_SPAN_DAYS,
+	TDEE_WINDOW_DAYS,
+	TDEE_MIN_WEIGH_INS,
+	TDEE_MIN_CALORIE_DAYS,
+	TDEE_ROUGH_MIN_WEIGH_INS,
+	TDEE_ROUGH_MIN_SPAN_DAYS,
+	TDEE_ROUGH_MIN_CALORIE_DAYS
 } from './constants.generated';
 
 export type TDEEResult = {
@@ -13,7 +19,17 @@ export type TDEEResult = {
 	avgIntake: number;
 	weeklyRate: number;
 	confidence: ConfidenceLevel;
+	/** Weigh-ins in the window. */
 	sampleSize: number;
+	/** Days in the window with calories logged. */
+	calorieDays: number;
+	/** Calendar days spanned by the weigh-ins in the window (first to last, inclusive). */
+	spanDays: number;
+	/**
+	 * Below the normal thresholds but above the rough floor, computed only when
+	 * the caller asked for it (`allowRough`); `confidence` is then 'low'.
+	 */
+	roughEstimate: boolean;
 };
 
 export type PlateauResult = {
@@ -40,6 +56,8 @@ export type WeightForecast = {
 	day90: number | null;
 	sampleSize: number;
 	confidence: ConfidenceLevel;
+	/** The weekly rate came from a rough TDEE estimate (see `TDEEResult.roughEstimate`). */
+	roughEstimate: boolean;
 };
 
 type DatedWeight = { date: string; weightKg: number | null };
@@ -152,22 +170,47 @@ export function weeklyWeightChange(series: DatedWeight[]): number | null {
 	return slopePerDay(points) * 7;
 }
 
+export type TDEEOptions = {
+	/**
+	 * Return a rough estimate (confidence 'low', `roughEstimate` set) when the
+	 * window has fewer weigh-ins or logged days than the normal thresholds but at
+	 * least TDEE_ROUGH_MIN_WEIGH_INS weigh-ins spanning TDEE_ROUGH_MIN_SPAN_DAYS
+	 * days and TDEE_ROUGH_MIN_CALORIE_DAYS logged days. Off by default, so every
+	 * existing caller keeps the old verdict; the insight cards opt in.
+	 */
+	allowRough?: boolean;
+};
+
 export function computeAdaptiveTDEE(
 	weightSeries: DatedWeight[],
 	calorieSeries: DatedCalories[],
-	windowDays = 14
+	windowDays = TDEE_WINDOW_DAYS,
+	options: TDEEOptions = {}
 ): TDEEResult {
 	const { weights, calories } = windowInputs(weightSeries, calorieSeries, windowDays);
 	const sampleSize = weights.length;
+	const calorieDays = calories.length;
+	const spanDays = weights.length > 0 ? weights[weights.length - 1].day - weights[0].day + 1 : 0;
 
-	if (weights.length < 5 || calories.length < 10) {
+	const normal = sampleSize >= TDEE_MIN_WEIGH_INS && calorieDays >= TDEE_MIN_CALORIE_DAYS;
+	const rough =
+		!normal &&
+		options.allowRough === true &&
+		sampleSize >= TDEE_ROUGH_MIN_WEIGH_INS &&
+		spanDays >= TDEE_ROUGH_MIN_SPAN_DAYS &&
+		calorieDays >= TDEE_ROUGH_MIN_CALORIE_DAYS;
+
+	if (!normal && !rough) {
 		return {
 			estimatedTDEE: null,
 			trend: 'maintenance',
 			avgIntake: calories.length > 0 ? mean(calories) : 0,
 			weeklyRate: 0,
 			confidence: 'insufficient',
-			sampleSize
+			sampleSize,
+			calorieDays,
+			spanDays,
+			roughEstimate: false
 		};
 	}
 
@@ -176,7 +219,8 @@ export function computeAdaptiveTDEE(
 	const avgDailyIntake = mean(calories);
 	let estimatedTDEE = avgDailyIntake - weeklyEnergyBalance / 7;
 
-	let confidence: ConfidenceLevel = sampleSize >= 21 ? 'high' : sampleSize >= 14 ? 'medium' : 'low';
+	let confidence: ConfidenceLevel =
+		rough || sampleSize < 14 ? 'low' : sampleSize >= 21 ? 'high' : 'medium';
 
 	if (estimatedTDEE < 1200 || estimatedTDEE > 5000) {
 		estimatedTDEE = Math.max(1200, Math.min(5000, estimatedTDEE));
@@ -186,7 +230,30 @@ export function computeAdaptiveTDEE(
 	const trend: TDEEResult['trend'] =
 		weeklyRate < -0.05 ? 'loss' : weeklyRate > 0.05 ? 'gain' : 'maintenance';
 
-	return { estimatedTDEE, trend, avgIntake: avgDailyIntake, weeklyRate, confidence, sampleSize };
+	return {
+		estimatedTDEE,
+		trend,
+		avgIntake: avgDailyIntake,
+		weeklyRate,
+		confidence,
+		sampleSize,
+		calorieDays,
+		spanDays,
+		roughEstimate: rough
+	};
+}
+
+/** What a TDEE estimate below the rough floor still lacks; all zero/false once it can be shown. */
+export type TDEEShortfall = { weighIns: number; calorieDays: number; span: boolean };
+
+export function tdeeShortfall(result: TDEEResult): TDEEShortfall {
+	if (result.confidence !== 'insufficient') return { weighIns: 0, calorieDays: 0, span: false };
+	const weighIns = Math.max(0, TDEE_ROUGH_MIN_WEIGH_INS - result.sampleSize);
+	return {
+		weighIns,
+		calorieDays: Math.max(0, TDEE_ROUGH_MIN_CALORIE_DAYS - result.calorieDays),
+		span: weighIns === 0 && result.spanDays < TDEE_ROUGH_MIN_SPAN_DAYS
+	};
 }
 
 export function detectPlateau(
@@ -194,7 +261,7 @@ export function detectPlateau(
 	calorieSeries: DatedCalories[],
 	estimatedTDEE: number | null
 ): PlateauResult {
-	const { weights, calories } = windowInputs(weightSeries, calorieSeries, 14);
+	const { weights, calories } = windowInputs(weightSeries, calorieSeries, TDEE_WINDOW_DAYS);
 	const sampleSize = weights.length;
 	const confidence: ConfidenceLevel =
 		sampleSize >= 14 ? 'medium' : sampleSize >= 7 ? 'low' : 'insufficient';
@@ -245,7 +312,8 @@ export function detectPlateau(
 export function projectWeight(
 	weightSeries: DatedWeight[],
 	weeklyRate: number,
-	rateConfidence?: ConfidenceLevel
+	rateConfidence?: ConfidenceLevel,
+	rateRough = false
 ): WeightForecast {
 	const smoothed = smoothedWeights(weightSeries);
 	const currentWeight = smoothed.length > 0 ? smoothed[smoothed.length - 1].value : null;
@@ -273,6 +341,7 @@ export function projectWeight(
 		day60: project(60),
 		day90: project(90),
 		sampleSize,
-		confidence
+		confidence,
+		roughEstimate: rateRough
 	};
 }

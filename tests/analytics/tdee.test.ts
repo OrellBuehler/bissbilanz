@@ -3,6 +3,7 @@ import {
 	computeAdaptiveTDEE,
 	detectPlateau,
 	projectWeight,
+	tdeeShortfall,
 	weeklyWeightChange
 } from '$lib/analytics/tdee';
 
@@ -110,6 +111,75 @@ describe('computeAdaptiveTDEE', () => {
 		const result = computeAdaptiveTDEE(weights, calories, 14);
 
 		expect(result.trend).toBe('gain');
+	});
+});
+
+describe('computeAdaptiveTDEE rough estimates', () => {
+	// Weigh-ins on days 0, 4 and 8 of a nine-day loss of 0.5 kg/week.
+	const sparse = () => {
+		const all = makeWeightSeries(9, 80, -0.5 / 7);
+		return [all[0], all[4], all[8]];
+	};
+
+	test('stays insufficient below the normal thresholds unless asked', () => {
+		const result = computeAdaptiveTDEE(sparse(), makeCalorieSeries(6, 2000), 14);
+
+		expect(result.estimatedTDEE).toBeNull();
+		expect(result.confidence).toBe('insufficient');
+		expect(result.roughEstimate).toBe(false);
+		expect(result.calorieDays).toBe(6);
+		expect(result.spanDays).toBe(9);
+	});
+
+	test('estimates roughly from 3 weigh-ins over a week and 5 logged days', () => {
+		const result = computeAdaptiveTDEE(sparse(), makeCalorieSeries(5, 2000), 14, {
+			allowRough: true
+		});
+
+		expect(result.roughEstimate).toBe(true);
+		expect(result.confidence).toBe('low');
+		expect(result.estimatedTDEE!).toBeGreaterThan(2400);
+		expect(result.estimatedTDEE!).toBeLessThan(2700);
+	});
+
+	test('keeps the hard floor: weigh-ins within less than a week', () => {
+		const close = makeWeightSeries(5, 80, -0.07).slice(0, 3);
+		const result = computeAdaptiveTDEE(close, makeCalorieSeries(6, 2000), 14, {
+			allowRough: true
+		});
+
+		expect(result.confidence).toBe('insufficient');
+		expect(tdeeShortfall(result)).toEqual({ weighIns: 0, calorieDays: 0, span: true });
+	});
+
+	test('keeps the hard floor: two weigh-ins, four logged days', () => {
+		const result = computeAdaptiveTDEE(sparse().slice(1), makeCalorieSeries(4, 2000), 14, {
+			allowRough: true
+		});
+
+		expect(result.confidence).toBe('insufficient');
+		expect(tdeeShortfall(result)).toEqual({ weighIns: 1, calorieDays: 1, span: false });
+	});
+
+	test('a normal estimate is never marked rough', () => {
+		const result = computeAdaptiveTDEE(
+			makeWeightSeries(14, 80, -0.07),
+			makeCalorieSeries(14, 2000),
+			14,
+			{ allowRough: true }
+		);
+
+		expect(result.roughEstimate).toBe(false);
+		expect(result.confidence).toBe('medium');
+		expect(tdeeShortfall(result)).toEqual({ weighIns: 0, calorieDays: 0, span: false });
+	});
+
+	test('the forecast carries the rough flag of its rate', () => {
+		const forecast = projectWeight(sparse(), -0.5, 'low', true);
+
+		expect(forecast.roughEstimate).toBe(true);
+		expect(forecast.confidence).toBe('low');
+		expect(projectWeight(sparse(), -0.5, 'low').roughEstimate).toBe(false);
 	});
 });
 

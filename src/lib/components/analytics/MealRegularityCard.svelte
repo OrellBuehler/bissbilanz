@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import LedgerRow, { type LedgerRowTone } from '$lib/components/ledger/LedgerRow.svelte';
 	import {
@@ -42,6 +43,11 @@
 	const statusLabel = $derived(
 		regularityLabel(({ good: 'high', fair: 'medium', poor: 'low' } as const)[scoreBand(score)])
 	);
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('meal-regularity', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 </script>
 
 <InsightCard
@@ -52,7 +58,7 @@
 	figureLabel={m.ledger_insights_regularity_label()}
 	status={result ? statusLabel : undefined}
 	statusTone={scoreTone(score)}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

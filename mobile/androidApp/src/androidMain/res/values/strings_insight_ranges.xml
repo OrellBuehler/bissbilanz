@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Insights: the period an insight is based on, and rough estimates below the normal threshold.
+         Same wording as the web (messages/ledger-insights) and iOS (Localization+InsightRanges.swift). -->
+    <string name="insights_based_on_days">Based on the last %1$d days</string>
+    <string name="insights_rough_days">Rough estimate: %1$d days of data. More data makes this more accurate.</string>
+    <string name="insights_rough_weeks">Rough estimate: %1$d weeks of data. More data makes this more accurate.</string>
+    <string name="insights_rough_weekday_weekend">Rough estimate: %1$d weekdays and %2$d weekend days. More data makes this more accurate.</string>
+    <string name="insights_rough_tdee">Rough estimate: %1$d weigh-ins and %2$d logged days. More data makes this more accurate.</string>
+    <string name="insights_rough_forecast">Rough estimate: the weight trend rests on few weigh-ins. More data makes this more accurate.</string>
+    <string name="insights_tdee_needs_weighins">%1$d more weigh-ins needed to estimate this</string>
+    <string name="insights_tdee_needs_days">%1$d more days of food logged needed to estimate this</string>
+    <string name="insights_tdee_needs_both">Needs %1$d more weigh-ins and %2$d more days of food logged</string>
+    <string name="insights_tdee_needs_span">Needs weigh-ins spread over at least %1$d days</string>
+    <string name="insights_needs_food_days">Needs %1$d days with food logged.</string>
+    <string name="insights_needs_timed_food_days">Needs %1$d days with food entries that have a time of day.</string>
+    <string name="insights_needs_weekday_weekend_days">Needs %1$d logged weekdays and %1$d logged weekend days.</string>
+    <string name="insights_needs_food_weeks">Needs %1$d weeks with food logged.</string>
+</resources>

@@ -2,6 +2,7 @@
 	import InsightCard from './InsightCard.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeAdaptiveTDEE, detectPlateau, projectWeight } from '$lib/analytics/tdee';
+	import { TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 	import { computeGoalProjection } from '$lib/analytics/weight-goal';
 	import { today } from '$lib/utils/dates';
 	import { formatKg } from '$lib/utils/number';
@@ -24,7 +25,9 @@
 		if (weightFoodData.length === 0) return null;
 		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
 		const calorieSeries = weightFoodData.map((d) => ({ date: d.date, calories: d.calories }));
-		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, 14);
+		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS, {
+			allowRough: true
+		});
 		return detectPlateau(weightSeries, calorieSeries, tdee.estimatedTDEE);
 	});
 
@@ -32,8 +35,15 @@
 		if (targetWeightKg == null || weightFoodData.length === 0) return null;
 		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
 		const calorieSeries = weightFoodData.map((d) => ({ date: d.date, calories: d.calories }));
-		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, 14);
-		const forecast = projectWeight(weightSeries, tdee.weeklyRate, tdee.confidence);
+		const tdee = computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS, {
+			allowRough: true
+		});
+		const forecast = projectWeight(
+			weightSeries,
+			tdee.weeklyRate,
+			tdee.confidence,
+			tdee.roughEstimate
+		);
 		return computeGoalProjection({
 			currentWeightKg: forecast.currentWeight,
 			targetWeightKg,
