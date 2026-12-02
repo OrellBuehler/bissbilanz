@@ -6,6 +6,7 @@
 	import { deviceTimeZone } from '$lib/analytics/local-time';
 	import { DEFAULT_CAFFEINE_CUTOFF_HOUR } from '$lib/analytics/constants.generated';
 	import * as m from '$lib/paraglide/messages';
+	import { formatNumber } from '$lib/utils/number';
 
 	type CaffeineEntry = {
 		date: string;
@@ -88,7 +89,7 @@
 						label={clockFromMinutes(bucket.hour * 60)}
 						labelMono
 						suffix={isAfterCutoff ? m.ledger_insights_caffeine_after_cutoff() : undefined}
-						value={bucket.avgQuality.toFixed(1)}
+						value={formatNumber(bucket.avgQuality, 1)}
 						progress={bucket.avgQuality / 10}
 						fillClass={isAfterCutoff ? 'bg-ink-tertiary' : 'bg-ink'}
 					/>
@@ -98,7 +99,7 @@
 				{#if result && result.pValue !== null}
 					{m.analytics_caffeine_tested({
 						n: result.comparisons.toString(),
-						p: result.pValue.toFixed(3)
+						p: formatNumber(result.pValue, 3)
 					})} ·
 				{/if}
 				{m.analytics_caffeine_evidence()}

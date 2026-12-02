@@ -11,7 +11,7 @@
 		shortDateTick,
 		sparseTicks
 	} from './ledger-chart';
-	import { formatKcal } from '$lib/utils/number';
+	import { formatKcal, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type DailyData = { date: string } & MacroTotals;
@@ -52,7 +52,7 @@
 		goalInRange ? Math.max(maxCalories, calorieGoal!) * 1.1 : maxCalories * 1.2 || 100
 	);
 	const kTick = (v: number) =>
-		v === 0 ? '' : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toString();
+		v === 0 ? '' : v >= 1000 ? `${formatNumber(v / 1000, 1)}k` : Math.round(v).toString();
 </script>
 
 {#if hasData}

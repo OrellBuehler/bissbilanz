@@ -14,7 +14,14 @@
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
-	import { round2, parseDecimalInput, inputText, formatGrams } from '$lib/utils/number';
+	import {
+		formatGrams,
+		formatKg,
+		formatNumber,
+		inputText,
+		parseDecimalInput,
+		round2
+	} from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	let form = $state({
@@ -52,7 +59,7 @@
 			form.carbGoal = round2(g.carbGoal ?? 220);
 			form.fatGoal = round2(g.fatGoal ?? 60);
 			form.fiberGoal = round2(g.fiberGoal ?? 30);
-			targetWeight = g.targetWeightKg != null ? String(round2(g.targetWeightKg)) : '';
+			targetWeight = g.targetWeightKg != null ? formatNumber(round2(g.targetWeightKg)) : '';
 			targetDate = g.targetDate ?? '';
 		}
 	});
@@ -168,7 +175,7 @@
 					id="target-weight"
 					type="text"
 					inputmode="decimal"
-					placeholder="75.0"
+					placeholder={formatKg(75)}
 					bind:value={targetWeight}
 					class="num h-10 w-28 text-right"
 				/>

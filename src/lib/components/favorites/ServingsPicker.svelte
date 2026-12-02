@@ -3,6 +3,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { formatServings } from '$lib/utils/number';
 
 	type Props = {
 		open: boolean;
@@ -28,8 +29,6 @@
 		}
 		wasOpen = open;
 	});
-
-	const format = (v: number) => String(Math.round(v * 100) / 100);
 </script>
 
 <!-- Inline actions rather than a pinned footer: the short sheet opens at 70% height. -->
@@ -44,7 +43,7 @@
 				min={0.1}
 				max={100}
 				size={52}
-				{format}
+				format={formatServings}
 				suffix=" ×"
 				label={m.favorites_servings()}
 				decrementLabel={m.ledger_less()}

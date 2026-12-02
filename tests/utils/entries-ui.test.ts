@@ -1,5 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { entryAmountSuffix, formatEntryLabel } from '../../src/lib/utils/entries-ui';
+
+const app = vi.hoisted(() => ({ locale: 'en' }));
+vi.mock('$lib/paraglide/runtime', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getLocale: () => app.locale
+}));
+
+afterEach(() => {
+	app.locale = 'en';
+});
 
 describe('entryAmountSuffix', () => {
 	test('shows the amount when the serving has a size', () => {
@@ -15,6 +25,14 @@ describe('entryAmountSuffix', () => {
 	test('is empty for one serving without a size', () => {
 		expect(entryAmountSuffix(1)).toBe('');
 		expect(entryAmountSuffix(1, null, 'g')).toBe('');
+	});
+
+	test('uses a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(entryAmountSuffix(0.333, 100, 'g')).toBe('33,3 g');
+		expect(entryAmountSuffix(1.25)).toBe('1,25×');
+		expect(formatEntryLabel('Milk', 0.5)).toBe('Milk × 0,5');
+		expect(formatEntryLabel('Nuts', 3, 33.3, 'g')).toBe('Nuts × 99,9 g');
 	});
 });
 

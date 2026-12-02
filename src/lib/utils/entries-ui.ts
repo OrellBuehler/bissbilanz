@@ -1,3 +1,5 @@
+import { formatNumber, formatServings } from '$lib/utils/number';
+
 export const formatEntryLabel = (
 	name: string,
 	servings: number,
@@ -6,12 +8,12 @@ export const formatEntryLabel = (
 ) => {
 	if (servingSize && servingUnit) {
 		const amount = Math.round(servings * servingSize * 10) / 10;
-		return `${name} × ${amount} ${servingUnit}`;
+		return `${name} × ${formatNumber(amount)} ${servingUnit}`;
 	}
 	if (servings === 1 && !servingSize && !servingUnit) {
 		return name;
 	}
-	return `${name} × ${servings}`;
+	return `${name} × ${formatNumber(servings)}`;
 };
 
 /**
@@ -25,8 +27,8 @@ export const entryAmountSuffix = (
 	servingUnit?: string | null
 ): string => {
 	if (servingSize && servingUnit) {
-		return `${Math.round(servings * servingSize * 10) / 10} ${servingUnit}`;
+		return `${formatNumber(Math.round(servings * servingSize * 10) / 10)} ${servingUnit}`;
 	}
 	if (servings === 1) return '';
-	return `${Math.round(servings * 100) / 100}×`;
+	return `${formatServings(servings)}×`;
 };

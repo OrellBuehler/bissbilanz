@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cn } from '$lib/utils';
+	import { formatNumber } from '$lib/utils/number';
 	import LedgerBar from './LedgerBar.svelte';
 	import type { Snippet } from 'svelte';
 
@@ -60,7 +61,9 @@
 <div class={cn('flex flex-col gap-3', className)}>
 	<div class="flex items-baseline justify-between gap-4">
 		<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-			<span class={cn(sizeClass, toneClass, 'whitespace-nowrap')}>{value}</span>
+			<span class={cn(sizeClass, toneClass, 'whitespace-nowrap')}
+				>{typeof value === 'number' ? formatNumber(value) : value}</span
+			>
 			{#if unit}
 				<span class={cn(unitClass, 'text-ink')}>{unit}</span>
 			{/if}

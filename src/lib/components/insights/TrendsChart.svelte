@@ -13,7 +13,7 @@
 		sparseTicks
 	} from '$lib/components/charts/ledger-chart';
 	import { filterDaysWithEntries, type DayRow, type Goals } from '$lib/utils/insights';
-	import { formatKcal, formatGrams } from '$lib/utils/number';
+	import { formatGrams, formatKcal, formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	let { rows, goals }: { rows: DayRow[]; goals: Goals | null } = $props();
@@ -58,7 +58,8 @@
 			4
 		)
 	);
-	const kTick = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+	const kTick = (v: number) =>
+		v >= 1000 ? `${formatNumber(v / 1000, 1)}k` : String(Math.round(v));
 </script>
 
 {#if active.length === 0}

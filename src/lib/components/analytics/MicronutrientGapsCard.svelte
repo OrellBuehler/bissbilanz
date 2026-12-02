@@ -15,6 +15,7 @@
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint, DailyNutrient } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		weightFoodData: WeightFoodPoint[];
@@ -80,7 +81,7 @@
 		return avgs;
 	});
 
-	const bound = (value: number) => value.toFixed(2).replace('-', '−');
+	const bound = (value: number) => formatNumber(value, 2).replace('-', '−');
 
 	const displayName = (key: string, fallback: string) => {
 		if (key === 'fiber') return m.macro_fiber();
@@ -156,7 +157,7 @@
 						caption="r = {signed(nutrient.r)} · {m.analytics_ci95({
 							low: bound(nutrient.ciLow),
 							high: bound(nutrient.ciHigh)
-						})} · {m.analytics_q_value({ q: nutrient.qValue.toFixed(3) })}"
+						})} · {m.analytics_q_value({ q: formatNumber(nutrient.qValue, 3) })}"
 					/>
 				{/each}
 			</div>

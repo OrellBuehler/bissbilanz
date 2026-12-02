@@ -21,6 +21,7 @@
 	import { resolveSwipe } from '$lib/utils/swipe';
 	import { createScreenWakeLock } from '$lib/utils/wake-lock';
 	import { formatIngredientAmount } from '$lib/utils/recipe-steps';
+	import { formatNumber } from '$lib/utils/number';
 
 	const id = $derived(page.params.id ?? '');
 
@@ -181,7 +182,9 @@
 				>
 					{#if pageIndex === 0}
 						<p class="type-label pb-5 text-ink-secondary">{m.recipe_cook_ingredients_hint()}</p>
-						<SectionHeader title={m.recipe_cook_servings({ count: recipe.totalServings })} />
+						<SectionHeader
+							title={m.recipe_cook_servings({ count: formatNumber(recipe.totalServings) })}
+						/>
 						<ul class="flex flex-col">
 							{#each ingredients as ingredient (ingredient.id)}
 								<li>

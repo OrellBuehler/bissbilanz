@@ -4,6 +4,7 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeTEF } from '$lib/analytics/food-quality';
 	import * as m from '$lib/paraglide/messages';
+	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientEntry = {
 		date: string;
@@ -80,7 +81,7 @@
 			<div class="flex flex-col">
 				<LedgerRow
 					label={m.ledger_insights_tef_share()}
-					value="{(Math.round(result.avgTEFPercent * 10) / 10).toFixed(1)}%"
+					value="{formatNumber(Math.round(result.avgTEFPercent * 10) / 10, 1)}%"
 					density="dense"
 				/>
 			</div>

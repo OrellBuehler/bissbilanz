@@ -9,6 +9,7 @@
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientEntry = {
 		date: string;
@@ -48,11 +49,11 @@
 		if (r.avgWeightDeltaAfterHighSodium === null) return m.analytics_sodium_no_pattern();
 		const delta = r.avgWeightDeltaAfterHighSodium;
 		const sign = delta >= 0 ? '+' : '';
-		return m.analytics_sodium_headline({ delta: `${sign}${delta.toFixed(2)}` });
+		return m.analytics_sodium_headline({ delta: `${sign}${formatNumber(delta, 2)}` });
 	});
 
 	const formatSodium = (mg: number) =>
-		mg >= 1000 ? `${(mg / 1000).toFixed(1)} g` : `${Math.round(mg)} mg`;
+		mg >= 1000 ? `${formatNumber(mg / 1000, 1)} g` : `${Math.round(mg)} mg`;
 
 	const r = $derived(sodiumResult?.correlation.r ?? 0);
 	const sodiumDef = NUTRIENT_BY_KEY.get('sodium');
@@ -96,9 +97,9 @@
 			{#if sodiumResult.correlation.pValue !== null && sodiumResult.correlation.ciLow !== null && sodiumResult.correlation.ciHigh !== null}
 				<p class="type-meta text-ink-secondary">
 					r = {signed(r)} · {m.analytics_ci95({
-						low: sodiumResult.correlation.ciLow.toFixed(2),
-						high: sodiumResult.correlation.ciHigh.toFixed(2)
-					})} · {m.analytics_p_value({ p: sodiumResult.correlation.pValue.toFixed(3) })}
+						low: formatNumber(sodiumResult.correlation.ciLow, 2),
+						high: formatNumber(sodiumResult.correlation.ciHigh, 2)
+					})} · {m.analytics_p_value({ p: formatNumber(sodiumResult.correlation.pValue, 3) })}
 				</p>
 			{/if}
 			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>

@@ -20,7 +20,7 @@
 	import { ALL_NUTRIENT_KEYS, NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientLabel } from '$lib/nutrients-i18n';
 	import { foodService } from '$lib/services/food-service.svelte';
-	import { formatKcal } from '$lib/utils/number';
+	import { formatKcal, formatNumber, parseDecimalInput } from '$lib/utils/number';
 	import * as Sentry from '@sentry/sveltekit';
 
 	type Food = components['schemas']['Food'];
@@ -175,6 +175,7 @@
 		if (value === '') return '—';
 		if (typeof value === 'boolean') return value ? '✓' : '✗';
 		if (Array.isArray(value)) return value.length === 0 ? '—' : value.join(', ');
+		if (typeof value === 'number') return formatNumber(value);
 		return String(value);
 	}
 
@@ -294,7 +295,7 @@
 				.map((s) => s.trim())
 				.filter((s) => s.length > 0);
 		} else if (isNumeric) {
-			const n = Number(raw);
+			const n = parseDecimalInput(raw);
 			parsed = Number.isNaN(n) ? raw : n;
 		} else {
 			parsed = raw;
@@ -306,6 +307,7 @@
 		const v = getCurrentValue(row);
 		if (v === null || v === undefined) return '';
 		if (Array.isArray(v)) return v.join(', ');
+		if (typeof v === 'number') return formatNumber(v);
 		return String(v);
 	}
 

@@ -29,7 +29,7 @@
 	import { reminderService } from '$lib/services/reminder-service.svelte';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
 	import { mealLabel } from '$lib/utils/meal-label';
-	import { inputText } from '$lib/utils/number';
+	import { formatNumber, inputText } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import NutrientSelector from './NutrientSelector.svelte';
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
@@ -402,7 +402,7 @@
 			<SettingRow
 				label={m.ledger_settings_daily_goals()}
 				href="/goals"
-				value={calorieGoal != null ? `${calorieGoal} ${m.ledger_kcal()}` : undefined}
+				value={calorieGoal != null ? `${formatNumber(calorieGoal)} ${m.ledger_kcal()}` : undefined}
 				chevron
 			/>
 			<SettingRow

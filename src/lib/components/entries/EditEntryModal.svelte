@@ -15,7 +15,7 @@
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { formatGrams, formatKcal, round2 } from '$lib/utils/number';
+	import { formatGrams, formatKcal, formatServings, round2 } from '$lib/utils/number';
 	import { timeToIsoString, formatTime24h } from '$lib/utils/dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import { DEFAULT_MEAL_TYPES } from '$lib/utils/meals';
@@ -282,7 +282,6 @@
 		...(entry && !DEFAULT_MEAL_TYPES.includes(entry.mealType as never) ? [entry.mealType] : [])
 	]);
 
-	const formatServings = (v: number) => String(Math.round(v * 100) / 100);
 	const quickFields = $derived([
 		{
 			id: 'protein',

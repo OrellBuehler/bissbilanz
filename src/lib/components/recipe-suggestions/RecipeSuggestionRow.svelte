@@ -2,7 +2,7 @@
 	import Star from '@lucide/svelte/icons/star';
 	import LedgerBar from '$lib/components/ledger/LedgerBar.svelte';
 	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
-	import { formatGrams, formatKcal } from '$lib/utils/number';
+	import { formatGrams, formatKcal, formatServings } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	type Props = {
@@ -18,12 +18,12 @@
 
 	let { name, isFavorite = false, servings, macros, fit, compact = false, onTap }: Props = $props();
 
-	const servingsLabel = $derived(`${Math.round(servings * 100) / 100}×`);
+	const servingsLabel = $derived(`${formatServings(servings)}×`);
 	const withFiber = $derived(macros.fiber !== undefined);
 	const spoken = $derived(
 		[
 			name,
-			m.ledger_day_servings_count({ count: String(Math.round(servings * 100) / 100) }),
+			m.ledger_day_servings_count({ count: formatServings(servings) }),
 			`${formatKcal(macros.calories)} ${m.ledger_kcal()}`,
 			`${m.macro_protein()} ${formatGrams(macros.protein)} g`,
 			`${m.macro_carbs()} ${formatGrams(macros.carbs)} g`,

@@ -16,6 +16,7 @@
 	import type { DexieSleepEntry } from '$lib/db/types';
 	import { daysAgo } from '$lib/utils/dates';
 	import * as m from '$lib/paraglide/messages';
+	import { formatNumber } from '$lib/utils/number';
 
 	let {
 		rangeDays,
@@ -83,7 +84,7 @@
 		<div class="grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-2 lg:items-start">
 			<LedgerSection title={m.nav_sleep()} trailing={addAction} gap="loose" id="insights-sleep">
 				<HeroNumber
-					value={rangeSummary.avgHours === null ? '—' : rangeSummary.avgHours.toFixed(1)}
+					value={rangeSummary.avgHours === null ? '—' : formatNumber(rangeSummary.avgHours, 1)}
 					unit={m.ledger_insights_sleep_avg_label()}
 					size="figure"
 					tone="ink"
@@ -92,7 +93,9 @@
 					<div class="flex flex-col gap-2.5">
 						<div class="flex items-baseline justify-between gap-3">
 							<span class="type-body-dense text-ink">{m.sleep_stats_avg_quality()}</span>
-							<span class="type-row-value text-ink">{rangeSummary.avgQuality.toFixed(1)}/10</span>
+							<span class="type-row-value text-ink"
+								>{formatNumber(rangeSummary.avgQuality, 1)}/10</span
+							>
 						</div>
 						<ScaleBar
 							marker={rangeSummary.avgQuality / 10}
@@ -102,7 +105,7 @@
 								{ at: 1, label: '10' }
 							]}
 							label={m.ledger_insights_sleep_quality_scale({
-								value: rangeSummary.avgQuality.toFixed(1)
+								value: formatNumber(rangeSummary.avgQuality, 1)
 							})}
 						/>
 						{#if rangeSummary.qualityHint}

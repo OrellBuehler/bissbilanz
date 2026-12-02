@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
-	import { formatGrams } from '$lib/utils/number';
+	import { formatGrams, formatNumber, formatServings } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 
 	const inputId = $props.id();
@@ -43,7 +43,7 @@
 		}
 	};
 
-	const servingsText = $derived(String(Math.round(servings * 100) / 100));
+	const servingsText = $derived(formatServings(servings));
 	const hint = $derived(
 		servingSize ? `${servingsText} × ${formatGrams(servingSize)} ${servingUnit}` : undefined
 	);
@@ -64,7 +64,7 @@
 			label={m.amount_mode_unit()}
 			meta={hint}
 			caption={estimated ? m.amount_estimated_hint() : undefined}
-			value="≈ {amount} {servingUnit}"
+			value="≈ {formatNumber(amount)} {servingUnit}"
 			labelSize="body"
 			wrap
 			class="min-h-14"

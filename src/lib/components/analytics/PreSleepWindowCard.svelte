@@ -10,6 +10,7 @@
 	import { pearsonCorrelation, getConfidenceLevel } from '$lib/analytics/correlation';
 	import * as m from '$lib/paraglide/messages';
 	import type { MealEntry } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type SleepFoodPoint = {
 		date: string;
@@ -86,7 +87,7 @@
 		return { corr, avgGap: Math.round(avgGap * 10) / 10, sampleSize: pairs.length };
 	});
 
-	const bound = (value: number) => value.toFixed(2).replace('-', '−');
+	const bound = (value: number) => formatNumber(value, 2).replace('-', '−');
 
 	const sampleSize = $derived.by(() => analysis?.sampleSize ?? 0);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
@@ -94,7 +95,7 @@
 	const headline = $derived.by(() => {
 		const a = analysis;
 		if (!a) return m.analytics_presleep_no_data();
-		return m.analytics_presleep_headline({ hours: a.avgGap.toString() });
+		return m.analytics_presleep_headline({ hours: formatNumber(a.avgGap) });
 	});
 </script>
 
@@ -102,7 +103,7 @@
 	{loading}
 	title={m.analytics_presleep_window()}
 	{headline}
-	figure={analysis ? analysis.avgGap.toFixed(1) : undefined}
+	figure={analysis ? formatNumber(analysis.avgGap, 1) : undefined}
 	figureLabel={m.ledger_insights_presleep_label()}
 	status={analysis?.corr ? correlationStrength(analysis.corr.r) : undefined}
 	{confidence}
@@ -125,7 +126,7 @@
 				</div>
 				<p class="type-meta text-ink-secondary">
 					{m.analytics_ci95({ low: bound(a.corr.ciLow), high: bound(a.corr.ciHigh) })}
-					· {m.analytics_p_value({ p: a.corr.pValue.toFixed(3) })}
+					· {m.analytics_p_value({ p: formatNumber(a.corr.pValue, 3) })}
 				</p>
 			{/if}
 			<p class="type-label text-ink-secondary">{m.analytics_correlation_disclaimer()}</p>

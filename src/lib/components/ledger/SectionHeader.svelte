@@ -2,6 +2,7 @@
 	import { cn } from '$lib/utils';
 	import NumText from './NumText.svelte';
 	import type { Snippet } from 'svelte';
+	import { formatNumber } from '$lib/utils/number';
 
 	export type SectionStatusTone = 'secondary' | 'positive' | 'warning' | 'destructive' | 'accent';
 
@@ -74,7 +75,9 @@
 				>
 			{/if}
 			{#if total !== undefined}
-				<span class="num text-sm leading-[1.35] font-semibold text-ink">{total}</span>
+				<span class="num text-sm leading-[1.35] font-semibold text-ink"
+					>{typeof total === 'number' ? formatNumber(total) : total}</span
+				>
 			{/if}
 			{@render trailing?.()}
 		</div>

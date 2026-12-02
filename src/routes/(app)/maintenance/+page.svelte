@@ -11,6 +11,7 @@
 	import MacroSplitBar from '$lib/components/ledger/MacroSplitBar.svelte';
 	import { signed } from '$lib/components/insights/ledger-insights';
 	import { rangeLabel } from '$lib/utils/ledger-dates';
+	import { formatNumber } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import type { PageData } from './$types';
 	import * as Sentry from '@sentry/sveltekit';
@@ -123,7 +124,7 @@
 	}
 
 	function formatKg(value: number): string {
-		return Math.abs(value).toFixed(2);
+		return formatNumber(Math.abs(value), 2);
 	}
 </script>
 
@@ -313,8 +314,8 @@
 					</p>
 					<p class="type-label text-ink-secondary">
 						{m.maintenance_weight_range({
-							first: meta.firstWeight.toFixed(1),
-							last: meta.lastWeight.toFixed(1)
+							first: formatNumber(meta.firstWeight, 1),
+							last: formatNumber(meta.lastWeight, 1)
 						})}
 					</p>
 				</LedgerSection>

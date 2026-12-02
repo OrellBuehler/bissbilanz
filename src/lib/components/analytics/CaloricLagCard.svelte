@@ -11,6 +11,7 @@
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
 	import type { WeightFoodPoint } from './types';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		weightFoodData: WeightFoodPoint[];
@@ -119,7 +120,7 @@
 							: 0}
 						fillClass={isActive ? 'bg-ink' : 'bg-ink-tertiary'}
 						caption={result.qValue !== null
-							? m.analytics_q_value({ q: result.qValue.toFixed(2) })
+							? m.analytics_q_value({ q: formatNumber(result.qValue, 2) })
 							: undefined}
 					/>
 				{/each}

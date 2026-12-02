@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { inkShade, CHART_COLORS } from '$lib/colors';
 import { NOVA_CLASS, NUTRI_SCORE_CLASS } from '$lib/utils/colors';
 import {
@@ -26,6 +26,16 @@ import {
 	timeOfDayLabel
 } from '$lib/components/supplements/schedule-label';
 import { perServing } from '$lib/utils/recipe-serving';
+
+const app = vi.hoisted(() => ({ locale: 'en' }));
+vi.mock('$lib/paraglide/runtime', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getLocale: () => app.locale
+}));
+
+afterEach(() => {
+	app.locale = 'en';
+});
 
 describe('colours', () => {
 	test('ink shades step from solid ink to lighter opaque mixes', () => {
@@ -72,6 +82,12 @@ describe('insight helpers', () => {
 		expect(signed(0.031)).toBe('+0.03');
 		expect(signed(0)).toBe('0.00');
 		expect(signed(-0.24, 1)).toBe('−0.2');
+	});
+
+	test('signed numbers take a decimal comma in German', () => {
+		app.locale = 'de';
+		expect(signed(-1.7)).toBe('−1,70');
+		expect(signed(0.25, 1)).toBe('+0,3');
 	});
 
 	test('correlations read as weak, moderate or strong', () => {

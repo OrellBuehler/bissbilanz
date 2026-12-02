@@ -5,6 +5,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import ResolutionToggle from './ResolutionToggle.svelte';
 	import type { FoodConflict, PackageAction } from './foodPackage';
+	import { formatNumber } from '$lib/utils/number';
 
 	type Props = {
 		conflict: FoodConflict;
@@ -33,7 +34,9 @@
 		key === 'calories' ? 'kcal' : key === 'fiber' ? 'Fi' : key[0].toUpperCase();
 	// "402 kcal", "P 27": the calorie unit follows the number, the macro letters lead.
 	const macroText = (key: (typeof macros)[number], value: number) =>
-		key === 'calories' ? `${value} kcal` : `${macroLabel(key)} ${value}`;
+		key === 'calories'
+			? `${formatNumber(value)} kcal`
+			: `${macroLabel(key)} ${formatNumber(value)}`;
 
 	const notes = $derived(
 		conflict.notes
@@ -70,7 +73,7 @@
 		{#if item.brand}<p class="type-label truncate text-ink-secondary">{item.brand}</p>{/if}
 		<p class="type-meta flex flex-wrap gap-x-2 gap-y-0.5 text-ink-secondary">
 			<span class={cn(highlight && servingDiffers && 'font-semibold text-ink')}
-				>{item.servingSize} {item.servingUnit.replace('_', ' ')}</span
+				>{formatNumber(item.servingSize)} {item.servingUnit.replace('_', ' ')}</span
 			>
 			{#each macros as key (key)}
 				<span class={cn(highlight && differs(key) && 'font-semibold text-ink')}
