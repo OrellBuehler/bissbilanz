@@ -71,9 +71,9 @@ struct BarcodeScannerView: View {
         }
     }
 
-    /// The camera full-bleed and dark whatever the appearance, under a
-    /// Ledger header (title, torch, Close); lookups report in a panel at the
-    /// bottom. The navigation bar stays hidden here and comes back on the
+    /// The camera, dark whatever the appearance, below a Ledger header (title,
+    /// torch, Close) — below and not behind it, so VisionKit's guidance text
+    /// does not run under the title; lookups report in a panel at the bottom. The navigation bar stays hidden here and comes back on the
     /// pushed steps.
     private var scannerRoot: some View {
         ZStack {
@@ -82,12 +82,12 @@ struct BarcodeScannerView: View {
                     DataScannerView(
                         onBarcodeScanned: handleBarcode,
                         isActive: path.isEmpty,
-                        isTorchOn: isTorchOn
+                        isTorchOn: $isTorchOn
                     )
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: [.horizontal, .bottom])
                 } else {
                     CameraPreviewView(onBarcodeScanned: handleBarcode, isTorchOn: isTorchOn)
-                        .ignoresSafeArea()
+                        .ignoresSafeArea(edges: [.horizontal, .bottom])
 
                     ScannerViewfinder()
                 }

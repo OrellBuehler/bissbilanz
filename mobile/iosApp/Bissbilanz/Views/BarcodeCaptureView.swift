@@ -22,11 +22,11 @@ struct BarcodeCaptureView: View {
             ZStack {
                 if cameraPermission == .authorized {
                     if useDataScanner {
-                        DataScannerView(onBarcodeScanned: handleBarcode, isTorchOn: isTorchOn)
-                            .ignoresSafeArea()
+                        DataScannerView(onBarcodeScanned: handleBarcode, isTorchOn: $isTorchOn)
+                            .ignoresSafeArea(edges: [.horizontal, .bottom])
                     } else {
                         CameraPreviewView(onBarcodeScanned: handleBarcode, isTorchOn: isTorchOn)
-                            .ignoresSafeArea()
+                            .ignoresSafeArea(edges: [.horizontal, .bottom])
                         ScannerViewfinder()
                     }
                 } else if cameraPermission == .denied || cameraPermission == .restricted {
