@@ -51,6 +51,9 @@ const shoot = async (htmlPath: string, html: string, width: number, height: numb
 	await page.goto(pathToFileURL(htmlPath).href);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
+		if ([...document.fonts].some((face) => face.status === 'error')) {
+			throw new Error('Geist is not loaded: run bun install in this checkout before rendering');
+		}
 		for (const h1 of document.querySelectorAll<HTMLElement>('.text h1')) {
 			let size = parseFloat(getComputedStyle(h1).fontSize);
 			const limit = size * 1.04 * 2.2;
