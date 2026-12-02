@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.TEFResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -19,9 +21,11 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun TEFCard(result: TEFResult) {
-    if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
+    // Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
+    val rough = InsightKind.TEF.isRoughEstimate(result.confidence, result.sampleSize)
+    if (result.confidence == ConfidenceLevel.INSUFFICIENT && !rough) {
         CollapsibleCard(title = stringResource(R.string.insights_tef_title), sectionId = "tef") {
-            InsightNote(stringResource(R.string.insights_needs_food_days_7))
+            InsightNote(stringResource(R.string.insights_needs_food_days, INSIGHT_ROUGH_MIN_DAYS))
         }
         return
     }
@@ -35,5 +39,6 @@ fun TEFCard(result: TEFResult) {
         )
         Spacer(Modifier.height(8.dp))
         InsightNote(stringResource(R.string.insights_tef_explanation))
+        if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }
 }

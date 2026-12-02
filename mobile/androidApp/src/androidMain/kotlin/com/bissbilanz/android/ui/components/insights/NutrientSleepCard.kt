@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.NutrientCorrelation
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -16,7 +17,10 @@ import kotlin.math.abs
  * better sleep.
  */
 @Composable
-fun NutrientSleepCard(correlations: List<NutrientCorrelation>) {
+fun NutrientSleepCard(
+    correlations: List<NutrientCorrelation>,
+    rangeDays: Int,
+) {
     val filtered =
         remember(correlations) {
             correlations
@@ -31,11 +35,13 @@ fun NutrientSleepCard(correlations: List<NutrientCorrelation>) {
     ) {
         if (top == null) {
             InsightNote(stringResource(R.string.insights_needs_food_sleep_days_7))
+            InsightBasisNote(InsightKind.NUTRIENT_SLEEP, rangeDays)
             return@CollapsibleCard
         }
         CorrelationLedger(
             correlations = filtered,
             figureLabel = { stringResource(R.string.insights_correlation_with_sleep, it) },
         )
+        InsightBasisNote(InsightKind.NUTRIENT_SLEEP, rangeDays)
     }
 }

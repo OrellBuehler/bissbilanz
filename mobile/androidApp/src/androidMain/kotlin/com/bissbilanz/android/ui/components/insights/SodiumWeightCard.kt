@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.SodiumWeightResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -17,10 +18,14 @@ import kotlin.math.roundToInt
  * the high-sodium days and what the scale did after them.
  */
 @Composable
-fun SodiumWeightCard(result: SodiumWeightResult) {
+fun SodiumWeightCard(
+    result: SodiumWeightResult,
+    rangeDays: Int,
+) {
     if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
         CollapsibleCard(title = stringResource(R.string.insights_sodium_weight_title), sectionId = "sodium_weight") {
             InsightNote(stringResource(R.string.insights_needs_sodium_weight_days_7))
+            InsightBasisNote(InsightKind.SODIUM_WEIGHT, rangeDays)
         }
         return
     }
@@ -52,5 +57,6 @@ fun SodiumWeightCard(result: SodiumWeightResult) {
                 minHeight = 36.dp,
             )
         }
+        InsightBasisNote(InsightKind.SODIUM_WEIGHT, rangeDays)
     }
 }

@@ -379,4 +379,52 @@ class InsightsComputerTest {
         assertTrue(zurich.foodSleep.foodImpacts.isNotEmpty())
         assertTrue(newYork.foodSleep.foodImpacts.isEmpty())
     }
+
+    // --- windows: each insight reads its own days out of the loaded data -------
+
+    @Test
+    fun aSevenDayRangeKeepsSummariesOnTheRangeAndWidensTheRest() {
+        // 28 days loaded, the last 7 of them selected.
+        val b = computeInsights(input().copy(endDate = "2026-03-28", rangeDays = 7))
+
+        // Plain summaries of the range.
+        assertEquals(7, b.tef.sampleSize)
+        assertEquals(7, b.calorieCycling.sampleSize)
+        assertEquals(7, b.nutrientAdequacyDays)
+        assertEquals(7, b.mealTiming.dailyWindows.size)
+        // The TDEE model, its plateau test and forecast: their own 14 days.
+        assertEquals(14, b.tdee.sampleSize)
+        assertEquals(14, b.tdee.calorieDays)
+        assertEquals(14, b.plateau.sampleSize)
+        assertTrue(b.tdee.confidence != ConfidenceLevel.INSUFFICIENT)
+        // Weekday vs weekend: four weeks.
+        assertEquals(28, b.weekdayWeekend.sampleSize)
+        // Sodium vs next-day weight: 14 days give 13 pairs.
+        assertEquals(13, b.sodiumWeight.sampleSize)
+        assertTrue(b.sodiumWeight.confidence != ConfidenceLevel.INSUFFICIENT)
+        // Food diversity reaches back 49 days, so it sees all 28 here.
+        assertEquals(28 * 3, b.foodDiversity.sampleSize)
+    }
+
+    @Test
+    fun aLongRangeFeedsTheWiderInsightsTheWholeRange() {
+        val b = computeInsights(input().copy(endDate = "2026-03-28", rangeDays = 90))
+
+        assertEquals(28, b.tef.sampleSize)
+        assertEquals(27, b.sodiumWeight.sampleSize)
+        // TDEE stays on its own 14 days.
+        assertEquals(14, b.tdee.sampleSize)
+    }
+
+    @Test
+    fun aShortRangeStillGetsARoughTdeeAndForecast() {
+        val few = listOf(WeightRow("2026-03-20", 80.0), WeightRow("2026-03-24", 79.7), WeightRow("2026-03-28", 79.4))
+        val b = computeInsights(input().copy(weights = few, endDate = "2026-03-28", rangeDays = 7))
+
+        assertTrue(b.tdee.roughEstimate)
+        assertEquals(ConfidenceLevel.LOW, b.tdee.confidence)
+        assertNotNull(b.tdee.estimatedTDEE)
+        assertTrue(b.weightForecast.roughEstimate)
+        assertEquals(ConfidenceLevel.LOW, b.weightForecast.confidence)
+    }
 }

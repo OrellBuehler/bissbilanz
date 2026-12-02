@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.FoodSleepResult
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.LedgerRow
@@ -19,10 +20,14 @@ import com.bissbilanz.android.util.formatLocalizedNumber
  * (positive or destructive) and how many nights it is based on.
  */
 @Composable
-fun FoodSleepCard(result: FoodSleepResult?) {
+fun FoodSleepCard(
+    result: FoodSleepResult?,
+    rangeDays: Int,
+) {
     CollapsibleCard(title = stringResource(R.string.insights_food_sleep_title), sectionId = "food_sleep") {
         if (result == null || result.foodImpacts.isEmpty()) {
             InsightNote(stringResource(R.string.insights_needs_late_food_nights))
+            InsightBasisNote(InsightKind.FOOD_SLEEP, rangeDays)
             return@CollapsibleCard
         }
         val quality = formatLocalizedNumber(result.overallAvgQuality, 1, minDecimals = 1)
@@ -39,6 +44,7 @@ fun FoodSleepCard(result: FoodSleepResult?) {
                 minHeight = 36.dp,
             )
         }
+        InsightBasisNote(InsightKind.FOOD_SLEEP, rangeDays)
     }
 }
 

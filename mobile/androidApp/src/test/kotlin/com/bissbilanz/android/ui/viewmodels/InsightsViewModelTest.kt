@@ -289,9 +289,17 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
 
             viewModel.selectTab(1)
-            viewModel.selectRange(1)
+            viewModel.selectRange(0)
 
             coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun opensOnThirtyDays() =
+        runTest {
+            val viewModel = createViewModel()
+
+            assertEquals(30, InsightsViewModel.RANGE_DAYS[viewModel.selectedRange.value])
         }
 
     @Test

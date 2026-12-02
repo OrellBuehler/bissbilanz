@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.NutrientCorrelation
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -16,7 +17,10 @@ import kotlin.math.abs
  * correlations. A plus means more of it went with a higher weight.
  */
 @Composable
-fun MacroImpactCard(correlations: List<NutrientCorrelation>) {
+fun MacroImpactCard(
+    correlations: List<NutrientCorrelation>,
+    rangeDays: Int,
+) {
     val filtered =
         remember(correlations) {
             correlations
@@ -31,11 +35,13 @@ fun MacroImpactCard(correlations: List<NutrientCorrelation>) {
     ) {
         if (top == null) {
             InsightNote(stringResource(R.string.insights_needs_macro_weight_days_7))
+            InsightBasisNote(InsightKind.MACRO_IMPACT, rangeDays)
             return@CollapsibleCard
         }
         CorrelationLedger(
             correlations = filtered,
             figureLabel = { stringResource(R.string.insights_correlation_with_weight, it) },
         )
+        InsightBasisNote(InsightKind.MACRO_IMPACT, rangeDays)
     }
 }

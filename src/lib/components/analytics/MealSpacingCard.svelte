@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import HourHistogram from '$lib/components/insights/HourHistogram.svelte';
 	import { clockFromMinutes } from '$lib/components/insights/ledger-insights';
@@ -48,6 +49,8 @@
 
 	const sampleSize = $derived.by(() => analysis?.dailyWindows.length ?? 0);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(cardEstimate('meal-spacing', confidence, sampleSize));
 </script>
 
 <InsightCard
@@ -56,7 +59,7 @@
 	headline={m.analytics_meal_spacing_headline()}
 	figure={busiest ? hourLabel(busiest.hour) : undefined}
 	figureLabel={m.ledger_insights_spacing_label()}
-	{confidence}
+	{...estimate}
 	{sampleSize}
 >
 	{#snippet children()}

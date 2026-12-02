@@ -1,6 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
-	import { computeAdaptiveTDEE, windowInputs } from '$lib/analytics/tdee';
+	import { computeAdaptiveTDEE, tdeeShortfall } from '$lib/analytics/tdee';
+	import { TDEE_ROUGH_MIN_SPAN_DAYS, TDEE_WINDOW_DAYS } from '$lib/analytics/constants.generated';
 	import { formatKcal } from '$lib/utils/number';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
@@ -16,17 +17,15 @@
 		loading: boolean;
 	} = $props();
 
-	const TDEE_WINDOW_DAYS = 14;
-	// Mirrors computeAdaptiveTDEE's own thresholds — kept in sync here so the
-	// "insufficient" message can name which of the two is actually missing.
-	const MIN_WEIGH_INS = 5;
-	const MIN_CALORIE_DAYS = 10;
-
+	// Below the normal thresholds (5 weigh-ins, 10 logged days) but above the
+	// rough floor, the card shows a rough estimate rather than nothing.
 	const tdee = $derived.by(() => {
 		if (weightFoodData.length === 0) return null;
 		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
 		const calorieSeries = weightFoodData.map((d) => ({ date: d.date, calories: d.calories }));
-		return computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS);
+		return computeAdaptiveTDEE(weightSeries, calorieSeries, TDEE_WINDOW_DAYS, {
+			allowRough: true
+		});
 	});
 
 	// TDEE needs both weigh-ins *and* logged-calorie days; `sampleSize` alone
@@ -34,22 +33,26 @@
 	const insufficientReason = $derived.by(() => {
 		const t = tdee;
 		if (!t || t.confidence !== 'insufficient') return undefined;
-		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
-		const calorieSeries = weightFoodData.map((d) => ({ date: d.date, calories: d.calories }));
-		const { weights, calories } = windowInputs(weightSeries, calorieSeries, TDEE_WINDOW_DAYS);
-		const needWeighIns = Math.max(0, MIN_WEIGH_INS - weights.length);
-		const needDays = Math.max(0, MIN_CALORIE_DAYS - calories.length);
-		if (needWeighIns > 0 && needDays > 0) {
+		const need = tdeeShortfall(t);
+		if (need.weighIns > 0 && need.calorieDays > 0) {
 			return m.analytics_tdee_needs_both({
-				weighins: needWeighIns.toString(),
-				days: needDays.toString()
+				weighins: need.weighIns.toString(),
+				days: need.calorieDays.toString()
 			});
 		}
-		if (needWeighIns > 0)
-			return m.analytics_tdee_needs_weighins({ count: needWeighIns.toString() });
-		if (needDays > 0) return m.analytics_tdee_needs_days({ count: needDays.toString() });
+		if (need.weighIns > 0)
+			return m.analytics_tdee_needs_weighins({ count: need.weighIns.toString() });
+		if (need.calorieDays > 0)
+			return m.analytics_tdee_needs_days({ count: need.calorieDays.toString() });
+		if (need.span) return m.ledger_insights_tdee_needs_span({ count: TDEE_ROUGH_MIN_SPAN_DAYS });
 		return undefined;
 	});
+
+	const roughNote = $derived(
+		tdee?.roughEstimate
+			? m.ledger_insights_rough_tdee({ weighins: tdee.sampleSize, days: tdee.calorieDays })
+			: undefined
+	);
 
 	const headline = $derived.by(() => {
 		const t = tdee;
@@ -83,6 +86,7 @@
 	sampleSize={tdee?.sampleSize ?? 0}
 	sampleUnit="weigh-ins"
 	{insufficientReason}
+	{roughNote}
 >
 	{#snippet children()}
 		{#if tdee && tdee.estimatedTDEE !== null}

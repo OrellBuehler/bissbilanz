@@ -7,6 +7,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.AdequacyAssessment
 import com.bissbilanz.analytics.ConfidenceLevel
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.OmegaResult
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
@@ -21,7 +23,9 @@ import com.bissbilanz.android.util.formatLocalizedNumber
  */
 @Composable
 fun OmegaRatioCard(result: OmegaResult) {
-    val insufficient = result.confidence == ConfidenceLevel.INSUFFICIENT
+    // Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
+    val rough = InsightKind.OMEGA_RATIO.isRoughEstimate(result.confidence, result.sampleSize)
+    val insufficient = result.confidence == ConfidenceLevel.INSUFFICIENT && !rough
     val days = pluralStringResource(R.plurals.insights_days_count, result.sampleSize, result.sampleSize)
     CollapsibleCard(
         title = stringResource(R.string.insights_omega_ratio_title),
@@ -29,7 +33,7 @@ fun OmegaRatioCard(result: OmegaResult) {
         status = if (insufficient) null else ({ SectionStatus(days) }),
     ) {
         if (insufficient) {
-            InsightNote(stringResource(R.string.insights_needs_omega_days_7))
+            InsightNote(stringResource(R.string.insights_needs_omega_days, INSIGHT_ROUGH_MIN_DAYS))
             return@CollapsibleCard
         }
         InsightFigure(
@@ -49,6 +53,7 @@ fun OmegaRatioCard(result: OmegaResult) {
         InsightNote(stringResource(R.string.insights_omega_limitation))
         InsightGap(8.dp)
         InsightNote(stringResource(R.string.insights_omega_sources), style = Ledger.type.caption)
+        if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }
 }
 

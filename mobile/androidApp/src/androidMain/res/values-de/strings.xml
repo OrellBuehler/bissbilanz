@@ -56,15 +56,9 @@
     <string name="sleep_deleted">Schlafeintrag gelöscht</string>
     <string name="sleep_delete_failed">Löschen fehlgeschlagen</string>
     <string name="insights_load_failed">Auswertungen konnten nicht geladen werden</string>
-    <string name="insights_not_enough_data">Noch nicht genug Daten.</string>
-    <string name="insights_needs_food_days_7">Braucht 7 Tage mit erfassten Mahlzeiten.</string>
     <string name="insights_needs_food_entries_7">Braucht mindestens 7 Lebensmitteleinträge.</string>
-    <string name="insights_needs_omega_days_7">Braucht 7 Tage, an denen die meisten erfassten Lebensmittel Omega-3- und Omega-6-Werte haben.</string>
-    <string name="insights_needs_timed_food_days_7">Braucht 7 Tage mit Mahlzeiten inklusive Uhrzeit.</string>
-    <string name="insights_needs_weekday_weekend">Braucht 7 erfasste Wochentage und 7 erfasste Wochenendtage. Versuche den 30d- oder 90d-Bereich.</string>
-    <string name="insights_needs_food_weeks_7">Braucht 7 Wochen mit erfassten Mahlzeiten. Nur der 90d-Bereich deckt genug Zeit ab.</string>
-    <string name="insights_needs_tdee_data">Braucht 5 Gewichtseinträge und 10 Tage mit Mahlzeiten innerhalb der letzten 15 Tage.</string>
-    <string name="insights_needs_weigh_ins_7">Braucht 7 Gewichtseinträge innerhalb der letzten 15 Tage.</string>
+    <string name="insights_needs_omega_days">Braucht %1$d Tage, an denen die meisten erfassten Lebensmittel Omega-3- und Omega-6-Werte haben.</string>
+    <string name="insights_needs_weigh_ins_7">Braucht 7 Gewichtseinträge über mindestens 10 Tage innerhalb der letzten 14 Tage.</string>
     <string name="insights_needs_sodium_weight_days_7">Braucht 7 Tage mit Natriumwerten sowie einem Gewichtseintrag an diesem und am folgenden Tag.</string>
     <string name="insights_needs_macro_weight_days_7">Braucht 7 Tage mit Mahlzeiten und Gewichtseinträgen an aufeinanderfolgenden Tagen. Erscheint, sobald ein klares Muster erkennbar ist.</string>
     <string name="insights_needs_food_sleep_days_7">Braucht 7 Tage mit erfassten Mahlzeiten und Schlaf. Erscheint, sobald ein klares Muster erkennbar ist.</string>

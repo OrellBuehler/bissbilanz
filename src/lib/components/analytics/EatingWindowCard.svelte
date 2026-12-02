@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import DayWindowBar from '$lib/components/insights/DayWindowBar.svelte';
 	import InkBars from '$lib/components/insights/InkBars.svelte';
@@ -47,6 +48,8 @@
 
 	const sampleSize = $derived.by(() => analysis?.dailyWindows.length ?? 0);
 	const confidence = $derived.by(() => getConfidenceLevel(sampleSize));
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(cardEstimate('eating-window', confidence, sampleSize));
 </script>
 
 <InsightCard
@@ -55,7 +58,7 @@
 	headline={m.analytics_eating_window_headline({ hours: avgWindowHours.toString() })}
 	figure={analysis ? avgWindowHours.toFixed(1) : undefined}
 	figureLabel={m.ledger_insights_window_label()}
-	{confidence}
+	{...estimate}
 	{sampleSize}
 >
 	{#snippet children()}

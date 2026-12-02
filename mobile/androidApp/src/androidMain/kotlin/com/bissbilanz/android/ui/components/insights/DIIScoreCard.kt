@@ -8,6 +8,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.DIIResult
+import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
+import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.LedgerRow
@@ -25,9 +27,11 @@ private const val DII_SCALE_LIMIT = 5.0
  */
 @Composable
 fun DIIScoreCard(result: DIIResult) {
-    if (result.confidence == ConfidenceLevel.INSUFFICIENT) {
+    // Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
+    val rough = InsightKind.DII_SCORE.isRoughEstimate(result.confidence, result.sampleSize)
+    if (result.confidence == ConfidenceLevel.INSUFFICIENT && !rough) {
         CollapsibleCard(title = stringResource(R.string.insights_dii_title), sectionId = "dii_score") {
-            InsightNote(stringResource(R.string.insights_needs_food_days_7))
+            InsightNote(stringResource(R.string.insights_needs_food_days, INSIGHT_ROUGH_MIN_DAYS))
         }
         return
     }
@@ -70,5 +74,6 @@ fun DIIScoreCard(result: DIIResult) {
                 )
             }
         }
+        if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }
 }

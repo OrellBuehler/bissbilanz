@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeTEF } from '$lib/analytics/food-quality';
 	import * as m from '$lib/paraglide/messages';
@@ -58,6 +59,11 @@
 		if (dailyAggregates.length === 0) return null;
 		return computeTEF(dailyAggregates);
 	});
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('tef', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 </script>
 
 <InsightCard
@@ -66,7 +72,7 @@
 	headline={m.analytics_tef_headline({ kcal: Math.round(result?.avgDailyTEF ?? 0).toString() })}
 	figure={result ? Math.round(result.avgDailyTEF).toString() : undefined}
 	figureLabel={m.ledger_insights_tef_label()}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

@@ -6,6 +6,8 @@ import SwiftUI
 
 struct NutritionInsightsTab: View {
     let bundle: InsightsBundle
+    /// The selected range; a card says when its data covers a different period.
+    let rangeDays: Int
 
     var body: some View {
         NOVAScoreCard(result: bundle.nova)
@@ -15,34 +17,36 @@ struct NutritionInsightsTab: View {
         ProteinDistributionCard(result: bundle.proteinDistribution)
         CalorieFrontLoadingCard(result: bundle.frontLoading)
         CalorieCyclingCard(result: bundle.calorieCycling)
-        WeekdayWeekendCard(result: bundle.weekdayWeekend)
+        WeekdayWeekendCard(result: bundle.weekdayWeekend, rangeDays: rangeDays)
         MealRegularityCard(result: bundle.mealRegularity)
-        FoodDiversityCard(result: bundle.foodDiversity)
+        FoodDiversityCard(result: bundle.foodDiversity, rangeDays: rangeDays)
     }
 }
 
 struct WeightInsightsTab: View {
     let bundle: InsightsBundle
+    let rangeDays: Int
 
     var body: some View {
-        AdaptiveTDEECard(result: bundle.tdee)
-        PlateauDetectionCard(result: bundle.plateau)
-        WeightForecastCard(result: bundle.weightForecast)
-        SodiumWeightCard(result: bundle.sodiumWeight)
-        CaloricLagCard(result: bundle.caloricLag)
-        MacroImpactCard(correlations: bundle.macroImpact)
+        AdaptiveTDEECard(result: bundle.tdee, rangeDays: rangeDays)
+        PlateauDetectionCard(result: bundle.plateau, rangeDays: rangeDays)
+        WeightForecastCard(result: bundle.weightForecast, tdee: bundle.tdee, rangeDays: rangeDays)
+        SodiumWeightCard(result: bundle.sodiumWeight, rangeDays: rangeDays)
+        CaloricLagCard(result: bundle.caloricLag, rangeDays: rangeDays)
+        MacroImpactCard(correlations: bundle.macroImpact, rangeDays: rangeDays)
         MealTimingWeightCard(summary: bundle.mealTiming)
-        NutrientAdequacyCard(items: bundle.nutrientAdequacy)
+        NutrientAdequacyCard(items: bundle.nutrientAdequacy, days: Int(bundle.nutrientAdequacyDays))
     }
 }
 
 struct SleepInsightsTab: View {
     let bundle: InsightsBundle
+    let rangeDays: Int
 
     var body: some View {
-        FoodSleepCard(result: bundle.foodSleep)
-        NutrientSleepCard(correlations: bundle.nutrientSleep)
+        FoodSleepCard(result: bundle.foodSleep, rangeDays: rangeDays)
+        NutrientSleepCard(correlations: bundle.nutrientSleep, rangeDays: rangeDays)
         PreSleepWindowCard(summary: bundle.preSleepTiming)
-        CaffeineSleepCard(result: bundle.caffeineSleep)
+        CaffeineSleepCard(result: bundle.caffeineSleep, rangeDays: rangeDays)
     }
 }

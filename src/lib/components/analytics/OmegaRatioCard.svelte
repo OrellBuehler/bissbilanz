@@ -1,6 +1,7 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
@@ -44,6 +45,11 @@
 		if (dailyAggregates.length === 0) return null;
 		return computeOmegaRatio(dailyAggregates, sex);
 	});
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('omega-ratio', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 
 	const ratioText = $derived(
 		result?.ratio != null ? `${(Math.round(result.ratio * 10) / 10).toString()}:1` : ''
@@ -100,7 +106,7 @@
 		: m.analytics_omega_no_data()}
 	figure={result?.ratio != null ? ratioText : undefined}
 	figureLabel={m.ledger_insights_omega_ratio_label()}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

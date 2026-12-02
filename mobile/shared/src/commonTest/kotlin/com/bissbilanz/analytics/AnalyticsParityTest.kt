@@ -92,6 +92,7 @@ class AnalyticsParityTest {
                     weightSeriesFrom(input.getValue("weightSeries")),
                     calorieSeriesFrom(input.getValue("calorieSeries")),
                     input.getValue("windowDays").jsonPrimitive.int,
+                    allowRough = input["allowRough"]?.jsonPrimitive?.booleanOrNull ?: false,
                 ).toJson()
             }
 
@@ -108,6 +109,7 @@ class AnalyticsParityTest {
                     weightSeriesFrom(input.getValue("weightSeries")),
                     input.getValue("weeklyRate").jsonPrimitive.double,
                     input.optStr("rateConfidence")?.let { ConfidenceLevel.valueOf(it.uppercase()) },
+                    rateRough = input["rateRough"]?.jsonPrimitive?.booleanOrNull ?: false,
                 ).toJson()
             }
 
@@ -364,6 +366,23 @@ class AnalyticsParityTest {
                 ).toJson()
             }
 
+            "insightWindowDays" -> {
+                JsonPrimitive(InsightKind.fromId(input.str("kind")).windowDays(input.getValue("rangeDays").jsonPrimitive.int))
+            }
+
+            "insightsLoadDays" -> {
+                JsonPrimitive(insightsLoadDays(input.getValue("rangeDays").jsonPrimitive.int))
+            }
+
+            "isRoughEstimate" -> {
+                JsonPrimitive(
+                    InsightKind.fromId(input.str("kind")).isRoughEstimate(
+                        ConfidenceLevel.valueOf(input.str("confidence").uppercase()),
+                        input.getValue("sampleSize").jsonPrimitive.int,
+                    ),
+                )
+            }
+
             "getConfidenceLevel" -> {
                 JsonPrimitive(getConfidenceLevel(input.getValue("sampleSize").jsonPrimitive.int).wire())
             }
@@ -415,6 +434,9 @@ class AnalyticsParityTest {
             put("weeklyRate", weeklyRate)
             put("confidence", confidence.wire())
             put("sampleSize", sampleSize)
+            put("calorieDays", calorieDays)
+            put("spanDays", spanDays)
+            put("roughEstimate", roughEstimate)
         }
 
     private fun PlateauResult.toJson() =
@@ -436,6 +458,7 @@ class AnalyticsParityTest {
             putNullableDouble("day90", day90)
             put("sampleSize", sampleSize)
             put("confidence", confidence.wire())
+            put("roughEstimate", roughEstimate)
         }
 
     private fun MaintenanceResult.toJson() =

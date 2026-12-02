@@ -267,10 +267,11 @@ export const loadAnalyticsSources = async (
 	sources: readonly AnalyticsSourceId[],
 	signal: AbortSignal,
 	/**
-	 * The Insights range (7/30/90 days). When set, every dated source loads that
-	 * window instead of its own default, as the mobile apps do.
+	 * Days to load per source on the Insights page: enough for the widest window
+	 * of the cards reading it (see `sourceDaysForCards`). A dated source missing
+	 * here loads its own default.
 	 */
-	rangeDays?: number
+	sourceDays: Partial<Record<AnalyticsSourceId, number>> = {}
 ): Promise<AnalyticsLoadResult> => {
 	const unique = [...new Set(sources)];
 	const bundle: AnalyticsBundle = { ...EMPTY_ANALYTICS_BUNDLE };
@@ -279,7 +280,8 @@ export const loadAnalyticsSources = async (
 	const settled = await Promise.all(
 		unique.map(async (id) => {
 			const spec = ANALYTICS_SOURCES[id];
-			const { startDate, endDate } = range(rangeDays && spec.days > 1 ? rangeDays : spec.days);
+			const days = spec.days > 1 ? (sourceDays[id] ?? spec.days) : spec.days;
+			const { startDate, endDate } = range(days);
 			try {
 				return { id, value: await spec.load(startDate, endDate, signal) };
 			} catch (err) {
@@ -306,3 +308,44 @@ export const loadAnalyticsSources = async (
 
 	return { bundle, failedSources };
 };
+
+/** First day of the last `days` days, the same anchor the loaders use. */
+export const windowStart = (days: number) => range(days).startDate;
+
+/** The day each row of a dated list source belongs to. */
+const ROW_DATE: { [K in AnalyticsSourceId]?: (row: Record<string, unknown>) => string } = {
+	nutrientsExtended90: (row) => row.date as string,
+	mealTiming90: (row) => row.date as string,
+	mealTiming30: (row) => row.date as string,
+	mealTiming60: (row) => row.date as string,
+	nutrientsDaily30: (row) => row.date as string,
+	foodDiversity90: (row) => row.date as string,
+	weightFood90: (row) => row.date as string,
+	weightFood30: (row) => row.date as string,
+	sleepFood90: (row) => row.date as string,
+	sleepFood60: (row) => row.date as string,
+	sleepBedtimes60: (row) => row.entryDate as string
+};
+
+/**
+ * `bundle` with the dated rows of `sources` cut to `startDate` onward. A source
+ * is loaded once for the widest window among its cards; each card then reads
+ * only its own window from it. Sources without per-day rows (the nutrient gaps
+ * report, fasts, the weight target) are left as loaded.
+ */
+export function sliceBundle(
+	bundle: AnalyticsBundle,
+	sources: readonly AnalyticsSourceId[],
+	startDate: string
+): AnalyticsBundle {
+	const sliced: AnalyticsBundle = { ...bundle };
+	for (const id of sources) {
+		const dateOf = ROW_DATE[id];
+		const rows = bundle[id];
+		if (!dateOf || !Array.isArray(rows)) continue;
+		Object.assign(sliced, {
+			[id]: (rows as Record<string, unknown>[]).filter((row) => dateOf(row) >= startDate)
+		});
+	}
+	return sliced;
+}

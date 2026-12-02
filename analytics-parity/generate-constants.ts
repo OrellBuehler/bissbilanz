@@ -27,10 +27,28 @@ type Spec = {
 		defaultMuscleRatio: number;
 		expenditurePerKgKcalPerDay: number;
 	};
-	tdee: { plateauThresholdKgPerWeek: number; minPlateauSpanDays: number };
+	tdee: {
+		plateauThresholdKgPerWeek: number;
+		minPlateauSpanDays: number;
+		windowDays: number;
+		minWeighIns: number;
+		minCalorieDays: number;
+		roughMinWeighIns: number;
+		roughMinSpanDays: number;
+		roughMinCalorieDays: number;
+	};
 	coverage: { minDayFraction: number };
 	caffeine: { defaultCutoffHour: number };
 	protein: { targetFeedingsPerDay: number; perMealGramsPerKg: number; defaultPerMealGrams: number };
+	insights: {
+		defaultRangeDays: number;
+		correlationWindowDays: number;
+		weekdayWeekendWindowDays: number;
+		foodDiversityWindowDays: number;
+		roughMinDays: number;
+		roughMinDaysPerSide: number;
+		roughMinWeeks: number;
+	};
 	dii: {
 		zeroValidNutrients: string[];
 		neutralCutpoint: number;
@@ -114,6 +132,21 @@ export const DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour};
 export const PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay};
 export const PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg};
 export const PROTEIN_DEFAULT_PER_MEAL_G = ${spec.protein.defaultPerMealGrams};
+
+export const TDEE_WINDOW_DAYS = ${spec.tdee.windowDays};
+export const TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns};
+export const TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays};
+export const TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns};
+export const TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays};
+export const TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays};
+
+export const INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays};
+export const INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays};
+export const INSIGHT_WEEKDAY_WEEKEND_WINDOW_DAYS = ${spec.insights.weekdayWeekendWindowDays};
+export const INSIGHT_FOOD_DIVERSITY_WINDOW_DAYS = ${spec.insights.foodDiversityWindowDays};
+export const INSIGHT_ROUGH_MIN_DAYS = ${spec.insights.roughMinDays};
+export const INSIGHT_ROUGH_MIN_DAYS_PER_SIDE = ${spec.insights.roughMinDaysPerSide};
+export const INSIGHT_ROUGH_MIN_WEEKS = ${spec.insights.roughMinWeeks};
 `;
 }
 
@@ -170,6 +203,21 @@ const val DEFAULT_CAFFEINE_CUTOFF_HOUR = ${spec.caffeine.defaultCutoffHour}
 const val PROTEIN_TARGET_FEEDINGS_PER_DAY = ${spec.protein.targetFeedingsPerDay}
 const val PROTEIN_PER_MEAL_G_PER_KG = ${spec.protein.perMealGramsPerKg}
 const val PROTEIN_DEFAULT_PER_MEAL_G = ${kt(spec.protein.defaultPerMealGrams)}
+
+const val TDEE_WINDOW_DAYS = ${spec.tdee.windowDays}
+const val TDEE_MIN_WEIGH_INS = ${spec.tdee.minWeighIns}
+const val TDEE_MIN_CALORIE_DAYS = ${spec.tdee.minCalorieDays}
+const val TDEE_ROUGH_MIN_WEIGH_INS = ${spec.tdee.roughMinWeighIns}
+const val TDEE_ROUGH_MIN_SPAN_DAYS = ${spec.tdee.roughMinSpanDays}
+const val TDEE_ROUGH_MIN_CALORIE_DAYS = ${spec.tdee.roughMinCalorieDays}
+
+const val INSIGHTS_DEFAULT_RANGE_DAYS = ${spec.insights.defaultRangeDays}
+const val INSIGHT_CORRELATION_WINDOW_DAYS = ${spec.insights.correlationWindowDays}
+const val INSIGHT_WEEKDAY_WEEKEND_WINDOW_DAYS = ${spec.insights.weekdayWeekendWindowDays}
+const val INSIGHT_FOOD_DIVERSITY_WINDOW_DAYS = ${spec.insights.foodDiversityWindowDays}
+const val INSIGHT_ROUGH_MIN_DAYS = ${spec.insights.roughMinDays}
+const val INSIGHT_ROUGH_MIN_DAYS_PER_SIDE = ${spec.insights.roughMinDaysPerSide}
+const val INSIGHT_ROUGH_MIN_WEEKS = ${spec.insights.roughMinWeeks}
 `;
 }
 

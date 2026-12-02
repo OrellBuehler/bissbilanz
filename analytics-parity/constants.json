@@ -8,7 +8,13 @@
 	},
 	"tdee": {
 		"plateauThresholdKgPerWeek": 0.1,
-		"minPlateauSpanDays": 10
+		"minPlateauSpanDays": 10,
+		"windowDays": 14,
+		"minWeighIns": 5,
+		"minCalorieDays": 10,
+		"roughMinWeighIns": 3,
+		"roughMinSpanDays": 7,
+		"roughMinCalorieDays": 5
 	},
 	"dii": {
 		"zeroValidNutrients": ["alcohol", "transFat", "caffeine"],
@@ -416,5 +422,14 @@
 		"targetFeedingsPerDay": 3,
 		"perMealGramsPerKg": 0.4,
 		"defaultPerMealGrams": 20
+	},
+	"insights": {
+		"defaultRangeDays": 30,
+		"correlationWindowDays": 14,
+		"weekdayWeekendWindowDays": 28,
+		"foodDiversityWindowDays": 49,
+		"roughMinDays": 3,
+		"roughMinDaysPerSide": 2,
+		"roughMinWeeks": 2
 	}
 }

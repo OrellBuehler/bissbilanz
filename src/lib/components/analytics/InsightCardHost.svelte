@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { setInsightPinContext } from '$lib/insights/context';
+	import { insightWindowDays } from '$lib/analytics/insight-windows';
+	import { setInsightBasisContext, setInsightPinContext } from '$lib/insights/context';
 	import type { InsightCardDefinition } from '$lib/insights/registry';
-	import type { AnalyticsBundle } from '$lib/insights/sources';
+	import { sliceBundle, windowStart, type AnalyticsBundle } from '$lib/insights/sources';
 	import InsightCardError from './InsightCardError.svelte';
 
 	let {
@@ -10,7 +11,8 @@
 		loading,
 		pinned,
 		onTogglePin,
-		sourceError = false
+		sourceError = false,
+		rangeDays
 	}: {
 		card: InsightCardDefinition;
 		bundle: AnalyticsBundle;
@@ -19,12 +21,28 @@
 		onTogglePin: () => void;
 		/** True when at least one of this card's declared sources failed to load. */
 		sourceError?: boolean;
+		/**
+		 * The Insights range. The card then reads its own window of days
+		 * (`insightWindowDays`) and says so when that differs from the range;
+		 * without it (pinned on Home) the card reads whatever was loaded.
+		 */
+		rangeDays?: number;
 	} = $props();
 
 	setInsightPinContext(() => ({ id: card.id, pinned, toggle: onTogglePin }));
 
+	const windowDays = $derived(rangeDays ? insightWindowDays(card.id, rangeDays) : null);
+	setInsightBasisContext(() =>
+		windowDays !== null && windowDays !== rangeDays ? windowDays : null
+	);
+
 	const CardComponent = $derived(card.component);
-	const cardProps = $derived(card.props(bundle, loading));
+	const cardProps = $derived(
+		card.props(
+			windowDays === null ? bundle : sliceBundle(bundle, card.sources, windowStart(windowDays)),
+			loading
+		)
+	);
 </script>
 
 {#if sourceError && !loading}

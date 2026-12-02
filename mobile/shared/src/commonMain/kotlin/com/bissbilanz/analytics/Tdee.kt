@@ -13,8 +13,35 @@ data class TDEEResult(
     val avgIntake: Double,
     val weeklyRate: Double,
     val confidence: ConfidenceLevel,
+    /** Weigh-ins in the window. */
     val sampleSize: Int,
+    /** Days in the window with calories logged. */
+    val calorieDays: Int = 0,
+    /** Calendar days spanned by the weigh-ins in the window (first to last, inclusive). */
+    val spanDays: Int = 0,
+    /**
+     * Below the normal thresholds but above the rough floor, computed only when the
+     * caller asked for it (`allowRough`); [confidence] is then LOW.
+     */
+    val roughEstimate: Boolean = false,
 )
+
+/** What a TDEE estimate below the rough floor still lacks; all zero/false once it can be shown. */
+data class TDEEShortfall(
+    val weighIns: Int,
+    val calorieDays: Int,
+    val span: Boolean,
+)
+
+fun tdeeShortfall(result: TDEEResult): TDEEShortfall {
+    if (result.confidence != ConfidenceLevel.INSUFFICIENT) return TDEEShortfall(0, 0, false)
+    val weighIns = maxOf(0, TDEE_ROUGH_MIN_WEIGH_INS - result.sampleSize)
+    return TDEEShortfall(
+        weighIns = weighIns,
+        calorieDays = maxOf(0, TDEE_ROUGH_MIN_CALORIE_DAYS - result.calorieDays),
+        span = weighIns == 0 && result.spanDays < TDEE_ROUGH_MIN_SPAN_DAYS,
+    )
+}
 
 data class PlateauResult(
     val isPlateaued: Boolean,
@@ -40,6 +67,8 @@ data class WeightForecast(
     val day90: Double?,
     val sampleSize: Int,
     val confidence: ConfidenceLevel,
+    /** The weekly rate came from a rough TDEE estimate (see [TDEEResult.roughEstimate]). */
+    val roughEstimate: Boolean = false,
 )
 
 private class DatedPoint(
@@ -109,14 +138,32 @@ private fun windowInputs(
     return WindowInputs(weights, calories)
 }
 
+/**
+ * [allowRough] returns a rough estimate (LOW confidence, [TDEEResult.roughEstimate]
+ * set) when the window has fewer weigh-ins or logged days than the normal
+ * thresholds but at least [TDEE_ROUGH_MIN_WEIGH_INS] weigh-ins spanning
+ * [TDEE_ROUGH_MIN_SPAN_DAYS] days and [TDEE_ROUGH_MIN_CALORIE_DAYS] logged days.
+ * Off by default, so every existing caller keeps the old verdict; the insight
+ * cards opt in.
+ */
 fun computeAdaptiveTDEE(
     weightSeries: List<Pair<String, Double?>>,
     calorieSeries: List<Pair<String, Double?>>,
-    windowDays: Int = 14,
+    windowDays: Int = TDEE_WINDOW_DAYS,
+    allowRough: Boolean = false,
 ): TDEEResult {
     val (weights, calories) = windowInputs(weightSeries, calorieSeries, windowDays).let { Pair(it.weights, it.calories) }
     val sampleSize = weights.size
-    if (weights.size < 5 || calories.size < 10) {
+    val calorieDays = calories.size
+    val spanDays = if (weights.isNotEmpty()) weights.last().day - weights.first().day + 1 else 0
+    val normal = sampleSize >= TDEE_MIN_WEIGH_INS && calorieDays >= TDEE_MIN_CALORIE_DAYS
+    val rough =
+        !normal &&
+            allowRough &&
+            sampleSize >= TDEE_ROUGH_MIN_WEIGH_INS &&
+            spanDays >= TDEE_ROUGH_MIN_SPAN_DAYS &&
+            calorieDays >= TDEE_ROUGH_MIN_CALORIE_DAYS
+    if (!normal && !rough) {
         return TDEEResult(
             estimatedTDEE = null,
             trend = "maintenance",
@@ -124,6 +171,9 @@ fun computeAdaptiveTDEE(
             weeklyRate = 0.0,
             confidence = ConfidenceLevel.INSUFFICIENT,
             sampleSize = sampleSize,
+            calorieDays = calorieDays,
+            spanDays = spanDays,
+            roughEstimate = false,
         )
     }
     val weeklyRate = slopePerDay(weights) * 7
@@ -132,9 +182,9 @@ fun computeAdaptiveTDEE(
     var estimatedTDEE = avgDailyIntake - weeklyEnergyBalance / 7
     var confidence: ConfidenceLevel =
         when {
+            rough || sampleSize < 14 -> ConfidenceLevel.LOW
             sampleSize >= 21 -> ConfidenceLevel.HIGH
-            sampleSize >= 14 -> ConfidenceLevel.MEDIUM
-            else -> ConfidenceLevel.LOW
+            else -> ConfidenceLevel.MEDIUM
         }
     if (estimatedTDEE < 1200 || estimatedTDEE > 5000) {
         estimatedTDEE = max(1200.0, min(5000.0, estimatedTDEE))
@@ -153,6 +203,9 @@ fun computeAdaptiveTDEE(
         weeklyRate = weeklyRate,
         confidence = confidence,
         sampleSize = sampleSize,
+        calorieDays = calorieDays,
+        spanDays = spanDays,
+        roughEstimate = rough,
     )
 }
 
@@ -161,7 +214,7 @@ fun detectPlateau(
     calorieSeries: List<Pair<String, Double?>>,
     estimatedTDEE: Double?,
 ): PlateauResult {
-    val inputs = windowInputs(weightSeries, calorieSeries, 14)
+    val inputs = windowInputs(weightSeries, calorieSeries, TDEE_WINDOW_DAYS)
     val weights = inputs.weights
     val calories = inputs.calories
     val sampleSize = weights.size
@@ -213,6 +266,7 @@ fun projectWeight(
     weightSeries: List<Pair<String, Double?>>,
     weeklyRate: Double,
     rateConfidence: ConfidenceLevel? = null,
+    rateRough: Boolean = false,
 ): WeightForecast {
     val smoothed = smoothedWeights(weightSeries)
     val currentWeight = smoothed.lastOrNull()?.value
@@ -237,5 +291,6 @@ fun projectWeight(
         day90 = project(90),
         sampleSize = sampleSize,
         confidence = confidence,
+        roughEstimate = rateRough,
     )
 }

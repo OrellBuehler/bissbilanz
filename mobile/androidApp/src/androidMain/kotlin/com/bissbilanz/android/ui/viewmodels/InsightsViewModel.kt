@@ -87,8 +87,9 @@ class InsightsViewModel(
     val snackbarMessage: StateFlow<UiMessage?> = _snackbarMessage.asStateFlow()
 
     // Range, tab and calendar position are backed by SavedStateHandle so they
-    // survive process death.
-    val selectedRange: StateFlow<Int> = savedStateHandle.getStateFlow(KEY_SELECTED_RANGE, 0)
+    // survive process death. The range opens on 30 days, as on the web and iOS.
+    val selectedRange: StateFlow<Int> =
+        savedStateHandle.getStateFlow(KEY_SELECTED_RANGE, RANGE_DAYS.indexOf(INSIGHTS_DEFAULT_RANGE_DAYS))
 
     private val _calendarDays = MutableStateFlow<List<CalendarDay>>(emptyList())
     val calendarDays: StateFlow<List<CalendarDay>> = _calendarDays.asStateFlow()
@@ -164,6 +165,8 @@ class InsightsViewModel(
     val mealTimingSummary: StateFlow<MealTimingSummary?> = _mealTimingSummary.asStateFlow()
     private val _nutrientAdequacyResult = MutableStateFlow<List<NutrientAdequacyItem>>(emptyList())
     val nutrientAdequacyResult: StateFlow<List<NutrientAdequacyItem>> = _nutrientAdequacyResult.asStateFlow()
+    private val _nutrientAdequacyDays = MutableStateFlow(0)
+    val nutrientAdequacyDays: StateFlow<Int> = _nutrientAdequacyDays.asStateFlow()
 
     // Sleep results (4)
     private val _foodSleepResult = MutableStateFlow<FoodSleepResult?>(null)
@@ -228,11 +231,13 @@ class InsightsViewModel(
     }
 
     init {
-        // Debug-only: the store screenshot run opens Insights on a chosen tab, over 30 days.
+        // Debug-only: the store screenshot run opens Insights on a chosen tab, over 30 days
+        // unless it asks for another range.
         if (BuildConfig.DEBUG) {
             StoreScreenshots.takeInsightsTab()?.let {
+                val rangeDays = StoreScreenshots.takeInsightsRangeDays() ?: INSIGHTS_DEFAULT_RANGE_DAYS
                 savedStateHandle[KEY_SELECTED_TAB] = it
-                savedStateHandle[KEY_SELECTED_RANGE] = 1
+                savedStateHandle[KEY_SELECTED_RANGE] = RANGE_DAYS.indexOf(rangeDays).takeIf { i -> i >= 0 } ?: 1
             }
         }
         loadData()
@@ -294,15 +299,15 @@ class InsightsViewModel(
         inFlightInsights = null
     }
 
+    /**
+     * The selected range as exactly N days ending today, as on the web and iOS. The
+     * analytics load reaches further back on their own for insights that need more
+     * days than the range holds (see LocalAnalytics.insights).
+     */
     private fun dateRange(): Pair<String, String> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val days =
-            when (selectedRange.value) {
-                0 -> 7
-                1 -> 30
-                else -> 90
-            }
-        val startDate = today.minus(days, DateTimeUnit.DAY).toString()
+        val days = RANGE_DAYS.getOrElse(selectedRange.value) { RANGE_DAYS.last() }
+        val startDate = today.minus(days - 1, DateTimeUnit.DAY).toString()
         val endDate = today.toString()
         return Pair(startDate, endDate)
     }
@@ -528,6 +533,7 @@ class InsightsViewModel(
             _macroImpactResult.value = b.macroImpact
             _mealTimingSummary.value = b.mealTiming
             _nutrientAdequacyResult.value = b.nutrientAdequacy
+            _nutrientAdequacyDays.value = b.nutrientAdequacyDays
         }
     }
 
@@ -603,6 +609,8 @@ class InsightsViewModel(
     }
 
     companion object {
+        /** The range control's options, in days. */
+        val RANGE_DAYS = listOf(7, 30, 90)
         private const val KEY_SELECTED_RANGE = "selectedRange"
         private const val KEY_SELECTED_TAB = "selectedTab"
         private const val KEY_CALENDAR_MONTH = "calendarMonth"

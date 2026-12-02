@@ -3,7 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import InsightsSection from './InsightsSection.svelte';
 	import InsightCardHost from '$lib/components/analytics/InsightCardHost.svelte';
-	import { cardsForGroup } from '$lib/insights/registry';
+	import { cardsForGroup, sourceDaysForCards } from '$lib/insights/registry';
 	import { INSIGHT_GROUPS, type InsightGroupId } from '$lib/insights/groups';
 	import {
 		EMPTY_ANALYTICS_BUNDLE,
@@ -34,7 +34,7 @@
 				const result = await loadAnalyticsSources(
 					cards.flatMap((card) => card.sources),
 					signal,
-					rangeDays
+					rangeDays ? sourceDaysForCards(cards, rangeDays) : {}
 				);
 				bundle = result.bundle;
 				failedSources = result.failedSources;
@@ -80,6 +80,7 @@
 			{card}
 			{bundle}
 			{loading}
+			{rangeDays}
 			sourceError={cardHasError(card.sources)}
 			pinned={pinStore.isPinned(card.id)}
 			onTogglePin={() => pinStore.toggle(card.id)}

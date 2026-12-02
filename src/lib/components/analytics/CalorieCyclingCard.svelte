@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import { computeCalorieCycling } from '$lib/analytics/calorie-patterns';
@@ -54,6 +55,11 @@
 	const SCALE_MAX = MODERATE_BELOW * 2;
 	const position = (cv: number) => cv / SCALE_MAX;
 	const cvPct = $derived(Math.round(result?.cv ?? 0));
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('calorie-cycling', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 </script>
 
 <InsightCard
@@ -64,7 +70,7 @@
 	figureLabel={m.ledger_insights_cycling_label()}
 	status={result ? patternLabel : undefined}
 	statusTone={patternTone}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

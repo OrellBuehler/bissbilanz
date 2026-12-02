@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import ScaleBar from '$lib/components/ledger/ScaleBar.svelte';
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import {
@@ -45,6 +46,15 @@
 			poor: m.ledger_insights_distribution_uneven
 		}[scoreBand(score)]()
 	);
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate(
+			'protein-distribution',
+			result?.confidence ?? 'insufficient',
+			result?.sampleSize ?? 0
+		)
+	);
 </script>
 
 <InsightCard
@@ -55,7 +65,7 @@
 	figureLabel={m.ledger_insights_score_label()}
 	status={result ? statusLabel : undefined}
 	statusTone={scoreTone(score)}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

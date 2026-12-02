@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InsightCard from './InsightCard.svelte';
+	import { cardEstimate } from '$lib/insights/estimate';
 	import { computeDIIScore, type DIINutrient } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import { round2 } from '$lib/utils/number';
@@ -83,6 +84,11 @@
 	const signed = (value: number) =>
 		value < 0 ? `−${Math.abs(value).toFixed(2)}` : `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
 	const scoreText = $derived(result ? signed(Math.round(result.score * 100) / 100) : '');
+
+	// Below the normal threshold but above the rough floor: a rough estimate.
+	const estimate = $derived(
+		cardEstimate('dii-score', result?.confidence ?? 'insufficient', result?.sampleSize ?? 0)
+	);
 </script>
 
 <InsightCard
@@ -95,7 +101,7 @@
 	figureLabel={m.ledger_dii_label()}
 	status={result ? classLabel : undefined}
 	statusTone={classTone}
-	confidence={result?.confidence ?? 'insufficient'}
+	{...estimate}
 	sampleSize={result?.sampleSize ?? 0}
 >
 	{#snippet children()}

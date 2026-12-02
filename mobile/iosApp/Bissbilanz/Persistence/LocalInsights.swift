@@ -24,6 +24,12 @@ enum LocalInsights {
     /// calorie front-loading, the caffeine cutoff), which bucket a stored UTC
     /// instant into the user's local hours. `biologicalSex` ("male", "female"
     /// or nil) picks the adequate intakes the omega card judges against.
+    ///
+    /// `startDate`...`endDate` is the selected range. Insights that need more
+    /// days than the range holds (TDEE, the correlations, weekly patterns) get
+    /// their own wider window, so the fetch reaches back to `loadStart` and the
+    /// shared `computeInsights` cuts each insight's window out of it (matches
+    /// LocalAnalytics.insights).
     static func compute(
         context: ModelContext,
         startDate: String,
@@ -31,14 +37,18 @@ enum LocalInsights {
         biologicalSex: String?,
         timeZoneId: String = TimeZone.current.identifier
     ) -> InsightsBundle? {
+        // dayDistance answers .max for a date it cannot parse.
+        let distance = DateFormatting.dayDistance(startDate, endDate)
+        let rangeDays = distance == .max ? 1 : distance + 1
+        let fetchStart = min(startDate, loadStart(rangeDays: rangeDays, endDate: endDate) ?? startDate)
         let entryDescriptor = FetchDescriptor<LocalEntry>(
-            predicate: #Predicate { $0.date >= startDate && $0.date <= endDate }
+            predicate: #Predicate { $0.date >= fetchStart && $0.date <= endDate }
         )
         let entryRows = (try? context.fetch(entryDescriptor)) ?? []
         guard !entryRows.isEmpty else { return nil }
 
         let weightDescriptor = FetchDescriptor<LocalWeightEntry>(
-            predicate: #Predicate { $0.entryDate >= startDate && $0.entryDate <= endDate },
+            predicate: #Predicate { $0.entryDate >= fetchStart && $0.entryDate <= endDate },
             sortBy: [SortDescriptor(\.entryDate)]
         )
         // One day past the range on purpose: the caffeine cutoff pairs a day's
@@ -47,7 +57,7 @@ enum LocalInsights {
         let sleepEnd = DateFormatting.date(from: endDate)
             .map { DateFormatting.isoString(from: $0.adding(days: 1)) } ?? endDate
         let sleepDescriptor = FetchDescriptor<LocalSleepEntry>(
-            predicate: #Predicate { $0.entryDate >= startDate && $0.entryDate <= sleepEnd },
+            predicate: #Predicate { $0.entryDate >= fetchStart && $0.entryDate <= sleepEnd },
             sortBy: [SortDescriptor(\.entryDate)]
         )
 
@@ -74,9 +84,19 @@ enum LocalInsights {
                     }
                 },
                 timeZoneId: timeZoneId,
+                endDate: endDate,
+                rangeDays: Int32(rangeDays),
                 biologicalSex: biologicalSex
             )
         )
+    }
+
+    /// First day the insights read for a range of `rangeDays` ending on
+    /// `endDate`: earlier than the range's own start when an insight needs more
+    /// days than the range holds. Nil when `endDate` does not parse.
+    static func loadStart(rangeDays: Int, endDate: String) -> String? {
+        let days = Int(InsightWindowsKt.insightsLoadDays(rangeDays: Int32(rangeDays)))
+        return DateFormatting.date(from: endDate).map { DateFormatting.isoString(from: $0.adding(days: 1 - days)) }
     }
 
     // MARK: - Row mapping

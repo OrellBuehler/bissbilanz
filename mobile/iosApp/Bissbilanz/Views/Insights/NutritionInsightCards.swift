@@ -130,8 +130,13 @@ private struct NOVASplit: View {
 struct OmegaRatioCard: View {
     let result: OmegaResult
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.omegaRatio.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -141,9 +146,12 @@ struct OmegaRatioCard: View {
             status: isInsufficient ? nil : L10n.ledgerInsightDays(Int(result.sampleSize))
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsOmegaDays7)
+                InsightEmptyState(
+                    message: L10n.insightsNeedsOmegaDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS))
+                )
             } else {
                 OmegaRatioBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
         .insightScrollAnchor("omega_ratio")
@@ -254,8 +262,13 @@ struct DIIScoreCard: View {
         }
     }
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.diiScore.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -266,9 +279,10 @@ struct DIIScoreCard: View {
             statusTint: classificationTint
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
+                InsightEmptyState(message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 DIIScoreBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
@@ -324,12 +338,22 @@ private struct DIIScoreBody: View {
 struct TEFCard: View {
     let result: TEFResult
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.tef.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient && !isRough
+    }
+
     var body: some View {
         InsightCardView(title: L10n.insightsTefTitle, sectionId: "tef") {
-            if result.confidence == .insufficient {
-                InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
+            if isInsufficient {
+                InsightEmptyState(message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 TEFBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
         .insightScrollAnchor("tef")
@@ -375,8 +399,13 @@ struct ProteinDistributionCard: View {
         }
     }
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.proteinDistribution.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -387,9 +416,10 @@ struct ProteinDistributionCard: View {
             statusTint: InsightScoreBand.tint(result.score)
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
+                InsightEmptyState(message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 ProteinDistributionBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
@@ -419,12 +449,22 @@ private struct ProteinDistributionBody: View {
 struct CalorieFrontLoadingCard: View {
     let result: FrontLoadingResult
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.calorieFrontLoading.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient && !isRough
+    }
+
     var body: some View {
         InsightCardView(title: L10n.insightsFrontLoadingTitle, sectionId: "calorie_front") {
-            if result.confidence == .insufficient {
-                InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays7)
+            if isInsufficient {
+                InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 CalorieFrontLoadingBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
@@ -483,8 +523,13 @@ struct CalorieCyclingCard: View {
         }
     }
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.calorieCycling.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -495,9 +540,10 @@ struct CalorieCyclingCard: View {
             statusTint: patternTint
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsFoodDays7)
+                InsightEmptyState(message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 CalorieCyclingBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
@@ -525,14 +571,37 @@ private struct CalorieCyclingBody: View {
 
 struct WeekdayWeekendCard: View {
     let result: WeekdayWeekendResult
+    let rangeDays: Int
+
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.weekdayWeekend.isRoughEstimate(confidence: result.confidence, sampleSize: min(result.weekday.days, result.weekend.days))
+    }
+
+    private var isInsufficient: Bool {
+        result.confidence == .insufficient && !isRough
+    }
 
     var body: some View {
         InsightCardView(title: L10n.insightsWeekdayWeekendTitle, sectionId: "weekday_weekend") {
-            if result.confidence == .insufficient {
-                InsightEmptyState(message: L10n.insightsNeedsWeekdayWeekend)
+            if isInsufficient {
+                InsightEmptyState(
+                    message: L10n.insightsNeedsWeekdayWeekendDays(
+                        Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS_PER_SIDE)
+                    )
+                )
             } else {
                 WeekdayWeekendBody(result: result)
+                if isRough {
+                    InsightRoughNote(
+                        text: L10n.insightsRoughWeekdayWeekend(
+                            weekdays: Int(result.weekday.days),
+                            weekend: Int(result.weekend.days)
+                        )
+                    )
+                }
             }
+            InsightBasisNote(kind: .weekdayWeekend, rangeDays: rangeDays)
         }
         .insightScrollAnchor("weekday_weekend")
     }
@@ -647,8 +716,13 @@ struct MealRegularityCard: View {
         }
     }
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.mealRegularity.isRoughEstimate(confidence: result.confidence, sampleSize: result.sampleSize)
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -659,9 +733,10 @@ struct MealRegularityCard: View {
             statusTint: InsightScoreBand.tint(result.overallScore)
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays7)
+                InsightEmptyState(message: L10n.insightsNeedsTimedFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS)))
             } else {
                 MealRegularityBody(result: result)
+                if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
     }
@@ -713,6 +788,7 @@ private struct MealRegularityBody: View {
 
 struct FoodDiversityCard: View {
     let result: FoodDiversityResult
+    let rangeDays: Int
 
     private var trendLabel: String {
         switch result.trend {
@@ -731,8 +807,13 @@ struct FoodDiversityCard: View {
         }
     }
 
+    /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
+    private var isRough: Bool {
+        InsightKind.foodDiversity.isRoughEstimate(confidence: result.confidence, sampleSize: Int32(result.weeklyEntries.count))
+    }
+
     private var isInsufficient: Bool {
-        result.confidence == .insufficient
+        result.confidence == .insufficient && !isRough
     }
 
     var body: some View {
@@ -743,7 +824,9 @@ struct FoodDiversityCard: View {
             statusTint: trendTint
         ) {
             if isInsufficient {
-                InsightEmptyState(message: L10n.insightsNeedsFoodWeeks7)
+                InsightEmptyState(
+                    message: L10n.insightsNeedsFoodWeeks(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_WEEKS))
+                )
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     InsightHeadline(
@@ -751,8 +834,12 @@ struct FoodDiversityCard: View {
                         caption: L10n.insightsUniqueFoodsPerWeek
                     )
                     InsightFootnote(text: L10n.insightsDiversityBasedOn(Int(result.sampleSize)))
+                    if isRough {
+                        InsightRoughNote(text: L10n.insightsRoughWeeks(result.weeklyEntries.count))
+                    }
                 }
             }
+            InsightBasisNote(kind: .foodDiversity, rangeDays: rangeDays)
         }
     }
 }

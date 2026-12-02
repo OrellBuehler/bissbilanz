@@ -101,5 +101,12 @@
 	"ledger_insights_macro_chart": "{macros} pro Tag über {days} Tage, gestapelt",
 	"ledger_insights_distribution_even": "Gleichmäßig",
 	"ledger_insights_distribution_mixed": "Gemischt",
-	"ledger_insights_distribution_uneven": "Ungleichmäßig"
+	"ledger_insights_distribution_uneven": "Ungleichmäßig",
+	"ledger_insights_based_on_days": "Basierend auf den letzten {count} Tagen",
+	"ledger_insights_rough_days": "Grobe Schätzung: Daten von {count} Tagen. Mehr Daten machen sie genauer.",
+	"ledger_insights_rough_weeks": "Grobe Schätzung: Daten von {count} Wochen. Mehr Daten machen sie genauer.",
+	"ledger_insights_rough_weekday_weekend": "Grobe Schätzung: {weekdays} Wochentage und {weekend} Wochenendtage. Mehr Daten machen sie genauer.",
+	"ledger_insights_rough_tdee": "Grobe Schätzung: {weighins} Gewichtsmessungen und {days} erfasste Tage. Mehr Daten machen sie genauer.",
+	"ledger_insights_rough_forecast": "Grobe Schätzung: Der Gewichtstrend beruht auf wenigen Gewichtsmessungen. Mehr Daten machen sie genauer.",
+	"ledger_insights_tdee_needs_span": "Braucht Gewichtsmessungen über mindestens {count} Tage verteilt"
 }

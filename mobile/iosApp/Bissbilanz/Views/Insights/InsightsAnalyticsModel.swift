@@ -75,8 +75,11 @@ final class InsightsAnalyticsModel {
     /// Best-effort: a failure here just means the cards render on whatever is
     /// already cached, which is the same thing that happens offline.
     private func backfill(entries: EntryRepository, foods: FoodRepository) async {
-        let (start, end) = dateRange()
-        try? await entries.refreshRange(startDate: start, endDate: end)
+        // The range plus the extra days the wider insights (TDEE, correlations,
+        // weekly patterns) read.
+        let (rangeStart, end) = dateRange()
+        let start = LocalInsights.loadStart(rangeDays: range.days, endDate: end) ?? rangeStart
+        try? await entries.refreshRange(startDate: min(start, rangeStart), endDate: end)
         // Entries carry no extended nutrients, so the foods behind them have to
         // be present locally for the sodium/caffeine/omega/NOVA cards to resolve.
         try? await foods.mirrorAll()

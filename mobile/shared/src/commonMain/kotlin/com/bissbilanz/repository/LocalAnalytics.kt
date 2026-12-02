@@ -17,6 +17,7 @@ import com.bissbilanz.analytics.calculateMaintenance
 import com.bissbilanz.analytics.computeInsights
 import com.bissbilanz.analytics.extendedNutrientEntries
 import com.bissbilanz.analytics.foodDiversityRows
+import com.bissbilanz.analytics.insightsLoadDays
 import com.bissbilanz.analytics.localMinutesOfDay
 import com.bissbilanz.analytics.mealTimingRows
 import com.bissbilanz.analytics.shiftDate
@@ -321,6 +322,11 @@ class LocalAnalytics(
      * Sleep is read one day past [endDate] on purpose: the caffeine cutoff pairs a
      * day's last coffee with the *following* night, so the night after the last
      * day in range is still part of this window.
+     *
+     * [startDate]..[endDate] is the selected range. Insights that need more days
+     * than the range holds (TDEE, the correlations, weekly patterns) get their own
+     * wider window, so the load reaches back [insightsLoadDays] days and
+     * [computeInsights] cuts each insight's window out of it.
      */
     fun insights(
         startDate: String,
@@ -328,15 +334,17 @@ class LocalAnalytics(
         timeZoneId: String,
         biologicalSex: String? = null,
     ): InsightsBundle {
-        val inputs = buildInputs(loadEntries(startDate, endDate))
+        val rangeDays = LocalDate.parse(startDate).daysUntil(LocalDate.parse(endDate)) + 1
+        val loadStart = minOf(startDate, shiftDate(endDate, 1 - insightsLoadDays(rangeDays)))
+        val inputs = buildInputs(loadEntries(loadStart, endDate))
         val weights =
             db.userDataDatabaseQueries
-                .selectWeightEntriesByDateRange(startDate, endDate)
+                .selectWeightEntriesByDateRange(loadStart, endDate)
                 .executeAsList()
                 .map { WeightRow(it.entryDate, it.weightKg) }
         val sleep =
             db.userDataDatabaseQueries
-                .selectSleepEntriesByDateRange(startDate, shiftDate(endDate, 1))
+                .selectSleepEntriesByDateRange(loadStart, shiftDate(endDate, 1))
                 .executeAsList()
                 // Decoded rather than read off the typed columns: the cache stores
                 // quality as an INTEGER, and the caffeine cutoff wants the Double.
@@ -353,6 +361,8 @@ class LocalAnalytics(
                 weights = weights,
                 sleep = sleep,
                 timeZoneId = timeZoneId,
+                endDate = endDate,
+                rangeDays = rangeDays,
                 biologicalSex = biologicalSex,
             ),
         )
