@@ -799,6 +799,56 @@ class ChatViewModelTest {
         }
 
     @Test
+    fun sharedImagesStartANewChatWithThemInTheComposerAndSendNothing() =
+        runTest {
+            visible()
+            val before = openId()
+
+            viewModel.startNewWithSharedPhotos(listOf(byteArrayOf(1), byteArrayOf(2)))
+
+            val fresh = openId()
+            assertNotEquals(before, fresh)
+            assertTrue(viewModel.state.value.isNew)
+            assertEquals("", viewModel.draftFor(fresh))
+            assertEquals(
+                listOf(listOf<Byte>(1), listOf<Byte>(2)),
+                viewModel.attachments.value.map { it.jpeg.toList() },
+            )
+            assertEquals(ChatViewModel.MAX_PHOTOS_PER_MESSAGE - 2, viewModel.photoRoom.value)
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals(emptyList(), sent)
+        }
+
+    @Test
+    fun moreSharedImagesThanAMessageTakesKeepTheFirstOnesAndSayso() =
+        runTest {
+            visible()
+            val messages = collectMessages()
+
+            viewModel.startNewWithSharedPhotos((1..7).map { byteArrayOf(it.toByte()) })
+            runCurrent()
+
+            assertEquals(
+                (1..ChatViewModel.MAX_PHOTOS_PER_MESSAGE).map { listOf(it.toByte()) },
+                viewModel.attachments.value.map { it.jpeg.toList() },
+            )
+            assertEquals(listOf(R.string.chat_share_too_many), messages)
+        }
+
+    @Test
+    fun sharedImagesThatWereLeftOutOrUnreadableAreAnnounced() =
+        runTest {
+            visible()
+            val messages = collectMessages()
+
+            viewModel.startNewWithSharedPhotos(listOf(byteArrayOf(1)), unreadable = 2, leftOut = true)
+            runCurrent()
+
+            assertEquals(1, viewModel.attachments.value.size)
+            assertEquals(listOf(R.string.chat_share_too_many, R.string.chat_share_some_unreadable), messages)
+        }
+
+    @Test
     fun aSuggestionSetsTheDraftButTypingDoesNotRewriteTheField() =
         runTest {
             visible()

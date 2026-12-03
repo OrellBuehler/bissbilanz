@@ -175,7 +175,7 @@ fun AppNavigation() {
     val barRoutes by remember { derivedStateOf { NavTabs.barRoutes(visibleTabs) } }
 
     val landing = rememberLandingTab { NavTabs.landingTab(tabConfig.landing, visibleTabs) }
-    PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landing)
+    PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landing, chatAvailable = { mode != AppMode.LOCAL })
 
     val bottomNavItems = listOf(Screen.Dashboard) + visibleTabs.map(::tabScreen) + Screen.Settings
     val snackbarHostState = remember { SnackbarHostState() }

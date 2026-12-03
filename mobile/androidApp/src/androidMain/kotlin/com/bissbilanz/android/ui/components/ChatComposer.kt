@@ -63,9 +63,8 @@ import com.bissbilanz.android.util.createImageUri
 import com.bissbilanz.android.util.hasPermission
 import com.bissbilanz.android.util.isPermanentlyDenied
 import com.bissbilanz.android.util.openAppSettings
+import com.bissbilanz.android.util.readChatPhoto
 import com.bissbilanz.android.util.rememberCameraCaptureLauncher
-import com.bissbilanz.android.util.requireUprightBitmap
-import com.bissbilanz.android.util.toJpegBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,7 +107,7 @@ fun ChatComposer(
     fun decode(uris: List<Uri>) {
         scope.launch {
             try {
-                val photos = withContext(Dispatchers.IO) { uris.take(currentRoom).map { requireUprightBitmap(context, it).toJpegBytes() } }
+                val photos = withContext(Dispatchers.IO) { uris.take(currentRoom).map { readChatPhoto(context, it) } }
                 photoError = false
                 onAttach(photos)
             } catch (e: CancellationException) {
