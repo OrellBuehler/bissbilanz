@@ -170,6 +170,7 @@ jobs:
         env:
           PROFILE_APP_BASE64: ${{ secrets.IOS_PROFILE_APP_BASE64 }}
           PROFILE_WIDGET_BASE64: ${{ secrets.IOS_PROFILE_WIDGET_BASE64 }}
+          PROFILE_SHARE_BASE64: ${{ secrets.IOS_PROFILE_SHARE_BASE64 }}
           PROFILE_WATCH_BASE64: ${{ secrets.IOS_PROFILE_WATCH_BASE64 }}
           PROFILE_WATCH_WIDGET_BASE64: ${{ secrets.IOS_PROFILE_WATCH_WIDGET_BASE64 }}
         run: |
@@ -222,6 +223,7 @@ jobs:
 
           check "$PROFILE_APP_BASE64" Bissbilanz/Bissbilanz.entitlements "app"
           check "$PROFILE_WIDGET_BASE64" BissbilanzWidgets/BissbilanzWidgets.entitlements "widgets"
+          check "$PROFILE_SHARE_BASE64" BissbilanzShare/BissbilanzShare.entitlements "share"
           check "$PROFILE_WATCH_BASE64" BissbilanzWatch/BissbilanzWatch.entitlements "watch"
           check "$PROFILE_WATCH_WIDGET_BASE64" BissbilanzWatchWidgets/BissbilanzWatchWidgets.entitlements "watch widgets"
 
@@ -464,6 +466,7 @@ jobs:
           DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           PROFILE_APP_BASE64: ${{ secrets.IOS_PROFILE_APP_BASE64 }}
           PROFILE_WIDGET_BASE64: ${{ secrets.IOS_PROFILE_WIDGET_BASE64 }}
+          PROFILE_SHARE_BASE64: ${{ secrets.IOS_PROFILE_SHARE_BASE64 }}
           PROFILE_WATCH_BASE64: ${{ secrets.IOS_PROFILE_WATCH_BASE64 }}
           PROFILE_WATCH_WIDGET_BASE64: ${{ secrets.IOS_PROFILE_WATCH_WIDGET_BASE64 }}
         # Manual export signing needs our Apple Distribution identity in a
@@ -498,6 +501,7 @@ jobs:
           }
           install_profile "$PROFILE_APP_BASE64"
           install_profile "$PROFILE_WIDGET_BASE64"
+          install_profile "$PROFILE_SHARE_BASE64"
           install_profile "$PROFILE_WATCH_BASE64"
           install_profile "$PROFILE_WATCH_WIDGET_BASE64"
 

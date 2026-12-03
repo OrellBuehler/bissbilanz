@@ -26,7 +26,10 @@ extension NavigableTab {
     /// is main-actor-isolated; only ever read from `ContentView.body`.
     @MainActor @ViewBuilder
     var tabRoot: some View {
-        if wrapsItsOwnNavigationStack {
+        if self == .chat {
+            // The one place a photo share opens a chat from.
+            NavigationStack { ChatHomeView(opensSharedChats: true) }
+        } else if wrapsItsOwnNavigationStack {
             screen
         } else {
             // FoodSearchView relies on a navigation container for its search
@@ -64,6 +67,8 @@ struct ContentView: View {
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
     @Environment(FoodPackageInbox.self) private var foodPackageInbox
     @Environment(AiTaskStore.self) private var aiTaskStore
+    @Environment(ChatStore.self) private var chatStore
+    @State private var showsChatSheet = false
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
     /// Nil until the user switches tabs, so the app opens on the landing tab
@@ -174,6 +179,25 @@ struct ContentView: View {
             selectedTab = TabBarLayout.homeId
             deepLinkRouter.homeRequested = false
         }
+        // Photos shared from another app wait here until this view exists,
+        // like a food package: after sign-in or the local-mode choice.
+        .onChange(of: deepLinkRouter.chatShare, initial: true) { _, batch in
+            guard let batch else { return }
+            deepLinkRouter.chatShare = nil
+            openSharedChat(batch)
+        }
+        .sheet(isPresented: $showsChatSheet) {
+            NavigationStack {
+                ChatHomeView(opensSharedChats: true)
+                    .ledgerToolbarItems {
+                        Button(L10n.close) { showsChatSheet = false }
+                            .buttonStyle(.ledgerQuiet)
+                    } trailing: {
+                        EmptyView()
+                    }
+            }
+            .ledgerSheet()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
         }
@@ -239,6 +263,8 @@ struct ContentView: View {
                     NavigationStack {
                         FoodSearchView(date: DateFormatting.today, initialQuery: query)
                     }
+                case .chatShare:
+                    EmptyView()
                 }
             }
             .ledgerSheet()
@@ -299,6 +325,57 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Starts a new chat with the photos of a share extension batch in its
+    /// composer: on the chat tab when the bar has it, otherwise in a sheet.
+    /// Local mode has no chat, so the sheet shows the chat screen's own
+    /// sign-in message and the batch stays in the inbox (a day at most) for
+    /// the first activation after signing in.
+    private func openSharedChat(_ batch: UUID) {
+        if appModeManager.isLocal {
+            showsChatSheet = true
+            return
+        }
+        guard deepLinkRouter.markChatShareDelivered(batch) else { return }
+        Task {
+            await deliverSharedImages(batch)
+        }
+    }
+
+    private func deliverSharedImages(_ batch: UUID) async {
+        let loaded: ChatShareInbox.LoadedBatch
+        let inbox: ChatShareInbox
+        do {
+            inbox = try ChatShareInbox.standard()
+            loaded = try await Task.detached { try inbox.load(batch) }.value
+        } catch {
+            ErrorReporter.addBreadcrumb("Shared photos could not be read", category: "chat", data: [
+                "reason": ErrorReporter.reason(for: error)
+            ])
+            return
+        }
+        let images = loaded.images.compactMap { UIImage(data: $0) }
+        if loaded.unreadable > 0 || images.count < loaded.images.count {
+            ErrorReporter.addBreadcrumb("Some shared photos could not be read", category: "chat", data: [
+                "unreadable": loaded.unreadable + loaded.images.count - images.count
+            ])
+        }
+        let route = chatStore.startNewChat()
+        chatStore.setAttachments(Array(images.prefix(ChatLimits.maxPhotosPerMessage)), for: route.id)
+        chatStore.requestedRoute = route
+        if visibleTabs.contains(.chat) {
+            selectedTab = NavigableTab.chat.rawValue
+        } else {
+            showsChatSheet = true
+        }
+        do {
+            try inbox.remove(batch)
+        } catch {
+            ErrorReporter.addBreadcrumb("Shared photos could not be deleted", category: "chat", data: [
+                "reason": ErrorReporter.reason(for: error)
+            ])
         }
     }
 

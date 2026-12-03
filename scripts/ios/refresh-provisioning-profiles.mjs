@@ -40,6 +40,11 @@ const TARGETS = [
 		secret: 'IOS_PROFILE_WIDGET_BASE64'
 	},
 	{
+		bundleId: 'com.bissbilanz.ios.share',
+		profileName: 'Bissbilanz Share App Store',
+		secret: 'IOS_PROFILE_SHARE_BASE64'
+	},
+	{
 		bundleId: 'com.bissbilanz.ios.watchkitapp',
 		profileName: 'Bissbilanz Watch App Store',
 		secret: 'IOS_PROFILE_WATCH_BASE64'

@@ -580,7 +580,7 @@ struct BissbilanzApp: App {
                     // A `.bissbilanz` food package from Files, Mail, WhatsApp, …
                     foodPackageInbox.receive(url)
                 } else if let link = DeepLink.parse(url) {
-                    deepLinkRouter.pending = link
+                    deepLinkRouter.receive(link)
                 } else if DeepLink.opensHome(url) {
                     deepLinkRouter.homeRequested = true
                 } else {
@@ -636,6 +636,7 @@ struct BissbilanzApp: App {
                     // Covers launch, day rollover while backgrounded and any
                     // change widgets might have missed. Debounced internally.
                     WidgetSnapshotWriter.scheduleUpdate(context: modelContainer.mainContext)
+                    Task { await deliverPendingChatShare() }
                     Task { await runDeferredActivationWork() }
                 } else if phase == .background {
                     // Re-arm the background pull chain for the time away.
@@ -643,6 +644,25 @@ struct BissbilanzApp: App {
                     BulkUploadScheduler.schedule()
                 }
             }
+        }
+    }
+
+    /// Photos the share extension left behind that no `bissbilanz://chat` link
+    /// delivered (the extension could not open the app, or the app was killed
+    /// first): the newest goes to the chat, anything older than a day is
+    /// deleted. In Local mode they wait, since chat needs an account.
+    @MainActor
+    private func deliverPendingChatShare() async {
+        do {
+            let inbox = try ChatShareInbox.standard()
+            let newest = try await Task.detached { try inbox.newestPendingBatch() }.value
+            if let newest, !appModeManager.isLocal {
+                deepLinkRouter.requestChatShare(newest)
+            }
+        } catch {
+            ErrorReporter.addBreadcrumb("Shared photos inbox could not be read", category: "chat", data: [
+                "reason": ErrorReporter.reason(for: error)
+            ])
         }
     }
 
