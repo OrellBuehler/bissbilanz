@@ -39,6 +39,7 @@ class PendingNavigationTest {
         PendingNavigation.consumeFoodQuery()
         PendingLogConfirmation.consume()
         PendingPackageImport.request.value?.let { PendingPackageImport.consume(it) }
+        PendingChatShare.request.value?.let { PendingChatShare.consume(it) }
     }
 
     @Test
@@ -145,6 +146,43 @@ class PendingNavigationTest {
 
         PendingPackageImport.consume(newer)
         assertNull(PendingPackageImport.request.value)
+    }
+
+    @Test
+    fun sharedImagesOpenTheChatAndStayUntilItClaimsThem() {
+        val share = PendingChatShare.Request(listOf(byteArrayOf(1)))
+        PendingChatShare.request(share)
+
+        composeTestRule.setContent { NavShell() }
+        awaitText("chat screen")
+
+        assertEquals(share, PendingChatShare.request.value)
+        PendingChatShare.consume(share)
+    }
+
+    @Test
+    fun sharedImagesSelectTheChatTabWhenItIsOnTheBar() {
+        composeTestRule.setContent { NavShell(barRoutes = listOf("dashboard", "chat", "settings")) }
+        awaitText("dashboard screen")
+
+        val share = PendingChatShare.Request(listOf(byteArrayOf(1)))
+        PendingChatShare.request(share)
+        awaitText("chat screen")
+
+        composeTestRule.runOnIdle {
+            assertEquals(listOf("dashboard", "chat"), shellNavController.topRoutes())
+        }
+        PendingChatShare.consume(share)
+    }
+
+    @Test
+    fun sharedImagesAreDroppedWhenTheChatNeedsAnAccount() {
+        PendingChatShare.request(PendingChatShare.Request(listOf(byteArrayOf(1))))
+
+        composeTestRule.setContent { NavShell(chatAvailable = false) }
+        awaitText("chat screen")
+
+        composeTestRule.runOnIdle { assertNull(PendingChatShare.request.value) }
     }
 
     @Test
@@ -274,12 +312,13 @@ class PendingNavigationTest {
     private fun NavShell(
         barRoutes: List<String> = emptyList(),
         landing: String = NavTabs.HOME,
+        chatAvailable: Boolean = true,
     ) {
         val navController = rememberNavController()
         shellNavController = navController
         val landingTab = rememberLandingTab { landing }
         shellLanding = landingTab
-        PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landingTab)
+        PendingNavigationHandler(navController, barRoutes = { barRoutes }, landing = landingTab, chatAvailable = { chatAvailable })
         Scaffold { innerPadding ->
             NavHost(
                 navController = navController,
@@ -291,6 +330,7 @@ class PendingNavigationTest {
                 composable("weight") { Text("weight screen") }
                 composable("weight-entry") { Text("weight entry screen") }
                 composable("food-package-import") { Text("package screen") }
+                composable("chat") { Text("chat screen") }
             }
         }
     }

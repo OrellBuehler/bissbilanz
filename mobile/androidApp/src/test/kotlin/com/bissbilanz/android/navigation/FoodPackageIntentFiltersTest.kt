@@ -45,6 +45,12 @@ class FoodPackageIntentFiltersTest {
             addCategory(Intent.CATEGORY_DEFAULT)
         }
 
+    private fun sendMultiple(type: String) =
+        Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            this.type = type
+            addCategory(Intent.CATEGORY_DEFAULT)
+        }
+
     @Test
     fun aContentUriWithAGenericTypeOpensTheApp() {
         val uri = "content://com.whatsapp.provider.media/item/12345"
@@ -75,6 +81,21 @@ class FoodPackageIntentFiltersTest {
         assertEquals(false, opensInBissbilanz(view("content://provider/downloads/photo.jpg", "image/jpeg")))
         assertEquals(false, opensInBissbilanz(view("content://provider/downloads/notes.txt", "text/plain")))
         assertEquals(false, opensInBissbilanz(send("text/plain")))
-        assertEquals(false, opensInBissbilanz(send("image/png")))
+    }
+
+    @Test
+    fun sharedImagesOfAnyImageTypeOpenTheApp() {
+        assertTrue(opensInBissbilanz(send("image/png")))
+        assertTrue(opensInBissbilanz(send("image/jpeg")))
+        assertTrue(opensInBissbilanz(send("image/*")))
+        assertTrue(opensInBissbilanz(sendMultiple("image/*")))
+        assertTrue(opensInBissbilanz(sendMultiple("image/jpeg")))
+    }
+
+    @Test
+    fun sharingSeveralNonImageFilesDoesNotOpenTheApp() {
+        assertEquals(false, opensInBissbilanz(sendMultiple("application/zip")))
+        assertEquals(false, opensInBissbilanz(sendMultiple("text/plain")))
+        assertEquals(false, opensInBissbilanz(sendMultiple("video/mp4")))
     }
 }

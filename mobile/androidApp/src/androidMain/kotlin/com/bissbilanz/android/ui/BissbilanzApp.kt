@@ -1,15 +1,20 @@
 package com.bissbilanz.android.ui
 
 import android.util.Base64
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.AppNavigation
+import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.screens.LoginScreen
 import com.bissbilanz.android.ui.screens.MigrationScreen
@@ -25,6 +30,7 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import io.sentry.Sentry
 import io.sentry.protocol.User
+import kotlinx.coroutines.flow.filterNotNull
 import org.json.JSONObject
 import org.koin.compose.koinInject
 
@@ -99,6 +105,21 @@ fun BissbilanzApp() {
     val destination = resolveRootDestination(authState, mode)
     val darkTheme = isAppInDarkTheme()
     SystemBarsForTheme(darkTheme)
+
+    // Images shared to the assistant while the app cannot show it (not signed in yet, migrating,
+    // update required) are dropped with a hint instead of surfacing after a later sign-in.
+    val chatShareBlocked = updateRequired != null || destination == RootDestination.Login || destination == RootDestination.Migration
+    val context = LocalContext.current
+    val signInFirst = stringResource(R.string.chat_share_sign_in_first)
+    LaunchedEffect(chatShareBlocked) {
+        if (!chatShareBlocked) return@LaunchedEffect
+        PendingChatShare.request.filterNotNull().collect { share ->
+            PendingChatShare.consume(share)
+            if (updateRequired == null) {
+                Toast.makeText(context, signInFirst, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     BissbilanzTheme(darkTheme = darkTheme) {
         val requiredUpdate = updateRequired
