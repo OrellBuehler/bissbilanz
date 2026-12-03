@@ -64,6 +64,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.ChatPreferences
+import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.tips.HelpSlugs
 import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AiTaskImageViewer
@@ -100,6 +101,7 @@ import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatStatus
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -160,6 +162,13 @@ fun ChatScreen(
     val resources = context.resources
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(resources.getString(it)) }
+    }
+
+    LaunchedEffect(viewModel) {
+        PendingChatShare.request.filterNotNull().collect { share ->
+            PendingChatShare.consume(share)
+            viewModel.startNewWithSharedPhotos(share.photos, share.unreadable, share.leftOut)
+        }
     }
 
     val openId = state.openId

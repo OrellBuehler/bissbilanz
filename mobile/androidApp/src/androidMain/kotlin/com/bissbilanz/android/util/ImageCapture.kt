@@ -85,6 +85,12 @@ fun requireUprightBitmap(
     return bitmap ?: throw ImageDecodeException("Photo is not a decodable image (${uri.scheme}, ${byteCount(context, uri)})")
 }
 
+/** What an assistant chat takes of a picked or shared image: upright, downscaled, as JPEG. */
+fun readChatPhoto(
+    context: Context,
+    uri: Uri,
+): ByteArray = requireUprightBitmap(context, uri).toJpegBytes()
+
 private fun byteCount(
     context: Context,
     uri: Uri,
