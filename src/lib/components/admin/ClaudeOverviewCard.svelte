@@ -156,7 +156,7 @@
 		<SectionHeader title={m.admin_claude_runs_title()} level={3} class="mt-7" />
 		<dl class="grid grid-cols-3 gap-x-3.5 gap-y-4 pt-3 sm:grid-cols-6">
 			{#each runStats as stat (stat.label)}
-				<div class="flex min-w-0 flex-col gap-1">
+				<div class="flex min-w-0 flex-col justify-end gap-1">
 					<dt class="text-xs break-words hyphens-auto text-ink-secondary">{stat.label}</dt>
 					<dd class="type-value text-ink">{stat.value}</dd>
 				</div>
