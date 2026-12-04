@@ -138,6 +138,7 @@ fun PendingNavigationHandler(
     navController: NavController,
     barRoutes: () -> List<String> = { emptyList() },
     landing: LandingTab? = null,
+    chatAvailable: () -> Boolean = { true },
 ) {
     LaunchedEffect(navController) {
         // Material's Scaffold subcomposes its body during layout, so the nav host — and
@@ -159,6 +160,14 @@ fun PendingNavigationHandler(
                 navController.navigate("food-package-import") {
                     launchSingleTop = true
                 }
+            }
+        }
+        // Images shared to the assistant: the chat screen claims them. Without an account it only
+        // says so, and the images are dropped rather than waiting for a later sign-in.
+        launch {
+            PendingChatShare.request.filterNotNull().collect { share ->
+                if (!chatAvailable()) PendingChatShare.consume(share)
+                navController.openDestination("chat", barRoutes())
             }
         }
         PendingNavigation.route.filterNotNull().collect { route ->

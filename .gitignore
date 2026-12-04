@@ -68,6 +68,7 @@ mobile/*/build/
 mobile/iosApp/*.xcodeproj
 mobile/iosApp/Bissbilanz/Info.plist
 mobile/iosApp/BissbilanzWidgets/Info.plist
+mobile/iosApp/BissbilanzShare/Info.plist
 mobile/iosApp/BissbilanzWatch/Info.plist
 mobile/iosApp/BissbilanzWatchWidgets/Info.plist
 

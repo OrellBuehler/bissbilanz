@@ -1695,6 +1695,10 @@
     <string name="chat_scroll_to_newest">Zur neuesten Nachricht</string>
     <string name="chat_input_placeholder">Frag nach deinem Tagebuch oder sag, was du gegessen hast</string>
     <string name="chat_input_too_long">Höchstens %1$d Zeichen</string>
+    <string name="chat_share_unreadable">Die geteilten Fotos konnten nicht gelesen werden.</string>
+    <string name="chat_share_some_unreadable">Einige Fotos konnten nicht gelesen werden und wurden weggelassen.</string>
+    <string name="chat_share_too_many">Nicht alle Fotos passen in eine Nachricht, der Rest wurde weggelassen.</string>
+    <string name="chat_share_sign_in_first">Melde dich zuerst in Bissbilanz an und teile die Fotos dann erneut.</string>
     <string name="chat_attach_photo">Foto hinzufügen</string>
     <string name="chat_send">Senden</string>
     <string name="chat_stop">Antwort stoppen</string>

@@ -1697,6 +1697,10 @@
     <string name="chat_scroll_to_newest">Jump to the newest message</string>
     <string name="chat_input_placeholder">Ask about your diary or say what you ate</string>
     <string name="chat_input_too_long">At most %1$d characters</string>
+    <string name="chat_share_unreadable">The shared photos could not be read.</string>
+    <string name="chat_share_some_unreadable">Some of the photos could not be read and were left out.</string>
+    <string name="chat_share_too_many">Not all photos fit into one message, so the rest were left out.</string>
+    <string name="chat_share_sign_in_first">Sign in to Bissbilanz first, then share the photos again.</string>
     <string name="chat_attach_photo">Add a photo</string>
     <string name="chat_send">Send</string>
     <string name="chat_stop">Stop the answer</string>

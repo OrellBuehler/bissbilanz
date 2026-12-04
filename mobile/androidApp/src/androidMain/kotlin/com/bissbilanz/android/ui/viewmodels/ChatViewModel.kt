@@ -226,6 +226,21 @@ class ChatViewModel(
         _draftRevision.update { it + 1 }
     }
 
+    /**
+     * A new chat with images shared from another app in the composer, nothing sent. Takes at most
+     * one message's worth; [unreadable] and [leftOut] say what did not make it, as snackbars.
+     */
+    fun startNewWithSharedPhotos(
+        photos: List<ByteArray>,
+        unreadable: Int = 0,
+        leftOut: Boolean = false,
+    ) {
+        val taken = photos.take(MAX_PHOTOS_PER_MESSAGE)
+        startNew(photos = taken.map { ChatPhoto(Uuid.random().toString(), it) })
+        if (leftOut || photos.size > taken.size) _messages.tryEmit(R.string.chat_share_too_many)
+        if (unreadable > 0) _messages.tryEmit(R.string.chat_share_some_unreadable)
+    }
+
     /** "New chat" on a message the full chat refused: the message moves along with it. */
     fun startNewWith(messageId: String) {
         val message = outbox.find(messageId) ?: return

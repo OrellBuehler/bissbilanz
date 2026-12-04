@@ -9,20 +9,23 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.health.HealthImporter
 import com.bissbilanz.android.navigation.IncomingPackageFiles
+import com.bissbilanz.android.navigation.IncomingShare
+import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.navigation.PendingLogConfirmation
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.navigation.PendingPackageImport
+import com.bissbilanz.android.navigation.incomingShare
 import com.bissbilanz.android.navigation.takeNavigateRoute
 import com.bissbilanz.android.reminders.RescheduleGeneralRemindersWorker
 import com.bissbilanz.android.reminders.RescheduleRemindersWorker
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.BissbilanzApp
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.util.readChatPhoto
 import com.bissbilanz.android.widget.AssistantFoodLogger
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.util.resolvedCalories
@@ -112,14 +115,19 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val sharedFile = foodPackageUri(intent)
-        if (sharedFile != null) {
-            // Consumed now, so a recreated activity does not open the same file again.
-            intent.data = null
-            intent.removeExtra(Intent.EXTRA_STREAM)
-            intent.clipData = null
-            if (isFreshLaunch) openFoodPackage(sharedFile)
-            return
+        when (val share = intent.incomingShare()) {
+            is IncomingShare.FoodPackage -> {
+                // Consumed now, so a recreated activity does not open the same file again.
+                clearShare(intent)
+                if (isFreshLaunch) openFoodPackage(share.uri)
+                return
+            }
+            is IncomingShare.Images -> {
+                clearShare(intent)
+                if (isFreshLaunch) openSharedImages(share.uris)
+                return
+            }
+            IncomingShare.None -> Unit
         }
 
         val uri = intent.data ?: return
@@ -148,22 +156,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun clearShare(intent: Intent) {
+        intent.data = null
+        intent.removeExtra(Intent.EXTRA_STREAM)
+        intent.clipData = null
+    }
+
     /**
-     * A `.bissbilanz` file tapped in another app arrives as ACTION_VIEW (with the file as data) or,
-     * when shared to Bissbilanz, as ACTION_SEND (with it as EXTRA_STREAM). Whether it really is a
-     * food package is decided by its content, not by the name or type the sender reports.
+     * Images shared to the assistant chat are decoded right away, while the sender's read grant
+     * is certain to be valid, and held for the chat screen. Nothing is sent: the user adds a
+     * message and sends it.
      */
-    private fun foodPackageUri(intent: Intent): Uri? =
-        when (intent.action) {
-            Intent.ACTION_SEND ->
-                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-                    ?: intent.clipData
-                        ?.takeIf { it.itemCount > 0 }
-                        ?.getItemAt(0)
-                        ?.uri
-            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
-            else -> null
+    private fun openSharedImages(uris: List<Uri>) {
+        val context = applicationContext
+        val unreadableMessage = getString(R.string.chat_share_unreadable)
+        appScope.launch(Dispatchers.IO) {
+            val request =
+                PendingChatShare.readPhotos(uris, { readChatPhoto(context, it) }, errorReporter::captureException)
+            if (request.photos.isEmpty()) {
+                withContext(Dispatchers.Main) { Toast.makeText(context, unreadableMessage, Toast.LENGTH_LONG).show() }
+            } else {
+                PendingChatShare.request(request)
+            }
         }
+    }
 
     /**
      * Copies the file into the app cache and holds it for the import screen. Navigation waits until
