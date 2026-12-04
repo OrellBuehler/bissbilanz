@@ -43,6 +43,12 @@ describe('csp directives (csp.config.ts)', () => {
 		expect(directives['img-src']).toContain('https://images.openfoodfacts.org');
 	});
 
+	test('img-src allows the sign-in providers avatar hosts', () => {
+		expect(directives['img-src']).toContain('https://avatar.storage.infomaniak.com');
+		expect(directives['img-src']).toContain('https://welcome.infomaniak.com');
+		expect(directives['img-src']).toContain('https://lh3.googleusercontent.com');
+	});
+
 	test('connect-src allows Sentry ingest', () => {
 		expect(directives['connect-src']).toContain('https://*.ingest.de.sentry.io');
 	});
