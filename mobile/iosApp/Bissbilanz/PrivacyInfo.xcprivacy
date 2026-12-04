@@ -138,7 +138,9 @@
 	     toggles) and the shared App Group defaults (1C8F.1, the widget snapshot
 	     in group.com.bissbilanz). The static KMP shared framework's
 	     NSUserDefaults usage (IosPlainStorage) links into this binary, so it is
-	     covered here too. No FileTimestamp/SystemBootTime/DiskSpace/
+	     covered here too. File timestamps are read only inside the App Group
+	     container (C617.1): the share extension's photo inbox expires batches
+	     by age (ShareInbox/ChatShareInbox.swift). No SystemBootTime/DiskSpace/
 	     ActiveKeyboards APIs are used. -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
@@ -149,6 +151,14 @@
 			<array>
 				<string>CA92.1</string>
 				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>

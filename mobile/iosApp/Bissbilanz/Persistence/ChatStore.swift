@@ -116,6 +116,9 @@ final class ChatStore {
     private(set) var actionsInFlight: Set<String> = []
     private(set) var actionNotices: [String: ChatNotice] = [:]
     private(set) var isCancelling = false
+    /// A chat the chat screen should open next, set by a photo share; the
+    /// screen takes it (sets it back to nil) and shows the conversation.
+    var requestedRoute: ChatRoute?
 
     @ObservationIgnored private var drafts: [String: String]
     @ObservationIgnored private var attachmentDrafts: [String: [UIImage]] = [:]
@@ -1161,6 +1164,7 @@ final class ChatStore {
         lastAccepted = [:]
         drafts = [:]
         attachmentDrafts = [:]
+        requestedRoute = nil
         defaults.removeObject(forKey: Self.draftsKey)
     }
 }

@@ -1,6 +1,6 @@
 # iOS app (SwiftUI)
 
-Project generated with XcodeGen (`project.yml`). Targets: app, widgets, Apple Watch app and watch widgets, plus `PhoneShared/` (phone-only code shared by app and widgets), `Shared/` and `BissbilanzWatchShared/`.
+Project generated with XcodeGen (`project.yml`). Targets: app, widgets, share extension (`BissbilanzShare`, photos from the share sheet into a new chat; its inbox format is `ShareInbox/ChatShareInbox.swift`, compiled into the app and the extension only), Apple Watch app and watch widgets, plus `PhoneShared/` (phone-only code shared by app and widgets), `Shared/` and `BissbilanzWatchShared/`.
 
 ## iOS Builds
 

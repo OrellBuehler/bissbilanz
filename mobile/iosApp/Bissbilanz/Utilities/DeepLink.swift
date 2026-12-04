@@ -23,6 +23,10 @@ enum DeepLink: Equatable, Identifiable {
     /// prefilled with the best label from what the system saw. An empty
     /// query just opens the search screen.
     case foodSearch(query: String)
+    /// The share extension's hand-off (`bissbilanz://chat?share=<batch>`): a
+    /// new chat with the shared photos in its composer. Never presented as a
+    /// sheet; `DeepLinkRouter.receive` routes it to `chatShare`.
+    case chatShare(UUID)
 
     var id: String {
         switch self {
@@ -36,6 +40,7 @@ enum DeepLink: Equatable, Identifiable {
         case .supplements: "supplements"
         case .aiTasks: "ai-tasks"
         case let .foodSearch(query): "food-search-\(query)"
+        case let .chatShare(batch): "chat-share-\(batch.uuidString)"
         }
     }
 
@@ -62,6 +67,13 @@ enum DeepLink: Equatable, Identifiable {
                 .removingPercentEncoding
             guard let recipeId, !recipeId.isEmpty else { return nil }
             return .recipe(recipeId)
+        case "chat":
+            let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first { $0.name == ChatShareInbox.urlQueryName }?
+                .value
+            guard let value, let batch = ChatShareInbox.batchId(value) else { return nil }
+            return .chatShare(batch)
         default:
             return nil
         }
@@ -88,4 +100,28 @@ final class DeepLinkRouter {
     /// A widget tap that should land on Home. Stays set until ContentView
     /// exists to select the tab, so a cold launch gets there too.
     var homeRequested = false
+    /// A share extension batch waiting for ContentView to open the chat, which
+    /// only exists once the user is signed in or has chosen Local mode.
+    var chatShare: UUID?
+    @ObservationIgnored private var deliveredChatShares: Set<UUID> = []
+
+    func receive(_ link: DeepLink) {
+        if case let .chatShare(batch) = link {
+            requestChatShare(batch)
+        } else {
+            pending = link
+        }
+    }
+
+    /// The URL and the activation check can both name the same batch; one
+    /// that was already delivered is not asked for again.
+    func requestChatShare(_ batch: UUID) {
+        guard !deliveredChatShares.contains(batch) else { return }
+        chatShare = batch
+    }
+
+    /// True once per batch.
+    func markChatShareDelivered(_ batch: UUID) -> Bool {
+        deliveredChatShares.insert(batch).inserted
+    }
 }

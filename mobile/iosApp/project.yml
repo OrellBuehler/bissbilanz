@@ -45,6 +45,8 @@ targets:
       - path: Bissbilanz
       - path: Shared
       - path: PhoneShared
+      # The photo inbox shared with the share extension (BissbilanzShare).
+      - path: ShareInbox
     settings:
       base:
         TARGETED_DEVICE_FAMILY: '1'
@@ -175,6 +177,8 @@ targets:
       - package: Sentry
       - target: BissbilanzWidgets
         embed: true
+      - target: BissbilanzShare
+        embed: true
       # Phase 1 dependent companion: the watch app is embedded in the host iOS
       # app. Its version keys are inherited from the base MARKETING_VERSION /
       # CURRENT_PROJECT_VERSION so they match the host (required to install).
@@ -236,6 +240,40 @@ targets:
       - sdk: AppIntents.framework
       # FastingLiveActivity (ActivityConfiguration + FastingActivityAttributes).
       - sdk: ActivityKit.framework
+
+  # Share sheet entry for photos ("Bissbilanz" in Photos' Share): stores them in
+  # the App Group inbox and opens the app on a new chat with them in the
+  # composer. Self-contained: no Shared/, PhoneShared/ or KMP framework, only
+  # the inbox file the app reads the batch with. Entitlements are the App Group
+  # alone, for the same reason as the widgets (see there): no iCloud, because
+  # the App ID would need it enabled in the portal first.
+  BissbilanzShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BissbilanzShare
+      - path: ShareInbox
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: com.bissbilanz.ios.share
+        SKIP_INSTALL: 'YES'
+    info:
+      path: BissbilanzShare/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              # ChatLimits.maxPhotosPerMessage (API/ChatModels.swift): more
+              # images than the chat takes in one message hides the entry.
+              NSExtensionActivationSupportsImageWithMaxCount: 5
+    entitlements:
+      path: BissbilanzShare/BissbilanzShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.bissbilanz
 
   # Apple Watch companion app (Phase 1). Modern SwiftUI App lifecycle — a
   # single watchOS application target (not the legacy WatchKit storyboard

@@ -7,6 +7,10 @@ struct ChatHomeView: View {
     /// The diary day the screen that opened the chat shows, sent as context.
     /// Read when a message goes out, not when the chat opened.
     var contextDate: @MainActor () -> String? = { nil }
+    /// The instance ContentView shows for a photo share (the chat tab, or the
+    /// sheet when the tab is not in the bar) opens the chat the share made;
+    /// pushed copies leave it alone.
+    var opensSharedChats = false
 
     @Environment(ChatStore.self) private var store
     @Environment(AppModeManager.self) private var appModeManager
@@ -58,6 +62,11 @@ struct ChatHomeView: View {
                 openChat = next
             }
             .id(route.id)
+        }
+        .onChange(of: store.requestedRoute, initial: true) { _, route in
+            guard opensSharedChats, let route else { return }
+            store.requestedRoute = nil
+            openChat = route
         }
         .task {
             await load()
