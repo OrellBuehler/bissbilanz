@@ -12,6 +12,8 @@ export const cspDirectives: CspDirectives = {
 		'https://images.openfoodfacts.net',
 		'https://images.openfoodfacts.org',
 		'https://avatar.storage.infomaniak.com',
+		// Infomaniak's generated initials avatar, for accounts without a photo.
+		'https://welcome.infomaniak.com',
 		'https://lh3.googleusercontent.com'
 	],
 	'style-src': ['self', 'unsafe-inline'],
