@@ -1,0 +1,194 @@
+@testable import Bissbilanz
+import SnapshotTesting
+import SwiftUI
+import Testing
+import UIKit
+
+/// Every snapshot test, one at a time: they share the pinned clock, the app
+/// language and the test host's scene.
+@MainActor
+@Suite(.serialized)
+struct SnapshotTests {}
+
+/// The simulator, clock, time zone and locale the reference images come from.
+/// `scripts/ios/snapshot-tests.sh` runs on exactly this; anywhere else the
+/// tests fail with what differs instead of comparing against images they
+/// cannot match.
+enum SnapshotEnvironment {
+    static let deviceName = "iPhone 17"
+    static let systemVersion = "27.0"
+    static let timeZone = "Europe/Zurich"
+    static let region = "CH"
+    static let language = "en"
+    /// Wednesday 10 June 2026, 12:30 in Zurich. Far from any real run, so a
+    /// screen that still reads the real clock shows up as a changed image.
+    static let now = Date(timeIntervalSince1970: 1_781_087_400)
+
+    @MainActor
+    static func require() throws {
+        let device = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? "a device that is no simulator"
+        let version = UIDevice.current.systemVersion
+        var differences: [String] = []
+        if device != deviceName {
+            differences.append("device \(device)")
+        }
+        if version.split(separator: ".").prefix(2).joined(separator: ".") != systemVersion {
+            differences.append("iOS \(version)")
+        }
+        if TimeZone.current.identifier != timeZone {
+            differences.append("time zone \(TimeZone.current.identifier)")
+        }
+        if Locale.current.region?.identifier != region {
+            differences.append("region \(Locale.current.region?.identifier ?? "none")")
+        }
+        if Locale.preferredLanguages.first?.hasPrefix(language) != true {
+            differences.append("language \(Locale.preferredLanguages.first ?? "none")")
+        }
+        if !differences.isEmpty {
+            throw SnapshotEnvironmentMismatch(differences: differences)
+        }
+    }
+}
+
+struct SnapshotEnvironmentMismatch: Error, CustomStringConvertible {
+    let differences: [String]
+
+    var description: String {
+        "The reference images were recorded on an \(SnapshotEnvironment.deviceName) simulator with iOS "
+            + "\(SnapshotEnvironment.systemVersion) in \(SnapshotEnvironment.timeZone), language "
+            + "\(SnapshotEnvironment.language), region \(SnapshotEnvironment.region); this run differs: "
+            + "\(differences.joined(separator: ", ")). Run scripts/ios/snapshot-tests.sh, which sets all of "
+            + "these (see mobile/iosApp/CLAUDE.md)."
+    }
+}
+
+enum SnapshotRenderError: Error, CustomStringConvertible {
+    case noScene
+    case notDrawn
+    case unsettled(seconds: Int)
+
+    var description: String {
+        switch self {
+        case .noScene: "The test host has no window scene to draw in."
+        case .notDrawn: "The window could not be drawn."
+        case let .unsettled(seconds): "The screen was still changing after \(seconds) seconds."
+        }
+    }
+}
+
+extension UIUserInterfaceStyle {
+    var snapshotName: String {
+        self == .dark ? "dark" : "light"
+    }
+}
+
+/// Draws views the way the device shows them: in a window of the test host's
+/// scene, with the real safe areas for a screen, then waits until two draws in
+/// a row are identical (loads from the store, sheets sliding in).
+@MainActor
+enum SnapshotRenderer {
+    /// Half the device's 3x: plenty to see a regression, a third of the bytes.
+    static let scale: CGFloat = 2
+    /// The pinned iPhone's width in points.
+    static let width: CGFloat = 402
+    private static let settleLimit = 15
+
+    /// The whole screen of the pinned iPhone, safe areas included.
+    static func screen(_ view: some View, style: UIUserInterfaceStyle) async throws -> UIImage {
+        let scene = try windowScene()
+        let controller = UIHostingController(rootView: view)
+        return try await draw(controller, in: scene, size: scene.screen.bounds.size, style: style)
+    }
+
+    /// A block of views at the screen's width, as tall as it needs, without
+    /// safe areas.
+    static func block(_ view: some View, style: UIUserInterfaceStyle) async throws -> UIImage {
+        let scene = try windowScene()
+        let controller = UIHostingController(rootView: view)
+        controller.safeAreaRegions = []
+        controller.overrideUserInterfaceStyle = style
+        let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+        let size = CGSize(width: width, height: fitted.height.rounded(.up))
+        return try await draw(controller, in: scene, size: size, style: style)
+    }
+
+    private static func windowScene() throws -> UIWindowScene {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            throw SnapshotRenderError.noScene
+        }
+        return scene
+    }
+
+    private static func draw(
+        _ controller: UIViewController,
+        in scene: UIWindowScene,
+        size: CGSize,
+        style: UIUserInterfaceStyle
+    ) async throws -> UIImage {
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = style
+        window.traitOverrides.preferredContentSizeCategory = .large
+        window.backgroundColor = .ledger(LedgerPalette.ground)
+        window.rootViewController = controller
+        window.isHidden = false
+        defer {
+            controller.presentedViewController?.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        return try await settledImage(of: window)
+    }
+
+    private static func settledImage(of window: UIWindow) async throws -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        var previous: Data?
+        let deadline = ContinuousClock.now + .seconds(settleLimit)
+        try await Task.sleep(for: .milliseconds(500))
+        while ContinuousClock.now < deadline {
+            var drawn = false
+            let image = renderer.image { _ in
+                drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            guard drawn, let data = image.pngData() else {
+                throw SnapshotRenderError.notDrawn
+            }
+            if data == previous {
+                return image
+            }
+            previous = data
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        throw SnapshotRenderError.unsettled(seconds: settleLimit)
+    }
+}
+
+/// Compares against the reference image next to the calling test file
+/// (`__Snapshots__/<file>/<test>.<name>.png`). Every pixel has to match within
+/// a colour difference of 2 (CIE ΔE), which absorbs GPU rounding but not a
+/// moved, recoloured or changed glyph.
+@MainActor
+func assertImageSnapshot(
+    _ image: UIImage,
+    named name: String,
+    fileID: StaticString = #fileID,
+    filePath: StaticString = #filePath,
+    testName: String = #function,
+    line: UInt = #line,
+    column: UInt = #column
+) {
+    assertSnapshot(
+        of: image,
+        as: .image(precision: 1, perceptualPrecision: 0.98, scale: SnapshotRenderer.scale),
+        named: name,
+        fileID: fileID,
+        file: filePath,
+        testName: testName,
+        line: line,
+        column: column
+    )
+}

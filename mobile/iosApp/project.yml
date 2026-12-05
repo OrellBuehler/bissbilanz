@@ -10,6 +10,11 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.17.1
+  # Visual regression tests (BissbilanzSnapshotTests). Only the SnapshotTesting
+  # product is linked; it has no dependencies of its own.
+  SnapshotTesting:
+    url: https://github.com/pointfreeco/swift-snapshot-testing
+    exactVersion: 1.19.7
 
 settings:
   base:
@@ -402,6 +407,32 @@ targets:
         # resolve the staged KMP framework too. Search paths are not inherited
         # from a target dependency, which is why running the suite for the
         # first time surfaced "unable to resolve module dependency: 'shared'".
+        FRAMEWORK_SEARCH_PATHS:
+          - '$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)'
+
+  # Snapshot (visual regression) tests of the Ledger building blocks, the main
+  # screens and the widgets, hosted by the app like BissbilanzTests. A target
+  # of its own so the unit test step stays fast and keeps its retries, and so
+  # these run on the one pinned simulator their reference images come from
+  # (scripts/ios/snapshot-tests.sh). The reference PNGs under __Snapshots__
+  # are read from the source tree, not bundled.
+  BissbilanzSnapshotTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BissbilanzSnapshotTests
+        excludes:
+          - '__Snapshots__'
+          - '__Snapshots__/**'
+    dependencies:
+      - target: Bissbilanz
+      - package: SnapshotTesting
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: com.bissbilanz.ios.snapshottests
+        # See BissbilanzTests: `@testable import Bissbilanz` needs the staged
+        # KMP framework too.
         FRAMEWORK_SEARCH_PATHS:
           - '$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)'
 

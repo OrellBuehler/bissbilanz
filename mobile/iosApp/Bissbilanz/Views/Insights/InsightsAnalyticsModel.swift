@@ -86,7 +86,7 @@ final class InsightsAnalyticsModel {
     }
 
     private func dateRange() -> (String, String) {
-        let today = Date()
+        let today = AppClock.now
         return (
             DateFormatting.isoString(from: today.adding(days: -(range.days - 1))),
             DateFormatting.isoString(from: today)

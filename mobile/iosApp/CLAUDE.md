@@ -12,6 +12,15 @@ The workflow `mobile-ios.yml` reports the `ios-build` check first (shared framew
 
 If using XcodeBuildMCP, use the installed XcodeBuildMCP skill before calling XcodeBuildMCP tools.
 
+### Snapshot tests
+
+`BissbilanzSnapshotTests` (swift-snapshot-testing) compares the Ledger building blocks, the main screens (Today, Foods, Log food, food detail, Insights, Settings, Weight, Fasting; two in German) and the Home Screen widgets, light and dark, against the PNGs in `BissbilanzSnapshotTests/__Snapshots__`. Screens run in Local mode on an in-memory store with the store screenshot demo data (`StoreScreenshotSeed`), with `AppClock` pinned to Wednesday 10 June 2026, 12:30: a screen that prints today's date or picks a meal by the hour reads `AppClock.now`, not `Date()`. The watch complications are not covered (watchOS-only views, no image strategy there).
+
+- **Where they run:** the `ios-snapshots` job of `mobile-ios.yml`, through `scripts/ios/snapshot-tests.sh`, on one pinned simulator: iPhone 17, iOS 27.0, English, region CH, Europe/Zurich. The tests check that themselves and fail with what differs anywhere else; a missing reference fails too. On a mismatch the job uploads `ios-snapshot-failures` (the new images plus reference, failure and difference images and the result bundle).
+- **Locally (macOS):** after staging the shared framework and `xcodegen generate`, `scripts/ios/snapshot-tests.sh` compares; pass `failed` or `all` to record. Erase the simulator first (`SNAPSHOT_ERASE=1`) if the app has run on it: its settings change the screens. A Linux checkout cannot run them.
+- **Re-recording:** run the "Record iOS Snapshots" workflow on the PR branch (Actions → Run workflow, mode `failed`, or `all` to drop images of removed tests). It records on the pinned simulator, checks the result with a comparing run, commits the images to the branch and uploads them as `ios-snapshots`. Its commit starts no CI, so push another commit afterwards. Never record on another simulator or Xcode: the images would not match CI.
+- **When:** after an intended visual change (re-record in the same PR and look at every changed image in the diff), after adding a test (mode `failed` records the missing images), and when the pinned Xcode, simulator or runtime moves (update `SnapshotEnvironment` and the script together, then mode `all`). A failure you did not intend is a regression: fix the code, not the image. Tolerance is a colour difference of 2 (CIE ΔE) per pixel; do not loosen it.
+
 ### Release Signing
 
 The release job exports with manual signing against App Store provisioning profiles held in GitHub secrets (`IOS_PROFILE_*_BASE64`). Enabling any capability on an App ID (Sign In with Apple, iCloud, App Groups, …) invalidates those profiles, and the export step then fails with `doesn't include the <entitlement> entitlement`. Regenerate them — no Developer portal clicking needed:

@@ -166,12 +166,12 @@ enum DateFormatting {
     }()
 
     static var today: String {
-        isoString(from: Date())
+        isoString(from: AppClock.now)
     }
 
     /// The day `days` before `date`: entries dated after it fall within the
     /// last `days` days, counting the day of `date` itself.
-    static func isoDay(daysBefore days: Int, from date: Date = Date()) -> String {
+    static func isoDay(daysBefore days: Int, from date: Date = AppClock.now) -> String {
         isoString(from: date.adding(days: -days))
     }
 
@@ -207,7 +207,7 @@ extension Date {
     }
 
     var isToday: Bool {
-        Calendar.current.isDateInToday(self)
+        Calendar.current.isDate(self, inSameDayAs: AppClock.now)
     }
 
     var startOfMonth: Date {
