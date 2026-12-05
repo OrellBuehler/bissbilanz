@@ -85,6 +85,9 @@ struct FoodEditForm: View {
     /// Additional nutrients keyed by their FoodCreate field name. The user can
     /// add any supported nutrient here; the label scanner also fills a few.
     @State private var additionalValues: [String: String] = [:]
+    /// The fields as `prefill` filled them: a save clears what was shown here
+    /// and is blank now, nothing else.
+    @State private var loadedInput = FoodFormValidator.Input()
 
     let initialBarcode: String?
 
@@ -246,30 +249,27 @@ struct FoodEditForm: View {
             barcode = bc
         }
         guard let food = existingFood else { return }
-        name = food.name
-        brand = food.brand ?? ""
-        barcode = food.barcode ?? ""
-        // Without a trailing ".0", so the mono fields read "150", not "150.0".
-        servingSize = Self.numberString(food.servingSize)
         servingUnit = food.servingUnit
-        calories = Self.numberString(food.calories)
-        protein = Self.numberString(food.protein)
-        carbs = Self.numberString(food.carbs)
-        fat = Self.numberString(food.fat)
-        fiber = Self.numberString(food.fiber)
         isFavorite = food.isFavorite
         imageUrl = food.imageUrl
         originalImageUrl = food.imageUrl
         labels = food.labels ?? []
         originalLabels = labels
-
-        // Surface any extended nutrients already stored on the food so they can
-        // be reviewed and edited alongside newly added ones.
-        let encoded = (try? JSONPatch.dictionary(of: food)) ?? [:]
-        for spec in NutrientCatalog.all {
-            if let number = encoded[spec.key] as? NSNumber {
-                additionalValues[spec.key] = Self.numberString(number.doubleValue)
-            }
+        do {
+            let input = try FoodFormValidator.input(for: food)
+            name = input.name
+            brand = input.brand
+            barcode = input.barcode
+            servingSize = input.servingSize
+            calories = input.calories
+            protein = input.protein
+            carbs = input.carbs
+            fat = input.fat
+            fiber = input.fiber
+            additionalValues = input.additionalValues
+            loadedInput = input
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -335,47 +335,20 @@ struct FoodEditForm: View {
         }
         isSaving = true
 
-        let serving = values.servingSize
-        // The food record stores per-serving values. When the user entered the
-        // per-100 g/ml basis, normalize the serving to grams/milliliters first
-        // (e.g. 33 cl = 330 ml) and scale by servingInBase/100; per-serving
-        // entries are stored as-is (factor 1).
-        let servingInBase = serving * servingUnit.baseUnitsPerUnit
-        let factor = perHundredBasis && servingInBase > 0 ? servingInBase / 100 : 1
-
-        var foodData = FoodCreate(
-            name: values.name,
-            brand: values.brand,
-            servingSize: serving,
-            servingUnit: servingUnit,
-            calories: values.calories * factor,
-            protein: values.protein * factor,
-            carbs: values.carbs * factor,
-            fat: values.fat * factor,
-            fiber: values.fiber * factor,
-            barcode: values.barcode,
-            isFavorite: isFavorite
-        )
-
-        // Overlay the additional nutrient values onto the matching FoodCreate
-        // fields by their JSON key, scaled by the same basis factor. Blank rows
-        // are skipped.
-        var patch: [String: Any] = [:]
-        for (key, value) in values.additional {
-            patch[key] = value * factor
-        }
-        if !patch.isEmpty {
-            foodData = (try? JSONPatch.merged(FoodCreate.self, base: foodData, patch: patch)) ?? foodData
-        }
-
-        // No id yet on a create, so the already-uploaded URL rides along on the
-        // create body — `foodCreateSchema` accepts it.
-        if existingFood == nil { foodData.imageUrl = imageUrl }
-
         do {
-            if let existing = existingFood {
-                foodData.clearedKeys = try FoodRepository.clearedKeys(editing: existing, with: foodData)
-            }
+            let cleared: Set<String> = existingFood == nil
+                ? []
+                : FoodFormValidator.clearedKeys(from: loadedInput, to: formInput)
+            var foodData = try FoodFormValidator.foodCreate(
+                values,
+                servingUnit: servingUnit,
+                perHundredBasis: perHundredBasis,
+                isFavorite: isFavorite,
+                clearing: cleared
+            )
+            // No id yet on a create, so the already-uploaded URL rides along on the
+            // create body — `foodCreateSchema` accepts it.
+            if existingFood == nil { foodData.imageUrl = imageUrl }
             var saved: Food = if let existing = existingFood {
                 try await foodRepository.updateFood(id: existing.id, foodData)
             } else {

@@ -558,8 +558,8 @@ struct RepositoryTests {
         #expect(repo.food(id: temp.id)?.name == "Skyr Vanilla")
     }
 
-    @Test("Editing a food merge-patches the local row, preserving extended nutrients")
-    func foodUpdateMergePreservesExtendedNutrients() async throws {
+    @Test("A field a food edit leaves out keeps its value on the local row")
+    func foodUpdateKeepsFieldsTheEditLeavesOut() async throws {
         let harness = try RepositoryHarness()
         let repo = harness.foodRepository
         // A scanned food carrying extended nutrients and OFF metadata.
@@ -573,7 +573,7 @@ struct RepositoryTests {
         try harness.context.insert(LocalFood(food: scanned))
         try harness.context.save()
 
-        // The edit form only carries the basic fields.
+        // An absent key is not a clear: only `clearedKeys` empties a field.
         _ = try await repo.updateFood(id: "f1", FoodCreate(
             name: "Skyr Natural", servingSize: 150, servingUnit: .g,
             calories: 99, protein: 16, carbs: 6, fat: 0.2, fiber: 0
@@ -643,8 +643,7 @@ struct RepositoryTests {
             calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0, barcode: "7610000000104"
         )
         edit.vitaminB12 = 0.7
-        edit.clearedKeys = try FoodRepository.clearedKeys(editing: stored, with: edit)
-        #expect(edit.clearedKeys == ["brand", "sodium"])
+        edit.clearedKeys = ["brand", "sodium"]
 
         _ = try await repo.updateFood(id: "f1", edit)
 
@@ -680,7 +679,7 @@ struct RepositoryTests {
             name: "Skyr", servingSize: 150, servingUnit: .g,
             calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0
         )
-        edit.clearedKeys = try FoodRepository.clearedKeys(editing: temp, with: edit)
+        edit.clearedKeys = ["brand", "sodium"]
 
         _ = try await repo.updateFood(id: temp.id, edit)
 

@@ -222,4 +222,107 @@ struct FoodFormValidatorTests {
         #expect(FoodFormValidator.Issue.brandTooLong.message.contains("200"))
         #expect(FoodFormValidator.Issue.barcodeTooLong.message.contains("64"))
     }
+
+    // MARK: - Round trip: prefill, save, cleared keys
+
+    private static let formFields = [
+        "name", "brand", "barcode", "servingSize", "calories", "protein", "carbs", "fat", "fiber",
+    ]
+
+    /// A food with every catalog nutrient, a brand and a barcode.
+    private static func fullFood() throws -> Food {
+        var fields: [String: Any] = [
+            "id": "f1", "userId": "u1", "name": "Skyr", "brand": "Emmi", "barcode": "7610000000104",
+            "servingSize": 150, "servingUnit": "g", "calories": 98, "protein": 16.5, "carbs": 6, "fat": 0.2,
+            "fiber": 0.04, "isFavorite": true, "nutriScore": "a", "novaGroup": 1, "additives": ["en:e330"],
+            "ingredientsText": "Milk", "imageUrl": "https://img.example/skyr.jpg",
+        ]
+        for (index, spec) in NutrientCatalog.all.enumerated() {
+            fields[spec.key] = Double(index) + 0.25
+        }
+        return try JSONPatch.decode(Food.self, from: fields)
+    }
+
+    private static func save(_ input: FoodFormValidator.Input, clearing: Set<String>) throws -> [String: Any] {
+        let values = try #require(Self.values(input))
+        let create = try FoodFormValidator.foodCreate(
+            values, servingUnit: .g, perHundredBasis: false, isFavorite: true, clearing: clearing
+        )
+        return try JSONPatch.dictionary(of: create)
+    }
+
+    private static func same(_ sent: Any?, _ stored: Any?) -> Bool {
+        if let sent = sent as? NSNumber, let stored = stored as? NSNumber {
+            return sent.doubleValue == stored.doubleValue
+        }
+        return (sent as? String) == (stored as? String) && (sent == nil) == (stored == nil)
+    }
+
+    @Test("a fully populated food opened and saved untouched keeps every value and clears nothing")
+    func untouchedRoundTrip() throws {
+        let food = try Self.fullFood()
+        let loaded = try FoodFormValidator.input(for: food)
+        #expect(NutrientCatalog.all.count == 43)
+        #expect(loaded.additionalValues.count == 43)
+
+        let cleared = FoodFormValidator.clearedKeys(from: loaded, to: loaded)
+        let sent = try Self.save(loaded, clearing: cleared)
+
+        #expect(cleared.isEmpty)
+        #expect(!sent.values.contains { $0 is NSNull })
+        let stored = try JSONPatch.dictionary(of: food)
+        for key in NutrientCatalog.all.map(\.key) + Self.formFields {
+            #expect(Self.same(sent[key], stored[key]), "\(key): sent \(String(describing: sent[key]))")
+        }
+    }
+
+    @Test("emptying one field clears exactly that key")
+    func emptyingOneFieldClearsThatKey() throws {
+        let loaded = try FoodFormValidator.input(for: Self.fullFood())
+        func clearedAndSent(_ edit: (inout FoodFormValidator.Input) -> Void) throws -> (Set<String>, Set<String>) {
+            var current = loaded
+            edit(&current)
+            let cleared = FoodFormValidator.clearedKeys(from: loaded, to: current)
+            let sent = try Self.save(current, clearing: cleared)
+            return (cleared, Set(sent.filter { $0.value is NSNull }.keys))
+        }
+
+        let iron = try clearedAndSent { $0.additionalValues["iron"] = "" }
+        #expect(iron.0 == ["iron"])
+        #expect(iron.1 == ["iron"])
+        let removed = try clearedAndSent { $0.additionalValues.removeValue(forKey: "vitaminB12") }
+        #expect(removed.0 == ["vitaminB12"])
+        #expect(removed.1 == ["vitaminB12"])
+        let brand = try clearedAndSent { $0.brand = "  " }
+        #expect(brand.0 == ["brand"])
+        #expect(brand.1 == ["brand"])
+        let barcode = try clearedAndSent { $0.barcode = "" }
+        #expect(barcode.0 == ["barcode"])
+        #expect(barcode.1 == ["barcode"])
+    }
+
+    @Test("only a value the form showed can be cleared")
+    func onlyShownValuesClear() {
+        let loaded = Self.input(additional: ["sodium": "55"])
+        let current = Self.input(additional: ["sodium": "55", "iron": ""])
+
+        #expect(FoodFormValidator.clearedKeys(from: loaded, to: current).isEmpty)
+        #expect(FoodFormValidator.clearedKeys(from: FoodFormValidator.Input(), to: Self.input()).isEmpty)
+    }
+
+    @Test("values typed per 100 g/ml are scaled to the serving")
+    func perHundredScaling() throws {
+        let values = try #require(Self.values(Self.input(
+            servingSize: "33", calories: "42", protein: "0", carbs: "10.6", fat: "0", fiber: "",
+            additional: ["caffeine": "10"]
+        )))
+
+        let create = try FoodFormValidator.foodCreate(
+            values, servingUnit: .cl, perHundredBasis: true, isFavorite: false, clearing: []
+        )
+
+        #expect(abs(create.calories - 138.6) < 1e-9)
+        #expect(abs((create.caffeine ?? 0) - 33) < 1e-9)
+        #expect(create.clearedKeys.isEmpty)
+    }
 }

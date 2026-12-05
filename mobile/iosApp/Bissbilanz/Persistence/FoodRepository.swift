@@ -670,11 +670,11 @@ final class FoodRepository {
     @discardableResult
     func updateFood(id: String, _ create: FoodCreate) async throws -> Food {
         let id = TempIdMap.resolved(id)
-        // Merge-patch the form fields onto the existing row: the edit form
-        // only carries the basic fields, so rebuilding the row wholesale
-        // would wipe extended nutrients and OFF metadata (nutriScore,
-        // additives, imageUrl, …) of e.g. a scanned food. A field in
-        // `create.clearedKeys` is a null in the patch and clears the row.
+        // Merge-patch the edit onto the existing row, as the server does: a
+        // field the body leaves out keeps its value (the edit form never
+        // carries the photo or OFF metadata such as nutriScore and additives),
+        // and only a field in `create.clearedKeys`, one the form emptied, is
+        // a null in the patch and clears the row.
         let patch = (try? JSONPatch.dictionary(of: create)) ?? [:]
         let existingFood = food(id: id)
         let optimistic: Food = if let existing = existingFood,
@@ -705,17 +705,6 @@ final class FoodRepository {
         }
         IntentDonations.reindexFood(optimistic)
         return optimistic
-    }
-
-    /// The brand, barcode and nutrients the edit form emptied: those `existing`
-    /// holds and `edit` leaves out. As `FoodCreate.clearedKeys` they go out as
-    /// explicit nulls, so the server clears them as well.
-    nonisolated static func clearedKeys(editing existing: Food, with edit: FoodCreate) throws -> Set<String> {
-        let stored = try JSONPatch.dictionary(of: existing)
-        let edited = try JSONPatch.dictionary(of: edit)
-        let held = { (value: Any?) in value != nil && !(value is NSNull) }
-        let keys = ["brand", "barcode"] + NutrientCatalog.all.map(\.key)
-        return Set(keys.filter { held(stored[$0]) && !held(edited[$0]) })
     }
 
     /// Attaches or removes a food's image, as a partial PATCH — same reasoning
