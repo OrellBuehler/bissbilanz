@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -230,8 +231,12 @@ fun WeightScreen(
                 } else if (entries.isEmpty() && trendData.isEmpty()) {
                     EmptyState(stringResource(R.string.weight_empty))
                 } else {
+                    // The trend and the target can show before the entries; a list kept across their
+                    // arrival would hold its first row in place and open scrolled down.
+                    val listState = rememberSaveable(entries.isEmpty(), saver = LazyListState.Saver) { LazyListState() }
                     val blockGap = Modifier.padding(top = Dimens.CardGap + 8.dp)
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding =
                             PaddingValues(
