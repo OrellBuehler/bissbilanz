@@ -732,6 +732,7 @@
     <string name="food_form_name_required_error">Name ist erforderlich</string>
     <string name="food_form_required_fields_error">Kalorien, Protein, Kohlenhydrate, Fett und Portionsgröße sind erforderlich</string>
     <string name="food_form_invalid_values_error">Die Portionsgröße muss größer als 0 sein und Nährwerte dürfen nicht negativ sein</string>
+    <string name="food_form_not_a_number_error">Portionsgröße und Nährwerte müssen Zahlen sein</string>
     <string name="food_form_save_failed">Lebensmittel konnte nicht gespeichert werden</string>
     <string name="food_form_nutrient_saturated_fat">Gesättigte Fettsäuren (g)</string>
     <string name="food_form_nutrient_sugar">Zucker (g)</string>

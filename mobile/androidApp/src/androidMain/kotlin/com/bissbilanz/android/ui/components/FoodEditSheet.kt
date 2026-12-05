@@ -50,18 +50,20 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.screens.nutrientCategories
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.util.FoodForm
+import com.bissbilanz.android.util.FoodFormIssue
+import com.bissbilanz.android.util.FoodFormResult
 import com.bissbilanz.android.util.NAMED_NUTRIENT_KEYS
-import com.bissbilanz.android.util.extraNutrientValues
 import com.bissbilanz.android.util.toEditableString
+import com.bissbilanz.android.util.toFoodCreate
+import com.bissbilanz.android.util.toFoodForm
 import com.bissbilanz.label.ParsedNutrition
 import com.bissbilanz.model.Food
-import com.bissbilanz.model.FoodCreate
 import com.bissbilanz.model.ServingUnit
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.util.MAX_LABELS_PER_FOOD
 import com.bissbilanz.util.normalizeLabel
 import com.bissbilanz.util.toLocalizedDoubleOrNull
-import com.bissbilanz.util.withNutrients
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
@@ -147,6 +149,7 @@ fun FoodEditSheet(
     val context = LocalContext.current
     val nameRequiredMessage = stringResource(R.string.food_form_name_required_error)
     val requiredFieldsMessage = stringResource(R.string.food_form_required_fields_error)
+    val notANumberMessage = stringResource(R.string.food_form_not_a_number_error)
     val invalidValuesMessage = stringResource(R.string.food_form_invalid_values_error)
     val saveFailedMessage = stringResource(R.string.food_form_save_failed)
     val imageSaveFailedMessage = stringResource(R.string.food_image_save_failed)
@@ -159,31 +162,32 @@ fun FoodEditSheet(
         if (foodId != null && !loaded) {
             try {
                 val food = foodRepo.getFood(foodId)
-                name = food.name
-                brand = food.brand ?: ""
-                servingSize = food.servingSize.toEditableString()
-                servingUnit = ServingUnit.entries.first { it.value == food.servingUnit.value }
-                calories = food.calories.toEditableString()
-                protein = food.protein.toEditableString()
-                carbs = food.carbs.toEditableString()
-                fat = food.fat.toEditableString()
-                fiber = food.fiber.toEditableString()
-                barcode = food.barcode ?: ""
-                isFavorite = food.isFavorite
+                val form = food.toFoodForm(json)
+                name = form.name
+                brand = form.brand
+                servingSize = form.servingSize
+                servingUnit = form.servingUnit
+                calories = form.calories
+                protein = form.protein
+                carbs = form.carbs
+                fat = form.fat
+                fiber = form.fiber
+                barcode = form.barcode
+                isFavorite = form.isFavorite
                 imageUrl = food.imageUrl
                 originalImageUrl = food.imageUrl
                 labels = food.labels ?: emptyList()
                 originalLabels = labels
-                saturatedFat = food.saturatedFat?.toEditableString() ?: ""
-                sugar = food.sugar?.toEditableString() ?: ""
-                sodium = food.sodium?.toEditableString() ?: ""
-                salt = food.salt?.toEditableString() ?: ""
-                potassium = food.potassium?.toEditableString() ?: ""
-                calcium = food.calcium?.toEditableString() ?: ""
-                iron = food.iron?.toEditableString() ?: ""
-                vitaminC = food.vitaminC?.toEditableString() ?: ""
-                vitaminD = food.vitaminD?.toEditableString() ?: ""
-                extraNutrients = food.extraNutrientValues(json)
+                saturatedFat = form.nutrients["saturatedFat"].orEmpty()
+                sugar = form.nutrients["sugar"].orEmpty()
+                sodium = form.nutrients["sodium"].orEmpty()
+                salt = form.nutrients["salt"].orEmpty()
+                potassium = form.nutrients["potassium"].orEmpty()
+                calcium = form.nutrients["calcium"].orEmpty()
+                iron = form.nutrients["iron"].orEmpty()
+                vitaminC = form.nutrients["vitaminC"].orEmpty()
+                vitaminD = form.nutrients["vitaminD"].orEmpty()
+                extraNutrients = form.nutrients - NAMED_NUTRIENT_KEYS
                 loadedFood = food
                 loaded = true
             } catch (e: Exception) {
@@ -197,29 +201,47 @@ fun FoodEditSheet(
     }
 
     fun save() {
-        val nameVal = name.trim()
-        if (nameVal.isBlank()) {
-            errorMessage = nameRequiredMessage
-            return
-        }
-        val caloriesVal = calories.toLocalizedDoubleOrNull()
-        val proteinVal = protein.toLocalizedDoubleOrNull()
-        val carbsVal = carbs.toLocalizedDoubleOrNull()
-        val fatVal = fat.toLocalizedDoubleOrNull()
-        val servingSizeVal = servingSize.toLocalizedDoubleOrNull()
-        if (caloriesVal == null || proteinVal == null || carbsVal == null || fatVal == null || servingSizeVal == null) {
-            errorMessage = requiredFieldsMessage
-            return
-        }
-        val fiberVal = fiber.toLocalizedDoubleOrNull() ?: 0.0
-        val optionalVals =
-            listOf(saturatedFat, sugar, sodium, salt, potassium, calcium, iron, vitaminC, vitaminD) + extraNutrients.values
-        val nutrientVals =
-            listOf(caloriesVal, proteinVal, carbsVal, fatVal, fiberVal) + optionalVals.mapNotNull { it.toLocalizedDoubleOrNull() }
-        if (servingSizeVal <= 0 || nutrientVals.any { it < 0 }) {
-            errorMessage = invalidValuesMessage
-            return
-        }
+        val form =
+            FoodForm(
+                name = name,
+                brand = brand,
+                servingSize = servingSize,
+                servingUnit = servingUnit,
+                calories = calories,
+                protein = protein,
+                carbs = carbs,
+                fat = fat,
+                fiber = fiber,
+                barcode = barcode,
+                isFavorite = isFavorite,
+                nutrients =
+                    extraNutrients +
+                        mapOf(
+                            "saturatedFat" to saturatedFat,
+                            "sugar" to sugar,
+                            "sodium" to sodium,
+                            "salt" to salt,
+                            "potassium" to potassium,
+                            "calcium" to calcium,
+                            "iron" to iron,
+                            "vitaminC" to vitaminC,
+                            "vitaminD" to vitaminD,
+                        ),
+            )
+        val foodCreate =
+            when (val result = form.toFoodCreate(perHundredBasis, json)) {
+                is FoodFormResult.Valid -> result.food
+                is FoodFormResult.Invalid -> {
+                    errorMessage =
+                        when (result.issue) {
+                            FoodFormIssue.NAME_REQUIRED -> nameRequiredMessage
+                            FoodFormIssue.REQUIRED_FIELDS -> requiredFieldsMessage
+                            FoodFormIssue.NOT_A_NUMBER -> notANumberMessage
+                            FoodFormIssue.INVALID_VALUES -> invalidValuesMessage
+                        }
+                    return
+                }
+            }
 
         // A draft restored after process death can outlive its food (deleted on
         // another screen or device meanwhile); saving would recreate nothing useful.
@@ -229,46 +251,13 @@ fun FoodEditSheet(
             return
         }
 
-        // Per-100 input is normalized to the serving in grams/millilitres first (33 cl
-        // is 330 ml), then scaled by servingInBase/100. Per-serving input keeps factor 1.
-        val servingInBase = servingSizeVal * servingUnit.baseUnitsPerUnit()
-        val factor = if (perHundredBasis && servingInBase > 0) servingInBase / 100 else 1.0
-
         errorMessage = null
         isSaving = true
         scope.launch {
             try {
-                val foodCreate =
-                    FoodCreate(
-                        name = nameVal,
-                        brand = brand.trim().ifBlank { null },
-                        servingSize = servingSizeVal,
-                        servingUnit = servingUnit,
-                        calories = caloriesVal * factor,
-                        protein = proteinVal * factor,
-                        carbs = carbsVal * factor,
-                        fat = fatVal * factor,
-                        fiber = fiberVal * factor,
-                        barcode = barcode.trim().ifBlank { null },
-                        isFavorite = isFavorite,
-                        saturatedFat = saturatedFat.toLocalizedDoubleOrNull()?.times(factor),
-                        sugar = sugar.toLocalizedDoubleOrNull()?.times(factor),
-                        sodium = sodium.toLocalizedDoubleOrNull()?.times(factor),
-                        salt = salt.toLocalizedDoubleOrNull()?.times(factor),
-                        potassium = potassium.toLocalizedDoubleOrNull()?.times(factor),
-                        calcium = calcium.toLocalizedDoubleOrNull()?.times(factor),
-                        iron = iron.toLocalizedDoubleOrNull()?.times(factor),
-                        vitaminC = vitaminC.toLocalizedDoubleOrNull()?.times(factor),
-                        vitaminD = vitaminD.toLocalizedDoubleOrNull()?.times(factor),
-                    )
-                val withExtras =
-                    foodCreate.withNutrients(
-                        extraNutrients.mapValues { (_, raw) -> raw.toLocalizedDoubleOrNull()?.times(factor) },
-                        json,
-                    )
                 if (isEditing) {
                     val id = foodId ?: return@launch
-                    foodRepo.updateFood(id, withExtras, before = loadedFood)
+                    foodRepo.updateFood(id, foodCreate, before = loadedFood)
                     bodySaved = true
                     // Separate from the body: `imageUrl` defaults to null on
                     // FoodCreate and the client omits defaults, so a removal sent
@@ -293,7 +282,7 @@ fun FoodEditSheet(
                 } else {
                     // No id yet, so the already-uploaded URL rides along on the
                     // create body — `foodCreateSchema` accepts it.
-                    val created = foodRepo.createFood(withExtras.copy(imageUrl = imageUrl))
+                    val created = foodRepo.createFood(foodCreate.copy(imageUrl = imageUrl))
                     if (labels.isNotEmpty()) foodRepo.setLabels(created.id, labels)
                 }
                 isSaving = false
@@ -619,23 +608,6 @@ fun FoodEditSheet(
         }
     }
 }
-
-/**
- * Grams (mass) or millilitres (volume) in one unit, so a serving can be normalized to
- * the 100 g/ml basis packaging labels use. Mirrors `ServingUnit.baseUnitsPerUnit` on iOS.
- */
-private fun ServingUnit.baseUnitsPerUnit(): Double =
-    when (this) {
-        ServingUnit.g, ServingUnit.ml -> 1.0
-        ServingUnit.kg, ServingUnit.l -> 1000.0
-        ServingUnit.cl -> 10.0
-        ServingUnit.oz -> 28.35
-        ServingUnit.lb -> 453.59
-        ServingUnit.fl_oz -> 29.57
-        ServingUnit.cup -> 240.0
-        ServingUnit.tbsp -> 15.0
-        ServingUnit.tsp -> 5.0
-    }
 
 /** Volume units label the per-100 basis as 100 ml instead of 100 g. */
 private fun ServingUnit.isVolume(): Boolean =
