@@ -701,7 +701,7 @@ class FoodRepositoryTest {
     @Test
     fun editingAFoodQueuesTheFieldsTheFormEmptiedAsClearedKeys() =
         runTest {
-            seedFoodInCache(
+            val loaded =
                 TestFixtures.food(id = "srv-1", name = "Skyr").copy(
                     brand = "Emmi",
                     barcode = "7610000000000",
@@ -709,8 +709,8 @@ class FoodRepositoryTest {
                     sugar = 4.0,
                     nutriScore = "a",
                     ingredientsText = "milk",
-                ),
-            )
+                )
+            seedFoodInCache(loaded)
             val create =
                 FoodCreate(
                     name = "Skyr",
@@ -724,7 +724,7 @@ class FoodRepositoryTest {
                     sugar = 4.0,
                 )
 
-            val result = repository.updateFood("srv-1", create)
+            val result = repository.updateFood("srv-1", create, before = loaded)
 
             coVerify {
                 syncQueue.enqueue(
@@ -736,6 +736,58 @@ class FoodRepositoryTest {
             assertNull(result.sodium)
             assertEquals("a", result.nutriScore)
             assertEquals("milk", result.ingredientsText)
+        }
+
+    @Test
+    fun aValueARefreshAddedWhileTheFormWasOpenIsNotCleared() =
+        runTest {
+            val loaded = TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi", sugar = 4.0)
+            seedFoodInCache(loaded.copy(sodium = 0.1, iron = 0.2))
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                    sugar = 4.0,
+                )
+
+            val result = repository.updateFood("srv-1", create, before = loaded)
+
+            coVerify {
+                syncQueue.enqueue(match { it is SyncOperation.UpdateFood && it.clearedKeys == listOf("brand") })
+            }
+            assertNull(result.brand)
+            assertEquals(0.1, result.sodium)
+            assertEquals(0.2, result.iron)
+            assertEquals(result, cachedFood("srv-1"))
+        }
+
+    @Test
+    fun anEditWithoutTheLoadedFoodClearsNothing() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi", sodium = 0.1))
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                )
+
+            val result = repository.updateFood("srv-1", create)
+
+            coVerify { syncQueue.enqueue(match { it is SyncOperation.UpdateFood && it.clearedKeys.isEmpty() }) }
+            assertEquals("Emmi", result.brand)
+            assertEquals(0.1, result.sodium)
         }
 
     @Test

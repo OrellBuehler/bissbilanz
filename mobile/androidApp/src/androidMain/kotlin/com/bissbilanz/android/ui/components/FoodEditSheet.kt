@@ -54,6 +54,7 @@ import com.bissbilanz.android.util.NAMED_NUTRIENT_KEYS
 import com.bissbilanz.android.util.extraNutrientValues
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.label.ParsedNutrition
+import com.bissbilanz.model.Food
 import com.bissbilanz.model.FoodCreate
 import com.bissbilanz.model.ServingUnit
 import com.bissbilanz.repository.FoodRepository
@@ -80,6 +81,9 @@ fun FoodEditSheet(
     // Saveable form state below survives rotation and process death; the food is
     // only fetched once, so a restored draft is not overwritten by the stored row.
     var loaded by rememberSaveable { mutableStateOf(foodId == null) }
+    // The food the form was filled from: the save diffs against it to tell an emptied
+    // field from one a refresh added while the sheet was open.
+    var loadedFood by rememberSaveable(stateSaver = rememberJsonStateSaver<Food>()) { mutableStateOf<Food?>(null) }
     var isLoading by remember { mutableStateOf(!loaded) }
     var isSaving by remember { mutableStateOf(false) }
     var isPhotoUploading by remember { mutableStateOf(false) }
@@ -180,6 +184,7 @@ fun FoodEditSheet(
                 vitaminC = food.vitaminC?.toEditableString() ?: ""
                 vitaminD = food.vitaminD?.toEditableString() ?: ""
                 extraNutrients = food.extraNutrientValues(json)
+                loadedFood = food
                 loaded = true
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -263,7 +268,7 @@ fun FoodEditSheet(
                     )
                 if (isEditing) {
                     val id = foodId ?: return@launch
-                    foodRepo.updateFood(id, withExtras)
+                    foodRepo.updateFood(id, withExtras, before = loadedFood)
                     bodySaved = true
                     // Separate from the body: `imageUrl` defaults to null on
                     // FoodCreate and the client omits defaults, so a removal sent

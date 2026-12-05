@@ -425,21 +425,28 @@ class FoodRepository(
         return tempFood
     }
 
+    /**
+     * Saves an edit form. [before] is the food the form was filled from: a field it held
+     * that [food] leaves empty is cleared. The cache at save time is not used for that,
+     * because a refresh while the form was open can have added a value the user never saw.
+     */
     suspend fun updateFood(
         id: String,
         food: FoodCreate,
+        before: Food? = null,
     ): Food {
         @Suppress("NAME_SHADOWING")
         val id = resolveId(id)
         val bulkPending = !id.isTempId() && isLocalOnly(id)
+        val cleared = before?.let { json.clearedFoodKeys(it, food) }.orEmpty()
+        val body = json.encodeToString(food)
         val cached = getFoodCached(id)
-        val tempFood = mergeEditOntoCached(foodCreateToFood(food, id), cached)
+        val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
         withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
             coalesceQueuedCreate(id, food)
         } else if (!bulkPending) {
-            val cleared = cached?.let { json.clearedFoodKeys(it, food) }.orEmpty()
-            syncQueue.enqueue(SyncOperation.UpdateFood(id, json.encodeToString(food), cleared))
+            syncQueue.enqueue(SyncOperation.UpdateFood(id, body, cleared))
         }
         errorReporter.runHook { onFoodChanged?.invoke() }
         return tempFood
