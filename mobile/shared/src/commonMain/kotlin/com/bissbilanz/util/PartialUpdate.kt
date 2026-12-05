@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 
@@ -123,7 +124,8 @@ val FOOD_CLEARABLE_KEYS: List<String> = listOf("brand", "barcode") + EXTENDED_NU
 /**
  * The [FOOD_CLEARABLE_KEYS] that [before] holds a value for and [after] leaves empty. A
  * food edit uploads the whole `FoodCreate`, whose nulls the shared Json drops, so these
- * travel next to the body and become explicit nulls in the PATCH.
+ * travel next to the body and become explicit nulls in the PATCH. A blank string is
+ * empty: the web stores a food without a brand as `""`, which the form saves as null.
  */
 inline fun <reified A, reified B> Json.clearedFoodKeys(
     before: A,
@@ -131,9 +133,16 @@ inline fun <reified A, reified B> Json.clearedFoodKeys(
 ): List<String> {
     val old = encodeToJsonElement(before).jsonObject
     val new = encodeToJsonElement(after).jsonObject
-    val held = { value: JsonElement? -> value != null && value !is JsonNull }
-    return FOOD_CLEARABLE_KEYS.filter { held(old[it]) && !held(new[it]) }.sorted()
+    return FOOD_CLEARABLE_KEYS.filter { old[it].holdsValue() && !new[it].holdsValue() }.sorted()
 }
+
+@PublishedApi
+internal fun JsonElement?.holdsValue(): Boolean =
+    when (this) {
+        null, JsonNull -> false
+        is JsonPrimitive -> !isString || content.isNotBlank()
+        else -> true
+    }
 
 /**
  * Encodes [value] and adds an explicit JSON `null` for every key in [clearedKeys], so a
