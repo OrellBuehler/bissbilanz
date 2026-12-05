@@ -1,4 +1,5 @@
 import Foundation
+import os
 import WatchConnectivity
 import WidgetKit
 
@@ -14,21 +15,36 @@ private let maxTransferAttempts = 3
 
 /// Watch side of the iPhone ↔ Apple Watch link (Phase 1, dependent companion).
 ///
-/// - **State (phone → watch):** received via `didReceiveApplicationContext`,
+/// - **State (phone → watch):** received as the application context, and as a
+///   complication transfer (user info) when the figures on the face changed,
 ///   persisted into the watch's own App Group (`WatchStore`) so the complication
 ///   sees it too, and published for the live UI. The watch can also *ask* for it
 ///   (`requestState()`), since the phone otherwise only pushes when it happens
 ///   to write and a watch that missed the last push would sit on stale data.
+/// - **Background launches:** watchOS may launch the app in the background for
+///   what the phone sent (at its own discretion), and does for the app's
+///   scheduled refresh (`WatchBackgroundRefresh`, the dependable path). Neither
+///   has a view, so the session is activated from `BissbilanzWatchApp.init`,
+///   the delegate writes the store and reloads the complication before it
+///   returns, and the background task waits in `awaitBackgroundDelivery()`
+///   until everything waiting has been handed over. The session used to be
+///   activated from a view only and nothing handled a background task, so the
+///   complication only ever moved while the app was open.
 /// - **Log (watch → phone):** `sendMessage` when the phone is reachable (the
 ///   reply carries refreshed totals for instant ring updates); otherwise the
 ///   request is queued with `transferUserInfo` (guaranteed FIFO) and the UI
 ///   shows it as waiting until the transfer finishes.
 ///
-/// Delegate callbacks arrive off the main thread, so they are `nonisolated` and
-/// hop to the main actor before touching published state.
+/// Delegate callbacks arrive off the main thread, so they are `nonisolated`:
+/// they write the store themselves and hop to the main actor only for the
+/// published state.
 @MainActor
 @Observable
 final class WatchConnectivityManager: NSObject {
+    /// The app's one manager of its one `WCSession`, shared rather than owned
+    /// by the scene so a background launch, which has no view, reaches it too.
+    static let shared = WatchConnectivityManager()
+
     enum LogOutcome {
         /// The phone confirmed the write (reply received).
         case confirmed
@@ -67,11 +83,33 @@ final class WatchConnectivityManager: NSObject {
     /// until the user dismisses it, so a lost log is never silent.
     private(set) var failedLogs = 0
 
+    /// Set by `activate()`, so the launch and the background tasks can both
+    /// call it.
+    private var activationRequested = false
+
+    /// Set once activation has finished, successfully or not, so a background
+    /// task stops waiting on a session that is not going to activate.
+    private var activationFinished = false
+
+    /// Whether the app is in front, set from the scene phase. State requests
+    /// are only sent then (see `requestState()`).
+    var isAppActive = false
+
+    /// Longest a background launch waits for WatchConnectivity to hand over
+    /// what is waiting. watchOS grants a background task a few seconds, and
+    /// cancels it sooner when they are up.
+    private static let backgroundDeliveryTimeout: TimeInterval = 4
+
+    private nonisolated static let logger = Logger(
+        subsystem: "com.bissbilanz.ios.watchkitapp",
+        category: "connectivity"
+    )
+
     private var session: WCSession? {
         WCSession.isSupported() ? .default : nil
     }
 
-    override init() {
+    override private init() {
         #if DEBUG
         if WatchScreenshotSeed.isRequested {
             state = WatchScreenshotSeed.state
@@ -90,9 +128,32 @@ final class WatchConnectivityManager: NSObject {
         #if DEBUG
         if WatchScreenshotSeed.isRequested { return }
         #endif
-        guard let session else { return }
+        guard let session, !activationRequested else { return }
+        activationRequested = true
         session.delegate = self
         session.activate()
+    }
+
+    /// Holds a background launch open until WatchConnectivity has handed over
+    /// everything that was waiting for the app. Each delegate callback writes
+    /// the store and reloads the complication before it returns, so once
+    /// nothing is pending both are done. Apple's rule for
+    /// `WKWatchConnectivityRefreshBackgroundTask`: complete it only once the
+    /// session is activated and `hasContentPending` is false. Bounded, so a
+    /// session that never activates can't hold the task until it expires.
+    func awaitBackgroundDelivery() async {
+        activate()
+        guard let session, activationRequested else { return }
+        let deadline = Date().addingTimeInterval(Self.backgroundDeliveryTimeout)
+        while !activationFinished || (session.activationState == .activated && session.hasContentPending) {
+            guard Date() < deadline else {
+                Self.logger.error("Background delivery still pending when the wait ended")
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+            // The system cancels the task when its background time is up.
+            guard !Task.isCancelled else { return }
+        }
     }
 
     /// Recounts the logs still waiting in the system's transfer queue. State
@@ -112,10 +173,15 @@ final class WatchConnectivityManager: NSObject {
     /// Called on launch — from the activation callback, since `isReachable` is
     /// meaningless before the session is up — and on every foreground.
     ///
+    /// Only while the app is in front: that is when `sendMessage` wakes the
+    /// iPhone app. A background launch has seconds, and a request queued from
+    /// there would be answered long after it was suspended again.
+    ///
     /// Throttled and de-duplicated: the phone answers by reading its whole
     /// store, so this must stay cheap to call from a lifecycle hook.
     func requestState() {
-        guard let session,
+        guard isAppActive,
+              let session,
               session.activationState == .activated,
               !isRequestingState,
               Date().timeIntervalSince(lastStateRequest ?? .distantPast) >= Self.stateRequestInterval,
@@ -261,13 +327,49 @@ final class WatchConnectivityManager: NSObject {
         }
     }
 
-    // MARK: - State application (main actor)
+    // MARK: - State application
 
+    /// A reply to the watch's own request or log.
     private func apply(_ state: WatchState) {
+        guard Self.persist(state) else { return }
+        show(state)
+    }
+
+    private func show(_ state: WatchState) {
+        guard state.supersedes(hasReceivedState ? self.state : nil) else { return }
         self.state = state
         hasReceivedState = true
+    }
+
+    /// Writes a state from the phone to the store, unless it is older than
+    /// the stored one (see `WatchState.supersedes`), and reloads the
+    /// complication when that changes what it draws
+    /// (`WatchComplicationTimeline.needsReload`). Synchronous and off the main
+    /// actor, so a delegate callback has done both before it returns. Answers
+    /// whether the state is the newest, for the live UI.
+    private nonisolated static func persist(_ state: WatchState) -> Bool {
+        let stored = WatchStore.load()
+        guard state.supersedes(stored) else { return false }
+        guard stored != state else { return true }
         WatchStore.save(state)
-        WidgetCenter.shared.reloadAllTimelines()
+        if WatchComplicationTimeline.needsReload(from: stored?.snapshot, to: state.snapshot, now: Date()) {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        return true
+    }
+
+    /// Decodes a pushed state, logging a payload that is there but unreadable:
+    /// it means the phone sends a shape this build can't read, and the
+    /// complication would silently stop moving.
+    private nonisolated static func pushedState(in payload: [String: Any], via channel: String) -> WatchState? {
+        guard let data = payload[WatchPayloadKey.state] as? Data else { return nil }
+        do {
+            return try JSONDecoder().decode(WatchState.self, from: data)
+        } catch {
+            let reason = error.localizedDescription
+            logger.error("Unreadable state from the phone (\(channel, privacy: .public)): \(reason, privacy: .public)")
+            return nil
+        }
     }
 
     /// Replaces just the snapshot (e.g. from a log reply), keeping every other
@@ -282,15 +384,19 @@ extension WatchConnectivityManager: WCSessionDelegate {
     nonisolated func session(
         _ session: WCSession,
         activationDidCompleteWith activationState: WCSessionActivationState,
-        error _: Error?
+        error: Error?
     ) {
+        if let error {
+            Self.logger.error("Session activation failed: \(error.localizedDescription, privacy: .public)")
+        }
         // The system retains the last application context across launches;
         // apply whatever is already waiting once the session is up.
-        let context = session.receivedApplicationContext
-        let state = WatchPayloadCodec.decode(WatchState.self, from: context, key: WatchPayloadKey.state)
+        let state = Self.pushedState(in: session.receivedApplicationContext, via: "retained context")
+            .flatMap { Self.persist($0) ? $0 : nil }
         let didActivate = activationState == .activated
         Task { @MainActor in
-            if let state { self.apply(state) }
+            self.activationFinished = true
+            if let state { self.show(state) }
             // That retained context is only as fresh as the phone's last write,
             // so ask for the current one now the session can carry the answer.
             guard didActivate else { return }
@@ -324,10 +430,14 @@ extension WatchConnectivityManager: WCSessionDelegate {
     }
 
     nonisolated func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        guard let state = WatchPayloadCodec.decode(
-            WatchState.self, from: applicationContext, key: WatchPayloadKey.state
-        )
-        else { return }
-        Task { @MainActor in self.apply(state) }
+        guard let state = Self.pushedState(in: applicationContext, via: "context"), Self.persist(state) else { return }
+        Task { @MainActor in self.show(state) }
+    }
+
+    /// The phone's complication transfer: the same state as the application
+    /// context, sent when the figures on the face changed.
+    nonisolated func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let state = Self.pushedState(in: userInfo, via: "user info"), Self.persist(state) else { return }
+        Task { @MainActor in self.show(state) }
     }
 }

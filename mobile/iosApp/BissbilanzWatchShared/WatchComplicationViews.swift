@@ -7,25 +7,32 @@ import WidgetKit
 /// the only colour. On a tinted face the figure and the bar take the tint
 /// (`widgetAccentable`) and everything else keeps only its hierarchy.
 /// `accessoryInline` and the corner's curved label stay in the face's font.
+/// A state the phone sent over a day ago is dimmed rather than shown as
+/// today's (see `WatchComplicationTimeline`).
 struct CalorieComplicationContent: View {
     let snapshot: WidgetSnapshot
     let family: WidgetFamily
+    var isStale = false
 
     private var strings: WatchStrings {
         WatchStrings(localeCode: snapshot.localeCode)
     }
 
     var body: some View {
-        switch family {
-        case .accessoryInline:
-            CalorieComplicationInline(snapshot: snapshot, strings: strings)
-        case .accessoryRectangular:
-            CalorieComplicationRectangular(snapshot: snapshot, strings: strings)
-        case .accessoryCorner:
-            CalorieComplicationCorner(snapshot: snapshot, strings: strings)
-        default:
-            CalorieComplicationCircular(snapshot: snapshot, strings: strings)
+        Group {
+            switch family {
+            case .accessoryInline:
+                CalorieComplicationInline(snapshot: snapshot, strings: strings)
+            case .accessoryRectangular:
+                CalorieComplicationRectangular(snapshot: snapshot, strings: strings)
+            case .accessoryCorner:
+                CalorieComplicationCorner(snapshot: snapshot, strings: strings)
+            default:
+                CalorieComplicationCircular(snapshot: snapshot, strings: strings)
+            }
         }
+        .opacity(isStale ? 0.5 : 1)
+        .accessibilityHint(isStale ? strings.notUpdatedForADay : "")
     }
 }
 

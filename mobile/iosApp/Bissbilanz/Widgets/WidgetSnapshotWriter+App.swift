@@ -71,7 +71,9 @@ extension WidgetSnapshotWriter {
     static func publish(container: ModelContainer) async {
         let built = await build(container: container, priority: .utility)
         saveAndReload(built.snapshot)
-        PhoneWatchConnectivity.shared.sendState(built.watchState)
+        // Awaited: in a background pull this activates the watch session
+        // first, and the run must not end before the state has left.
+        await PhoneWatchConnectivity.shared.sendState(built.watchState)
         // After the snapshot, not before: the widgets should show the new
         // totals immediately rather than wait on a download, and a favorite
         // whose picture arrives a moment later gets a second reload.
@@ -114,9 +116,8 @@ extension WidgetSnapshotWriter {
         let localeCode = L10n.currentLocale.rawValue
         let snapshot = buildSnapshot(context: context, localeCode: localeCode)
         saveAndReload(snapshot)
-        PhoneWatchConnectivity.shared.sendState(
-            buildWatchState(context: context, snapshot: snapshot, localeCode: localeCode)
-        )
+        let watchState = buildWatchState(context: context, snapshot: snapshot, localeCode: localeCode)
+        Task { await PhoneWatchConnectivity.shared.sendState(watchState) }
     }
 
     /// Assembles the watch payload: the widget snapshot plus what the watch's
