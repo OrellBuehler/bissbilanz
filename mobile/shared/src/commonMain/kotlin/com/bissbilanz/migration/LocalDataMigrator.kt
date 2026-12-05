@@ -885,6 +885,8 @@ class LocalDataMigrator(
                 carbGoal = row.carbGoal,
                 fatGoal = row.fatGoal,
                 fiberGoal = row.fiberGoal,
+                sodiumGoal = row.sodiumGoal,
+                sugarGoal = row.sugarGoal,
             ),
         )
         progress(++done, total, STEP_GOALS)

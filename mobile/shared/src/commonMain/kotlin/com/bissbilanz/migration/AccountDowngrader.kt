@@ -317,6 +317,8 @@ class AccountDowngrader(
             fiberGoal = goals.fiberGoal,
             targetWeightKg = goals.targetWeightKg,
             targetDate = goals.targetDate,
+            sodiumGoal = goals.sodiumGoal,
+            sugarGoal = goals.sugarGoal,
         )
     }
 
