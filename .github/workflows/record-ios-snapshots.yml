@@ -8,6 +8,10 @@ name: Record iOS Snapshots
 # GITHUB_TOKEN pushes start no workflows: push a commit afterwards (an empty
 # one will do) to run the iOS checks against the new images.
 on:
+  # Temporary: a workflow_dispatch workflow can only be started once it is on
+  # the default branch, so the first baselines are recorded on push.
+  push:
+    branches: [test/ios-snapshot-tests]
   workflow_dispatch:
     inputs:
       mode:
@@ -66,7 +70,7 @@ jobs:
       - name: Record snapshots
         continue-on-error: true
         env:
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ inputs.mode || 'failed' }}
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
