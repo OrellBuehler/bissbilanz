@@ -3,7 +3,15 @@
 // origin/main with --base. Safe to run from a hook: no prompts, and nothing is
 // rewritten except the generated API artifacts when api:check finds them stale.
 import { existsSync } from 'node:fs';
-import { ensureGenerated, repoRoot, report, runStep, type StepResult } from './lib';
+import {
+	dockerAvailable,
+	ensureGenerated,
+	repoRoot,
+	report,
+	runStep,
+	syncFixturesStep,
+	type StepResult
+} from './lib';
 
 const git = (...args: string[]) => {
 	const r = Bun.spawnSync(['git', ...args], { cwd: repoRoot });
@@ -31,6 +39,16 @@ const tsSvelte = code.filter((f) => /\.(ts|svelte)$/.test(f));
 const testable = code.filter((f) => /^(src|tests)\//.test(f));
 const apiTouched = changed.some(
 	(f) => f.startsWith('src/lib/server/validation/') || f.startsWith('src/routes/api/')
+);
+const syncFixturesTouched = changed.some(
+	(f) =>
+		f.startsWith('src/lib/server/') ||
+		f.startsWith('src/routes/api/') ||
+		f === 'src/lib/utils/round-nutrition.ts' ||
+		f === 'src/lib/nutrients.ts' ||
+		f.startsWith('drizzle/') ||
+		f.startsWith('tests/fixtures/sync/') ||
+		f.startsWith('tests/integration-db/sync-fixtures')
 );
 
 if (changed.length === 0) {
@@ -85,5 +103,9 @@ results.push(...(await Promise.all(jobs)));
 if (apiTouched) {
 	results.push(await runStep('api:check', ['bun', 'run', 'api:check']));
 } else skipped.push('api:check (no validation/ or routes/api changes)');
+
+if (!syncFixturesTouched) skipped.push('sync fixtures (no server or fixture changes)');
+else if (!dockerAvailable()) skipped.push('sync fixtures (needs Docker; CI runs it)');
+else results.push(await syncFixturesStep());
 
 process.exit(report(results, skipped));

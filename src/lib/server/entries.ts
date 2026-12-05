@@ -29,17 +29,21 @@ const entryMacroColumns = (rm: RecipeMacrosCte) => ({
 	foodName: sql<
 		string | null
 	>`COALESCE(${foodEntries.quickName}, ${foods.name}, ${recipes.name})`.as('food_name'),
-	calories: sql<
-		number | null
-	>`COALESCE(${foodEntries.quickCalories}, ${foods.calories}, ${rm.rmCalories})`.as('calories'),
-	protein: sql<
-		number | null
-	>`COALESCE(${foodEntries.quickProtein}, ${foods.protein}, ${rm.rmProtein})`.as('protein'),
-	carbs: sql<number | null>`COALESCE(${foodEntries.quickCarbs}, ${foods.carbs}, ${rm.rmCarbs})`.as(
+	// Documented as non-null numbers: a quick entry without carbs reads as 0 (a null
+	// failed the whole day's decode on Android).
+	calories:
+		sql<number>`COALESCE(${foodEntries.quickCalories}, ${foods.calories}, ${rm.rmCalories}, 0)`.as(
+			'calories'
+		),
+	protein:
+		sql<number>`COALESCE(${foodEntries.quickProtein}, ${foods.protein}, ${rm.rmProtein}, 0)`.as(
+			'protein'
+		),
+	carbs: sql<number>`COALESCE(${foodEntries.quickCarbs}, ${foods.carbs}, ${rm.rmCarbs}, 0)`.as(
 		'carbs'
 	),
-	fat: sql<number | null>`COALESCE(${foodEntries.quickFat}, ${foods.fat}, ${rm.rmFat})`.as('fat'),
-	fiber: sql<number | null>`COALESCE(${foodEntries.quickFiber}, ${foods.fiber}, ${rm.rmFiber})`.as(
+	fat: sql<number>`COALESCE(${foodEntries.quickFat}, ${foods.fat}, ${rm.rmFat}, 0)`.as('fat'),
+	fiber: sql<number>`COALESCE(${foodEntries.quickFiber}, ${foods.fiber}, ${rm.rmFiber}, 0)`.as(
 		'fiber'
 	)
 });

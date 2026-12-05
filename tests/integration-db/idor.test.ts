@@ -164,8 +164,10 @@ describe('IDOR — entry/recipe foreign-key ownership (integration)', () => {
 		const { items } = await listEntriesByDate(userAId, '2026-05-02');
 
 		expect(items).toHaveLength(1);
-		// foods join is scoped to the owner, so the foreign food resolves to null.
+		// foods join is scoped to the owner, so the foreign food's name resolves to null
+		// and its macros to the documented 0.
 		expect(items[0].foodName).toBeNull();
-		expect(items[0].calories).toBeNull();
+		expect(items[0].calories).toBe(0);
+		expect(items[0].protein).toBe(0);
 	});
 });
