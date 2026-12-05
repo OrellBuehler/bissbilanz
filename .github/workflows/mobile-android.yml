@@ -143,6 +143,12 @@ jobs:
       - name: Run shared module tests
         run: ./gradlew shared:allTests
 
+      # The local SQLDelight databases: the .sqm migrations applied to the schema
+      # snapshots (shared/src/commonMain/sqldelight-userdata/databases/) must give the
+      # CREATE statements, so an app update cannot leave a device on a broken schema.
+      - name: Verify local database migrations
+        run: ./gradlew shared:verifySqlDelightMigration
+
       # The unit tests, with the screenshot tests compared against the committed goldens
       # (mobile/androidApp/src/test/screenshots/): a changed pixel fails the step.
       - name: Run Android unit and screenshot tests

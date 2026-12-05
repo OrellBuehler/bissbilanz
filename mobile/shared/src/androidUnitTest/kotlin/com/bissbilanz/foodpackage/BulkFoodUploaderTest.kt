@@ -215,6 +215,7 @@ class BulkFoodUploaderTest {
                 1.0,
                 1.0,
                 """{"foodId":"old-id"}""",
+                null,
             )
             val first = slot<List<FoodBulkItem>>()
             coEvery { api.bulkCreateFoods(capture(first), any()) } answers {

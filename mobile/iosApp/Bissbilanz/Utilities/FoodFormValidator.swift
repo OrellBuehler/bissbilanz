@@ -106,6 +106,83 @@ enum FoodFormValidator {
     }
 }
 
+extension FoodFormValidator {
+    /// The form filled from a stored food: every number with all its digits and
+    /// without a trailing ".0", the nutrients the food holds by their key.
+    static func input(for food: Food) throws -> Input {
+        let stored = try JSONPatch.dictionary(of: food)
+        var additional: [String: String] = [:]
+        for spec in NutrientCatalog.all {
+            if let number = stored[spec.key] as? NSNumber {
+                additional[spec.key] = MacroFormat.editable(number.doubleValue)
+            }
+        }
+        return Input(
+            name: food.name,
+            brand: food.brand ?? "",
+            barcode: food.barcode ?? "",
+            servingSize: MacroFormat.editable(food.servingSize),
+            calories: MacroFormat.editable(food.calories),
+            protein: MacroFormat.editable(food.protein),
+            carbs: MacroFormat.editable(food.carbs),
+            fat: MacroFormat.editable(food.fat),
+            fiber: MacroFormat.editable(food.fiber),
+            additionalValues: additional
+        )
+    }
+
+    /// The brand, barcode and nutrients the form was filled with and now leaves
+    /// blank. Only a value the form showed can be cleared, so every null a save
+    /// sends is a field the user emptied.
+    static func clearedKeys(from loaded: Input, to current: Input) -> Set<String> {
+        var keys: Set<String> = []
+        if !trimmed(loaded.brand).isEmpty, trimmed(current.brand).isEmpty {
+            keys.insert("brand")
+        }
+        if !trimmed(loaded.barcode).isEmpty, trimmed(current.barcode).isEmpty {
+            keys.insert("barcode")
+        }
+        for (key, text) in loaded.additionalValues where !trimmed(text).isEmpty {
+            if trimmed(current.additionalValues[key] ?? "").isEmpty {
+                keys.insert(key)
+            }
+        }
+        return keys
+    }
+
+    /// The body a save sends. The food stores values per serving: values typed
+    /// per 100 g/ml are normalized to the serving in grams/millilitres first
+    /// (33 cl is 330 ml) and scaled by servingInBase/100.
+    static func foodCreate(
+        _ values: Values,
+        servingUnit: ServingUnit,
+        perHundredBasis: Bool,
+        isFavorite: Bool,
+        clearing clearedKeys: Set<String>
+    ) throws -> FoodCreate {
+        let servingInBase = values.servingSize * servingUnit.baseUnitsPerUnit
+        let factor = perHundredBasis && servingInBase > 0 ? servingInBase / 100 : 1
+        var food = FoodCreate(
+            name: values.name,
+            brand: values.brand,
+            servingSize: values.servingSize,
+            servingUnit: servingUnit,
+            calories: values.calories * factor,
+            protein: values.protein * factor,
+            carbs: values.carbs * factor,
+            fat: values.fat * factor,
+            fiber: values.fiber * factor,
+            barcode: values.barcode,
+            isFavorite: isFavorite
+        )
+        if !values.additional.isEmpty {
+            food = try JSONPatch.merged(FoodCreate.self, base: food, patch: values.additional.mapValues { $0 * factor })
+        }
+        food.clearedKeys = clearedKeys
+        return food
+    }
+}
+
 extension FoodFormValidator.Issue {
     var message: String {
         switch self {

@@ -13,6 +13,7 @@ import com.bissbilanz.userdata.UserDataDatabase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
@@ -53,6 +54,18 @@ class GoalsRepositoryTest {
 
             val cached = repository.goalsOnce()
             assertEquals(goals, cached)
+        }
+
+    @Test
+    fun refreshKeepsTheSodiumAndSugarGoals() =
+        runTest {
+            val goals = TestFixtures.goals().copy(sodiumGoal = 2300.0, sugarGoal = 50.0)
+            coEvery { api.getGoals() } returns goals
+
+            repository.refresh()
+
+            assertEquals(goals, repository.goalsOnce())
+            assertEquals(2300.0, repository.goals().first()?.sodiumGoal)
         }
 
     @Test

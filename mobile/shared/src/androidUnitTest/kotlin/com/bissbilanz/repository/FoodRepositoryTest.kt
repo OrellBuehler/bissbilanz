@@ -14,6 +14,7 @@ import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
+import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.QueuedRequest
 import com.bissbilanz.sync.SyncOperation
@@ -698,6 +699,140 @@ class FoodRepositoryTest {
         }
 
     @Test
+    fun editingAFoodQueuesTheFieldsTheFormEmptiedAsClearedKeys() =
+        runTest {
+            val loaded =
+                TestFixtures.food(id = "srv-1", name = "Skyr").copy(
+                    brand = "Emmi",
+                    barcode = "7610000000000",
+                    sodium = 0.1,
+                    sugar = 4.0,
+                    nutriScore = "a",
+                    ingredientsText = "milk",
+                )
+            seedFoodInCache(loaded)
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                    sugar = 4.0,
+                )
+
+            val result = repository.updateFood("srv-1", create, before = loaded)
+
+            coVerify {
+                syncQueue.enqueue(
+                    match { it is SyncOperation.UpdateFood && it.clearedKeys == listOf("barcode", "brand", "sodium") },
+                )
+            }
+            assertNull(result.brand)
+            assertNull(result.barcode)
+            assertNull(result.sodium)
+            assertEquals("a", result.nutriScore)
+            assertEquals("milk", result.ingredientsText)
+        }
+
+    @Test
+    fun aValueARefreshAddedWhileTheFormWasOpenIsNotCleared() =
+        runTest {
+            val loaded = TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi", sugar = 4.0)
+            seedFoodInCache(loaded.copy(sodium = 0.1, iron = 0.2))
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                    sugar = 4.0,
+                )
+
+            val result = repository.updateFood("srv-1", create, before = loaded)
+
+            coVerify {
+                syncQueue.enqueue(match { it is SyncOperation.UpdateFood && it.clearedKeys == listOf("brand") })
+            }
+            assertNull(result.brand)
+            assertEquals(0.1, result.sodium)
+            assertEquals(0.2, result.iron)
+            assertEquals(result, cachedFood("srv-1"))
+        }
+
+    @Test
+    fun anEditWithoutTheLoadedFoodClearsNothing() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi", sodium = 0.1))
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                )
+
+            val result = repository.updateFood("srv-1", create)
+
+            coVerify { syncQueue.enqueue(match { it is SyncOperation.UpdateFood && it.clearedKeys.isEmpty() }) }
+            assertEquals("Emmi", result.brand)
+            assertEquals(0.1, result.sodium)
+        }
+
+    @Test
+    fun openingAFoodKeepsItsQueuedEdit() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr Natur"))
+            coEvery { syncQueue.all() } returns
+                listOf(queued(SyncOperation.UpdateFood("srv-1", """{"name":"Skyr Natur"}""", listOf("brand"))))
+            coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi")
+
+            val food = repository.getFood("srv-1")
+
+            assertEquals("Skyr Natur", food.name)
+            assertNull(food.brand)
+            assertEquals(food, cachedFood("srv-1"))
+        }
+
+    @Test
+    fun openingAFoodWithNothingQueuedStoresTheServerCopy() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr"))
+            coEvery { syncQueue.all() } returns emptyList()
+            coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr Natur")
+
+            assertEquals("Skyr Natur", repository.getFood("srv-1").name)
+            assertEquals("Skyr Natur", cachedFood("srv-1")?.name)
+        }
+
+    @Test
+    fun serverEnrichAppliesAQueuedEditsClearedFields() =
+        runTest {
+            seedFoodInCache(barcodeFood().copy(brand = null))
+            coEvery { syncQueue.all() } returns
+                listOf(queued(SyncOperation.UpdateFood("f1", """{"name":"Skyr"}""", listOf("brand", "sugar"))))
+            coEvery { api.enrichFood("f1") } returns
+                FoodEnrichResponse(food = barcodeFood(sugar = 4.5).copy(brand = "Emmi"), outcome = "updated")
+
+            val result = repository.enrichFood("f1", "4000000000000")
+
+            assertNull(result.food.brand)
+            assertNull(result.food.sugar)
+            assertEquals(result.food, cachedFood("f1"))
+        }
+
+    @Test
     fun deletingAFoodThatIsWaitingForItsBulkUploadDropsItsJobWithoutAServerCall() =
         runTest {
             seedFoodInCache(TestFixtures.food(id = "bulk-pending", name = "Waiting"))
@@ -1170,6 +1305,78 @@ class FoodRepositoryTest {
             assertFailsWith<IllegalStateException> { repositoryWith(mode = AppMode.LOCAL).foodEnrichmentStatus() }
             coVerify(exactly = 0) { api.getFoodEnrichmentStatus() }
         }
+
+    /**
+     * The server lists recent foods by their latest entry's creation time. The local list
+     * ordered by entry date only, so foods logged the same day came out in any order and
+     * a food logged for a later day jumped above ones logged after it.
+     */
+    @Test
+    fun localRecentFoodsListTheLatestLoggedFirstLikeTheServer() =
+        runTest {
+            listOf("a", "b", "c", "d", "e", "f").forEach { seedFoodInCache(TestFixtures.food(id = it, name = it)) }
+            log("e1", "a", "2024-01-14", "2024-01-14T08:00:00.000Z")
+            log("e2", "a", "2024-01-15", "2024-01-15T07:00:00.000Z")
+            log("e3", "b", "2024-01-15", "2024-01-15T12:00:00.000Z")
+            log("e4", "c", "2024-01-16", "2024-01-15T09:00:00.000Z")
+            log("e5", "e", "2024-01-13", null, eatenAt = "2024-01-13T10:00:00Z")
+            log("e6", "d", "2024-01-13", "2024-01-13T10:00:00Z")
+            // A row without any log time falls back to its date.
+            legacyRow(Entry(id = "e7", foodId = "f", date = "2024-01-14", mealType = "Lunch", servings = 1.0))
+
+            assertEquals(listOf("b", "c", "a", "f", "d", "e"), repository.localRecentFoods(10).map { it.id })
+            assertEquals(listOf("b", "c"), repository.localRecentFoods(2).map { it.id })
+        }
+
+    @Test
+    fun entriesCachedBeforeTheLogTimeColumnTakeItFromTheirJson() =
+        runTest {
+            listOf("a", "b").forEach { seedFoodInCache(TestFixtures.food(id = it, name = it)) }
+            log("e1", "a", "2024-01-15", "2024-01-15T12:00:00.000Z")
+            legacyRow(
+                Entry(
+                    id = "e2",
+                    foodId = "b",
+                    date = "2024-01-15",
+                    mealType = "Dinner",
+                    servings = 1.0,
+                    createdAt = "2024-01-15T18:00:00.000Z",
+                ),
+            )
+
+            assertEquals(listOf("b", "a"), repository.localRecentFoods(10).map { it.id })
+            assertEquals(emptyList(), db.userDataDatabaseQueries.selectEntriesWithoutLoggedAt().executeAsList())
+        }
+
+    /** A row as it was cached before `CachedEntry.loggedAt` existed. */
+    private fun legacyRow(entry: Entry) =
+        db.userDataDatabaseQueries.insertEntry(
+            entry.id,
+            entry.date,
+            entry.mealType,
+            entry.servings,
+            entry.foodId,
+            null,
+            null,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            json.encodeToString(entry),
+            null,
+        )
+
+    private fun log(
+        id: String,
+        foodId: String,
+        date: String,
+        createdAt: String?,
+        eatenAt: String? = null,
+    ) = db.userDataDatabaseQueries.cacheEntryRow(
+        Entry(id = id, foodId = foodId, date = date, mealType = "Lunch", servings = 1.0, createdAt = createdAt, eatenAt = eatenAt),
+        json,
+    )
 
     private fun seedFoodInCache(food: Food) {
         db.userDataDatabaseQueries.insertFood(

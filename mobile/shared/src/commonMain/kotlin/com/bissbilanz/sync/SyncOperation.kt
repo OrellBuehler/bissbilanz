@@ -20,11 +20,13 @@ sealed class SyncOperation {
         override val description = "create food"
     }
 
+    /** [body] is the whole edited `FoodCreate`; see [UpdateEntry] for [clearedKeys]. */
     @Serializable
     @SerialName("update_food")
     data class UpdateFood(
         val id: String,
         val body: String,
+        val clearedKeys: List<String> = emptyList(),
     ) : SyncOperation() {
         override val affectedTable = "foods"
         override val affectedId get() = id

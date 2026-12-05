@@ -274,6 +274,38 @@ class TempIdCoalescingTest {
         }
 
     @Test
+    fun foodUpdateOfATempIdKeepsWhatTheFormDoesNotCarryAndDropsWhatItCleared() =
+        runTest {
+            val repo = foodRepository()
+            val scanned =
+                foodCreate(name = "Skyr").copy(
+                    brand = "Emmi",
+                    sodium = 55.0,
+                    imageUrl = "https://img/skyr.jpg",
+                    nutriScore = FoodCreate.NutriScore.a,
+                    novaGroup = 1,
+                    additives = listOf("en:e330"),
+                    ingredientsText = "milk",
+                    categoriesTags = listOf("en:dairies"),
+                )
+            val temp = repo.createFood(scanned)
+
+            repo.updateFood(temp.id, foodCreate(name = "Skyr Natur"), before = temp)
+
+            val create = syncQueue.drain().single().operation as SyncOperation.CreateFood
+            val body = json.decodeFromString<FoodCreate>(create.body)
+            assertEquals(
+                scanned.copy(name = "Skyr Natur", brand = null, sodium = null),
+                body,
+            )
+            val local = repo.getFoodCached(temp.id)
+            assertEquals("https://img/skyr.jpg", local?.imageUrl)
+            assertEquals("a", local?.nutriScore)
+            assertNull(local?.brand)
+            assertNull(local?.sodium)
+        }
+
+    @Test
     fun foodCreateThenDeleteLeavesQueueEmpty() =
         runTest {
             val repo = foodRepository()
@@ -484,6 +516,27 @@ class TempIdCoalescingTest {
 
         assertEquals(emptyList(), (op as SyncOperation.UpdateSleep).clearedKeys)
     }
+
+    @Test
+    fun aQueuedFoodEditWrittenBeforeClearedKeysExistedStillDecodes() {
+        val op =
+            json.decodeFromString(
+                SyncOperation.serializer(),
+                """{"type":"update_food","id":"f1","body":"{}"}""",
+            )
+
+        assertEquals(SyncOperation.UpdateFood("f1", "{}"), op)
+    }
+
+    @Test
+    fun aFoodEditsClearedKeysSurviveARestart() =
+        runTest {
+            syncQueue.enqueue(SyncOperation.UpdateFood("server-1", json.encodeToString(foodCreate()), listOf("brand")))
+
+            val reloaded = SyncQueue(cacheDb, json, appModeManager())
+
+            assertEquals(listOf("brand"), (reloaded.drain().single().operation as SyncOperation.UpdateFood).clearedKeys)
+        }
 
     // Supplements
 

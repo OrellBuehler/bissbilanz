@@ -2,8 +2,11 @@ package com.bissbilanz.util
 
 import com.bissbilanz.api.generated.model.AiTaskUpdate
 import com.bissbilanz.api.generated.model.EntryUpdate
+import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.PreferencesUpdate
+import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import com.bissbilanz.test.testJson
+import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.json.JsonNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,5 +125,19 @@ class PartialUpdateTest {
             )
         assertEquals(setOf("quality", "bedtime", "wakeTime", "wakeUps", "notes"), sleep.keys)
         assertEquals(JsonNull, sleep["wakeUps"])
+    }
+
+    @Test
+    fun aFoodEditClearsTheBrandTheBarcodeAndTheOptionalNutrientsOnly() {
+        val descriptor = FoodCreate.serializer().descriptor
+        val elements = (0 until descriptor.elementsCount).associate { descriptor.getElementName(it) to descriptor.getElementDescriptor(it) }
+        val optionalNumbers = elements.filterValues { it.isNullable && it.kind == PrimitiveKind.DOUBLE }.keys
+
+        assertEquals(optionalNumbers, EXTENDED_NUTRIENT_KEYS.toSet())
+        assertEquals(listOf("brand", "barcode") + EXTENDED_NUTRIENT_KEYS, FOOD_CLEARABLE_KEYS)
+        assertTrue(FOOD_CLEARABLE_KEYS.all { it in elements })
+        for (key in listOf("nutriScore", "novaGroup", "additives", "ingredientsText", "imageUrl", "categoriesTags", "isFavorite")) {
+            assertFalse(key in FOOD_CLEARABLE_KEYS, key)
+        }
     }
 }

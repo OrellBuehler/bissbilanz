@@ -268,7 +268,10 @@ final class EntryRepository {
             throw APIError.notFound
         }
         let previousDate = row.date
-        let patch = (try? JSONPatch.dictionary(of: update)) ?? [:]
+        var patch = (try? JSONPatch.dictionary(of: update)) ?? [:]
+        if existing.foodId == nil, existing.recipeId == nil {
+            patch = Self.resolvingQuickValues(patch)
+        }
         let updated = (try? JSONPatch.merged(Entry.self, base: existing, patch: patch)) ?? existing
         row.update(from: updated, date: update.date ?? row.date)
         save()
@@ -286,6 +289,26 @@ final class EntryRepository {
         }
         IntentDonations.dayChanged([currentDate, previousDate])
         return updated
+    }
+
+    /// `/api/entries` resolves a quick entry's name and macros into `foodName`,
+    /// `calories`, … and the totals prefer those, so a quick value in the patch
+    /// rewrites its resolved field too, a cleared macro as 0 like the server.
+    nonisolated static func resolvingQuickValues(_ patch: [String: Any]) -> [String: Any] {
+        let resolvedKeys = [
+            "quickName": "foodName", "quickCalories": "calories", "quickProtein": "protein",
+            "quickCarbs": "carbs", "quickFat": "fat", "quickFiber": "fiber",
+        ]
+        var resolved = patch
+        for (quickKey, resolvedKey) in resolvedKeys {
+            guard let value = patch[quickKey] else { continue }
+            if value is NSNull, quickKey != "quickName" {
+                resolved[resolvedKey] = 0
+            } else {
+                resolved[resolvedKey] = value
+            }
+        }
+        return resolved
     }
 
     func deleteEntry(id: String) async throws {
