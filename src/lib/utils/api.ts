@@ -86,7 +86,7 @@ async function apiFetchRequest(request: Request): Promise<Response> {
 		}
 		const bodyText = await request.clone().text();
 		const body = bodyText ? JSON.parse(bodyText) : {};
-		const meta = urlToMeta(request.url);
+		const meta = urlToMeta(request.url, body);
 		await enqueue(method, request.url, body, meta);
 		return new Response(JSON.stringify({ queued: true }), {
 			status: 200,
@@ -124,7 +124,7 @@ async function apiFetchString(url: string, options: RequestInit = {}): Promise<R
 		}
 
 		const body = typeof options.body === 'string' ? JSON.parse(options.body) : {};
-		const meta = urlToMeta(url);
+		const meta = urlToMeta(url, body);
 		await enqueue(method, url, body, meta);
 		return new Response(JSON.stringify({ queued: true }), {
 			status: 200,
@@ -153,11 +153,18 @@ export function isQueued(response: Response): boolean {
 }
 
 export function urlToMeta(
-	url: string
+	url: string,
+	body?: Record<string, unknown>
 ): { affectedTable?: string; affectedId?: string } | undefined {
 	const parsed = new URL(url, 'http://localhost');
 	const parts = parsed.pathname.split('/').filter(Boolean);
 	if (parts.length < 2 || parts[0] !== 'api') return undefined;
+
+	// A day's properties are addressed by their date: in the body of a PUT, the query of a DELETE.
+	if (parts[1] === 'day-properties') {
+		const date = typeof body?.date === 'string' ? body.date : parsed.searchParams.get('date');
+		return { affectedTable: 'dayProperties', affectedId: date ?? undefined };
+	}
 
 	const tableMap: Record<string, string> = {
 		foods: 'foods',
@@ -168,7 +175,9 @@ export function urlToMeta(
 		'meal-types': 'customMealTypes',
 		supplements: 'supplements',
 		weight: 'weightEntries',
-		sleep: 'sleepEntries'
+		sleep: 'sleepEntries',
+		reminders: 'reminders',
+		fasts: 'fastingSessions'
 	};
 
 	const table = tableMap[parts[1]];

@@ -105,6 +105,32 @@ describe('urlToMeta', () => {
 			affectedId: undefined
 		});
 	});
+
+	test('maps reminders and fasts to their tables', () => {
+		expect(urlToMeta('/api/reminders/r1')).toEqual({
+			affectedTable: 'reminders',
+			affectedId: 'r1'
+		});
+		expect(urlToMeta('/api/fasts/s1')).toEqual({
+			affectedTable: 'fastingSessions',
+			affectedId: 's1'
+		});
+	});
+
+	test("addresses a day's properties by the date in the body or the query", () => {
+		expect(urlToMeta('/api/day-properties', { date: '2026-03-02', waterMl: 500 })).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: '2026-03-02'
+		});
+		expect(urlToMeta('/api/day-properties?date=2026-03-03')).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: '2026-03-03'
+		});
+		expect(urlToMeta('/api/day-properties', { date: 20260302 })).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: undefined
+		});
+	});
 });
 
 // ── isQueued helper ─────────────────────────────────────────────────────
@@ -183,6 +209,26 @@ describe('apiFetch', () => {
 			);
 			expect(isQueued(response)).toBe(true);
 			expect(response.status).toBe(200);
+		});
+
+		test("queues a day's properties under their date when offline", async () => {
+			setOnline(false);
+
+			await apiFetch('/api/day-properties', {
+				method: 'PUT',
+				body: JSON.stringify({ date: '2026-03-02', waterMl: 500 })
+			});
+			await apiFetch(
+				new Request('http://localhost/api/day-properties', {
+					method: 'PUT',
+					body: JSON.stringify({ date: '2026-03-03', notes: 'rest day' })
+				})
+			);
+
+			expect(vi.mocked(enqueue).mock.calls.map((call) => call[3])).toEqual([
+				{ affectedTable: 'dayProperties', affectedId: '2026-03-02' },
+				{ affectedTable: 'dayProperties', affectedId: '2026-03-03' }
+			]);
 		});
 
 		test('queues DELETE request when offline', async () => {
