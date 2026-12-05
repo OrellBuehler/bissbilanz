@@ -107,6 +107,22 @@ struct FoodCreateCodingTests {
         #expect(create.isFavorite == true)
         #expect(!body.values.contains { $0 is NSNull })
     }
+
+    @Test("Only the brand, the barcode and the nutrients read a null as a clear")
+    func onlyFormFieldsAreClearable() throws {
+        let stored = """
+        {"name": "Skyr", "servingSize": 150, "servingUnit": "g", "calories": 98, "protein": 16,
+         "carbs": 6, "fat": 0.2, "fiber": 0, "brand": null, "barcode": null, "iron": null,
+         "nutriScore": null, "novaGroup": null, "additives": null, "ingredientsText": null, "imageUrl": null}
+        """
+
+        var create = try JSONDecoder().decode(FoodCreate.self, from: Data(stored.utf8))
+        #expect(create.clearedKeys == ["brand", "barcode", "iron"])
+
+        create.clearedKeys.formUnion(["nutriScore", "imageUrl", "additives"])
+        let body = try JSONPatch.dictionary(of: create)
+        #expect(Set(body.filter { $0.value is NSNull }.keys) == ["brand", "barcode", "iron"])
+    }
 }
 
 @Suite("Entry Model Tests")

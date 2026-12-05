@@ -276,9 +276,11 @@ extension FoodCreate {
         ]
     }
 
-    /// The keys `foodUpdateSchema` accepts an explicit null for.
+    /// The keys a food edit can empty: the brand, the barcode and the nutrients. The
+    /// Nutri-Score, NOVA group, additives, ingredients text and photo are not on the
+    /// edit form, so a null for one of them is never read as a clear.
     private static var clearableKeys: [CodingKeys] {
-        textFields.map(\.0) + nutrientFields.map(\.0) + [.novaGroup, .additives]
+        [.brand, .barcode] + nutrientFields.map(\.0)
     }
 
     init(from decoder: Decoder) throws {
@@ -337,7 +339,7 @@ extension FoodCreate {
     ) throws {
         if let value {
             try container.encode(value, forKey: key)
-        } else if clearedKeys.contains(key.stringValue) {
+        } else if clearedKeys.contains(key.stringValue), Self.clearableKeys.contains(key) {
             try container.encodeNil(forKey: key)
         }
     }
