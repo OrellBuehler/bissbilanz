@@ -1,8 +1,8 @@
 name: Mutation Testing
 
-# Report-only: surviving mutants show where the unit tests would not notice a change
-# in nutrient, recipe-math or offline-queue code. Never run on pull requests (a full
-# run takes well over an hour) and never gates anything.
+# Surviving mutants show where the unit tests would not notice a change in nutrient,
+# recipe-math or offline-queue code. Never runs on pull requests and gates nothing;
+# the run only fails when the score drops below `thresholds.break` in stryker.config.json.
 on:
   workflow_dispatch:
   schedule:

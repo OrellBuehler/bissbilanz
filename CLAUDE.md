@@ -82,6 +82,8 @@ bun run test                    # Unit tests (vitest)
 bun run test:watch              # Watch mode
 bun run test:integration-db     # DB integration tests (Testcontainers, requires Docker)
 bun run test:mobile             # Playwright e2e tests
+bun run test:mutation           # Stryker on the `mutate` list in stryker.config.json (~15 min); report in coverage/mutation/index.html
+bun run test:mutation --mutate src/lib/units.ts   # a single file
 
 # API codegen (OpenAPI spec + TS/Kotlin clients)
 bun run api:generate            # Regenerate after changing API routes or validation schemas

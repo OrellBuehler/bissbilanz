@@ -301,7 +301,14 @@ describe('apiFetch', () => {
 			const response = await apiFetch(request);
 
 			expect(response.status).toBe(200);
-			expect(fetchSpy).toHaveBeenCalledWith(request, { duplex: 'half' });
+			const [sent, init] = fetchSpy.mock.calls[0] as [Request, RequestInit];
+			expect(sent).toBeInstanceOf(Request);
+			expect(sent.url).toBe('http://localhost/api/foods');
+			expect(sent.method).toBe('POST');
+			expect(sent.headers.get('content-type')).toBe('application/json');
+			expect(sent.headers.has('idempotency-key')).toBe(true);
+			expect(await sent.text()).toBe(JSON.stringify({ name: 'Apple' }));
+			expect(init).toEqual({ duplex: 'half' });
 		});
 
 		test('queues Request when offline', async () => {
@@ -343,10 +350,12 @@ describe('apiFetch', () => {
 				.spyOn(globalThis, 'fetch')
 				.mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
-			const request = new Request('http://localhost/api/foods');
-			await apiFetch(request);
+			await apiFetch(new Request('http://localhost/api/foods'));
 
-			expect(fetchSpy).toHaveBeenCalledWith(request, { duplex: 'half' });
+			const [sent, init] = fetchSpy.mock.calls[0] as [Request, RequestInit];
+			expect(sent.url).toBe('http://localhost/api/foods');
+			expect(sent.method).toBe('GET');
+			expect(init).toEqual({ duplex: 'half' });
 			expect(enqueue).not.toHaveBeenCalled();
 		});
 	});

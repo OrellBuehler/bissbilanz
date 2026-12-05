@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
 	"testRunner": "vitest",
-	"plugins": ["@stryker-mutator/vitest-runner"],
+	"plugins": ["@stryker-mutator/vitest-runner", "./scripts/stryker-module-level-ignorer.mjs"],
 	"vitest": { "configFile": "vitest.config.ts" },
 	"mutate": [
 		"src/lib/nutrients.ts",
@@ -23,14 +23,18 @@
 		"test-results",
 		"store",
 		"crawler",
-		".svelte-kit"
+		".svelte-kit",
+		".claude",
+		".worktrees",
+		"static/ocr"
 	],
-	"buildCommand": "bunx svelte-kit sync",
-	"coverageAnalysis": "perTest",
+	"ignorers": ["module-level"],
 	"ignoreStatic": true,
+	"disableBail": true,
 	"reporters": ["html", "clear-text", "progress"],
 	"htmlReporter": { "fileName": "coverage/mutation/index.html" },
 	"concurrency": 2,
+	"dryRunTimeoutMinutes": 20,
 	"timeoutMS": 30000,
-	"thresholds": { "high": 80, "low": 60, "break": null }
+	"thresholds": { "high": 80, "low": 60, "break": 50 }
 }
