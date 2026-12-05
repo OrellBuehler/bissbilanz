@@ -7,7 +7,12 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
-    paths: [mobile/androidApp/**, mobile/shared/**, .github/workflows/mobile-android-e2e.yml]
+    paths:
+      - mobile/androidApp/**
+      - mobile/shared/**
+      - src/routes/api/**
+      - src/lib/server/**
+      - .github/workflows/mobile-android-e2e.yml
   workflow_dispatch:
 
 env:
@@ -24,7 +29,7 @@ jobs:
   e2e:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     services:
       postgres:
@@ -131,7 +136,11 @@ jobs:
         working-directory: mobile
         run: ./gradlew androidApp:assembleDebug androidApp:assembleDebugAndroidTest
 
+      # Below the job's limit, so the reports and the server log still upload when the
+      # tests hang. The tests' own waits (30 s UI, 45 s sync, 30 s network) keep even a
+      # broken sync, which costs every test two sync waits, well inside it.
       - name: Run E2E tests on emulator
+        timeout-minutes: 28
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 31

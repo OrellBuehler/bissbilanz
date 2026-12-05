@@ -89,7 +89,9 @@ abstract class WorkflowTest {
     private val cleanups = mutableListOf<() -> Unit>()
 
     protected val koin: Koin get() = KoinJavaComponent.getKoin()
-    protected val today: String get() = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+
+    /** Read once, so a run that crosses midnight keeps comparing against the day it started on. */
+    protected val today: String = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
 
     @Before
     fun signInOnline() {
@@ -478,9 +480,9 @@ abstract class WorkflowTest {
     }
 
     private companion object {
-        const val NETWORK_TIMEOUT_MILLIS = 60_000L
+        const val NETWORK_TIMEOUT_MILLIS = 30_000L
         const val POLL_MILLIS = 250L
-        const val SYNC_TIMEOUT_MILLIS = 90_000L
+        const val SYNC_TIMEOUT_MILLIS = 45_000L
         const val FOODS = "foods"
         const val PLACEHOLDER = "\u0000"
     }

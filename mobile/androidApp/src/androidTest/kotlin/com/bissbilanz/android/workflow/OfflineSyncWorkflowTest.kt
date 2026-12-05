@@ -77,6 +77,6 @@ class OfflineSyncWorkflowTest : WorkflowTest() {
 
     private companion object {
         const val BREAKFAST = "Breakfast"
-        const val SYNC_TIMEOUT_MILLIS = 90_000L
+        const val SYNC_TIMEOUT_MILLIS = 45_000L
     }
 }

@@ -9,6 +9,8 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.sync.SyncManager
+import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.util.DefaultGoals
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -45,6 +47,9 @@ class LocalModeWorkflowTest : WorkflowTest() {
 
         compose.waitForNode(entryRow(SNACKS, food.name, 2.0, food.calories * 2.0))
         awaitDayTotals(food.totals(2.0), defaultGoals)
+        val sync = koin.get<SyncManager>()
+        awaitServer("the sync machinery to go idle") { !sync.state.value.isSyncing }
+        assertEquals("nothing is queued for upload in Local mode", 0L, runBlocking { koin.get<SyncQueue>().pendingCount() })
         assertTrue("nothing leaves the device in Local mode", serverEntries(food.name).isEmpty())
         assertTrue("nothing leaves the device in Local mode", TestServer.foodsNamed(food.name).isEmpty())
 

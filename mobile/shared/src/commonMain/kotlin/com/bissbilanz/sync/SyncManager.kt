@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,14 +52,13 @@ class SyncManager(
     private val json: Json,
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     /** A drained create succeeded: [tempId] now lives on the server as [serverId]. */
     private data class TempIdRemap(
         val tempId: String,
         val serverId: String,
     )
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(SyncState())
     val state: StateFlow<SyncState> = _state.asStateFlow()
@@ -110,8 +110,9 @@ class SyncManager(
                     val count = syncPendingQueue()
                     if (count > 0) errorReporter.runHook { this@SyncManager.onSynced?.invoke() }
                 } else {
-                    _state.value =
-                        _state.value.copy(pendingCount = syncQueue.pendingCount(), failedCount = syncQueue.failedCount())
+                    val pending = syncQueue.pendingCount()
+                    val failed = syncQueue.failedCount()
+                    _state.update { it.copy(pendingCount = pending, failedCount = failed) }
                 }
             }
         }
@@ -211,7 +212,8 @@ class SyncManager(
             val knownRemaps = syncQueue.tempIdRemaps()
             if (knownRemaps.isNotEmpty()) syncQueue.rewriteAll { remapTempIds(it, knownRemaps, json) }
             drained = syncQueue.drain()
-            _state.value = _state.value.copy(pendingCount = syncQueue.pendingCount())
+            val pending = syncQueue.pendingCount()
+            _state.update { it.copy(pendingCount = pending) }
 
             // Plus the temp ids whose creates drain in THIS batch. The drained snapshot still
             // carries the original payloads, so operations in the batch are remapped in

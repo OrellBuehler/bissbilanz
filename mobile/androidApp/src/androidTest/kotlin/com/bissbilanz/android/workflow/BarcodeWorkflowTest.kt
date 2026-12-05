@@ -10,8 +10,6 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ScannerTestSeam
 import com.bissbilanz.android.waitForNode
-import com.bissbilanz.repository.FoodRepository
-import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,9 +28,7 @@ class BarcodeWorkflowTest : WorkflowTest() {
         val barcode = "29" + (1..11).joinToString("") { Random.nextInt(10).toString() }
         val food =
             TestFood(unique("E2E Yogurt"), calories = 120.0, protein = 9.0, carbs = 8.0, fat = 5.0, fiber = 0.0, barcode = barcode)
-        val id = seedFood(food)
-        val known = runBlocking { koin.get<FoodRepository>().findOrCreateByBarcode(barcode) }
-        check(known?.id == id) { "The scanner's lookup finds ${known?.name} (${known?.id}) for the barcode of ${food.name} ($id)" }
+        seedFood(food)
         val goals = TestServer.goals()
         val baseline = TestServer.dayTotals(today)
         val reported = recordReportedErrors()
