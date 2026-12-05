@@ -112,9 +112,9 @@ class WorkflowUITestCase: XCTestCase {
         XCTAssertEqual(field.value as? String, text, "\(description) should hold \(text)", file: file, line: line)
     }
 
-    /// Taps [field] once it is clear of the keyboard and of the form's bottom action bar. Both
-    /// cover the lower part of a form while XCUITest still counts what lies under them as
-    /// visible, and a tap there lands on the bar and leaves the previous field focused.
+    /// Taps [field] once it is clear of the keyboard and of the form's bottom action bar, then
+    /// waits for it to take the keyboard focus. Both cover the lower part of a form while
+    /// XCUITest still counts what lies under them as visible, and a tap there lands on the bar.
     func focus(
         _ field: XCUIElement,
         at offset: CGVector = CGVector(dx: 0.5, dy: 0.5),
@@ -126,6 +126,10 @@ class WorkflowUITestCase: XCTestCase {
         dismissKeyboard()
         reveal(field)
         field.coordinate(withNormalizedOffset: offset).tap()
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        if XCTWaiter().wait(for: [focused], timeout: 5) != .completed {
+            fail("\(description) to take the keyboard focus", timeout: 5, file: file, line: line)
+        }
     }
 
     /// Ends editing through the Done button the app's forms put above the keyboard.
@@ -136,15 +140,18 @@ class WorkflowUITestCase: XCTestCase {
         waitUntilGone(done, "the keyboard's Done button")
     }
 
-    /// Drags the screen until [element] sits in the upper half of the window, above where a
-    /// bottom action bar or the keyboard could cover it. The drag runs 8 pt from the window's
-    /// left edge, inside the 24 pt screen gutter where no control sits.
+    /// Drags the form until [element] sits in the upper half of the window, above where a bottom
+    /// action bar or the keyboard could cover it. The finger holds a text field: the content moves
+    /// with it, so a button under the finger would take the release as a tap (a drag from the
+    /// screen gutter opened the photo picker), while a text field at most takes the focus. The
+    /// keyboard such a focus brings up is closed before the next drag, which could land on a key.
     func reveal(_ element: XCUIElement) {
-        let window = app.windows.firstMatch
-        let height = window.frame.height
-        let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: height * 0.5))
-        for _ in 0 ..< 4 where element.frame.midY > window.frame.minY + height * 0.45 {
-            let distance = min(element.frame.midY - (window.frame.minY + height * 0.3), height * 0.4)
+        let window = app.windows.firstMatch.frame
+        for _ in 0 ..< 4 where element.frame.midY > window.minY + window.height * 0.45 {
+            dismissKeyboard()
+            guard let handle = dragHandle(in: window) else { return }
+            let distance = min(element.frame.midY - (window.minY + window.height * 0.3), window.height * 0.4)
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(
                 forDuration: 0.1,
                 thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
@@ -152,6 +159,18 @@ class WorkflowUITestCase: XCTestCase {
                 thenHoldForDuration: 0.3
             )
         }
+    }
+
+    /// The lowest text field the finger can reach above the bottom fifth of the window, where a
+    /// form's action bar sits. Fields of a screen under a sheet are in the tree too, but not
+    /// hittable.
+    private func dragHandle(in window: CGRect) -> XCUIElement? {
+        app.textFields.allElementsBoundByIndex
+            .map { ($0, $0.frame) }
+            .filter { $0.1.minY > window.minY + window.height * 0.1 && $0.1.maxY < window.minY + window.height * 0.8 }
+            .sorted { $0.1.midY > $1.1.midY }
+            .first { $0.0.isHittable }?
+            .0
     }
 
     // MARK: Navigation
@@ -174,8 +193,11 @@ class WorkflowUITestCase: XCTestCase {
         row.tap()
     }
 
+    /// Pops the pushed screen and waits until it is gone, so what follows reads the screen under it.
     func back() {
-        tap(app.navigationBars.buttons.element(boundBy: 0), "the back button")
+        let backButton = app.navigationBars.buttons["BackButton"]
+        tap(backButton, "the back button")
+        waitUntilGone(backButton, "the back button")
     }
 
     // MARK: Foods
@@ -248,13 +270,19 @@ class WorkflowUITestCase: XCTestCase {
 
     // MARK: Today
 
-    /// Waits for Today's headline and macro columns to show [expected], each rounded the way the app rounds.
+    /// Waits for Today's headline and macro columns to show [expected], each rounded the way the
+    /// app rounds. Today keeps its scroll position under a pushed screen, and its header is only in
+    /// the element tree near the top, so it is scrolled back there first.
     func awaitDayTotals(
         _ expected: Totals,
         timeout: TimeInterval = WorkflowUITestCase.timeout,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        let header = element("macroColumn.protein")
+        for _ in 0 ..< 5 where !header.exists {
+            app.swipeDown()
+        }
         let eaten = NSPredicate(format: "label MATCHES %@", "(?s)(.*[^0-9])?\(whole(expected.calories)) eaten.*")
         waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", timeout: timeout, file: file, line: line)
         let columns = [

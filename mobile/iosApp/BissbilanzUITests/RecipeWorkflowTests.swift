@@ -43,11 +43,7 @@ final class RecipeWorkflowTests: WorkflowUITestCase {
         scrollTo(add, "Add Ingredient")
         reveal(add)
         add.tap()
-        let search = app.textFields.matching(NSPredicate(
-            format: "identifier == %@ OR placeholderValue == %@",
-            "foodPicker.search",
-            "Search foods..."
-        )).firstMatch
+        let search = app.textFields["foodPicker.search"]
         type(food.name, into: search, "the ingredient search field")
         tap(button(labelStartingWith: "\(food.name), "), "\(food.name) in the ingredient results")
         waitUntilGone(search, "the ingredient picker")

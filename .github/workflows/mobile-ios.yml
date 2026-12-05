@@ -206,35 +206,38 @@ jobs:
       # none of it ever executed. Compiling the test target is the blocking
       # gate: it deterministically catches exactly the rot the first run
       # surfaced (missing framework search paths, drifted call signatures).
-      # Runs on the pinned model in the newest iOS runtime the Xcode ships. The
-      # last iPhone in the list was the foldable "iPhone Duo", whose narrow app
-      # window leaves forms almost no room above the keyboard; when an Xcode
-      # update drops the pinned model, the newest numbered iPhone stands in and
-      # the run says so.
+      # Runs on a pinned model and iOS version, the pair the snapshot tests use.
+      # The last iPhone in the list was the foldable "iPhone Duo", whose narrow
+      # app window leaves forms almost no room above the keyboard, and on the
+      # iOS 27.2 runtime the App Intents test bundle does not load (Xcode's
+      # AppIntentsTesting misses a symbol there). When an image drops the pair,
+      # the newest numbered iPhone stands in and the run says so.
       - name: Build iOS tests
         id: build-tests
         working-directory: mobile/iosApp
         env:
           PINNED_SIMULATOR: iPhone 17
+          PINNED_IOS: '27.0'
         run: |
-          DEVICE=$(xcrun simctl list devices available --json | jq -c --arg pinned "$PINNED_SIMULATOR" '
-            [.devices | to_entries[]
-             | select(.key | test("iOS"))
-             | .value[]
-             | select(.name | startswith("iPhone"))]
-            | (map(select(.name == $pinned)) | last)
-              // (map(select(.name | test("^iPhone [0-9]+( Pro)?$"))) | last)
-              // last')
+          RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-${PINNED_IOS//./-}"
+          DEVICE=$(xcrun simctl list devices available --json | jq -c --arg pinned "$PINNED_SIMULATOR" --arg runtime "$RUNTIME" '
+            (.devices[$runtime] // [] | map(select(.name == $pinned)) | first)
+            // ([.devices | to_entries[]
+                 | select(.key | test("iOS"))
+                 | .value[]
+                 | select(.name | startswith("iPhone"))]
+                | (map(select(.name | test("^iPhone [0-9]+( Pro)?$"))) | last) // last)')
           DEVICE_ID=$(echo "$DEVICE" | jq -r '.udid // empty')
           if [ -z "$DEVICE_ID" ]; then
             echo "No iPhone simulator available" >&2
             exit 1
           fi
           DEVICE_NAME=$(echo "$DEVICE" | jq -r .name)
-          if [ "$DEVICE_NAME" != "$PINNED_SIMULATOR" ]; then
-            echo "::warning::$PINNED_SIMULATOR is not available; the tests run on $DEVICE_NAME"
+          DEVICE_RUNTIME=$(xcrun simctl list devices available --json | jq -r --arg id "$DEVICE_ID" '.devices | to_entries[] | select(any(.value[]; .udid == $id)) | .key')
+          if [ "$DEVICE_NAME" != "$PINNED_SIMULATOR" ] || [ "$DEVICE_RUNTIME" != "$RUNTIME" ]; then
+            echo "::warning::$PINNED_SIMULATOR with iOS $PINNED_IOS is not available; the tests run on $DEVICE_NAME ($DEVICE_RUNTIME)"
           fi
-          echo "Tests run on $DEVICE_NAME"
+          echo "Tests run on $DEVICE_NAME ($DEVICE_RUNTIME)"
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcodebuild build-for-testing \
             -project Bissbilanz.xcodeproj \
