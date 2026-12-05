@@ -75,7 +75,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -117,8 +119,12 @@ fun BarcodeScannerScreen(navController: NavController) {
             try {
                 val food = foodRepo.findOrCreateByBarcode(barcode)
                 if (food != null) {
-                    navController.navigate("food/${food.id}") {
-                        popUpTo("scanner") { inclusive = true }
+                    // The lookup may resume on a network thread when the composition runs on an
+                    // unconfined dispatcher (as in UI tests); navigation has to happen on main.
+                    withContext(Dispatchers.Main.immediate) {
+                        navController.navigate("food/${food.id}") {
+                            popUpTo("scanner") { inclusive = true }
+                        }
                     }
                 } else {
                     scanState = ScanState.NOT_FOUND
