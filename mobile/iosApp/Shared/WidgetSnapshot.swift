@@ -106,8 +106,13 @@ extension WidgetSnapshot {
     /// nothing. Zero goals render as empty rings (every widget guards
     /// `goal > 0`), and no favorites hits the widgets' own empty states.
     static func empty(on referenceDate: Date) -> WidgetSnapshot {
+        empty(on: referenceDate, day: WidgetSnapshotStore.isoDateString(from: referenceDate))
+    }
+
+    /// `empty(on:)` for a day already worked out in a given time zone.
+    static func empty(on referenceDate: Date, day: String) -> WidgetSnapshot {
         WidgetSnapshot(
-            date: WidgetSnapshotStore.isoDateString(from: referenceDate),
+            date: day,
             localeCode: WidgetSnapshotStore.systemLocaleCode(),
             calories: 0,
             protein: 0,
@@ -132,9 +137,14 @@ extension WidgetSnapshot {
     /// next runs) the day-bound values reset to zero while goals and
     /// reference data (weight, favorites) are kept.
     func resetIfStale(on referenceDate: Date) -> WidgetSnapshot {
-        guard date != WidgetSnapshotStore.isoDateString(from: referenceDate) else { return self }
+        resetIfStale(onDay: WidgetSnapshotStore.isoDateString(from: referenceDate))
+    }
+
+    /// `resetIfStale(on:)` for a day already worked out in a given time zone.
+    func resetIfStale(onDay day: String) -> WidgetSnapshot {
+        guard date != day else { return self }
         return WidgetSnapshot(
-            date: WidgetSnapshotStore.isoDateString(from: referenceDate),
+            date: day,
             localeCode: localeCode,
             calories: 0,
             protein: 0,

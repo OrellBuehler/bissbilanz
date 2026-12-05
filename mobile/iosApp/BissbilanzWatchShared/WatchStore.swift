@@ -19,16 +19,10 @@ enum WatchStore {
         return try? JSONDecoder().decode(WatchState.self, from: data)
     }
 
-    /// Answers whether the stored state changed. Every launch re-applies the
-    /// application context the system retained, and WidgetKit budgets
-    /// reloads, so only a real change is worth reloading the complication for.
-    @discardableResult
-    static func save(_ state: WatchState) -> Bool {
+    static func save(_ state: WatchState) {
         guard let defaults = UserDefaults(suiteName: appGroupId),
-              load() != state,
               let data = try? JSONEncoder().encode(state)
-        else { return false }
+        else { return }
         defaults.set(data, forKey: stateKey)
-        return true
     }
 }

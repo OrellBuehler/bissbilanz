@@ -134,11 +134,12 @@ struct WatchState: Codable, Equatable, Sendable {
         )
     }
 
-    /// Whether this state, pushed by the phone, may replace `current`. The
-    /// phone sends the same state twice — as the application context and, when
-    /// the complication's figures changed, as a complication transfer — and the
-    /// system delivers the two independently, so an older one can land after
-    /// a newer one. Both are stamped by the phone's clock.
+    /// Whether this state may replace `current`. The phone sends the same
+    /// state twice — as the application context and, when the complication's
+    /// figures changed, as a complication transfer — and answers the watch's
+    /// own requests besides; the system delivers each independently, so an
+    /// older one can land after a newer one. All are stamped by the phone's
+    /// clock.
     func supersedes(_ current: WatchState?) -> Bool {
         guard let current else { return true }
         return snapshot.generatedAt >= current.snapshot.generatedAt

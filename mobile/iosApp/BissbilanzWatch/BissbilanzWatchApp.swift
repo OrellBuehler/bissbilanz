@@ -8,9 +8,9 @@ struct BissbilanzWatchApp: App {
 
     init() {
         // At launch rather than from a view: watchOS launches the app in the
-        // background for a complication transfer or a scheduled refresh, with
-        // no view, and WatchConnectivity only hands over what woke it once the
-        // session is active.
+        // background for its scheduled refresh, and may for what the phone
+        // sent, with no view, and WatchConnectivity only hands over what is
+        // waiting once the session is active.
         WatchConnectivityManager.shared.activate()
     }
 
@@ -19,28 +19,30 @@ struct BissbilanzWatchApp: App {
             WatchRootView()
                 .environment(connectivity)
                 .environment(mealEstimator)
-                .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    connectivity.isAppActive = phase == .active
+                    // Armed on every change: watchOS keeps one pending refresh
+                    // and drops it when it falls due with the app in front.
+                    WatchBackgroundRefresh.schedule()
                     // Covers a wrist raise onto an app that has been sitting in
                     // the background since before the phone's last write. The
                     // launch case is handled from the activation callback, where
                     // the session is guaranteed to be up; `requestState()`
                     // throttles the two against each other.
-                    if phase == .active {
-                        connectivity.refreshPendingLogs()
-                        connectivity.requestState()
-                    } else if phase == .background {
-                        WatchBackgroundRefresh.schedule()
-                    }
+                    guard phase == .active else { return }
+                    connectivity.refreshPendingLogs()
+                    connectivity.requestState()
                 }
         }
-        // A complication transfer from the phone woke the app.
+        // Both re-arm the refresh first, so the chain survives a task that
+        // runs out of time.
         .backgroundTask(.watchConnectivity) { _ in
-            await WatchConnectivityManager.shared.awaitBackgroundDelivery()
             await WatchBackgroundRefresh.schedule()
+            await WatchConnectivityManager.shared.awaitBackgroundDelivery()
         }
         .backgroundTask(.appRefresh(WatchBackgroundRefresh.identifier)) { _ in
-            await WatchConnectivityManager.shared.awaitBackgroundDelivery()
             await WatchBackgroundRefresh.schedule()
+            await WatchConnectivityManager.shared.awaitBackgroundDelivery()
         }
     }
 }

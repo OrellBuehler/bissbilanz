@@ -119,17 +119,124 @@ struct WatchComplicationTimelineTests {
         }
     }
 
-    @Test("WidgetKit asks again within two hours, or at midnight when that comes first")
-    func reloadDate() throws {
-        let morning = try localDate(10, 10)
-        let late = try localDate(10, 23)
-        let midnight = try localDate(11, 0)
-        let stored = snapshot(generatedAt: morning)
+    @Test("Where a clock change skips midnight, the new day starts at its first moment")
+    func midnightInAClockChangeGap() throws {
+        let gap = try #require(midnightGap(), "no time zone in the database skips midnight")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = gap.zone
+        let now = gap.newDay.addingTimeInterval(-2 * 3600)
+        let today = WatchComplicationTimeline.day(of: now, calendar: calendar)
+        let tomorrow = WatchComplicationTimeline.day(of: gap.newDay, calendar: calendar)
 
-        let fromMorning = WatchComplicationTimeline(stored: stored, now: morning)
-        let fromLate = WatchComplicationTimeline(stored: stored, now: late)
-        #expect(fromMorning.reloadDate == morning.addingTimeInterval(2 * 3600))
-        #expect(fromLate.reloadDate == midnight)
+        let timeline = WatchComplicationTimeline(
+            stored: snapshot(day: today, generatedAt: now.addingTimeInterval(-600)),
+            now: now,
+            calendar: calendar
+        )
+
+        #expect(today != tomorrow)
+        #expect(timeline.entries.map(\.date) == [now, gap.newDay])
+        let nextDay = try #require(timeline.entries.last)
+        #expect(nextDay.snapshot.date == tomorrow)
+        #expect(nextDay.snapshot.calories == 0)
+        #expect(nextDay.snapshot.calorieGoal == 2200)
+    }
+
+    @Test("The day rolls over at the watch's own midnight, whatever its offset")
+    func rollsOverInOtherTimeZones() throws {
+        for identifier in ["Asia/Kathmandu", "Pacific/Kiritimati", "America/St_Johns"] {
+            let zone = try #require(TimeZone(identifier: identifier))
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let lateEvening = DateComponents(year: 2026, month: 6, day: 10, hour: 23, minute: 30)
+            let now = try #require(calendar.date(from: lateEvening))
+            let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 11)))
+
+            let timeline = WatchComplicationTimeline(
+                stored: snapshot(generatedAt: now.addingTimeInterval(-600)),
+                now: now,
+                calendar: calendar
+            )
+
+            #expect(timeline.entries.map(\.date) == [now, midnight], "\(identifier)")
+            #expect(timeline.entries.map(\.snapshot.date) == ["2026-06-10", "2026-06-11"], "\(identifier)")
+            #expect(timeline.entries.map(\.snapshot.calories) == [1430, 0], "\(identifier)")
+        }
+    }
+
+    @Test("The face's day is the Gregorian one the phone writes, whatever the device calendar")
+    func dayStringIsGregorian() throws {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = try #require(TimeZone(identifier: "Asia/Bangkok"))
+        let noon = try #require(buddhist.date(from: DateComponents(year: 2569, month: 6, day: 10, hour: 12)))
+
+        #expect(WatchComplicationTimeline.day(of: noon, calendar: buddhist) == "2026-06-10")
+    }
+}
+
+/// The first moment of a day whose midnight a clock change skips (01:00 after
+/// 23:59:59), from zones that have done so in recent years.
+private func midnightGap() -> (zone: TimeZone, newDay: Date)? {
+    let start = Date(timeIntervalSinceReferenceDate: 780_000_000)
+    for identifier in ["America/Santiago", "America/Havana", "Asia/Beirut", "America/Asuncion"] {
+        guard let zone = TimeZone(identifier: identifier) else { continue }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        var after = start
+        for _ in 0 ..< 12 {
+            guard let change = zone.nextDaylightSavingTimeTransition(after: after) else { break }
+            let parts = calendar.dateComponents([.hour, .minute], from: change)
+            if zone.isDaylightSavingTime(for: change), parts.hour == 1, parts.minute == 0 {
+                return (zone, change)
+            }
+            after = change
+        }
+    }
+    return nil
+}
+
+// MARK: - Watch-side reloads
+
+@Suite("Watch Complication Reload Tests")
+struct WatchComplicationReloadTests {
+    @Test("The first state, and any change on the face, reloads")
+    func changesReload() throws {
+        let now = try localDate(10, 10)
+        let stored = snapshot(generatedAt: now.addingTimeInterval(-600))
+
+        #expect(WatchComplicationTimeline.needsReload(from: nil, to: stored, now: now))
+        #expect(WatchComplicationTimeline.needsReload(
+            from: stored, to: snapshot(goal: 2400, generatedAt: now), now: now
+        ))
+        #expect(WatchComplicationTimeline.needsReload(
+            from: stored, to: snapshot(calories: 1650, generatedAt: now), now: now
+        ))
+    }
+
+    @Test("The same figures again cost no reload while the timeline holds no dimming")
+    func unchangedFiguresSkip() throws {
+        let now = try localDate(10, 10)
+        let stored = snapshot(generatedAt: now.addingTimeInterval(-600))
+
+        #expect(!WatchComplicationTimeline.needsReload(from: stored, to: stored, now: now))
+        #expect(!WatchComplicationTimeline.needsReload(
+            from: stored, to: snapshot(generatedAt: now), now: now
+        ))
+    }
+
+    @Test("A fresher state with the same figures reloads to lift a dimming due before midnight")
+    func fresherStateLiftsAComingDimming() throws {
+        let now = try localDate(10, 10)
+        let sentYesterdayMorning = try localDate(9, 11)
+        let sentLongAgo = try localDate(8, 9)
+        let fresh = snapshot(generatedAt: now)
+
+        #expect(WatchComplicationTimeline.needsReload(
+            from: snapshot(generatedAt: sentYesterdayMorning), to: fresh, now: now
+        ))
+        #expect(WatchComplicationTimeline.needsReload(
+            from: snapshot(generatedAt: sentLongAgo), to: fresh, now: now
+        ))
     }
 }
 
@@ -137,31 +244,43 @@ struct WatchComplicationTimelineTests {
 
 @Suite("Watch Complication Transfer Tests")
 struct WatchComplicationTransferTests {
+    private func plan(
+        _ signature: String,
+        after lastSent: String?,
+        enabled: Bool = true,
+        reachable: Bool = false,
+        remaining: Int = 50
+    ) -> WatchComplicationTransfer {
+        WatchComplicationTransfer.plan(
+            signature: signature,
+            lastSent: lastSent,
+            isComplicationEnabled: enabled,
+            isReachable: reachable,
+            remainingTransfers: remaining
+        )
+    }
+
     @Test("A change on the face is sent as a complication transfer while the budget lasts")
     func changedFiguresSpendATransfer() {
-        #expect(WatchComplicationTransfer.plan(
-            signature: "new", lastSent: "old", isComplicationEnabled: true, remainingTransfers: 12
-        ) == .complication)
-        #expect(WatchComplicationTransfer.plan(
-            signature: "new", lastSent: nil, isComplicationEnabled: true, remainingTransfers: 1
-        ) == .complication)
+        #expect(plan("new", after: "old", remaining: 12) == .complication)
+        #expect(plan("new", after: nil, remaining: 1) == .complication)
     }
 
     @Test("Unchanged figures, or no complication on the active face, cost nothing")
     func unchangedOrInactiveSkips() {
-        #expect(WatchComplicationTransfer.plan(
-            signature: "same", lastSent: "same", isComplicationEnabled: true, remainingTransfers: 50
-        ) == .skip)
-        #expect(WatchComplicationTransfer.plan(
-            signature: "new", lastSent: "old", isComplicationEnabled: false, remainingTransfers: 50
-        ) == .skip)
+        #expect(plan("same", after: "same") == .skip)
+        #expect(plan("new", after: "old", enabled: false) == .skip)
     }
 
-    @Test("With the day's budget spent the state is queued instead")
-    func spentBudgetQueues() {
-        #expect(WatchComplicationTransfer.plan(
-            signature: "new", lastSent: "old", isComplicationEnabled: true, remainingTransfers: 0
-        ) == .userInfo)
+    @Test("With the day's budget spent nothing is sent or recorded")
+    func spentBudgetSkips() {
+        #expect(plan("new", after: "old", remaining: 0) == .skip)
+    }
+
+    @Test("A running watch app gets the context at once, so the change is only recorded")
+    func reachableWatchRecords() {
+        #expect(plan("new", after: "old", reachable: true) == .record)
+        #expect(plan("new", after: "old", reachable: true, remaining: 0) == .record)
     }
 
     @Test("A goal change, a log, a new day or another language change the signature")
@@ -184,6 +303,107 @@ struct WatchComplicationTransferTests {
             favorites: [WidgetSnapshot.FavoriteFood(id: "f1", name: "Skyr", calories: 98)]
         )
         #expect(resynced.complicationSignature == base)
+    }
+}
+
+// MARK: - Ledger
+
+private final class FakeComplicationChannel: WatchComplicationChannel {
+    var isComplicationEnabled = true
+    var isReachable = false
+    var remainingComplicationUserInfoTransfers = 50
+    private(set) var calls: [String] = []
+
+    func cancelOutstandingStateTransfers() {
+        calls.append("cancel")
+    }
+
+    func transferComplicationState(_: [String: Any]) {
+        calls.append("transfer")
+        remainingComplicationUserInfoTransfers -= 1
+    }
+}
+
+/// Runs `body` against a ledger on a throwaway defaults suite.
+private func withLedger(_ body: (WatchComplicationLedger, FakeComplicationChannel) throws -> Void) throws {
+    let suite = "WatchComplicationLedgerTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    try body(WatchComplicationLedger(defaults: defaults), FakeComplicationChannel())
+}
+
+@Suite("Watch Complication Ledger Tests")
+struct WatchComplicationLedgerTests {
+    private let sent = Date(timeIntervalSinceReferenceDate: 780_000_000)
+
+    @Test("A change cancels what is still queued, transfers, and the same figures again cost nothing")
+    func transfersOncePerChange() throws {
+        try withLedger { ledger, channel in
+            let first = state(snapshot(generatedAt: sent))
+            #expect(ledger.send(first, payload: [:], over: channel) == .complication)
+            #expect(channel.calls == ["cancel", "transfer"])
+
+            let resent = state(snapshot(generatedAt: sent.addingTimeInterval(600)))
+            #expect(ledger.send(resent, payload: [:], over: channel) == .skip)
+            #expect(channel.calls == ["cancel", "transfer"])
+
+            let changed = state(snapshot(goal: 2400, generatedAt: sent.addingTimeInterval(1200)))
+            #expect(ledger.send(changed, payload: [:], over: channel) == .complication)
+            #expect(channel.calls == ["cancel", "transfer", "cancel", "transfer"])
+        }
+    }
+
+    @Test("A spent budget records nothing, so the change goes out once the budget is back")
+    func spentBudgetSendsLater() throws {
+        try withLedger { ledger, channel in
+            let changed = state(snapshot(generatedAt: sent))
+            channel.remainingComplicationUserInfoTransfers = 0
+            #expect(ledger.send(changed, payload: [:], over: channel) == .skip)
+            #expect(channel.calls.isEmpty)
+
+            channel.remainingComplicationUserInfoTransfers = 50
+            #expect(ledger.send(changed, payload: [:], over: channel) == .complication)
+            #expect(channel.calls == ["cancel", "transfer"])
+        }
+    }
+
+    @Test("A reachable watch app is recorded without a transfer")
+    func reachableRecordsOnly() throws {
+        try withLedger { ledger, channel in
+            let changed = state(snapshot(generatedAt: sent))
+            channel.isReachable = true
+            #expect(ledger.send(changed, payload: [:], over: channel) == .record)
+            channel.isReachable = false
+            #expect(ledger.send(changed, payload: [:], over: channel) == .skip)
+            #expect(channel.calls.isEmpty)
+        }
+    }
+
+    @Test("Only the latest transfer failing lets the same figures through again")
+    func forgetOnlyTheLatest() throws {
+        try withLedger { ledger, channel in
+            let older = state(snapshot(calories: 900, generatedAt: sent))
+            let latest = state(snapshot(generatedAt: sent.addingTimeInterval(600)))
+            ledger.send(older, payload: [:], over: channel)
+            ledger.send(latest, payload: [:], over: channel)
+
+            #expect(!ledger.forget(failed: older.snapshot.complicationSignature))
+            #expect(ledger.send(latest, payload: [:], over: channel) == .skip)
+
+            #expect(ledger.forget(failed: latest.snapshot.complicationSignature))
+            #expect(ledger.send(latest, payload: [:], over: channel) == .complication)
+        }
+    }
+
+    @Test("A change on the watch side lets the same figures through again")
+    func forgetAll() throws {
+        try withLedger { ledger, channel in
+            let current = state(snapshot(generatedAt: sent))
+            ledger.send(current, payload: [:], over: channel)
+
+            #expect(ledger.forget())
+            #expect(ledger.send(current, payload: [:], over: channel) == .complication)
+        }
     }
 }
 
