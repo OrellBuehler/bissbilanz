@@ -388,9 +388,18 @@ struct RepositoryTests {
             food: skyr
         )
         let snack = try await entryRepo.createEntry(
-            EntryCreate(foodId: skyr.id, mealType: "Snacks", servings: 1, date: "2026-06-01", quickCalories: 150),
+            EntryCreate(
+                foodId: skyr.id, mealType: "Snacks", servings: 1, date: "2026-06-01",
+                quickName: "Half a Skyr", quickCalories: 150
+            ),
             food: skyr
         )
+        let snackLogged = try #require(entryRepo.entries(date: "2026-06-01").first { $0.id == snack.id })
+        #expect(snackLogged.displayName == "Half a Skyr")
+        #expect(snackLogged.totalCalories == 150)
+        #expect(snackLogged.totalProtein == 20)
+        var rewrittenDays: [Set<String>] = []
+        foodRepo.onEntriesRewritten = { rewrittenDays.append($0) }
 
         _ = try await foodRepo.updateFood(id: skyr.id, FoodCreate(
             name: "Skyr nature", servingSize: 150, servingUnit: .g,
@@ -404,9 +413,39 @@ struct RepositoryTests {
         #expect(lunchNow.totalProtein == 30)
         #expect(lunchNow.servingSize == 150)
         let snackNow = try #require(day.first { $0.id == snack.id })
+        #expect(snackNow.displayName == "Half a Skyr")
         #expect(snackNow.totalCalories == 150)
         #expect(snackNow.totalProtein == 15)
         #expect(day.map(\.totalCalories).reduce(0, +) == 390)
+        #expect(rewrittenDays == [["2026-06-01"]])
+    }
+
+    @Test("A food edit that changes nothing its entries show leaves them untouched")
+    func foodEditOfOtherFieldsLeavesEntriesAlone() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let foodRepo = harness.foodRepository
+        let create = FoodCreate(
+            name: "Skyr", servingSize: 100, servingUnit: .g,
+            calories: 200, protein: 20, carbs: 25, fat: 8, fiber: 3
+        )
+        let skyr = try await foodRepo.createFood(create)
+        _ = try await harness.entryRepository.createEntry(
+            EntryCreate(foodId: skyr.id, mealType: "Lunch", servings: 1, date: "2026-06-01"),
+            food: skyr
+        )
+        var rewrittenDays: [Set<String>] = []
+        foodRepo.onEntriesRewritten = { rewrittenDays.append($0) }
+
+        var edit = create
+        edit.barcode = "7610000000000"
+        edit.iron = 2
+        let edited = try await foodRepo.updateFood(id: skyr.id, edit)
+
+        #expect(rewrittenDays.isEmpty)
+        #expect(!FoodRepository.changesEntries(skyr, edited))
+        let entry = try #require(harness.entryRepository.entries(date: "2026-06-01").first)
+        #expect(entry.totalCalories == 200)
+        #expect(try FoodRepository.entry(entry, showing: skyr) == nil)
     }
 
     @Test("Food create keeps the temp row when the upload fails")

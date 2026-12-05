@@ -29,6 +29,7 @@ import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.catalogLabels
 import com.bissbilanz.util.changes
+import com.bissbilanz.util.changesEntries
 import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
@@ -104,6 +105,12 @@ class FoodRepository(
      * that copy is the only one there is, so nothing else would ever remove it.
      */
     var onImageOrphaned: (suspend (String) -> Unit)? = null
+
+    /**
+     * Called with the days whose entries a food edit rewrote ([updateFood]), so Health
+     * Connect and the day widgets follow them as they follow an entry edit.
+     */
+    var onEntriesRewritten: (suspend (dates: Set<String>) -> Unit)? = null
     private val _recentFoods = MutableStateFlow<List<Food>>(emptyList())
     val recentFoods: StateFlow<List<Food>> = _recentFoods.asStateFlow()
 
@@ -465,16 +472,20 @@ class FoodRepository(
         val body = json.encodeToString(food)
         val cached = getFoodCached(id)
         val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
-        withContext(ioDispatcher) {
-            cacheFood(tempFood)
-            showOnEntries(tempFood)
-        }
+        withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
             coalesceQueuedCreate(id, food, cleared)
         } else if (!bulkPending) {
             syncQueue.enqueue(SyncOperation.UpdateFood(id, body, cleared))
         }
+        val rewrittenDates =
+            if (cached == null || cached.changesEntries(tempFood)) {
+                withContext(ioDispatcher) { showOnEntries(tempFood) }
+            } else {
+                emptySet()
+            }
         errorReporter.runHook { onFoodChanged?.invoke() }
+        if (rewrittenDates.isNotEmpty()) errorReporter.runHook { onEntriesRewritten?.invoke(rewrittenDates) }
         return tempFood
     }
 
@@ -1150,15 +1161,25 @@ class FoodRepository(
      * The server joins every entry to its food as it is now, so after an edit the entries
      * that log [food] read its new name, macros and serving there. The cached rows say the
      * same, or Local mode keeps the numbers from before the edit until the entries upload.
+     * Returns the days of the rows it changed.
      */
-    private fun showOnEntries(food: Food) {
-        val queries = db.userDataDatabaseQueries
-        queries.transaction {
-            queries.selectEntriesByFoodId(food.id).executeAsList().forEach { row ->
-                json.decodeOrNull<Entry>(row.jsonData)?.let { queries.cacheEntryRow(it.withCurrentFood(food), json) }
+    private fun showOnEntries(food: Food): Set<String> =
+        try {
+            val queries = db.userDataDatabaseQueries
+            queries.transactionWithResult {
+                queries.selectEntriesByFoodId(food.id).executeAsList().mapNotNullTo(mutableSetOf()) { row ->
+                    val entry = json.decodeOrNull<Entry>(row.jsonData) ?: return@mapNotNullTo null
+                    val shown = entry.withCurrentFood(food)
+                    if (shown == entry) return@mapNotNullTo null
+                    queries.cacheEntryRow(shown, json)
+                    entry.date
+                }
             }
+        } catch (e: Exception) {
+            // The edit stands and uploads either way; its entries catch up on the next refresh.
+            errorReporter.captureException(e)
+            emptySet()
         }
-    }
 
     private fun cacheFoods(foods: List<Food>) {
         db.userDataDatabaseQueries.transaction {

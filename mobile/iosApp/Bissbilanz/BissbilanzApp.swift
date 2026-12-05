@@ -217,6 +217,9 @@ struct BissbilanzApp: App {
             context: context, api: api, appMode: appMode, syncManager: sync, reminderRepository: reminderRepo
         )
         let foodRepo = FoodRepository(context: context, api: api, appMode: appMode, syncManager: sync)
+        foodRepo.onEntriesRewritten = { days in
+            entryRepo.entriesChanged(days)
+        }
         let recipeRepo = RecipeRepository(context: context, api: api, appMode: appMode, syncManager: sync)
         let weightRepo = WeightRepository(
             context: context, api: api, appMode: appMode, syncManager: sync, reminderRepository: reminderRepo
