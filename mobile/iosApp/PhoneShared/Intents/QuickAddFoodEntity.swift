@@ -26,9 +26,8 @@ struct QuickAddFoodEntity: AppEntity {
 }
 
 /// Resolves `QuickAddFoodEntity` values from the local store only — favorites
-/// first, then recently logged foods (the same recency rule
-/// `FoodRepository.localRecentFoods` uses, reimplemented here rather than
-/// shared so this type stays free of that app-only class's dependencies).
+/// first, then recently logged foods (`LocalEntry.recentFoodIds`, the rule
+/// `FoodRepository.localRecentFoods` uses too).
 struct QuickAddFoodEntityQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [String]) async throws -> [QuickAddFoodEntity] {
@@ -54,15 +53,12 @@ struct QuickAddFoodEntityQuery: EntityQuery {
         favoritesDescriptor.fetchLimit = 20
         let favorites = (try? context.fetch(favoritesDescriptor)) ?? []
 
-        let entryDescriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate<LocalEntry> { $0.foodId != nil })
+        let entryDescriptor = FetchDescriptor<LocalEntry>(
+            predicate: #Predicate<LocalEntry> { $0.foodId != nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
         let entries = (try? context.fetch(entryDescriptor)) ?? []
-        var lastDateByFood: [String: String] = [:]
-        for entry in entries {
-            guard let foodId = entry.foodId else { continue }
-            if let current = lastDateByFood[foodId], current >= entry.date { continue }
-            lastDateByFood[foodId] = entry.date
-        }
-        let recentIds = lastDateByFood.sorted { $0.value > $1.value }.prefix(20).map(\.key)
+        let recentIds = LocalEntry.recentFoodIds(in: entries, limit: 20)
         let recentRows = (try? context.fetch(FetchDescriptor<LocalFood>(
             predicate: #Predicate<LocalFood> { recentIds.contains($0.id) }
         ))) ?? []

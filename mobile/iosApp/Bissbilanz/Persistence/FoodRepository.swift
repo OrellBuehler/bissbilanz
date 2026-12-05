@@ -55,18 +55,12 @@ final class FoodRepository {
     /// Recents derived from the local entry log — instant render across
     /// launches; `refreshRecentFoods` replaces this with the server ordering.
     func localRecentFoods(limit: Int = 20) -> [Food] {
-        let descriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId != nil })
+        let descriptor = FetchDescriptor<LocalEntry>(
+            predicate: #Predicate { $0.foodId != nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
         let entryRows = (try? context.fetch(descriptor)) ?? []
-        var lastDateByFood: [String: String] = [:]
-        for row in entryRows {
-            guard let foodId = row.foodId else { continue }
-            if let current = lastDateByFood[foodId], current >= row.date { continue }
-            lastDateByFood[foodId] = row.date
-        }
-        return lastDateByFood
-            .sorted { $0.value > $1.value }
-            .prefix(limit)
-            .compactMap { food(id: $0.key) }
+        return LocalEntry.recentFoodIds(in: entryRows, limit: limit).compactMap { food(id: $0) }
     }
 
     /// Alphabetical slice of the whole local catalog — the last-resort pool

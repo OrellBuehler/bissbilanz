@@ -83,6 +83,30 @@ final class LocalEntry {
     func toEntry() -> Entry? {
         LocalStoreCoding.decode(Entry.self, from: jsonData)
     }
+
+    /// The foods of `rows`, most recently logged first: by the day of their
+    /// latest entry, then by when it was logged, then by id, so ties keep the
+    /// same order on every launch. Rows sorted newest day first decode only
+    /// the entries of each food's latest day.
+    static func recentFoodIds(in rows: [LocalEntry], limit: Int) -> [String] {
+        var latest: [String: (date: String, loggedAt: String)] = [:]
+        for row in rows {
+            guard let foodId = row.foodId else { continue }
+            if let current = latest[foodId], current.date > row.date { continue }
+            let entry = row.toEntry()
+            let loggedAt = entry?.createdAt ?? entry?.eatenAt ?? ""
+            if let current = latest[foodId], current.date == row.date, current.loggedAt >= loggedAt { continue }
+            latest[foodId] = (row.date, loggedAt)
+        }
+        return latest
+            .sorted { lhs, rhs in
+                if lhs.value.date != rhs.value.date { return lhs.value.date > rhs.value.date }
+                if lhs.value.loggedAt != rhs.value.loggedAt { return lhs.value.loggedAt > rhs.value.loggedAt }
+                return lhs.key < rhs.key
+            }
+            .prefix(limit)
+            .map(\.key)
+    }
 }
 
 extension Entry {

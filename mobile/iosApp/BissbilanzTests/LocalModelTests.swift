@@ -39,6 +39,28 @@ struct LocalModelTests {
         #expect(restored.totalCalories == 225)
     }
 
+    @Test("Recent foods order by their latest day, then when it was logged, then id")
+    func recentFoodIdsOrder() throws {
+        func row(_ id: String, food: String, date: String, createdAt: String?) throws -> LocalEntry {
+            var json: [String: Any] = ["id": id, "mealType": "Lunch", "servings": 1.0, "foodId": food]
+            if let createdAt {
+                json["createdAt"] = createdAt
+            }
+            return try LocalEntry(entry: JSONPatch.decode(Entry.self, from: json), date: date)
+        }
+        let rows = try [
+            row("e1", food: "oats", date: "2026-06-09", createdAt: "2026-06-09T07:00:00.000Z"),
+            row("e2", food: "rice", date: "2026-06-10", createdAt: "2026-06-10T11:00:00.000Z"),
+            row("e3", food: "oats", date: "2026-06-10", createdAt: "2026-06-10T07:00:00.000Z"),
+            row("e4", food: "apple", date: "2026-06-10", createdAt: "2026-06-10T11:00:00.000Z"),
+            row("e5", food: "salmon", date: "2026-06-08", createdAt: "2026-06-10T12:00:00.000Z"),
+            row("e6", food: "banana", date: "2026-06-10", createdAt: nil),
+        ]
+
+        #expect(LocalEntry.recentFoodIds(in: rows, limit: 10) == ["apple", "rice", "oats", "banana", "salmon"])
+        #expect(LocalEntry.recentFoodIds(in: Array(rows.reversed()), limit: 2) == ["apple", "rice"])
+    }
+
     @Test("LocalFood round-trips including extended nutrients")
     func localFoodRoundTrip() throws {
         let food = try JSONPatch.decode(Food.self, from: [
