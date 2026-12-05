@@ -41,6 +41,7 @@ jobs:
     outputs:
       relevant: ${{ github.event_name == 'push' || steps.filter.outputs.relevant == 'true' }}
       snapshots: ${{ steps.filter.outputs.snapshots == 'true' }}
+      ios: ${{ steps.filter.outputs.ios == 'true' }}
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
@@ -58,6 +59,11 @@ jobs:
             snapshots:
               - 'mobile/iosApp/**'
               - 'mobile/shared/**'
+              - '.github/workflows/mobile-ios.yml'
+              - '.github/actions/ios-setup/**'
+              - 'scripts/ios/snapshot-tests.sh'
+            ios:
+              - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
               - 'scripts/ios/snapshot-tests.sh'
@@ -127,7 +133,8 @@ jobs:
           retention-days: 1
 
   # Slower checks that need the compile signal first: Kotlin/Native tests, the device
-  # SDK build, the snapshot tests, the unit test suite and the App Intents UI tests.
+  # SDK build, the snapshot tests, the unit test suite, the App Intents UI tests and
+  # the workflow UI tests.
   ios-tests:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
@@ -139,7 +146,7 @@ jobs:
     # step below) — it's the only image with an iOS 27 SDK at all, so there's
     # nowhere else to run this job.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -242,7 +249,7 @@ jobs:
       # intended UI change, re-record with the "Record iOS Snapshots" workflow.
       - name: Run iOS snapshot tests
         id: snapshots
-        if: needs.changes.outputs.snapshots == 'true'
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.snapshots == 'true' }}
         env:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '0'
@@ -254,7 +261,7 @@ jobs:
       # reference, failure and difference images of each mismatch
       # (snapshot-failures/attachments/) and the result bundle.
       - name: Upload snapshot failures
-        if: failure() && steps.snapshots.outcome == 'failure'
+        if: ${{ always() && steps.snapshots.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ios-snapshot-failures
@@ -273,11 +280,18 @@ jobs:
       # Serial: every test is @MainActor and StubURLProtocol keys its stubs
       # and recorded requests in process-wide statics.
       #
-      # -only-testing:BissbilanzTests excludes BissbilanzIntentsUITests (run
-      # separately below): "Build iOS tests" above already built both via the
-      # scheme's Test action, but a UI test relaunches the whole app per test
-      # method, and this step's 3x retry-on-failure would triple that cost for
-      # a much newer, less-proven test surface.
+      # -only-testing:BissbilanzTests excludes BissbilanzSnapshotTests (above),
+      # BissbilanzIntentsUITests and BissbilanzUITests (both below): "Build iOS
+      # tests" above already built them via the scheme's Test action, but a UI
+      # test relaunches the whole app per test method, and this step's 3x
+      # retry-on-failure would triple that cost for a much newer, less-proven
+      # test surface.
+      #
+      # Each test step (snapshots, unit, App Intents, workflow UI) runs
+      # whenever the build succeeded, whatever the steps before it did, so one
+      # failing suite never hides another's result; any failed step still
+      # fails the job. The result bundles upload whatever the other steps did
+      # (the snapshot one whenever its step failed).
       # The on-device Foundation Models tests (meal-estimator eval, food
       # labeller) fail on the runner with ModelManagerError 1019 even though
       # availability reports `.available`; TEST_RUNNER_ forwards the variable
@@ -325,7 +339,7 @@ jobs:
       # muddying that one. $DEVICE_ID is an iOS 27 simulator — this target's
       # deploymentTarget (project.yml) requires it.
       - name: Run iOS App Intents tests
-        if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         working-directory: mobile/iosApp
         run: |
           xcodebuild test-without-building \
@@ -345,6 +359,36 @@ jobs:
         with:
           name: ios-app-intents-test-results
           path: mobile/iosApp/AppIntentsTestResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The workflow UI tests (BissbilanzUITests): whole flows tapped through the
+      # app in Local mode on an in-memory store, so no server is needed. On the
+      # products and simulator above, and only when the iOS app itself changed:
+      # each test relaunches the app and the suite takes minutes. Serial and
+      # without retries, so a flaky flow shows up red instead of being hidden by
+      # a second attempt.
+      - name: Run iOS workflow UI tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -only-testing:BissbilanzUITests \
+            -resultBundlePath UITestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      - name: Upload iOS workflow UI test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-ui-test-results
+          path: mobile/iosApp/UITestResults.xcresult
           retention-days: 7
           if-no-files-found: ignore
 

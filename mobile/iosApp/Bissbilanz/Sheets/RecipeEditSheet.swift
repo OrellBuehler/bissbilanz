@@ -452,6 +452,7 @@ struct FoodPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             RecipeSearchField(query: $query, prompt: L10n.searchFoods)
+                .accessibilityIdentifier("foodPicker.search")
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.top, 12)
                 .padding(.bottom, 4)

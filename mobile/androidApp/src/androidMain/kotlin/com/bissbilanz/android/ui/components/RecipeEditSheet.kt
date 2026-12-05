@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +84,10 @@ private fun ingredientRow(
     quantity = quantity.toEditableString(),
     unit = ServingUnit.entries.first { it.value == unitValue },
 )
+
+object RecipeEditTestTags {
+    const val ADD_INGREDIENT = "recipeEditAddIngredient"
+}
 
 /**
  * Creates or edits a recipe as a ledger form: photo, name, servings and cooked weight,
@@ -452,6 +457,7 @@ fun RecipeEditSheet(
                         SectionAddAction(
                             text = stringResource(R.string.action_add),
                             onClick = { showFoodPicker = true },
+                            modifier = Modifier.testTag(RecipeEditTestTags.ADD_INGREDIENT),
                             enabled = ingredients.size < MAX_RECIPE_INGREDIENTS,
                         )
                     }
