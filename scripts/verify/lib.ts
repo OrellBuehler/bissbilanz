@@ -57,3 +57,9 @@ export const ensureGenerated = async (): Promise<StepResult | null> => {
 		'bun run paraglide:compile && bunx svelte-kit sync'
 	]);
 };
+
+export const dockerAvailable = () =>
+	Bun.spawnSync(['docker', 'info'], { stdout: 'ignore', stderr: 'ignore' }).exitCode === 0;
+
+export const syncFixturesStep = () =>
+	runStep('sync fixtures', ['bun', 'run', 'api:fixtures:sync:check']);
