@@ -12,59 +12,21 @@ import com.bissbilanz.android.aitasks.AiTaskNotificationPreferences
 import com.bissbilanz.android.aitasks.AiTaskNotifier
 import com.bissbilanz.android.aitasks.AiTaskPollWorker
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
-import com.bissbilanz.android.aitasks.AiTaskUploadQueue
 import com.bissbilanz.android.aitasks.McpConnectionStore
-import com.bissbilanz.android.bulk.BulkImportScheduler
-import com.bissbilanz.android.bulk.BulkUploadController
 import com.bissbilanz.android.bulk.BulkUploadPreferences
 import com.bissbilanz.android.bulk.BulkUploadWorker
-import com.bissbilanz.android.bulk.PreferencesBulkImportCheckpoints
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ChatOutbox
-import com.bissbilanz.android.chat.ChatPreferences
 import com.bissbilanz.android.chat.ChatRunWatcher
-import com.bissbilanz.android.chat.ViewedDiaryDay
-import com.bissbilanz.android.fasting.FastingManager
-import com.bissbilanz.android.fasting.FastingSessionStore
-import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.health.HealthExporter
-import com.bissbilanz.android.health.HealthImporter
-import com.bissbilanz.android.health.HealthSyncPreferences
-import com.bissbilanz.android.images.AndroidPackageImageStore
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
-import com.bissbilanz.android.images.FoodImageResolver
-import com.bissbilanz.android.images.FoodImageUploader
 import com.bissbilanz.android.images.LocalImageStore
 import com.bissbilanz.android.images.LocalImageSweeper
-import com.bissbilanz.android.reminders.ReminderPreferences
 import com.bissbilanz.android.reminders.RescheduleGeneralRemindersWorker
 import com.bissbilanz.android.reminders.RescheduleRemindersWorker
-import com.bissbilanz.android.reminders.SupplementReminderPreferences
-import com.bissbilanz.android.sync.AccountDowngradeController
-import com.bissbilanz.android.sync.AndroidLocalPhotoReader
-import com.bissbilanz.android.sync.AndroidPhotoLocalizer
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
-import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
-import com.bissbilanz.android.ui.viewmodels.AiTasksViewModel
-import com.bissbilanz.android.ui.viewmodels.ChatViewModel
-import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
-import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
-import com.bissbilanz.android.ui.viewmodels.DayLogViewModel
-import com.bissbilanz.android.ui.viewmodels.EnhanceFoodsViewModel
-import com.bissbilanz.android.ui.viewmodels.FavoritesViewModel
-import com.bissbilanz.android.ui.viewmodels.FoodDuplicatesViewModel
-import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
-import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
-import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
-import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
-import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
-import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
-import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
-import com.bissbilanz.android.ui.viewmodels.SleepViewModel
-import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.wear.WearStatePublisher
-import com.bissbilanz.android.widget.AssistantFoodLogger
 import com.bissbilanz.android.widget.FavoritesWidget
 import com.bissbilanz.android.widget.FavoritesWidgetWorker
 import com.bissbilanz.android.widget.FoodShortcutPublisher
@@ -74,39 +36,22 @@ import com.bissbilanz.android.widget.WidgetFoodImages
 import com.bissbilanz.android.widget.WidgetRefresher
 import com.bissbilanz.android.widget.WidgetRolloverWorker
 import com.bissbilanz.api.UnauthorizedException
-import com.bissbilanz.api.sanitizeClientVersion
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.AuthState
-import com.bissbilanz.auth.SecureStorage
-import com.bissbilanz.auth.jwtSubject
-import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.di.sharedModule
-import com.bissbilanz.foodpackage.AndroidBulkPackageReader
-import com.bissbilanz.foodpackage.AndroidFoodPackageArchive
 import com.bissbilanz.foodpackage.BulkFoodUploader
-import com.bissbilanz.foodpackage.BulkImportCheckpoints
-import com.bissbilanz.foodpackage.BulkPackageImporter
-import com.bissbilanz.foodpackage.BulkPackageReader
 import com.bissbilanz.foodpackage.BulkUploadStore
-import com.bissbilanz.foodpackage.FoodPackageArchive
-import com.bissbilanz.foodpackage.LocalFoodPackageService
-import com.bissbilanz.foodpackage.PackageImageStore
-import com.bissbilanz.migration.AccountDowngrader
-import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
 import com.bissbilanz.repository.FoodRepository
-import com.bissbilanz.storage.PlainStorage
-import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.util.Failures
 import io.sentry.android.core.SentryAndroid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -118,9 +63,6 @@ import okhttp3.OkHttpClient
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
-import org.koin.core.module.dsl.viewModelOf
-import org.koin.core.qualifier.named
-import org.koin.dsl.module
 import java.io.IOException
 import kotlin.time.Clock
 
@@ -148,129 +90,9 @@ class BissbilanzApplication :
             }
         }
 
-        val androidModule =
-            module {
-                single(named("baseUrl")) { BuildConfig.BASE_URL }
-                single(named("clientPlatform")) { "android" }
-                single(named("clientVersion")) { sanitizeClientVersion(BuildConfig.VERSION_NAME) }
-                single { SecureStorage(androidContext()) }
-                single { PlainStorage(androidContext()) }
-                single { DatabaseDriverFactory(androidContext()) }
-                single { ConnectivityProvider(androidContext()) }
-                single<ErrorReporter> { SentryErrorReporter() }
-                // Outlives every screen: the account downgrade must not be
-                // cancelled halfway through by the user leaving Settings.
-                single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-                single<LocalDataMigrator.LocalPhotoReader> { AndroidLocalPhotoReader(androidContext()) }
-                single { FoodImageResolver(androidContext(), get(), get(named("baseUrl"))) }
-                single { LocalImageSweeper(androidContext(), get(), get(), get()) }
-                single { FoodImageUploader(androidContext(), get(), get()) }
-                single<FoodPackageArchive> { AndroidFoodPackageArchive() }
-                single<PackageImageStore> { AndroidPackageImageStore(androidContext()) }
-                single { LocalFoodPackageService(db = get(), json = get(), archive = get(), images = get()) }
-                single<BulkPackageReader> { AndroidBulkPackageReader() }
-                single { BulkPackageImporter(db = get(), json = get(), reader = get(), images = get()) }
-                single { BulkUploadStore(get()) }
-                single { BulkUploadPreferences(androidContext()) }
-                single {
-                    val authManager = get<AuthManager>()
-                    BulkFoodUploader(
-                        api = get(),
-                        db = get(),
-                        json = get(),
-                        images = get(),
-                        store = get(),
-                        errorReporter = get(),
-                        currentUserId = { jwtSubject(authManager.getAccessToken()) },
-                    )
-                }
-                single { BulkImportScheduler(androidContext(), get()) }
-                single<BulkImportCheckpoints> { PreferencesBulkImportCheckpoints(androidContext()) }
-                single { BulkUploadController(androidContext(), get(), get(), get(), get()) }
-                single { RefreshManager(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-                single {
-                    AccountDowngrader(
-                        api = get(),
-                        db = get(),
-                        syncQueue = get(),
-                        authManager = get(),
-                        appModeManager = get(),
-                        json = get(),
-                        photoLocalizer = AndroidPhotoLocalizer(androidContext(), get()),
-                    )
-                }
-                single {
-                    AccountDowngradeController(
-                        accountDowngrader = get(),
-                        syncManager = get(),
-                        errorReporter = get(),
-                        scope = get(),
-                        mcpConnectionStore = get(),
-                        preferencesRepository = get(),
-                    )
-                }
-                single { FastingSessionStore(androidContext(), get()) }
-                single { FastingManager(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
-                single { HealthConnectService(androidContext()) }
-                single { HealthSyncPreferences(androidContext()) }
-                single { TipStore(androidContext()) }
-                single { SupplementReminderPreferences(androidContext()) }
-                single { ReminderPreferences(androidContext()) }
-                single { AiTaskNotificationPreferences(androidContext()) }
-                single { AiTaskReplyAlerts(androidContext(), get()) }
-                single { AiTaskDiaryRefresher(get(), get(), get()) }
-                single { AiTaskUploadQueue(androidContext()) }
-                single { McpConnectionStore(androidContext()) }
-                single { HealthImporter(get(), get(), get(), get(), get(), get()) }
-                single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get()) }
-                single { WearStatePublisher(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
-                single { AssistantFoodLogger(get(), get(), get()) }
-                single { ViewedDiaryDay() }
-                single { ChatPreferences(androidContext()) }
-                single {
-                    ChatDataRefresher(
-                        entryRepo = get(),
-                        foodRepo = get(),
-                        recipeRepo = get(),
-                        goalsRepo = get(),
-                        weightRepo = get(),
-                        sleepRepo = get(),
-                        supplementRepo = get(),
-                        prefsRepo = get(),
-                        reminderRepo = get(),
-                        fastingManager = get(),
-                        syncManager = get(),
-                        syncQueue = get(),
-                        errorReporter = get(),
-                        scope = get(),
-                    )
-                }
-                single { ChatOutbox(chatRepo = get(), aiTaskRepo = get(), refresher = get(), errorReporter = get(), scope = get()) }
-                single { ChatRunWatcher(chatRepo = get(), refresher = get(), viewedDay = get(), errorReporter = get(), scope = get()) }
-
-                viewModelOf(::AiTasksViewModel)
-                viewModelOf(::ChatViewModel)
-                viewModelOf(::DashboardViewModel)
-                viewModelOf(::DashboardWidgetsViewModel)
-                viewModelOf(::DayLogViewModel)
-                viewModelOf(::InsightsViewModel)
-                viewModelOf(::FoodSearchViewModel)
-                viewModelOf(::FavoritesViewModel)
-                viewModelOf(::FoodDuplicatesViewModel)
-                viewModelOf(::EnhanceFoodsViewModel)
-                viewModelOf(::FoodPackageViewModel)
-                viewModelOf(::RecipeSuggestionsViewModel)
-                viewModelOf(::WeightViewModel)
-                viewModelOf(::SleepViewModel)
-                viewModelOf(::RemindersViewModel)
-                viewModelOf(::SettingsViewModel)
-                viewModelOf(::AddFoodViewModel)
-                viewModelOf(::MigrationViewModel)
-            }
-
         startKoin {
             androidContext(this@BissbilanzApplication)
-            modules(androidModule, sharedModule)
+            modules(appModule, sharedModule)
         }
         Failures.reporter = get()
         MlKitInit.initialize(this)

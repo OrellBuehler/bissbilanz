@@ -29,4 +29,18 @@ cd mobile && ./gradlew :shared:ktlintCheck :androidApp:ktlintCheck
 - Token refresh (iOS `AuthManager`, shared `AuthManager.kt`): single-flight, and after a transient failure (429, 5xx, offline) block further refreshes for `Retry-After` or an exponential backoff. Only a 400/401/403 from the token endpoint ends the session. On iOS a refresh attempt must not publish `authState`: observers of `.authenticated` restart sync and bulk upload, which turned one 401 into hundreds of token requests a minute (BISSBILANZ-49)
 - The API is additive-only and the server deploys before the mobile builds that use a new field or endpoint — see `src/routes/api/CLAUDE.md`
 
+## Screenshot tests (Android)
+
+JVM screenshot tests (Roborazzi on Robolectric's native graphics, no emulator) live in `androidApp/src/test/kotlin/com/bissbilanz/android/screenshots/`, their goldens in `androidApp/src/test/screenshots/`: `components/` holds the Ledger building blocks in light and dark, `screens/` the main screens (Today, day log, Foods, Log food, food detail, Insights, Settings, Weight, Fasting) in light and dark, two of them also in German.
+
+```bash
+cd mobile && ./gradlew androidApp:verifyRoborazziDebug --tests 'com.bissbilanz.android.screenshots.*'   # compare with the goldens
+cd mobile && ./gradlew androidApp:recordRoborazziDebug --tests 'com.bissbilanz.android.screenshots.*'   # re-record them
+```
+
+- CI runs every Android unit test through `verifyRoborazziDebug`; a changed pixel fails the build and the diffs are uploaded as the `android-screenshot-diffs` artifact (locally in `androidApp/build/outputs/roborazzi/*_compare.png`).
+- Re-record in the same PR as an intended visual change to a Ledger block or a captured screen, and look at every changed PNG before committing it. A diff you did not mean is a regression, not a reason to re-record.
+- Record on Linux x86_64 (WSL2 and the ubuntu CI runner render identically). The tests fix everything else: the screens run the real Koin graph in Local mode on the store screenshot demo diary (`StoreScreenshotSeed`), with the clock stopped at Monday 30 Nov 2026 20:30 in Europe/Zurich and Open Food Facts stubbed (`SeededApp`); fonts are bundled.
+- A new screen is one `shot(...)` in `ScreenScreenshotTest` with a text that only shows once its data has loaded. Anything the app sends to `ErrorReporter` fails the test.
+
 iOS-specific rules (CI as the compile gate, Swift 6 concurrency, signing, Codable contract tests) live in `mobile/iosApp/CLAUDE.md`.

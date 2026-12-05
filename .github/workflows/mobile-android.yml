@@ -99,7 +99,7 @@ jobs:
     needs: changes
     if: github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: mobile
@@ -142,8 +142,21 @@ jobs:
       - name: Run shared module tests
         run: ./gradlew shared:allTests
 
-      - name: Run Android ViewModel unit tests
-        run: ./gradlew androidApp:testDebugUnitTest
+      # The unit tests, with the screenshot tests compared against the committed goldens
+      # (mobile/androidApp/src/test/screenshots/): a changed pixel fails the step.
+      - name: Run Android unit and screenshot tests
+        run: ./gradlew androidApp:verifyRoborazziDebug
+
+      - name: Upload screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-screenshot-diffs
+          path: |
+            mobile/androidApp/build/outputs/roborazzi/
+            mobile/androidApp/build/reports/roborazzi/
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Run Wear OS unit tests
         run: ./gradlew wearProtocol:testDebugUnitTest wearApp:testDebugUnitTest
