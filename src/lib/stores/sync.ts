@@ -44,6 +44,9 @@ import { supplementService } from '$lib/services/supplement-service.svelte';
 import { weightService } from '$lib/services/weight-service.svelte';
 import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 import { favoritesService } from '$lib/services/favorites-service.svelte';
+import { reminderService } from '$lib/services/reminder-service.svelte';
+import { sleepService } from '$lib/services/sleep-service.svelte';
+import { fastingService } from '$lib/services/fasting-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
@@ -226,7 +229,10 @@ export async function syncQueue(): Promise<number> {
 			supplements: () => supplementService.refresh(),
 			weightEntries: () => weightService.refresh(),
 			customMealTypes: () => mealTypeService.refresh(),
-			favorites: () => favoritesService.refresh()
+			favorites: () => favoritesService.refresh(),
+			reminders: () => void reminderService.refresh(),
+			sleepEntries: () => void sleepService.refresh(),
+			fastingSessions: () => void fastingService.refresh()
 		};
 		for (const table of affectedTables) {
 			refreshMap[table]?.();

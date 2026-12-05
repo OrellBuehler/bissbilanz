@@ -57,6 +57,13 @@ vi.mock('$lib/services/meal-type-service.svelte', () => ({
 vi.mock('$lib/services/favorites-service.svelte', () => ({
 	favoritesService: { refresh: vi.fn() }
 }));
+vi.mock('$lib/services/reminder-service.svelte', () => ({
+	reminderService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/fasting-service.svelte', () => ({
+	fastingService: { refresh: vi.fn() }
+}));
 
 const DB_NAME = 'test_offline_sync_replay';
 let dbUrl: string;
