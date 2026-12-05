@@ -7,11 +7,11 @@ import SwiftData
 /// A version's models are matched to a store by their hash, so a version has to be
 /// the models exactly as an older build defined them, not the live classes. Only
 /// `PendingSyncOperation` and `LocalRecipe` have changed since versioning was
-/// introduced (v1.52.0 and earlier stores predate it), so V1 nests a frozen copy of
-/// the first, `LegacyLocalModels` freezes the second, and the live classes are reused
+/// introduced (v1.52.0 and earlier stores predate it), so V1 and V2 nest frozen copies
+/// of the first, `LegacyLocalModels` freezes the second, and the live classes are reused
 /// for the rest, which are identical in every version. The next change to an existing
 /// model freezes its old shape in a new nested type the same way, and adds a
-/// `LocalSchemaV5` and a `MigrationStage`.
+/// `LocalSchemaV6` and a `MigrationStage`.
 enum LocalSchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(1, 0, 0)
@@ -49,6 +49,27 @@ enum LocalSchemaV2: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         LegacyLocalModels.dataModels + [PendingSyncOperation.self]
     }
+
+    /// `PendingSyncOperation` from V2 to V4, before a create kept the body its first
+    /// attempt sent.
+    @Model
+    final class PendingSyncOperation {
+        var id: UUID = UUID()
+        var seq: Int = 0
+        var createdAt: Date = Date()
+        var type: String = ""
+        var payload: Data = Data()
+        var affectedTable: String?
+        var affectedId: String?
+        var retryCount: Int = 0
+        var idempotencyKey: String = UUID().uuidString
+        var clientEditedAt: String = DateFormatting.isoDateTimeString(from: Date())
+        var nextAttemptAt: Date = Date.distantPast
+        var failedAt: Date?
+        var failureReason: String?
+
+        init() {}
+    }
 }
 
 /// V2 plus the bulk upload jobs of a big package import. A new model is all that changed,
@@ -63,12 +84,24 @@ enum LocalSchemaV3: VersionedSchema {
     }
 }
 
-/// The current models: V3 plus `LocalRecipe.labels`, so recipes are searched and swept for
-/// missing labels like foods. An attribute with a default is all that changed, so the step
-/// from V3 is lightweight.
+/// V3 plus `LocalRecipe.labels`, so recipes are searched and swept for missing labels like
+/// foods. An attribute with a default is all that changed, so the step from V3 is
+/// lightweight.
 enum LocalSchemaV4: VersionedSchema {
     static var versionIdentifier: Schema.Version {
         Schema.Version(4, 0, 0)
+    }
+
+    static var models: [any PersistentModel.Type] {
+        LocalStore.dataModels + [LocalSchemaV2.PendingSyncOperation.self, BulkUploadJob.self]
+    }
+}
+
+/// The current models: V4 plus `PendingSyncOperation.sentPayload`. An optional attribute is
+/// all that changed, so the step from V4 is lightweight.
+enum LocalSchemaV5: VersionedSchema {
+    static var versionIdentifier: Schema.Version {
+        Schema.Version(5, 0, 0)
     }
 
     static var models: [any PersistentModel.Type] {
@@ -114,7 +147,7 @@ enum LegacyLocalModels {
 
 enum LocalMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [LocalSchemaV1.self, LocalSchemaV2.self, LocalSchemaV3.self, LocalSchemaV4.self]
+        [LocalSchemaV1.self, LocalSchemaV2.self, LocalSchemaV3.self, LocalSchemaV4.self, LocalSchemaV5.self]
     }
 
     static var stages: [MigrationStage] {
@@ -122,6 +155,7 @@ enum LocalMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: LocalSchemaV1.self, toVersion: LocalSchemaV2.self),
             .lightweight(fromVersion: LocalSchemaV2.self, toVersion: LocalSchemaV3.self),
             .lightweight(fromVersion: LocalSchemaV3.self, toVersion: LocalSchemaV4.self),
+            .lightweight(fromVersion: LocalSchemaV4.self, toVersion: LocalSchemaV5.self),
         ]
     }
 }

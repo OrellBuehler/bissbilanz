@@ -404,6 +404,15 @@ final class EntryRepository {
 
     // MARK: - Apple Health write-back
 
+    /// Health and Spotlight for days whose entries changed outside this repository: a food
+    /// edit rewrote the entries that log it (`FoodRepository.onEntriesRewritten`).
+    func entriesChanged(_ days: Set<String>) {
+        for day in days {
+            syncDayToHealth(day)
+        }
+        IntentDonations.dayChanged(days)
+    }
+
     /// Rewrites the day's nutrition totals in Apple Health after a mutation.
     /// Fire-and-forget like the weight and sleep write-backs — Health errors
     /// never surface as logging failures.

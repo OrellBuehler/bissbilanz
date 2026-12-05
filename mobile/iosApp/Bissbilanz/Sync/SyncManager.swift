@@ -421,9 +421,21 @@ final class SyncManager {
                 category: "sync",
                 data: ["sync.op": operation.typeName, "sync.retry_count": row.retryCount]
             )
+            if row.sentPayload == nil, isCreateOperation(operation) {
+                row.sentPayload = row.payload
+                save()
+            }
             do {
-                try await execute(operation, idempotencyKey: row.idempotencyKey, clientEditedAt: row.clientEditedAt)
+                let createdId = try await execute(
+                    operation,
+                    queuedRowId: row.id,
+                    idempotencyKey: row.idempotencyKey,
+                    clientEditedAt: row.clientEditedAt
+                )
                 if !row.isDeleted {
+                    if let createdId {
+                        queueEditsMadeDuringUpload(of: row, sent: operation, serverId: createdId)
+                    }
                     remove(row)
                 }
                 forgetEntrySnapshot(operation)
@@ -929,18 +941,290 @@ final class SyncManager {
         return dates
     }
 
+    // MARK: - Edits made while a create uploaded
+
+    /// An edit or a clear made while a create was uploading was merged into its queue row,
+    /// but the server only got the body that was sent. It is queued as an update of the new
+    /// server record before the row goes, diffed against what was sent, and shown again on
+    /// the local row the upload replaced with the server's copy (Android:
+    /// `SyncManager.replayInFlightChange`). What was sent is the first attempt's body: a
+    /// retry after a lost response gets the record that attempt created replayed, whatever
+    /// the retry carried.
+    private func queueEditsMadeDuringUpload(of row: PendingSyncOperation, sent: SyncOperation, serverId: String) {
+        guard var current = row.operation() else {
+            ErrorReporter.captureWarning(
+                "Sync op unreadable after its create uploaded",
+                context: dropContext(sent, row, outcome: "in_flight_edit_unreadable", status: nil)
+            )
+            return
+        }
+        var sent = sent
+        if let firstPayload = row.sentPayload {
+            if let first = LocalStoreCoding.decode(SyncOperation.self, from: firstPayload) {
+                sent = first
+            } else {
+                ErrorReporter.captureWarning(
+                    "Sync op first attempt unreadable",
+                    context: dropContext(sent, row, outcome: "first_attempt_unreadable", status: nil)
+                )
+            }
+        }
+        for reference in references(of: current) where LocalStore.isTempId(reference.id) {
+            if let resolved = TempIdMap.lookup(reference.id),
+               let remapped = current.remappingReferences(from: reference.id, to: resolved)
+            {
+                current = remapped
+            }
+        }
+        for edit in Self.editsMadeDuringUpload(sent: sent, current: current, serverId: serverId) {
+            insertOperation(edit)
+            do {
+                try showEditMadeDuringUpload(edit)
+            } catch {
+                // The update is queued either way; the row shows it after the next refresh.
+                ErrorReporter.capture(
+                    error,
+                    context: ["sync.op": edit.typeName, "sync.outcome": "in_flight_edit_not_shown"]
+                )
+            }
+        }
+    }
+
+    /// The updates that take a record from the `sent` create to the `current` one.
+    nonisolated static func editsMadeDuringUpload(
+        sent: SyncOperation,
+        current: SyncOperation,
+        serverId: String
+    ) -> [SyncOperation] {
+        switch (sent, current) {
+        case let (.createFood(sent, _), .createFood(edited, _)):
+            return foodEdits(sent: sent, edited: edited, serverId: serverId)
+        case let (.createEntry(sent, _), .createEntry(edited, _)):
+            guard !sameBody(sent, edited) else { return [] }
+            let update = EntryUpdate(
+                mealType: edited.mealType,
+                servings: edited.servings,
+                date: edited.date,
+                notes: patchValue(sent.notes, edited.notes),
+                eatenAt: edited.eatenAt,
+                quickName: patchValue(sent.quickName, edited.quickName),
+                quickCalories: patchValue(sent.quickCalories, edited.quickCalories),
+                quickProtein: patchValue(sent.quickProtein, edited.quickProtein),
+                quickCarbs: patchValue(sent.quickCarbs, edited.quickCarbs),
+                quickFat: patchValue(sent.quickFat, edited.quickFat),
+                quickFiber: patchValue(sent.quickFiber, edited.quickFiber),
+                quickNutrients: patchValue(sent.quickNutrients, edited.quickNutrients)
+            )
+            return [.updateEntry(id: serverId, body: update)]
+        case let (.createRecipe(sent, _), .createRecipe(edited, _)):
+            var edits: [SyncOperation] = []
+            var withSentImage = edited
+            withSentImage.imageUrl = sent.imageUrl
+            if !sameBody(sent, withSentImage) {
+                let update = RecipeUpdate(
+                    name: edited.name,
+                    totalServings: edited.totalServings,
+                    ingredients: sameEncoding(sent.ingredients, edited.ingredients) ? nil : edited.ingredients,
+                    isFavorite: edited.isFavorite,
+                    cookedWeight: patchValue(sent.cookedWeight, edited.cookedWeight),
+                    steps: edited.steps
+                )
+                edits.append(.updateRecipe(id: serverId, body: update))
+            }
+            if edited.imageUrl != sent.imageUrl {
+                edits.append(.setRecipeImage(id: serverId, imageUrl: edited.imageUrl))
+            }
+            return edits
+        case let (.createWeight(sent, _), .createWeight(edited, _)):
+            guard !sameBody(sent, edited) else { return [] }
+            let update = WeightUpdate(
+                weightKg: edited.weightKg,
+                entryDate: edited.entryDate,
+                notes: patchValue(sent.notes, edited.notes)
+            )
+            return [.updateWeight(id: serverId, body: update)]
+        case let (.createSleep(sent, _), .createSleep(edited, _)):
+            guard !sameBody(sent, edited) else { return [] }
+            let update = SleepUpdate(
+                durationMinutes: edited.durationMinutes,
+                quality: edited.quality,
+                entryDate: edited.entryDate,
+                bedtime: patchValue(sent.bedtime, edited.bedtime),
+                wakeTime: patchValue(sent.wakeTime, edited.wakeTime),
+                wakeUps: patchValue(sent.wakeUps, edited.wakeUps),
+                notes: patchValue(sent.notes, edited.notes)
+            )
+            return [.updateSleep(id: serverId, body: update)]
+        case let (.createSupplement(sent, _), .createSupplement(edited, _)):
+            guard !sameBody(sent, edited) else { return [] }
+            let update = SupplementUpdate(
+                name: edited.name,
+                scheduleType: edited.scheduleType,
+                scheduleDays: edited.scheduleDays,
+                scheduleStartDate: edited.scheduleStartDate,
+                isActive: edited.isActive,
+                sortOrder: edited.sortOrder,
+                timeOfDay: edited.timeOfDay,
+                reminderTimes: edited.reminderTimes,
+                ingredients: sameEncoding(sent.ingredients, edited.ingredients) ? nil : edited.ingredients
+            )
+            return [.updateSupplement(id: serverId, body: update)]
+        case let (.createReminder(sent, _), .createReminder(edited, _)):
+            guard !sameBody(sent, edited) else { return [] }
+            let update = ReminderUpdate(
+                kind: edited.kind,
+                mealType: patchValue(sent.mealType, edited.mealType),
+                time: edited.time,
+                weekdays: edited.weekdays,
+                enabled: edited.enabled
+            )
+            return [.updateReminder(id: serverId, body: update)]
+        default:
+            return []
+        }
+    }
+
+    /// The favorite flag and the photo have their own partial operations, so the food's
+    /// update is only queued when something else changed.
+    private nonisolated static func foodEdits(
+        sent: FoodCreate,
+        edited: FoodCreate,
+        serverId: String
+    ) -> [SyncOperation] {
+        var edits: [SyncOperation] = []
+        var unchanged = sent
+        unchanged.isFavorite = edited.isFavorite
+        unchanged.imageUrl = edited.imageUrl
+        unchanged.clearedKeys = edited.clearedKeys
+        if unchanged != edited {
+            var body = edited
+            body.clearedKeys = edited.clearedKeys(since: sent)
+            edits.append(.updateFood(id: serverId, body: body))
+        }
+        if edited.isFavorite != sent.isFavorite {
+            edits.append(.toggleFavorite(id: serverId, isFavorite: edited.isFavorite ?? false))
+        }
+        if edited.imageUrl != sent.imageUrl {
+            edits.append(.setFoodImage(id: serverId, imageUrl: edited.imageUrl))
+        }
+        return edits
+    }
+
+    /// `edited` as a PATCH field: its value, an explicit null when it removed what was
+    /// sent, else left out.
+    private nonisolated static func patchValue<Value>(_ sent: Value?, _ edited: Value?) -> Value?? {
+        if let edited { return .some(edited) }
+        return sent == nil ? nil : .some(nil)
+    }
+
+    /// A body that cannot be encoded counts as changed, so its edit is sent rather than lost.
+    private nonisolated static func sameBody(_ sent: some Encodable, _ edited: some Encodable) -> Bool {
+        guard let lhs = try? JSONPatch.dictionary(of: sent), let rhs = try? JSONPatch.dictionary(of: edited) else {
+            return false
+        }
+        return NSDictionary(dictionary: lhs).isEqual(to: rhs)
+    }
+
+    /// Ingredient lists are sent only when they changed: a supplement's inline ones become
+    /// new backing foods on every update that carries them. Compared as JSON (they are not
+    /// `Equatable`); a list that cannot be encoded counts as changed.
+    private nonisolated static func sameEncoding(_ sent: some Encodable, _ edited: some Encodable) -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let lhs = try? encoder.encode(sent), let rhs = try? encoder.encode(edited) else { return false }
+        return lhs == rhs
+    }
+
+    /// Puts an edit made during the upload back on the local row, the way the repository
+    /// showed it before the upload replaced the row. Recipes and supplements resolve their
+    /// ingredients on the server, so they show its copy until the next refresh, as on Android.
+    private func showEditMadeDuringUpload(_ edit: SyncOperation) throws {
+        switch edit {
+        case let .updateFood(id, body):
+            guard let row = LocalRemap.foodRow(id: id, in: context), let food = row.toFood() else { return }
+            let patch = try JSONPatch.dictionary(of: body)
+            try row.update(from: JSONPatch.merged(
+                Food.self, base: food, patch: FoodEnrichmentRules.editPatch(patch, onto: food)
+            ))
+        case let .toggleFavorite(id, isFavorite):
+            try patchFoodRow(id: id, patch: ["isFavorite": isFavorite])
+        case let .setFoodImage(id, imageUrl):
+            try patchFoodRow(id: id, patch: ["imageUrl": imageUrl.map { $0 as Any } ?? NSNull()])
+        case let .updateEntry(id, body):
+            guard let row = LocalRemap.entryRow(id: id, in: context), let entry = row.toEntry() else { return }
+            var patch = try JSONPatch.dictionary(of: body)
+            if entry.foodId == nil, entry.recipeId == nil {
+                patch = EntryRepository.resolvingQuickValues(patch)
+            }
+            try row.update(from: JSONPatch.merged(Entry.self, base: entry, patch: patch), date: body.date ?? row.date)
+        case let .updateWeight(id, body):
+            guard let row = LocalRemap.weightRow(id: id, in: context), let entry = row.toWeightEntry() else { return }
+            try row.update(from: JSONPatch.merged(WeightEntry.self, base: entry, patch: JSONPatch.dictionary(of: body)))
+        case let .updateSleep(id, body):
+            guard let row = LocalRemap.sleepRow(id: id, in: context), let entry = row.toSleepEntry() else { return }
+            try row.update(from: JSONPatch.merged(SleepEntry.self, base: entry, patch: JSONPatch.dictionary(of: body)))
+        case let .updateReminder(id, body):
+            guard let row = LocalRemap.reminderRow(id: id, in: context), let reminder = row.toReminder() else { return }
+            try row.update(from: JSONPatch.merged(Reminder.self, base: reminder, patch: JSONPatch.dictionary(of: body)))
+        default:
+            return
+        }
+    }
+
+    private func patchFoodRow(id: String, patch: [String: Any]) throws {
+        guard let row = LocalRemap.foodRow(id: id, in: context), let food = row.toFood() else { return }
+        try row.update(from: JSONPatch.merged(Food.self, base: food, patch: patch))
+    }
+
     // MARK: - Execution
 
-    private func execute(_ operation: SyncOperation, idempotencyKey: String, clientEditedAt: String) async throws {
+    /// The id of the local row a created record goes to: the create's own `temp_` row, or
+    /// the server's when an earlier attempt already swapped them and the app ended before
+    /// the queue row went, so the retry finishes the swap instead of deleting the record.
+    /// Nil when the user deleted the row while it uploaded (that also removed the queue row).
+    private func replacedRowId(
+        _ localId: String,
+        serverId: String,
+        queuedRowId: UUID,
+        exists: (String) -> Bool
+    ) -> String? {
+        if exists(localId) { return localId }
+        guard exists(serverId) else { return nil }
+        let descriptor = FetchDescriptor<PendingSyncOperation>(predicate: #Predicate { $0.id == queuedRowId })
+        do {
+            return try context.fetchCount(descriptor) > 0 ? serverId : nil
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "SyncManager.replacedRowId"])
+            return nil
+        }
+    }
+
+    /// Whether an updated recipe or supplement takes the server's copy, which resolved its
+    /// ingredients (macros, backing foods): not while another change to it waits, whose
+    /// optimistic state the row shows. Saved with the removal of the queue row.
+    private func showsServerCopy(table: String, id: String, queuedRowId: UUID) -> Bool {
+        !queuedOperations(table: table, affectedId: id).contains { $0.id != queuedRowId && $0.failedAt == nil }
+    }
+
+    /// The server id of a create whose local row now holds the server record, else nil.
+    private func execute(
+        _ operation: SyncOperation,
+        queuedRowId: UUID,
+        idempotencyKey: String,
+        clientEditedAt: String
+    ) async throws -> String? {
         switch operation {
         case let .createFood(body, localId):
             let server = try await api.createFood(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
-            guard LocalRemap.foodRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.foodRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteFood(id: server.id, force: false))
-                return
+                return nil
             }
-            LocalRemap.replaceFood(id: localId, with: server, in: context)
+            LocalRemap.replaceFood(id: rowId, with: server, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateFood(id, body):
             _ = try await api.updateFood(id: id, body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
@@ -992,13 +1276,16 @@ final class SyncManager {
 
         case let .createEntry(body, localId):
             let server = try await api.createEntry(body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
-            guard let local = LocalRemap.entryRow(id: localId, in: context)?.toEntry() else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.entryRow(id: $0, in: context) != nil
+            }), let local = LocalRemap.entryRow(id: rowId, in: context)?.toEntry() else {
                 enqueue(.deleteEntry(id: server.id))
-                return
+                return nil
             }
             let merged = EntryRepository.merge(server: server, local: local)
-            LocalRemap.replaceEntry(id: localId, with: merged, date: merged.date ?? body.date, in: context)
+            LocalRemap.replaceEntry(id: rowId, with: merged, date: merged.date ?? body.date, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateEntry(id, body):
             _ = try await api.updateEntry(id: id, body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
@@ -1012,15 +1299,26 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
-            guard LocalRemap.recipeRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.recipeRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteRecipe(id: server.id, force: false))
-                return
+                return nil
             }
-            LocalRemap.replaceRecipe(id: localId, with: server, in: context)
+            LocalRemap.replaceRecipe(id: rowId, with: server, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateRecipe(id, body):
-            _ = try await api.updateRecipe(id: id, body, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
+            let server = try await api.updateRecipe(
+                id: id,
+                body,
+                idempotencyKey: idempotencyKey,
+                clientEditedAt: clientEditedAt
+            )
+            if showsServerCopy(table: "recipes", id: id, queuedRowId: queuedRowId) {
+                LocalRemap.recipeRow(id: id, in: context)?.update(from: server)
+            }
 
         case let .setRecipeImage(id, imageUrl):
             _ = try await api.setRecipeImage(
@@ -1068,12 +1366,15 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
-            guard LocalRemap.weightRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.weightRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteWeight(id: server.id))
-                return
+                return nil
             }
-            LocalRemap.replaceWeight(id: localId, with: server, in: context)
+            LocalRemap.replaceWeight(id: rowId, with: server, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateWeight(id, body):
             _ = try await api.updateWeightEntry(
@@ -1092,12 +1393,15 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
-            guard LocalRemap.sleepRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.sleepRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteSleep(id: server.id))
-                return
+                return nil
             }
-            LocalRemap.replaceSleep(id: localId, with: server, in: context)
+            LocalRemap.replaceSleep(id: rowId, with: server, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateSleep(id, body):
             _ = try await api.updateSleepEntry(
@@ -1116,20 +1420,26 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
-            guard LocalRemap.supplementRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.supplementRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteSupplement(id: server.id))
-                return
+                return nil
             }
-            LocalRemap.replaceSupplement(id: localId, with: server, rekeyLogIds: false, in: context)
+            LocalRemap.replaceSupplement(id: rowId, with: server, rekeyLogIds: false, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateSupplement(id, body):
-            _ = try await api.updateSupplement(
+            let server = try await api.updateSupplement(
                 id: id,
                 body,
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
+            if showsServerCopy(table: "supplements", id: id, queuedRowId: queuedRowId) {
+                LocalRemap.supplementRow(id: id, in: context)?.update(from: server)
+            }
 
         case let .deleteSupplement(id):
             try await api.deleteSupplement(id: id, idempotencyKey: idempotencyKey, clientEditedAt: clientEditedAt)
@@ -1156,12 +1466,15 @@ final class SyncManager {
                 idempotencyKey: idempotencyKey,
                 clientEditedAt: clientEditedAt
             )
-            guard LocalRemap.reminderRow(id: localId, in: context) != nil else {
+            guard let rowId = replacedRowId(localId, serverId: server.id, queuedRowId: queuedRowId, exists: {
+                LocalRemap.reminderRow(id: $0, in: context) != nil
+            }) else {
                 enqueue(.deleteReminder(id: server.id))
-                return
+                return nil
             }
-            LocalRemap.replaceReminder(id: localId, with: server, in: context)
+            LocalRemap.replaceReminder(id: rowId, with: server, in: context)
             remapQueuedReferences(from: localId, to: server.id)
+            return server.id
 
         case let .updateReminder(id, body):
             _ = try await api.updateReminder(
@@ -1243,6 +1556,7 @@ final class SyncManager {
                 _ = try await api.updateAiTask(id: taskId, update, idempotencyKey: idempotencyKey)
             }
         }
+        return nil
     }
 
     // MARK: - Error classification

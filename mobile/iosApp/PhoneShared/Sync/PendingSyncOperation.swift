@@ -35,6 +35,12 @@ final class PendingSyncOperation {
     /// additively.
     var failedAt: Date?
     var failureReason: String?
+    /// A create's body as its first attempt sent it, saved before the request went out. A
+    /// retry carries the edits made since, but when the first attempt reached the server
+    /// and only its response was lost, the server replays that first record; what was
+    /// edited is diffed against this. Optional so the store migrates additively; a row
+    /// queued by an older build has none and diffs against the body of its last attempt.
+    var sentPayload: Data?
 
     init(seq: Int, operation: SyncOperation) {
         let now = Date()

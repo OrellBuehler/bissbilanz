@@ -1,5 +1,6 @@
 package com.bissbilanz.util
 
+import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.MacroTotals
 
@@ -11,12 +12,17 @@ object DefaultGoals {
     const val FIBER = 30.0
 }
 
-fun Entry.resolvedName(): String = food?.name ?: recipe?.name ?: foodName ?: quickName ?: "Unknown"
+/**
+ * The entry's name and macros as the server reads them: a quick value wins over the
+ * food's, the food's over the recipe's (`COALESCE(quick, food, recipe)`), the flat
+ * values the server sent last.
+ */
+fun Entry.resolvedName(): String = quickName ?: food?.name ?: recipe?.name ?: foodName ?: "Unknown"
 
 /**
  * A quick entry with its flat name and macros set from the quick values, as the server
- * resolves them. Those flat values win over the quick ones in [resolvedName] and
- * [resolvedCalories], so a local edit of a quick entry has to rewrite them.
+ * resolves them. [resolvedName] and [resolvedCalories] fall back on those flat values
+ * once a quick value is cleared, so a local edit of a quick entry has to rewrite them.
  */
 fun Entry.withQuickValuesResolved(): Entry =
     if (foodId != null || recipeId != null) {
@@ -32,60 +38,41 @@ fun Entry.withQuickValuesResolved(): Entry =
         )
     }
 
-fun Entry.resolvedCalories(): Double {
-    val food = food
-    val recipe = recipe
-    return when {
-        food != null -> food.calories * servings
-        recipe != null -> recipe.calories * servings
-        calories != null -> calories * servings
-        else -> (quickCalories ?: 0.0) * servings
-    }
-}
+/**
+ * The entry as the server returns it once its food reads [food]: entries are joined to
+ * the current food on every read, so a food edit changes the name, macros and serving of
+ * the entries that log it, with a quick value still winning over the food's. A food
+ * snapshot taken when the entry was logged locally is replaced too.
+ */
+fun Entry.withCurrentFood(food: Food): Entry =
+    copy(
+        food = this.food?.let { food },
+        foodName = quickName ?: food.name,
+        calories = quickCalories ?: food.calories,
+        protein = quickProtein ?: food.protein,
+        carbs = quickCarbs ?: food.carbs,
+        fat = quickFat ?: food.fat,
+        fiber = quickFiber ?: food.fiber,
+        servingSize = food.servingSize,
+        servingUnit = food.servingUnit.value,
+    )
 
-fun Entry.resolvedProtein(): Double {
-    val food = food
-    val recipe = recipe
-    return when {
-        food != null -> food.protein * servings
-        recipe != null -> recipe.protein * servings
-        protein != null -> protein * servings
-        else -> (quickProtein ?: 0.0) * servings
-    }
-}
+/** Whether editing this food into [edited] changes what its entries show: name, macros or serving. */
+fun Food.changesEntries(edited: Food): Boolean =
+    name != edited.name ||
+        listOf(calories, protein, carbs, fat, fiber) != listOf(edited.calories, edited.protein, edited.carbs, edited.fat, edited.fiber) ||
+        servingSize != edited.servingSize ||
+        servingUnit != edited.servingUnit
 
-fun Entry.resolvedCarbs(): Double {
-    val food = food
-    val recipe = recipe
-    return when {
-        food != null -> food.carbs * servings
-        recipe != null -> recipe.carbs * servings
-        carbs != null -> carbs * servings
-        else -> (quickCarbs ?: 0.0) * servings
-    }
-}
+fun Entry.resolvedCalories(): Double = (quickCalories ?: food?.calories ?: recipe?.calories ?: calories ?: 0.0) * servings
 
-fun Entry.resolvedFat(): Double {
-    val food = food
-    val recipe = recipe
-    return when {
-        food != null -> food.fat * servings
-        recipe != null -> recipe.fat * servings
-        fat != null -> fat * servings
-        else -> (quickFat ?: 0.0) * servings
-    }
-}
+fun Entry.resolvedProtein(): Double = (quickProtein ?: food?.protein ?: recipe?.protein ?: protein ?: 0.0) * servings
 
-fun Entry.resolvedFiber(): Double {
-    val food = food
-    val recipe = recipe
-    return when {
-        food != null -> food.fiber * servings
-        recipe != null -> recipe.fiber * servings
-        fiber != null -> fiber * servings
-        else -> (quickFiber ?: 0.0) * servings
-    }
-}
+fun Entry.resolvedCarbs(): Double = (quickCarbs ?: food?.carbs ?: recipe?.carbs ?: carbs ?: 0.0) * servings
+
+fun Entry.resolvedFat(): Double = (quickFat ?: food?.fat ?: recipe?.fat ?: fat ?: 0.0) * servings
+
+fun Entry.resolvedFiber(): Double = (quickFiber ?: food?.fiber ?: recipe?.fiber ?: fiber ?: 0.0) * servings
 
 fun List<Entry>.totalMacros(): MacroTotals =
     MacroTotals(

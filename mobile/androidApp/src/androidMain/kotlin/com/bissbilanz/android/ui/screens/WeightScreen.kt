@@ -138,7 +138,8 @@ fun WeightScreen(
     val dismissedTipIds by tipStore.dismissedIds.collectAsStateWithLifecycle()
     val showHealthConnectTip = healthConnectTipEligible && TipIds.HEALTH_CONNECT_WEIGHT !in dismissedTipIds
     val trendData by viewModel.trendData.collectAsStateWithLifecycle()
-    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val loadedEntries by viewModel.entries.collectAsStateWithLifecycle()
+    val entries = loadedEntries.orEmpty()
     val selectedRange by viewModel.selectedRange.collectAsStateWithLifecycle()
     val projectionDays by viewModel.projectionDays.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -224,7 +225,9 @@ fun WeightScreen(
             onRefresh = { viewModel.refresh() },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Crossfade(targetState = isLoading && entries.isEmpty(), label = "weight") { loading ->
+            // Until the entries are read the list would start with the blocks that do not
+            // need them and stay scrolled down when the headline and chart arrive above.
+            Crossfade(targetState = loadedEntries == null || (isLoading && entries.isEmpty()), label = "weight") { loading ->
                 if (loading) {
                     LoadingScreen()
                 } else if (entries.isEmpty() && trendData.isEmpty()) {
@@ -326,7 +329,8 @@ fun WeightHistoryScreen(navController: NavController) {
     // The weight log's own view model when pushed from it, so its chart follows an edit here.
     val owner = remember { navController.previousBackStackEntry } ?: checkNotNull(LocalViewModelStoreOwner.current)
     val viewModel: WeightViewModel = koinViewModel(viewModelStoreOwner = owner)
-    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val loadedEntries by viewModel.entries.collectAsStateWithLifecycle()
+    val entries = loadedEntries.orEmpty()
     var entryToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var entryToEditId by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }

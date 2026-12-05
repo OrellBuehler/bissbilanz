@@ -11,8 +11,9 @@ struct LocalSchemaTests {
         #expect(LocalSchemaV2.models.count == LocalStore.dataModels.count + 1)
         #expect(LocalSchemaV3.models.count == LocalStore.dataModels.count + 2)
         #expect(LocalSchemaV4.models.count == LocalStore.dataModels.count + 2)
-        #expect(LocalMigrationPlan.schemas.count == 4)
-        #expect(LocalMigrationPlan.stages.count == 3)
+        #expect(LocalSchemaV5.models.count == LocalStore.dataModels.count + 2)
+        #expect(LocalMigrationPlan.schemas.count == 5)
+        #expect(LocalMigrationPlan.stages.count == 4)
     }
 
     @Test("A store written by v1.52.0 migrates to the current schema with its rows intact")
@@ -46,6 +47,40 @@ struct LocalSchemaTests {
         #expect(queue.count == 1)
         #expect(queue.first?.failedAt == nil)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<BulkUploadJob>()) == 0)
+    }
+
+    @Test("A queued row written before creates kept their first body migrates without one")
+    func queuedRowsSurviveSentPayloadColumn() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalSchemaTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Bissbilanz.store")
+
+        let legacySchema = Schema(versionedSchema: LocalSchemaV4.self)
+        do {
+            let legacy = try ModelContainer(
+                for: legacySchema,
+                configurations: [ModelConfiguration(schema: legacySchema, url: url, cloudKitDatabase: .none)]
+            )
+            let row = LocalSchemaV2.PendingSyncOperation()
+            row.type = "create_food"
+            row.failureReason = "HTTP 422"
+            legacy.mainContext.insert(row)
+            try legacy.mainContext.save()
+        }
+
+        let schema = LocalStore.schema
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: LocalMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)]
+        )
+        let queue = try container.mainContext.fetch(FetchDescriptor<PendingSyncOperation>())
+        #expect(queue.count == 1)
+        #expect(queue.first?.type == "create_food")
+        #expect(queue.first?.failureReason == "HTTP 422")
+        #expect(queue.first?.sentPayload == nil)
     }
 
     @Test("A store written before recipes carried labels migrates with its recipes intact and unlabeled")
