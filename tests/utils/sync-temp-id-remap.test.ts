@@ -40,11 +40,25 @@ vi.mock('$lib/services/meal-type-service.svelte', () => ({
 vi.mock('$lib/services/favorites-service.svelte', () => ({
 	favoritesService: { refresh: vi.fn() }
 }));
+vi.mock('$lib/services/reminder-service.svelte', () => ({
+	reminderService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/fasting-service.svelte', () => ({
+	fastingService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({
+	dayPropertiesService: { refresh: vi.fn() }
+}));
 
 const { db } = await import('$lib/db');
 const { enqueue } = await import('$lib/stores/offline-queue');
 const { syncQueue } = await import('$lib/stores/sync');
 const { extractCreatedId, remapLocalId } = await import('$lib/sync/temp-ids');
+const { reminderService } = await vi.importActual<
+	typeof import('$lib/services/reminder-service.svelte')
+>('$lib/services/reminder-service.svelte');
 
 const TEMP_FOOD = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SERVER_FOOD = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -199,6 +213,57 @@ describe('temp-id adoption during drain', () => {
 	});
 });
 
+describe('offline reminders', () => {
+	const TEMP_REMINDER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+	const SERVER_REMINDER = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+
+	beforeEach(async () => {
+		calls.length = 0;
+		await Promise.all(db.tables.map((t) => t.clear()));
+		vi.spyOn(crypto, 'randomUUID').mockReturnValueOnce(TEMP_REMINDER);
+		vi.stubGlobal('navigator', { onLine: false });
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	test('a reminder created offline moves to the server id, and so do later writes', async () => {
+		await reminderService.create({ kind: 'weight', time: '07:30' });
+		await reminderService.update(TEMP_REMINDER, { time: '08:00' });
+		vi.stubGlobal('navigator', { onLine: true });
+		vi.stubGlobal(
+			'fetch',
+			fetchMock((call) =>
+				call.method === 'POST'
+					? jsonResponse(201, { reminder: { id: SERVER_REMINDER, kind: 'weight' } })
+					: jsonResponse(200, { reminder: { id: SERVER_REMINDER } })
+			)
+		);
+
+		await syncQueue();
+
+		expect(calls.map((c) => [c.method, c.url])).toEqual([
+			['POST', '/api/reminders'],
+			['PATCH', `/api/reminders/${SERVER_REMINDER}`]
+		]);
+		expect(await db.reminders.get(TEMP_REMINDER)).toBeUndefined();
+		const [row] = await db.reminders.toArray();
+		expect(row).toMatchObject({ id: SERVER_REMINDER, kind: 'weight', time: '08:00' });
+
+		vi.stubGlobal('navigator', { onLine: false });
+		await reminderService.update(row.id, { enabled: false });
+		await reminderService.delete(row.id);
+
+		const queued = await db.syncQueue.orderBy('createdAt').toArray();
+		expect(queued.map((q) => [q.method, q.url, q.affectedId])).toEqual([
+			['PATCH', `/api/reminders/${SERVER_REMINDER}`, SERVER_REMINDER],
+			['DELETE', `/api/reminders/${SERVER_REMINDER}`, SERVER_REMINDER]
+		]);
+	});
+});
+
 describe('extractCreatedId', () => {
 	test('reads the id of the enveloped row', () => {
 		expect(extractCreatedId({ entry: { id: 'x', foodId: 'y' } })).toBe('x');
@@ -210,11 +275,64 @@ describe('extractCreatedId', () => {
 		expect(extractCreatedId(null)).toBeNull();
 		expect(extractCreatedId('id')).toBeNull();
 	});
+
+	test('skips values that are not rows', () => {
+		expect(extractCreatedId({ queued: null, ok: true, entry: { id: 'x' } })).toBe('x');
+		expect(extractCreatedId({ warning: 'id', entry: { id: 'x' } })).toBe('x');
+	});
+
+	test('needs a non-empty string id', () => {
+		expect(extractCreatedId({ entry: { id: '' } })).toBeNull();
+		expect(extractCreatedId({ entry: { id: 42 } })).toBeNull();
+		expect(extractCreatedId({ entry: { foodId: 'y' } })).toBeNull();
+		expect(extractCreatedId({ entry: { id: '' }, food: { id: 'f' } })).toBe('f');
+	});
 });
 
 describe('remapLocalId', () => {
 	beforeEach(async () => {
 		await Promise.all(db.tables.map((t) => t.clear()));
+	});
+
+	test.each([
+		['weightEntries', { weightKg: 80 }],
+		['sleepEntries', { durationMinutes: 420 }],
+		['customMealTypes', { name: 'Brunch' }],
+		['reminders', { kind: 'weight', time: '07:30' }]
+	])('moves a %s row to the server id', async (name, fields) => {
+		const rows = (db as unknown as Record<string, typeof db.foods>)[name];
+		await rows.put({ id: TEMP_FOOD, ...fields } as never);
+
+		await remapLocalId(name, TEMP_FOOD, SERVER_FOOD);
+
+		expect(await rows.get(TEMP_FOOD)).toBeUndefined();
+		expect(await rows.get(SERVER_FOOD)).toEqual({ id: SERVER_FOOD, ...fields });
+	});
+
+	test('creates no row when the temp row is already gone', async () => {
+		await remapLocalId('foods', TEMP_FOOD, SERVER_FOOD);
+
+		expect(await db.foods.count()).toBe(0);
+	});
+
+	test('repoints entries and recipe ingredients at the server food id', async () => {
+		await db.foods.put({ id: TEMP_FOOD, name: 'F' } as never);
+		await db.foodEntries.put({ id: 'e1', foodId: TEMP_FOOD } as never);
+		await db.recipeIngredients.bulkPut([
+			{ id: 'i1', recipeId: 'r', foodId: TEMP_FOOD, quantity: 50 },
+			{ id: 'i2', recipeId: 'r', foodId: 'other', quantity: 10 }
+		] as never);
+
+		await remapLocalId('foods', TEMP_FOOD, SERVER_FOOD);
+
+		expect(await db.foodEntries.get('e1')).toMatchObject({ foodId: SERVER_FOOD });
+		expect(await db.recipeIngredients.get('i1')).toEqual({
+			id: 'i1',
+			recipeId: 'r',
+			foodId: SERVER_FOOD,
+			quantity: 50
+		});
+		expect(await db.recipeIngredients.get('i2')).toMatchObject({ foodId: 'other' });
 	});
 
 	test('moves a recipe row and repoints entries and ingredients', async () => {
@@ -252,6 +370,12 @@ describe('remapLocalId', () => {
 	});
 
 	test('ignores tables it does not know', async () => {
+		await db.foods.put({ id: TEMP_FOOD, name: 'F' } as never);
+		await db.reminders.put({ id: TEMP_FOOD, kind: 'weight' } as never);
+
 		await expect(remapLocalId('userGoals', TEMP_FOOD, SERVER_FOOD)).resolves.toBeUndefined();
+
+		expect(await db.foods.get(TEMP_FOOD)).toBeDefined();
+		expect(await db.reminders.get(TEMP_FOOD)).toBeDefined();
 	});
 });

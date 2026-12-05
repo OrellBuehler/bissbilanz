@@ -6,7 +6,15 @@ import type { DexieRecipe, DexieRecipeIngredient, DexieRecipeStep } from '$lib/d
 import { api } from '$lib/api/client';
 import { enqueue, pendingIdsFor } from '$lib/stores/offline-queue';
 import { normalizeLabels } from '$lib/labels';
-import { refreshTable, withOfflineFallback } from './base';
+import { sentWriteHeaders } from '$lib/utils/api';
+import {
+	isRetryableStatus,
+	mustQueue,
+	refreshTable,
+	reportRejection,
+	retryMeta,
+	withOfflineFallback
+} from './base';
 
 function allRecipes() {
 	return liveQuery(() => db.recipes.orderBy('name').toArray());
@@ -32,6 +40,12 @@ const toStepRows = (recipeId: string, steps: StepInput[]): DexieRecipeStep[] =>
 		text: step.text,
 		imageUrl: step.imageUrl ?? null
 	}));
+
+async function dropLocal(recipeId: string) {
+	await db.recipes.delete(recipeId);
+	await db.recipeIngredients.where('recipeId').equals(recipeId).delete();
+	await db.recipeSteps.where('recipeId').equals(recipeId).delete();
+}
 
 async function replaceLocalSteps(recipeId: string, rows: DexieRecipeStep[]) {
 	await db.recipeSteps.where('recipeId').equals(recipeId).delete();
@@ -200,13 +214,11 @@ async function create(recipe: Record<string, unknown>): Promise<MutationResult> 
 				// The server assigns its own id: move the optimistic row (and its
 				// ingredients and steps) onto it instead of keeping both.
 				const serverId = (data.recipe.id as string | undefined) ?? id;
-				if (serverId !== id) {
-					await db.recipes.delete(id);
-					await db.recipeIngredients.where('recipeId').equals(id).delete();
-					await db.recipeSteps.where('recipeId').equals(id).delete();
-				}
+				if (serverId !== id) await dropLocal(id);
 				await putRecipeWithIngredients(serverId, data.recipe);
 			},
+			revert: () => dropLocal(id),
+			quiet: true,
 			method: 'POST',
 			url: '/api/recipes',
 			body: recipe,
@@ -298,11 +310,11 @@ async function duplicate(id: string, name: string): Promise<DuplicateRecipeResul
 			onSuccess: async (data) => {
 				// Move the optimistic row onto the server-assigned id so it's
 				// reachable under one consistent key afterward.
-				await db.recipes.delete(localId);
-				await db.recipeIngredients.where('recipeId').equals(localId).delete();
-				await db.recipeSteps.where('recipeId').equals(localId).delete();
+				await dropLocal(localId);
 				await putRecipeWithIngredients(data.recipe.id as string, data.recipe);
 			},
+			revert: () => dropLocal(localId),
+			quiet: true,
 			method: 'POST',
 			url: '/api/recipes',
 			body: payload,
@@ -353,6 +365,8 @@ async function update(id: string, recipe: Record<string, unknown>): Promise<Muta
 			onSuccess: async (data) => {
 				await putRecipeWithIngredients(id, data.recipe);
 			},
+			revert: () => refreshById(id),
+			quiet: true,
 			method: 'PATCH',
 			url: `/api/recipes/${id}`,
 			body: recipe,
@@ -387,6 +401,7 @@ async function setLabels(id: string, labels: string[]): Promise<string[]> {
 				await db.recipes.update(id, { labels: data.labels });
 				dropped = data.dropped;
 			},
+			revert: () => refreshById(id),
 			method: 'PUT',
 			url: `/api/recipes/${id}/labels`,
 			body: { labels },
@@ -407,7 +422,8 @@ type DeleteRecipeResult =
  * option: the entries have to be removed or changed explicitly first.
  */
 async function deleteRecipe(id: string): Promise<DeleteRecipeResult> {
-	if (browser && navigator.onLine === false) {
+	const startedAt = Date.now();
+	if (await mustQueue()) {
 		await queueDelete(id);
 		return { status: 'queued' };
 	}
@@ -419,36 +435,38 @@ async function deleteRecipe(id: string): Promise<DeleteRecipeResult> {
 		if ((error as { error?: string } | undefined)?.error === 'has_entries') {
 			return { status: 'blocked', entryCount: (error as { entryCount?: number }).entryCount ?? 0 };
 		}
-		if (response.ok) {
-			await db.recipes.delete(id);
-			await db.recipeIngredients.where('recipeId').equals(id).delete();
-			await db.recipeSteps.where('recipeId').equals(id).delete();
+		if (response.ok || response.status === 404 || response.status === 410) {
+			await dropLocal(id);
 			return { status: 'deleted' };
 		}
-		// Any other failure (e.g. a stale-delete LWW conflict) — a refresh will
-		// reconcile the local copy with whatever the server actually has.
+		if (isRetryableStatus(response.status)) {
+			await queueDelete(id, retryMeta(sentWriteHeaders(response), startedAt));
+			return { status: 'queued' };
+		}
+		// Rejected as it is (e.g. a stale-delete LWW conflict): a refresh puts
+		// back whatever the server actually has.
 		await refresh();
+		reportRejection('DELETE', response, error);
 		return { status: 'queued' };
 	} catch (err) {
 		if (typeof navigator === 'undefined' || navigator.onLine) {
 			Sentry.captureException(err, { extra: { context: 'recipe-service.remove' } });
 		}
-		await queueDelete(id);
+		await queueDelete(id, retryMeta(sentWriteHeaders(err), startedAt));
 		return { status: 'queued' };
 	}
 }
 
-async function queueDelete(id: string) {
-	await db.recipes.delete(id);
-	await db.recipeIngredients.where('recipeId').equals(id).delete();
-	await db.recipeSteps.where('recipeId').equals(id).delete();
+async function queueDelete(id: string, retry?: ReturnType<typeof retryMeta>) {
+	await dropLocal(id);
 	await enqueue(
 		'DELETE',
 		`/api/recipes/${id}`,
 		{},
 		{
 			affectedTable: 'recipes',
-			affectedId: id
+			affectedId: id,
+			...retry
 		}
 	);
 }

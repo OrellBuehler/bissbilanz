@@ -105,6 +105,32 @@ describe('urlToMeta', () => {
 			affectedId: undefined
 		});
 	});
+
+	test('maps reminders and fasts to their tables', () => {
+		expect(urlToMeta('/api/reminders/r1')).toEqual({
+			affectedTable: 'reminders',
+			affectedId: 'r1'
+		});
+		expect(urlToMeta('/api/fasts/s1')).toEqual({
+			affectedTable: 'fastingSessions',
+			affectedId: 's1'
+		});
+	});
+
+	test("addresses a day's properties by the date in the body or the query", () => {
+		expect(urlToMeta('/api/day-properties', { date: '2026-03-02', waterMl: 500 })).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: '2026-03-02'
+		});
+		expect(urlToMeta('/api/day-properties?date=2026-03-03')).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: '2026-03-03'
+		});
+		expect(urlToMeta('/api/day-properties', { date: 20260302 })).toEqual({
+			affectedTable: 'dayProperties',
+			affectedId: undefined
+		});
+	});
 });
 
 // ── isQueued helper ─────────────────────────────────────────────────────
@@ -183,6 +209,26 @@ describe('apiFetch', () => {
 			);
 			expect(isQueued(response)).toBe(true);
 			expect(response.status).toBe(200);
+		});
+
+		test("queues a day's properties under their date when offline", async () => {
+			setOnline(false);
+
+			await apiFetch('/api/day-properties', {
+				method: 'PUT',
+				body: JSON.stringify({ date: '2026-03-02', waterMl: 500 })
+			});
+			await apiFetch(
+				new Request('http://localhost/api/day-properties', {
+					method: 'PUT',
+					body: JSON.stringify({ date: '2026-03-03', notes: 'rest day' })
+				})
+			);
+
+			expect(vi.mocked(enqueue).mock.calls.map((call) => call[3])).toEqual([
+				{ affectedTable: 'dayProperties', affectedId: '2026-03-02' },
+				{ affectedTable: 'dayProperties', affectedId: '2026-03-03' }
+			]);
 		});
 
 		test('queues DELETE request when offline', async () => {
@@ -460,6 +506,35 @@ describe('apiFetch', () => {
 		test('sentWriteHeaders is empty for errors that were never tagged', () => {
 			expect(sentWriteHeaders(new Error('x'))).toEqual({});
 			expect(sentWriteHeaders(null)).toEqual({});
+		});
+
+		test.each([
+			['a string URL', (url: string) => apiFetch(url, { method: 'PATCH', body: '{}' })],
+			['a Request', (url: string) => apiFetch(new Request(url, { method: 'PATCH', body: '{}' }))]
+		])('a write sent as %s keeps the headers it was answered for', async (_, send) => {
+			setOnline(true);
+			const fetchSpy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockResolvedValueOnce(new Response('{}', { status: 503 }));
+
+			const response = await send('http://localhost/api/foods/f1');
+
+			const [input, init] = fetchSpy.mock.calls[0];
+			const headers =
+				input instanceof Request ? input.headers : new Headers((init as RequestInit).headers);
+			expect(sentWriteHeaders(response)).toEqual({
+				idempotencyKey: headers.get('idempotency-key'),
+				clientEditedAt: headers.get('x-client-edited-at')
+			});
+			expect(sentWriteHeaders(response).idempotencyKey).toBeTruthy();
+		});
+
+		test('a read keeps no write headers', async () => {
+			setOnline(true);
+			vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 503 }));
+
+			expect(sentWriteHeaders(await apiFetch('/api/foods'))).toEqual({});
+			expect(sentWriteHeaders(new Response(null, { status: 503 }))).toEqual({});
 		});
 	});
 });

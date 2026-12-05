@@ -26,6 +26,10 @@ export async function enqueue(
 		affectedId?: string;
 		idempotencyKey?: string;
 		clientEditedAt?: string;
+		retryCount?: number;
+		nextAttemptAt?: number;
+		/** When the write was started, if earlier than now: its place in the queue. */
+		createdAt?: number;
 	}
 ): Promise<void> {
 	if (!browser) return;
@@ -33,16 +37,43 @@ export async function enqueue(
 		method,
 		url,
 		body: JSON.stringify(body),
-		createdAt: Date.now(),
+		createdAt: meta?.createdAt ?? Date.now(),
 		affectedTable: meta?.affectedTable,
 		affectedId: meta?.affectedId,
 		// Stable across every retry → the server replays rather than re-applies.
 		idempotencyKey: meta?.idempotencyKey ?? crypto.randomUUID(),
 		// The moment the user made this edit, for last-write-wins resolution.
 		clientEditedAt: meta?.clientEditedAt ?? new Date().toISOString(),
-		retryCount: 0,
-		nextAttemptAt: 0
+		retryCount: meta?.retryCount ?? 0,
+		nextAttemptAt: meta?.nextAttemptAt ?? 0
 	});
+	// Nothing else nudges the loop for a write queued while online.
+	drainRequester?.();
+}
+
+let drainRequester: (() => void) | null = null;
+
+/** Registers the sync loop, asked to drain whenever a write is queued. */
+export function setDrainRequester(request: () => void): void {
+	drainRequester = request;
+}
+
+/** Whether a write is still waiting to go out; parked ones do not count. */
+export async function hasLiveWrites(): Promise<boolean> {
+	if (!browser) return false;
+	return (await db.syncQueue.filter((item) => !item.failedAt).first()) !== undefined;
+}
+
+const BASE_BACKOFF_MS = 2000;
+
+/** Delay before the Nth retry (1-based): doubling, plus up to a second of jitter. */
+export function backoffDelay(retryCount: number): number {
+	return BASE_BACKOFF_MS * 2 ** (retryCount - 1) + Math.floor(Math.random() * 1000);
+}
+
+/** Server errors and 408/425/429 mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
+export function isTransientStatus(status: number): boolean {
+	return status >= 500 || status === 408 || status === 425 || status === 429;
 }
 
 /**
@@ -134,7 +165,33 @@ export async function nextRetryAt(): Promise<number | null> {
 }
 
 /** Reason recorded on a queued item dead-lettered because it depends on one that failed. */
+// Stryker disable next-line all: evaluated on import
 export const DEPENDENCY_FAILED_REASON = 'depends on a change that failed';
+
+const pathSegments = (url: string) => new URL(url, 'http://localhost').pathname.split('/');
+
+/** A create: a POST for a row named by a client id that its URL does not contain. */
+function isCreate(item: QueuedRequest): boolean {
+	return (
+		item.method === 'POST' && !!item.affectedId && !pathSegments(item.url).includes(item.affectedId)
+	);
+}
+
+function containsValue(value: unknown, id: string): boolean {
+	if (value === id) return true;
+	return (
+		!!value && typeof value === 'object' && Object.values(value).some((v) => containsValue(v, id))
+	);
+}
+
+/** Whether `item` names the row `id` exactly: as its target, a URL path segment or a body value. */
+function references(item: QueuedRequest, id: string): boolean {
+	return (
+		item.affectedId === id ||
+		pathSegments(item.url).includes(id) ||
+		containsValue(JSON.parse(item.body), id)
+	);
+}
 
 /**
  * Marks `id` failed and returns every id dead-lettered as a result (itself
@@ -147,27 +204,54 @@ export async function markFailed(id: number, reason: string): Promise<number[]> 
 	const item = await db.syncQueue.get(id);
 	// Already dead-lettered by an earlier step of the same cascade (two
 	// dependents sharing one affectedId each try to sweep the other in).
-	if (item?.failedAt) return [];
+	if (!item || item.failedAt) return [];
 	await db.syncQueue.update(id, { failedAt: Date.now(), failureReason: reason });
 	const deadLettered = [id];
 
-	// A create's temp id lives on in every queued write that targets or
-	// references the row it made — an edit's URL, a delete's URL, an entry's
-	// foodId in its body, ... Once the create is dead, those can only ever
-	// fail too (the row they depend on never gets a real id), so dead-letter
-	// them now instead of letting each one fail on its own confusing 404/400.
-	const affectedId = item?.affectedId;
-	if (!affectedId) return deadLettered;
+	// Only a failed create strands other writes: its row never gets a server id,
+	// so every queued write naming its client id (an edit's URL, an entry's
+	// foodId, ...) can only fail too. A rejected edit, delete or day-properties
+	// write leaves the row, and everything else referring to it, valid.
+	if (!isCreate(item)) return deadLettered;
 	const dependents = await db.syncQueue
-		.filter(
-			(q) =>
-				!q.failedAt && q.id !== id && (q.url.includes(affectedId) || q.body.includes(affectedId))
-		)
+		.filter((q) => !q.failedAt && q.id !== id && references(q, item.affectedId!))
 		.toArray();
 	for (const dependent of dependents) {
 		deadLettered.push(...(await markFailed(dependent.id!, DEPENDENCY_FAILED_REASON)));
 	}
 	return deadLettered;
+}
+
+/**
+ * Earlier builds parked every queued write that mentioned a failed write's id,
+ * so a rejected food edit took the entries logging that food down with it and
+ * a rejected day-properties write the whole day. Returns those to the queue:
+ * a dependent stays parked only while a failed create it names is parked.
+ */
+export async function releaseStrandedDependents(): Promise<number> {
+	if (!browser) return 0;
+	const failed = await db.syncQueue.where('failedAt').above(0).toArray();
+	const released = new Set<number>();
+	let changed = true;
+	while (changed) {
+		changed = false;
+		const creates = failed.filter((q) => isCreate(q) && !released.has(q.id!));
+		for (const item of failed) {
+			if (item.failureReason !== DEPENDENCY_FAILED_REASON || released.has(item.id!)) continue;
+			if (creates.some((c) => c.id !== item.id && references(item, c.affectedId!))) continue;
+			released.add(item.id!);
+			changed = true;
+		}
+	}
+	if (released.size === 0) return 0;
+	await db.syncQueue
+		.where('id')
+		.anyOf([...released])
+		.modify((item) => {
+			delete item.failedAt;
+			delete item.failureReason;
+		});
+	return released.size;
 }
 
 export async function listFailed(): Promise<QueuedRequest[]> {

@@ -167,6 +167,7 @@ async function create(food: FoodCreate) {
 			if (data.food.id !== id) await db.foods.delete(id);
 			await db.foods.put(data.food as unknown as DexieFood);
 		},
+		revert: () => db.foods.delete(id),
 		method: 'POST',
 		url: '/api/foods',
 		body: food,
@@ -189,6 +190,7 @@ async function update(id: string, food: FoodUpdate) {
 			onSuccess: async (data) => {
 				await db.foods.put(data.food as unknown as DexieFood);
 			},
+			revert: () => refreshById(id),
 			method: 'PATCH',
 			url: `/api/foods/${id}`,
 			body: food,
@@ -221,6 +223,7 @@ async function setLabels(id: string, labels: string[]): Promise<string[]> {
 				await db.foods.update(id, { labels: data.labels });
 				dropped = data.dropped;
 			},
+			revert: () => refreshById(id),
 			method: 'PUT',
 			url: `/api/foods/${id}/labels`,
 			body: { labels },
@@ -239,7 +242,14 @@ async function deleteFood(id: string) {
 			api.DELETE('/api/foods/{id}', {
 				params: { path: { id } }
 			}),
-		{ method: 'DELETE', url: `/api/foods/${id}`, body: {}, affectedTable: 'foods', affectedId: id }
+		{
+			revert: () => refreshById(id),
+			method: 'DELETE',
+			url: `/api/foods/${id}`,
+			body: {},
+			affectedTable: 'foods',
+			affectedId: id
+		}
 	);
 }
 

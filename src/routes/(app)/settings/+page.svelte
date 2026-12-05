@@ -217,9 +217,13 @@
 
 	const addMealType = async () => {
 		if (!newName.trim()) return;
-		await api.POST('/api/meal-types', {
+		const { error } = await api.POST('/api/meal-types', {
 			body: { name: newName, sortOrder: mealTypes.length + 1 }
 		});
+		if (error) {
+			toast.error((error as { error?: string })?.error ?? m.settings_save_failed());
+			return;
+		}
 		const addedName = newName.trim();
 		newName = '';
 		await loadMealTypes();

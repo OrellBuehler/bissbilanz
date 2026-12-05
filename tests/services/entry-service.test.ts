@@ -20,7 +20,8 @@ vi.mock('$lib/api/client', () => ({
 	}
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
 	enqueue: vi.fn()
 }));
 
@@ -132,7 +133,14 @@ describe('entryService.update — moving an entry to a different date', () => {
 				date: '2026-01-05',
 				eatenAt: '2026-01-05T08:00:00.000Z'
 			},
-			{ affectedTable: 'foodEntries', affectedId: 'e1', idempotencyKey: 'key-1' }
+			{
+				affectedTable: 'foodEntries',
+				affectedId: 'e1',
+				idempotencyKey: 'key-1',
+				retryCount: 1,
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
+			}
 		);
 	});
 });

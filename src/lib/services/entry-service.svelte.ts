@@ -137,10 +137,11 @@ async function create(entry: {
 		createdAt: now
 	});
 
-	await withOfflineFallback(() => api.POST('/api/entries', { body: entry }), {
+	return withOfflineFallback(() => api.POST('/api/entries', { body: entry }), {
 		onSuccess: () => {
 			refresh(entry.date).catch((err) => Sentry.captureException(err));
 		},
+		revert: () => refresh(entry.date),
 		method: 'POST',
 		url: '/api/entries',
 		body: entry,
@@ -214,6 +215,10 @@ async function update(
 			onSuccess: () => {
 				refresh(date).catch((err) => Sentry.captureException(err));
 			},
+			revert: async () => {
+				await refresh(date);
+				if (existing && existing.date !== date) await refresh(existing.date);
+			},
 			method: 'PATCH',
 			url: `/api/entries/${id}`,
 			body: entry,
@@ -238,6 +243,7 @@ async function del(id: string) {
 			onSuccess: () => {
 				refresh(date).catch((err) => Sentry.captureException(err));
 			},
+			revert: () => refresh(date),
 			method: 'DELETE',
 			url: `/api/entries/${id}`,
 			body: {},

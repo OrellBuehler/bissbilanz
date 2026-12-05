@@ -17,7 +17,8 @@ vi.mock('$lib/api/client', () => ({
 	}
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
 	enqueue: vi.fn(),
 	pendingIdsFor: vi.fn(async () => new Set<string>())
 }));
@@ -85,7 +86,14 @@ describe('recipeService.setLabels', () => {
 			'PUT',
 			'/api/recipes/r2/labels',
 			{ labels: ['Pastas', 'noodle'] },
-			{ affectedTable: 'recipes', affectedId: 'r2', idempotencyKey: 'key-1' }
+			{
+				affectedTable: 'recipes',
+				affectedId: 'r2',
+				idempotencyKey: 'key-1',
+				retryCount: 1,
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
+			}
 		);
 		expect(await db.recipes.where('labels').equals('pasta').primaryKeys()).toEqual(['r2']);
 	});
