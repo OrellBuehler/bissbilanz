@@ -9,6 +9,8 @@ import androidx.test.rule.GrantPermissionRule
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ScannerTestSeam
 import com.bissbilanz.android.waitForNode
+import com.bissbilanz.api.BissbilanzApi
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +27,9 @@ class BarcodeWorkflowTest : WorkflowTest() {
         val barcode = "29" + (1..11).joinToString("") { Random.nextInt(10).toString() }
         val food =
             TestFood(unique("E2E Yogurt"), calories = 120.0, protein = 9.0, carbs = 8.0, fat = 5.0, fiber = 0.0, barcode = barcode)
-        seedFood(food)
+        val id = seedFood(food)
+        val known = runBlocking { koin.get<BissbilanzApi>().getFoodByBarcode(barcode) }
+        check(known?.id == id) { "The app's API finds ${known?.name} (${known?.id}) for the barcode of ${food.name} ($id)" }
         val goals = TestServer.goals()
         val baseline = TestServer.dayTotals(today)
 

@@ -1,5 +1,7 @@
 package com.bissbilanz.android.workflow
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.os.ParcelFileDescriptor
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
@@ -416,7 +418,7 @@ abstract class WorkflowTest {
     protected fun awaitServer(
         description: String,
         condition: () -> Boolean,
-    ) = waitFor(description, SYNC_TIMEOUT_MILLIS, condition)
+    ) = waitFor(description, SYNC_TIMEOUT_MILLIS, condition = condition)
 
     /** Waits for the server to hold exactly one entry named [name] today that satisfies [check], and returns it. */
     protected fun awaitServerEntry(
@@ -440,8 +442,19 @@ abstract class WorkflowTest {
         shell("svc data $state")
         val connectivity = koin.get<ConnectivityProvider>()
         val direction = if (enabled) "up" else "down"
-        waitFor("the app to see the network go $direction", NETWORK_TIMEOUT_MILLIS) { connectivity.isOnline.value == enabled }
-        if (enabled) waitFor("the server to answer again", NETWORK_TIMEOUT_MILLIS) { TestServer.isReachable() }
+        waitFor("the app to see the network go $direction", NETWORK_TIMEOUT_MILLIS, ::systemNetworks) {
+            connectivity.isOnline.value == enabled
+        }
+        if (enabled) waitFor("the server to answer again", NETWORK_TIMEOUT_MILLIS, ::systemNetworks) { TestServer.isReachable() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun systemNetworks(): String {
+        val manager =
+            InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as ConnectivityManager
+        val networks = manager.allNetworks.joinToString { "$it ${manager.getNetworkCapabilities(it)}" }
+        return "the system's networks: [$networks], active: ${manager.activeNetwork}"
     }
 
     private fun shell(command: String) {
@@ -452,11 +465,12 @@ abstract class WorkflowTest {
     protected fun waitFor(
         description: String,
         timeoutMillis: Long = TIMEOUT_MILLIS,
+        details: () -> String = { "" },
         condition: () -> Boolean,
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out after $timeoutMillis ms waiting for $description" }
+            check(System.currentTimeMillis() < deadline) { "Timed out after $timeoutMillis ms waiting for $description. ${details()}" }
             Thread.sleep(POLL_MILLIS)
         }
     }

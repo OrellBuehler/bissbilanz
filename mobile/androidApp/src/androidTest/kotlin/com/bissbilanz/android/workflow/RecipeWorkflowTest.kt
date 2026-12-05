@@ -2,10 +2,12 @@ package com.bissbilanz.android.workflow
 
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bissbilanz.android.R
 import com.bissbilanz.android.awaitCondition
+import com.bissbilanz.android.ui.components.RecipeEditTestTags
 import com.bissbilanz.android.waitForNode
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,7 +65,7 @@ class RecipeWorkflowTest : WorkflowTest() {
         food: String,
         grams: Double,
     ) {
-        click(hasText(str(R.string.action_add)) and hasClickAction())
+        click(hasTestTag(RecipeEditTestTags.ADD_INGREDIENT) and hasClickAction(), scroll = true)
         compose.waitForNode(hasText(str(R.string.recipe_edit_add_ingredient)))
         typeInto(hasText(str(R.string.food_search_placeholder)), food)
         click(pickRow(food))
