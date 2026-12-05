@@ -195,7 +195,7 @@ enum FastingFormatting {
     /// "21:00" when the instant is today, otherwise the date and the time.
     @MainActor
     static func startLabel(_ date: Date) -> String {
-        if Calendar.current.isDateInToday(date) {
+        if date.isToday {
             return DateFormatting.timeString(from: date)
         }
         return "\(LedgerDateFormat.day(date)) \(DateFormatting.timeString(from: date))"
