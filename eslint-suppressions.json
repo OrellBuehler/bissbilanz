@@ -470,19 +470,6 @@
 			"count": 1
 		}
 	},
-	"tests/utils/offline-queue-enqueue.test.ts": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
-	"tests/utils/sync-listener.test.ts": {
-		"@typescript-eslint/no-misused-promises": {
-			"count": 2
-		},
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
 	"tests/utils/wake-lock.test.ts": {
 		"@typescript-eslint/no-misused-promises": {
 			"count": 2

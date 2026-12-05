@@ -271,11 +271,64 @@ describe('extractCreatedId', () => {
 		expect(extractCreatedId(null)).toBeNull();
 		expect(extractCreatedId('id')).toBeNull();
 	});
+
+	test('skips values that are not rows', () => {
+		expect(extractCreatedId({ queued: null, ok: true, entry: { id: 'x' } })).toBe('x');
+		expect(extractCreatedId({ warning: 'id', entry: { id: 'x' } })).toBe('x');
+	});
+
+	test('needs a non-empty string id', () => {
+		expect(extractCreatedId({ entry: { id: '' } })).toBeNull();
+		expect(extractCreatedId({ entry: { id: 42 } })).toBeNull();
+		expect(extractCreatedId({ entry: { foodId: 'y' } })).toBeNull();
+		expect(extractCreatedId({ entry: { id: '' }, food: { id: 'f' } })).toBe('f');
+	});
 });
 
 describe('remapLocalId', () => {
 	beforeEach(async () => {
 		await Promise.all(db.tables.map((t) => t.clear()));
+	});
+
+	test.each([
+		['weightEntries', { weightKg: 80 }],
+		['sleepEntries', { durationMinutes: 420 }],
+		['customMealTypes', { name: 'Brunch' }],
+		['reminders', { kind: 'weight', time: '07:30' }]
+	])('moves a %s row to the server id', async (name, fields) => {
+		const rows = (db as unknown as Record<string, typeof db.foods>)[name];
+		await rows.put({ id: TEMP_FOOD, ...fields } as never);
+
+		await remapLocalId(name, TEMP_FOOD, SERVER_FOOD);
+
+		expect(await rows.get(TEMP_FOOD)).toBeUndefined();
+		expect(await rows.get(SERVER_FOOD)).toEqual({ id: SERVER_FOOD, ...fields });
+	});
+
+	test('creates no row when the temp row is already gone', async () => {
+		await remapLocalId('foods', TEMP_FOOD, SERVER_FOOD);
+
+		expect(await db.foods.count()).toBe(0);
+	});
+
+	test('repoints entries and recipe ingredients at the server food id', async () => {
+		await db.foods.put({ id: TEMP_FOOD, name: 'F' } as never);
+		await db.foodEntries.put({ id: 'e1', foodId: TEMP_FOOD } as never);
+		await db.recipeIngredients.bulkPut([
+			{ id: 'i1', recipeId: 'r', foodId: TEMP_FOOD, quantity: 50 },
+			{ id: 'i2', recipeId: 'r', foodId: 'other', quantity: 10 }
+		] as never);
+
+		await remapLocalId('foods', TEMP_FOOD, SERVER_FOOD);
+
+		expect(await db.foodEntries.get('e1')).toMatchObject({ foodId: SERVER_FOOD });
+		expect(await db.recipeIngredients.get('i1')).toEqual({
+			id: 'i1',
+			recipeId: 'r',
+			foodId: SERVER_FOOD,
+			quantity: 50
+		});
+		expect(await db.recipeIngredients.get('i2')).toMatchObject({ foodId: 'other' });
 	});
 
 	test('moves a recipe row and repoints entries and ingredients', async () => {
@@ -313,6 +366,12 @@ describe('remapLocalId', () => {
 	});
 
 	test('ignores tables it does not know', async () => {
+		await db.foods.put({ id: TEMP_FOOD, name: 'F' } as never);
+		await db.reminders.put({ id: TEMP_FOOD, kind: 'weight' } as never);
+
 		await expect(remapLocalId('userGoals', TEMP_FOOD, SERVER_FOOD)).resolves.toBeUndefined();
+
+		expect(await db.foods.get(TEMP_FOOD)).toBeDefined();
+		expect(await db.reminders.get(TEMP_FOOD)).toBeDefined();
 	});
 });

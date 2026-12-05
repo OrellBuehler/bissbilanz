@@ -91,6 +91,41 @@ describe('enqueue', () => {
 		expect(items[0].body).toBe('{}');
 	});
 
+	test('keeps the idempotency key and edit time of a write that already went out once', async () => {
+		await enqueue(
+			'PATCH',
+			'/api/foods/f1',
+			{ name: 'Apple' },
+			{ idempotencyKey: 'key-1', clientEditedAt: '2026-03-01T08:00:00.000Z' }
+		);
+
+		const [item] = await db.syncQueue.toArray();
+		expect(item.idempotencyKey).toBe('key-1');
+		expect(item.clientEditedAt).toBe('2026-03-01T08:00:00.000Z');
+	});
+
+	test('stamps a new key and the current time otherwise, due at once', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(Date.UTC(2026, 2, 2, 12, 0, 0));
+		try {
+			await enqueue('POST', '/api/foods', { name: 'A' });
+			await enqueue('POST', '/api/foods', { name: 'B' });
+		} finally {
+			vi.useRealTimers();
+		}
+
+		const [a, b] = await db.syncQueue.toArray();
+		expect(a.idempotencyKey).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+		);
+		expect(b.idempotencyKey).not.toBe(a.idempotencyKey);
+		expect(a).toMatchObject({
+			clientEditedAt: '2026-03-02T12:00:00.000Z',
+			retryCount: 0,
+			nextAttemptAt: 0
+		});
+	});
+
 	test('auto-increments id', async () => {
 		await enqueue('POST', '/api/foods', { name: 'A' });
 		await enqueue('POST', '/api/foods', { name: 'B' });
@@ -121,6 +156,24 @@ describe('drainQueue', () => {
 	test('returns empty array when queue is empty', async () => {
 		const items = await drainQueue();
 		expect(items).toEqual([]);
+	});
+
+	test('an item whose backoff ends this very moment is due', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(10_000);
+		try {
+			await db.syncQueue.bulkAdd([
+				{ method: 'POST', url: '/api/a', body: '{}', createdAt: 1, nextAttemptAt: 10_000 },
+				{ method: 'POST', url: '/api/b', body: '{}', createdAt: 2, nextAttemptAt: 10_001 },
+				{ method: 'POST', url: '/api/c', body: '{}', createdAt: 3, nextAttemptAt: 0 }
+			]);
+
+			const items = await drainQueue();
+
+			expect(items.map((i) => i.url)).toEqual(['/api/a']);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test('limits to 50 items', async () => {

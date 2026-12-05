@@ -30,8 +30,71 @@ describe('offline queue dead-letter', () => {
 		const [item] = await drainQueue();
 		await markFailed(item.id!, 'HTTP 500');
 		await retryFailed();
-		expect(await drainQueue()).toHaveLength(1);
+		const [retried] = await drainQueue();
+		expect(retried.failedAt).toBeUndefined();
+		expect(retried.failureReason).toBeUndefined();
 		expect(await countFailed()).toBe(0);
+	});
+
+	test('listFailed leaves out live items', async () => {
+		await enqueue('POST', '/api/entries', { a: 1 });
+		await enqueue('POST', '/api/foods', { b: 2 });
+		const [first] = await drainQueue();
+		await markFailed(first.id!, 'HTTP 422');
+
+		expect((await listFailed()).map((f) => f.url)).toEqual(['/api/entries']);
+	});
+
+	test('parking an item twice keeps the first reason and parks nothing more', async () => {
+		await enqueue(
+			'POST',
+			'/api/entries',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'temp-1' }
+		);
+		const [item] = await drainQueue();
+		await markFailed(item.id!, 'HTTP 422');
+
+		expect(await markFailed(item.id!, 'HTTP 500')).toEqual([]);
+		expect((await listFailed()).map((f) => f.failureReason)).toEqual(['HTTP 422']);
+	});
+
+	test('parking an item that is no longer queued leaves the queue alone', async () => {
+		await enqueue('POST', '/api/entries', {});
+		const [item] = await drainQueue();
+		await db.syncQueue.clear();
+
+		await markFailed(item.id!, 'HTTP 400');
+
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('the cascade follows a temp id named only in a body, and on through the chain', async () => {
+		await enqueue(
+			'POST',
+			'/api/foods',
+			{ name: 'Skyr' },
+			{ affectedTable: 'foods', affectedId: 'temp-food' }
+		);
+		await enqueue(
+			'POST',
+			'/api/entries',
+			{ foodId: 'temp-food', servings: 1 },
+			{ affectedTable: 'foodEntries', affectedId: 'temp-entry' }
+		);
+		await enqueue(
+			'PATCH',
+			'/api/entries/temp-entry',
+			{ servings: 2 },
+			{ affectedTable: 'foodEntries', affectedId: 'temp-entry' }
+		);
+		await enqueue('POST', '/api/entries', { foodId: 'other', servings: 1 });
+
+		const [create] = await drainQueue();
+		const deadLettered = await markFailed(create.id!, 'HTTP 400');
+
+		expect(deadLettered).toHaveLength(3);
+		expect((await drainQueue()).map((i) => i.body)).toEqual(['{"foodId":"other","servings":1}']);
 	});
 
 	test('discardFailed deletes only parked items', async () => {
