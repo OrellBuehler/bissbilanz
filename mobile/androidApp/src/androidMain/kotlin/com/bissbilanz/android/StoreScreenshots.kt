@@ -13,6 +13,7 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -209,12 +210,15 @@ object StoreScreenshots {
         NavTabPrefs(context).setTabs(listOf("foods", "insights", "weight"))
     }
 
-    /** Seeds on the first launch, then opens the requested screen. Logs `ready` when done. */
+    /**
+     * Seeds on the first launch, then opens the requested screen. Logs `ready` when done; the
+     * returned job completes then too (the JVM screenshot tests wait on it).
+     */
     fun start(
         context: Context,
         intent: Intent,
-    ) {
-        if (!BuildConfig.DEBUG) return
+    ): Job? {
+        if (!BuildConfig.DEBUG) return null
         val screen = intent.getStringExtra(EXTRA_SCREEN).orEmpty()
         val insightsTabName = intent.getStringExtra(EXTRA_INSIGHTS_TAB)
         val query = intent.getStringExtra(EXTRA_QUERY)
@@ -223,7 +227,7 @@ object StoreScreenshots {
                 .language == "de"
         val koin = KoinJavaComponent.getKoin()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        koin.get<CoroutineScope>().launch {
+        return koin.get<CoroutineScope>().launch {
             try {
                 if (!prefs.getBoolean(KEY_SEEDED, false)) {
                     val ids = StoreScreenshotSeed.seed(koin, german)

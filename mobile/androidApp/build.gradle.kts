@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.sentry)
     alias(libs.plugins.kover)
+    alias(libs.plugins.roborazzi)
 }
 
 val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")
@@ -169,6 +170,8 @@ android {
         testImplementation(libs.turbine)
         testImplementation(libs.compose.ui.test.junit4)
         testImplementation(libs.robolectric)
+        testImplementation(libs.roborazzi)
+        testImplementation(libs.roborazzi.compose)
         testImplementation(libs.navigation.testing)
         debugImplementation(libs.compose.ui.test.manifest)
         androidTestImplementation(platform(libs.compose.bom))
@@ -176,6 +179,10 @@ android {
         androidTestImplementation(libs.test.runner)
         androidTestImplementation(libs.test.rules)
     }
+}
+
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }
 
 sentry {

@@ -401,15 +401,8 @@ class InsightsViewModel(
         dataJob?.cancel()
         dataJob =
             viewModelScope.launch {
-                val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-                val days =
-                    when (selectedRange.value) {
-                        0 -> 7
-                        1 -> 30
-                        else -> 90
-                    }
-                val startDate = today.minus(days, DateTimeUnit.DAY).toString()
-                val endDate = today.toString()
+                val days = RANGE_DAYS.getOrElse(selectedRange.value) { RANGE_DAYS.last() }
+                val (startDate, endDate) = dateRange()
 
                 try {
                     coroutineScope {

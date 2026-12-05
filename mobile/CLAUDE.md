@@ -29,4 +29,20 @@ cd mobile && ./gradlew :shared:ktlintCheck :androidApp:ktlintCheck
 - Token refresh (iOS `AuthManager`, shared `AuthManager.kt`): single-flight, and after a transient failure (429, 5xx, offline) block further refreshes for `Retry-After` or an exponential backoff. Only a 400/401/403 from the token endpoint ends the session. On iOS a refresh attempt must not publish `authState`: observers of `.authenticated` restart sync and bulk upload, which turned one 401 into hundreds of token requests a minute (BISSBILANZ-49)
 - The API is additive-only and the server deploys before the mobile builds that use a new field or endpoint — see `src/routes/api/CLAUDE.md`
 
+## Screenshot tests (Android)
+
+JVM screenshot tests (Roborazzi on Robolectric's native graphics, no emulator) live in `androidApp/src/test/kotlin/com/bissbilanz/android/screenshots/`, their goldens in `androidApp/src/test/screenshots/`: `components/` holds the Ledger building blocks in light and dark, `screens/` the main screens (Today, day log, Foods, Log food, food detail, the four Insights tabs, Settings, Weight, Fasting) in light and dark, six of them also in German. Screens that scroll are shot whole in light (`_full`, a 3600dp or 7000dp tall window) and at phone height in dark.
+
+```bash
+cd mobile && ./gradlew androidApp:verifyRoborazziDebug --tests 'com.bissbilanz.android.screenshots.*'   # compare with the goldens
+cd mobile && ./gradlew androidApp:recordRoborazziDebug --tests 'com.bissbilanz.android.screenshots.*'   # re-record them
+```
+
+- CI runs every Android unit test through `verifyRoborazziDebug`; a changed pixel fails the build and the diffs are uploaded as the `android-screenshot-diffs` artifact (locally `androidApp/build/outputs/roborazzi/*_compare.png`, with an HTML report in `androidApp/build/reports/roborazzi/`). Plain `testDebugUnitTest`, and the Kover coverage job, run the same tests without comparing anything.
+- Re-record in the same PR as an intended visual change to a Ledger block or a captured screen, and look at every changed PNG before committing it. A diff you did not mean is a regression, not a reason to re-record. Editing the demo data (`StoreScreenshotSeed`, `StoreScreenshotDiarySeed`) changes the goldens too.
+- A screenshot diff on a dependency PR (the weekly Gradle group bumps Compose, Material, Robolectric and Roborazzi): look at the `android-screenshot-diffs` artifact; if the change is rendering only, run the `Update Android Screenshot Goldens` workflow on the PR's branch (it commits the re-recorded goldens; re-run the checks afterwards, its push starts none).
+- Record on Linux x86_64 (WSL2 and the ubuntu CI runner render identically) or with that workflow. The tests fix everything else: the screens run the real Koin graph in Local mode on the store screenshot demo diary, with the clock stopped at Monday 30 Nov 2026 20:30 in Europe/Zurich and Open Food Facts stubbed (`SeededApp`); fonts are bundled. A capture waits until its texts show, the semantics tree is stable and two captures in a row are the same pixels.
+- A new screen is one `shot(...)` in `ScreenScreenshotTest` with texts that only show together once that screen's data has loaded; `whole = true` fails when the window cuts the screen off. Anything the app sends to `ErrorReporter` or `Failures` fails the test.
+- Renaming or deleting a shot leaves its old golden behind: delete it (CI fails on goldens no test captures). The update workflow records from scratch, so it drops them itself.
+
 iOS-specific rules (CI as the compile gate, Swift 6 concurrency, signing, Codable contract tests) live in `mobile/iosApp/CLAUDE.md`.

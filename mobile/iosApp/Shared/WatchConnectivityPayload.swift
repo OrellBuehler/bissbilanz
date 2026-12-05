@@ -35,7 +35,7 @@ struct WatchFoodRef: Codable, Identifiable, Hashable, Sendable {
 /// Latest weight plus a glanceable 7-day delta for the watch's Weight tab.
 /// Computed phone-side from the local weight history so it works offline and
 /// in Local mode (the server stats API isn't reachable from the watch).
-struct WatchWeightInfo: Codable, Sendable {
+struct WatchWeightInfo: Codable, Equatable, Sendable {
     let latestKg: Double?
     let latestDate: String?
     /// Latest weight minus the weight ~7 days earlier (kg). Negative = lost.
@@ -46,7 +46,7 @@ struct WatchWeightInfo: Codable, Sendable {
 
 /// Last night's sleep for the watch's Sleep tab. `quality` is 1–10 to match the
 /// phone's (and the server's) scale; `durationMinutes` is the total time asleep.
-struct WatchSleepInfo: Codable, Sendable {
+struct WatchSleepInfo: Codable, Equatable, Sendable {
     /// ISO day ("yyyy-MM-dd") the entry refers to.
     let date: String
     let durationMinutes: Int
@@ -60,7 +60,7 @@ struct WatchSleepInfo: Codable, Sendable {
 /// locale) and adds what the watch's tabs need that the widgets don't: the
 /// server-driven meal-type list, a recents list, the weight glance, and last
 /// night's sleep.
-struct WatchState: Codable, Sendable {
+struct WatchState: Codable, Equatable, Sendable {
     var snapshot: WidgetSnapshot
     /// Meal-type keys the watch offers in its log picker. Server-driven — the
     /// phone learns them from the synced log rather than hardcoding, so custom
@@ -132,6 +132,17 @@ struct WatchState: Codable, Sendable {
             sleep: sleep,
             privateCloudComputeEnabled: privateCloudComputeEnabled
         )
+    }
+
+    /// Whether this state may replace `current`. The phone sends the same
+    /// state twice — as the application context and, when the complication's
+    /// figures changed, as a complication transfer — and answers the watch's
+    /// own requests besides; the system delivers each independently, so an
+    /// older one can land after a newer one. All are stamped by the phone's
+    /// clock.
+    func supersedes(_ current: WatchState?) -> Bool {
+        guard let current else { return true }
+        return snapshot.generatedAt >= current.snapshot.generatedAt
     }
 }
 
@@ -214,8 +225,8 @@ struct WatchStateRequest: Codable {
 /// Dictionary keys for the plist-safe `[String: Any]` payloads WCSession
 /// transports. Each value is a JSON `Data` blob (see `WatchPayloadCodec`).
 enum WatchPayloadKey {
-    /// Phone → watch application context (and weight/sleep log replies): the
-    /// encoded `WatchState`.
+    /// Phone → watch application context, complication transfer (user info)
+    /// and weight/sleep log replies: the encoded `WatchState`.
     static let state = "state"
     /// Watch → phone message/user-info: the encoded `WatchLogRequest`.
     static let logRequest = "logRequest"
