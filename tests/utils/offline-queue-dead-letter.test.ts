@@ -325,6 +325,22 @@ describe('releasing writes parked by the old cascade', () => {
 		expect(await countFailed()).toBe(3);
 	});
 
+	test('returns the dependents of a create that is queued again, behind it', async () => {
+		await enqueue(
+			'POST',
+			'/api/foods',
+			{ name: 'Skyr' },
+			{ affectedTable: 'foods', affectedId: FOOD }
+		);
+		await park('POST', '/api/entries', { foodId: FOOD, date: DAY }, DEPENDENCY_FAILED_REASON, {
+			affectedTable: 'foodEntries',
+			affectedId: ENTRY
+		});
+
+		expect(await releaseStrandedDependents()).toBe(1);
+		expect((await drainQueue()).map((i) => i.url)).toEqual(['/api/foods', '/api/entries']);
+	});
+
 	test('leaves writes parked for their own reason alone', async () => {
 		await park('POST', '/api/entries', { foodId: FOOD, date: DAY }, 'HTTP 422', {
 			affectedTable: 'foodEntries',
