@@ -264,9 +264,9 @@ private struct WidgetCaloriesCaptions: View {
                 .padding(.top, 6)
         case .eatenGoal:
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(strings.eaten(strings.integer(calories.eaten)))
+                Text(caption(strings.eaten, calories.eaten))
                 Spacer(minLength: 0)
-                Text(strings.goal(strings.integer(calories.goal)))
+                Text(caption(strings.goal, calories.goal))
             }
             .ledgerType(WidgetType.label)
             .foregroundStyle(tone.secondary)
@@ -274,6 +274,16 @@ private struct WidgetCaloriesCaptions: View {
             .minimumScaleFactor(0.75)
             .padding(.top, 6)
         }
+    }
+
+    /// "2001 eaten" with the figure in mono.
+    private func caption(_ sentence: (String) -> String, _ value: Double) -> AttributedString {
+        let figure = strings.integer(value)
+        var text = AttributedString(sentence(figure))
+        if let range = text.range(of: figure) {
+            text[range].font = WidgetType.meta.font
+        }
+        return text
     }
 }
 

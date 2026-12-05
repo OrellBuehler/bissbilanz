@@ -495,11 +495,11 @@ struct LedgerHeroNumber: View {
             if leadingCaption != nil || trailingCaption != nil {
                 HStack(alignment: .firstTextBaseline) {
                     if let leadingCaption {
-                        Text(leadingCaption)
+                        Text(ChatNumberStyle.styled(leadingCaption, type: .label))
                     }
                     Spacer(minLength: 8)
                     if let trailingCaption {
-                        Text(trailingCaption)
+                        Text(ChatNumberStyle.styled(trailingCaption, type: .label))
                     }
                 }
                 .ledgerType(.label)
