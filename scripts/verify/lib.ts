@@ -57,3 +57,15 @@ export const ensureGenerated = async (): Promise<StepResult | null> => {
 		'bun run paraglide:compile && bunx svelte-kit sync'
 	]);
 };
+
+// A stopped Docker Desktop can leave `docker info` hanging, so give up after 10 seconds.
+export const dockerAvailable = () =>
+	Bun.spawnSync(['docker', 'info'], {
+		stdout: 'ignore',
+		stderr: 'ignore',
+		timeout: 10_000,
+		killSignal: 'SIGKILL'
+	}).exitCode === 0;
+
+export const syncFixturesStep = () =>
+	runStep('sync fixtures', ['bun', 'run', 'api:fixtures:sync:check']);

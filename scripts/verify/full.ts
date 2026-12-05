@@ -1,6 +1,13 @@
 // `bun run verify`: mirrors CI Quality plus API staleness, without rewriting
 // files (api:check only touches generated API artifacts, and only when stale).
-import { ensureGenerated, report, runStep, type StepResult } from './lib';
+import {
+	dockerAvailable,
+	ensureGenerated,
+	report,
+	runStep,
+	syncFixturesStep,
+	type StepResult
+} from './lib';
 
 const results: StepResult[] = [];
 
@@ -30,4 +37,10 @@ results.push(await runStep('unit tests', ['bun', '--bun', 'vitest', 'run']));
 console.log('running api:check...');
 results.push(await runStep('api:check', ['bun', 'run', 'api:check']));
 
-process.exit(report(results));
+const skipped: string[] = [];
+if (dockerAvailable()) {
+	console.log('running the sync fixture staleness check...');
+	results.push(await syncFixturesStep());
+} else skipped.push('sync fixtures (needs Docker; CI runs it)');
+
+process.exit(report(results, skipped));
