@@ -290,7 +290,7 @@ struct FoodFormValidatorTests {
         let iron = try clearedAndSent { $0.additionalValues["iron"] = "" }
         #expect(iron.0 == ["iron"])
         #expect(iron.1 == ["iron"])
-        let removed = try clearedAndSent { $0.additionalValues.removeValue(forKey: "vitaminB12") }
+        let removed = try clearedAndSent { _ = $0.additionalValues.removeValue(forKey: "vitaminB12") }
         #expect(removed.0 == ["vitaminB12"])
         #expect(removed.1 == ["vitaminB12"])
         let brand = try clearedAndSent { $0.brand = "  " }
