@@ -1,7 +1,6 @@
 package com.bissbilanz.util
 
-import com.bissbilanz.api.generated.model.FoodCreate
-import kotlinx.serialization.descriptors.PrimitiveKind
+import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -115,19 +114,11 @@ enum class DayPropertiesField(
 fun Collection<ClearableField>.jsonKeys(): List<String> = map { it.jsonKey }.sorted().distinct()
 
 /**
- * The keys of `FoodCreate` a food edit can empty: the brand, the barcode and every
- * nutrient (each optional number of the model). The Nutri-Score, NOVA group, additives,
- * ingredients text and photo are not on the edit form, so an edit never clears them.
+ * The keys of `FoodCreate` a food edit can empty: the brand, the barcode and the extended
+ * nutrients. The Nutri-Score, NOVA group, additives, ingredients text and photo are not on
+ * the edit form, so an edit never clears them.
  */
-val FOOD_CLEARABLE_KEYS: List<String> =
-    FoodCreate.serializer().descriptor.let { descriptor ->
-        val nutrients =
-            (0 until descriptor.elementsCount).filter {
-                val element = descriptor.getElementDescriptor(it)
-                element.isNullable && element.kind == PrimitiveKind.DOUBLE
-            }
-        listOf("brand", "barcode") + nutrients.map { descriptor.getElementName(it) }
-    }
+val FOOD_CLEARABLE_KEYS: List<String> = listOf("brand", "barcode") + EXTENDED_NUTRIENT_KEYS
 
 /**
  * The [FOOD_CLEARABLE_KEYS] that [before] holds a value for and [after] leaves empty. A
