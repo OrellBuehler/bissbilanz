@@ -103,6 +103,8 @@ enum SnapshotRenderer {
     /// The screen of the pinned iPhone, safe areas included. `whole` grows the
     /// window until no scroll view can scroll any more, so the image holds
     /// everything the screen shows, and fails if one still cuts content off.
+    /// The render server refuses windows that tall, so a whole screen is drawn
+    /// from its layers on the CPU (Ledger has no blur or glass it would miss).
     static func screen(_ view: some View, style: UIUserInterfaceStyle, whole: Bool = false) async throws -> UIImage {
         let scene = try windowScene()
         let controller = UIHostingController(rootView: view)
@@ -148,14 +150,14 @@ enum SnapshotRenderer {
             window.isHidden = true
             window.rootViewController = nil
         }
-        var image = try await settledImage(of: window)
+        var image = try await settledImage(of: window, fromLayers: whole)
         guard whole else { return image }
         for _ in 0 ..< growLimit {
             let hidden = hiddenHeight(in: window)
             guard hidden > 0.5, window.bounds.height < wholeHeightLimit else { break }
             window.frame.size.height = min(window.bounds.height + hidden.rounded(.up), wholeHeightLimit)
             window.layoutIfNeeded()
-            image = try await settledImage(of: window)
+            image = try await settledImage(of: window, fromLayers: true)
         }
         let hidden = hiddenHeight(in: window)
         if hidden > 0.5 {
@@ -177,7 +179,7 @@ enum SnapshotRenderer {
         return view.subviews.reduce(hidden) { max($0, hiddenHeight(in: $1)) }
     }
 
-    private static func settledImage(of window: UIWindow) async throws -> UIImage {
+    private static func settledImage(of window: UIWindow, fromLayers: Bool) async throws -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         format.opaque = true
@@ -188,8 +190,14 @@ enum SnapshotRenderer {
         try await Task.sleep(for: .milliseconds(500))
         while ContinuousClock.now < deadline {
             var drawn = false
-            let image = renderer.image { _ in
-                drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            let image = renderer.image { context in
+                if fromLayers {
+                    window.layoutIfNeeded()
+                    window.layer.render(in: context.cgContext)
+                    drawn = true
+                } else {
+                    drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                }
             }
             guard drawn, let data = image.pngData() else {
                 throw SnapshotRenderError.notDrawn
