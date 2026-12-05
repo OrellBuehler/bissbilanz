@@ -163,9 +163,10 @@ const writes: Record<string, Write> = {
 		table: 'dayProperties',
 		affectedId: (c) => c.request.query!.date
 	},
-	// No dependent: the web's temp-id remap does not cover the reminders table yet, so a
-	// reminder created offline keeps its client id locally until the next refresh.
-	'sync-response-post-api-reminders.json': { table: 'reminders' },
+	'sync-response-post-api-reminders.json': {
+		table: 'reminders',
+		dependent: editOf('/api/reminders', 'reminders')
+	},
 	'sync-response-patch-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
 	'sync-response-delete-api-reminders-id.json': { table: 'reminders', affectedId: pathId }
 };

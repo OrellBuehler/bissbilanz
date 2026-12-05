@@ -34,6 +34,8 @@ function rowTable(table: string): Table<{ id: string }, string> | null {
 			return db.sleepEntries as unknown as Table<{ id: string }, string>;
 		case 'customMealTypes':
 			return db.customMealTypes as unknown as Table<{ id: string }, string>;
+		case 'reminders':
+			return db.reminders as unknown as Table<{ id: string }, string>;
 		default:
 			return null;
 	}

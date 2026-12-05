@@ -45,6 +45,9 @@ const { db } = await import('$lib/db');
 const { enqueue } = await import('$lib/stores/offline-queue');
 const { syncQueue } = await import('$lib/stores/sync');
 const { extractCreatedId, remapLocalId } = await import('$lib/sync/temp-ids');
+const { reminderService } = await vi.importActual<
+	typeof import('$lib/services/reminder-service.svelte')
+>('$lib/services/reminder-service.svelte');
 
 const TEMP_FOOD = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SERVER_FOOD = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -196,6 +199,57 @@ describe('temp-id adoption during drain', () => {
 		const [left] = await db.syncQueue.toArray();
 		expect(left.url).toBe(`/api/foods/${SERVER_FOOD}`);
 		expect(left.retryCount).toBe(1);
+	});
+});
+
+describe('offline reminders', () => {
+	const TEMP_REMINDER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+	const SERVER_REMINDER = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+
+	beforeEach(async () => {
+		calls.length = 0;
+		await Promise.all(db.tables.map((t) => t.clear()));
+		vi.spyOn(crypto, 'randomUUID').mockReturnValueOnce(TEMP_REMINDER);
+		vi.stubGlobal('navigator', { onLine: false });
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	test('a reminder created offline moves to the server id, and so do later writes', async () => {
+		await reminderService.create({ kind: 'weight', time: '07:30' });
+		await reminderService.update(TEMP_REMINDER, { time: '08:00' });
+		vi.stubGlobal('navigator', { onLine: true });
+		vi.stubGlobal(
+			'fetch',
+			fetchMock((call) =>
+				call.method === 'POST'
+					? jsonResponse(201, { reminder: { id: SERVER_REMINDER, kind: 'weight' } })
+					: jsonResponse(200, { reminder: { id: SERVER_REMINDER } })
+			)
+		);
+
+		await syncQueue();
+
+		expect(calls.map((c) => [c.method, c.url])).toEqual([
+			['POST', '/api/reminders'],
+			['PATCH', `/api/reminders/${SERVER_REMINDER}`]
+		]);
+		expect(await db.reminders.get(TEMP_REMINDER)).toBeUndefined();
+		const [row] = await db.reminders.toArray();
+		expect(row).toMatchObject({ id: SERVER_REMINDER, kind: 'weight', time: '08:00' });
+
+		vi.stubGlobal('navigator', { onLine: false });
+		await reminderService.update(row.id, { enabled: false });
+		await reminderService.delete(row.id);
+
+		const queued = await db.syncQueue.orderBy('createdAt').toArray();
+		expect(queued.map((q) => [q.method, q.url, q.affectedId])).toEqual([
+			['PATCH', `/api/reminders/${SERVER_REMINDER}`, SERVER_REMINDER],
+			['DELETE', `/api/reminders/${SERVER_REMINDER}`, SERVER_REMINDER]
+		]);
 	});
 });
 
