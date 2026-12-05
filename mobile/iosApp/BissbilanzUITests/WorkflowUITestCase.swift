@@ -141,17 +141,21 @@ class WorkflowUITestCase: XCTestCase {
     }
 
     /// Drags the form until [element] sits in the upper half of the window, above where a bottom
-    /// action bar or the keyboard could cover it. The finger holds a text field: the content moves
-    /// with it, so a button under the finger would take the release as a tap (a drag from the
-    /// screen gutter opened the photo picker), while a text field at most takes the focus. The
-    /// keyboard such a focus brings up is closed before the next drag, which could land on a key.
+    /// action bar or the keyboard could cover it. The finger holds a plain text of the form: the
+    /// content moves with the finger, so a control under it takes the release as a tap (a drag
+    /// from the screen gutter opened the photo picker), and a drag that starts on a text field
+    /// does not scroll the form at all.
     func reveal(_ element: XCUIElement) {
         let window = app.windows.firstMatch.frame
         for _ in 0 ..< 4 where element.frame.midY > window.minY + window.height * 0.45 {
             dismissKeyboard()
-            guard let handle = dragHandle(in: window) else { return }
-            let distance = min(element.frame.midY - (window.minY + window.height * 0.3), window.height * 0.4)
-            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            guard let handle = dragHandle(for: element, in: window) else { return }
+            let distance = min(
+                element.frame.midY - (window.minY + window.height * 0.3),
+                handle.y - (window.minY + window.height * 0.1),
+                window.height * 0.4
+            )
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: handle.x, dy: handle.y))
             start.press(
                 forDuration: 0.1,
                 thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
@@ -161,16 +165,69 @@ class WorkflowUITestCase: XCTestCase {
         }
     }
 
-    /// The lowest text field the finger can reach above the bottom fifth of the window, where a
-    /// form's action bar sits. Fields of a screen under a sheet are in the tree too, but not
-    /// hittable.
-    private func dragHandle(in window: CGRect) -> XCUIElement? {
-        app.textFields.allElementsBoundByIndex
-            .map { ($0, $0.frame) }
-            .filter { $0.1.minY > window.minY + window.height * 0.1 && $0.1.maxY < window.minY + window.height * 0.8 }
-            .sorted { $0.1.midY > $1.1.midY }
-            .first { $0.0.isHittable }?
-            .0
+    /// The centre of the lowest static text in the scrolling container that holds [element], with
+    /// no control around it and clear of the bottom fifth of the window, where a form's action bar
+    /// sits. One snapshot of the tree, so a screen under a sheet does not count.
+    private func dragHandle(for element: XCUIElement, in window: CGRect) -> CGPoint? {
+        let screen: any XCUIElementSnapshot
+        let target: any XCUIElementSnapshot
+        do {
+            screen = try app.snapshot()
+            target = try element.snapshot()
+        } catch {
+            XCTFail("Could not read the screen to drag \(element) into view: \(error)")
+            return nil
+        }
+        guard let container = scrollContainer(holding: target, in: screen, enclosing: nil) else { return nil }
+        let band = (window.minY + window.height * 0.15) ... (window.minY + window.height * 0.8)
+        return plainTexts(in: container)
+            .filter { band.contains($0.minY) && band.contains($0.maxY) }
+            .max { $0.midY < $1.midY }
+            .map { CGPoint(x: $0.midX, y: $0.midY) }
+    }
+
+    private func scrollContainer(
+        holding target: any XCUIElementSnapshot,
+        in node: any XCUIElementSnapshot,
+        enclosing: (any XCUIElementSnapshot)?
+    ) -> (any XCUIElementSnapshot)? {
+        if node.elementType == target.elementType, node.frame == target.frame,
+           node.identifier == target.identifier, node.label == target.label {
+            return enclosing
+        }
+        let nearest: (any XCUIElementSnapshot)? = Self.scrolls(node.elementType) ? node : enclosing
+        for child in node.children {
+            if let found = scrollContainer(holding: target, in: child, enclosing: nearest) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// The frames of the static texts under [node] that no control contains.
+    private func plainTexts(in node: any XCUIElementSnapshot) -> [CGRect] {
+        node.children.flatMap { child -> [CGRect] in
+            if Self.isControl(child.elementType) { return [] }
+            if child.elementType == .staticText { return [child.frame] }
+            return plainTexts(in: child)
+        }
+    }
+
+    nonisolated private static func scrolls(_ type: XCUIElement.ElementType) -> Bool {
+        switch type {
+        case .scrollView, .collectionView, .table: true
+        default: false
+        }
+    }
+
+    nonisolated private static func isControl(_ type: XCUIElement.ElementType) -> Bool {
+        switch type {
+        case .button, .link, .switch, .textField, .secureTextField, .textView, .searchField, .slider,
+             .stepper, .menuButton, .popUpButton, .segmentedControl, .picker, .datePicker:
+            true
+        default:
+            false
+        }
     }
 
     // MARK: Navigation
