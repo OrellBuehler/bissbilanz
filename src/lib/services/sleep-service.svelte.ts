@@ -68,6 +68,7 @@ async function create(entry: CreateSleepEntry): Promise<void> {
 				await db.sleepEntries.put(data.entry as DexieSleepEntry);
 			}
 		},
+		revert: refresh,
 		method: 'POST',
 		url: '/api/sleep',
 		body: entry,
@@ -94,6 +95,7 @@ async function update(id: string, entry: UpdateSleepEntry): Promise<void> {
 					await db.sleepEntries.put(data.entry as DexieSleepEntry);
 				}
 			},
+			revert: refresh,
 			method: 'PATCH',
 			url: `/api/sleep/${id}`,
 			body: entry,
@@ -112,6 +114,7 @@ async function deleteEntry(id: string): Promise<void> {
 				params: { path: { id } }
 			}),
 		{
+			revert: refresh,
 			method: 'DELETE',
 			url: `/api/sleep/${id}`,
 			body: {},

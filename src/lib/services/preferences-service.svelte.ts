@@ -91,21 +91,14 @@ async function update(prefs: PreferencesPatchBody): Promise<boolean> {
 		} as DexieUserPreferences);
 	}
 
-	let ok = true;
-	await withOfflineFallback(
-		async () => {
-			const result = await api.PATCH('/api/preferences', { body: prefs });
-			if (result.error) ok = false;
-			return result;
-		},
-		{
-			method: 'PATCH',
-			url: '/api/preferences',
-			body: prefs as Record<string, unknown>,
-			affectedTable: 'userPreferences'
-		}
-	);
-	return ok;
+	const result = await withOfflineFallback(() => api.PATCH('/api/preferences', { body: prefs }), {
+		revert: refresh,
+		method: 'PATCH',
+		url: '/api/preferences',
+		body: prefs as Record<string, unknown>,
+		affectedTable: 'userPreferences'
+	});
+	return result.status !== 'error';
 }
 
 // Reports the device's IANA timezone to the server so server-side analytics/MCP

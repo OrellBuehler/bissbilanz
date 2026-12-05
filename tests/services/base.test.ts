@@ -1,6 +1,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
 
-vi.mock('$lib/stores/offline-queue', () => ({
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
 	enqueue: vi.fn(),
 	pendingIdsFor: vi.fn(async () => new Set<string>())
 }));
@@ -103,7 +104,10 @@ describe('withOfflineFallback', () => {
 				affectedTable: 'x',
 				affectedId: '1',
 				idempotencyKey: 'key-1',
-				clientEditedAt: '2026-01-01T00:00:00.000Z'
+				clientEditedAt: '2026-01-01T00:00:00.000Z',
+				retryCount: 1,
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
 			}
 		);
 	});

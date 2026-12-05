@@ -1,199 +1,304 @@
 /**
- * Tests for the sync listener and refreshPendingCount patterns.
- *
- * Since sync.ts imports SvelteKit-specific modules ($app/env,
- * sync-state.svelte), we test the core listener patterns directly
- * rather than importing the module.
+ * startSyncListener() wires the drain to page load, the browser coming back online and
+ * the tab becoming visible again. Each test loads a fresh sync module (the listener
+ * starts once per page) against stub window/document event targets.
  */
 import 'fake-indexeddb/auto';
-import { describe, expect, test, beforeEach, vi, afterEach } from 'vitest';
-import { db } from '../../src/lib/db/index';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+vi.mock('@sentry/sveltekit', () => ({
+	captureException: vi.fn(),
+	captureMessage: vi.fn(),
+	addBreadcrumb: vi.fn()
+}));
+vi.mock('$lib/stores/sync-state.svelte', () => ({
+	setSyncing: vi.fn(),
+	setPendingCount: vi.fn(),
+	setFailedCount: vi.fn(),
+	setLastSyncedAt: vi.fn(),
+	addSyncError: vi.fn(),
+	clearSyncErrors: vi.fn(),
+	addSyncConflict: vi.fn(),
+	setAuthRequired: vi.fn()
+}));
+vi.mock('$lib/paraglide/messages', () => ({
+	sync_conflict_superseded: () => 'superseded',
+	sync_conflict_deleted: () => 'deleted',
+	sync_error_item: () => 'error item',
+	sync_error_gave_up: () => 'gave up',
+	sync_error_dependency: () => 'dependency'
+}));
+vi.mock('$lib/services/food-service.svelte', () => ({ foodService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/recipe-service.svelte', () => ({ recipeService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/goals-service.svelte', () => ({ goalsService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/preferences-service.svelte', () => ({
+	preferencesService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/supplement-service.svelte', () => ({
+	supplementService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/weight-service.svelte', () => ({ weightService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/meal-type-service.svelte', () => ({
+	mealTypeService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/favorites-service.svelte', () => ({
+	favoritesService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/reminder-service.svelte', () => ({
+	reminderService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/fasting-service.svelte', () => ({
+	fastingService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({
+	dayPropertiesService: { refresh: vi.fn() }
+}));
+
+const { db } = await import('$lib/db');
+const { enqueue } = await import('$lib/stores/offline-queue');
+
+let sent: string[];
+let win: EventTarget;
+let doc: EventTarget & { visibilityState: DocumentVisibilityState };
+let registered: string[];
+
+async function freshListener() {
+	vi.resetModules();
+	return (await import('$lib/stores/sync')).startSyncListener;
+}
+
+async function settle() {
+	for (let i = 0; i < 300; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+function recording<T extends EventTarget>(target: T): T {
+	const add = target.addEventListener.bind(target);
+	target.addEventListener = (...args: Parameters<EventTarget['addEventListener']>) => {
+		registered.push(args[0]);
+		add(...args);
+	};
+	return target;
+}
 
 beforeEach(async () => {
+	sent = [];
+	registered = [];
+	win = recording(new EventTarget());
+	doc = recording(Object.assign(new EventTarget(), { visibilityState: 'visible' as const }));
+	vi.stubGlobal('window', win);
+	vi.stubGlobal('document', doc);
+	vi.stubGlobal('navigator', { onLine: true });
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (url: string) => {
+			sent.push(url);
+			return new Response('{}', { status: 200 });
+		})
+	);
 	await Promise.all(db.tables.map((t) => t.clear()));
 });
 
-describe('startSyncListener pattern', () => {
-	let listeners: Map<string, EventListener[]>;
-	let mockAddEventListener: ReturnType<
-		typeof vi.fn<(event: string, handler: EventListener) => void>
-	>;
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
-	beforeEach(() => {
-		listeners = new Map();
-		mockAddEventListener = vi.fn<(event: string, handler: EventListener) => void>(
-			(event, handler) => {
-				const existing = listeners.get(event) ?? [];
-				existing.push(handler);
-				listeners.set(event, existing);
-			}
-		);
+describe('startSyncListener', () => {
+	test('sends what an earlier visit queued as soon as it starts', async () => {
+		await enqueue('PATCH', '/api/foods/f1', { name: 'Skyr' });
+		const startSyncListener = await freshListener();
+
+		startSyncListener();
+		await settle();
+
+		expect(sent).toEqual(['/api/foods/f1']);
+		expect(await db.syncQueue.count()).toBe(0);
 	});
 
-	test('registers online event listener', () => {
-		let started = false;
+	test('drains again when the browser comes back online', async () => {
+		const startSyncListener = await freshListener();
+		startSyncListener();
+		await settle();
+		await enqueue('PATCH', '/api/foods/f1', {});
 
-		function startSyncListener(win: {
-			addEventListener: (event: string, handler: EventListener) => void;
-		}) {
-			if (started) return;
-			started = true;
-			win.addEventListener('online', () => {});
-		}
+		win.dispatchEvent(new Event('online'));
+		await settle();
 
-		startSyncListener({ addEventListener: mockAddEventListener });
-
-		expect(mockAddEventListener).toHaveBeenCalledWith('online', expect.any(Function));
-		expect(listeners.get('online')).toHaveLength(1);
+		expect(sent).toEqual(['/api/foods/f1']);
+		expect(await db.syncQueue.count()).toBe(0);
 	});
 
-	test('does not re-register on second call', () => {
-		let started = false;
+	test('drains when the tab becomes visible, not when it is hidden', async () => {
+		const startSyncListener = await freshListener();
+		startSyncListener();
+		await settle();
+		await enqueue('PATCH', '/api/foods/f1', {});
 
-		function startSyncListener(win: {
-			addEventListener: (event: string, handler: EventListener) => void;
-		}) {
-			if (started) return;
-			started = true;
-			win.addEventListener('online', () => {});
-		}
+		doc.visibilityState = 'hidden';
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await settle();
+		expect(sent).toEqual([]);
 
-		const win = { addEventListener: mockAddEventListener };
-		startSyncListener(win);
-		startSyncListener(win);
-
-		expect(mockAddEventListener).toHaveBeenCalledTimes(1);
+		doc.visibilityState = 'visible';
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
 	});
 
-	test('online event triggers sync callback', async () => {
-		const syncFn = vi.fn().mockResolvedValue(3);
+	test('reports a pass that synced something, not one that found nothing', async () => {
 		const onSynced = vi.fn();
-		let started = false;
-
-		function startSyncListener(win: {
-			addEventListener: (event: string, handler: EventListener) => void;
-		}) {
-			if (started) return;
-			started = true;
-			win.addEventListener('online', async () => {
-				const count = await syncFn();
-				if (count > 0 && onSynced) onSynced();
-			});
-		}
-
-		startSyncListener({ addEventListener: mockAddEventListener });
-
-		// Simulate going online
-		const handler = listeners.get('online')![0];
-		await (handler as () => Promise<void>)();
-
-		expect(syncFn).toHaveBeenCalled();
-		expect(onSynced).toHaveBeenCalled();
-	});
-
-	test('online event does not call onSynced when sync count is 0', async () => {
-		const syncFn = vi.fn().mockResolvedValue(0);
-		const onSynced = vi.fn();
-		let started = false;
-
-		function startSyncListener(win: {
-			addEventListener: (event: string, handler: EventListener) => void;
-		}) {
-			if (started) return;
-			started = true;
-			win.addEventListener('online', async () => {
-				const count = await syncFn();
-				if (count > 0 && onSynced) onSynced();
-			});
-		}
-
-		startSyncListener({ addEventListener: mockAddEventListener });
-
-		const handler = listeners.get('online')![0];
-		await (handler as () => Promise<void>)();
-
-		expect(syncFn).toHaveBeenCalled();
+		const startSyncListener = await freshListener();
+		startSyncListener(onSynced);
+		await settle();
 		expect(onSynced).not.toHaveBeenCalled();
-	});
-});
 
-describe('refreshPendingCount pattern', () => {
-	test('returns current queue count from DB', async () => {
-		await db.syncQueue.add({
-			method: 'POST',
-			url: '/api/foods',
-			body: '{}',
-			createdAt: 1000
+		await enqueue('PATCH', '/api/foods/f1', {});
+		win.dispatchEvent(new Event('online'));
+		await settle();
+
+		expect(onSynced).toHaveBeenCalledTimes(1);
+	});
+
+	test('first returns writes the old cascade parked to the queue, then sends them', async () => {
+		await db.syncQueue.bulkAdd([
+			{
+				method: 'PATCH',
+				url: '/api/foods/f1',
+				body: '{"barcode":"1"}',
+				createdAt: 1,
+				affectedTable: 'foods',
+				affectedId: 'f1',
+				failedAt: 1,
+				failureReason: 'duplicate barcode'
+			},
+			{
+				method: 'POST',
+				url: '/api/entries',
+				body: '{"foodId":"f1"}',
+				createdAt: 2,
+				affectedTable: 'foodEntries',
+				affectedId: 'e1',
+				failedAt: 1,
+				failureReason: 'depends on a change that failed'
+			}
+		]);
+		const startSyncListener = await freshListener();
+
+		startSyncListener();
+		await settle();
+
+		expect(sent).toEqual(['/api/entries']);
+		expect((await db.syncQueue.toArray()).map((q) => q.url)).toEqual(['/api/foods/f1']);
+	});
+
+	test('still drains, and reports why, when the parked writes cannot be read', async () => {
+		await db.syncQueue.bulkAdd([
+			{
+				method: 'POST',
+				url: '/api/foods',
+				body: 'not json',
+				createdAt: 1,
+				affectedTable: 'foods',
+				affectedId: 'f1',
+				failedAt: 1,
+				failureReason: 'HTTP 400'
+			},
+			{
+				method: 'POST',
+				url: '/api/entries',
+				body: 'not json',
+				createdAt: 2,
+				failedAt: 1,
+				failureReason: 'depends on a change that failed'
+			},
+			{ method: 'PATCH', url: '/api/foods/f2', body: '{}', createdAt: 3 }
+		]);
+		const startSyncListener = await freshListener();
+		const Sentry = await import('@sentry/sveltekit');
+
+		startSyncListener();
+		await settle();
+
+		expect(sent).toEqual(['/api/foods/f2']);
+		expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([
+			[expect.any(SyntaxError), { extra: { context: 'sync.releaseStrandedDependents' } }]
+		]);
+	});
+
+	test('sends a write queued behind a backoff gate once the gate has passed', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+
+		await queue.enqueue(
+			'PATCH',
+			'/api/foods/f1',
+			{},
+			{ retryCount: 1, nextAttemptAt: Date.now() + 2000 }
+		);
+		await settle();
+		vi.advanceTimersByTime(2049);
+		await settle();
+		expect(sent).toEqual([]);
+
+		vi.advanceTimersByTime(1);
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
+		vi.useRealTimers();
+	});
+
+	test('sends a write queued while online at once', async () => {
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+
+		await queue.enqueue('PATCH', '/api/foods/f1', {});
+		await settle();
+
+		expect(sent).toEqual(['/api/foods/f1']);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('sends a write queued during a pass right after that pass', async () => {
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+		let answerFirst!: () => void;
+		vi.mocked(fetch).mockImplementationOnce(async (url) => {
+			sent.push(url as string);
+			await new Promise<void>((resolve) => (answerFirst = resolve));
+			return new Response('{}', { status: 200 });
 		});
-		await db.syncQueue.add({
-			method: 'DELETE',
-			url: '/api/foods/f1',
-			body: '{}',
-			createdAt: 2000
-		});
 
-		const count = await db.syncQueue.count();
-		expect(count).toBe(2);
+		await queue.enqueue('PATCH', '/api/foods/f1', {});
+		await settle();
+		await queue.enqueue('PATCH', '/api/foods/f2', {});
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
+
+		answerFirst();
+		await vi.waitFor(() => expect(sent).toEqual(['/api/foods/f1', '/api/foods/f2']));
+		await settle();
+		expect(await db.syncQueue.count()).toBe(0);
 	});
 
-	test('returns 0 when queue is empty', async () => {
-		const count = await db.syncQueue.count();
-		expect(count).toBe(0);
-	});
+	test('starting it again adds no second set of listeners', async () => {
+		const onSynced = vi.fn();
+		const startSyncListener = await freshListener();
 
-	test('reflects count after items are removed', async () => {
-		const id = await db.syncQueue.add({
-			method: 'POST',
-			url: '/api/foods',
-			body: '{}',
-			createdAt: 1000
-		});
-		await db.syncQueue.add({
-			method: 'POST',
-			url: '/api/entries',
-			body: '{}',
-			createdAt: 2000
-		});
+		startSyncListener();
+		startSyncListener(onSynced);
+		await settle();
 
-		await db.syncQueue.delete(id);
-
-		const count = await db.syncQueue.count();
-		expect(count).toBe(1);
-	});
-});
-
-describe('sync metadata updates', () => {
-	test('records lastSyncedAt per affected table', async () => {
-		const now = Date.now();
-		await db.syncMeta.put({ tableName: 'foods', lastSyncedAt: now });
-		await db.syncMeta.put({ tableName: 'foodEntries', lastSyncedAt: now });
-
-		const foodsMeta = await db.syncMeta.get('foods');
-		const entriesMeta = await db.syncMeta.get('foodEntries');
-
-		expect(foodsMeta?.lastSyncedAt).toBe(now);
-		expect(entriesMeta?.lastSyncedAt).toBe(now);
-	});
-
-	test('updates existing sync metadata', async () => {
-		const first = Date.now();
-		await db.syncMeta.put({ tableName: 'foods', lastSyncedAt: first });
-
-		const second = first + 60000;
-		await db.syncMeta.put({ tableName: 'foods', lastSyncedAt: second });
-
-		const meta = await db.syncMeta.get('foods');
-		expect(meta?.lastSyncedAt).toBe(second);
-	});
-
-	test('tracks multiple tables independently', async () => {
-		await db.syncMeta.put({ tableName: 'foods', lastSyncedAt: 1000 });
-		await db.syncMeta.put({ tableName: 'recipes', lastSyncedAt: 2000 });
-
-		const foods = await db.syncMeta.get('foods');
-		const recipes = await db.syncMeta.get('recipes');
-
-		expect(foods?.lastSyncedAt).toBe(1000);
-		expect(recipes?.lastSyncedAt).toBe(2000);
+		expect(registered).toEqual(['online', 'visibilitychange']);
+		await enqueue('PATCH', '/api/foods/f1', {});
+		win.dispatchEvent(new Event('online'));
+		await settle();
+		expect(onSynced).not.toHaveBeenCalled();
 	});
 });

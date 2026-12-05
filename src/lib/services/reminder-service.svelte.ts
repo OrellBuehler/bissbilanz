@@ -53,6 +53,7 @@ async function create(reminder: ReminderCreate): Promise<void> {
 			await db.reminders.delete(tempId);
 			await db.reminders.put(data.reminder as DexieReminder);
 		},
+		revert: refresh,
 		method: 'POST',
 		url: '/api/reminders',
 		body: reminder,
@@ -75,6 +76,7 @@ async function update(id: string, reminder: ReminderUpdate): Promise<void> {
 			onSuccess: async (data) => {
 				await db.reminders.put(data.reminder as DexieReminder);
 			},
+			revert: refresh,
 			method: 'PATCH',
 			url: `/api/reminders/${id}`,
 			body: reminder,
@@ -88,6 +90,7 @@ async function deleteReminder(id: string): Promise<void> {
 	await db.reminders.delete(id);
 
 	await withOfflineFallback(() => api.DELETE('/api/reminders/{id}', { params: { path: { id } } }), {
+		revert: refresh,
 		method: 'DELETE',
 		url: `/api/reminders/${id}`,
 		body: {},

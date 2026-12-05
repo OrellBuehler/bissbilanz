@@ -13,7 +13,7 @@
 		type RecipeSuggestion
 	} from '$lib/analytics/recipe-suggestions';
 	import { today } from '$lib/utils/dates';
-	import { api } from '$lib/api/client';
+	import { entryService } from '$lib/services/entry-service.svelte';
 	import { toast } from 'svelte-sonner';
 	import { onMount } from 'svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -110,20 +110,21 @@
 	};
 
 	const logEntry = async (suggestion: DisplaySuggestion, servings: number, mealType: string) => {
-		const { data, error } = await api.POST('/api/entries', {
-			body: { recipeId: suggestion.id, mealType, servings, date: today() }
+		const result = await entryService.create({
+			recipeId: suggestion.id,
+			mealType,
+			servings,
+			date: today()
 		});
-
-		if (error) return;
+		if (result.status === 'error') return;
+		const entryId = result.status === 'applied' ? result.data?.entry?.id : undefined;
 
 		toast.info(m.favorites_logged_toast({ name: suggestion.name, meal: mealLabel(mealType) }), {
-			action: data?.entry
+			action: entryId
 				? {
 						label: m.favorites_undo(),
 						onClick: async () => {
-							await api.DELETE('/api/entries/{id}', {
-								params: { path: { id: data.entry.id } }
-							});
+							await entryService.delete(entryId);
 							onEntryLogged();
 						}
 					}

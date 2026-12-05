@@ -51,6 +51,7 @@ async function create(entry: {
 				await db.weightEntries.put(data.entry as DexieWeightEntry);
 			}
 		},
+		revert: refresh,
 		method: 'POST',
 		url: '/api/weight',
 		body: entry,
@@ -78,6 +79,7 @@ async function update(
 					await db.weightEntries.put(data.entry as DexieWeightEntry);
 				}
 			},
+			revert: refresh,
 			method: 'PATCH',
 			url: `/api/weight/${id}`,
 			body: entry,
@@ -96,6 +98,7 @@ async function deleteEntry(id: string): Promise<void> {
 				params: { path: { id } }
 			}),
 		{
+			revert: refresh,
 			method: 'DELETE',
 			url: `/api/weight/${id}`,
 			body: {},

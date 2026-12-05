@@ -18,6 +18,7 @@
 	import { favoritesService } from '$lib/services/favorites-service.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
+	import { entryService } from '$lib/services/entry-service.svelte';
 	import * as Sentry from '@sentry/sveltekit';
 
 	type FavoriteItem = {
@@ -138,19 +139,15 @@
 		const body =
 			item.type === 'food' ? { ...base, foodId: item.id } : { ...base, recipeId: item.id };
 
-		const { data, error } = await api.POST('/api/entries', { body });
-
-		if (error) return;
+		const result = await entryService.create(body);
+		if (result.status === 'error') return;
+		const entryId = result.status === 'applied' ? result.data?.entry?.id : undefined;
 
 		toast.info(m.favorites_logged_toast({ name: item.name, meal: mealLabel(meal) }), {
-			action: data?.entry
+			action: entryId
 				? {
 						label: m.favorites_undo(),
-						onClick: async () => {
-							await api.DELETE('/api/entries/{id}', {
-								params: { path: { id: data.entry.id } }
-							});
-						}
+						onClick: () => entryService.delete(entryId)
 					}
 				: undefined,
 			duration: 5000

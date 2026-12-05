@@ -10,7 +10,10 @@ vi.mock('$lib/api/client', () => ({
 	}
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({ enqueue: vi.fn() }));
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
+	enqueue: vi.fn()
+}));
 
 const { foodService } = await import('../../src/lib/services/food-service.svelte');
 

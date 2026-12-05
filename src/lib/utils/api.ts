@@ -38,19 +38,33 @@ function applySyncHeaders(headers: Headers, isWrite: boolean): Headers {
  */
 export type SentWriteHeaders = { idempotencyKey?: string; clientEditedAt?: string };
 
-export function sentWriteHeaders(err: unknown): SentWriteHeaders {
-	const sent = (err as { sentWrite?: SentWriteHeaders } | null)?.sentWrite;
+/** Headers of each write's response, for a write the server answered with a retryable error. */
+const answeredWrites = new WeakMap<Response, SentWriteHeaders>();
+
+/** The headers a write was sent with, from its thrown error or its response. */
+export function sentWriteHeaders(source: unknown): SentWriteHeaders {
+	if (source instanceof Response) return answeredWrites.get(source) ?? {};
+	const sent = (source as { sentWrite?: SentWriteHeaders } | null)?.sentWrite;
 	return sent ?? {};
+}
+
+function sentWith(headers: Headers): SentWriteHeaders {
+	return {
+		idempotencyKey: headers.get(IDEMPOTENCY_KEY_HEADER) ?? undefined,
+		clientEditedAt: headers.get(CLIENT_EDITED_AT_HEADER) ?? undefined
+	};
 }
 
 function tagFailedWrite(err: unknown, headers: Headers): never {
 	if (err && typeof err === 'object') {
-		(err as { sentWrite?: SentWriteHeaders }).sentWrite = {
-			idempotencyKey: headers.get(IDEMPOTENCY_KEY_HEADER) ?? undefined,
-			clientEditedAt: headers.get(CLIENT_EDITED_AT_HEADER) ?? undefined
-		};
+		(err as { sentWrite?: SentWriteHeaders }).sentWrite = sentWith(headers);
 	}
 	throw err;
+}
+
+function tagAnsweredWrite(response: Response, headers: Headers, isWrite: boolean): Response {
+	if (isWrite) answeredWrites.set(response, sentWith(headers));
+	return response;
 }
 
 export async function apiFetch(input: Request | string, init?: RequestInit): Promise<Response> {
@@ -72,7 +86,7 @@ async function apiFetchRequest(request: Request): Promise<Response> {
 		}
 		const bodyText = await request.clone().text();
 		const body = bodyText ? JSON.parse(bodyText) : {};
-		const meta = urlToMeta(request.url);
+		const meta = urlToMeta(request.url, body);
 		await enqueue(method, request.url, body, meta);
 		return new Response(JSON.stringify({ queued: true }), {
 			status: 200,
@@ -86,7 +100,10 @@ async function apiFetchRequest(request: Request): Promise<Response> {
 			isWrite
 		);
 		try {
-			return await fetch(new Request(request, { headers }), { duplex: 'half' } as RequestInit);
+			const response = await fetch(new Request(request, { headers }), {
+				duplex: 'half'
+			} as RequestInit);
+			return tagAnsweredWrite(response, headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
 			throw err;
@@ -107,7 +124,7 @@ async function apiFetchString(url: string, options: RequestInit = {}): Promise<R
 		}
 
 		const body = typeof options.body === 'string' ? JSON.parse(options.body) : {};
-		const meta = urlToMeta(url);
+		const meta = urlToMeta(url, body);
 		await enqueue(method, url, body, meta);
 		return new Response(JSON.stringify({ queued: true }), {
 			status: 200,
@@ -121,7 +138,7 @@ async function apiFetchString(url: string, options: RequestInit = {}): Promise<R
 			isWrite
 		);
 		try {
-			return await fetch(url, { ...options, headers });
+			return tagAnsweredWrite(await fetch(url, { ...options, headers }), headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
 			throw err;
@@ -136,11 +153,18 @@ export function isQueued(response: Response): boolean {
 }
 
 export function urlToMeta(
-	url: string
+	url: string,
+	body?: Record<string, unknown>
 ): { affectedTable?: string; affectedId?: string } | undefined {
 	const parsed = new URL(url, 'http://localhost');
 	const parts = parsed.pathname.split('/').filter(Boolean);
 	if (parts.length < 2 || parts[0] !== 'api') return undefined;
+
+	// A day's properties are addressed by their date: in the body of a PUT, the query of a DELETE.
+	if (parts[1] === 'day-properties') {
+		const date = typeof body?.date === 'string' ? body.date : parsed.searchParams.get('date');
+		return { affectedTable: 'dayProperties', affectedId: date ?? undefined };
+	}
 
 	const tableMap: Record<string, string> = {
 		foods: 'foods',
@@ -151,7 +175,9 @@ export function urlToMeta(
 		'meal-types': 'customMealTypes',
 		supplements: 'supplements',
 		weight: 'weightEntries',
-		sleep: 'sleepEntries'
+		sleep: 'sleepEntries',
+		reminders: 'reminders',
+		fasts: 'fastingSessions'
 	};
 
 	const table = tableMap[parts[1]];

@@ -22,7 +22,6 @@
 	import LedgerRow from '$lib/components/ledger/LedgerRow.svelte';
 	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import Stepper from '$lib/components/ledger/Stepper.svelte';
-	import { api } from '$lib/api/client';
 	import { formatGrams, formatKcal, parseDecimalInput } from '$lib/utils/number';
 	import { getCurrentMealByTime } from '$lib/utils/meals';
 	import { mealLabel } from '$lib/utils/meal-label';
@@ -185,11 +184,7 @@
 		const next = !isFavorite;
 		favoriteOverride = next;
 		try {
-			await api.PATCH('/api/foods/{id}', {
-				params: { path: { id: food.id } },
-				body: { isFavorite: next }
-			});
-			await foodService.refreshById(food.id);
+			await foodService.update(food.id, { isFavorite: next });
 		} catch (err) {
 			Sentry.captureException(err, { extra: { foodId: food.id } });
 			toast.error(m.detail_save_failed());
