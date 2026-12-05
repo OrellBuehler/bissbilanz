@@ -17,6 +17,10 @@ import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.EntryField
+import com.bissbilanz.util.resolvedCalories
+import com.bissbilanz.util.resolvedCarbs
+import com.bissbilanz.util.resolvedName
+import com.bissbilanz.util.resolvedProtein
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -324,6 +328,73 @@ class EntryRepositoryTest {
             val after = repository.entriesByDateOnce("2024-01-15").first { it.id == "e1" }
             assertEquals(30.0, after.quickProtein)
             assertEquals("extra sauce", after.notes)
+        }
+
+    /**
+     * `/api/entries` resolves a quick entry's name and macros into the flat fields, and
+     * those win over the quick values when the day is totalled, so an edit that only
+     * changed the quick values kept showing the old ones until the next refresh.
+     */
+    @Test
+    fun editingAQuickEntryUpdatesItsResolvedNameAndMacros() =
+        runTest {
+            val quick =
+                Entry(
+                    id = "e1",
+                    date = "2024-01-15",
+                    mealType = "Lunch",
+                    servings = 2.0,
+                    quickName = "Kebab",
+                    quickCalories = 700.0,
+                    quickProtein = 30.0,
+                    foodName = "Kebab",
+                    calories = 700.0,
+                    protein = 30.0,
+                    carbs = 0.0,
+                    fat = 0.0,
+                    fiber = 0.0,
+                )
+            coEvery { api.getEntries("2024-01-15") } returns listOf(quick)
+            coEvery { syncQueue.all() } returns emptyList()
+            repository.refresh("2024-01-15")
+
+            repository.updateEntry(
+                "e1",
+                EntryUpdate(quickName = "Döner", quickCalories = 650.0, quickCarbs = 60.0),
+                cleared = setOf(EntryField.QUICK_PROTEIN),
+            )
+
+            val after = repository.entriesByDateOnce("2024-01-15").first { it.id == "e1" }
+            assertEquals("Döner", after.resolvedName())
+            assertEquals(1300.0, after.resolvedCalories())
+            assertEquals(0.0, after.resolvedProtein())
+            assertEquals(120.0, after.resolvedCarbs())
+        }
+
+    @Test
+    fun editingAFoodEntryKeepsItsResolvedMacros() =
+        runTest {
+            val logged =
+                Entry(
+                    id = "e1",
+                    foodId = "f1",
+                    date = "2024-01-15",
+                    mealType = "Lunch",
+                    servings = 1.0,
+                    foodName = "Rice",
+                    calories = 130.0,
+                    protein = 2.7,
+                )
+            coEvery { api.getEntries("2024-01-15") } returns listOf(logged)
+            coEvery { syncQueue.all() } returns emptyList()
+            repository.refresh("2024-01-15")
+
+            repository.updateEntry("e1", EntryUpdate(servings = 2.0))
+
+            val after = repository.entriesByDateOnce("2024-01-15").first { it.id == "e1" }
+            assertEquals("Rice", after.resolvedName())
+            assertEquals(260.0, after.resolvedCalories())
+            assertEquals(5.4, after.resolvedProtein())
         }
 
     /**

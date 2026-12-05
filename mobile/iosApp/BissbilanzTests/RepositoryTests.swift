@@ -182,6 +182,62 @@ struct RepositoryTests {
         #expect(body.date == "2026-06-02")
     }
 
+    @Test("Editing a quick entry rewrites the name and macros the server resolved for it")
+    func quickEntryEditUpdatesResolvedValues() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.entryRepository
+        let quick = try JSONPatch.decode(Entry.self, from: [
+            "id": "e1", "mealType": "lunch", "servings": 2, "date": "2026-06-01",
+            "quickName": "Kebab", "quickCalories": 700, "quickProtein": 30,
+            "foodName": "Kebab", "calories": 700, "protein": 30, "carbs": 0, "fat": 0, "fiber": 0,
+        ])
+        harness.context.insert(LocalEntry(entry: quick, date: "2026-06-01"))
+        try harness.context.save()
+        var update = EntryUpdate()
+        update.quickName = "Döner"
+        update.quickCalories = 650
+        update.quickCarbs = 60
+        update.quickProtein = .some(nil)
+
+        _ = try await repo.updateEntry(id: "e1", update)
+
+        let edited = try #require(repo.entries(date: "2026-06-01").first)
+        #expect(edited.displayName == "Döner")
+        #expect(edited.totalCalories == 1300)
+        #expect(edited.totalProtein == 0)
+        #expect(edited.totalCarbs == 120)
+    }
+
+    @Test("Editing a food entry keeps the macros the server resolved for it")
+    func foodEntryEditKeepsResolvedValues() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.entryRepository
+        try harness.context.insert(LocalEntry(
+            entry: harness.entry(id: "e1", date: "2026-06-01", foodId: "f1"),
+            date: "2026-06-01"
+        ))
+        try harness.context.save()
+
+        _ = try await repo.updateEntry(id: "e1", EntryUpdate(servings: 2))
+
+        let edited = try #require(repo.entries(date: "2026-06-01").first)
+        #expect(edited.displayName == "Seed e1")
+        #expect(edited.totalCalories == 200)
+    }
+
+    @Test("Only quick values in a patch rewrite their resolved fields")
+    func resolvingQuickValuesMapsEachQuickKey() {
+        let resolved = EntryRepository.resolvingQuickValues([
+            "quickName": NSNull(), "quickFat": NSNull(), "quickFiber": 4, "servings": 2,
+        ])
+
+        #expect(resolved["foodName"] is NSNull)
+        #expect(resolved["fat"] as? Int == 0)
+        #expect(resolved["fiber"] as? Int == 4)
+        #expect(resolved["calories"] == nil)
+        #expect(resolved["servings"] as? Int == 2)
+    }
+
     @Test("Day properties write locally first and queue the upload")
     func dayPropertiesWriteLocallyAndQueue() async throws {
         let harness = try RepositoryHarness()
