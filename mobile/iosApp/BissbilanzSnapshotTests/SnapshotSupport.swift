@@ -87,8 +87,10 @@ extension UIUserInterfaceStyle {
 }
 
 /// Draws views the way the device shows them: in a window of the test host's
-/// scene, with the real safe areas for a screen, then waits until two draws in
-/// a row are identical (loads from the store, sheets sliding in).
+/// scene, with the real safe areas for a screen, then waits until three draws
+/// in a row are identical (loads from the store). UIKit animations are off
+/// meanwhile: a sheet's spring moves by less than a pixel at its end, which two
+/// draws can miss.
 @MainActor
 enum SnapshotRenderer {
     /// Half the device's 3x: plenty to see a regression, a third of the bytes.
@@ -137,6 +139,9 @@ enum SnapshotRenderer {
         style: UIUserInterfaceStyle,
         whole: Bool
     ) async throws -> UIImage {
+        let animationsWereEnabled = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(animationsWereEnabled) }
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.windowLevel = .alert + 1
@@ -186,6 +191,7 @@ enum SnapshotRenderer {
         format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
         var previous: Data?
+        var unchanged = 0
         let deadline = ContinuousClock.now + .seconds(settleLimit)
         try await Task.sleep(for: .milliseconds(500))
         while ContinuousClock.now < deadline {
@@ -202,7 +208,8 @@ enum SnapshotRenderer {
             guard drawn, let data = image.pngData() else {
                 throw SnapshotRenderError.notDrawn
             }
-            if data == previous {
+            unchanged = data == previous ? unchanged + 1 : 0
+            if unchanged == 2 {
                 return image
             }
             previous = data
