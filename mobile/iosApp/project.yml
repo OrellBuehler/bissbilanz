@@ -10,11 +10,24 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.17.1
-  # Visual regression tests (BissbilanzSnapshotTests). Only the SnapshotTesting
-  # product is linked; it has no dependencies of its own.
+  # Visual regression tests (BissbilanzSnapshotTests), the only target that
+  # links it. It brings swift-syntax, swift-custom-dump and
+  # swift-issue-reporting along, and Xcode resolves all of them for every build
+  # of the project, the release archive included. The generated project and
+  # its Package.resolved are not committed, so the three are pinned below to
+  # the versions SnapshotTesting resolved to; bump them together with it.
   SnapshotTesting:
     url: https://github.com/pointfreeco/swift-snapshot-testing
     exactVersion: 1.19.7
+  SwiftSyntax:
+    url: https://github.com/swiftlang/swift-syntax
+    exactVersion: 604.0.0
+  CustomDump:
+    url: https://github.com/pointfreeco/swift-custom-dump
+    exactVersion: 1.7.3
+  IssueReporting:
+    url: https://github.com/pointfreeco/swift-issue-reporting
+    exactVersion: 2.1.2
 
 settings:
   base:
