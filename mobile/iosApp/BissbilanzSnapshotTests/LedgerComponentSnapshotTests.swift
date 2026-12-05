@@ -106,9 +106,9 @@ extension SnapshotTests {
                     range: 15 ... 35,
                     goodBand: 18.5 ... 25,
                     ticks: [
-                        LedgerScaleBar.Tick(value: 18.5, label: "18.5"),
+                        LedgerScaleBar.Tick(value: 15, label: "15"),
                         LedgerScaleBar.Tick(value: 25, label: "25"),
-                        LedgerScaleBar.Tick(value: 30, label: "30"),
+                        LedgerScaleBar.Tick(value: 35, label: "35"),
                     ]
                 )
                 LedgerBar(value: 0.42, tint: Ledger.fiber)

@@ -66,12 +66,16 @@ enum SnapshotRenderError: Error, CustomStringConvertible {
     case noScene
     case notDrawn
     case unsettled(seconds: Int)
+    case cutOff(points: Int)
 
     var description: String {
         switch self {
         case .noScene: "The test host has no window scene to draw in."
         case .notDrawn: "The window could not be drawn."
         case let .unsettled(seconds): "The screen was still changing after \(seconds) seconds."
+        case let .cutOff(points):
+            "A scroll view still hides \(points) points after the window grew to fit the screen: "
+                + "a nested scroll view of fixed height, or content that grows with the window."
         }
     }
 }
@@ -92,12 +96,17 @@ enum SnapshotRenderer {
     /// The pinned iPhone's width in points.
     static let width: CGFloat = 402
     private static let settleLimit = 15
+    /// How tall a whole screen may grow, and in how many steps.
+    private static let wholeHeightLimit: CGFloat = 10000
+    private static let growLimit = 8
 
-    /// The whole screen of the pinned iPhone, safe areas included.
-    static func screen(_ view: some View, style: UIUserInterfaceStyle) async throws -> UIImage {
+    /// The screen of the pinned iPhone, safe areas included. `whole` grows the
+    /// window until no scroll view can scroll any more, so the image holds
+    /// everything the screen shows, and fails if one still cuts content off.
+    static func screen(_ view: some View, style: UIUserInterfaceStyle, whole: Bool = false) async throws -> UIImage {
         let scene = try windowScene()
         let controller = UIHostingController(rootView: view)
-        return try await draw(controller, in: scene, size: scene.screen.bounds.size, style: style)
+        return try await draw(controller, in: scene, size: scene.screen.bounds.size, style: style, whole: whole)
     }
 
     /// A block of views at the screen's width, as tall as it needs, without
@@ -109,7 +118,7 @@ enum SnapshotRenderer {
         controller.overrideUserInterfaceStyle = style
         let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         let size = CGSize(width: width, height: fitted.height.rounded(.up))
-        return try await draw(controller, in: scene, size: size, style: style)
+        return try await draw(controller, in: scene, size: size, style: style, whole: false)
     }
 
     private static func windowScene() throws -> UIWindowScene {
@@ -123,7 +132,8 @@ enum SnapshotRenderer {
         _ controller: UIViewController,
         in scene: UIWindowScene,
         size: CGSize,
-        style: UIUserInterfaceStyle
+        style: UIUserInterfaceStyle,
+        whole: Bool
     ) async throws -> UIImage {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -138,13 +148,40 @@ enum SnapshotRenderer {
             window.isHidden = true
             window.rootViewController = nil
         }
-        return try await settledImage(of: window)
+        var image = try await settledImage(of: window)
+        guard whole else { return image }
+        for _ in 0 ..< growLimit {
+            let hidden = hiddenHeight(in: window)
+            guard hidden > 0.5, window.bounds.height < wholeHeightLimit else { break }
+            window.frame.size.height = min(window.bounds.height + hidden.rounded(.up), wholeHeightLimit)
+            window.layoutIfNeeded()
+            image = try await settledImage(of: window)
+        }
+        let hidden = hiddenHeight(in: window)
+        if hidden > 0.5 {
+            throw SnapshotRenderError.cutOff(points: Int(hidden.rounded(.up)))
+        }
+        return image
+    }
+
+    /// How far the most cut-off vertical scroll view under `view` can still
+    /// scroll. Sideways scrollers (tabs, chips) do not count.
+    private static func hiddenHeight(in view: UIView) -> CGFloat {
+        var hidden: CGFloat = 0
+        if let scroll = view as? UIScrollView, scroll.isScrollEnabled, !(scroll is UITextView),
+           scroll.contentSize.width <= scroll.bounds.width + 0.5
+        {
+            let inset = scroll.adjustedContentInset
+            hidden = scroll.contentSize.height + inset.top + inset.bottom - scroll.bounds.height
+        }
+        return view.subviews.reduce(hidden) { max($0, hiddenHeight(in: $1)) }
     }
 
     private static func settledImage(of window: UIWindow) async throws -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         format.opaque = true
+        format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
         var previous: Data?
         let deadline = ContinuousClock.now + .seconds(settleLimit)

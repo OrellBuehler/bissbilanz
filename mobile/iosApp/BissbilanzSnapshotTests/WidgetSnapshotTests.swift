@@ -60,7 +60,7 @@ extension SnapshotTests {
                 widget(.medium) {
                     QuickAddContent(
                         foods: Self.foods,
-                        mealType: nil,
+                        mealType: .lunch,
                         family: .systemMedium,
                         strings: Self.day.strings,
                         tone: tone

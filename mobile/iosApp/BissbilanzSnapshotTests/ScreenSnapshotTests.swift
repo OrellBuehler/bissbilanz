@@ -5,13 +5,15 @@ import UIKit
 
 extension SnapshotTests {
     /// The main screens as they open on the store screenshot demo data: Local
-    /// mode, no network, Wednesday 10 June 2026 at 12:30. The first screenful
-    /// of each, light and dark; two of them in German.
+    /// mode, no network, Wednesday 10 June 2026 at 12:30, light and dark; two
+    /// of them in German. Today, food detail, Insights and Settings are shot
+    /// whole in light (`light-full`, the window grown until nothing scrolls)
+    /// and at phone height in dark; the others at phone height.
     @MainActor
     @Suite
     struct Screens {
         @Test func today() async throws {
-            try await snapshotScreen { DashboardView() }
+            try await snapshotScreen(whole: true) { DashboardView() }
         }
 
         @Test func foods() async throws {
@@ -23,7 +25,7 @@ extension SnapshotTests {
         }
 
         @Test func foodDetail() async throws {
-            try await snapshotScreen {
+            try await snapshotScreen(whole: true) {
                 NavigationStack {
                     FoodDetailView(foodId: "demo-food-yogurt")
                 }
@@ -41,11 +43,11 @@ extension SnapshotTests {
                     StoreScreenshotSeed.insightsTabKey: "",
                 ])
             }
-            try await snapshotScreen { NavigableTab.insights.tabRoot }
+            try await snapshotScreen(whole: true) { NavigableTab.insights.tabRoot }
         }
 
         @Test func settings() async throws {
-            try await snapshotScreen { SettingsView() }
+            try await snapshotScreen(whole: true) { SettingsView() }
         }
 
         @Test func weight() async throws {
@@ -57,11 +59,11 @@ extension SnapshotTests {
         }
 
         @Test func todayGerman() async throws {
-            try await snapshotScreen(locale: .de, styles: [.light]) { DashboardView() }
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true) { DashboardView() }
         }
 
         @Test func settingsGerman() async throws {
-            try await snapshotScreen(locale: .de, styles: [.light]) { SettingsView() }
+            try await snapshotScreen(locale: .de, styles: [.light], whole: true) { SettingsView() }
         }
 
         /// A fresh seeded app per image, so nothing one render changed carries
@@ -69,6 +71,7 @@ extension SnapshotTests {
         private func snapshotScreen<Content: View>(
             locale: AppLocale = .en,
             styles: [UIUserInterfaceStyle] = [.light, .dark],
+            whole: Bool = false,
             fileID: StaticString = #fileID,
             filePath: StaticString = #filePath,
             testName: String = #function,
@@ -80,10 +83,11 @@ extension SnapshotTests {
             defer { L10n.currentLocale = .en }
             for style in styles {
                 let app = try SnapshotApp(locale: locale)
-                let image = try await SnapshotRenderer.screen(app.host(content()), style: style)
+                let isWhole = whole && style == .light
+                let image = try await SnapshotRenderer.screen(app.host(content()), style: style, whole: isWhole)
                 assertImageSnapshot(
                     image,
-                    named: style.snapshotName,
+                    named: isWhole ? "\(style.snapshotName)-full" : style.snapshotName,
                     fileID: fileID,
                     filePath: filePath,
                     testName: testName,
