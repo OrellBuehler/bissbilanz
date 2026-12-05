@@ -300,6 +300,7 @@ class BulkFoodUploader(
                     entry.fat,
                     entry.fiber,
                     entry.jsonData.replace(oldId, newId),
+                    entry.loggedAt,
                 )
             }
             for (recipe in queries.selectAllRecipes().executeAsList()) {

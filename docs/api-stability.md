@@ -191,9 +191,13 @@ apps queue, and every client decodes those same files in its unit tests. The cas
   carries the reason), and checks that every write a service queues has a fixture.
   `sync-replay.test.ts` replays every write through the offline queue (temp ids replaced, each
   error ending parked, dropped or dropped with a conflict notice) and runs a fast-check property
-  with faults anywhere in the drain and last-write-wins conflicts: no operation lost, applied
-  twice or reordered, every conflict reported, and a replay of every acknowledged write applies
-  nothing again. Android (`mobile/shared/src/androidUnitTest/.../fixtures`):
+  with faults anywhere in the drain (lost answers, 5xx, refused edits) and last-write-wins
+  conflicts: no operation lost, applied twice or reordered, a refused edit parks only itself (only
+  a refused create of a client id parks the writes naming that exact id), every conflict reported,
+  and a replay of every acknowledged write applies nothing again. A write sent online that gets
+  no answer, a 5xx, 408, 425, 429, 401 or 403 joins the same queue under the idempotency key and
+  edit time it was sent with; any other refusal reloads the row from the server and shows the
+  same notice as a refused queued write (`tests/services/online-write-failures.test.ts`). Android (`mobile/shared/src/androidUnitTest/.../fixtures`):
   `SyncPayloadFixturesTest` decodes every case with the generated DTOs and re-encodes it (only an
   `undocumented` field may drop); `SyncRefreshFixturesTest` refreshes the entry, food, recipe,
   weight, sleep, supplement and goals repositories from the fixtures into the in-memory SQLDelight

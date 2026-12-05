@@ -165,6 +165,7 @@ async function create(supplement: SupplementCreate) {
 			await db.supplements.delete(id);
 			await db.supplements.put(data.supplement as unknown as DexieSupplement);
 		},
+		revert: () => db.supplements.delete(id),
 		method: 'POST',
 		url: '/api/supplements',
 		body: supplement,
@@ -188,6 +189,7 @@ async function update(id: string, supplement: SupplementUpdate) {
 			onSuccess: async (data) => {
 				await db.supplements.put(data.supplement as unknown as DexieSupplement);
 			},
+			revert: refresh,
 			method: 'PATCH',
 			url: `/api/supplements/${id}`,
 			body: supplement,
@@ -206,6 +208,7 @@ async function deleteSupplement(id: string) {
 				params: { path: { id } }
 			}),
 		{
+			revert: refresh,
 			method: 'DELETE',
 			url: `/api/supplements/${id}`,
 			body: {},
@@ -240,6 +243,10 @@ async function log(supplementId: string, date: string) {
 			// so refresh the day's entries to surface it in the log and macro totals.
 			onSuccess: () => {
 				entryService.refresh(date).catch((err) => Sentry.captureException(err));
+			},
+			revert: async () => {
+				await db.supplementLogs.where('[supplementId+date]').equals([supplementId, date]).delete();
+				refreshChecklist(date);
 			}
 		}
 	);
@@ -263,7 +270,8 @@ async function unlog(supplementId: string, date: string) {
 			// refresh the day's entries to drop it from the log and macro totals.
 			onSuccess: () => {
 				entryService.refresh(date).catch((err) => Sentry.captureException(err));
-			}
+			},
+			revert: () => refreshChecklist(date)
 		}
 	);
 }

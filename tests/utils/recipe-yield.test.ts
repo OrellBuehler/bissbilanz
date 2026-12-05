@@ -16,6 +16,7 @@ describe('cookedWeightServingSize', () => {
 		expect(cookedWeightServingSize(null, 4)).toBeNull();
 		expect(cookedWeightServingSize(undefined, 4)).toBeNull();
 		expect(cookedWeightServingSize(0, 4)).toBeNull();
+		expect(cookedWeightServingSize(-800, 4)).toBeNull();
 	});
 
 	test('returns null for a non-positive totalServings', () => {
@@ -32,6 +33,7 @@ describe('gramsToServings', () => {
 
 	test('returns null when the recipe has no cooked weight', () => {
 		expect(gramsToServings(300, null, 4)).toBeNull();
+		expect(gramsToServings(300, -800, 4)).toBeNull();
 	});
 
 	test('returns null for non-positive grams', () => {
@@ -49,6 +51,10 @@ describe('caloriesPerHundredGrams', () => {
 		expect(caloriesPerHundredGrams(1600, null)).toBeNull();
 		expect(caloriesPerHundredGrams(1600, 0)).toBeNull();
 	});
+
+	test('returns null for a negative cooked weight', () => {
+		expect(caloriesPerHundredGrams(1600, -800)).toBeNull();
+	});
 });
 
 describe('recipeServingAmount', () => {
@@ -59,6 +65,14 @@ describe('recipeServingAmount', () => {
 			amount: 200,
 			unit: 'g',
 			estimated: false
+		});
+	});
+
+	test('a negative cooked weight falls back to the ingredient estimate', () => {
+		expect(recipeServingAmount(-1400, 2, [row(300, 'g')])).toEqual({
+			amount: 150,
+			unit: 'g',
+			estimated: true
 		});
 	});
 

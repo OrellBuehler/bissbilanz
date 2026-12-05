@@ -10,6 +10,10 @@ import {
 	nextRetryAt,
 	remapQueuedIds,
 	rewriteIds,
+	backoffDelay,
+	isTransientStatus,
+	releaseStrandedDependents,
+	setDrainRequester,
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
@@ -44,38 +48,37 @@ import { supplementService } from '$lib/services/supplement-service.svelte';
 import { weightService } from '$lib/services/weight-service.svelte';
 import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 import { favoritesService } from '$lib/services/favorites-service.svelte';
+import { reminderService } from '$lib/services/reminder-service.svelte';
+import { sleepService } from '$lib/services/sleep-service.svelte';
+import { fastingService } from '$lib/services/fasting-service.svelte';
+import { entryService } from '$lib/services/entry-service.svelte';
+import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** A write was queued since the current pass read its batch. */
+let drainRequested = false;
 
 /** Max transient-failure retries before an item is dead-lettered. */
 const MAX_RETRIES = 5;
-/** Exponential backoff base; doubles each retry up to the cap. */
-const BASE_BACKOFF_MS = 2000;
-const MAX_BACKOFF_MS = 5 * 60 * 1000;
-/** 4xx statuses that mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
-const TRANSIENT_CLIENT_STATUSES = new Set([408, 425, 429]);
-
-/** Backoff delay for the Nth retry (1-based), with jitter to avoid thundering. */
-function backoffDelay(retryCount: number): number {
-	const exp = Math.min(BASE_BACKOFF_MS * 2 ** (retryCount - 1), MAX_BACKOFF_MS);
-	return exp + Math.floor(Math.random() * 1000);
-}
 
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
 	syncing = true;
+	drainRequested = false;
 	setSyncing(true);
-	clearSyncErrors();
 	// Re-derived fresh each pass: a drain that gets past the item that 401'd
 	// last time (e.g. after the user signs back in) clears the flag.
 	setAuthRequired(false);
 	let synced = 0;
 	let queuedCount = 0;
 	const affectedTables = new Set<string>();
-	const trackAffected = (req: { affectedTable?: string }) => {
+	const entryDates = new Set<string>();
+	const dayPropertyDates = new Set<string>();
+	const trackAffected = (req: { affectedTable?: string }, day: string | undefined) => {
 		if (req.affectedTable) affectedTables.add(req.affectedTable);
+		if (day) (req.affectedTable === 'dayProperties' ? dayPropertyDates : entryDates).add(day);
 	};
 	// Ids dead-lettered by a markFailed() cascade earlier in this same pass —
 	// their dependency already failed, so skip the request instead of sending
@@ -85,6 +88,8 @@ export async function syncQueue(): Promise<number> {
 	try {
 		const queued = await drainQueue();
 		queuedCount = queued.length;
+		// A pass with nothing due (the head still backs off) leaves earlier notices up.
+		if (queued.length > 0) clearSyncErrors();
 		setPendingCount(queued.length);
 
 		for (const [index, req] of queued.entries()) {
@@ -103,6 +108,7 @@ export async function syncQueue(): Promise<number> {
 				);
 				if (req.idempotencyKey) headers.set(IDEMPOTENCY_KEY_HEADER, req.idempotencyKey);
 				if (req.clientEditedAt) headers.set(CLIENT_EDITED_AT_HEADER, req.clientEditedAt);
+				const day = await dayOf(req);
 				const response = await fetch(req.url, {
 					method: req.method,
 					headers,
@@ -115,7 +121,7 @@ export async function syncQueue(): Promise<number> {
 					// Last-write-wins: this offline edit lost to a newer change. Drop it,
 					// surface the loss, and let the table refresh adopt server state.
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					addSyncConflict(m.sync_conflict_superseded());
 					synced++;
 				} else if (response.ok) {
@@ -124,14 +130,14 @@ export async function syncQueue(): Promise<number> {
 						await adoptServerId(req, queued.slice(index + 1), response);
 					}
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					synced++;
 				} else if (response.status === 404 || response.status === 410) {
 					// The target record is gone. A delete that reaches an already-deleted
 					// row has achieved its goal (idempotent success); an update means it
 					// was removed on another device — surface that and move on.
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					if (req.method !== 'DELETE') {
 						addSyncConflict(m.sync_conflict_deleted());
 					}
@@ -141,7 +147,7 @@ export async function syncQueue(): Promise<number> {
 					// intact so it replays from the updated bundle.
 					await reloadForUpdate();
 					break;
-				} else if (response.status === 401 || response.status === 403) {
+				} else if (response.status === 401) {
 					// Auth expired — stop syncing; user needs to re-authenticate.
 					// Don't remove items from queue so they can be retried after re-login.
 					setAuthRequired(true);
@@ -149,10 +155,11 @@ export async function syncQueue(): Promise<number> {
 				} else if (
 					response.status >= 400 &&
 					response.status < 500 &&
-					!TRANSIENT_CLIENT_STATUSES.has(response.status)
+					!isTransientStatus(response.status)
 				) {
-					// Client errors (400, 409 duplicate/validation, 422, …) are unrecoverable
-					// as-is. Park them so the user can retry or discard.
+					// Client errors (400, 403, 409 duplicate/validation, 422, …) are
+					// unrecoverable as-is: signing in again does not lift a 403. Park them so
+					// the user can retry or discard, and go on with the rest.
 					const data = await response.json().catch(() => ({}));
 					const reason = (data as Record<string, string>).error ?? `HTTP ${response.status}`;
 					if (response.status !== 409) {
@@ -226,23 +233,40 @@ export async function syncQueue(): Promise<number> {
 			supplements: () => supplementService.refresh(),
 			weightEntries: () => weightService.refresh(),
 			customMealTypes: () => mealTypeService.refresh(),
-			favorites: () => favoritesService.refresh()
+			favorites: () => favoritesService.refresh(),
+			reminders: () => void reminderService.refresh(),
+			sleepEntries: () => void sleepService.refresh(),
+			fastingSessions: () => void fastingService.refresh()
 		};
 		for (const table of affectedTables) {
 			refreshMap[table]?.();
 		}
+		for (const date of entryDates) void entryService.refresh(date);
+		for (const date of dayPropertyDates) void dayPropertiesService.refresh(date);
 	}
 
 	// drainQueue() returns at most DRAIN_BATCH_SIZE items. A full batch means more
 	// work is very likely still queued, and an item with no backoff gate arms no
 	// timer — so without this a backlog above one batch would sit untouched until
 	// the next online/visibility event. Scheduled as a task (not a microtask) so
-	// this pass, including the table refreshes above, fully settles first.
-	if (queuedCount >= DRAIN_BATCH_SIZE && synced > 0) {
+	// this pass, including the table refreshes above, fully settles first. A write
+	// queued during this pass was not in its batch either.
+	if (drainRequested || (queuedCount >= DRAIN_BATCH_SIZE && synced > 0)) {
 		setTimeout(() => void syncQueue(), 0);
 	}
 
 	return synced;
+}
+
+/**
+ * The diary day an entry or day-properties write belongs to, so the drain can
+ * refresh that day. Read before sending: a create's row moves to its server id
+ * once answered, and a delete's row is already gone (nothing to refresh).
+ */
+async function dayOf(req: QueuedRequest): Promise<string | undefined> {
+	if (req.affectedTable === 'dayProperties') return req.affectedId;
+	if (req.affectedTable !== 'foodEntries' || !req.affectedId) return undefined;
+	return (await db.foodEntries.get(req.affectedId))?.date;
 }
 
 /**
@@ -302,11 +326,22 @@ export function startSyncListener(onSynced?: () => void): void {
 		if (count > 0 && onSynced) onSynced();
 	};
 
+	// A write queued while online goes out now, or right after the running pass;
+	// one behind a backoff gate gets its timer from that pass.
+	setDrainRequester(() => {
+		drainRequested = true;
+		void drain();
+	});
+
 	// Drain anything queued in a previous session. The 'online' event does NOT
 	// fire when the app loads while already connected, so without this an
 	// offline-then-closed write would sit unsent until the next disconnect.
 	// syncQueue() self-guards on offline/already-syncing, so this is safe.
-	void drain();
+	void releaseStrandedDependents()
+		.catch((err: unknown) => {
+			Sentry.captureException(err, { extra: { context: 'sync.releaseStrandedDependents' } });
+		})
+		.then(drain);
 
 	window.addEventListener('online', () => void drain());
 

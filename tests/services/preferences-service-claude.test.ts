@@ -6,7 +6,10 @@ vi.mock('$lib/api/client', () => ({
 	api: { GET: vi.fn(), PATCH: vi.fn() }
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({ enqueue: vi.fn() }));
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
+	enqueue: vi.fn()
+}));
 
 import { preferencesService } from '../../src/lib/services/preferences-service.svelte';
 import { api } from '../../src/lib/api/client';
@@ -48,7 +51,7 @@ const serverPrefs = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(async () => {
 	await Promise.all(db.tables.map((t) => t.clear()));
 	vi.clearAllMocks();
-	mockApi.PATCH.mockResolvedValue({ data: {}, error: undefined });
+	mockApi.PATCH.mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) });
 });
 
 describe('preferencesService claude fields', () => {

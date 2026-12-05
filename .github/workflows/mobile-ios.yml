@@ -16,6 +16,7 @@ on:
       - 'analytics-parity/**'
       - '.github/workflows/mobile-ios.yml'
       - '.github/actions/ios-setup/**'
+      - 'scripts/ios/snapshot-tests.sh'
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -39,6 +40,7 @@ jobs:
       pull-requests: read
     outputs:
       relevant: ${{ github.event_name == 'push' || steps.filter.outputs.relevant == 'true' }}
+      snapshots: ${{ steps.filter.outputs.snapshots == 'true' }}
       ios: ${{ steps.filter.outputs.ios == 'true' }}
     steps:
       - id: filter
@@ -53,10 +55,18 @@ jobs:
               - 'analytics-parity/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
+              - 'scripts/ios/snapshot-tests.sh'
+            snapshots:
+              - 'mobile/iosApp/**'
+              - 'mobile/shared/**'
+              - '.github/workflows/mobile-ios.yml'
+              - '.github/actions/ios-setup/**'
+              - 'scripts/ios/snapshot-tests.sh'
             ios:
               - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
+              - 'scripts/ios/snapshot-tests.sh'
 
   # Fast compile signal: framework + simulator app build only. It reports as soon as
   # the app compiles, before the slower device build, unit tests and App Intents
@@ -123,7 +133,8 @@ jobs:
           retention-days: 1
 
   # Slower checks that need the compile signal first: Kotlin/Native tests, the device
-  # SDK build, the unit test suite, the App Intents UI tests and the workflow UI tests.
+  # SDK build, the snapshot tests, the unit test suite, the App Intents UI tests and
+  # the workflow UI tests.
   ios-tests:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
@@ -146,6 +157,17 @@ jobs:
 
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
+
+      # Every test step below runs on the simulator the snapshot references
+      # were recorded on (iPhone 17, iOS 27.0; the script fails when the image
+      # no longer has it), erased here. It boots only once the builds are done:
+      # booted beside them (3 cores, 7 GB) it slowed them down by far more
+      # than its first boot takes.
+      - name: Pick the test simulator
+        working-directory: mobile/iosApp
+        run: |
+          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh device)
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
 
       - name: Download shared simulator framework
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -206,39 +228,10 @@ jobs:
       # none of it ever executed. Compiling the test target is the blocking
       # gate: it deterministically catches exactly the rot the first run
       # surfaced (missing framework search paths, drifted call signatures).
-      # Runs on a pinned model and iOS version, the pair the snapshot tests use.
-      # The last iPhone in the list was the foldable "iPhone Duo", whose narrow
-      # app window leaves forms almost no room above the keyboard, and on the
-      # iOS 27.2 runtime the App Intents test bundle does not load (Xcode's
-      # AppIntentsTesting misses a symbol there). When an image drops the pair,
-      # the newest numbered iPhone stands in and the run says so.
       - name: Build iOS tests
         id: build-tests
         working-directory: mobile/iosApp
-        env:
-          PINNED_SIMULATOR: iPhone 17
-          PINNED_IOS: '27.0'
         run: |
-          RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-${PINNED_IOS//./-}"
-          DEVICE=$(xcrun simctl list devices available --json | jq -c --arg pinned "$PINNED_SIMULATOR" --arg runtime "$RUNTIME" '
-            (.devices[$runtime] // [] | map(select(.name == $pinned)) | first)
-            // ([.devices | to_entries[]
-                 | select(.key | test("iOS"))
-                 | .value[]
-                 | select(.name | startswith("iPhone"))]
-                | (map(select(.name | test("^iPhone [0-9]+( Pro)?$"))) | last) // last)')
-          DEVICE_ID=$(echo "$DEVICE" | jq -r '.udid // empty')
-          if [ -z "$DEVICE_ID" ]; then
-            echo "No iPhone simulator available" >&2
-            exit 1
-          fi
-          DEVICE_NAME=$(echo "$DEVICE" | jq -r .name)
-          DEVICE_RUNTIME=$(xcrun simctl list devices available --json | jq -r --arg id "$DEVICE_ID" '.devices | to_entries[] | select(any(.value[]; .udid == $id)) | .key')
-          if [ "$DEVICE_NAME" != "$PINNED_SIMULATOR" ] || [ "$DEVICE_RUNTIME" != "$RUNTIME" ]; then
-            echo "::warning::$PINNED_SIMULATOR with iOS $PINNED_IOS is not available; the tests run on $DEVICE_NAME ($DEVICE_RUNTIME)"
-          fi
-          echo "Tests run on $DEVICE_NAME ($DEVICE_RUNTIME)"
-          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcodebuild build-for-testing \
             -project Bissbilanz.xcodeproj \
             -scheme Bissbilanz \
@@ -246,6 +239,37 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
+
+      # Snapshot (visual regression) tests of the Ledger building blocks, the
+      # main screens and the widgets against the reference images in
+      # mobile/iosApp/BissbilanzSnapshotTests/__Snapshots__, on the products
+      # built above. First, on the freshly erased simulator: the unit tests
+      # leave settings behind that change the screens. One run, no retries;
+      # only when iOS code, the shared module or this setup changed. After an
+      # intended UI change, re-record with the "Record iOS Snapshots" workflow.
+      - name: Run iOS snapshot tests
+        id: snapshots
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.snapshots == 'true' }}
+        env:
+          SNAPSHOT_BUILD: '0'
+          SNAPSHOT_ERASE: '0'
+          SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-failures
+          SNAPSHOT_RESULT: ${{ runner.temp }}/SnapshotResults.xcresult
+        run: ../scripts/ios/snapshot-tests.sh never
+
+      # The images that did not match (snapshot-failures/<test file>/), the
+      # reference, failure and difference images of each mismatch
+      # (snapshot-failures/attachments/) and the result bundle.
+      - name: Upload snapshot failures
+        if: ${{ always() && steps.snapshots.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-snapshot-failures
+          path: |
+            ${{ runner.temp }}/snapshot-failures
+            ${{ runner.temp }}/SnapshotResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
 
       # Blocking. It was reporting-only until the "Restarting after unexpected
       # exit" host crashes were root-caused (issue #501) from the xcresult
@@ -256,21 +280,24 @@ jobs:
       # Serial: every test is @MainActor and StubURLProtocol keys its stubs
       # and recorded requests in process-wide statics.
       #
-      # -only-testing:BissbilanzTests excludes BissbilanzIntentsUITests and
-      # BissbilanzUITests (both run separately below): "Build iOS tests" above
-      # already built them via the scheme's Test action, but a UI test
-      # relaunches the whole app per test method, and this step's 3x
+      # -only-testing:BissbilanzTests excludes BissbilanzSnapshotTests (above),
+      # BissbilanzIntentsUITests and BissbilanzUITests (both below): "Build iOS
+      # tests" above already built them via the scheme's Test action, but a UI
+      # test relaunches the whole app per test method, and this step's 3x
       # retry-on-failure would triple that cost for a much newer, less-proven
       # test surface.
       #
-      # Each test step runs whenever the build succeeded, whatever the steps
-      # before it did, so one failing suite never hides another's result; any
-      # failed step still fails the job.
+      # Each test step (snapshots, unit, App Intents, workflow UI) runs
+      # whenever the build succeeded, whatever the steps before it did, so one
+      # failing suite never hides another's result; any failed step still
+      # fails the job. The result bundles upload whatever the other steps did
+      # (the snapshot one whenever its step failed).
       # The on-device Foundation Models tests (meal-estimator eval, food
       # labeller) fail on the runner with ModelManagerError 1019 even though
       # availability reports `.available`; TEST_RUNNER_ forwards the variable
       # into the test process so those tests skip. Run them locally instead.
       - name: Run iOS unit tests
+        id: unit-tests
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         working-directory: mobile/iosApp
         env:
@@ -309,8 +336,8 @@ jobs:
       # folded into "Run iOS unit tests" above): a UI test relaunches the app
       # per test method rather than running in-process, so it's kept off that
       # step's 3x retry-on-failure and given its own result bundle instead of
-      # muddying that one. $DEVICE_ID already resolved to an iOS 27+ simulator
-      # above — this target's deploymentTarget (project.yml) requires it.
+      # muddying that one. $DEVICE_ID is an iOS 27 simulator — this target's
+      # deploymentTarget (project.yml) requires it.
       - name: Run iOS App Intents tests
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         working-directory: mobile/iosApp

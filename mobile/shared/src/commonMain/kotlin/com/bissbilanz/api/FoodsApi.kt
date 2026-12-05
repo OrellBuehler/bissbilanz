@@ -27,6 +27,7 @@ import com.bissbilanz.api.generated.model.OpenFoodFactsResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.api.generated.model.RecipeCreate
 import com.bissbilanz.api.generated.model.RecipeUpdate
+import com.bissbilanz.util.encodePartialUpdate
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
@@ -144,16 +145,19 @@ interface FoodsApi : ApiTransport {
         return response.food
     }
 
+    /** See [updateEntry] for what [clearedKeys] does. */
     @OptIn(ExperimentalUuidApi::class)
     suspend fun updateFood(
         id: String,
         food: FoodCreate,
         idempotencyKey: String? = null,
         clientEditedAt: String? = null,
+        clearedKeys: Collection<String> = emptyList(),
     ): Food {
         val key = idempotencyKey ?: Uuid.random().toString()
         val editedAt = clientEditedAt ?: Clock.System.now().toString()
-        val response: FoodResponse = patch("/api/foods/$id", food, key, editedAt)
+        val response: FoodResponse =
+            patchRawJson("/api/foods/$id", json.encodePartialUpdate(food, clearedKeys).toString(), key, editedAt)
         return response.food
     }
 

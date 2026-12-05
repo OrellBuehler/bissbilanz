@@ -22,6 +22,7 @@ import com.bissbilanz.util.isTempId
 import com.bissbilanz.util.jsonKeys
 import com.bissbilanz.util.newTempId
 import com.bissbilanz.util.runHook
+import com.bissbilanz.util.withQuickValuesResolved
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -575,22 +576,23 @@ class EntryRepository(
         update: EntryUpdate,
         cleared: Set<EntryField>,
     ): Entry =
-        existing.copy(
-            foodId = update.foodId ?: existing.foodId,
-            recipeId = update.recipeId ?: existing.recipeId,
-            mealType = update.mealType ?: existing.mealType,
-            servings = update.servings ?: existing.servings,
-            date = update.date ?: existing.date,
-            notes = cleared.pick(EntryField.NOTES, update.notes, existing.notes),
-            quickName = cleared.pick(EntryField.QUICK_NAME, update.quickName, existing.quickName),
-            quickCalories = cleared.pick(EntryField.QUICK_CALORIES, update.quickCalories, existing.quickCalories),
-            quickProtein = cleared.pick(EntryField.QUICK_PROTEIN, update.quickProtein, existing.quickProtein),
-            quickCarbs = cleared.pick(EntryField.QUICK_CARBS, update.quickCarbs, existing.quickCarbs),
-            quickFat = cleared.pick(EntryField.QUICK_FAT, update.quickFat, existing.quickFat),
-            quickFiber = cleared.pick(EntryField.QUICK_FIBER, update.quickFiber, existing.quickFiber),
-            quickNutrients = cleared.pick(EntryField.QUICK_NUTRIENTS, update.quickNutrients, existing.quickNutrients),
-            eatenAt = update.eatenAt ?: existing.eatenAt,
-        )
+        existing
+            .copy(
+                foodId = update.foodId ?: existing.foodId,
+                recipeId = update.recipeId ?: existing.recipeId,
+                mealType = update.mealType ?: existing.mealType,
+                servings = update.servings ?: existing.servings,
+                date = update.date ?: existing.date,
+                notes = cleared.pick(EntryField.NOTES, update.notes, existing.notes),
+                quickName = cleared.pick(EntryField.QUICK_NAME, update.quickName, existing.quickName),
+                quickCalories = cleared.pick(EntryField.QUICK_CALORIES, update.quickCalories, existing.quickCalories),
+                quickProtein = cleared.pick(EntryField.QUICK_PROTEIN, update.quickProtein, existing.quickProtein),
+                quickCarbs = cleared.pick(EntryField.QUICK_CARBS, update.quickCarbs, existing.quickCarbs),
+                quickFat = cleared.pick(EntryField.QUICK_FAT, update.quickFat, existing.quickFat),
+                quickFiber = cleared.pick(EntryField.QUICK_FIBER, update.quickFiber, existing.quickFiber),
+                quickNutrients = cleared.pick(EntryField.QUICK_NUTRIENTS, update.quickNutrients, existing.quickNutrients),
+                eatenAt = update.eatenAt ?: existing.eatenAt,
+            ).withQuickValuesResolved()
 
     /** The cache-side counterpart of the explicit null the request carries. */
     private fun <T> Set<EntryField>.pick(

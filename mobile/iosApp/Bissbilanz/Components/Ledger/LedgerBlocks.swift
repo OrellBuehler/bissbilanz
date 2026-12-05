@@ -169,7 +169,7 @@ struct LedgerRow: View {
                     .foregroundStyle(labelColor)
                     .lineLimit(2)
                 if let suffix, !suffix.isEmpty {
-                    Text(suffix)
+                    Text(ChatNumberStyle.styled(suffix, type: .label))
                         .ledgerType(.label)
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(1)
@@ -495,11 +495,11 @@ struct LedgerHeroNumber: View {
             if leadingCaption != nil || trailingCaption != nil {
                 HStack(alignment: .firstTextBaseline) {
                     if let leadingCaption {
-                        Text(leadingCaption)
+                        Text(ChatNumberStyle.styled(leadingCaption, type: .label))
                     }
                     Spacer(minLength: 8)
                     if let trailingCaption {
-                        Text(trailingCaption)
+                        Text(ChatNumberStyle.styled(trailingCaption, type: .label))
                     }
                 }
                 .ledgerType(.label)

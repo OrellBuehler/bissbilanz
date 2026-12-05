@@ -61,6 +61,7 @@ async function complete(session: {
 				await db.fastingSessions.put(data.session as DexieFastingSession);
 			}
 		},
+		revert: refresh,
 		method: 'POST',
 		url: '/api/fasts',
 		body: session,
@@ -83,6 +84,7 @@ async function update(
 					await db.fastingSessions.put(data.session as DexieFastingSession);
 				}
 			},
+			revert: refresh,
 			method: 'PATCH',
 			url: `/api/fasts/${id}`,
 			body: patch,
@@ -96,6 +98,7 @@ async function remove(id: string): Promise<void> {
 	await db.fastingSessions.delete(id);
 
 	await withOfflineFallback(() => api.DELETE('/api/fasts/{id}', { params: { path: { id } } }), {
+		revert: refresh,
 		method: 'DELETE',
 		url: `/api/fasts/${id}`,
 		body: {},

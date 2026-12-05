@@ -10,6 +10,24 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.17.1
+  # Visual regression tests (BissbilanzSnapshotTests), the only target that
+  # links it. It brings swift-syntax and swift-custom-dump along, and that one
+  # swift-issue-reporting, and Xcode resolves all of them for every build of
+  # the project, the release archive included. The generated project and its
+  # Package.resolved are not committed, so the first two are pinned below to
+  # the versions SnapshotTesting resolved to; bump them together with it.
+  # swift-issue-reporting cannot be pinned here: custom-dump's manifest for
+  # toolchains before Swift 6.4 (the CodeQL job's Xcode 26) names it by its
+  # old URL, xctest-dynamic-overlay, and two URLs for it fail the resolution.
+  SnapshotTesting:
+    url: https://github.com/pointfreeco/swift-snapshot-testing
+    exactVersion: 1.19.7
+  SwiftSyntax:
+    url: https://github.com/swiftlang/swift-syntax
+    exactVersion: 604.0.0
+  CustomDump:
+    url: https://github.com/pointfreeco/swift-custom-dump
+    exactVersion: 1.7.3
 
 settings:
   base:
@@ -410,6 +428,32 @@ targets:
         FRAMEWORK_SEARCH_PATHS:
           - '$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)'
 
+  # Snapshot (visual regression) tests of the Ledger building blocks, the main
+  # screens and the widgets, hosted by the app like BissbilanzTests. A target
+  # of its own so the unit test step stays fast and keeps its retries, and so
+  # these run on the one pinned simulator their reference images come from
+  # (scripts/ios/snapshot-tests.sh). The reference PNGs under __Snapshots__
+  # are read from the source tree, not bundled.
+  BissbilanzSnapshotTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BissbilanzSnapshotTests
+        excludes:
+          - '__Snapshots__'
+          - '__Snapshots__/**'
+    dependencies:
+      - target: Bissbilanz
+      - package: SnapshotTesting
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: com.bissbilanz.ios.snapshottests
+        # See BissbilanzTests: `@testable import Bissbilanz` needs the staged
+        # KMP framework too.
+        FRAMEWORK_SEARCH_PATHS:
+          - '$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)'
+
   # AppIntentsTesting (WWDC26) exercises the app's registered intents
   # out-of-process through the real App Intents infrastructure, referencing
   # them by name via `IntentDefinitions(bundleIdentifier:)` rather than
@@ -439,7 +483,8 @@ targets:
   # entry, create and edit a food, scan a barcode, a recipe, weight and a fast, and
   # the first launch without an account. Each test launches a Debug build in Local
   # mode on an in-memory store (`-ui_test_mode`, see Bissbilanz/Utilities/UITestLaunch.swift),
-  # so no server and no signing are involved. Run by the `ios-ui-tests` job.
+  # so no server and no signing are involved. Run by the "Run iOS workflow UI tests"
+  # step of the `ios-tests` job.
   BissbilanzUITests:
     type: bundle.ui-testing
     platform: iOS

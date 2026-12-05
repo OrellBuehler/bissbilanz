@@ -158,7 +158,7 @@ enum L10n {
         localized("tomorrow", en: "Tomorrow", de: "Morgen")
     }
 
-    static func dayLabel(_ date: Date, now: Date = Date()) -> String {
+    static func dayLabel(_ date: Date, now: Date = AppClock.now) -> String {
         let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day],
@@ -235,7 +235,7 @@ enum L10n {
         case "lunch": lunch
         case "dinner": dinner
         case "snacks", "snack": snacks
-        default: key.capitalized
+        default: key.capitalizedFirst
         }
     }
 

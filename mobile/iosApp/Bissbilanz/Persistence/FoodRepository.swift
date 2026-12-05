@@ -52,21 +52,12 @@ final class FoodRepository {
         return rows.compactMap { $0.toFood() }
     }
 
-    /// Recents derived from the local entry log — instant render across
-    /// launches; `refreshRecentFoods` replaces this with the server ordering.
-    func localRecentFoods(limit: Int = 20) -> [Food] {
-        let descriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId != nil })
-        let entryRows = (try? context.fetch(descriptor)) ?? []
-        var lastDateByFood: [String: String] = [:]
-        for row in entryRows {
-            guard let foodId = row.foodId else { continue }
-            if let current = lastDateByFood[foodId], current >= row.date { continue }
-            lastDateByFood[foodId] = row.date
-        }
-        return lastDateByFood
-            .sorted { $0.value > $1.value }
-            .prefix(limit)
-            .compactMap { food(id: $0.key) }
+    /// Recents derived from the local entry log, in the server's order, read
+    /// off the main actor; `refreshRecentFoods` replaces them with the
+    /// server's list when signed in.
+    func localRecentFoods(limit: Int = 20) async -> [Food] {
+        let ids = await RecentFoodsReader.read(container: context.container, limit: limit)
+        return ids.compactMap { food(id: $0) }
     }
 
     /// Alphabetical slice of the whole local catalog — the last-resort pool
@@ -92,11 +83,12 @@ final class FoodRepository {
     /// alphabetical head of the catalog, capped at `limit`. Indexing every row
     /// of a 100k-food catalog means 100k attribute sets and an unbounded array
     /// of entities in memory, for a system search nobody scrolls that far in.
-    func spotlightFoods(limit: Int = 5000) -> [Food] {
+    func spotlightFoods(limit: Int = 5000) async -> [Food] {
         guard limit > 0 else { return [] }
         var seen = Set<String>()
         var result: [Food] = []
-        let candidates = favorites() + localRecentFoods(limit: 200) + localFoods(limit: limit)
+        let recents = await localRecentFoods(limit: 200)
+        let candidates = favorites() + recents + localFoods(limit: limit)
         for food in candidates where result.count < limit {
             if seen.insert(food.id).inserted {
                 result.append(food)
@@ -499,7 +491,7 @@ final class FoodRepository {
         if !appMode.isLocal, let recents = try? await api.getRecentFoods(limit: limit) {
             return recents
         }
-        return localRecentFoods(limit: limit)
+        return await localRecentFoods(limit: limit)
     }
 
     /// API-first search over the full server-side food DB; results are cached
@@ -670,10 +662,11 @@ final class FoodRepository {
     @discardableResult
     func updateFood(id: String, _ create: FoodCreate) async throws -> Food {
         let id = TempIdMap.resolved(id)
-        // Merge-patch the form fields onto the existing row: the edit form
-        // only carries the basic fields, so rebuilding the row wholesale
-        // would wipe extended nutrients and OFF metadata (nutriScore,
-        // additives, imageUrl, …) of e.g. a scanned food.
+        // Merge-patch the edit onto the existing row, as the server does: a
+        // field the body leaves out keeps its value (the edit form never
+        // carries the photo or OFF metadata such as nutriScore and additives),
+        // and only a field in `create.clearedKeys`, one the form emptied, is
+        // a null in the patch and clears the row.
         let patch = (try? JSONPatch.dictionary(of: create)) ?? [:]
         let existingFood = food(id: id)
         let optimistic: Food = if let existing = existingFood,

@@ -487,6 +487,7 @@ class LocalDataMigrator(
             fat = row.fat,
             fiber = row.fiber,
             jsonData = jsonData,
+            loggedAt = row.loggedAt,
         )
     }
 
@@ -884,6 +885,10 @@ class LocalDataMigrator(
                 carbGoal = row.carbGoal,
                 fatGoal = row.fatGoal,
                 fiberGoal = row.fiberGoal,
+                sodiumGoal = row.sodiumGoal,
+                sugarGoal = row.sugarGoal,
+                targetWeightKg = row.targetWeightKg,
+                targetDate = row.targetDate,
             ),
         )
         progress(++done, total, STEP_GOALS)

@@ -8,6 +8,7 @@
 	import { DEFAULT_MEAL_TYPES, mergeMealTypes, resolveMealTypeForMinute } from '$lib/utils/meals';
 	import { today } from '$lib/utils/dates';
 	import { api } from '$lib/api/client';
+	import { entryService } from '$lib/services/entry-service.svelte';
 	import { toast } from 'svelte-sonner';
 	import { onMount } from 'svelte';
 	import * as Sentry from '@sentry/sveltekit';
@@ -103,18 +104,16 @@
 		const body =
 			item.type === 'food' ? { ...base, foodId: item.id } : { ...base, recipeId: item.id };
 
-		const { data, error } = await api.POST('/api/entries', { body });
-
-		if (error) return;
+		const result = await entryService.create(body);
+		if (result.status === 'error') return;
+		const entryId = result.status === 'applied' ? result.data?.entry?.id : undefined;
 
 		toast.info(m.favorites_logged_toast({ name: item.name, meal: mealLabel(meal) }), {
-			action: data?.entry
+			action: entryId
 				? {
 						label: m.favorites_undo(),
 						onClick: async () => {
-							await api.DELETE('/api/entries/{id}', {
-								params: { path: { id: data.entry.id } }
-							});
+							await entryService.delete(entryId);
 							onEntryLogged();
 						}
 					}

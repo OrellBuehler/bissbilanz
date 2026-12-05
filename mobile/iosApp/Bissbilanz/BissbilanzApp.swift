@@ -714,8 +714,12 @@ struct BissbilanzApp: App {
         // every six hours; favorite recipes are cheap enough to redo on every
         // activation.
         let reindexFullCatalog = IntentDonations.catalogReindexDue()
+        var catalogFoods: [Food] = []
+        if reindexFullCatalog {
+            catalogFoods = await foodRepository.spotlightFoods()
+        }
         IntentDonations.indexCatalog(
-            foods: reindexFullCatalog ? foodRepository.spotlightFoods() : [],
+            foods: catalogFoods,
             recipes: recipeRepository.favoriteRecipes()
         )
         if reindexFullCatalog {

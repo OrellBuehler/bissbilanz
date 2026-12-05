@@ -69,7 +69,7 @@ enum FoodEnrichmentRules {
     }
 
     static func editPatch(_ patch: [String: Any], onto food: Food) -> [String: Any] {
-        guard let barcode = patch["barcode"] as? String, barcode != food.barcode else { return patch }
+        guard let sent = patch["barcode"], (sent as? String) != food.barcode else { return patch }
         var edited = patch
         edited["offCheckedAt"] = NSNull()
         return edited

@@ -20,6 +20,7 @@ import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
@@ -28,6 +29,7 @@ import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.catalogLabels
 import com.bissbilanz.util.changes
+import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
@@ -50,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -336,11 +339,34 @@ class FoodRepository(
      */
     suspend fun localRecentFoods(limit: Int): List<Food> =
         withContext(ioDispatcher) {
+            if (!entryLogTimesBackfilled) {
+                backfillEntryLogTimes()
+                entryLogTimesBackfilled = true
+            }
             db.userDataDatabaseQueries
                 .selectRecentFoods(limit.toLong())
                 .executeAsList()
                 .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
         }
+
+    private var entryLogTimesBackfilled = false
+
+    /**
+     * Entries cached before `CachedEntry.loggedAt` existed (user-data migration 8) take it
+     * from their stored JSON, so the recents order holds for them as well. A rewrite of the
+     * row sets it anyway, but nothing rewrites an old day in Local mode.
+     */
+    private fun backfillEntryLogTimes() {
+        val queries = db.userDataDatabaseQueries
+        val rows = queries.selectEntriesWithoutLoggedAt().executeAsList()
+        if (rows.isEmpty()) return
+        queries.transaction {
+            for (row in rows) {
+                val loggedAt = json.decodeOrNull<Entry>(row.jsonData)?.loggedAtMillis() ?: continue
+                queries.updateEntryLoggedAt(loggedAt, row.id)
+            }
+        }
+    }
 
     suspend fun refreshRecentFoods(limit: Int = 20) {
         if (appModeManager.isLocal) {
@@ -379,9 +405,7 @@ class FoodRepository(
             return getFoodCached(id) ?: throw IllegalStateException("Food $id not found in local database")
         }
         return try {
-            val food = api.getFood(id)
-            withContext(ioDispatcher) { cacheFood(food) }
-            food
+            storeServerFood(api.getFood(id))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             errorReporter.captureException(e)
@@ -423,19 +447,28 @@ class FoodRepository(
         return tempFood
     }
 
+    /**
+     * Saves an edit form. [before] is the food the form was filled from: a field it held
+     * that [food] leaves empty is cleared. The cache at save time is not used for that,
+     * because a refresh while the form was open can have added a value the user never saw.
+     */
     suspend fun updateFood(
         id: String,
         food: FoodCreate,
+        before: Food? = null,
     ): Food {
         @Suppress("NAME_SHADOWING")
         val id = resolveId(id)
         val bulkPending = !id.isTempId() && isLocalOnly(id)
-        val tempFood = mergeEditOntoCached(foodCreateToFood(food, id), getFoodCached(id))
+        val cleared = before?.let { json.clearedFoodKeys(it, food) }.orEmpty()
+        val body = json.encodeToString(food)
+        val cached = getFoodCached(id)
+        val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
         withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
-            coalesceQueuedCreate(id, food)
+            coalesceQueuedCreate(id, food, cleared)
         } else if (!bulkPending) {
-            syncQueue.enqueue(SyncOperation.UpdateFood(id, json.encodeToString(food)))
+            syncQueue.enqueue(SyncOperation.UpdateFood(id, body, cleared))
         }
         errorReporter.runHook { onFoodChanged?.invoke() }
         return tempFood
@@ -786,17 +819,22 @@ class FoodRepository(
 
     /**
      * Rewrites the still-queued Create operation for a temp-id food so the eventual
-     * upload carries the edited values. Updates use the full [FoodCreate] body, so the
-     * new body simply replaces the queued one. If the create has already been drained
-     * (no queued op found), the update is skipped — the temp id is unknown server-side.
+     * upload carries the edited values. The edit is merged onto the queued body, which
+     * keeps what the form does not carry (photo, Open Food Facts metadata, categories),
+     * and a field the edit [cleared] is dropped from it. If the create has already been
+     * drained (no queued op found), the update is skipped — the temp id is unknown
+     * server-side.
      */
     private suspend fun coalesceQueuedCreate(
         tempId: String,
         food: FoodCreate,
+        cleared: List<String>,
     ) {
         syncQueue.rewriteQueuedCreate("foods", tempId) { op ->
             val create = op as? SyncOperation.CreateFood ?: return@rewriteQueuedCreate null
-            create.copy(body = json.encodeToString(food))
+            val edit = json.encodeToJsonElement(food).jsonObject
+            val queued = json.decodeOrNull<JsonObject>(create.body) ?: JsonObject(emptyMap())
+            create.copy(body = JsonObject(queued + edit - cleared.toSet()).toString())
         }
     }
 
@@ -885,14 +923,18 @@ class FoodRepository(
         if (bulkUploadFailed(id)) throw FoodEnrichmentException(FoodEnrichmentException.Reason.NOT_UPLOADED)
         val before = getFoodCached(id)
         val response = enrichmentCall { api.enrichFood(id) }
-        val food = storeEnrichedFood(response.food)
+        val food = storeServerFood(response.food)
         errorReporter.runHook { onFoodChanged?.invoke() }
         val outcome = FoodEnrichOutcome.fromServer(response.outcome)
         val nothingVisible = outcome == FoodEnrichOutcome.UPDATED && before != null && food.sameContentAs(before)
         return FoodEnrichResult(food, if (nothingVisible) FoodEnrichOutcome.UNCHANGED else outcome)
     }
 
-    private suspend fun storeEnrichedFood(server: Food): Food {
+    /**
+     * Caches a food the server returned without undoing this device's unsent changes: a
+     * queued delete keeps the cached copy, queued edits are applied on top.
+     */
+    private suspend fun storeServerFood(server: Food): Food {
         val ops = pendingFoodOps().filter { it.affectedId == server.id }
         val cached = getFoodCached(server.id)
         if (ops.any { it is SyncOperation.DeleteFood }) return cached ?: server
@@ -922,16 +964,19 @@ class FoodRepository(
                     is SyncOperation.ToggleFavorite -> food.copy(isFavorite = op.isFavorite)
                     is SyncOperation.SetFoodImage -> food.copy(imageUrl = op.imageUrl)
                     is SyncOperation.SetFoodLabels -> food.copy(labels = normalizeLabels(op.labels).sorted())
-                    is SyncOperation.UpdateFood -> food.withQueuedEdit(op.body) ?: return null
+                    is SyncOperation.UpdateFood -> food.withQueuedEdit(op.body, op.clearedKeys) ?: return null
                     else -> food
                 }
         }
         return food
     }
 
-    private fun Food.withQueuedEdit(body: String): Food? {
+    private fun Food.withQueuedEdit(
+        body: String,
+        clearedKeys: List<String>,
+    ): Food? {
         val edit = json.decodeOrNull<JsonObject>(body) ?: return null
-        val merged = JsonObject(json.encodeToJsonElement(this).jsonObject + edit)
+        val merged = JsonObject(json.encodeToJsonElement(this).jsonObject + edit + clearedKeys.associateWith { JsonNull })
         return json.decodeOrNull<Food>(merged.toString())
     }
 

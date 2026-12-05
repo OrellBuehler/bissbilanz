@@ -192,6 +192,20 @@ struct FoodEnrichmentRulesTests {
         #expect(try JSONPatch.merged(Food.self, base: checked, patch: kept).offCheckedAt == "2026-11-12T08:00:00Z")
     }
 
+    @Test("Clearing the barcode clears the checked marker, like the server")
+    func editPatchClearsMarkerWhenTheBarcodeIsCleared() throws {
+        let checked = try food(["offCheckedAt": "2026-11-12T08:00:00Z"])
+
+        let cleared = FoodEnrichmentRules.editPatch(["barcode": NSNull()], onto: checked)
+        #expect(cleared["offCheckedAt"] is NSNull)
+        let merged = try JSONPatch.merged(Food.self, base: checked, patch: cleared)
+        #expect(merged.barcode == nil)
+        #expect(merged.offCheckedAt == nil)
+
+        let noBarcode = try food(["barcode": NSNull(), "offCheckedAt": "2026-11-12T08:00:00Z"])
+        #expect(FoodEnrichmentRules.editPatch(["barcode": NSNull()], onto: noBarcode)["offCheckedAt"] == nil)
+    }
+
     @Test("Retries back off like the server worker")
     func backoff() {
         #expect(FoodEnrichmentRules.backoff(attempt: 1, retryAfter: nil) == 5)

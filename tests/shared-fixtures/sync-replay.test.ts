@@ -2,10 +2,11 @@
  * The offline queue's side of the sync contract. Every write fixture the server generated
  * (tests/fixtures/sync) is replayed through syncQueue() under a client-generated id; its
  * error responses (404, 409, 400) must end as ERROR_OUTCOMES says. Property-based runs,
- * with faults anywhere in the drain and last-write-wins conflicts, check the queue
- * invariants: no op lost or applied twice, order kept per entity, temp ids fully replaced
- * once the server answered, each conflict reported, and a replay of every acknowledged
- * write applies nothing again.
+ * with faults anywhere in the drain, last-write-wins conflicts and refused edits, check the
+ * queue invariants: no op lost or applied twice, order kept per entity, a refused edit
+ * parked without holding anything else back, temp ids fully replaced once the server
+ * answered, each conflict reported, and a replay of every acknowledged write applies
+ * nothing again.
  */
 import 'fake-indexeddb/auto';
 import fc from 'fast-check';
@@ -59,6 +60,17 @@ vi.mock('$lib/services/meal-type-service.svelte', () => ({
 }));
 vi.mock('$lib/services/favorites-service.svelte', () => ({
 	favoritesService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/reminder-service.svelte', () => ({
+	reminderService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/fasting-service.svelte', () => ({
+	fastingService: { refresh: vi.fn() }
+}));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({
+	dayPropertiesService: { refresh: vi.fn() }
 }));
 
 const { db } = await import('$lib/db');
@@ -163,9 +175,10 @@ const writes: Record<string, Write> = {
 		table: 'dayProperties',
 		affectedId: (c) => c.request.query!.date
 	},
-	// No dependent: the web's temp-id remap does not cover the reminders table yet, so a
-	// reminder created offline keeps its client id locally until the next refresh.
-	'sync-response-post-api-reminders.json': { table: 'reminders' },
+	'sync-response-post-api-reminders.json': {
+		table: 'reminders',
+		dependent: editOf('/api/reminders', 'reminders')
+	},
 	'sync-response-patch-api-reminders-id.json': { table: 'reminders', affectedId: pathId },
 	'sync-response-delete-api-reminders-id.json': { table: 'reminders', affectedId: pathId }
 };
@@ -304,7 +317,7 @@ type Op =
 	| { kind: 'edit'; entity: number }
 	| { kind: 'delete'; entity: number }
 	| { kind: 'log'; entity: number };
-type Fault = 'ok' | 'lost' | 'unavailable' | 'stale';
+type Fault = 'ok' | 'lost' | 'unavailable' | 'stale' | 'invalid';
 
 const TEMP_PREFIX = 'aaaaaaaa-';
 const SERVER_PREFIX = '5e000000-';
@@ -344,6 +357,7 @@ function fakeServer(faults: Fault[]) {
 	}
 
 	const superseded: string[] = [];
+	const rejected: string[] = [];
 
 	const fetch = vi.fn(async (url: string, init: RequestInit) => {
 		const fault = faults.shift() ?? 'ok';
@@ -362,6 +376,13 @@ function fakeServer(faults: Fault[]) {
 			replies.set(key, reply);
 			superseded.push(key);
 		}
+		// The edit is refused as it is (a duplicate barcode, say): nothing changes, and
+		// every replay of this key gets the same answer.
+		if (!reply && fault === 'invalid' && init.method === 'PATCH') {
+			reply = { status: 400, body: { error: 'invalid' } };
+			replies.set(key, reply);
+			rejected.push(key);
+		}
 		if (!reply) {
 			reply = apply(init.method!, url, body);
 			replies.set(key, reply);
@@ -371,14 +392,26 @@ function fakeServer(faults: Fault[]) {
 		return json(reply.status, reply.body, reply.headers);
 	});
 
-	return { fetch, applied, leaks, superseded };
+	return { fetch, applied, leaks, superseded, rejected };
 }
 
 const opArb = fc.record({
 	kind: fc.constantFrom('create', 'edit', 'delete', 'log'),
 	entity: fc.integer({ min: 0, max: 2 })
 }) as fc.Arbitrary<Op>;
-const faultArb = fc.constantFrom<Fault>('ok', 'ok', 'ok', 'lost', 'unavailable', 'stale');
+const faultArb = fc.constantFrom<Fault>(
+	'ok',
+	'ok',
+	'ok',
+	'lost',
+	'unavailable',
+	'stale',
+	'invalid'
+);
+// syncQueue parks a write after five transient failures, so no run may hold five 503s.
+const faultsArb = fc
+	.array(faultArb, { maxLength: 16 })
+	.filter((faults) => faults.filter((fault) => fault === 'unavailable').length < 5);
 
 /** Queues the ops as the services would offline; an op on an entity that does not exist yet creates it. */
 async function queueOps(ops: Op[]) {
@@ -430,21 +463,22 @@ async function queueOps(ops: Op[]) {
 	return keys;
 }
 
+const liveCount = () => db.syncQueue.filter((item) => !item.failedAt).count();
+
 async function drainCompletely() {
 	for (let pass = 0; pass < 40; pass++) {
-		if ((await db.syncQueue.count()) === 0) return;
+		if ((await liveCount()) === 0) return;
 		await db.syncQueue.toCollection().modify({ nextAttemptAt: 0 });
 		await syncQueue();
 	}
 }
 
 describe('offline queue invariants', () => {
-	test('no op lost or applied twice, order kept per entity, temp ids replaced, conflicts reported, replay idempotent', async () => {
-		let runsWithConflict = 0;
+	test('no op lost or applied twice, order kept per entity, refused edits strand nothing, temp ids replaced, conflicts reported, replay idempotent', async () => {
 		await fc.assert(
 			fc.asyncProperty(
 				fc.array(opArb, { minLength: 1, maxLength: 10 }),
-				fc.array(faultArb, { maxLength: 16 }),
+				faultsArb,
 				async (ops, faults) => {
 					await Promise.all(db.tables.map((t) => t.clear()));
 					vi.mocked(addSyncConflict).mockClear();
@@ -454,12 +488,15 @@ describe('offline queue invariants', () => {
 
 					await drainCompletely();
 
-					expect(await db.syncQueue.count()).toBe(0);
-					const won = keys.filter((k) => !server.superseded.includes(k.key));
+					expect(await liveCount()).toBe(0);
+					const parked = (await db.syncQueue.toArray()).map((item) => item.idempotencyKey);
+					expect(parked.sort()).toEqual([...server.rejected].sort());
+					const won = keys.filter(
+						(k) => !server.superseded.includes(k.key) && !server.rejected.includes(k.key)
+					);
 					expect(server.applied.map((a) => a.key)).toEqual(won.map((k) => k.key));
 					expect(server.leaks).toEqual([]);
 					expect(vi.mocked(addSyncConflict).mock.calls).toHaveLength(server.superseded.length);
-					if (server.superseded.length > 0) runsWithConflict++;
 					for (const entity of new Set(won.map((k) => k.entity))) {
 						const queued = won.filter((k) => k.entity === entity).map((k) => k.key);
 						const order = server.applied.map((a) => a.key).filter((k) => queued.includes(k));
@@ -481,6 +518,7 @@ describe('offline queue invariants', () => {
 					}));
 					const acknowledged = [...new Map(sent.map((s) => [s.key, s])).values()];
 					expect(acknowledged.length).toBeGreaterThan(0);
+					await db.syncQueue.clear();
 					for (const request of acknowledged) {
 						await enqueue(request.method, request.url, JSON.parse(request.body ?? '{}'), {
 							idempotencyKey: request.key
@@ -489,15 +527,36 @@ describe('offline queue invariants', () => {
 					const appliedBefore = server.applied.length;
 					const callsBefore = server.fetch.mock.calls.length;
 					await drainCompletely();
-					expect(await db.syncQueue.count()).toBe(0);
+					expect(await liveCount()).toBe(0);
 					expect(server.fetch.mock.calls.length).toBeGreaterThanOrEqual(
 						callsBefore + acknowledged.length
 					);
 					expect(server.applied).toHaveLength(appliedBefore);
 				}
 			),
-			{ numRuns: 60 }
+			{
+				numRuns: 60,
+				// Random runs rarely hold these: a conflict, and a refused edit of a food that
+				// is logged and deleted after it.
+				examples: [
+					[
+						[
+							{ kind: 'create', entity: 0 },
+							{ kind: 'edit', entity: 0 }
+						],
+						['ok', 'stale']
+					],
+					[
+						[
+							{ kind: 'create', entity: 0 },
+							{ kind: 'edit', entity: 0 },
+							{ kind: 'log', entity: 0 },
+							{ kind: 'delete', entity: 0 }
+						],
+						['ok', 'invalid']
+					]
+				]
+			}
 		);
-		expect(runsWithConflict).toBeGreaterThan(0);
 	}, 30_000);
 });

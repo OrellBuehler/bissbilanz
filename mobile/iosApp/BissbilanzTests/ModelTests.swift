@@ -44,6 +44,87 @@ struct FoodModelTests {
     }
 }
 
+@Suite("FoodCreate Coding Tests")
+struct FoodCreateCodingTests {
+    private func skyr() -> FoodCreate {
+        FoodCreate(
+            name: "Skyr", servingSize: 150, servingUnit: .g,
+            calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0
+        )
+    }
+
+    @Test("A cleared field goes out as null, any other empty field is left out")
+    func clearedFieldEncodesAsNull() throws {
+        var create = skyr()
+        create.clearedKeys = ["brand", "sodium"]
+
+        let body = try JSONPatch.dictionary(of: create)
+
+        #expect(body["brand"] is NSNull)
+        #expect(body["sodium"] is NSNull)
+        #expect(body["barcode"] == nil)
+        #expect(body["clearedKeys"] == nil)
+        #expect(body["name"] as? String == "Skyr")
+    }
+
+    @Test("A value wins over a cleared key")
+    func valueWinsOverClearedKey() throws {
+        var create = skyr()
+        create.brand = "Emmi"
+        create.clearedKeys = ["brand"]
+
+        #expect(try JSONPatch.dictionary(of: create)["brand"] as? String == "Emmi")
+    }
+
+    @Test("A queued food edit keeps its cleared fields through the queue's coding")
+    func clearedKeysSurviveTheQueue() throws {
+        var create = skyr()
+        create.sodium = 55
+        create.clearedKeys = ["barcode", "vitaminB12"]
+
+        let payload = LocalStoreCoding.encode(SyncOperation.updateFood(id: "f1", body: create))
+        guard case let .updateFood(id, body)? = LocalStoreCoding.decode(SyncOperation.self, from: payload) else {
+            Issue.record("expected updateFood to decode back to itself")
+            return
+        }
+
+        #expect(id == "f1")
+        #expect(body == create)
+    }
+
+    @Test("A food edit queued before cleared fields existed decodes with none")
+    func legacyBodyDecodesWithoutClearedKeys() throws {
+        let legacy = """
+        {"name": "Skyr", "servingSize": 150, "servingUnit": "g", "calories": 98, "protein": 16,
+         "carbs": 6, "fat": 0.2, "fiber": 0, "sodium": 55, "isFavorite": true}
+        """
+
+        let create = try JSONDecoder().decode(FoodCreate.self, from: Data(legacy.utf8))
+        let body = try JSONPatch.dictionary(of: create)
+
+        #expect(create.clearedKeys.isEmpty)
+        #expect(create.sodium == 55)
+        #expect(create.isFavorite == true)
+        #expect(!body.values.contains { $0 is NSNull })
+    }
+
+    @Test("Only the brand, the barcode and the nutrients read a null as a clear")
+    func onlyFormFieldsAreClearable() throws {
+        let stored = """
+        {"name": "Skyr", "servingSize": 150, "servingUnit": "g", "calories": 98, "protein": 16,
+         "carbs": 6, "fat": 0.2, "fiber": 0, "brand": null, "barcode": null, "iron": null,
+         "nutriScore": null, "novaGroup": null, "additives": null, "ingredientsText": null, "imageUrl": null}
+        """
+
+        var create = try JSONDecoder().decode(FoodCreate.self, from: Data(stored.utf8))
+        #expect(create.clearedKeys == ["brand", "barcode", "iron"])
+
+        create.clearedKeys.formUnion(["nutriScore", "imageUrl", "additives"])
+        let body = try JSONPatch.dictionary(of: create)
+        #expect(Set(body.filter { $0.value is NSNull }.keys) == ["brand", "barcode", "iron"])
+    }
+}
+
 @Suite("Entry Model Tests")
 struct EntryModelTests {
     @Test("Entry total macros multiply by servings")

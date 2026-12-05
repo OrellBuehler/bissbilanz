@@ -440,6 +440,7 @@ class LocalFoodPackageServiceTest {
                 fat = 0.0,
                 fiber = 0.0,
                 jsonData = "{}",
+                loggedAt = null,
             )
             putRecipe("temp_r1", "porridge", ing(mine.id, 10.0))
 

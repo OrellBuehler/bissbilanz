@@ -55,6 +55,7 @@ struct FoodSearchView: View {
     @State private var isLoadingMoreAll = false
     @State private var allFoodsTask: Task<Void, Never>?
     @State private var recentFoods: [Food] = []
+    @State private var recentLoaded = false
     @State private var favoriteFoods: [Food] = []
     /// Nil until the user picks a tab: Log food opens on Recent, Foods on All.
     @State private var pickedTab: PickerTab?
@@ -462,7 +463,9 @@ struct FoodSearchView: View {
     private var recentTab: some View {
         let items = recentFoods.filter { matches($0) }
         if items.isEmpty {
-            if query.isEmpty {
+            if !recentLoaded {
+                Color.clear
+            } else if query.isEmpty {
                 emptyState(L10n.recent, message: L10n.noRecentFoods)
             } else {
                 noResultsState
@@ -968,7 +971,8 @@ struct FoodSearchView: View {
     }
 
     private func loadRecent() async {
-        recentFoods = foodRepository.localRecentFoods()
+        recentFoods = await foodRepository.localRecentFoods()
+        recentLoaded = true
         recentFoods = await foodRepository.refreshRecentFoods()
     }
 

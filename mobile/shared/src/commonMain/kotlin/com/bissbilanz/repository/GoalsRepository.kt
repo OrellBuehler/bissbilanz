@@ -41,6 +41,8 @@ class GoalsRepository(
                         fiberGoal = it.fiberGoal,
                         targetWeightKg = it.targetWeightKg,
                         targetDate = it.targetDate,
+                        sodiumGoal = it.sodiumGoal,
+                        sugarGoal = it.sugarGoal,
                     )
                 }
             }
@@ -58,6 +60,8 @@ class GoalsRepository(
                     fiberGoal = it.fiberGoal,
                     targetWeightKg = it.targetWeightKg,
                     targetDate = it.targetDate,
+                    sodiumGoal = it.sodiumGoal,
+                    sugarGoal = it.sugarGoal,
                 )
             }
 
@@ -85,6 +89,8 @@ class GoalsRepository(
             fiberGoal = goals.fiberGoal,
             targetWeightKg = goals.targetWeightKg,
             targetDate = goals.targetDate,
+            sodiumGoal = goals.sodiumGoal,
+            sugarGoal = goals.sugarGoal,
         )
         // SyncMeta lives in the cache database; written after the user-data write.
         cacheDb.bissbilanzDatabaseQueries.upsertSyncMeta(

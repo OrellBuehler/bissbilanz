@@ -803,6 +803,17 @@ class RecipeRepositoryTest {
         }
 
     @Test
+    fun refreshKeepsTheCookedWeightTheListCarries() =
+        runTest {
+            val (synced, _) = syncedRepository()
+            coEvery { api.getRecipes() } returns listOf(summary("srv_r1", stepCount = 0).copy(cookedWeight = 900.0))
+
+            synced.refresh()
+
+            assertEquals(900.0, cachedRecipe("srv_r1").cookedWeight)
+        }
+
+    @Test
     fun refreshKeepsCachedLabelsWhenAnOlderServerOmitsThem() =
         runTest {
             val (synced, _) = syncedRepository()

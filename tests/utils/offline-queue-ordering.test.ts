@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach } from 'vitest';
+import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '$lib/db';
 import {
 	enqueue,
@@ -6,7 +6,8 @@ import {
 	scheduleRetry,
 	markFailed,
 	remapQueuedIds,
-	pendingIdsFor
+	pendingIdsFor,
+	nextRetryAt
 } from '$lib/stores/offline-queue';
 
 const TEMP = '11111111-1111-4111-8111-111111111111';
@@ -109,12 +110,72 @@ describe('pendingIdsFor', () => {
 	});
 
 	test('collects affected ids of live items for the table only', async () => {
-		await enqueue('PATCH', '/api/foods/a', {}, { affectedTable: 'foods', affectedId: 'a' });
-		await enqueue('PATCH', '/api/recipes/b', {}, { affectedTable: 'recipes', affectedId: 'b' });
-		await enqueue('PATCH', '/api/foods/c', {}, { affectedTable: 'foods', affectedId: 'c' });
+		const [a, b, c] = [TEMP, SERVER, '33333333-3333-4333-8333-333333333333'];
+		await enqueue('PATCH', `/api/foods/${a}`, {}, { affectedTable: 'foods', affectedId: a });
+		await enqueue('PATCH', `/api/recipes/${b}`, {}, { affectedTable: 'recipes', affectedId: b });
+		await enqueue('PATCH', `/api/foods/${c}`, {}, { affectedTable: 'foods', affectedId: c });
 		const items = await drainQueue();
 		await markFailed(items[2].id!, 'HTTP 400');
 
+		expect(await pendingIdsFor('foods')).toEqual(new Set([a]));
+		expect(await pendingIdsFor('recipes')).toEqual(new Set([b]));
+	});
+
+	test('ignores writes that name no row', async () => {
+		await enqueue('POST', '/api/foods', {}, { affectedTable: 'foods' });
+		await enqueue('PATCH', '/api/foods/a', {}, { affectedTable: 'foods', affectedId: 'a' });
+
 		expect(await pendingIdsFor('foods')).toEqual(new Set(['a']));
+	});
+});
+
+describe('nextRetryAt', () => {
+	const NOW = 50_000;
+	const add = (nextAttemptAt: number | undefined, failedAt?: number) =>
+		db.syncQueue.add({
+			method: 'POST',
+			url: '/api/foods',
+			body: '{}',
+			createdAt: 1,
+			nextAttemptAt,
+			failedAt
+		});
+
+	beforeEach(async () => {
+		await db.syncQueue.clear();
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(NOW);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test('is null when nothing waits', async () => {
+		expect(await nextRetryAt()).toBeNull();
+		await add(0);
+		await add(undefined);
+		await add(NOW - 1);
+		expect(await nextRetryAt()).toBeNull();
+	});
+
+	test('is the soonest gate still ahead', async () => {
+		await add(NOW + 5000);
+		await add(NOW + 2000);
+		await add(NOW + 9000);
+
+		expect(await nextRetryAt()).toBe(NOW + 2000);
+	});
+
+	test('a gate that ends now is not ahead', async () => {
+		await add(NOW);
+		expect(await nextRetryAt()).toBeNull();
+		await add(NOW + 1);
+		expect(await nextRetryAt()).toBe(NOW + 1);
+	});
+
+	test('ignores parked writes', async () => {
+		await add(NOW + 1000, NOW);
+		expect(await nextRetryAt()).toBeNull();
 	});
 });

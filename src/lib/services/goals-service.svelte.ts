@@ -65,16 +65,14 @@ async function save(form: GoalsForm): Promise<boolean> {
 	};
 	await db.userGoals.put(row);
 
-	let ok = true;
-	await withOfflineFallback(
-		async () => {
-			const result = await api.POST('/api/goals', { body: form });
-			if (result.error) ok = false;
-			return result;
-		},
-		{ method: 'POST', url: '/api/goals', body: form, affectedTable: 'userGoals' }
-	);
-	return ok;
+	const result = await withOfflineFallback(() => api.POST('/api/goals', { body: form }), {
+		revert: refresh,
+		method: 'POST',
+		url: '/api/goals',
+		body: form,
+		affectedTable: 'userGoals'
+	});
+	return result.status !== 'error';
 }
 
 export const goalsService = { goals, refresh, save };

@@ -24,6 +24,19 @@ describe('buildRecipePayload', () => {
 		expect(payload.ingredients).toHaveLength(1);
 	});
 
+	test('drops ingredient rows without a food', () => {
+		const payload = buildRecipePayload({
+			name: 'Bowl',
+			totalServings: 1,
+			cookedWeight: null,
+			ingredients: [
+				{ foodId: '', quantity: 1, servingUnit: 'g' },
+				{ foodId: 'abc', quantity: 2, servingUnit: 'g' }
+			]
+		});
+		expect(payload.ingredients).toEqual([{ foodId: 'abc', quantity: 2, servingUnit: 'g' }]);
+	});
+
 	test('carries a cooked weight through', () => {
 		const payload = buildRecipePayload({
 			name: 'Stew',

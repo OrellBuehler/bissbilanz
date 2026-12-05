@@ -28,8 +28,9 @@ import kotlin.test.fail
 /**
  * The Android side of tests/fixtures/sync/sync-requests.json: each fixture body is decoded
  * into the generated request DTO the app queues (a food edit as the whole stored food with
- * the changes on top, as FoodRepository uploads it), sent through [BissbilanzApi] against a
- * mock engine that answers with the server's own generated response, and the body on the
+ * the changes on top and its nulls as the cleared keys, as FoodRepository queues it), sent
+ * through [BissbilanzApi] against a mock engine that answers with the server's own
+ * generated response, and the body on the
  * wire must match the fixture. This checks the DTO codecs, the Json configuration and the
  * client's request building, not the repositories that fill the DTOs. A PATCH has to carry
  * every fixture key with its value, an explicit null included, since an absent key keeps
@@ -115,7 +116,8 @@ class SyncRequestFixturesTest {
                 )
             "DELETE /api/entries/{id}" -> api.deleteEntry(id)
             "POST /api/foods" -> api.createFood(json.decodeFromJsonElement(FoodCreate.serializer(), body!!))
-            "PATCH /api/foods/{id}" -> api.updateFood(id, editedFood(id, body!!))
+            "PATCH /api/foods/{id}" ->
+                api.updateFood(id, editedFood(id, body!!), clearedKeys = body.filterValues { it is JsonNull }.keys)
             "DELETE /api/foods/{id}" -> api.deleteFood(id)
             else -> return listOf("no Kotlin writer for $operation")
         }
@@ -146,7 +148,11 @@ class SyncRequestFixturesTest {
                     .jsonObject
             }.first { it.getValue("id").jsonPrimitive.content == id }
 
-    /** A key the fixture does not name passes only when it resends the stored value unchanged. */
+    /**
+     * A key the fixture does not name passes only when it resends the stored value
+     * unchanged. A null the fixture does not ask for is a clear the user never made, so a
+     * PATCH may only send one for a field that is already empty.
+     */
     private fun mismatches(
         sent: JsonObject,
         expected: JsonObject,
@@ -162,8 +168,11 @@ class SyncRequestFixturesTest {
             }
         }
         for ((key, value) in sent) {
-            if (key !in expected && value !is JsonNull && !same(value, unchanged[key] ?: JsonNull)) {
-                out += "$key: sent but not in the fixture"
+            if (key in expected) continue
+            val stored = unchanged[key]
+            when {
+                value is JsonNull -> if (patch && stored !is JsonNull) out += "$key: sent null but the fixture clears nothing there"
+                !same(value, stored ?: JsonNull) -> out += "$key: sent but not in the fixture"
             }
         }
         return out

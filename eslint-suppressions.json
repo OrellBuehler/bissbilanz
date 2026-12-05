@@ -288,7 +288,7 @@
 	},
 	"src/routes/(app)/recipe-suggestions/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 7
+			"count": 5
 		}
 	},
 	"src/routes/(app)/recipes/+page.svelte": {
@@ -466,19 +466,6 @@
 		}
 	},
 	"tests/utils/macro-calc.test.ts": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
-	"tests/utils/offline-queue-enqueue.test.ts": {
-		"@typescript-eslint/no-unused-vars": {
-			"count": 1
-		}
-	},
-	"tests/utils/sync-listener.test.ts": {
-		"@typescript-eslint/no-misused-promises": {
-			"count": 2
-		},
 		"@typescript-eslint/no-unused-vars": {
 			"count": 1
 		}

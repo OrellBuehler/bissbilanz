@@ -315,6 +315,8 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
     var isNumeric = true
     /// A segment that cannot be picked right now draws in the tertiary colour.
     var isEnabled: (Value) -> Bool = { _ in true }
+    /// A word among figures (Fasting's "Custom") is set in Geist.
+    var isWord: (Value) -> Bool = { _ in false }
 
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = Ledger.Metric.rangeHeight
     @ScaledMetric(relativeTo: .footnote) private var segmentWidth: CGFloat = 48
@@ -342,12 +344,17 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
             selection = option
         } label: {
             Text(label(option))
-                .ledgerType(segmentType(isSelected: isSelected))
+                .ledgerType(segmentType(isSelected: isSelected, isFigure: isNumeric && !isWord(option)))
                 .foregroundStyle(isSelected ? Ledger.onInk : (enabled ? Ledger.ink : Ledger.tertiary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(minWidth: segmentWidth, maxWidth: isNumeric ? nil : .infinity, maxHeight: .infinity)
-                .padding(.horizontal, isNumeric ? 4 : 10)
+                .padding(.horizontal, isNumeric ? 8 : 0)
+                .frame(
+                    minWidth: isNumeric ? segmentWidth + 8 : segmentWidth,
+                    maxWidth: isNumeric ? nil : .infinity,
+                    maxHeight: .infinity
+                )
+                .padding(.horizontal, isNumeric ? 0 : 10)
                 .background(isSelected ? Ledger.ink : Ledger.ground)
                 .contentShape(Rectangle())
         }
@@ -356,8 +363,8 @@ struct LedgerSegmentedRange<Value: Hashable>: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func segmentType(isSelected: Bool) -> LedgerType {
-        if isNumeric {
+    private func segmentType(isSelected: Bool, isFigure: Bool) -> LedgerType {
+        if isFigure {
             return isSelected ? .metaLargeStrong : .metaLarge
         }
         return isSelected ? .labelStrong : .labelMedium
