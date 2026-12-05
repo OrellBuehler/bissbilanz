@@ -48,9 +48,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ScannerTestSeam
 import com.bissbilanz.android.navigation.NAV_KEY_CREATE_FOOD_BARCODE
 import com.bissbilanz.android.ui.components.CameraStatusPanel
 import com.bissbilanz.android.ui.components.CameraTheme
@@ -127,6 +130,15 @@ fun BarcodeScannerScreen(navController: NavController) {
                 // offering "Create food" here would duplicate a known barcode.
                 scanState = ScanState.LOOKUP_FAILED
             }
+        }
+    }
+
+    if (BuildConfig.DEBUG) {
+        val injected by ScannerTestSeam.barcode.collectAsStateWithLifecycle()
+        LaunchedEffect(injected) {
+            val barcode = injected ?: return@LaunchedEffect
+            ScannerTestSeam.consume()
+            if (scanState == ScanState.SCANNING) lookup(barcode)
         }
     }
 
