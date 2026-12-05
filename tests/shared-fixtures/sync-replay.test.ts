@@ -387,6 +387,10 @@ const opArb = fc.record({
 	entity: fc.integer({ min: 0, max: 2 })
 }) as fc.Arbitrary<Op>;
 const faultArb = fc.constantFrom<Fault>('ok', 'ok', 'ok', 'lost', 'unavailable', 'stale');
+// syncQueue parks a write after five transient failures, so no run may hold five 503s.
+const faultsArb = fc
+	.array(faultArb, { maxLength: 16 })
+	.filter((faults) => faults.filter((fault) => fault === 'unavailable').length < 5);
 
 /** Queues the ops as the services would offline; an op on an entity that does not exist yet creates it. */
 async function queueOps(ops: Op[]) {
@@ -452,7 +456,7 @@ describe('offline queue invariants', () => {
 		await fc.assert(
 			fc.asyncProperty(
 				fc.array(opArb, { minLength: 1, maxLength: 10 }),
-				fc.array(faultArb, { maxLength: 16 }),
+				faultsArb,
 				async (ops, faults) => {
 					await Promise.all(db.tables.map((t) => t.clear()));
 					vi.mocked(addSyncConflict).mockClear();
@@ -504,7 +508,18 @@ describe('offline queue invariants', () => {
 					expect(server.applied).toHaveLength(appliedBefore);
 				}
 			),
-			{ numRuns: 60 }
+			{
+				numRuns: 60,
+				examples: [
+					[
+						[
+							{ kind: 'create', entity: 0 },
+							{ kind: 'edit', entity: 0 }
+						],
+						['ok', 'stale']
+					]
+				]
+			}
 		);
 		expect(runsWithConflict).toBeGreaterThan(0);
 	}, 30_000);
