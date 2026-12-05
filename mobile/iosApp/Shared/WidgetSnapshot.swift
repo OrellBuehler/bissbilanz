@@ -10,13 +10,13 @@ import Foundation
 /// targets only), rebuilding and re-caching this snapshot afterward so the
 /// read path here stays unchanged. The watch never touches SwiftData; it
 /// only ever reads this via `WatchState`.
-struct WidgetSnapshot: Codable, Sendable {
-    struct Meal: Codable, Sendable {
+struct WidgetSnapshot: Codable, Equatable, Sendable {
+    struct Meal: Codable, Equatable, Sendable {
         let mealType: String
         let calories: Double
     }
 
-    struct FavoriteFood: Codable, Identifiable, Sendable {
+    struct FavoriteFood: Codable, Equatable, Identifiable, Sendable {
         let id: String
         let name: String
         let calories: Double
