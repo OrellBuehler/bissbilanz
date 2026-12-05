@@ -10637,9 +10637,9 @@
 						"type": ["string", "null"]
 					},
 					"kind": {
-						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient.",
 						"type": "string",
-						"enum": ["food", "supplement"]
+						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.",
+						"x-extensible-enum": ["food", "supplement"]
 					},
 					"servingSize": {
 						"type": "number"
@@ -13394,7 +13394,8 @@
 					},
 					"kind": {
 						"type": "string",
-						"enum": ["food", "supplement"]
+						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.",
+						"x-extensible-enum": ["food", "supplement"]
 					},
 					"servingSize": {
 						"type": "number"
@@ -14758,9 +14759,9 @@
 						"type": ["string", "null"]
 					},
 					"kind": {
-						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient.",
 						"type": "string",
-						"enum": ["food", "supplement"]
+						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.",
+						"x-extensible-enum": ["food", "supplement"]
 					},
 					"servingSize": {
 						"type": "number"

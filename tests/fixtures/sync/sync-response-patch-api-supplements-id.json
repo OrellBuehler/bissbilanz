@@ -144,7 +144,7 @@
 								"userId": "0000000a-0000-4000-8000-000000000001",
 								"name": "Magnesium",
 								"brand": null,
-								"kind": "supplement",
+								"kind": "zz_future_value",
 								"servingSize": 2,
 								"servingUnit": "g",
 								"calories": 0,

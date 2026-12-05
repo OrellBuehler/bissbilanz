@@ -171,11 +171,20 @@ export async function seedSyncWorld(db: TestDB) {
 			...owned,
 			id: ids.foodVitaminD,
 			name: 'Vitamin D3',
+			brand: 'Burgerstein',
 			kind: 'supplement',
 			servingSize: 1,
 			servingUnit: 'g',
 			...zeroMacros,
-			vitaminD: 0.025
+			...allNutrients,
+			vitaminD: 0.025,
+			barcode: '7610000000028',
+			nutriScore: 'c',
+			novaGroup: 2,
+			additives: ['en:e471'],
+			ingredientsText: 'Cholecalciferol, Olivenöl',
+			imageUrl: '/uploads/fixture-supplement.webp',
+			offCheckedAt: at(PREV_DAY, '08:30:00.000')
 		},
 		{
 			...owned,
@@ -319,7 +328,8 @@ export async function seedSyncWorld(db: TestDB) {
 			scheduleStartDate: '2026-01-01',
 			sortOrder: 0,
 			timeOfDay: 'morning',
-			reminderTimes: ['08:00', '20:30']
+			reminderTimes: ['08:00', '20:30'],
+			lastRemindedAt: at(DAY, '07:00:00.000')
 		},
 		{
 			...owned,
@@ -566,7 +576,8 @@ export async function seedSyncWorld(db: TestDB) {
 			id: ids.reminderWeight,
 			kind: 'weight',
 			time: '07:00',
-			weekdays: [0, 1, 2, 3, 4, 5, 6]
+			weekdays: [0, 1, 2, 3, 4, 5, 6],
+			lastRemindedAt: at(DAY, '06:00:00.000')
 		},
 		{
 			...owned,

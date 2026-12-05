@@ -20,7 +20,7 @@
 						"time": "07:00",
 						"weekdays": [0, 1, 2, 3, 4, 5, 6],
 						"enabled": true,
-						"lastRemindedAt": null,
+						"lastRemindedAt": "2026-03-02T06:00:00.000Z",
 						"createdAt": "2026-03-01T09:00:00.000Z",
 						"updatedAt": "2026-03-01T09:00:00.000Z"
 					},
@@ -75,7 +75,7 @@
 						"time": "07:00",
 						"weekdays": [0, 1, 2, 3, 4, 5, 6],
 						"enabled": true,
-						"lastRemindedAt": null,
+						"lastRemindedAt": "2026-03-02T06:00:00.000Z",
 						"createdAt": "2026-03-01T09:00:00.000Z",
 						"updatedAt": "2026-03-01T09:00:00.000Z",
 						"zzFutureField": { "addedIn": "9.9.9", "nested": [1, "two", null, { "deep": true }] }

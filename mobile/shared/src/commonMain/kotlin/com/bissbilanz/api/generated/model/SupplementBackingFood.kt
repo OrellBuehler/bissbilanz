@@ -25,7 +25,7 @@ import kotlinx.serialization.encoding.*
  * @param id
  * @param name
  * @param brand
- * @param kind
+ * @param kind food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
  * @param servingSize
  * @param servingUnit
  * @param calories
@@ -94,7 +94,8 @@ data class SupplementBackingFood(
     @SerialName(value = "id") @Required val id: kotlin.String,
     @SerialName(value = "name") @Required val name: kotlin.String,
     @SerialName(value = "brand") @Required val brand: kotlin.String?,
-    @SerialName(value = "kind") @Required val kind: SupplementBackingFood.Kind,
+    // food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
+    @SerialName(value = "kind") @Required val kind: kotlin.String,
     @SerialName(value = "servingSize") @Required val servingSize: kotlin.Double,
     @SerialName(value = "servingUnit") @Required val servingUnit: kotlin.String,
     @SerialName(value = "calories") @Required val calories: kotlin.Double,
@@ -157,20 +158,4 @@ data class SupplementBackingFood(
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
     @SerialName(value = "serverModifiedAt") val serverModifiedAt: kotlin.String? = null,
-) {
-    /**
-     *
-     *
-     * Values: food,supplement
-     */
-    @Serializable
-    enum class Kind(
-        val value: kotlin.String,
-    ) {
-        @SerialName(value = "food")
-        food("food"),
-
-        @SerialName(value = "supplement")
-        supplement("supplement"),
-    }
-}
+)

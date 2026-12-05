@@ -1,6 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
-import { nutrientFields } from './foods';
+import { foodKindField, nutrientFields } from './foods';
 
 // The whole foods row of the ingredient. Everything after ingredientsText was
 // sent before it was documented, so it stays optional for cached copies.
@@ -9,7 +9,7 @@ const backingFoodSchema = z
 		id: z.string().uuid(),
 		name: z.string(),
 		brand: z.string().nullable(),
-		kind: z.enum(['food', 'supplement']),
+		kind: foodKindField,
 		servingSize: z.number(),
 		servingUnit: z.string(),
 		calories: z.number(),

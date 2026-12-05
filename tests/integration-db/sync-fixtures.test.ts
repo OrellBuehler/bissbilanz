@@ -76,7 +76,6 @@ type FixtureCase = {
 	headers?: Record<string, string>;
 	count: number;
 	removedIds?: string[];
-	undocumented?: string[];
 	body: Json;
 };
 
@@ -427,6 +426,10 @@ const files: FileSpec[] = [
 			{
 				name: 'servings_and_cleared_notes',
 				request: { path: { id: ids.entryFood }, body: { servings: 2, notes: null } }
+			},
+			{
+				name: 'supplement_entry',
+				request: { path: { id: ids.entrySupplement }, body: { servings: 2 } }
 			}
 		]
 	},
@@ -1014,6 +1017,7 @@ async function call(spec: FileSpec, request: Request) {
 }
 
 const nonIso: string[] = [];
+const undocumented: string[] = [];
 
 async function build(): Promise<Map<string, Record<string, unknown>>> {
 	const output = new Map<string, Record<string, unknown>>();
@@ -1029,8 +1033,11 @@ async function build(): Promise<Map<string, Record<string, unknown>>> {
 				const name =
 					status < 300 && spec.schema ? spec.schema : componentName(spec.method, spec.path, status);
 				if (status < 300 && name) schema = name;
-				const undocumented =
-					name && body !== null ? [...undocumentedPaths(body, componentSchema(name))].sort() : [];
+				if (name && body !== null) {
+					for (const path of undocumentedPaths(body, componentSchema(name))) {
+						undocumented.push(`${spec.file} ${c.name} ${path}`);
+					}
+				}
 				cases.push({
 					name: c.name,
 					variant: 'server',
@@ -1039,7 +1046,6 @@ async function build(): Promise<Map<string, Record<string, unknown>>> {
 					...(headers ? { headers } : {}),
 					count: countOf(spec, body),
 					...(c.removedIds ? { removedIds: c.removedIds } : {}),
-					...(undocumented.length ? { undocumented } : {}),
 					body
 				});
 			}
@@ -1056,7 +1062,6 @@ async function build(): Promise<Map<string, Record<string, unknown>>> {
 						name: `${first.name}_${variant}`,
 						variant,
 						count: countOf(spec, body),
-						undocumented: undefined,
 						body
 					});
 				}
@@ -1089,6 +1094,9 @@ describe('sync fixtures', () => {
 	it('match what the server produces', async () => {
 		const output = await build();
 		expect(nonIso, 'every *At, bedtime and wakeTime field is an ISO-8601 instant').toEqual([]);
+		expect(undocumented, 'every field a response carries is declared in docs/openapi.json').toEqual(
+			[]
+		);
 		const stale: string[] = [];
 		if (UPDATE) mkdirSync(OUT_DIR, { recursive: true });
 		for (const [name, content] of output) {

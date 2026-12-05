@@ -13,6 +13,12 @@ export const nutrientFields = Object.fromEntries(
 	ALL_NUTRIENT_KEYS.map((key) => [key, optNutrient])
 );
 
+export const foodKindField = z.string().meta({
+	description:
+		'food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.',
+	'x-extensible-enum': [...foodKindValues]
+});
+
 export const foodSchema = z
 	.object({
 		id: z.string().uuid(),
@@ -21,10 +27,7 @@ export const foodSchema = z
 		brand: z.string().nullable(),
 		// Optional, like every field documented after release: copies the apps cached
 		// before it was documented have no such key and must still decode.
-		kind: z.enum(foodKindValues).optional().meta({
-			description:
-				'food for a regular food; supplement for a backing food the server created for a supplement ingredient.'
-		}),
+		kind: foodKindField.optional(),
 		servingSize: z.number(),
 		servingUnit: z.enum(servingUnitValues),
 		calories: z.number(),

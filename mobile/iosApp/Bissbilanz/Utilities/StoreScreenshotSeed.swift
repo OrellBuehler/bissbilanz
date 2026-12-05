@@ -236,7 +236,7 @@ enum StoreScreenshotSeed {
                 id: "\(id)-food",
                 name: item.name,
                 brand: nil,
-                kind: .supplement,
+                kind: "supplement",
                 servingSize: 1,
                 servingUnit: "g",
                 calories: 0,

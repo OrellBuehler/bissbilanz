@@ -250,7 +250,7 @@
 					"userId": "0000000a-0000-4000-8000-000000000001",
 					"name": "Skyr Natur",
 					"brand": "Emmi",
-					"kind": "food",
+					"kind": "zz_future_value",
 					"servingSize": 150,
 					"servingUnit": "g",
 					"calories": 98,

@@ -2501,11 +2501,8 @@ export interface components {
 			userId: string;
 			name: string;
 			brand: string | null;
-			/**
-			 * @description food for a regular food; supplement for a backing food the server created for a supplement ingredient.
-			 * @enum {string}
-			 */
-			kind?: 'food' | 'supplement';
+			/** @description food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food. */
+			kind?: string;
 			servingSize: number;
 			/** @enum {string} */
 			servingUnit: 'g' | 'kg' | 'ml' | 'cl' | 'l' | 'oz' | 'lb' | 'fl_oz' | 'cup' | 'tbsp' | 'tsp';
@@ -3192,8 +3189,8 @@ export interface components {
 			id: string;
 			name: string;
 			brand: string | null;
-			/** @enum {string} */
-			kind: 'food' | 'supplement';
+			/** @description food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food. */
+			kind: string;
 			servingSize: number;
 			servingUnit: string;
 			calories: number;
@@ -3555,11 +3552,8 @@ export interface components {
 			userId: string;
 			name: string;
 			brand: string | null;
-			/**
-			 * @description food for a regular food; supplement for a backing food the server created for a supplement ingredient.
-			 * @enum {string}
-			 */
-			kind?: 'food' | 'supplement';
+			/** @description food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food. */
+			kind?: string;
 			servingSize: number;
 			/** @enum {string} */
 			servingUnit: 'g' | 'kg' | 'ml' | 'cl' | 'l' | 'oz' | 'lb' | 'fl_oz' | 'cup' | 'tbsp' | 'tsp';

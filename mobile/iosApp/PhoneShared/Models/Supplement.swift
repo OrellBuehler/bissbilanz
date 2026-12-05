@@ -7,11 +7,6 @@ enum ScheduleType: String, Codable {
     case specificDays = "specific_days"
 }
 
-enum FoodKind: String, Codable {
-    case food
-    case supplement
-}
-
 /// The whole food row behind an ingredient. Everything after `ingredientsText` is a
 /// `var` with a default so the local builders keep compiling and JSON cached before
 /// the server documented these fields still decodes.
@@ -19,7 +14,8 @@ struct SupplementBackingFood: Codable, Identifiable {
     let id: String
     let name: String
     let brand: String?
-    let kind: FoodKind
+    /// "food" or "supplement"; an open set (`x-extensible-enum`), so a String.
+    let kind: String
     let servingSize: Double
     let servingUnit: String
     let calories: Double

@@ -526,7 +526,6 @@
 		},
 		"FoodsListResponse": {
 			"enumVariants": [
-				"FoodsListResponse.full.enum-foods-0-kind-supplement.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-kg.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-ml.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-cl.json",

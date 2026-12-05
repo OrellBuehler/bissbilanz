@@ -110,7 +110,7 @@ class SyncRefreshFixturesTest {
         routes["GET /api/entries"] = case.getValue("body")
         val repository = EntryRepository(api, db, cacheDb, queue, json, reporter, mode)
         repository.refresh(date)
-        compareRows("entry", case, "entries[].", items(case, "entries"), repository.entriesByDateOnce(date).map { encode(it) })
+        compareRows("entry", items(case, "entries"), repository.entriesByDateOnce(date).map { encode(it) })
     }
 
     private suspend fun foods() {
@@ -147,7 +147,7 @@ class SyncRefreshFixturesTest {
                     .jsonObject
                     .getValue("food")
                     .jsonObject
-            compareRows("food", case, "food.", listOf(sent), listOfNotNull(repository.getFoodCached(sent.id)?.let { encode(it) }))
+            compareRows("food", listOf(sent), listOfNotNull(repository.getFoodCached(sent.id)?.let { encode(it) }))
         }
     }
 
@@ -157,7 +157,7 @@ class SyncRefreshFixturesTest {
         val repository = RecipeRepository(api, db, cacheDb, queue, json, reporter, mode)
         repository.refresh()
         val listed = repository.allRecipes().first().map { perServingToTotals(encode(it)) }
-        compareRows("recipe_summary", list, "recipes[].", items(list, "recipes"), listed)
+        compareRows("recipe_summary", items(list, "recipes"), listed)
 
         val details = serverCases("sync-response-get-api-recipes-id.json")
         for (case in details) {
@@ -165,7 +165,7 @@ class SyncRefreshFixturesTest {
             routes["GET /api/recipes/${recipe.jsonObject.id}"] = case.getValue("body")
             val stored = repository.getRecipe(recipe.jsonObject.id)
             val cached = listOfNotNull(repository.getRecipeCached(stored.id)?.let { perServingToTotals(encode(it)) })
-            compareRows("recipe", case, "recipe.", listOf(recipe.jsonObject), cached)
+            compareRows("recipe", listOf(recipe.jsonObject), cached)
         }
     }
 
@@ -174,7 +174,7 @@ class SyncRefreshFixturesTest {
         routes["GET /api/weight"] = case.getValue("body")
         val repository = WeightRepository(api, db, cacheDb, queue, json, reporter, mode)
         repository.refresh()
-        compareRows("weight", case, "entries[].", items(case, "entries"), repository.entries().first().map { encode(it) })
+        compareRows("weight", items(case, "entries"), repository.entries().first().map { encode(it) })
     }
 
     private suspend fun sleep() {
@@ -182,7 +182,7 @@ class SyncRefreshFixturesTest {
         routes["GET /api/sleep"] = case.getValue("body")
         val repository = SleepRepository(api, db, cacheDb, queue, json, reporter, mode)
         repository.refresh()
-        compareRows("sleep", case, "entries[].", items(case, "entries"), repository.entries().first().map { encode(it) })
+        compareRows("sleep", items(case, "entries"), repository.entries().first().map { encode(it) })
     }
 
     private suspend fun supplements() {
@@ -190,7 +190,7 @@ class SyncRefreshFixturesTest {
         routes["GET /api/supplements"] = case.getValue("body")
         val repository = SupplementRepository(api, db, cacheDb, queue, json, reporter, mode)
         repository.refresh()
-        compareRows("supplement", case, "supplements[].", items(case, "supplements"), repository.supplements().first().map { encode(it) })
+        compareRows("supplement", items(case, "supplements"), repository.supplements().first().map { encode(it) })
     }
 
     private suspend fun goals() {
@@ -205,7 +205,7 @@ class SyncRefreshFixturesTest {
                 .jsonObject
                 .getValue("goals")
                 .jsonObject
-        compareRows("goals", case, "goals.", listOf(sent), listOfNotNull(stored?.let { encode(it) }))
+        compareRows("goals", listOf(sent), listOfNotNull(stored?.let { encode(it) }))
     }
 
     private inline fun <reified T> encode(value: T): JsonObject = withDefaults.encodeToJsonElement(serializer<T>(), value).jsonObject
@@ -221,26 +221,12 @@ class SyncRefreshFixturesTest {
         )
     }
 
-    /**
-     * Compares each sent row with the stored one. Keys the spec does not declare (the
-     * fixture's `undocumented` list, under [prefix]) are not in the generated DTOs, so the
-     * app cannot keep them; SyncPayloadFixturesTest tracks those.
-     */
+    /** Compares each sent row with the stored one. */
     private fun compareRows(
         model: String,
-        case: JsonObject,
-        prefix: String,
         sent: List<JsonObject>,
         stored: List<JsonObject>,
     ) {
-        val undocumented =
-            case["undocumented"]
-                ?.jsonArray
-                ?.map { it.jsonPrimitive.content }
-                ?.filter { it.startsWith(prefix) }
-                ?.map { it.removePrefix(prefix) }
-                .orEmpty()
-                .toSet()
         val key = { row: JsonObject -> (row["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: model }
         if (sent.isEmpty()) failures += "$model: the fixture has no rows"
         if (sent.map(key).sorted() != stored.map(key).sorted()) {
@@ -248,19 +234,18 @@ class SyncRefreshFixturesTest {
         }
         for (item in sent) {
             val row = stored.firstOrNull { key(it) == key(item) } ?: continue
-            compare(model, undocumented, item, row, "")
+            compare(model, item, row, "")
         }
     }
 
     private fun compare(
         model: String,
-        undocumented: Set<String>,
         sent: JsonElement?,
         stored: JsonElement?,
         path: String,
     ) {
         val absent = { e: JsonElement? -> e == null || e is JsonNull }
-        if (absent(sent) || path in undocumented) return
+        if (absent(sent)) return
         val key = "$model:$path"
         if (key in NOT_STORED) {
             dropped += key
@@ -274,7 +259,7 @@ class SyncRefreshFixturesTest {
             is JsonObject -> {
                 val other = stored as? JsonObject ?: return run { failures += "$key stored as $stored" }
                 sent.keys.filter { it != FUTURE_FIELD }.forEach {
-                    compare(model, undocumented, sent[it], other[it], if (path.isEmpty()) it else "$path.$it")
+                    compare(model, sent[it], other[it], if (path.isEmpty()) it else "$path.$it")
                 }
             }
 
@@ -283,7 +268,7 @@ class SyncRefreshFixturesTest {
                 if (other == null || other.size != sent.size) {
                     failures += "$key stored ${other?.size} elements, sent ${sent.size}"
                 } else {
-                    sent.indices.forEach { compare(model, undocumented, sent[it], other[it], "$path[]") }
+                    sent.indices.forEach { compare(model, sent[it], other[it], "$path[]") }
                 }
             }
 

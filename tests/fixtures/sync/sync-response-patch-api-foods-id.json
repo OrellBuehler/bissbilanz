@@ -100,7 +100,7 @@
 					"userId": "0000000a-0000-4000-8000-000000000001",
 					"name": "Crème brûlée – 焦糖布丁 🍮",
 					"brand": null,
-					"kind": "food",
+					"kind": "zz_future_value",
 					"servingSize": 0.5,
 					"servingUnit": "cup",
 					"calories": 280,

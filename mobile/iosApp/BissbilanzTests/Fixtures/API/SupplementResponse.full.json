@@ -28,7 +28,7 @@
 					"iodine": 12.5,
 					"iron": 12.5,
 					"isFavorite": true,
-					"kind": "food",
+					"kind": "sample-kind",
 					"magnesium": 12.5,
 					"manganese": 12.5,
 					"molybdenum": 12.5,
