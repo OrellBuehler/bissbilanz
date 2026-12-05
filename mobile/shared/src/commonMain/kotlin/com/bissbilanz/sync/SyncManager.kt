@@ -109,6 +109,9 @@ class SyncManager(
                 if (connectivityProvider.isOnline.value) {
                     val count = syncPendingQueue()
                     if (count > 0) errorReporter.runHook { this@SyncManager.onSynced?.invoke() }
+                } else {
+                    _state.value =
+                        _state.value.copy(pendingCount = syncQueue.pendingCount(), failedCount = syncQueue.failedCount())
                 }
             }
         }
