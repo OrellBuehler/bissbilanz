@@ -2484,6 +2484,7 @@ export interface components {
 		};
 		ValidationErrorResponse: {
 			error: string;
+			/** @description String lists only for errors other than a validation failure, such as the food package size limit (`code`, `maxBytes`). For a validation failure (`error` is 'Validation failed') this is Zod's formatted error tree: `_errors` holds the messages about the body itself, and every other key is a failing field whose value is an object of the same shape (`{ _errors: string[], <nested field>: {...} }`), not a string list. Read `error` for the message and decode `details` as untyped JSON. */
 			details?: {
 				[key: string]: string[];
 			};
@@ -2500,6 +2501,11 @@ export interface components {
 			userId: string;
 			name: string;
 			brand: string | null;
+			/**
+			 * @description food for a regular food; supplement for a backing food the server created for a supplement ingredient.
+			 * @enum {string}
+			 */
+			kind?: 'food' | 'supplement';
 			servingSize: number;
 			/** @enum {string} */
 			servingUnit: 'g' | 'kg' | 'ml' | 'cl' | 'l' | 'oz' | 'lb' | 'fl_oz' | 'cup' | 'tbsp' | 'tsp';
@@ -2975,6 +2981,8 @@ export interface components {
 			eatenAt: string;
 			createdAt?: string;
 			updatedAt?: string;
+			/** @description The supplement whose log created this entry; null for any other entry and once that supplement is deleted. */
+			supplementId?: string | null;
 		};
 		EntriesCopyResponse: {
 			entries: components['schemas']['Entry'][];
@@ -2994,6 +3002,7 @@ export interface components {
 			recipeId: string | null;
 			supplementId: string | null;
 			eatenAt: string;
+			createdAt?: string | null;
 			quickName: string | null;
 			quickCalories: number | null;
 			quickProtein: number | null;
@@ -3164,6 +3173,8 @@ export interface components {
 			createdAt?: string;
 			updatedAt?: string;
 			ingredients: components['schemas']['SupplementIngredient'][];
+			/** @description Server-owned: the minute the server last sent a web push reminder for this supplement; null if never. The apps schedule their own notifications and do not need it. */
+			lastRemindedAt?: string | null;
 		};
 		SupplementIngredient: {
 			/** Format: uuid */
@@ -3191,6 +3202,61 @@ export interface components {
 			fat: number;
 			fiber: number;
 			ingredientsText?: string | null;
+			/** Format: uuid */
+			userId?: string;
+			saturatedFat?: number | null;
+			monounsaturatedFat?: number | null;
+			polyunsaturatedFat?: number | null;
+			transFat?: number | null;
+			cholesterol?: number | null;
+			omega3?: number | null;
+			omega6?: number | null;
+			sugar?: number | null;
+			addedSugars?: number | null;
+			sugarAlcohols?: number | null;
+			starch?: number | null;
+			sodium?: number | null;
+			potassium?: number | null;
+			calcium?: number | null;
+			iron?: number | null;
+			magnesium?: number | null;
+			phosphorus?: number | null;
+			zinc?: number | null;
+			copper?: number | null;
+			manganese?: number | null;
+			selenium?: number | null;
+			iodine?: number | null;
+			fluoride?: number | null;
+			chromium?: number | null;
+			molybdenum?: number | null;
+			chloride?: number | null;
+			vitaminA?: number | null;
+			vitaminC?: number | null;
+			vitaminD?: number | null;
+			vitaminE?: number | null;
+			vitaminK?: number | null;
+			vitaminB1?: number | null;
+			vitaminB2?: number | null;
+			vitaminB3?: number | null;
+			vitaminB5?: number | null;
+			vitaminB6?: number | null;
+			vitaminB7?: number | null;
+			vitaminB9?: number | null;
+			vitaminB12?: number | null;
+			caffeine?: number | null;
+			alcohol?: number | null;
+			water?: number | null;
+			salt?: number | null;
+			barcode?: string | null;
+			isFavorite?: boolean;
+			nutriScore?: string | null;
+			novaGroup?: number | null;
+			additives?: string[] | null;
+			imageUrl?: string | null;
+			offCheckedAt?: string | null;
+			createdAt?: string | null;
+			updatedAt?: string | null;
+			serverModifiedAt?: string;
 		} & {
 			[key: string]: unknown;
 		};
@@ -3242,6 +3308,8 @@ export interface components {
 			enabled: boolean;
 			createdAt?: string;
 			updatedAt?: string;
+			/** @description Server-owned: the minute the server last sent this reminder as a web push; null if never. The apps schedule their own notifications and do not need it. */
+			lastRemindedAt?: string | null;
 		};
 		ReminderResponse: {
 			reminder: components['schemas']['Reminder'];
@@ -3425,6 +3493,13 @@ export interface components {
 			timeZone: string;
 			updatedAt?: string;
 			favoriteMealTimeframes: components['schemas']['FavoriteMealTimeframe'][];
+			/**
+			 * Format: uuid
+			 * @description The signed-in user. Absent until preferences were first saved.
+			 */
+			userId?: string;
+			/** @description Not settable through the API and not used by the apps. Absent until preferences were first saved. */
+			correlationWindowDays?: number;
 		};
 		FavoriteMealTimeframe: {
 			/** Format: uuid */
@@ -3480,6 +3555,11 @@ export interface components {
 			userId: string;
 			name: string;
 			brand: string | null;
+			/**
+			 * @description food for a regular food; supplement for a backing food the server created for a supplement ingredient.
+			 * @enum {string}
+			 */
+			kind?: 'food' | 'supplement';
 			servingSize: number;
 			/** @enum {string} */
 			servingUnit: 'g' | 'kg' | 'ml' | 'cl' | 'l' | 'oz' | 'lb' | 'fl_oz' | 'cup' | 'tbsp' | 'tsp';

@@ -526,6 +526,7 @@
 		},
 		"FoodsListResponse": {
 			"enumVariants": [
+				"FoodsListResponse.full.enum-foods-0-kind-supplement.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-kg.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-ml.json",
 				"FoodsListResponse.full.enum-foods-0-servingUnit-cl.json",
@@ -890,8 +891,7 @@
 				"SupplementsListResponse.full.enum-supplements-0-scheduleType-weekly.json",
 				"SupplementsListResponse.full.enum-supplements-0-scheduleType-specific-days.json",
 				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-noon.json",
-				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-evening.json",
-				"SupplementsListResponse.full.enum-supplements-0-ingredients-0-food-kind-supplement.json"
+				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-evening.json"
 			],
 			"full": "SupplementsListResponse.full.json",
 			"minimal": "SupplementsListResponse.minimal.json",

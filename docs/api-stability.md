@@ -174,8 +174,9 @@ apps queue, and every client decodes those same files in its unit tests. The cas
   (`withOfflineFallback`/`enqueue` in `src/lib/services`) send has a file; meal-type writes have
   only `POST /api/meal-types`, which no queue sends (iOS calls it directly). Four error bodies are
   generated from the real handlers: a 400 (`POST /api/entries` without food, recipe or quick
-  calories; only a root-level validation error, because a field error's `details` is a nested
-  `{ _errors }` object that does not match the documented `Record<string, string[]>`), a 404
+  calories; only a root-level validation error, because a field error's `details` entry is a nested
+  `{ _errors }` object: the schema's `Record<string, string[]>` cannot accept it, since widening it
+  is a breaking change for oasdiff, so its description documents the tree instead), a 404
   (`DELETE /api/weight/{id}` on a deleted row), a 409 without a header (`DELETE /api/recipes/{id}`
   still in use) and a last-write-wins 409 with `X-Sync-Conflict: server-newer`
   (`PATCH /api/reminders/{id}` with an older edit time). Not generated: the AI-task, chat,

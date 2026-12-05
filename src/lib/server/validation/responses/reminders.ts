@@ -11,7 +11,11 @@ const reminderSchema = z
 		weekdays: z.array(z.number().int()),
 		enabled: z.boolean(),
 		createdAt: z.string().optional(),
-		updatedAt: z.string().optional()
+		updatedAt: z.string().optional(),
+		lastRemindedAt: z.string().nullable().optional().meta({
+			description:
+				'Server-owned: the minute the server last sent this reminder as a web push; null if never. The apps schedule their own notifications and do not need it.'
+		})
 	})
 	.meta({ id: 'Reminder' });
 

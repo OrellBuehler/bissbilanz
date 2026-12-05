@@ -10,7 +10,6 @@
 			"request": {},
 			"status": 200,
 			"count": 3,
-			"undocumented": ["reminders[].lastRemindedAt"],
 			"body": {
 				"reminders": [
 					{

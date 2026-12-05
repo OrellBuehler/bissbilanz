@@ -3,6 +3,7 @@
 		{
 			"calories": 450,
 			"carbs": 50,
+			"createdAt": "sample-createdAt",
 			"date": "sample-date",
 			"eatenAt": "sample-eatenAt",
 			"fat": 15,

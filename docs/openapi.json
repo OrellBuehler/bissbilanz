@@ -10580,6 +10580,7 @@
 						"type": "string"
 					},
 					"details": {
+						"description": "String lists only for errors other than a validation failure, such as the food package size limit (`code`, `maxBytes`). For a validation failure (`error` is 'Validation failed') this is Zod's formatted error tree: `_errors` holds the messages about the body itself, and every other key is a failing field whose value is an object of the same shape (`{ _errors: string[], <nested field>: {...} }`), not a string list. Read `error` for the message and decode `details` as untyped JSON.",
 						"type": "object",
 						"propertyNames": {
 							"type": "string"
@@ -10634,6 +10635,11 @@
 					},
 					"brand": {
 						"type": ["string", "null"]
+					},
+					"kind": {
+						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient.",
+						"type": "string",
+						"enum": ["food", "supplement"]
 					},
 					"servingSize": {
 						"type": "number"
@@ -12493,6 +12499,19 @@
 					},
 					"updatedAt": {
 						"type": "string"
+					},
+					"supplementId": {
+						"description": "The supplement whose log created this entry; null for any other entry and once that supplement is deleted.",
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				},
 				"required": [
@@ -12604,6 +12623,9 @@
 					},
 					"eatenAt": {
 						"type": "string"
+					},
+					"createdAt": {
+						"type": ["string", "null"]
 					},
 					"quickName": {
 						"type": ["string", "null"]
@@ -13303,6 +13325,10 @@
 						"items": {
 							"$ref": "#/components/schemas/SupplementIngredient"
 						}
+					},
+					"lastRemindedAt": {
+						"description": "Server-owned: the minute the server last sent a web push reminder for this supplement; null if never. The apps schedule their own notifications and do not need it.",
+						"type": ["string", "null"]
 					}
 				},
 				"required": [
@@ -13393,6 +13419,189 @@
 					},
 					"ingredientsText": {
 						"type": ["string", "null"]
+					},
+					"userId": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"saturatedFat": {
+						"type": ["number", "null"]
+					},
+					"monounsaturatedFat": {
+						"type": ["number", "null"]
+					},
+					"polyunsaturatedFat": {
+						"type": ["number", "null"]
+					},
+					"transFat": {
+						"type": ["number", "null"]
+					},
+					"cholesterol": {
+						"type": ["number", "null"]
+					},
+					"omega3": {
+						"type": ["number", "null"]
+					},
+					"omega6": {
+						"type": ["number", "null"]
+					},
+					"sugar": {
+						"type": ["number", "null"]
+					},
+					"addedSugars": {
+						"type": ["number", "null"]
+					},
+					"sugarAlcohols": {
+						"type": ["number", "null"]
+					},
+					"starch": {
+						"type": ["number", "null"]
+					},
+					"sodium": {
+						"type": ["number", "null"]
+					},
+					"potassium": {
+						"type": ["number", "null"]
+					},
+					"calcium": {
+						"type": ["number", "null"]
+					},
+					"iron": {
+						"type": ["number", "null"]
+					},
+					"magnesium": {
+						"type": ["number", "null"]
+					},
+					"phosphorus": {
+						"type": ["number", "null"]
+					},
+					"zinc": {
+						"type": ["number", "null"]
+					},
+					"copper": {
+						"type": ["number", "null"]
+					},
+					"manganese": {
+						"type": ["number", "null"]
+					},
+					"selenium": {
+						"type": ["number", "null"]
+					},
+					"iodine": {
+						"type": ["number", "null"]
+					},
+					"fluoride": {
+						"type": ["number", "null"]
+					},
+					"chromium": {
+						"type": ["number", "null"]
+					},
+					"molybdenum": {
+						"type": ["number", "null"]
+					},
+					"chloride": {
+						"type": ["number", "null"]
+					},
+					"vitaminA": {
+						"type": ["number", "null"]
+					},
+					"vitaminC": {
+						"type": ["number", "null"]
+					},
+					"vitaminD": {
+						"type": ["number", "null"]
+					},
+					"vitaminE": {
+						"type": ["number", "null"]
+					},
+					"vitaminK": {
+						"type": ["number", "null"]
+					},
+					"vitaminB1": {
+						"type": ["number", "null"]
+					},
+					"vitaminB2": {
+						"type": ["number", "null"]
+					},
+					"vitaminB3": {
+						"type": ["number", "null"]
+					},
+					"vitaminB5": {
+						"type": ["number", "null"]
+					},
+					"vitaminB6": {
+						"type": ["number", "null"]
+					},
+					"vitaminB7": {
+						"type": ["number", "null"]
+					},
+					"vitaminB9": {
+						"type": ["number", "null"]
+					},
+					"vitaminB12": {
+						"type": ["number", "null"]
+					},
+					"caffeine": {
+						"type": ["number", "null"]
+					},
+					"alcohol": {
+						"type": ["number", "null"]
+					},
+					"water": {
+						"type": ["number", "null"]
+					},
+					"salt": {
+						"type": ["number", "null"]
+					},
+					"barcode": {
+						"type": ["string", "null"]
+					},
+					"isFavorite": {
+						"type": "boolean"
+					},
+					"nutriScore": {
+						"type": ["string", "null"]
+					},
+					"novaGroup": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"additives": {
+						"anyOf": [
+							{
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"imageUrl": {
+						"type": ["string", "null"]
+					},
+					"offCheckedAt": {
+						"type": ["string", "null"]
+					},
+					"createdAt": {
+						"type": ["string", "null"]
+					},
+					"updatedAt": {
+						"type": ["string", "null"]
+					},
+					"serverModifiedAt": {
+						"type": "string"
 					}
 				},
 				"required": [
@@ -13574,6 +13783,10 @@
 					},
 					"updatedAt": {
 						"type": "string"
+					},
+					"lastRemindedAt": {
+						"description": "Server-owned: the minute the server last sent this reminder as a web push; null if never. The apps schedule their own notifications and do not need it.",
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "userId", "kind", "mealType", "time", "weekdays", "enabled"],
@@ -14306,6 +14519,18 @@
 						"items": {
 							"$ref": "#/components/schemas/FavoriteMealTimeframe"
 						}
+					},
+					"userId": {
+						"description": "The signed-in user. Absent until preferences were first saved.",
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"correlationWindowDays": {
+						"description": "Not settable through the API and not used by the apps. Absent until preferences were first saved.",
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
 					}
 				},
 				"required": [
@@ -14531,6 +14756,11 @@
 					},
 					"brand": {
 						"type": ["string", "null"]
+					},
+					"kind": {
+						"description": "food for a regular food; supplement for a backing food the server created for a supplement ingredient.",
+						"type": "string",
+						"enum": ["food", "supplement"]
 					},
 					"servingSize": {
 						"type": "number"

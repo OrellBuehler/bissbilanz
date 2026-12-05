@@ -224,7 +224,7 @@ class SyncRefreshFixturesTest {
     /**
      * Compares each sent row with the stored one. Keys the spec does not declare (the
      * fixture's `undocumented` list, under [prefix]) are not in the generated DTOs, so the
-     * app cannot keep them; SyncPayloadFixturesTest and the PR's spec-gap list track those.
+     * app cannot keep them; SyncPayloadFixturesTest tracks those.
      */
     private fun compareRows(
         model: String,

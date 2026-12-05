@@ -2,10 +2,16 @@ import 'zod-openapi';
 import { z } from 'zod';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { servingUnitValues } from '$lib/units';
-import { foodEnrichmentJobStateValues, labelSourceValues } from '$lib/server/schema';
+import {
+	foodEnrichmentJobStateValues,
+	foodKindValues,
+	labelSourceValues
+} from '$lib/server/schema';
 
 const optNutrient = z.number().nullable().optional();
-const nutrientFields = Object.fromEntries(ALL_NUTRIENT_KEYS.map((key) => [key, optNutrient]));
+export const nutrientFields = Object.fromEntries(
+	ALL_NUTRIENT_KEYS.map((key) => [key, optNutrient])
+);
 
 export const foodSchema = z
 	.object({
@@ -13,6 +19,12 @@ export const foodSchema = z
 		userId: z.string().uuid(),
 		name: z.string(),
 		brand: z.string().nullable(),
+		// Optional, like every field documented after release: copies the apps cached
+		// before it was documented have no such key and must still decode.
+		kind: z.enum(foodKindValues).optional().meta({
+			description:
+				'food for a regular food; supplement for a backing food the server created for a supplement ingredient.'
+		}),
 		servingSize: z.number(),
 		servingUnit: z.enum(servingUnitValues),
 		calories: z.number(),

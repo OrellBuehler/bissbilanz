@@ -413,7 +413,7 @@ const files: FileSpec[] = [
 				}
 			},
 			// Only a root-level error: a field error is sent as `{ field: { _errors } }`, which
-			// does not match the documented `details: Record<string, string[]>`.
+			// `details: Record<string, string[]>` cannot accept (its description documents it).
 			{ name: 'invalid', request: { body: { mealType: 'Lunch', servings: 1, date: DAY } } }
 		]
 	},

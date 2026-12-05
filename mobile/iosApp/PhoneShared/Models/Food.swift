@@ -74,6 +74,7 @@ struct Food: Codable, Identifiable, Hashable {
     /// compiling.
     var serverModifiedAt: String? = nil
     var offCheckedAt: String? = nil
+    var kind: FoodKind? = nil
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)

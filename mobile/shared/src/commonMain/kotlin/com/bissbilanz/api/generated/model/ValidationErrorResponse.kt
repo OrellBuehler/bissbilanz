@@ -23,10 +23,11 @@ import kotlinx.serialization.encoding.*
  *
  *
  * @param error
- * @param details
+ * @param details String lists only for errors other than a validation failure, such as the food package size limit (`code`, `maxBytes`). For a validation failure (`error` is 'Validation failed') this is Zod's formatted error tree: `_errors` holds the messages about the body itself, and every other key is a failing field whose value is an object of the same shape (`{ _errors: string[], <nested field>: {...} }`), not a string list. Read `error` for the message and decode `details` as untyped JSON.
  */
 @Serializable
 data class ValidationErrorResponse(
     @SerialName(value = "error") @Required val error: kotlin.String,
+    // String lists only for errors other than a validation failure, such as the food package size limit (`code`, `maxBytes`). For a validation failure (`error` is 'Validation failed') this is Zod's formatted error tree: `_errors` holds the messages about the body itself, and every other key is a failing field whose value is an object of the same shape (`{ _errors: string[], <nested field>: {...} }`), not a string list. Read `error` for the message and decode `details` as untyped JSON.
     @SerialName(value = "details") val details: kotlin.collections.Map<kotlin.String, kotlin.collections.List<kotlin.String>>? = null,
 )
