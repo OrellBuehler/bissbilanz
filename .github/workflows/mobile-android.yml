@@ -147,6 +147,18 @@ jobs:
       - name: Run Android unit and screenshot tests
         run: ./gradlew androidApp:verifyRoborazziDebug
 
+      # A golden no test captures any more (a renamed or deleted shot) would never be compared.
+      - name: Check for orphaned screenshot goldens
+        run: |
+          orphans=$(comm -23 \
+            <(find androidApp/src/test/screenshots -name '*.png' | sort) \
+            <(jq -r '.results[].golden_file_path' androidApp/build/test-results/roborazzi/debug/results-summary.json | sed "s|^$PWD/||" | sort))
+          if [ -n "$orphans" ]; then
+            echo "::error::Goldens no screenshot test captures, delete them:"
+            echo "$orphans"
+            exit 1
+          fi
+
       - name: Upload screenshot diffs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -4,14 +4,19 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import app.cash.sqldelight.db.SqlDriver
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.appModule
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.auth.SecureStorage
+import com.bissbilanz.cache.BissbilanzDatabase
+import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.di.sharedModule
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.Failures
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -38,7 +43,7 @@ import java.util.TimeZone as JavaTimeZone
  * diary ([StoreScreenshots]), with the clock stopped at [NOW] in [ZONE], so every run draws the
  * same days, totals and timers. Local mode never calls the server; the Open Food Facts search
  * (Log food's fallback below five matches) answers with nothing. Anything the app reports through
- * [ErrorReporter] fails the test.
+ * [ErrorReporter] or [Failures] fails the test.
  */
 class SeededApp : TestRule {
     private val reported = CopyOnWriteArrayList<Throwable>()
@@ -48,6 +53,7 @@ class SeededApp : TestRule {
                 reported += e
             }
         }
+    private val drivers = CopyOnWriteArrayList<SqlDriver>()
 
     val app: Application get() = ApplicationProvider.getApplicationContext()
 
@@ -59,22 +65,29 @@ class SeededApp : TestRule {
             override fun evaluate() {
                 val zone = JavaTimeZone.getDefault()
                 JavaTimeZone.setDefault(JavaTimeZone.getTimeZone(ZONE))
-                mockkObject(Clock.System)
-                every { Clock.System.now() } returns NOW
                 try {
-                    start()
-                    base.evaluate()
+                    mockkObject(Clock.System)
+                    try {
+                        every { Clock.System.now() } returns NOW
+                        try {
+                            start()
+                            base.evaluate()
+                        } finally {
+                            stop()
+                        }
+                        reported.firstOrNull()?.let { throw AssertionError("The app reported ${reported.size} error(s)", it) }
+                    } finally {
+                        unmockkObject(Clock.System)
+                    }
                 } finally {
-                    stop()
-                    unmockkObject(Clock.System)
                     JavaTimeZone.setDefault(zone)
                 }
-                reported.firstOrNull()?.let { throw AssertionError("The app reported ${reported.size} error(s)", it) }
             }
         }
 
     private fun start() {
         resetOneShots()
+        Failures.reporter = reporter
         startKoin {
             androidContext(app)
             allowOverride(true)
@@ -85,6 +98,8 @@ class SeededApp : TestRule {
                     single<SecureStorage> { mockk(relaxed = true) { every { load(any()) } returns null } }
                     single<OpenFoodFactsClient> { mockk { coEvery { searchProducts(any(), any()) } returns emptyList() } }
                     single<ErrorReporter> { reporter }
+                    single { BissbilanzDatabase(get<DatabaseDriverFactory>().createDriver().also(drivers::add)) }
+                    single { UserDataDatabase(get<DatabaseDriverFactory>().createUserDataDriver().also(drivers::add)) }
                 },
             )
         }
@@ -93,21 +108,30 @@ class SeededApp : TestRule {
     }
 
     private fun stop() {
-        GlobalContext.getOrNull()?.get<CoroutineScope>()?.cancel()
-        stopKoin()
-        resetOneShots()
+        try {
+            GlobalContext.getOrNull()?.get<CoroutineScope>()?.cancel()
+            stopKoin()
+        } finally {
+            Failures.reporter = null
+            resetOneShots()
+            drivers.forEach(SqlDriver::close)
+            drivers.clear()
+        }
     }
 
     /**
      * The demo diary, then [screen] requested as `store-screenshots.sh` would
-     * ([StoreScreenshots.start]), with [query] typed into Log food's search field.
+     * ([StoreScreenshots.start]), with [query] typed into Log food's search field and Insights
+     * opened on [insightsTab] (`overview`, `nutrition`, `weight` or `sleep`).
      */
     fun open(
         screen: String,
         query: String? = null,
+        insightsTab: String? = null,
     ) {
         val intent = Intent().putExtra(StoreScreenshots.EXTRA_SCREEN, screen)
         query?.let { intent.putExtra(StoreScreenshots.EXTRA_QUERY, it) }
+        insightsTab?.let { intent.putExtra(StoreScreenshots.EXTRA_INSIGHTS_TAB, it) }
         val job = checkNotNull(StoreScreenshots.start(app, intent)) { "StoreScreenshots needs a debug build" }
         val deadline = System.currentTimeMillis() + SEED_TIMEOUT_MS
         while (!job.isCompleted) {

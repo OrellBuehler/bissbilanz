@@ -79,11 +79,12 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Ledger building blocks (the Compose twins of the web's `$lib/components/ledger/`), one
- * gallery per group, in the light and the dark theme.
+ * gallery per group, in the light and the dark theme. A golden is as tall as its gallery; the
+ * [TALL] window leaves room for blocks added later instead of clipping them.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31], application = ScreenshotApp::class, qualifiers = PHONE)
+@Config(sdk = [31], application = ScreenshotApp::class, qualifiers = TALL)
 class LedgerComponentsScreenshotTest(
     private val theme: String,
 ) {
@@ -222,10 +223,11 @@ class LedgerComponentsScreenshotTest(
             }
             Stepper("1.5", {}, {}, "Fewer servings", "More servings", suffix = " ×")
             SegmentedRange(listOf("7d", "30d", "90d"), selectedIndex = 1, onSelect = {})
-            LedgerSearchField("", {}, placeholder = "Search foods…", leadingIcon = Icons.Outlined.Search)
-            LedgerSearchField("rice", {}, placeholder = "Search foods…", leadingIcon = Icons.Outlined.Search)
-            LedgerTextField("Salmon fillet", {}, label = "Name")
-            LedgerTextField("", {}, label = "Brand", placeholder = "Optional", supportingText = "Shown under the name")
+            val wide = Modifier.fillMaxWidth()
+            LedgerSearchField("", {}, placeholder = "Search foods…", leadingIcon = Icons.Outlined.Search, modifier = wide)
+            LedgerSearchField("rice", {}, placeholder = "Search foods…", leadingIcon = Icons.Outlined.Search, modifier = wide)
+            LedgerTextField("Salmon fillet", {}, label = "Name", modifier = wide)
+            LedgerTextField("", {}, label = "Brand", placeholder = "Optional", supportingText = "Shown under the name", modifier = wide)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LedgerFilterChip(selected = true, onClick = {}, label = "Favorites", count = "6")
                 LedgerFilterChip(selected = false, onClick = {}, label = "Recipes", count = "2")

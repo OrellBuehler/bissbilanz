@@ -173,6 +173,8 @@ To also scan the Docker image:
 
 Dependabot uses the `bun` package ecosystem, so its PRs update both `package.json` and `bun.lock` — a green CI run means the PR is mergeable as-is. If a dependabot PR fails CI, the failure is real (build/test breakage from the bump or a vulnerability introduced by it), not lockfile noise.
 
+An Android screenshot diff on a dependency PR (Compose, Material, Robolectric, Roborazzi): look at the `android-screenshot-diffs` artifact, and if the change is rendering only, run the `Update Android Screenshot Goldens` workflow on the PR's branch, then re-run its checks (see `mobile/CLAUDE.md`).
+
 ### Commit Messages
 
 - Use conventional commit format: `type: description`

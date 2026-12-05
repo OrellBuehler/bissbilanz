@@ -73,7 +73,7 @@ missing everywhere — foods and recipes have images, but diary entries do not.
 
 Server-side integration tests, validation tests, and security tests exist. There are no dedicated Svelte component tests (no `*.svelte.test.ts` files) or client-side service tests.
 
-Visual regression is covered on web (Playwright, `tests/e2e/visual/`) and Android (JVM screenshot tests with Roborazzi: the Ledger building blocks and the main screens, goldens in `mobile/androidApp/src/test/screenshots/`). iOS has no snapshot tests yet.
+Visual regression is covered on web (Playwright, `tests/e2e/visual/`) and Android (JVM screenshot tests with Roborazzi: the Ledger building blocks and the main screens, goldens in `mobile/androidApp/src/test/screenshots/`).
 
 ## 8. Proactive AI Features (partial)
 
