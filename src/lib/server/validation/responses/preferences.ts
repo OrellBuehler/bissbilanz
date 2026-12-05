@@ -62,7 +62,14 @@ const preferencesSchema = z
 		locale: z.string().nullable(),
 		timeZone: z.string(),
 		updatedAt: z.string().optional(),
-		favoriteMealTimeframes: z.array(favoriteMealTimeframeSchema)
+		favoriteMealTimeframes: z.array(favoriteMealTimeframeSchema),
+		userId: z.string().uuid().optional().meta({
+			description: 'The signed-in user. Absent until preferences were first saved.'
+		}),
+		correlationWindowDays: z.number().int().optional().meta({
+			description:
+				'Not settable through the API and not used by the apps. Absent until preferences were first saved.'
+		})
 	})
 	.meta({ id: 'Preferences' });
 

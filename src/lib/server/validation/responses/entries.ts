@@ -50,7 +50,11 @@ const entryRawSchema = z
 		quickNutrients: z.record(z.string(), z.number()).nullable(),
 		eatenAt: z.string(),
 		createdAt: z.string().optional(),
-		updatedAt: z.string().optional()
+		updatedAt: z.string().optional(),
+		supplementId: z.string().uuid().nullable().optional().meta({
+			description:
+				'The supplement whose log created this entry; null for any other entry and once that supplement is deleted.'
+		})
 	})
 	.meta({ id: 'Entry' });
 
@@ -65,6 +69,7 @@ const entryRangeSchema = z
 		recipeId: z.string().uuid().nullable(),
 		supplementId: z.string().uuid().nullable(),
 		eatenAt: z.string(),
+		createdAt: z.string().nullable().optional(),
 		quickName: z.string().nullable(),
 		quickCalories: z.number().nullable(),
 		quickProtein: z.number().nullable(),

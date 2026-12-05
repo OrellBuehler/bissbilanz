@@ -74,6 +74,8 @@ struct Food: Codable, Identifiable, Hashable {
     /// compiling.
     var serverModifiedAt: String? = nil
     var offCheckedAt: String? = nil
+    /// "food" or "supplement"; an open set (`x-extensible-enum`), so a String.
+    var kind: String? = nil
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)

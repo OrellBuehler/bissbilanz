@@ -4,6 +4,7 @@
 		"enabled": true,
 		"id": "74c90d5b-6b0e-49f8-85f1-4ed1e4686d36",
 		"kind": "weight",
+		"lastRemindedAt": "sample-lastRemindedAt",
 		"mealType": "sample-mealType",
 		"time": "sample-time",
 		"updatedAt": "sample-updatedAt",

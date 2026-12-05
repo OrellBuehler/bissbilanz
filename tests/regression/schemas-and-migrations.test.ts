@@ -118,6 +118,13 @@ describe('4d0bdb50 ValidationErrorResponse.details stays the documented flat rec
 			items: { type: 'string' }
 		});
 	});
+
+	test('the published spec describes the error tree a validation failure really sends', () => {
+		const spec = JSON.parse(readFileSync(resolve('docs/openapi.json'), 'utf8'));
+		const details = spec.components.schemas.ValidationErrorResponse.properties.details;
+		expect(details.description).toContain("Zod's formatted error tree");
+		expect(details.description).toContain('{ _errors: string[], <nested field>: {...} }');
+	});
 });
 
 describe('310ed41b cl is a supported serving unit', () => {

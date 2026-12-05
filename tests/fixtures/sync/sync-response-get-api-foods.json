@@ -11,7 +11,6 @@
 			"status": 200,
 			"count": 3,
 			"removedIds": ["f00d0000-0000-4000-8000-000000000005"],
-			"undocumented": ["foods[].kind"],
 			"body": {
 				"foods": [
 					{
@@ -237,7 +236,6 @@
 			},
 			"status": 200,
 			"count": 1,
-			"undocumented": ["foods[].kind"],
 			"body": {
 				"foods": [
 					{
@@ -321,7 +319,6 @@
 			"status": 200,
 			"count": 4,
 			"removedIds": ["f00d0000-0000-4000-8000-000000000005"],
-			"undocumented": ["foods[].kind"],
 			"body": {
 				"foods": [
 					{
@@ -610,7 +607,6 @@
 			"request": { "query": { "barcode": "7610000000017" } },
 			"status": 200,
 			"count": 1,
-			"undocumented": ["foods[].kind"],
 			"body": {
 				"foods": [
 					{
@@ -708,7 +704,7 @@
 						"userId": "0000000a-0000-4000-8000-000000000001",
 						"name": "Skyr Natur",
 						"brand": "Emmi",
-						"kind": "food",
+						"kind": "zz_future_value",
 						"servingSize": 150,
 						"servingUnit": "g",
 						"calories": 98,
@@ -778,7 +774,7 @@
 						"userId": "0000000a-0000-4000-8000-000000000001",
 						"name": "Wasser",
 						"brand": null,
-						"kind": "food",
+						"kind": "zz_future_value",
 						"servingSize": 250,
 						"servingUnit": "ml",
 						"calories": 0,
@@ -848,7 +844,7 @@
 						"userId": "0000000a-0000-4000-8000-000000000001",
 						"name": "Crème brûlée – 焦糖布丁 🍮",
 						"brand": "Café Ñandú «Zürich»",
-						"kind": "food",
+						"kind": "zz_future_value",
 						"servingSize": 0.5,
 						"servingUnit": "cup",
 						"calories": 280,
