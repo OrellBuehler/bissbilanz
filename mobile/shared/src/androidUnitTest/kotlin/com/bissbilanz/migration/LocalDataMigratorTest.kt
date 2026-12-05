@@ -1116,6 +1116,7 @@ class LocalDataMigratorTest {
             fat = 0.0,
             fiber = 0.0,
             jsonData = json.encodeToString(entry),
+            loggedAt = null,
         )
     }
 

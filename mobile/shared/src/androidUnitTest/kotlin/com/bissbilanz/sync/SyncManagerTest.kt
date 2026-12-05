@@ -606,6 +606,7 @@ class SyncManagerTest {
                 fat = 0.3,
                 fiber = 0.4,
                 jsonData = json.encodeToString(temp),
+                loggedAt = null,
             )
             syncQueue.enqueue(
                 SyncOperation.CreateEntry(

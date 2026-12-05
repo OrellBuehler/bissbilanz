@@ -6,6 +6,7 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
+import com.bissbilanz.repository.loggedAtMillis
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.Failures
@@ -253,6 +254,7 @@ class AccountDowngrader(
                         fat = entry.fat ?: 0.0,
                         fiber = entry.fiber ?: 0.0,
                         jsonData = json.encodeToString(entry),
+                        loggedAt = entry.loggedAtMillis(),
                     )
                 }
                 for (log in supplementLogs) {

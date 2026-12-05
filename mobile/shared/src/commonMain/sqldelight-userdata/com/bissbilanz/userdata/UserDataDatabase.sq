@@ -24,7 +24,10 @@ CREATE TABLE IF NOT EXISTS CachedEntry (
     carbs REAL NOT NULL DEFAULT 0,
     fat REAL NOT NULL DEFAULT 0,
     fiber REAL NOT NULL DEFAULT 0,
-    jsonData TEXT NOT NULL
+    jsonData TEXT NOT NULL,
+    -- Epoch millis the entry was logged (createdAt, else eatenAt); the recent-foods
+    -- order. NULL on rows cached before it existed, which fall back to their date.
+    loggedAt INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS CachedFood (
@@ -198,8 +201,8 @@ selectMealTypesSince:
 SELECT DISTINCT mealType FROM CachedEntry WHERE date >= ?;
 
 insertEntry:
-INSERT OR REPLACE INTO CachedEntry(id, date, mealType, servings, foodId, recipeId, foodName, calories, protein, carbs, fat, fiber, jsonData)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO CachedEntry(id, date, mealType, servings, foodId, recipeId, foodName, calories, protein, carbs, fat, fiber, jsonData, loggedAt)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteEntry:
 DELETE FROM CachedEntry WHERE id = ?;
@@ -286,16 +289,17 @@ ORDER BY
     END,
     name;
 
--- Foods recently logged via cached entries (Local mode replacement for /api/foods/recent)
+-- Foods recently logged via cached entries (Local mode replacement for /api/foods/recent):
+-- latest log first like the server, ties by food id.
 selectRecentFoods:
 SELECT CachedFood.* FROM CachedFood
 JOIN (
-    SELECT foodId, MAX(date) AS lastDate
+    SELECT foodId, MAX(COALESCE(loggedAt, CAST(strftime('%s', date) AS INTEGER) * 1000)) AS lastLogged
     FROM CachedEntry
     WHERE foodId IS NOT NULL
     GROUP BY foodId
 ) recent ON recent.foodId = CachedFood.id
-ORDER BY recent.lastDate DESC
+ORDER BY recent.lastLogged DESC, CachedFood.id
 LIMIT ?;
 
 insertFood:

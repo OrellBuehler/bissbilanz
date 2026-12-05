@@ -487,6 +487,7 @@ class LocalDataMigrator(
             fat = row.fat,
             fiber = row.fiber,
             jsonData = jsonData,
+            loggedAt = row.loggedAt,
         )
     }
 

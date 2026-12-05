@@ -14,6 +14,7 @@ import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
+import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.QueuedRequest
 import com.bissbilanz.sync.SyncOperation
@@ -1226,6 +1227,54 @@ class FoodRepositoryTest {
             assertFailsWith<IllegalStateException> { repositoryWith(mode = AppMode.LOCAL).foodEnrichmentStatus() }
             coVerify(exactly = 0) { api.getFoodEnrichmentStatus() }
         }
+
+    /**
+     * The server lists recent foods by their latest entry's creation time. The local list
+     * ordered by entry date only, so foods logged the same day came out in any order and
+     * a food logged for a later day jumped above ones logged after it.
+     */
+    @Test
+    fun localRecentFoodsListTheLatestLoggedFirstLikeTheServer() =
+        runTest {
+            listOf("a", "b", "c", "d", "e", "f").forEach { seedFoodInCache(TestFixtures.food(id = it, name = it)) }
+            log("e1", "a", "2024-01-14", "2024-01-14T08:00:00.000Z")
+            log("e2", "a", "2024-01-15", "2024-01-15T07:00:00.000Z")
+            log("e3", "b", "2024-01-15", "2024-01-15T12:00:00.000Z")
+            log("e4", "c", "2024-01-16", "2024-01-15T09:00:00.000Z")
+            log("e5", "e", "2024-01-13", null, eatenAt = "2024-01-13T10:00:00Z")
+            log("e6", "d", "2024-01-13", "2024-01-13T10:00:00Z")
+            // A row cached before entries kept their log time falls back to its date.
+            db.userDataDatabaseQueries.insertEntry(
+                "e7",
+                "2024-01-14",
+                "Lunch",
+                1.0,
+                "f",
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                "{}",
+                null,
+            )
+
+            assertEquals(listOf("b", "c", "a", "f", "d", "e"), repository.localRecentFoods(10).map { it.id })
+            assertEquals(listOf("b", "c"), repository.localRecentFoods(2).map { it.id })
+        }
+
+    private fun log(
+        id: String,
+        foodId: String,
+        date: String,
+        createdAt: String?,
+        eatenAt: String? = null,
+    ) = db.userDataDatabaseQueries.cacheEntryRow(
+        Entry(id = id, foodId = foodId, date = date, mealType = "Lunch", servings = 1.0, createdAt = createdAt, eatenAt = eatenAt),
+        json,
+    )
 
     private fun seedFoodInCache(food: Food) {
         db.userDataDatabaseQueries.insertFood(

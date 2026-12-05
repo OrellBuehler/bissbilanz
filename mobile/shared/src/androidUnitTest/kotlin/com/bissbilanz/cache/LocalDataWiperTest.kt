@@ -82,6 +82,7 @@ class LocalDataWiperTest {
             fat = 0.3,
             fiber = 0.4,
             jsonData = "{}",
+            loggedAt = null,
         )
         queries.insertFood(
             id = "f1",
