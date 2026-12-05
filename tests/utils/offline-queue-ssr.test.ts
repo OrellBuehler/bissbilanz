@@ -28,6 +28,8 @@ vi.mock('$lib/services/favorites-service.svelte', () => ({ favoritesService: {} 
 vi.mock('$lib/services/reminder-service.svelte', () => ({ reminderService: {} }));
 vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: {} }));
 vi.mock('$lib/services/fasting-service.svelte', () => ({ fastingService: {} }));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: {} }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({ dayPropertiesService: {} }));
 
 const { db } = await import('$lib/db');
 const queue = await import('$lib/stores/offline-queue');

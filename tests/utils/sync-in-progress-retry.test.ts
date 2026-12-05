@@ -46,6 +46,10 @@ vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: 
 vi.mock('$lib/services/fasting-service.svelte', () => ({
 	fastingService: { refresh: vi.fn() }
 }));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({
+	dayPropertiesService: { refresh: vi.fn() }
+}));
 
 const { db } = await import('$lib/db');
 const { enqueue, countFailed, drainQueue } = await import('$lib/stores/offline-queue');

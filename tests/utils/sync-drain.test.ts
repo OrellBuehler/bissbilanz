@@ -57,6 +57,10 @@ vi.mock('$lib/services/sleep-service.svelte', () => ({ sleepService: { refresh: 
 vi.mock('$lib/services/fasting-service.svelte', () => ({
 	fastingService: { refresh: vi.fn() }
 }));
+vi.mock('$lib/services/entry-service.svelte', () => ({ entryService: { refresh: vi.fn() } }));
+vi.mock('$lib/services/day-properties-service.svelte', () => ({
+	dayPropertiesService: { refresh: vi.fn() }
+}));
 
 const Sentry = await import('@sentry/sveltekit');
 const state = await import('$lib/stores/sync-state.svelte');
@@ -64,6 +68,8 @@ const { db } = await import('$lib/db');
 const { enqueue, markFailed, DEPENDENCY_FAILED_REASON } = await import('$lib/stores/offline-queue');
 const { syncQueue, refreshPendingCount } = await import('$lib/stores/sync');
 const { IDEMPOTENCY_KEY_HEADER, CLIENT_EDITED_AT_HEADER } = await import('$lib/sync/contract');
+const { entryService } = await import('$lib/services/entry-service.svelte');
+const { dayPropertiesService } = await import('$lib/services/day-properties-service.svelte');
 
 const refreshes: Record<string, Mock> = {
 	foods: (await import('$lib/services/food-service.svelte')).foodService.refresh as Mock,
@@ -219,6 +225,87 @@ describe('after a pass', () => {
 		expect(calls(state.addSyncConflict)).toEqual([['superseded']]);
 		expect(refreshes.reminders).toHaveBeenCalledTimes(1);
 		expect(calls(state.addSyncError)).toEqual([]);
+	});
+
+	test('entry and day-properties writes refresh the days they belong to', async () => {
+		await db.foodEntries.bulkPut([
+			{ id: 'e1', date: '2026-03-01' },
+			{ id: TEMP, date: '2026-03-02' }
+		] as never[]);
+		await enqueue(
+			'PATCH',
+			'/api/entries/e1',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'e1' }
+		);
+		await enqueue(
+			'POST',
+			'/api/entries',
+			{ quickName: 'Soup', date: '2026-03-02' },
+			{ affectedTable: 'foodEntries', affectedId: TEMP }
+		);
+		await enqueue(
+			'PATCH',
+			'/api/entries/e1',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'e1' }
+		);
+		await enqueue(
+			'DELETE',
+			'/api/entries/gone',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'gone' }
+		);
+		await enqueue('POST', '/api/entries/copy', {}, { affectedTable: 'foodEntries' });
+		await enqueue(
+			'PUT',
+			'/api/day-properties',
+			{ date: '2026-03-03', waterMl: 500 },
+			{ affectedTable: 'dayProperties', affectedId: '2026-03-03' }
+		);
+		serve((request) =>
+			request.method === 'POST' && request.url === '/api/entries'
+				? json(201, { entry: { id: 'e2' } })
+				: json(200, {})
+		);
+
+		expect(await syncQueue()).toBe(6);
+
+		expect(calls(entryService.refresh)).toEqual([['2026-03-01'], ['2026-03-02']]);
+		expect(calls(dayPropertiesService.refresh)).toEqual([['2026-03-03']]);
+	});
+
+	test('an entry edit that lost last-write-wins refreshes its day', async () => {
+		await db.foodEntries.put({ id: 'e1', date: '2026-03-01' } as never);
+		await enqueue(
+			'PATCH',
+			'/api/entries/e1',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'e1' }
+		);
+		serve(() =>
+			json(409, { error: 'conflict_server_newer' }, { 'x-sync-conflict': 'server-newer' })
+		);
+
+		await syncQueue();
+
+		expect(calls(state.addSyncConflict)).toEqual([['superseded']]);
+		expect(calls(entryService.refresh)).toEqual([['2026-03-01']]);
+	});
+
+	test('an entry write that backs off refreshes no day', async () => {
+		await db.foodEntries.put({ id: 'e1', date: '2026-03-01' } as never);
+		await enqueue(
+			'PATCH',
+			'/api/entries/e1',
+			{},
+			{ affectedTable: 'foodEntries', affectedId: 'e1' }
+		);
+		serve(() => json(503, { error: 'unavailable' }));
+
+		await syncQueue();
+
+		expect(calls(entryService.refresh)).toEqual([]);
 	});
 
 	test('a pass that only backs off refreshes nothing and records no sync', async () => {

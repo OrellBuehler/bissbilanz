@@ -51,6 +51,8 @@ import { favoritesService } from '$lib/services/favorites-service.svelte';
 import { reminderService } from '$lib/services/reminder-service.svelte';
 import { sleepService } from '$lib/services/sleep-service.svelte';
 import { fastingService } from '$lib/services/fasting-service.svelte';
+import { entryService } from '$lib/services/entry-service.svelte';
+import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 
 let syncing = false;
 let listenerStarted = false;
@@ -70,8 +72,11 @@ export async function syncQueue(): Promise<number> {
 	let synced = 0;
 	let queuedCount = 0;
 	const affectedTables = new Set<string>();
-	const trackAffected = (req: { affectedTable?: string }) => {
+	const entryDates = new Set<string>();
+	const dayPropertyDates = new Set<string>();
+	const trackAffected = (req: { affectedTable?: string }, day: string | undefined) => {
 		if (req.affectedTable) affectedTables.add(req.affectedTable);
+		if (day) (req.affectedTable === 'dayProperties' ? dayPropertyDates : entryDates).add(day);
 	};
 	// Ids dead-lettered by a markFailed() cascade earlier in this same pass —
 	// their dependency already failed, so skip the request instead of sending
@@ -99,6 +104,7 @@ export async function syncQueue(): Promise<number> {
 				);
 				if (req.idempotencyKey) headers.set(IDEMPOTENCY_KEY_HEADER, req.idempotencyKey);
 				if (req.clientEditedAt) headers.set(CLIENT_EDITED_AT_HEADER, req.clientEditedAt);
+				const day = await dayOf(req);
 				const response = await fetch(req.url, {
 					method: req.method,
 					headers,
@@ -111,7 +117,7 @@ export async function syncQueue(): Promise<number> {
 					// Last-write-wins: this offline edit lost to a newer change. Drop it,
 					// surface the loss, and let the table refresh adopt server state.
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					addSyncConflict(m.sync_conflict_superseded());
 					synced++;
 				} else if (response.ok) {
@@ -120,14 +126,14 @@ export async function syncQueue(): Promise<number> {
 						await adoptServerId(req, queued.slice(index + 1), response);
 					}
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					synced++;
 				} else if (response.status === 404 || response.status === 410) {
 					// The target record is gone. A delete that reaches an already-deleted
 					// row has achieved its goal (idempotent success); an update means it
 					// was removed on another device — surface that and move on.
 					await removeFromQueue(req.id!);
-					trackAffected(req);
+					trackAffected(req, day);
 					if (req.method !== 'DELETE') {
 						addSyncConflict(m.sync_conflict_deleted());
 					}
@@ -230,6 +236,8 @@ export async function syncQueue(): Promise<number> {
 		for (const table of affectedTables) {
 			refreshMap[table]?.();
 		}
+		for (const date of entryDates) void entryService.refresh(date);
+		for (const date of dayPropertyDates) void dayPropertiesService.refresh(date);
 	}
 
 	// drainQueue() returns at most DRAIN_BATCH_SIZE items. A full batch means more
@@ -242,6 +250,17 @@ export async function syncQueue(): Promise<number> {
 	}
 
 	return synced;
+}
+
+/**
+ * The diary day an entry or day-properties write belongs to, so the drain can
+ * refresh that day. Read before sending: a create's row moves to its server id
+ * once answered, and a delete's row is already gone (nothing to refresh).
+ */
+async function dayOf(req: QueuedRequest): Promise<string | undefined> {
+	if (req.affectedTable === 'dayProperties') return req.affectedId;
+	if (req.affectedTable !== 'foodEntries' || !req.affectedId) return undefined;
+	return (await db.foodEntries.get(req.affectedId))?.date;
 }
 
 /**

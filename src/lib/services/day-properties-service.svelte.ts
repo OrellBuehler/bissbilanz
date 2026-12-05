@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/sveltekit';
 import { liveQuery } from 'dexie';
 import { db } from '$lib/db';
 import { api } from '$lib/api/client';
+import { pendingIdsFor } from '$lib/stores/offline-queue';
 import { withOfflineFallback } from './base';
 import type { DexieDayProperties } from '$lib/db/types';
 import {
@@ -27,6 +28,9 @@ async function refresh(date: string): Promise<DexieDayProperties | null> {
 		const { data } = await api.GET('/api/day-properties', {
 			params: { query: { date } }
 		});
+		if ((await pendingIdsFor('dayProperties')).has(date)) {
+			return (await db.dayProperties.get(date)) ?? null;
+		}
 		if (data && 'properties' in data && data.properties) {
 			const props: DexieDayProperties = {
 				date: data.properties.date,
