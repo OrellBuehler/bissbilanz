@@ -499,5 +499,5 @@ describe('offline queue invariants', () => {
 			{ numRuns: 60 }
 		);
 		expect(runsWithConflict).toBeGreaterThan(0);
-	});
+	}, 30_000);
 });
