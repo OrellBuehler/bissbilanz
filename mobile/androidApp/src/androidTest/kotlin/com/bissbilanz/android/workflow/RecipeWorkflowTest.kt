@@ -48,6 +48,7 @@ class RecipeWorkflowTest : WorkflowTest() {
         }
         awaitServer("the recipe on the server") { TestServer.recipesNamed(name).size == 1 }
 
+        back()
         openToday()
         openLogFood()
         chooseMeal(DINNER)
