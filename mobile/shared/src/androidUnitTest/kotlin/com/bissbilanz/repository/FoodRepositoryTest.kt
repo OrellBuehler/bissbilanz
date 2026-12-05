@@ -791,6 +791,32 @@ class FoodRepositoryTest {
         }
 
     @Test
+    fun openingAFoodKeepsItsQueuedEdit() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr Natur"))
+            coEvery { syncQueue.all() } returns
+                listOf(queued(SyncOperation.UpdateFood("srv-1", """{"name":"Skyr Natur"}""", listOf("brand"))))
+            coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr").copy(brand = "Emmi")
+
+            val food = repository.getFood("srv-1")
+
+            assertEquals("Skyr Natur", food.name)
+            assertNull(food.brand)
+            assertEquals(food, cachedFood("srv-1"))
+        }
+
+    @Test
+    fun openingAFoodWithNothingQueuedStoresTheServerCopy() =
+        runTest {
+            seedFoodInCache(TestFixtures.food(id = "srv-1", name = "Skyr"))
+            coEvery { syncQueue.all() } returns emptyList()
+            coEvery { api.getFood("srv-1") } returns TestFixtures.food(id = "srv-1", name = "Skyr Natur")
+
+            assertEquals("Skyr Natur", repository.getFood("srv-1").name)
+            assertEquals("Skyr Natur", cachedFood("srv-1")?.name)
+        }
+
+    @Test
     fun serverEnrichAppliesAQueuedEditsClearedFields() =
         runTest {
             seedFoodInCache(barcodeFood().copy(brand = null))

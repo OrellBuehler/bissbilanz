@@ -405,9 +405,7 @@ class FoodRepository(
             return getFoodCached(id) ?: throw IllegalStateException("Food $id not found in local database")
         }
         return try {
-            val food = api.getFood(id)
-            withContext(ioDispatcher) { cacheFood(food) }
-            food
+            storeServerFood(api.getFood(id))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             errorReporter.captureException(e)
@@ -925,14 +923,18 @@ class FoodRepository(
         if (bulkUploadFailed(id)) throw FoodEnrichmentException(FoodEnrichmentException.Reason.NOT_UPLOADED)
         val before = getFoodCached(id)
         val response = enrichmentCall { api.enrichFood(id) }
-        val food = storeEnrichedFood(response.food)
+        val food = storeServerFood(response.food)
         errorReporter.runHook { onFoodChanged?.invoke() }
         val outcome = FoodEnrichOutcome.fromServer(response.outcome)
         val nothingVisible = outcome == FoodEnrichOutcome.UPDATED && before != null && food.sameContentAs(before)
         return FoodEnrichResult(food, if (nothingVisible) FoodEnrichOutcome.UNCHANGED else outcome)
     }
 
-    private suspend fun storeEnrichedFood(server: Food): Food {
+    /**
+     * Caches a food the server returned without undoing this device's unsent changes: a
+     * queued delete keeps the cached copy, queued edits are applied on top.
+     */
+    private suspend fun storeServerFood(server: Food): Food {
         val ops = pendingFoodOps().filter { it.affectedId == server.id }
         val cached = getFoodCached(server.id)
         if (ops.any { it is SyncOperation.DeleteFood }) return cached ?: server
