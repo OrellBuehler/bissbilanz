@@ -84,29 +84,30 @@ final class LocalEntry {
         LocalStoreCoding.decode(Entry.self, from: jsonData)
     }
 
-    /// The foods of `rows`, most recently logged first: by the day of their
-    /// latest entry, then by when it was logged, then by id, so ties keep the
-    /// same order on every launch. Rows sorted newest day first decode only
-    /// the entries of each food's latest day.
+    /// The foods of `rows`, most recently logged first, as the server orders
+    /// /api/foods/recent: by the latest `createdAt` of their entries (the
+    /// eaten time, else the day, for an entry without one), then by id, so
+    /// ties keep the same order on every launch. Decodes a stamp per row:
+    /// read it through `RecentFoodsReader`, off the main actor.
     static func recentFoodIds(in rows: [LocalEntry], limit: Int) -> [String] {
-        var latest: [String: (date: String, loggedAt: String)] = [:]
+        var latest: [String: String] = [:]
         for row in rows {
             guard let foodId = row.foodId else { continue }
-            if let current = latest[foodId], current.date > row.date { continue }
-            let entry = row.toEntry()
-            let loggedAt = entry?.createdAt ?? entry?.eatenAt ?? ""
-            if let current = latest[foodId], current.date == row.date, current.loggedAt >= loggedAt { continue }
-            latest[foodId] = (row.date, loggedAt)
+            let stamp = LocalStoreCoding.decode(EntryLoggedAt.self, from: row.jsonData)
+            let loggedAt = stamp?.createdAt ?? stamp?.eatenAt ?? row.date
+            if let current = latest[foodId], current >= loggedAt { continue }
+            latest[foodId] = loggedAt
         }
         return latest
-            .sorted { lhs, rhs in
-                if lhs.value.date != rhs.value.date { return lhs.value.date > rhs.value.date }
-                if lhs.value.loggedAt != rhs.value.loggedAt { return lhs.value.loggedAt > rhs.value.loggedAt }
-                return lhs.key < rhs.key
-            }
+            .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
             .prefix(limit)
             .map(\.key)
     }
+}
+
+private struct EntryLoggedAt: Decodable {
+    let createdAt: String?
+    let eatenAt: String?
 }
 
 extension Entry {
