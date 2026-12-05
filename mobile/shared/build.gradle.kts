@@ -120,3 +120,12 @@ kover {
         }
     }
 }
+
+// The fixture tests read tests/fixtures straight from the repository, so a fixture-only
+// change has to rerun them.
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir(rootProject.layout.projectDirectory.dir("../tests/fixtures"))
+        .withPropertyName("sharedFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

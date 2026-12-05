@@ -12,6 +12,7 @@ on:
     paths:
       - 'mobile/**'
       - 'tests/fixtures/shared/**'
+      - 'tests/fixtures/sync/**'
       - 'analytics-parity/**'
       - '.github/workflows/mobile-ios.yml'
       - '.github/actions/ios-setup/**'
@@ -48,6 +49,7 @@ jobs:
             relevant:
               - 'mobile/**'
               - 'tests/fixtures/shared/**'
+              - 'tests/fixtures/sync/**'
               - 'analytics-parity/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'

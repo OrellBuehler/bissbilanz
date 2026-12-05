@@ -717,8 +717,8 @@ fun ExtendedNutrientSections(
             food.polyunsaturatedFat?.let { stringResource(R.string.nutrient_polyunsaturated_fat) to Pair(it * servings, "g") },
             food.transFat?.let { stringResource(R.string.nutrient_trans_fat) to Pair(it * servings, "g") },
             food.cholesterol?.let { stringResource(R.string.nutrient_cholesterol) to Pair(it * servings, "mg") },
-            food.omega3?.let { stringResource(R.string.nutrient_omega3) to Pair(it * servings, "mg") },
-            food.omega6?.let { stringResource(R.string.nutrient_omega6) to Pair(it * servings, "mg") },
+            food.omega3?.let { stringResource(R.string.nutrient_omega3) to Pair(it * servings, "g") },
+            food.omega6?.let { stringResource(R.string.nutrient_omega6) to Pair(it * servings, "g") },
         )
     val filteredFatNutrients = fatNutrients.filterVisible()
     if (filteredFatNutrients.isNotEmpty()) {

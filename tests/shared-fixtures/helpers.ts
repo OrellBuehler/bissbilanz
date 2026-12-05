@@ -74,3 +74,45 @@ export function diff(actual: any, expected: any, tolerance: number, path = ''): 
 		? []
 		: [`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
 }
+
+export type SyncCase = {
+	name: string;
+	variant: 'server' | 'future' | 'sparse';
+	request: {
+		who?: 'empty';
+		path?: Record<string, string>;
+		query?: Record<string, string>;
+		body?: any;
+	};
+	status: number;
+	count: number;
+	removedIds?: string[];
+	undocumented?: string[];
+	headers?: Record<string, string>;
+	body: any;
+};
+
+export type SyncFixture = {
+	operation: string;
+	schema: string | null;
+	items?: string[];
+	item?: string;
+	cases: SyncCase[];
+};
+
+const syncDir = resolve(__dirname, '../fixtures/sync');
+
+/** The server-generated sync fixtures (tests/integration-db/sync-fixtures.test.ts). */
+export const syncFixtureFiles = (): string[] =>
+	JSON.parse(readFileSync(resolve(syncDir, 'sync-manifest.json'), 'utf-8')).responses;
+
+export const loadSyncFixture = (file: string): SyncFixture =>
+	JSON.parse(readFileSync(resolve(syncDir, file), 'utf-8'));
+
+/** The rows a case carries: every element of the `items` lists, or the single `item`. */
+export function syncItems(fixture: SyncFixture, body: any): any[] {
+	if (body === null || typeof body !== 'object') return [];
+	if (fixture.items) return fixture.items.flatMap((key) => body[key] ?? []);
+	if (fixture.item) return body[fixture.item] == null ? [] : [body[fixture.item]];
+	return [];
+}

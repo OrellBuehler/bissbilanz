@@ -82,11 +82,14 @@ bun run test                    # Unit tests (vitest)
 bun run test:watch              # Watch mode
 bun run test:integration-db     # DB integration tests (Testcontainers, requires Docker)
 bun run test:mobile             # Playwright e2e tests
+bun run test:mutation --concurrency 4   # Stryker on the `mutate` list in stryker.config.json, as CI runs it (10-15 min); report in coverage/mutation/index.html
+bun run test:mutation --mutate src/lib/units.ts   # one file; its dry run still runs every related test (~4 min for units.ts, seconds for a leaf util)
 
 # API codegen (OpenAPI spec + TS/Kotlin clients)
 bun run api:generate            # Regenerate after changing API routes or validation schemas
 bun run mcp:generate            # Regenerate docs/mcp-tools.json after changing MCP tools/prompts
 bun run api:check               # Quick TS-only staleness check (no Docker)
+bun run api:fixtures:sync       # Regenerate tests/fixtures/sync (real handler payloads every client decodes; needs Docker)
 scripts/api/verify.sh           # Full API stability gate, same as CI (needs Docker)
 ```
 
@@ -172,6 +175,8 @@ To also scan the Docker image:
 ### Dependabot PRs
 
 Dependabot uses the `bun` package ecosystem, so its PRs update both `package.json` and `bun.lock` — a green CI run means the PR is mergeable as-is. If a dependabot PR fails CI, the failure is real (build/test breakage from the bump or a vulnerability introduced by it), not lockfile noise.
+
+An Android screenshot diff on a dependency PR (Compose, Material, Robolectric, Roborazzi): look at the `android-screenshot-diffs` artifact, and if the change is rendering only, run the `Update Android Screenshot Goldens` workflow on the PR's branch, then re-run its checks (see `mobile/CLAUDE.md`).
 
 ### Commit Messages
 

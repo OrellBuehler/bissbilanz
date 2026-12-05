@@ -456,7 +456,9 @@ struct BissbilanzApp: App {
         // not needed before the first frame, and everything in this init runs
         // before `body` is first evaluated. It happens on the first activation
         // instead (see the `.active` branch below); the handlers above are set
-        // now, so any message arriving right after activation is served.
+        // now, so any message arriving right after activation is served. A
+        // background launch never activates the scene, so there
+        // `PhoneWatchConnectivity.sendState` activates it before it sends.
 
         // A conflict means the local row lost to a newer change; pull the server
         // state so the screen stops showing the value that was dropped. Same set

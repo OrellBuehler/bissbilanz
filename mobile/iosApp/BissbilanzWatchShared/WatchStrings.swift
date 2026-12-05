@@ -57,6 +57,11 @@ struct WatchStrings {
         isGerman ? "zu viel" : "over"
     }
 
+    /// Read out on a complication whose figures are over a day old.
+    var notUpdatedForADay: String {
+        isGerman ? "Seit über einem Tag nicht aktualisiert" : "Not updated for over a day"
+    }
+
     /// Column labels over the macro bars, as on Wear OS.
     var proteinShort: String {
         "P"
