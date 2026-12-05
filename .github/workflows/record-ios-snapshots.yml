@@ -1,0 +1,118 @@
+name: Record iOS Snapshots
+
+# Re-records the reference images of the iOS snapshot tests
+# (mobile/iosApp/BissbilanzSnapshotTests/__Snapshots__) on the pinned simulator
+# of scripts/ios/snapshot-tests.sh, checks them with a second, comparing run
+# (on an erased simulator, three times, relaunching the app each time, which
+# is stricter than CI) and commits them to the branch it was started on. Start
+# it on a PR branch after an intended UI change, then review the changed
+# images in the PR. The PR's checks on that commit wait for approval
+# (action_required, as the push comes from GITHUB_TOKEN): approve them in the
+# Actions tab, or push another commit.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'failed: re-record the images that differ or are missing. all: delete every image and record them anew (drops images of removed tests).'
+        type: choice
+        options:
+          - failed
+          - all
+        default: failed
+
+concurrency:
+  group: record-ios-snapshots-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Refuse to record on the default branch
+        if: github.ref_name == github.event.repository.default_branch
+        working-directory: .
+        run: |
+          echo "::error::Reference images change through a PR: run this workflow on the PR's branch, not on ${GITHUB_REF_NAME}."
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the Xcode runner
+        uses: ./.github/actions/ios-setup
+
+      - name: Build shared iOS framework
+        run: ./gradlew shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Stage shared framework for Xcode
+        run: |
+          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
+          mkdir -p "$DEST"
+          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
+
+      - name: Generate Xcode project
+        working-directory: mobile/iosApp
+        run: xcodegen generate
+
+      - name: Delete every reference image
+        if: inputs.mode == 'all'
+        run: rm -rf iosApp/BissbilanzSnapshotTests/__Snapshots__
+
+      # Fails whenever it recorded an image, by design: the next step decides.
+      - name: Record snapshots
+        continue-on-error: true
+        env:
+          MODE: ${{ inputs.mode }}
+          SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
+          SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
+        run: ../scripts/ios/snapshot-tests.sh "$MODE"
+
+      - name: Compare against the recorded snapshots
+        env:
+          SNAPSHOT_BUILD: '0'
+          SNAPSHOT_ERASE: '1'
+          SNAPSHOT_ITERATIONS: '3'
+          SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-failures
+          SNAPSHOT_RESULT: ${{ runner.temp }}/SnapshotResults.xcresult
+        run: ../scripts/ios/snapshot-tests.sh never
+
+      - name: Upload the snapshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-snapshots
+          path: |
+            mobile/iosApp/BissbilanzSnapshotTests/__Snapshots__
+            ${{ runner.temp }}/snapshot-failures
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # The checkout keeps no credentials; the token is handed to this push only.
+      - name: Commit the snapshots
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A mobile/iosApp/BissbilanzSnapshotTests/__Snapshots__
+          # --no-verify: the prek hooks' tools are not on the runner.
+          if git diff --staged --quiet; then
+            echo "The recorded images match the committed ones."
+            exit 0
+          fi
+          git commit --no-verify -m "test: record ios snapshot baselines"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"

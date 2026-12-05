@@ -58,7 +58,7 @@ struct InsightsView: View {
     @State private var goals: Goals?
     @State private var selectedRange = InsightsView.initialRange
     @State private var isLoading = true
-    @State private var calendarMonth = Date()
+    @State private var calendarMonth = AppClock.now
     @State private var selectedTab: Tab = InsightsView.initialTab
     @State private var analytics = InsightsAnalyticsModel()
     @State private var macroSources: MacroKind?
@@ -218,7 +218,7 @@ struct InsightsView: View {
     }
 
     private func loadChartData() async {
-        let endDate = Date()
+        let endDate = AppClock.now
         let startDate = endDate.adding(days: -selectedRange)
 
         async let daily = try? api.getDailyStats(
@@ -239,7 +239,7 @@ struct InsightsView: View {
         let components = Calendar.current.dateComponents([.month, .year], from: calendarMonth)
         guard let wire = try? await api.getCalendarStats(
             month: components.month ?? 1,
-            year: components.year ?? Calendar.current.component(.year, from: Date())
+            year: components.year ?? Calendar.current.component(.year, from: AppClock.now)
         ) else { return }
         calendarDays = CalendarDay.days(from: wire, calorieGoal: goals?.calorieGoal)
     }

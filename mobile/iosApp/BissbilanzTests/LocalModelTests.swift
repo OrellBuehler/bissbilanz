@@ -39,6 +39,54 @@ struct LocalModelTests {
         #expect(restored.totalCalories == 225)
     }
 
+    private func loggedRow(
+        _ id: String,
+        food: String,
+        date: String,
+        createdAt: String? = nil,
+        eatenAt: String? = nil
+    ) throws -> LocalEntry {
+        var json: [String: Any] = ["id": id, "mealType": "Lunch", "servings": 1.0, "foodId": food]
+        if let createdAt {
+            json["createdAt"] = createdAt
+        }
+        if let eatenAt {
+            json["eatenAt"] = eatenAt
+        }
+        return try LocalEntry(entry: JSONPatch.decode(Entry.self, from: json), date: date)
+    }
+
+    @Test("Recent foods order by their latest log time, as the server does, then by id")
+    func recentFoodIdsOrder() throws {
+        let rows = try [
+            loggedRow("e1", food: "oats", date: "2026-06-09", createdAt: "2026-06-09T07:00:00.000Z"),
+            loggedRow("e2", food: "rice", date: "2026-06-10", createdAt: "2026-06-10T11:00:00.000Z"),
+            loggedRow("e3", food: "oats", date: "2026-06-10", createdAt: "2026-06-10T07:00:00.000Z"),
+            loggedRow("e4", food: "apple", date: "2026-06-10", createdAt: "2026-06-10T11:00:00.000Z"),
+            // Logged today for an earlier day: the latest log, as on the server.
+            loggedRow("e5", food: "salmon", date: "2026-06-08", createdAt: "2026-06-10T12:00:00.000Z"),
+            loggedRow("e6", food: "egg", date: "2026-06-10", eatenAt: "2026-06-10T09:00:00.000Z"),
+            loggedRow("e7", food: "banana", date: "2026-06-10"),
+        ]
+
+        let expected = ["salmon", "apple", "rice", "egg", "oats", "banana"]
+        #expect(LocalEntry.recentFoodIds(in: rows, limit: 10) == expected)
+        #expect(LocalEntry.recentFoodIds(in: Array(rows.reversed()), limit: 10) == expected)
+    }
+
+    @Test("Recent foods stop at the limit and count each food once")
+    func recentFoodIdsLimit() throws {
+        let rows = try [
+            loggedRow("e1", food: "oats", date: "2026-06-10", createdAt: "2026-06-10T07:00:00.000Z"),
+            loggedRow("e2", food: "oats", date: "2026-06-10", createdAt: "2026-06-10T08:00:00.000Z"),
+            loggedRow("e3", food: "rice", date: "2026-06-10", createdAt: "2026-06-10T07:30:00.000Z"),
+            loggedRow("e4", food: "apple", date: "2026-06-09", createdAt: "2026-06-09T12:00:00.000Z"),
+        ]
+
+        #expect(LocalEntry.recentFoodIds(in: rows, limit: 2) == ["oats", "rice"])
+        #expect(LocalEntry.recentFoodIds(in: rows, limit: 0).isEmpty)
+    }
+
     @Test("LocalFood round-trips including extended nutrients")
     func localFoodRoundTrip() throws {
         let food = try JSONPatch.decode(Food.self, from: [

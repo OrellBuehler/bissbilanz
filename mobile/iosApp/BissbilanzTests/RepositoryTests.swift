@@ -2090,6 +2090,22 @@ struct RepositoryTests {
 
     // MARK: Local mode
 
+    @Test("Local recent foods come from the saved entries, read off the main actor")
+    func localRecentFoodsReadSavedEntries() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        try harness.context.insert(LocalFood(food: harness.food(id: "f1", name: "Oats")))
+        try harness.context.insert(LocalFood(food: harness.food(id: "f2", name: "Rice")))
+        let older = try harness.entry(id: "e1", date: "2026-06-09", foodId: "f1", eatenAt: "2026-06-09T07:00:00.000Z")
+        let newer = try harness.entry(id: "e2", date: "2026-06-10", foodId: "f2", eatenAt: "2026-06-10T07:00:00.000Z")
+        harness.context.insert(LocalEntry(entry: older, date: "2026-06-09"))
+        harness.context.insert(LocalEntry(entry: newer, date: "2026-06-10"))
+        try harness.context.save()
+
+        let recents = await harness.foodRepository.localRecentFoods()
+
+        #expect(recents.map(\.id) == ["f2", "f1"])
+    }
+
     @Test("Local mode repositories never hit the network and never enqueue")
     func localModeNeverHitsNetwork() async throws {
         let harness = try RepositoryHarness(mode: .local)

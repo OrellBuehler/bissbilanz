@@ -12,7 +12,7 @@ import Foundation
 /// is the App Intents twin and deliberately keeps its own lowercase
 /// `serverValue` for the intent wire format.
 enum MealTiming {
-    static func mealForCurrentTime(_ date: Date = Date()) -> String {
+    static func mealForCurrentTime(_ date: Date = AppClock.now) -> String {
         switch Calendar.current.component(.hour, from: date) {
         case 5 ..< 11: "Breakfast"
         case 11 ..< 14: "Lunch"

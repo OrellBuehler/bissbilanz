@@ -33,8 +33,12 @@ struct LedgerDateRow: View {
     /// "Today", "Yesterday" in words; any other day as a date in mono.
     private var isRelative: Bool {
         let calendar = Calendar.current
-        return calendar.isDateInToday(selection) || calendar.isDateInYesterday(selection)
-            || calendar.isDateInTomorrow(selection)
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: AppClock.now),
+            to: calendar.startOfDay(for: selection)
+        ).day
+        return days.map { abs($0) <= 1 } ?? false
     }
 
     private var valueText: String {

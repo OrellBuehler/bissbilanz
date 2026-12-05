@@ -231,7 +231,7 @@ struct WatchStrings {
         case "lunch": isGerman ? "Mittagessen" : "Lunch"
         case "dinner": isGerman ? "Abendessen" : "Dinner"
         case "snacks", "snack": "Snacks"
-        default: key.capitalized
+        default: key.capitalizedFirst
         }
     }
 
