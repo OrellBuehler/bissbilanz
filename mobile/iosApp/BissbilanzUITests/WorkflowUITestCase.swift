@@ -137,11 +137,12 @@ class WorkflowUITestCase: XCTestCase {
     }
 
     /// Drags the screen until [element] sits in the upper half of the window, above where a
-    /// bottom action bar or the keyboard could cover it.
+    /// bottom action bar or the keyboard could cover it. The drag runs 8 pt from the window's
+    /// left edge, inside the 24 pt screen gutter where no control sits.
     func reveal(_ element: XCUIElement) {
         let window = app.windows.firstMatch
         let height = window.frame.height
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: height * 0.5))
         for _ in 0 ..< 4 where element.frame.midY > window.frame.minY + height * 0.45 {
             let distance = min(element.frame.midY - (window.frame.minY + height * 0.3), height * 0.4)
             start.press(
@@ -227,16 +228,10 @@ class WorkflowUITestCase: XCTestCase {
         type(food.name, into: app.textFields["foodSearch.field"], "the Log food search field")
         tap(button(labeled: "All foods"), "the All foods tab")
         tap(button(labelStartingWith: "\(food.name), "), "the row of \(food.name)")
-        // The row's stepper is one adjustable element; its plus is the trailing 44 pt.
-        let stepper = waitFor(element("stepper"), "the servings stepper")
-        let plus = stepper.coordinate(withNormalizedOffset: CGVector(dx: 1 - 22 / stepper.frame.width, dy: 0.5))
         for _ in 0 ..< Int(((servings - 1) / 0.25).rounded()) {
-            plus.tap()
+            tap(element("stepper.plus"), "More on the row's servings")
         }
-        waitFor(
-            element(matching: NSPredicate(format: "identifier == %@ AND value == %@", "stepper", number(servings))),
-            "the stepper to read \(number(servings)) servings"
-        )
+        // The Add button names the amount, so it only matches once the stepper reads [servings].
         tap(button(labeled: "Add \(number(food.servingSize * servings)) g"), "Add for \(number(servings)) servings")
     }
 
@@ -254,9 +249,14 @@ class WorkflowUITestCase: XCTestCase {
     // MARK: Today
 
     /// Waits for Today's headline and macro columns to show [expected], each rounded the way the app rounds.
-    func awaitDayTotals(_ expected: Totals, file: StaticString = #filePath, line: UInt = #line) {
+    func awaitDayTotals(
+        _ expected: Totals,
+        timeout: TimeInterval = WorkflowUITestCase.timeout,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let eaten = NSPredicate(format: "label MATCHES %@", "(?s)(.*[^0-9])?\(whole(expected.calories)) eaten.*")
-        waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", file: file, line: line)
+        waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", timeout: timeout, file: file, line: line)
         let columns = [
             ("protein", expected.protein),
             ("carbs", expected.carbs),
@@ -265,7 +265,7 @@ class WorkflowUITestCase: XCTestCase {
         ]
         for (id, value) in columns {
             let column = NSPredicate(format: "identifier == %@ AND value BEGINSWITH %@", "macroColumn.\(id)", "\(whole(value)) of ")
-            waitFor(element(matching: column), "Today's \(id) column to read \(whole(value))", file: file, line: line)
+            waitFor(element(matching: column), "Today's \(id) column to read \(whole(value))", timeout: timeout, file: file, line: line)
         }
     }
 

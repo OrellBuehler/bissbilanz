@@ -5,8 +5,8 @@ import SwiftData
 
 /// The launch the workflow UI tests (`BissbilanzUITests`) ask for. `-ui_test_mode fresh` starts
 /// like a new install, on the sign-in screen; `-ui_test_mode local` in Local mode. Either way the
-/// app runs on an in-memory store with tips off and forgets the mode, tab bar and fasts an earlier
-/// launch left in the defaults. `UI_TEST_FOODS` holds a JSON array of food records to start with,
+/// app runs on an in-memory store with tips off and forgets everything an earlier launch left in the
+/// defaults. `UI_TEST_FOODS` holds a JSON array of food records to start with,
 /// and `UI_TEST_SCANNED_BARCODE` is what the barcode scanner reads instead of opening the camera.
 enum UITestLaunch {
     static let modeKey = "ui_test_mode"
@@ -26,15 +26,21 @@ enum UITestLaunch {
         return ProcessInfo.processInfo.environment[scannedBarcodeKey]
     }
 
-    /// Runs before the screens read the defaults, right after the mode manager is built.
+    /// Forgets whatever an earlier launch left in the app's and the App Group's defaults, so every
+    /// test starts from a new install's settings. The launch arguments (`-ui_test_mode`,
+    /// `-app_locale`) live in a domain of their own and stay. Runs first thing in the app's init.
+    static func resetDefaults() {
+        guard isRequested else { return }
+        if let domain = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: domain)
+        }
+        UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.removePersistentDomain(forName: WidgetSnapshotStore.appGroupId)
+    }
+
+    /// Runs right after the mode manager is built, before the screens read the mode.
     @MainActor
     static func prepare(appMode: AppModeManager) {
         guard let mode else { return }
-        UserDefaults.standard.removeObject(forKey: TabBarLayout.storageKey)
-        UserDefaults.standard.removeObject(forKey: TabBarLayout.landingStorageKey)
-        let group = UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)
-        group?.removeObject(forKey: FastingSessionStore.currentKey)
-        group?.removeObject(forKey: FastingSessionStore.historyKey)
         if mode == "local" {
             appMode.setMode(.local)
         } else {

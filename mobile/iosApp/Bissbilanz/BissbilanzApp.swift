@@ -111,6 +111,9 @@ struct BissbilanzApp: App {
     init() {
         // Start crash reporting before anything else can fail.
         ErrorReporter.start()
+        #if DEBUG
+        UITestLaunch.resetDefaults()
+        #endif
 
         // Ledger chrome for the UIKit bars and controls, before any is built.
         MainActor.assumeIsolated {

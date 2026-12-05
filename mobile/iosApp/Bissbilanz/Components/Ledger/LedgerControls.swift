@@ -187,6 +187,14 @@ struct LedgerStepper: View {
     @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 16
 
+    // VoiceOver gets a stepper without a field as one adjustable element; the workflow
+    // UI tests tap its minus and plus by their identifiers, so their launch exposes them.
+    #if DEBUG
+    private static let exposesButtons = UITestLaunch.isRequested
+    #else
+    private static let exposesButtons = false
+    #endif
+
     private var radius: CGFloat {
         height >= Ledger.Metric.largeControlHeight ? Ledger.Radius.large : Ledger.Radius.control
     }
@@ -215,7 +223,7 @@ struct LedgerStepper: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
         }
-        .accessibilityElement(children: entry == nil ? .ignore : .contain)
+        .accessibilityElement(children: entry == nil && !Self.exposesButtons ? .ignore : .contain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue ?? value)
         .accessibilityIdentifier("stepper")
