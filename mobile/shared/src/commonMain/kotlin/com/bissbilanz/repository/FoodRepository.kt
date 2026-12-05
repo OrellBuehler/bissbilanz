@@ -40,6 +40,7 @@ import com.bissbilanz.util.normalizeLabels
 import com.bissbilanz.util.openFoodFactsProductToFoodCreate
 import com.bissbilanz.util.runHook
 import com.bissbilanz.util.sameContentAs
+import com.bissbilanz.util.withCurrentFood
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
@@ -464,7 +465,10 @@ class FoodRepository(
         val body = json.encodeToString(food)
         val cached = getFoodCached(id)
         val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
-        withContext(ioDispatcher) { cacheFood(tempFood) }
+        withContext(ioDispatcher) {
+            cacheFood(tempFood)
+            showOnEntries(tempFood)
+        }
         if (id.isTempId()) {
             coalesceQueuedCreate(id, food, cleared)
         } else if (!bulkPending) {
@@ -1140,6 +1144,20 @@ class FoodRepository(
             jsonData = json.encodeToString(food),
         )
         db.userDataDatabaseQueries.updateFoodKeys(servingUnit = food.servingUnit.value, updatedAt = food.updatedAt, id = food.id)
+    }
+
+    /**
+     * The server joins every entry to its food as it is now, so after an edit the entries
+     * that log [food] read its new name, macros and serving there. The cached rows say the
+     * same, or Local mode keeps the numbers from before the edit until the entries upload.
+     */
+    private fun showOnEntries(food: Food) {
+        val queries = db.userDataDatabaseQueries
+        queries.transaction {
+            queries.selectEntriesByFoodId(food.id).executeAsList().forEach { row ->
+                json.decodeOrNull<Entry>(row.jsonData)?.let { queries.cacheEntryRow(it.withCurrentFood(food), json) }
+            }
+        }
     }
 
     private fun cacheFoods(foods: List<Food>) {

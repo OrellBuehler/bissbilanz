@@ -1,5 +1,6 @@
 package com.bissbilanz.util
 
+import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.MacroTotals
 
@@ -31,6 +32,25 @@ fun Entry.withQuickValuesResolved(): Entry =
             fiber = quickFiber ?: 0.0,
         )
     }
+
+/**
+ * The entry as the server returns it once its food reads [food]: entries are joined to
+ * the current food on every read, so a food edit changes the name, macros and serving of
+ * the entries that log it, with a quick value still winning over the food's. A food
+ * snapshot taken when the entry was logged locally is replaced too.
+ */
+fun Entry.withCurrentFood(food: Food): Entry =
+    copy(
+        food = this.food?.let { food },
+        foodName = quickName ?: food.name,
+        calories = quickCalories ?: food.calories,
+        protein = quickProtein ?: food.protein,
+        carbs = quickCarbs ?: food.carbs,
+        fat = quickFat ?: food.fat,
+        fiber = quickFiber ?: food.fiber,
+        servingSize = food.servingSize,
+        servingUnit = food.servingUnit.value,
+    )
 
 fun Entry.resolvedCalories(): Double {
     val food = food

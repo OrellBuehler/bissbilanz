@@ -689,6 +689,12 @@ final class FoodRepository {
             try Self.makeFood(from: create, id: id)
         }
         upsert(optimistic)
+        do {
+            try showOnEntries(optimistic)
+        } catch {
+            // The food edit stands even when its entries could not be rewritten.
+            ErrorReporter.capture(error, context: ["operation": "FoodRepository.showOnEntries"])
+        }
         save()
         if LocalStore.isTempId(id) {
             // Not uploaded yet — merge the edit into the queued create body
@@ -1046,6 +1052,30 @@ final class FoodRepository {
         var descriptor = FetchDescriptor<LocalFood>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor))?.first
+    }
+
+    /// The server joins every entry to its food as it is now, so after an edit the entries
+    /// that log `food` read its new name, macros and serving there. The stored rows say the
+    /// same, or Local mode keeps the numbers from before the edit until the entries upload.
+    private func showOnEntries(_ food: Food) throws {
+        let foodId = food.id
+        let rows = try context.fetch(FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId == foodId }))
+        for row in rows {
+            guard let entry = row.toEntry() else { continue }
+            try row.update(from: Self.entry(entry, showing: food), date: row.date)
+        }
+    }
+
+    /// `entry` as the server returns it once its food reads `food`; a quick value still wins.
+    nonisolated static func entry(_ entry: Entry, showing food: Food) throws -> Entry {
+        var patch: [String: Any] = ["servingSize": food.servingSize, "servingUnit": food.servingUnit.rawValue]
+        patch["foodName"] = entry.quickName ?? food.name
+        patch["calories"] = entry.quickCalories ?? food.calories
+        patch["protein"] = entry.quickProtein ?? food.protein
+        patch["carbs"] = entry.quickCarbs ?? food.carbs
+        patch["fat"] = entry.quickFat ?? food.fat
+        patch["fiber"] = entry.quickFiber ?? food.fiber
+        return try JSONPatch.merged(Entry.self, base: entry, patch: patch)
     }
 
     private func upsert(_ food: Food) {

@@ -371,6 +371,44 @@ struct RepositoryTests {
         #expect(entryCreate.foodId == "f-server")
     }
 
+    /// The server computes an entry's name and macros from its food as it is now, so a
+    /// Local-mode diary must not keep the numbers from before a food edit: they changed the
+    /// moment the entries were uploaded after sign-in.
+    @Test("A food edit changes the entries that log it as the server would")
+    func foodEditRewritesTheEntriesThatLogIt() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let foodRepo = harness.foodRepository
+        let entryRepo = harness.entryRepository
+        let skyr = try await foodRepo.createFood(FoodCreate(
+            name: "Skyr", servingSize: 100, servingUnit: .g,
+            calories: 200, protein: 20, carbs: 25, fat: 8, fiber: 3
+        ))
+        let lunch = try await entryRepo.createEntry(
+            EntryCreate(foodId: skyr.id, mealType: "Lunch", servings: 2, date: "2026-06-01"),
+            food: skyr
+        )
+        let snack = try await entryRepo.createEntry(
+            EntryCreate(foodId: skyr.id, mealType: "Snacks", servings: 1, date: "2026-06-01", quickCalories: 150),
+            food: skyr
+        )
+
+        _ = try await foodRepo.updateFood(id: skyr.id, FoodCreate(
+            name: "Skyr nature", servingSize: 150, servingUnit: .g,
+            calories: 120, protein: 15, carbs: 6, fat: 0.3, fiber: 0
+        ))
+
+        let day = entryRepo.entries(date: "2026-06-01")
+        let lunchNow = try #require(day.first { $0.id == lunch.id })
+        #expect(lunchNow.displayName == "Skyr nature")
+        #expect(lunchNow.totalCalories == 240)
+        #expect(lunchNow.totalProtein == 30)
+        #expect(lunchNow.servingSize == 150)
+        let snackNow = try #require(day.first { $0.id == snack.id })
+        #expect(snackNow.totalCalories == 150)
+        #expect(snackNow.totalProtein == 15)
+        #expect(day.map(\.totalCalories).reduce(0, +) == 390)
+    }
+
     @Test("Food create keeps the temp row when the upload fails")
     func foodCreateKeepsTempRowOnFailure() async throws {
         let harness = try RepositoryHarness()

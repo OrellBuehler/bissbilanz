@@ -4,6 +4,7 @@ import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.api.OpenFoodFactsLookup
+import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.FoodEnrichResponse
@@ -25,6 +26,10 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.resolvedCalories
+import com.bissbilanz.util.resolvedName
+import com.bissbilanz.util.resolvedProtein
+import com.bissbilanz.util.totalMacros
 import io.ktor.http.headersOf
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -1346,6 +1351,75 @@ class FoodRepositoryTest {
 
             assertEquals(listOf("b", "a"), repository.localRecentFoods(10).map { it.id })
             assertEquals(emptyList(), db.userDataDatabaseQueries.selectEntriesWithoutLoggedAt().executeAsList())
+        }
+
+    /**
+     * The server computes an entry's name and macros from its food as it is now, so a
+     * Local-mode diary must not keep the numbers from before a food edit: they changed
+     * the moment the entries were uploaded after sign-in.
+     */
+    @Test
+    fun aFoodEditChangesTheEntriesThatLogItAsTheServerWould() =
+        runTest {
+            val local = repositoryWith(mode = AppMode.LOCAL)
+            val entries = EntryRepository(api, db, cacheDb, syncQueue, json, NoopErrorReporter(), appModeManager(AppMode.LOCAL))
+            val skyr = TestFixtures.food(id = "f1", name = "Skyr")
+            seedFoodInCache(skyr)
+            val logged =
+                entries.createEntry(
+                    EntryCreate(mealType = "Lunch", servings = 2.0, date = "2024-01-15", foodId = "f1"),
+                    food = skyr,
+                )
+            val fromServer =
+                Entry(
+                    id = "e-server",
+                    foodId = "f1",
+                    date = "2024-01-15",
+                    mealType = "Dinner",
+                    servings = 1.0,
+                    foodName = "Skyr",
+                    calories = 200.0,
+                    protein = 20.0,
+                    carbs = 25.0,
+                    fat = 8.0,
+                    fiber = 3.0,
+                    servingSize = 100.0,
+                    servingUnit = "g",
+                )
+            db.userDataDatabaseQueries.cacheEntryRow(fromServer, json)
+            db.userDataDatabaseQueries.cacheEntryRow(
+                fromServer.copy(id = "e-quick", mealType = "Snacks", quickCalories = 150.0, calories = 150.0),
+                json,
+            )
+
+            local.updateFood(
+                "f1",
+                FoodCreate(
+                    name = "Skyr nature",
+                    servingSize = 150.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 120.0,
+                    protein = 15.0,
+                    carbs = 6.0,
+                    fat = 0.3,
+                    fiber = 0.0,
+                ),
+                before = skyr,
+            )
+
+            val logs = entries.entriesByDateOnce("2024-01-15")
+            val day = logs.associateBy { it.id }
+            assertEquals(listOf("Skyr nature", "Skyr nature"), listOf(logged.id, "e-server").map { day.getValue(it).resolvedName() })
+            assertEquals(240.0, day.getValue(logged.id).resolvedCalories())
+            assertEquals(30.0, day.getValue(logged.id).resolvedProtein())
+            assertEquals(120.0, day.getValue("e-server").resolvedCalories())
+            assertEquals(150.0, day.getValue("e-server").servingSize)
+            assertEquals(150.0, day.getValue("e-quick").resolvedCalories())
+            assertEquals(15.0, day.getValue("e-quick").resolvedProtein())
+            assertEquals(510.0, logs.totalMacros().calories)
+            val row = db.userDataDatabaseQueries.selectEntryById(logged.id).executeAsOne()
+            assertEquals("Skyr nature", row.foodName)
+            assertEquals(120.0, row.calories)
         }
 
     /** A row as it was cached before `CachedEntry.loggedAt` existed. */
