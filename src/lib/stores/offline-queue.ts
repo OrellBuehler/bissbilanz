@@ -134,6 +134,7 @@ export async function nextRetryAt(): Promise<number | null> {
 }
 
 /** Reason recorded on a queued item dead-lettered because it depends on one that failed. */
+// Stryker disable next-line all: evaluated on import
 export const DEPENDENCY_FAILED_REASON = 'depends on a change that failed';
 
 /**
