@@ -25,14 +25,17 @@
 		"test-results",
 		"store",
 		"crawler",
-		".svelte-kit"
+		".svelte-kit",
+		".claude",
+		".worktrees",
+		"static/ocr"
 	],
-	"buildCommand": "bunx svelte-kit sync",
-	"coverageAnalysis": "perTest",
 	"ignoreStatic": true,
+	"disableBail": true,
 	"reporters": ["html", "clear-text", "progress"],
 	"htmlReporter": { "fileName": "coverage/mutation/index.html" },
 	"concurrency": 2,
+	"dryRunTimeoutMinutes": 20,
 	"timeoutMS": 30000,
-	"thresholds": { "high": 80, "low": 60, "break": null }
+	"thresholds": { "high": 80, "low": 60, "break": 50 }
 }
