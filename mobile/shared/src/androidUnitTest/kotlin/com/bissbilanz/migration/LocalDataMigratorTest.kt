@@ -1210,7 +1210,7 @@ class LocalDataMigratorTest {
                             id = foodId,
                             name = "Backing",
                             brand = null,
-                            kind = SupplementBackingFood.Kind.supplement,
+                            kind = "supplement",
                             servingSize = 1.0,
                             servingUnit = "g",
                             calories = 0.0,

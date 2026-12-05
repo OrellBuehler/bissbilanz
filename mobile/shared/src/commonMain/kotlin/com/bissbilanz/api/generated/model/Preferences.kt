@@ -59,6 +59,8 @@ import kotlinx.serialization.encoding.*
  * @param aiRealServings
  * @param aiTaskCreateFoods
  * @param updatedAt
+ * @param userId The signed-in user. Absent until preferences were first saved.
+ * @param correlationWindowDays Not settable through the API and not used by the apps. Absent until preferences were first saved.
  */
 @Serializable
 data class Preferences(
@@ -99,6 +101,10 @@ data class Preferences(
     @SerialName(value = "aiRealServings") val aiRealServings: kotlin.Boolean? = null,
     @SerialName(value = "aiTaskCreateFoods") val aiTaskCreateFoods: kotlin.Boolean? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
+    // The signed-in user. Absent until preferences were first saved.
+    @SerialName(value = "userId") val userId: kotlin.String? = null,
+    // Not settable through the API and not used by the apps. Absent until preferences were first saved.
+    @SerialName(value = "correlationWindowDays") val correlationWindowDays: kotlin.Int? = null,
 ) {
     /**
      *

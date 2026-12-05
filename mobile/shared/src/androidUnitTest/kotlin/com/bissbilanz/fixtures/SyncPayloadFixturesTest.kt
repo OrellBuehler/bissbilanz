@@ -61,8 +61,8 @@ import kotlin.test.fail
  * configuration [BissbilanzApi] decodes responses with. Each case must decode (the
  * `_future` variants add unknown keys and unknown extensible-enum values, the `_sparse`
  * ones drop every optional key), carry as many rows as the server sent, and re-encode
- * to the same document: the only keys allowed to go missing are the ones the spec does
- * not declare (the fixture's `undocumented` list) and those listed in [IGNORED].
+ * to the same document: the only keys allowed to go missing are those listed in
+ * [IGNORED]. The generator fails on a key the spec does not declare.
  * The web (tests/shared-fixtures/sync-payloads.test.ts) and iOS (SyncFixtureTests)
  * decode the same files.
  */
@@ -128,8 +128,6 @@ class SyncPayloadFixturesTest {
                 failures += "$file: no DTO mapped for $schema"
                 continue
             }
-            val undocumented =
-                cases.flatMap { c -> c["undocumented"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() }.toSet()
             for (case in cases.filter { it.status < 300 }) {
                 try {
                     @Suppress("UNCHECKED_CAST")
@@ -141,8 +139,7 @@ class SyncPayloadFixturesTest {
                         failures += "$file ${case.name}: decoded $count rows, the server sent ${case["count"]}"
                     }
                     for (mismatch in compare(body, encoded, "")) {
-                        val ignored = mismatch.path in undocumented || IGNORED.containsKey("$schema:${mismatch.path}")
-                        if (mismatch.droppedOnly && ignored) {
+                        if (mismatch.droppedOnly && IGNORED.containsKey("$schema:${mismatch.path}")) {
                             dropped += "$schema:${mismatch.path}"
                         } else {
                             failures += "$file ${case.name}: ${mismatch.message}"
@@ -191,6 +188,40 @@ class SyncPayloadFixturesTest {
             assertTrue(abs(entry.protein * servings - recipe.protein) <= 0.05 * servings, "protein of ${entry.id}")
         }
     }
+
+    @Test
+    fun anUnknownFoodKindStillDecodesEveryRow() {
+        val foods =
+            json.decodeFromJsonElement(
+                FoodsListResponse.serializer(),
+                withKind(serverBody("sync-response-get-api-foods.json", "list"), "something-new"),
+            )
+        assertEquals(4, foods.foods.size)
+        assertTrue(foods.foods.all { it.kind == "something-new" })
+        val supplements =
+            json.decodeFromJsonElement(
+                SupplementsListResponse.serializer(),
+                withKind(serverBody("sync-response-get-api-supplements.json", "all"), "something-new"),
+            )
+        assertEquals(3, supplements.supplements.size)
+        assertTrue(supplements.supplements.flatMap { it.ingredients }.all { it.food.kind == "something-new" })
+    }
+
+    private fun withKind(
+        element: JsonElement,
+        kind: String,
+    ): JsonElement =
+        when (element) {
+            is JsonObject -> {
+                JsonObject(element.mapValues { (key, value) -> if (key == "kind") JsonPrimitive(kind) else withKind(value, kind) })
+            }
+
+            is JsonArray -> {
+                JsonArray(element.map { withKind(it, kind) })
+            }
+
+            else -> element
+        }
 
     @Test
     fun mealTypesComeBackCanonical() {

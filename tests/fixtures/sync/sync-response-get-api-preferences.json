@@ -10,7 +10,6 @@
 			"request": {},
 			"status": 200,
 			"count": 1,
-			"undocumented": ["preferences.correlationWindowDays", "preferences.userId"],
 			"body": {
 				"preferences": {
 					"userId": "0000000a-0000-4000-8000-000000000001",

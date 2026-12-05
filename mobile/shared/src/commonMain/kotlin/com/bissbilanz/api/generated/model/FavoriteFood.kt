@@ -42,6 +42,7 @@ import kotlinx.serialization.encoding.*
  * @param imageUrl
  * @param logCount
  * @param type
+ * @param kind food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
  * @param saturatedFat
  * @param monounsaturatedFat
  * @param polyunsaturatedFat
@@ -113,6 +114,8 @@ data class FavoriteFood(
     @SerialName(value = "imageUrl") @Required val imageUrl: kotlin.String?,
     @SerialName(value = "logCount") @Required val logCount: kotlin.Int,
     @SerialName(value = "type") @Required val type: FavoriteFood.Type,
+    // food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
+    @SerialName(value = "kind") val kind: kotlin.String? = null,
     @SerialName(value = "saturatedFat") val saturatedFat: kotlin.Double? = null,
     @SerialName(value = "monounsaturatedFat") val monounsaturatedFat: kotlin.Double? = null,
     @SerialName(value = "polyunsaturatedFat") val polyunsaturatedFat: kotlin.Double? = null,

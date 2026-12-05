@@ -168,14 +168,15 @@ apps queue, and every client decodes those same files in its unit tests. The cas
   nulls, absent optionals, unicode, large numbers, custom meal types and lowercase meal input.
   The first case of each file (when it succeeds) also gets a `_future` variant (an unknown
   `zzFutureField` on every object, an unknown value in every `x-extensible-enum`) and a `_sparse`
-  one (only the keys the spec requires); later cases have no variants. Fields the server sends
-  but the spec doesn't document are listed per case under `undocumented`.
+  one (only the keys the spec requires); later cases have no variants. The generator fails when a
+  response carries a field the spec doesn't declare: document it before regenerating.
 - **Writes and errors.** Every operation Android's `SyncOperation` and the web's offline queue
   (`withOfflineFallback`/`enqueue` in `src/lib/services`) send has a file; meal-type writes have
   only `POST /api/meal-types`, which no queue sends (iOS calls it directly). Four error bodies are
   generated from the real handlers: a 400 (`POST /api/entries` without food, recipe or quick
-  calories; only a root-level validation error, because a field error's `details` is a nested
-  `{ _errors }` object that does not match the documented `Record<string, string[]>`), a 404
+  calories; only a root-level validation error, because a field error's `details` entry is a nested
+  `{ _errors }` object: the schema's `Record<string, string[]>` cannot accept it, since widening it
+  is a breaking change for oasdiff, so its description documents the tree instead), a 404
   (`DELETE /api/weight/{id}` on a deleted row), a 409 without a header (`DELETE /api/recipes/{id}`
   still in use) and a last-write-wins 409 with `X-Sync-Conflict: server-newer`
   (`PATCH /api/reminders/{id}` with an older edit time). Not generated: the AI-task, chat,
@@ -198,8 +199,8 @@ apps queue, and every client decodes those same files in its unit tests. The cas
   no answer, a 5xx, 408, 425, 429, 401 or 403 joins the same queue under the idempotency key and
   edit time it was sent with; any other refusal reloads the row from the server and shows the
   same notice as a refused queued write (`tests/services/online-write-failures.test.ts`). Android (`mobile/shared/src/androidUnitTest/.../fixtures`):
-  `SyncPayloadFixturesTest` decodes every case with the generated DTOs and re-encodes it (only an
-  `undocumented` field may drop); `SyncRefreshFixturesTest` refreshes the entry, food, recipe,
+  `SyncPayloadFixturesTest` decodes every case with the generated DTOs and re-encodes it (only a
+  field listed in `IGNORED` may drop); `SyncRefreshFixturesTest` refreshes the entry, food, recipe,
   weight, sleep, supplement and goals repositories from the fixtures into the in-memory SQLDelight
   store and compares every stored field (`NOT_STORED` lists the known gaps with their reasons);
   `SyncWriteFixturesTest` drains every `SyncOperation` subclass through the real `SyncManager` and

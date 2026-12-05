@@ -7,16 +7,15 @@ enum ScheduleType: String, Codable {
     case specificDays = "specific_days"
 }
 
-enum FoodKind: String, Codable {
-    case food
-    case supplement
-}
-
+/// The whole food row behind an ingredient. Everything after `ingredientsText` is a
+/// `var` with a default so the local builders keep compiling and JSON cached before
+/// the server documented these fields still decodes.
 struct SupplementBackingFood: Codable, Identifiable {
     let id: String
     let name: String
     let brand: String?
-    let kind: FoodKind
+    /// "food" or "supplement"; an open set (`x-extensible-enum`), so a String.
+    let kind: String
     let servingSize: Double
     let servingUnit: String
     let calories: Double
@@ -25,6 +24,60 @@ struct SupplementBackingFood: Codable, Identifiable {
     let fat: Double
     let fiber: Double
     let ingredientsText: String?
+    var userId: String? = nil
+    var saturatedFat: Double? = nil
+    var monounsaturatedFat: Double? = nil
+    var polyunsaturatedFat: Double? = nil
+    var transFat: Double? = nil
+    var cholesterol: Double? = nil
+    var omega3: Double? = nil
+    var omega6: Double? = nil
+    var sugar: Double? = nil
+    var addedSugars: Double? = nil
+    var sugarAlcohols: Double? = nil
+    var starch: Double? = nil
+    var sodium: Double? = nil
+    var potassium: Double? = nil
+    var calcium: Double? = nil
+    var iron: Double? = nil
+    var magnesium: Double? = nil
+    var phosphorus: Double? = nil
+    var zinc: Double? = nil
+    var copper: Double? = nil
+    var manganese: Double? = nil
+    var selenium: Double? = nil
+    var iodine: Double? = nil
+    var fluoride: Double? = nil
+    var chromium: Double? = nil
+    var molybdenum: Double? = nil
+    var chloride: Double? = nil
+    var vitaminA: Double? = nil
+    var vitaminC: Double? = nil
+    var vitaminD: Double? = nil
+    var vitaminE: Double? = nil
+    var vitaminK: Double? = nil
+    var vitaminB1: Double? = nil
+    var vitaminB2: Double? = nil
+    var vitaminB3: Double? = nil
+    var vitaminB5: Double? = nil
+    var vitaminB6: Double? = nil
+    var vitaminB7: Double? = nil
+    var vitaminB9: Double? = nil
+    var vitaminB12: Double? = nil
+    var caffeine: Double? = nil
+    var alcohol: Double? = nil
+    var water: Double? = nil
+    var salt: Double? = nil
+    var barcode: String? = nil
+    var isFavorite: Bool? = nil
+    var nutriScore: String? = nil
+    var novaGroup: Int? = nil
+    var additives: [String]? = nil
+    var imageUrl: String? = nil
+    var offCheckedAt: String? = nil
+    var createdAt: String? = nil
+    var updatedAt: String? = nil
+    var serverModifiedAt: String? = nil
 }
 
 struct Supplement: Codable, Identifiable {

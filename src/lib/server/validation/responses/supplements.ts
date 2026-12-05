@@ -1,12 +1,15 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { foodKindField, nutrientFields } from './foods';
 
+// The whole foods row of the ingredient. Everything after ingredientsText was
+// sent before it was documented, so it stays optional for cached copies.
 const backingFoodSchema = z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
 		brand: z.string().nullable(),
-		kind: z.enum(['food', 'supplement']),
+		kind: foodKindField,
 		servingSize: z.number(),
 		servingUnit: z.string(),
 		calories: z.number(),
@@ -14,7 +17,19 @@ const backingFoodSchema = z
 		carbs: z.number(),
 		fat: z.number(),
 		fiber: z.number(),
-		ingredientsText: z.string().nullable().optional()
+		ingredientsText: z.string().nullable().optional(),
+		userId: z.string().uuid().optional(),
+		...nutrientFields,
+		barcode: z.string().nullable().optional(),
+		isFavorite: z.boolean().optional(),
+		nutriScore: z.string().nullable().optional(),
+		novaGroup: z.number().int().nullable().optional(),
+		additives: z.array(z.string()).nullable().optional(),
+		imageUrl: z.string().nullable().optional(),
+		offCheckedAt: z.string().nullable().optional(),
+		createdAt: z.string().nullable().optional(),
+		updatedAt: z.string().nullable().optional(),
+		serverModifiedAt: z.string().optional()
 	})
 	.passthrough()
 	.meta({ id: 'SupplementBackingFood' });
@@ -46,7 +61,11 @@ const supplementSchema = z
 		reminderTimes: z.array(z.string()).nullable().optional(),
 		createdAt: z.string().optional(),
 		updatedAt: z.string().optional(),
-		ingredients: z.array(supplementIngredientSchema)
+		ingredients: z.array(supplementIngredientSchema),
+		lastRemindedAt: z.string().nullable().optional().meta({
+			description:
+				'Server-owned: the minute the server last sent a web push reminder for this supplement; null if never. The apps schedule their own notifications and do not need it.'
+		})
 	})
 	.meta({ id: 'Supplement' });
 

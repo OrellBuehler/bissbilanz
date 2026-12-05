@@ -7,18 +7,22 @@ export const errorResponseSchema = z
 	})
 	.meta({ id: 'ErrorResponse' });
 
-// KNOWN INACCURACY, deliberately not fixed: validationError() actually sends
-// ZodError#format(), a recursive tree with `_errors: string[]` at every level
-// rather than this flat Record<string, string[]>. Any schema wide enough to
-// describe the real shape (tried z.unknown(), z.record(unknown), an object
-// with a `_errors` array plus a catchall) makes oasdiff flag the `details`
-// property as a breaking response-type change for every operation that
-// references this shared schema (scripts/api/check-breaking.sh). Left as-is
-// rather than ship a breaking change; see docs/api-stability.md.
+// validationError() sends ZodError#format(): `_errors` (messages about the
+// body itself) plus one entry per failing field, and that entry is an object
+// of the same shape, not a string list. Only ApiError details (the package
+// size limit) are a flat map of string lists. The tree is described in prose:
+// every schema that accepts an object there (an anyOf, a type list, no type)
+// widens a response property, which oasdiff rejects as breaking on every
+// operation sharing this schema (scripts/api/check-breaking.sh), and declaring
+// `_errors` as a property makes the Kotlin generator emit a model that does
+// not compile. See docs/api-stability.md.
 export const validationErrorResponseSchema = z
 	.object({
 		error: z.string(),
-		details: z.record(z.string(), z.array(z.string())).optional()
+		details: z.record(z.string(), z.array(z.string())).optional().meta({
+			description:
+				"String lists only for errors other than a validation failure, such as the food package size limit (`code`, `maxBytes`). For a validation failure (`error` is 'Validation failed') this is Zod's formatted error tree: `_errors` holds the messages about the body itself, and every other key is a failing field whose value is an object of the same shape (`{ _errors: string[], <nested field>: {...} }`), not a string list. Read `error` for the message and decode `details` as untyped JSON."
+		})
 	})
 	.meta({ id: 'ValidationErrorResponse' });
 

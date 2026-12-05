@@ -13,7 +13,6 @@
 			},
 			"status": 200,
 			"count": 1,
-			"undocumented": ["reminder.lastRemindedAt"],
 			"body": {
 				"reminder": {
 					"id": "7e000000-0000-4000-8000-000000000002",

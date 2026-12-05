@@ -163,6 +163,32 @@ describe('validationError', () => {
 		expect(body.error).toBe('Validation failed');
 		expect(body.details).toBeDefined();
 	});
+
+	test('sends the error tree the spec describes: _errors, and an object per failing field', async () => {
+		const details = async (schema: z.ZodType, input: unknown) => {
+			const result = schema.safeParse(input);
+			if (result.success) throw new Error('expected a ZodError');
+			return (await validationError(result.error).json()).details;
+		};
+		expect(
+			await details(
+				z.object({}).refine(() => false, 'body'),
+				{}
+			)
+		).toEqual({
+			_errors: ['body']
+		});
+		expect(
+			await details(
+				z.object({ servings: z.number().positive(), items: z.array(z.object({ q: z.number() })) }),
+				{ servings: -1, items: [{ q: 'x' }] }
+			)
+		).toEqual({
+			_errors: [],
+			servings: { _errors: [expect.any(String)] },
+			items: { _errors: [], 0: { _errors: [], q: { _errors: [expect.any(String)] } } }
+		});
+	});
 });
 
 // Shape of postgres.js's PostgresError as Drizzle wraps it in `Error.cause`:

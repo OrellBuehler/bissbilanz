@@ -10,7 +10,7 @@
 					"fat": 15,
 					"fiber": 8,
 					"id": "cce91188-59c4-4721-8c10-174640156d07",
-					"kind": "food",
+					"kind": "sample-kind",
 					"name": "sample-name",
 					"protein": 30,
 					"servingSize": 100,

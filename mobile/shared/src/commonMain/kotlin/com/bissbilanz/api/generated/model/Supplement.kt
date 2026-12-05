@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.*
  * @param reminderTimes
  * @param createdAt
  * @param updatedAt
+ * @param lastRemindedAt Server-owned: the minute the server last sent a web push reminder for this supplement; null if never. The apps schedule their own notifications and do not need it.
  */
 @Serializable
 data class Supplement(
@@ -52,6 +53,8 @@ data class Supplement(
     @SerialName(value = "reminderTimes") val reminderTimes: kotlin.collections.List<kotlin.String>? = null,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
+    // Server-owned: the minute the server last sent a web push reminder for this supplement; null if never. The apps schedule their own notifications and do not need it.
+    @SerialName(value = "lastRemindedAt") val lastRemindedAt: kotlin.String? = null,
 ) {
     /**
      *
