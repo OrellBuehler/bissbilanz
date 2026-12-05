@@ -3,10 +3,14 @@ import SwiftUI
 /// Quick-log list: favorites and recents synced from the phone, as ledger rows.
 /// Tapping a row opens the serving adjuster. A toolbar mic offers voice logging
 /// when it's actually usable — watchOS 27+, Private Cloud Compute available, and
-/// the phone's "AI Estimation" setting left on (see `WatchMealEstimator`).
+/// the phone's "AI Estimation" setting left on (see `WatchMealEstimator`). The
+/// quick-log complication sets `opensVoiceLog`, which opens the voice log under
+/// the same conditions and leaves the list in front otherwise.
 struct LogListView: View {
     @Environment(WatchConnectivityManager.self) private var connectivity
     @Environment(WatchMealEstimator.self) private var mealEstimator
+
+    @Binding var opensVoiceLog: Bool
 
     @State private var isVoiceLogging = false
     @State private var seededFood: WatchFoodRef?
@@ -85,6 +89,13 @@ struct LogListView: View {
                 VoiceMealLogView()
                     .watchLedgerSheetBackground()
                 #endif
+            }
+        }
+        .onChange(of: opensVoiceLog, initial: true) { _, requested in
+            guard requested else { return }
+            opensVoiceLog = false
+            if voiceLogAvailable {
+                isVoiceLogging = true
             }
         }
         .task { await openSeededScreen() }

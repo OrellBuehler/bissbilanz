@@ -1,21 +1,40 @@
 import Foundation
 
-/// What the watch's calorie complication shows from now until WidgetKit next
-/// asks, worked out from the last state the phone sent (the watch's
-/// `WatchStore`). Free of WidgetKit, and in `Shared/`, so the phone's test
-/// target covers the rules the watch face runs on.
+/// What the watch's complications show from now until WidgetKit next asks,
+/// worked out from the last state the phone sent (the watch's `WatchStore`).
+/// Every complication kind runs on this one timeline. Free of WidgetKit, and
+/// in `Shared/`, so the phone's test target covers the rules the watch face
+/// runs on.
 ///
 /// - The day rolls over on its own: the entry at the next local midnight shows
-///   nothing eaten against the same goal, whether or not the phone has sent
-///   the new day yet. The timeline ends there, and WidgetKit asks for the next
-///   one (`.atEnd`).
+///   nothing eaten against the same goals, whether or not the phone has sent
+///   the new day yet, and the weight's day moves on with it. The timeline ends
+///   there, and WidgetKit asks for the next one (`.atEnd`).
 /// - A state the phone sent more than `staleAfter` ago is marked stale, so the
 ///   face dims it instead of showing old figures as today's.
 struct WatchComplicationTimeline {
-    struct Entry {
+    struct Entry: Sendable {
         let date: Date
         let snapshot: WidgetSnapshot
+        /// The latest weight, nil when the phone has sent none.
+        let weight: WatchWeightInfo?
         let isStale: Bool
+        /// False until the phone has sent a state: the figures are then
+        /// placeholders, not zeros.
+        let hasState: Bool
+
+        /// Sample data for the face's gallery and its redacted preview, never
+        /// for a live timeline (see `WidgetSnapshot.empty(on:)`).
+        static func placeholder(at date: Date) -> Entry {
+            let state = WatchState.placeholder
+            return Entry(
+                date: date,
+                snapshot: state.snapshot,
+                weight: state.complicationWeight,
+                isStale: false,
+                hasState: true
+            )
+        }
     }
 
     /// Past this, the phone has not reached the watch for a day: its iPhone
@@ -26,11 +45,11 @@ struct WatchComplicationTimeline {
 
     let entries: [Entry]
 
-    init(stored: WidgetSnapshot?, now: Date, calendar: Calendar = .current) {
+    init(stored: WatchState?, now: Date, calendar: Calendar = .current) {
         let midnight = Self.nextMidnight(after: now, calendar: calendar)
         var dates = [now]
         if let stored {
-            let staleAt = Self.staleMoment(of: stored)
+            let staleAt = Self.staleMoment(of: stored.snapshot)
             if staleAt > now, staleAt < midnight {
                 dates.append(staleAt)
             }
@@ -41,15 +60,23 @@ struct WatchComplicationTimeline {
 
     /// Live data only — no stored state means the real empty state, never the
     /// gallery's sample data (see `WidgetSnapshot.empty(on:)`).
-    static func entry(for stored: WidgetSnapshot?, at date: Date, calendar: Calendar = .current) -> Entry {
+    static func entry(for stored: WatchState?, at date: Date, calendar: Calendar = .current) -> Entry {
         let dayString = Self.day(of: date, calendar: calendar)
         guard let stored else {
-            return Entry(date: date, snapshot: .empty(on: date, day: dayString), isStale: false)
+            return Entry(
+                date: date,
+                snapshot: .empty(on: date, day: dayString),
+                weight: nil,
+                isStale: false,
+                hasState: false
+            )
         }
         return Entry(
             date: date,
-            snapshot: stored.resetIfStale(onDay: dayString),
-            isStale: isStale(stored, at: date)
+            snapshot: stored.snapshot.resetIfStale(onDay: dayString),
+            weight: stored.complicationWeight,
+            isStale: isStale(stored.snapshot, at: date),
+            hasState: true
         )
     }
 
@@ -68,15 +95,15 @@ struct WatchComplicationTimeline {
     /// must lift a dimming the current timeline holds: `old` goes stale before
     /// the timeline ends at the next midnight.
     static func needsReload(
-        from old: WidgetSnapshot?,
-        to new: WidgetSnapshot,
+        from old: WatchState?,
+        to new: WatchState,
         now: Date,
         calendar: Calendar = .current
     ) -> Bool {
         guard let old else { return true }
         guard old.complicationSignature == new.complicationSignature else { return true }
-        guard old.generatedAt != new.generatedAt else { return false }
-        return staleMoment(of: old) < nextMidnight(after: now, calendar: calendar)
+        guard old.snapshot.generatedAt != new.snapshot.generatedAt else { return false }
+        return staleMoment(of: old.snapshot) < nextMidnight(after: now, calendar: calendar)
     }
 
     /// The start of the next day. Where a clock change skips midnight, that is
@@ -96,13 +123,41 @@ struct WatchComplicationTimeline {
 }
 
 extension WidgetSnapshot {
-    /// The figures the calorie complication draws, as it rounds them, plus the
-    /// day and language. The day is in it so a new day always gets one
-    /// transfer, which also keeps the face from marking an unchanged goal as
-    /// stale (`WatchComplicationTimeline.staleAfter`). Favorites, meals and the
-    /// build time are left out: they change on syncs the face cannot show.
+    /// The figures the calorie, protein and macro complications draw, as they
+    /// round them, plus the day and language. The day is in it so a new day
+    /// always gets one transfer, which also keeps the face from marking an
+    /// unchanged goal as stale (`WatchComplicationTimeline.staleAfter`).
+    /// Favorites, meals and the build time are left out: they change on syncs
+    /// the face cannot show.
     var complicationSignature: String {
-        let figures = [calories, calorieGoal, protein, carbs, fat].map { String(format: "%.0f", $0) }
+        let figures = [calories, calorieGoal, protein, proteinGoal, carbs, carbGoal, fat, fatGoal, fiber, fiberGoal]
+            .map { String(format: "%.0f", $0) }
         return ([date, localeCode] + figures).joined(separator: "|")
+    }
+}
+
+extension WatchState {
+    /// The weight the weight complication shows: the glance the phone builds
+    /// for the Weight tab or, from a phone build that sends none, the latest
+    /// weight on the snapshot (without a 7-day change). Nil when neither holds
+    /// a weight, and the face shows its placeholder.
+    var complicationWeight: WatchWeightInfo? {
+        if let weight, weight.latestKg != nil {
+            return weight
+        }
+        guard let kg = snapshot.latestWeightKg else { return nil }
+        return WatchWeightInfo(latestKg: kg, latestDate: snapshot.latestWeightDate, delta7dKg: nil)
+    }
+
+    /// Everything the watch face draws: the snapshot's figures
+    /// (`WidgetSnapshot.complicationSignature`) and the weight complication's,
+    /// rounded as it prints them. The phone compares it before spending a
+    /// complication transfer, the watch before spending a reload.
+    var complicationSignature: String {
+        let weight = complicationWeight
+        let figures = [weight?.latestKg, weight?.delta7dKg].map { value in
+            value.map { String(format: "%.1f", $0) } ?? "-"
+        }
+        return ([snapshot.complicationSignature, weight?.latestDate ?? "-"] + figures).joined(separator: "|")
     }
 }
