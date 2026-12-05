@@ -36,14 +36,14 @@ const state = await import('$lib/stores/sync-state.svelte');
 
 test('the queue and the sync loop do nothing during server rendering', async () => {
 	await db.syncQueue.clear();
-	const live = await db.syncQueue.add({
+	const live = (await db.syncQueue.add({
 		method: 'PATCH',
 		url: '/api/foods/temp',
 		body: '{}',
 		createdAt: 1,
 		affectedTable: 'foods',
 		affectedId: 'temp'
-	});
+	}))!;
 	await db.syncQueue.add({
 		method: 'PATCH',
 		url: '/api/foods/other',
