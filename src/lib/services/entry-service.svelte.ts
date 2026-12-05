@@ -137,7 +137,7 @@ async function create(entry: {
 		createdAt: now
 	});
 
-	await withOfflineFallback(() => api.POST('/api/entries', { body: entry }), {
+	return withOfflineFallback(() => api.POST('/api/entries', { body: entry }), {
 		onSuccess: () => {
 			refresh(entry.date).catch((err) => Sentry.captureException(err));
 		},

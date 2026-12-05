@@ -288,7 +288,7 @@
 	},
 	"src/routes/(app)/recipe-suggestions/+page.svelte": {
 		"@typescript-eslint/no-floating-promises": {
-			"count": 7
+			"count": 5
 		}
 	},
 	"src/routes/(app)/recipes/+page.svelte": {

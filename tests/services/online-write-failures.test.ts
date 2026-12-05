@@ -624,3 +624,33 @@ describe('deleting a recipe', () => {
 		expect(item.retryCount).toBe(1);
 	});
 });
+
+describe('a quick log hears what became of its entry', () => {
+	const log = () =>
+		entryService.create({ recipeId: RECIPE, mealType: 'Lunch', servings: 1, date: DAY });
+
+	test('logged: the server id, so the entry can be undone', async () => {
+		answer = (method) =>
+			method === 'GET' ? json(200, { entries: [] }) : json(201, { entry: { id: ENTRY } });
+
+		const result = await log();
+
+		expect(result.status).toBe('applied');
+		expect(result.status === 'applied' && result.data?.entry.id).toBe(ENTRY);
+	});
+
+	test('kept for later: queued, with the row in place', async () => {
+		answer = () => json(503, {});
+
+		expect((await log()).status).toBe('queued');
+		expect(await db.foodEntries.count()).toBe(1);
+	});
+
+	test('refused: an error, already reported', async () => {
+		answer = (method) =>
+			method === 'GET' ? json(200, { entries: [] }) : json(422, { error: 'unknown recipe' });
+
+		expect((await log()).status).toBe('error');
+		expect(vi.mocked(addSyncError).mock.calls).toEqual([['rejected: unknown recipe']]);
+	});
+});
