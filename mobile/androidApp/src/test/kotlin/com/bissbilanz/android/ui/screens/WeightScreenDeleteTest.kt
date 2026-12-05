@@ -22,6 +22,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -114,6 +115,31 @@ class WeightScreenDeleteTest {
         composeTestRule.waitForIdle()
 
         coVerify(exactly = 1) { weightRepo.deleteEntry("weight-1") }
+    }
+
+    /**
+     * The trend load can finish before the entries flow has answered. Drawing the list then
+     * showed "no weights" (or, with a goal, the blocks below the headline first, leaving
+     * the list scrolled down once the headline and chart arrived above them).
+     */
+    @Test
+    fun theLogWaitsForTheEntriesBeforeDrawingTheList() {
+        val pending = MutableSharedFlow<List<WeightEntry>>(replay = 1)
+        every { weightRepo.entries() } returns pending
+        composeTestRule.setContent {
+            BissbilanzTheme {
+                WeightScreen(navController = TestNavHostController(ApplicationProvider.getApplicationContext()))
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Loading…").assertExists()
+        composeTestRule.onNodeWithText("No weight entries yet", substring = true).assertDoesNotExist()
+
+        pending.tryEmit(listOf(testEntry("weight-1", "2024-01-15", 82.3)))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithContentDescription("Delete weight entry").assertExists()
     }
 
     private fun testEntry(

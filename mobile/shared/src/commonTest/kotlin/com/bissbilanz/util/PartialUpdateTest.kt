@@ -4,7 +4,9 @@ import com.bissbilanz.api.generated.model.AiTaskUpdate
 import com.bissbilanz.api.generated.model.EntryUpdate
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.PreferencesUpdate
+import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.foodpackage.EXTENDED_NUTRIENT_KEYS
+import com.bissbilanz.test.TestFixtures
 import com.bissbilanz.test.testJson
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.json.JsonNull
@@ -125,6 +127,46 @@ class PartialUpdateTest {
             )
         assertEquals(setOf("quality", "bedtime", "wakeTime", "wakeUps", "notes"), sleep.keys)
         assertEquals(JsonNull, sleep["wakeUps"])
+    }
+
+    @Test
+    fun aBlankValueTheFormLoadedIsNeverSentAsAClear() {
+        val loaded = TestFixtures.food().copy(brand = "", barcode = "  ", sodium = 0.2)
+        val saved =
+            FoodCreate(
+                name = "Test Food",
+                servingSize = 100.0,
+                servingUnit = ServingUnit.g,
+                calories = 200.0,
+                protein = 20.0,
+                carbs = 25.0,
+                fat = 8.0,
+                fiber = 3.0,
+                sodium = 0.2,
+            )
+
+        assertEquals(emptyList(), testJson.clearedFoodKeys(loaded, saved))
+    }
+
+    @Test
+    fun onlyAValueTheFormLoadedAndTheUserEmptiedIsCleared() {
+        val loaded = TestFixtures.food().copy(brand = "Emmi", barcode = "7610000000000", sodium = 0.2)
+        val saved =
+            FoodCreate(
+                name = "Test Food",
+                brand = " ",
+                servingSize = 100.0,
+                servingUnit = ServingUnit.g,
+                calories = 200.0,
+                protein = 20.0,
+                carbs = 25.0,
+                fat = 8.0,
+                fiber = 3.0,
+                barcode = "7610000000000",
+                iron = 1.0,
+            )
+
+        assertEquals(listOf("brand", "sodium"), testJson.clearedFoodKeys(loaded, saved))
     }
 
     @Test

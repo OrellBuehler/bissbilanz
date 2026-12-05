@@ -20,6 +20,9 @@ final class FoodRepository {
     private let syncManager: SyncManager
     private let defaults: UserDefaults
     private let openFoodFacts: OpenFoodFactsClient
+    /// Called with the days whose entries a food edit rewrote, so Health and Spotlight follow
+    /// them as they follow an entry edit (`EntryRepository.entriesChanged`).
+    @ObservationIgnored var onEntriesRewritten: ((Set<String>) -> Void)?
 
     init(
         context: ModelContext,
@@ -681,7 +684,17 @@ final class FoodRepository {
             try Self.makeFood(from: create, id: id)
         }
         upsert(optimistic)
+        var rewrittenDays: Set<String> = []
+        do {
+            rewrittenDays = try showOnEntries(optimistic, replacing: existingFood)
+        } catch {
+            // The food edit stands even when its entries could not be rewritten.
+            ErrorReporter.capture(error, context: ["operation": "FoodRepository.showOnEntries"])
+        }
         save()
+        if !rewrittenDays.isEmpty {
+            onEntriesRewritten?(rewrittenDays)
+        }
         if LocalStore.isTempId(id) {
             // Not uploaded yet — merge the edit into the queued create body
             // (replacing it wholesale would strip fields the form doesn't
@@ -1038,6 +1051,57 @@ final class FoodRepository {
         var descriptor = FetchDescriptor<LocalFood>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor))?.first
+    }
+
+    /// The server joins every entry to its food as it is now, so after an edit the entries
+    /// that log `food` read its new name, macros and serving there. The stored rows say the
+    /// same, or Local mode keeps the numbers from before the edit until the entries upload.
+    /// Only rows whose values change are written (in Local mode each one is a CloudKit
+    /// export); returns their days.
+    private func showOnEntries(_ food: Food, replacing previous: Food?) throws -> Set<String> {
+        if let previous, !Self.changesEntries(previous, food) { return [] }
+        let foodId = food.id
+        let rows = try context.fetch(FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.foodId == foodId }))
+        var days: Set<String> = []
+        for row in rows {
+            guard let entry = row.toEntry(), let shown = try Self.entry(entry, showing: food) else { continue }
+            row.update(from: shown, date: row.date)
+            days.insert(row.date)
+        }
+        return days
+    }
+
+    /// Whether an edit changed what an entry shows of its food.
+    nonisolated static func changesEntries(_ previous: Food, _ food: Food) -> Bool {
+        let before: [Double] = [previous.calories, previous.protein, previous.carbs, previous.fat, previous.fiber]
+        let after: [Double] = [food.calories, food.protein, food.carbs, food.fat, food.fiber]
+        let sameServing = previous.servingSize == food.servingSize && previous.servingUnit == food.servingUnit
+        return previous.name != food.name || before != after || !sameServing
+    }
+
+    /// `entry` as the server returns it once its food reads `food` (a quick value still
+    /// wins), or nil when it already reads so.
+    nonisolated static func entry(_ entry: Entry, showing food: Food) throws -> Entry? {
+        let name = entry.quickName ?? food.name
+        let macros: [Double] = [
+            entry.quickCalories ?? food.calories,
+            entry.quickProtein ?? food.protein,
+            entry.quickCarbs ?? food.carbs,
+            entry.quickFat ?? food.fat,
+            entry.quickFiber ?? food.fiber,
+        ]
+        let expected: [Double?] = macros
+        let shown: [Double?] = [entry.calories, entry.protein, entry.carbs, entry.fat, entry.fiber]
+        let sameServing = entry.servingSize == food.servingSize && entry.servingUnit == food.servingUnit
+        if entry.foodName == name, shown == expected, sameServing { return nil }
+        var patch: [String: Any] = ["servingSize": food.servingSize, "servingUnit": food.servingUnit.rawValue]
+        patch["foodName"] = name
+        patch["calories"] = macros[0]
+        patch["protein"] = macros[1]
+        patch["carbs"] = macros[2]
+        patch["fat"] = macros[3]
+        patch["fiber"] = macros[4]
+        return try JSONPatch.merged(Entry.self, base: entry, patch: patch)
     }
 
     private func upsert(_ food: Food) {

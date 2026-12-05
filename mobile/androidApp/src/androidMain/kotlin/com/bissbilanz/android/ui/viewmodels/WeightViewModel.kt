@@ -32,10 +32,11 @@ class WeightViewModel(
     private val _trendData = MutableStateFlow<List<WeightTrendEntry>>(emptyList())
     val trendData: StateFlow<List<WeightTrendEntry>> = _trendData.asStateFlow()
 
-    val entries: StateFlow<List<WeightEntry>> =
+    /** Null until the cache has answered, so the screen can tell "not read yet" from "no weights". */
+    val entries: StateFlow<List<WeightEntry>?> =
         weightRepo
             .entries()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val goals: StateFlow<Goals?> =
         goalsRepo

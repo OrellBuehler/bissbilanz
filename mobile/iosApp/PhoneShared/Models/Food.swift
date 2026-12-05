@@ -285,6 +285,24 @@ extension FoodCreate {
         [.brand, .barcode] + nutrientFields.map(\.0)
     }
 
+    /// The clearable keys `before` holds a value for and this body leaves empty. A blank
+    /// string is empty: the web stores a food without a brand as "".
+    func clearedKeys(since before: FoodCreate) -> Set<String> {
+        func holdsValue(_ text: String?) -> Bool {
+            !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        }
+        var keys: Set<String> = []
+        for (key, path) in Self.textFields where Self.clearableKeys.contains(key) {
+            if holdsValue(before[keyPath: path]), !holdsValue(self[keyPath: path]) {
+                keys.insert(key.stringValue)
+            }
+        }
+        for (key, path) in Self.nutrientFields where before[keyPath: path] != nil && self[keyPath: path] == nil {
+            keys.insert(key.stringValue)
+        }
+        return keys
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decode(String.self, forKey: .name)

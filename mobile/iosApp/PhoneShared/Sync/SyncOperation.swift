@@ -275,6 +275,7 @@ enum SyncOperation: Codable {
                 isActive: body.isActive,
                 sortOrder: body.sortOrder,
                 timeOfDay: body.timeOfDay,
+                reminderTimes: body.reminderTimes,
                 ingredients: ingredients
             )
             return .createSupplement(body: patched, localId: localId)
