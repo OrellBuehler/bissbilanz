@@ -52,7 +52,7 @@ class RecipeWorkflowTest : WorkflowTest() {
         logRecipeFromSearch(name, servings = 1.0)
         closeLogFood()
 
-        compose.waitForNode(entryRow(DINNER, name, perServing.calories))
+        compose.waitForNode(entryRow(DINNER, name, 1.0, perServing.calories))
         awaitDayTotals(baseline + perServing, goals)
         awaitServerEntry(name) { entry ->
             entry.getDouble("servings") == 1.0 && abs(entry.getDouble("calories") - perServing.calories) < 0.01

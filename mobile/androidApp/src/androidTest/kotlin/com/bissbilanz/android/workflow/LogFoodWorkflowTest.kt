@@ -26,20 +26,20 @@ class LogFoodWorkflowTest : WorkflowTest() {
         logFromSearch(food.name, servings = 2.0)
         closeLogFood()
 
-        compose.waitForNode(entryRow(DINNER, food.name, food.calories * 2.0))
+        compose.waitForNode(entryRow(DINNER, food.name, 2.0, food.calories * 2.0))
         awaitDayTotals(baseline + food.totals(2.0), goals)
         awaitServerEntry(food.name) { it.getString("mealType") == DINNER && it.getDouble("servings") == 2.0 }
 
-        openEntry(DINNER, food.name, food.calories * 2.0)
+        openEntry(DINNER, food.name, 2.0, food.calories * 2.0)
         click(hasContentDescription(str(R.string.log_food_more)) and hasClickAction())
         clickText(R.string.action_save)
         awaitServerEntry(food.name) { it.getDouble("servings") == 2.5 }
         back()
 
-        compose.waitForNode(entryRow(DINNER, food.name, food.calories * 2.5))
+        compose.waitForNode(entryRow(DINNER, food.name, 2.5, food.calories * 2.5))
         awaitDayTotals(baseline + food.totals(2.5), goals)
 
-        openEntry(DINNER, food.name, food.calories * 2.5)
+        openEntry(DINNER, food.name, 2.5, food.calories * 2.5)
         click(hasContentDescription(str(R.string.action_delete)) and hasClickAction())
         confirm(R.string.action_delete)
         awaitServer("the entry to leave the server") { serverEntries(food.name).isEmpty() }
@@ -53,9 +53,10 @@ class LogFoodWorkflowTest : WorkflowTest() {
     private fun openEntry(
         meal: String,
         name: String,
+        servings: Double,
         calories: Double,
     ) {
-        click(entryRow(meal, name, calories), scroll = true)
+        click(entryRow(meal, name, servings, calories), scroll = true)
         click(pickRow(name))
         compose.waitForNode(hasContentDescription(str(R.string.action_delete)) and hasClickAction())
     }

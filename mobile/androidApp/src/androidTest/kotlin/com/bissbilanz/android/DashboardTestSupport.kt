@@ -41,6 +41,7 @@ fun ComposeTestRule.awaitCondition(
     }
 }
 
-fun ComposeTestRule.screenDump(): String = runCatching { onAllNodes(isRoot()).printToString() }.getOrElse { "unavailable: $it" }
+fun ComposeTestRule.screenDump(): String =
+    runCatching { onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE) }.getOrElse { "unavailable: $it" }
 
 fun dayTitle(label: String): SemanticsMatcher = hasTestTag(DashboardTestTags.DAY_TITLE) and hasText(label)

@@ -16,6 +16,9 @@ object TestServer {
     private val baseUrl = BuildConfig.BASE_URL
     val token: String = BuildConfig.TEST_AUTH_TOKEN
 
+    /** False while the emulator's network is still coming back, which the app may report as online already. */
+    fun isReachable(): Boolean = runCatching { call("GET", "/api/health") }.isSuccess
+
     fun createFood(food: TestFood): String {
         val body =
             JSONObject()

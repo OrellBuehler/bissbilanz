@@ -44,9 +44,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import org.koin.core.Koin
 import org.koin.java.KoinJavaComponent
 import java.util.UUID
@@ -61,7 +62,24 @@ import kotlin.time.Clock
  * anything a crashed run left behind) only move the baseline.
  */
 abstract class WorkflowTest {
-    @get:Rule
+    /** Outermost, so the cleanup runs after everything else and never hides the test's own failure. */
+    @get:Rule(order = 0)
+    val cleanupRule =
+        TestRule { base, _ ->
+            object : Statement() {
+                override fun evaluate() {
+                    val failure = runCatching { base.evaluate() }.exceptionOrNull()
+                    val cleanupFailure = runCatching { tearDown() }.exceptionOrNull()
+                    if (failure != null) {
+                        cleanupFailure?.let(failure::addSuppressed)
+                        throw failure
+                    }
+                    cleanupFailure?.let { throw it }
+                }
+            }
+        }
+
+    @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
     private var scenario: ActivityScenario<MainActivity>? = null
@@ -79,8 +97,7 @@ abstract class WorkflowTest {
         listOf(TipIds.DASHBOARD_LAYOUT, TipIds.SCANNING, TipIds.FAVORITES, TipIds.WIDGETS).forEach(tips::dismiss)
     }
 
-    @After
-    fun tearDown() {
+    private fun tearDown() {
         scenario?.close()
         setNetwork(enabled = true)
         if (koin.get<AuthManager>().authState.value !is AuthState.Authenticated) {
@@ -91,7 +108,9 @@ abstract class WorkflowTest {
         val queue = koin.get<SyncQueue>()
         val drained = { awaitServer("the sync queue to drain") { runBlocking { queue.pendingCount() } == 0L } }
         val failures = (listOf(drained) + cleanups.reversed()).mapNotNull { runCatching(it).exceptionOrNull() }
-        failures.firstOrNull()?.let { throw AssertionError("Cleanup failed (${failures.size} step(s))", it) }
+        failures.firstOrNull()?.let { first ->
+            throw AssertionError("Cleanup failed (${failures.size} step(s))", first).apply { failures.drop(1).forEach(::addSuppressed) }
+        }
     }
 
     /** Runs after the test, newest first, whether it passed or not. */
@@ -316,20 +335,29 @@ abstract class WorkflowTest {
 
     // Today
 
-    /** The entry row named [name] under [meal] on Today, showing [calories]. */
+    /** The entry row of [servings] of [name] under [meal] on Today, showing [calories]. */
     protected fun entryRow(
         meal: String,
         name: String,
+        servings: Double,
         calories: Double,
-    ): SemanticsMatcher = hasText(name) and hasText(calories.formatAsInt()) and hasAnyAncestor(hasTestTag(DashboardTestTags.meal(meal)))
+    ): SemanticsMatcher =
+        hasText(entryLabel(name, servings)) and
+            hasText(calories.formatAsInt()) and
+            hasAnyAncestor(hasTestTag(DashboardTestTags.meal(meal)))
+
+    /** A row's label: the name, and the portion after it unless it is one serving ("Oats 2×"). */
+    protected fun entryLabel(
+        name: String,
+        servings: Double,
+    ) = if (servings == 1.0) name else "$name ${formatLocalizedNumber(servings, 2)}×"
 
     protected fun awaitEntryGone(
         meal: String,
         name: String,
     ) {
-        compose.awaitCondition("no entry named $name under $meal") {
-            compose.onAllNodes(hasText(name) and hasAnyAncestor(hasTestTag(DashboardTestTags.meal(meal)))).fetchSemanticsNodes().isEmpty()
-        }
+        val row = hasText(name, substring = true) and hasAnyAncestor(hasTestTag(DashboardTestTags.meal(meal)))
+        compose.awaitCondition("no entry named $name under $meal") { compose.onAllNodes(row).fetchSemanticsNodes().isEmpty() }
     }
 
     /**
@@ -405,16 +433,15 @@ abstract class WorkflowTest {
 
     // Network
 
+    /** Switches Wi-Fi and mobile data and waits until the app sees it, and back online until the server answers. */
     protected fun setNetwork(enabled: Boolean) {
         val state = if (enabled) "enable" else "disable"
         shell("svc wifi $state")
         shell("svc data $state")
         val connectivity = koin.get<ConnectivityProvider>()
-        val deadline = System.currentTimeMillis() + NETWORK_TIMEOUT_MILLIS
-        while (connectivity.isOnline.value != enabled) {
-            check(System.currentTimeMillis() < deadline) { "The app did not see the network go ${if (enabled) "up" else "down"}" }
-            Thread.sleep(POLL_MILLIS)
-        }
+        val direction = if (enabled) "up" else "down"
+        waitFor("the app to see the network go $direction", NETWORK_TIMEOUT_MILLIS) { connectivity.isOnline.value == enabled }
+        if (enabled) waitFor("the server to answer again", NETWORK_TIMEOUT_MILLIS) { TestServer.isReachable() }
     }
 
     private fun shell(command: String) {
@@ -443,8 +470,8 @@ abstract class WorkflowTest {
     }
 }
 
-/** A clickable row showing [name], not the search field the name was typed into. */
-fun pickRow(name: String): SemanticsMatcher = hasText(name) and hasClickAction() and hasSetTextAction().not()
+/** A clickable row showing [name] (and perhaps its portion), not the search field the name was typed into. */
+fun pickRow(name: String): SemanticsMatcher = hasText(name, substring = true) and hasClickAction() and hasSetTextAction().not()
 
 fun hasOnClickLabel(label: String): SemanticsMatcher =
     SemanticsMatcher("onClickLabel = '$label'") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }

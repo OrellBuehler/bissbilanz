@@ -34,7 +34,7 @@ class CreateFoodWorkflowTest : WorkflowTest() {
         logFromSearch(food.name, servings = 1.0)
         closeLogFood()
 
-        compose.waitForNode(entryRow(LUNCH, food.name, food.calories))
+        compose.waitForNode(entryRow(LUNCH, food.name, 1.0, food.calories))
         awaitDayTotals(baseline + food.totals(1.0), goals)
         awaitServerEntry(food.name) { it.getDouble("calories") == food.calories }
 
@@ -51,7 +51,7 @@ class CreateFoodWorkflowTest : WorkflowTest() {
         close()
 
         openToday()
-        compose.waitForNode(entryRow(LUNCH, food.name, edited.calories))
+        compose.waitForNode(entryRow(LUNCH, food.name, 1.0, edited.calories))
         awaitDayTotals(baseline + edited.totals(1.0), goals)
     }
 

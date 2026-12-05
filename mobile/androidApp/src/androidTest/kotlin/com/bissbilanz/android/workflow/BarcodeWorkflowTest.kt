@@ -46,7 +46,7 @@ class BarcodeWorkflowTest : WorkflowTest() {
         close()
 
         val meal = entry.getString("mealType")
-        compose.waitForNode(entryRow(meal, food.name, food.calories * 1.5))
+        compose.waitForNode(entryRow(meal, food.name, 1.5, food.calories * 1.5))
         awaitDayTotals(baseline + food.totals(1.5), goals)
     }
 }

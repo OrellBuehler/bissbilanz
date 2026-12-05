@@ -43,7 +43,7 @@ class OfflineSyncWorkflowTest : WorkflowTest() {
         logFromSearch(food.name, servings = 1.0)
         closeLogFood()
 
-        compose.waitForNode(entryRow(BREAKFAST, food.name, food.calories))
+        compose.waitForNode(entryRow(BREAKFAST, food.name, 1.0, food.calories))
         awaitDayTotals(baseline + food.totals(1.0), goals)
         val offline = localEntry(food.name)
         assertTrue("an entry logged offline has a temp id, was ${offline.id}", offline.id.isTempId())
@@ -63,7 +63,7 @@ class OfflineSyncWorkflowTest : WorkflowTest() {
 
         relaunchApp()
         awaitToday()
-        compose.waitForNode(entryRow(BREAKFAST, food.name, food.calories))
+        compose.waitForNode(entryRow(BREAKFAST, food.name, 1.0, food.calories))
         awaitDayTotals(baseline + food.totals(1.0), goals)
         val synced = localEntry(food.name)
         assertEquals(uploaded.getString("id"), synced.id)

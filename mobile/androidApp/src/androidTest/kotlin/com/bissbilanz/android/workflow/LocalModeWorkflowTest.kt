@@ -43,7 +43,7 @@ class LocalModeWorkflowTest : WorkflowTest() {
         logFromSearch(food.name, servings = 2.0)
         closeLogFood()
 
-        compose.waitForNode(entryRow(SNACKS, food.name, food.calories * 2.0))
+        compose.waitForNode(entryRow(SNACKS, food.name, 2.0, food.calories * 2.0))
         awaitDayTotals(food.totals(2.0), defaultGoals)
         assertTrue("nothing leaves the device in Local mode", serverEntries(food.name).isEmpty())
         assertTrue("nothing leaves the device in Local mode", TestServer.foodsNamed(food.name).isEmpty())
@@ -55,7 +55,7 @@ class LocalModeWorkflowTest : WorkflowTest() {
         awaitServer("the app back in Synced mode") { koin.get<AppModeManager>().mode.value == AppMode.SYNCED }
         val uploaded = awaitServerEntry(food.name) { it.getString("mealType") == SNACKS && it.getDouble("servings") == 2.0 }
         assertEquals(TestServer.foodsNamed(food.name).single().getString("id"), uploaded.getString("foodId"))
-        compose.waitForNode(entryRow(SNACKS, food.name, food.calories * 2.0))
+        compose.waitForNode(entryRow(SNACKS, food.name, 2.0, food.calories * 2.0))
         awaitDayTotals(TestServer.dayTotals(today), TestServer.goals())
     }
 
