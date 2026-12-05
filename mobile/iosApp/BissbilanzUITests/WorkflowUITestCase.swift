@@ -102,14 +102,14 @@ class WorkflowUITestCase: XCTestCase {
         field.typeText(text)
     }
 
-    /// Replaces what [field] holds with [text]. The tap that starts editing does not always leave
-    /// the caret where it lands (on a right-aligned number it went before the text), so a second
-    /// tap at the trailing edge of the focused field moves it after the old text whichever way the
-    /// field aligns it. An empty field reports its placeholder as its value; deleting that many
-    /// characters from it changes nothing.
+    /// Replaces what [field] holds with [text]. A tap leaves the caret of a right-aligned number
+    /// before the old text as often as after it, a second tap included, so a double tap on the
+    /// focused field selects the old value (a number is one word) and the first delete removes it;
+    /// the rest clear it should the caret sit after it instead. An empty field reports its
+    /// placeholder as its value; deleting that many characters from it changes nothing.
     func replace(_ field: XCUIElement, with text: String, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
         focus(field, at: CGVector(dx: 0.95, dy: 0.5), description, file: file, line: line)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).doubleTap()
         let old = field.value as? String ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
         XCTAssertEqual(field.value as? String, text, "\(description) should hold \(text)", file: file, line: line)
