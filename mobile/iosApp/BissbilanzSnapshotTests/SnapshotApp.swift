@@ -68,6 +68,11 @@ final class SnapshotApp {
         AppClock.pinned = SnapshotEnvironment.now
         L10n.currentLocale = locale
         TipSettings.isEnabled = false
+        // Both change in the minutes after the simulator boots: whether
+        // Private Cloud Compute is available (the AI and food label sections of
+        // Settings) and what Apple's Siri tip shows (its phrase or a placeholder).
+        PrivateCloudComputeSettings.pinnedSupport = true
+        UserDefaults.standard.register(defaults: ["show_siri_log_food_tip": false])
         FastingSessionStore.clearCurrent()
         UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.removeObject(forKey: FastingSessionStore.historyKey)
 

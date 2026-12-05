@@ -178,6 +178,12 @@ private extension MealEstimator {
 enum PrivateCloudComputeSettings {
     private static let key = "private_cloud_compute_enabled"
 
+    #if DEBUG
+    /// Set by the snapshot tests only: on a simulator the answer changes in
+    /// the minutes after it boots, and with it whole sections of Settings.
+    nonisolated(unsafe) static var pinnedSupport: Bool?
+    #endif
+
     static var isEnabled: Bool {
         get {
             guard UserDefaults.standard.object(forKey: key) != nil else { return true }
@@ -192,6 +198,11 @@ enum PrivateCloudComputeSettings {
     /// `SettingsView` only shows the toggle when this is true, so it isn't a
     /// dead switch on builds without the entitlement.
     static var isSupported: Bool {
+        #if DEBUG
+        if let pinnedSupport {
+            return pinnedSupport
+        }
+        #endif
         #if compiler(>=6.4) && canImport(FoundationModels)
         if #available(iOS 27, *) {
             return PrivateCloudComputeLanguageModel().isAvailable
