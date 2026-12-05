@@ -95,4 +95,5 @@ tests/fixtures/catalog/bad.jsonl
 *.p12
 /store/promo/out/
 coverage/
+.stryker-tmp/
 project.inlang/cache/

@@ -21,6 +21,7 @@ export default defineConfig({
 			...configDefaults.exclude,
 			'.claude/**',
 			'.worktrees/**',
+			'.stryker-tmp/**',
 			'crawler/**',
 			'tests/integration-db/**',
 			'tests/e2e/**'
