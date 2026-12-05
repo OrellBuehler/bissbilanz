@@ -19,8 +19,6 @@ on:
           - failed
           - all
         default: failed
-  push:
-    branches: [test/ios-snapshot-tests]
 
 concurrency:
   group: record-ios-snapshots-${{ github.ref }}
@@ -70,14 +68,14 @@ jobs:
         run: xcodegen generate
 
       - name: Delete every reference image
-        if: inputs.mode == 'all' || github.event_name == 'push'
+        if: inputs.mode == 'all'
         run: rm -rf iosApp/BissbilanzSnapshotTests/__Snapshots__
 
       # Fails whenever it recorded an image, by design: the next step decides.
       - name: Record snapshots
         continue-on-error: true
         env:
-          MODE: ${{ inputs.mode || 'all' }}
+          MODE: ${{ inputs.mode }}
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
