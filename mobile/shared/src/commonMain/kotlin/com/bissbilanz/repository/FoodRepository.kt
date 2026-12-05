@@ -468,7 +468,7 @@ class FoodRepository(
         val tempFood = cached?.withQueuedEdit(body, cleared) ?: mergeEditOntoCached(foodCreateToFood(food, id), cached)
         withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
-            coalesceQueuedCreate(id, food)
+            coalesceQueuedCreate(id, food, cleared)
         } else if (!bulkPending) {
             syncQueue.enqueue(SyncOperation.UpdateFood(id, body, cleared))
         }
@@ -821,17 +821,22 @@ class FoodRepository(
 
     /**
      * Rewrites the still-queued Create operation for a temp-id food so the eventual
-     * upload carries the edited values. Updates use the full [FoodCreate] body, so the
-     * new body simply replaces the queued one. If the create has already been drained
-     * (no queued op found), the update is skipped — the temp id is unknown server-side.
+     * upload carries the edited values. The edit is merged onto the queued body, which
+     * keeps what the form does not carry (photo, Open Food Facts metadata, categories),
+     * and a field the edit [cleared] is dropped from it. If the create has already been
+     * drained (no queued op found), the update is skipped — the temp id is unknown
+     * server-side.
      */
     private suspend fun coalesceQueuedCreate(
         tempId: String,
         food: FoodCreate,
+        cleared: List<String>,
     ) {
         syncQueue.rewriteQueuedCreate("foods", tempId) { op ->
             val create = op as? SyncOperation.CreateFood ?: return@rewriteQueuedCreate null
-            create.copy(body = json.encodeToString(food))
+            val edit = json.encodeToJsonElement(food).jsonObject
+            val queued = json.decodeOrNull<JsonObject>(create.body) ?: JsonObject(emptyMap())
+            create.copy(body = JsonObject(queued + edit - cleared.toSet()).toString())
         }
     }
 
