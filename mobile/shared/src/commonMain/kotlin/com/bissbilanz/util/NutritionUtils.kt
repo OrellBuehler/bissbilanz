@@ -13,6 +13,25 @@ object DefaultGoals {
 
 fun Entry.resolvedName(): String = food?.name ?: recipe?.name ?: foodName ?: quickName ?: "Unknown"
 
+/**
+ * A quick entry with its flat name and macros set from the quick values, as the server
+ * resolves them. Those flat values win over the quick ones in [resolvedName] and
+ * [resolvedCalories], so a local edit of a quick entry has to rewrite them.
+ */
+fun Entry.withQuickValuesResolved(): Entry =
+    if (foodId != null || recipeId != null) {
+        this
+    } else {
+        copy(
+            foodName = quickName,
+            calories = quickCalories ?: 0.0,
+            protein = quickProtein ?: 0.0,
+            carbs = quickCarbs ?: 0.0,
+            fat = quickFat ?: 0.0,
+            fiber = quickFiber ?: 0.0,
+        )
+    }
+
 fun Entry.resolvedCalories(): Double {
     val food = food
     val recipe = recipe

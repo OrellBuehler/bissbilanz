@@ -734,6 +734,7 @@
     <string name="food_form_name_required_error">Name is required</string>
     <string name="food_form_required_fields_error">Calories, protein, carbs, fat, and serving size are required</string>
     <string name="food_form_invalid_values_error">Serving size must be greater than 0 and nutrient values cannot be negative</string>
+    <string name="food_form_not_a_number_error">Serving size and nutrient values must be numbers</string>
     <string name="food_form_save_failed">Failed to save food</string>
     <string name="food_form_nutrient_saturated_fat">Saturated Fat (g)</string>
     <string name="food_form_nutrient_sugar">Sugar (g)</string>

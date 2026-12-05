@@ -4,6 +4,7 @@ import com.bissbilanz.model.Entry
 import com.bissbilanz.userdata.UserDataDatabaseQueries
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 /**
  * Writes [entry] into the local entry cache, flattening the macro columns the day-log
@@ -28,5 +29,10 @@ internal fun UserDataDatabaseQueries.cacheEntryRow(
         fat = entry.food?.fat ?: entry.fat ?: entry.quickFat ?: 0.0,
         fiber = entry.food?.fiber ?: entry.fiber ?: entry.quickFiber ?: 0.0,
         jsonData = json.encodeToString(entry),
+        loggedAt = entry.loggedAtMillis(),
     )
 }
+
+/** When the entry was logged, for the recent-foods order: its creation time, else its eaten time. */
+internal fun Entry.loggedAtMillis(): Long? =
+    listOfNotNull(createdAt, eatenAt).firstNotNullOfOrNull { Instant.parseOrNull(it) }?.toEpochMilliseconds()

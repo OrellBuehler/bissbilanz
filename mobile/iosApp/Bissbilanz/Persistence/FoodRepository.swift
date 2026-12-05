@@ -670,10 +670,11 @@ final class FoodRepository {
     @discardableResult
     func updateFood(id: String, _ create: FoodCreate) async throws -> Food {
         let id = TempIdMap.resolved(id)
-        // Merge-patch the form fields onto the existing row: the edit form
-        // only carries the basic fields, so rebuilding the row wholesale
-        // would wipe extended nutrients and OFF metadata (nutriScore,
-        // additives, imageUrl, …) of e.g. a scanned food.
+        // Merge-patch the edit onto the existing row, as the server does: a
+        // field the body leaves out keeps its value (the edit form never
+        // carries the photo or OFF metadata such as nutriScore and additives),
+        // and only a field in `create.clearedKeys`, one the form emptied, is
+        // a null in the patch and clears the row.
         let patch = (try? JSONPatch.dictionary(of: create)) ?? [:]
         let existingFood = food(id: id)
         let optimistic: Food = if let existing = existingFood,

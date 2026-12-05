@@ -232,6 +232,117 @@ struct FoodCreate: Codable, Equatable {
     /// Raw Open Food Facts `categories_tags` from the proxy, forwarded verbatim
     /// so the server can seed the food's labels. Never stored on the food.
     var categoriesTags: [String]?
+    /// Fields an edit emptied. A nil optional is left out of the body, which a
+    /// PATCH reads as "keep it"; these go out as an explicit null instead, and
+    /// decoding reads a null back into this set, so a queued edit keeps them.
+    var clearedKeys: Set<String> = []
+}
+
+/// Declared in an extension so the memberwise initializer survives.
+extension FoodCreate {
+    private enum CodingKeys: String, CodingKey {
+        case name, brand, servingSize, servingUnit, calories, protein, carbs, fat, fiber
+        case saturatedFat, monounsaturatedFat, polyunsaturatedFat, transFat, cholesterol, omega3, omega6
+        case sugar, addedSugars, sugarAlcohols, starch
+        case sodium, potassium, calcium, iron, magnesium, phosphorus, zinc, copper, manganese, selenium
+        case iodine, fluoride, chromium, molybdenum, chloride
+        case vitaminA, vitaminC, vitaminD, vitaminE, vitaminK
+        case vitaminB1, vitaminB2, vitaminB3, vitaminB5, vitaminB6, vitaminB7, vitaminB9, vitaminB12
+        case caffeine, alcohol, water, salt
+        case barcode, isFavorite, nutriScore, novaGroup, additives, ingredientsText, imageUrl, categoriesTags
+    }
+
+    private static var textFields: [(CodingKeys, WritableKeyPath<FoodCreate, String?>)] {
+        [
+            (.brand, \.brand), (.barcode, \.barcode), (.nutriScore, \.nutriScore),
+            (.ingredientsText, \.ingredientsText), (.imageUrl, \.imageUrl)
+        ]
+    }
+
+    private static var nutrientFields: [(CodingKeys, WritableKeyPath<FoodCreate, Double?>)] {
+        [
+            (.saturatedFat, \.saturatedFat), (.monounsaturatedFat, \.monounsaturatedFat),
+            (.polyunsaturatedFat, \.polyunsaturatedFat), (.transFat, \.transFat), (.cholesterol, \.cholesterol),
+            (.omega3, \.omega3), (.omega6, \.omega6), (.sugar, \.sugar), (.addedSugars, \.addedSugars),
+            (.sugarAlcohols, \.sugarAlcohols), (.starch, \.starch), (.sodium, \.sodium), (.potassium, \.potassium),
+            (.calcium, \.calcium), (.iron, \.iron), (.magnesium, \.magnesium), (.phosphorus, \.phosphorus),
+            (.zinc, \.zinc), (.copper, \.copper), (.manganese, \.manganese), (.selenium, \.selenium),
+            (.iodine, \.iodine), (.fluoride, \.fluoride), (.chromium, \.chromium), (.molybdenum, \.molybdenum),
+            (.chloride, \.chloride), (.vitaminA, \.vitaminA), (.vitaminC, \.vitaminC), (.vitaminD, \.vitaminD),
+            (.vitaminE, \.vitaminE), (.vitaminK, \.vitaminK), (.vitaminB1, \.vitaminB1), (.vitaminB2, \.vitaminB2),
+            (.vitaminB3, \.vitaminB3), (.vitaminB5, \.vitaminB5), (.vitaminB6, \.vitaminB6),
+            (.vitaminB7, \.vitaminB7), (.vitaminB9, \.vitaminB9), (.vitaminB12, \.vitaminB12),
+            (.caffeine, \.caffeine), (.alcohol, \.alcohol), (.water, \.water), (.salt, \.salt)
+        ]
+    }
+
+    /// The keys a food edit can empty: the brand, the barcode and the nutrients. The
+    /// Nutri-Score, NOVA group, additives, ingredients text and photo are not on the
+    /// edit form, so a null for one of them is never read as a clear.
+    private static var clearableKeys: [CodingKeys] {
+        [.brand, .barcode] + nutrientFields.map(\.0)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        servingSize = try container.decode(Double.self, forKey: .servingSize)
+        servingUnit = try container.decode(ServingUnit.self, forKey: .servingUnit)
+        calories = try container.decode(Double.self, forKey: .calories)
+        protein = try container.decode(Double.self, forKey: .protein)
+        carbs = try container.decode(Double.self, forKey: .carbs)
+        fat = try container.decode(Double.self, forKey: .fat)
+        fiber = try container.decode(Double.self, forKey: .fiber)
+        for (key, path) in Self.textFields {
+            self[keyPath: path] = try container.decodeIfPresent(String.self, forKey: key)
+        }
+        for (key, path) in Self.nutrientFields {
+            self[keyPath: path] = try container.decodeIfPresent(Double.self, forKey: key)
+        }
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite)
+        novaGroup = try container.decodeIfPresent(Int.self, forKey: .novaGroup)
+        additives = try container.decodeIfPresent([String].self, forKey: .additives)
+        categoriesTags = try container.decodeIfPresent([String].self, forKey: .categoriesTags)
+        for key in Self.clearableKeys where container.contains(key) {
+            if try container.decodeNil(forKey: key) {
+                clearedKeys.insert(key.stringValue)
+            }
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(servingSize, forKey: .servingSize)
+        try container.encode(servingUnit, forKey: .servingUnit)
+        try container.encode(calories, forKey: .calories)
+        try container.encode(protein, forKey: .protein)
+        try container.encode(carbs, forKey: .carbs)
+        try container.encode(fat, forKey: .fat)
+        try container.encode(fiber, forKey: .fiber)
+        for (key, path) in Self.textFields {
+            try encodeClearable(self[keyPath: path], forKey: key, in: &container)
+        }
+        for (key, path) in Self.nutrientFields {
+            try encodeClearable(self[keyPath: path], forKey: key, in: &container)
+        }
+        try container.encodeIfPresent(isFavorite, forKey: .isFavorite)
+        try encodeClearable(novaGroup, forKey: .novaGroup, in: &container)
+        try encodeClearable(additives, forKey: .additives, in: &container)
+        try container.encodeIfPresent(categoriesTags, forKey: .categoriesTags)
+    }
+
+    private func encodeClearable<Value: Encodable>(
+        _ value: Value?,
+        forKey key: CodingKeys,
+        in container: inout KeyedEncodingContainer<CodingKeys>
+    ) throws {
+        if let value {
+            try container.encode(value, forKey: key)
+        } else if clearedKeys.contains(key.stringValue), Self.clearableKeys.contains(key) {
+            try container.encodeNil(forKey: key)
+        }
+    }
 }
 
 /// `POST /api/images/upload` — the stored `/uploads/<uuid>.webp` path.

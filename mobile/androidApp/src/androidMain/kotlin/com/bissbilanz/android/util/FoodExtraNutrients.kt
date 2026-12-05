@@ -2,10 +2,10 @@ package com.bissbilanz.android.util
 
 import com.bissbilanz.model.Food
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.math.BigDecimal
 import java.math.MathContext
 import java.text.DecimalFormatSymbols
@@ -60,20 +60,27 @@ private val NON_NUTRIENT_KEYS =
         "deletedAt",
     )
 
+private val MACRO_KEYS = setOf("calories", "protein", "carbs", "fat", "fiber")
+
 /**
- * The food's populated nutrients that the sheet has no dedicated field for, as
- * display strings. Read generically from the serialized model so a nutrient
- * added to the API surfaces without touching this code.
+ * The food's populated nutrients other than the macros, as editable strings. Read
+ * generically from the serialized model so a nutrient added to the API surfaces
+ * without touching this code.
  */
-fun Food.extraNutrientValues(json: Json): Map<String, String> =
+fun Food.optionalNutrientValues(json: Json): Map<String, String> =
     json
         .encodeToJsonElement(this)
         .jsonObject
         .mapNotNull { (key, element) ->
-            if (key in NAMED_NUTRIENT_KEYS || key in NON_NUTRIENT_KEYS) return@mapNotNull null
-            val value = runCatching { element.jsonPrimitive.doubleOrNull }.getOrNull() ?: return@mapNotNull null
+            if (key in MACRO_KEYS || key in NON_NUTRIENT_KEYS) return@mapNotNull null
+            val primitive = element as? JsonPrimitive ?: return@mapNotNull null
+            if (primitive.isString) return@mapNotNull null
+            val value = primitive.doubleOrNull ?: return@mapNotNull null
             key to value.toEditableString()
         }.toMap()
+
+/** The [optionalNutrientValues] the sheet has no dedicated field for. */
+fun Food.extraNutrientValues(json: Json): Map<String, String> = optionalNutrientValues(json) - NAMED_NUTRIENT_KEYS
 
 /**
  * A stored value as an editable field's text: full precision rather than the one

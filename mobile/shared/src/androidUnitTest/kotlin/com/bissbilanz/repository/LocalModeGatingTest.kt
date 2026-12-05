@@ -253,6 +253,7 @@ class LocalModeGatingTest {
             fat = entry.food?.fat ?: 0.0,
             fiber = entry.food?.fiber ?: 0.0,
             jsonData = json.encodeToString(entry),
+            loggedAt = null,
         )
         // Sanity: the entry decodes back (guards against fixture drift).
         checkNotNull(json.decodeOrNull<Entry>(json.encodeToString(entry)))

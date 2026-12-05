@@ -9,6 +9,7 @@ import com.bissbilanz.api.generated.model.*
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.cacheEntryRow
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
 import com.bissbilanz.util.runHook
@@ -498,7 +499,7 @@ class SyncManager(
             }
 
             is SyncOperation.UpdateFood -> {
-                api.updateFood(op.id, json.decodeFromString<FoodCreate>(op.body), idempotencyKey, clientEditedAt)
+                api.updateFood(op.id, json.decodeFromString<FoodCreate>(op.body), idempotencyKey, clientEditedAt, op.clearedKeys)
             }
 
             is SyncOperation.DeleteFood -> {
@@ -822,7 +823,7 @@ class SyncManager(
                 buildList {
                     // The favourite flag and the photo have their own partial operations.
                     if (edited.copy(isFavorite = sent.isFavorite, imageUrl = sent.imageUrl) != sent) {
-                        add(SyncOperation.UpdateFood(serverId, json.encodeToString(edited)))
+                        add(SyncOperation.UpdateFood(serverId, json.encodeToString(edited), json.clearedFoodKeys(sent, edited)))
                     }
                     if (edited.isFavorite != sent.isFavorite) add(SyncOperation.ToggleFavorite(serverId, edited.isFavorite == true))
                     if (edited.imageUrl != sent.imageUrl) add(SyncOperation.SetFoodImage(serverId, edited.imageUrl))

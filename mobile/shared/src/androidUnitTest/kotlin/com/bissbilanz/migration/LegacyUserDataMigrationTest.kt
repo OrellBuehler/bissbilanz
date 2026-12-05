@@ -49,13 +49,13 @@ class LegacyUserDataMigrationTest {
         val legacy = UserDataDatabase(source).userDataDatabaseQueries
         legacy.insertFood("food-1", "Apple", null, 52.0, 0.3, 14.0, 0.2, 2.4, 1L, "123456", "{}")
         legacy.insertFood("food-2", "Rice", "Brand", 130.0, 2.7, 28.0, 0.3, 0.4, 0L, null, "{}")
-        legacy.insertEntry("entry-1", "2024-01-15", "lunch", 1.5, "food-1", null, "Apple", 78.0, 0.5, 21.0, 0.3, 3.6, "{}")
+        legacy.insertEntry("entry-1", "2024-01-15", "lunch", 1.5, "food-1", null, "Apple", 78.0, 0.5, 21.0, 0.3, 3.6, "{}", null)
         legacy.insertRecipe("recipe-1", "Soup", 4.0, 0L, 100.0, 10.0, 12.0, 5.0, 2.0, "{}")
         legacy.insertSupplement("supp-1", "Magnesium", 1L, 0L, "{}")
         legacy.insertSupplementLog("supp-1-2024-01-15", "supp-1", "2024-01-15", "2024-01-15T08:00:00Z")
         legacy.insertWeightEntry("w-1", "2024-01-15", 80.5, "2024-01-15T07:00:00Z", "{}")
         legacy.insertSleepEntry("s-1", "2024-01-15", 480L, 4L, null, "{}")
-        legacy.insertGoals(2000.0, 150.0, 250.0, 65.0, 30.0, null, null)
+        legacy.insertGoals(2000.0, 150.0, 250.0, 65.0, 30.0, null, null, null, null)
         legacy.insertPreferences("""{"startPage":"dashboard"}""")
         legacy.upsertDayProperties("2024-01-15", 1L, null, null, null, null, null)
     }
@@ -157,7 +157,7 @@ class LegacyUserDataMigrationTest {
         // CachedEntry is valid and copied first…
         UserDataDatabase(source.also { UserDataDatabase.Schema.create(it) })
             .userDataDatabaseQueries
-            .insertEntry("entry-1", "2024-01-15", "lunch", 1.0, null, null, null, 0.0, 0.0, 0.0, 0.0, 0.0, "{}")
+            .insertEntry("entry-1", "2024-01-15", "lunch", 1.0, null, null, null, 0.0, 0.0, 0.0, 0.0, 0.0, "{}", null)
         // …then CachedFood blows up mid-copy: replace it with an incompatible layout.
         source.execute(null, "DROP TABLE CachedFood", 0)
         source.execute(null, "CREATE TABLE CachedFood (id TEXT NOT NULL PRIMARY KEY)", 0)

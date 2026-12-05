@@ -109,19 +109,7 @@
 			"name": "food_update_clear_brand",
 			"operation": "PATCH /api/foods/{id}",
 			"path": { "id": "f00d0000-0000-4000-8000-000000000003" },
-			"body": { "calories": 52, "brand": null, "barcode": null },
-			"divergences": [
-				{
-					"platform": "kotlin",
-					"problems": ["barcode: left out instead of null", "brand: left out instead of null"],
-					"reason": "A food edit uploads a whole FoodCreate, and the app's Json (encodeDefaults = false) leaves out every null, so clearing a brand, barcode or nutrient never reaches the server. Needs cleared keys on the queued UpdateFood, as entries already have."
-				},
-				{
-					"platform": "swift",
-					"problems": ["barcode: left out instead of null", "brand: left out instead of null"],
-					"reason": "A food edit uploads a whole FoodCreate whose synthesized encoder leaves out nil optionals, so clearing a brand, barcode or nutrient never reaches the server. Needs double optionals like EntryUpdate."
-				}
-			]
+			"body": { "calories": 52, "brand": null, "barcode": null }
 		},
 		{
 			"name": "food_delete",

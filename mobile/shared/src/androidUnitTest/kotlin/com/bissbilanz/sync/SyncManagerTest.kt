@@ -606,6 +606,7 @@ class SyncManagerTest {
                 fat = 0.3,
                 fiber = 0.4,
                 jsonData = json.encodeToString(temp),
+                loggedAt = null,
             )
             syncQueue.enqueue(
                 SyncOperation.CreateEntry(
@@ -761,7 +762,39 @@ class SyncManagerTest {
             manager.syncPendingQueue()
 
             coVerify { api.toggleFavorite("srv-food-1", true, any(), any()) }
-            coVerify(exactly = 0) { api.updateFood(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { api.updateFood(any(), any(), any(), any(), any()) }
+            assertEquals(0, syncQueue.pendingCount())
+        }
+
+    @Test
+    fun aBrandRemovedWhileAFoodUploadsIsClearedOnTheServer() =
+        runTest {
+            val sent = foodCreate().copy(brand = "Uncle Ben's", sodium = 0.01)
+            syncQueue.enqueue(SyncOperation.CreateFood(json.encodeToString(sent), localId = "temp_f1"))
+            coEvery { api.createFood(any(), any(), any()) } coAnswers {
+                syncQueue.rewriteQueuedCreate("foods", "temp_f1") { op ->
+                    (op as SyncOperation.CreateFood).copy(body = json.encodeToString(foodCreate()))
+                }
+                TestFixtures.food(id = "srv-food-1")
+            }
+            coEvery { api.updateFood(any(), any(), any(), any(), any()) } returns TestFixtures.food(id = "srv-food-1")
+
+            manager.syncPendingQueue()
+
+            coVerify { api.updateFood("srv-food-1", any(), any(), any(), listOf("brand", "sodium")) }
+            assertEquals(0, syncQueue.pendingCount())
+        }
+
+    @Test
+    fun executesUpdateFoodWithClearedKeys() =
+        runTest {
+            syncQueue.enqueue(SyncOperation.UpdateFood("srv-food-1", json.encodeToString(foodCreate()), listOf("barcode", "brand")))
+            coEvery { api.updateFood("srv-food-1", any(), any(), any(), listOf("barcode", "brand")) } returns
+                TestFixtures.food(id = "srv-food-1")
+
+            manager.syncPendingQueue()
+
+            coVerify { api.updateFood("srv-food-1", any(), any(), any(), listOf("barcode", "brand")) }
             assertEquals(0, syncQueue.pendingCount())
         }
 
