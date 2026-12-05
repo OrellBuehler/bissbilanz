@@ -187,10 +187,16 @@ class WorkflowUITestCase: XCTestCase {
         type(food.name, into: app.textFields["foodSearch.field"], "the Log food search field")
         tap(button(labeled: "All foods"), "the All foods tab")
         tap(button(labelStartingWith: "\(food.name), "), "the row of \(food.name)")
+        // The row's stepper is one adjustable element; its plus is the trailing 44 pt.
         let stepper = waitFor(element("stepper"), "the servings stepper")
+        let plus = stepper.coordinate(withNormalizedOffset: CGVector(dx: 1 - 22 / stepper.frame.width, dy: 0.5))
         for _ in 0 ..< Int(((servings - 1) / 0.25).rounded()) {
-            stepper.increment()
+            plus.tap()
         }
+        waitFor(
+            element(matching: NSPredicate(format: "identifier == %@ AND value == %@", "stepper", number(servings))),
+            "the stepper to read \(number(servings)) servings"
+        )
         tap(button(labeled: "Add \(number(food.servingSize * servings)) g"), "Add for \(number(servings)) servings")
     }
 
