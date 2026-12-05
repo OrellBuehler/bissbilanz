@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -280,7 +281,8 @@ abstract class WorkflowTest {
         placeholder: Int = R.string.food_search_placeholder,
     ) {
         typeInto(hasText(str(placeholder)), name)
-        click(pickRow(name))
+        // Only rows beside the search field: Today can show the same name behind the sheet.
+        click(pickRow(name) and hasAnyAncestor(hasAnyDescendant(hasSetTextAction() and hasText(name))))
         stepTo(servings)
         click(hasText(str(R.string.log_food_add_amount, amount)) and hasClickAction())
     }
