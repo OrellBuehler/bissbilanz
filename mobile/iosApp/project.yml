@@ -405,6 +405,11 @@ targets:
         includes:
           - '*.json'
         buildPhase: resources
+      # Server-generated sync payloads (SyncFixtureTests), also referenced in place.
+      - path: ../../tests/fixtures/sync
+        includes:
+          - '*.json'
+        buildPhase: resources
       - path: ../../analytics-parity/fixtures
         includes:
           - '*.json'

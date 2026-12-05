@@ -19,6 +19,7 @@ export default ts.config(
 			'crawler/**',
 			'.claude/**',
 			'.worktrees/**',
+			'.stryker-tmp/**',
 			'static/**',
 			'store/**'
 		]

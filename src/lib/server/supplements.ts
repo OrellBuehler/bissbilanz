@@ -422,7 +422,8 @@ export const getLogsForDate = async (userId: string, date: string) => {
 	return db
 		.select({
 			supplementId: foodEntries.supplementId,
-			takenAt: sql<Date>`min(${foodEntries.eatenAt})`.as('taken_at')
+			// Without mapWith the aggregate is Postgres text ("2026-03-02 08:00:00+00"), not ISO.
+			takenAt: sql<Date>`min(${foodEntries.eatenAt})`.mapWith(foodEntries.eatenAt).as('taken_at')
 		})
 		.from(foodEntries)
 		.where(
@@ -441,7 +442,7 @@ export const getLogsForRange = async (userId: string, from: string, to: string) 
 		.select({
 			supplementId: foodEntries.supplementId,
 			date: foodEntries.date,
-			takenAt: sql<Date>`min(${foodEntries.eatenAt})`.as('taken_at'),
+			takenAt: sql<Date>`min(${foodEntries.eatenAt})`.mapWith(foodEntries.eatenAt).as('taken_at'),
 			supplementName: supplements.name
 		})
 		.from(foodEntries)

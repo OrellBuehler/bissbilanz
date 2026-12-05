@@ -49,6 +49,8 @@ async function refresh() {
 				timeZone: p.timeZone,
 				biologicalSex: p.biologicalSex ?? null,
 				waterGoalMl: p.waterGoalMl ?? null,
+				activityGoalAdjustment: p.activityGoalAdjustment,
+				activityCreditPercent: p.activityCreditPercent,
 				aiTaskProcessor: p.aiTaskProcessor,
 				aiTaskProcessorKind: p.aiTaskProcessorKind ?? p.aiTaskProcessor,
 				claude: data.claude ?? { available: false },
