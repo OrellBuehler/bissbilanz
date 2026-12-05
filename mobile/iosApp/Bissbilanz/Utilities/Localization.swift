@@ -235,7 +235,7 @@ enum L10n {
         case "lunch": lunch
         case "dinner": dinner
         case "snacks", "snack": snacks
-        default: key.capitalized
+        default: key.capitalizedFirst
         }
     }
 

@@ -224,11 +224,15 @@ struct LocalizationTests {
         #expect(L10n.mealName("snacks") == "Snacks")
     }
 
-    @Test("Unknown meal type returns capitalized")
+    @Test("Unknown meal type keeps its spelling apart from the first letter")
     func unknownMealCapitalized() {
-        // `.capitalized` uppercases after hyphens too ("Pre-Workout").
-        #expect(L10n.mealName("pre-workout") == "Pre-Workout")
+        #expect(L10n.mealName("pre-workout") == "Pre-workout")
         #expect(L10n.mealName("brunch") == "Brunch")
+        #expect(L10n.mealName("BBQ") == "BBQ")
+        #expect(L10n.mealName("McDonald's") == "McDonald's")
+        #expect(WidgetStrings(localeCode: "en").mealName("pre-workout") == "Pre-workout")
+        #expect(WidgetStrings(localeCode: "de").mealName("McDonald's") == "McDonald's")
+        #expect(WidgetStrings(localeCode: "de").mealName("lunch") == "Mittagessen")
     }
 
     @Test("NOVA group descriptions")
