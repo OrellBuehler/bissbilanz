@@ -19,8 +19,6 @@ on:
           - failed
           - all
         default: failed
-  push:
-    branches: [test/ios-snapshot-tests]
 
 concurrency:
   group: record-ios-snapshots-${{ github.ref }}
@@ -77,7 +75,7 @@ jobs:
       - name: Record snapshots
         continue-on-error: true
         env:
-          MODE: ${{ inputs.mode || 'failed' }}
+          MODE: ${{ inputs.mode }}
           SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-record
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
