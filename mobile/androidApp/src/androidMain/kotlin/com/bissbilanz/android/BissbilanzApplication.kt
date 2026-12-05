@@ -197,6 +197,17 @@ class BissbilanzApplication :
                 // Favourites drive the watch's quick-log list.
                 wearPublisher.publish()
             }
+        // A food edit rewrites the entries that log it: the days it touched go to Health
+        // Connect, and today's figures to the widgets and the watch, as after an entry edit.
+        koin.get<FoodRepository>().onEntriesRewritten = { dates ->
+            inBackground {
+                dates.forEach { healthExporter.exportNutrition(it) }
+                if (today() in dates) {
+                    refreshDayWidgets()
+                    wearPublisher.publish()
+                }
+            }()
+        }
         val publishWeight =
             inBackground {
                 QuickWeightWidget.updateAllWidgets(this@BissbilanzApplication)

@@ -13,6 +13,16 @@ struct SyncManagerTests {
         )
     }
 
+    /// Waits until the drain has sent `request`, so a test can act while it is in flight.
+    private func waitUntilSent(_ request: String, by harness: RepositoryHarness) async throws {
+        var waited = 0
+        while !harness.recordedRequests.contains(request), waited < 2000 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 10
+        }
+        try #require(harness.recordedRequests.contains(request))
+    }
+
     @Test("Successful drain uploads FIFO and empties the queue")
     func successfulDrainUploadsFIFO() async throws {
         let harness = try RepositoryHarness()
@@ -717,6 +727,385 @@ struct SyncManagerTests {
         #expect(harness.foodRepository.searchLocal("Skyr").isEmpty)
         #expect(harness.recordedRequests == ["POST /api/foods", "DELETE /api/foods/f-server"])
         #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A food edit, a clear and a favorite made while its create uploads reach the server")
+    func foodEditDuringInFlightCreateIsUploaded() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/foods", json: """
+        {"food": {
+            "id": "f-server", "userId": "u1", "name": "Skyr", "brand": "Emmi", "servingSize": 150, "servingUnit": "g",
+            "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "sodium": 0.05, "isFavorite": false
+        }}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/foods/f-server", json: """
+        {"food": {
+            "id": "f-server", "userId": "u1", "name": "Skyr nature", "servingSize": 150, "servingUnit": "g",
+            "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "sodium": 0.05, "isFavorite": true
+        }}
+        """)
+        var create = makeFoodCreate()
+        create.brand = "Emmi"
+        create.sodium = 0.05
+
+        let temp = try await harness.foodRepository.createFood(create)
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/foods", by: harness)
+        var edit = makeFoodCreate(name: "Skyr nature")
+        edit.sodium = 0.05
+        edit.isFavorite = false
+        edit.clearedKeys = ["brand"]
+        _ = try await harness.foodRepository.updateFood(id: temp.id, edit)
+        _ = try await harness.foodRepository.toggleFavorite(foodId: temp.id, isFavorite: true)
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == [
+            "POST /api/foods", "PATCH /api/foods/f-server", "PATCH /api/foods/f-server",
+        ])
+        let bodies = harness.recordedBodies("PATCH", "/api/foods/f-server")
+        let updateBody = try #require(bodies.first)
+        let update = try JSONSerialization.jsonObject(with: updateBody) as? [String: Any]
+        #expect(update?["name"] as? String == "Skyr nature")
+        #expect(update?["brand"] is NSNull)
+        #expect(update?["sodium"] as? Double == 0.05)
+        let favoriteBody = try #require(bodies.last)
+        let favorite = try JSONSerialization.jsonObject(with: favoriteBody) as? [String: Any]
+        #expect(favorite?["isFavorite"] as? Bool == true)
+        let food = try #require(harness.foodRepository.food(id: "f-server"))
+        #expect(food.name == "Skyr nature")
+        #expect(food.brand == nil)
+        #expect(food.isFavorite)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(harness.syncManager.parkedRows().isEmpty)
+    }
+
+    @Test("A food create that nobody touched while it uploaded sends nothing more")
+    func untouchedInFlightCreateSendsNoFollowUp() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/foods", json: """
+        {"food": {
+            "id": "f-server", "userId": "u1", "name": "Skyr", "brand": "", "servingSize": 150, "servingUnit": "g",
+            "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "isFavorite": false
+        }}
+        """)
+        var create = makeFoodCreate()
+        create.brand = ""
+
+        _ = try await harness.foodRepository.createFood(create)
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(harness.recordedRequests == ["POST /api/foods"])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    private static let skyrJSON = """
+    {"food": {
+        "id": "f-server", "userId": "u1", "name": "Skyr", "servingSize": 150, "servingUnit": "g",
+        "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "isFavorite": false
+    }}
+    """
+
+    private static let renamedSkyrJSON = """
+    {"food": {
+        "id": "f-server", "userId": "u1", "name": "Skyr nature", "servingSize": 150, "servingUnit": "g",
+        "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "isFavorite": false
+    }}
+    """
+
+    @Test("An edit made after a create's response was lost reaches the server when the retry is replayed")
+    func editAfterLostCreateResponseIsUploaded() async throws {
+        let harness = try RepositoryHarness()
+        harness.stubError("POST", "/api/foods", code: .networkConnectionLost)
+        harness.stub("PATCH", "/api/foods/f-server", json: Self.renamedSkyrJSON)
+
+        let temp = try await harness.foodRepository.createFood(makeFoodCreate())
+        await harness.syncManager.drainPendingQueue()
+        _ = try await harness.foodRepository.updateFood(id: temp.id, makeFoodCreate(name: "Skyr nature"))
+        // The lost POST created the food, so the retry gets that record replayed.
+        harness.stub("POST", "/api/foods", json: Self.skyrJSON, headers: ["x-idempotent-replay": "true"])
+        harness.syncManager.resetBackoffForTesting()
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(harness.recordedRequests == ["POST /api/foods", "POST /api/foods", "PATCH /api/foods/f-server"])
+        let body = try #require(harness.recordedBodies("PATCH", "/api/foods/f-server").first)
+        let update = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        #expect(update?["name"] as? String == "Skyr nature")
+        #expect(harness.foodRepository.food(id: "f-server")?.name == "Skyr nature")
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A create retried after a lost response and replayed, with nothing edited, sends nothing more")
+    func replayedCreateWithoutEditSendsNoFollowUp() async throws {
+        let harness = try RepositoryHarness()
+        harness.stubError("POST", "/api/foods", code: .networkConnectionLost)
+
+        _ = try await harness.foodRepository.createFood(makeFoodCreate())
+        await harness.syncManager.drainPendingQueue()
+        harness.stub("POST", "/api/foods", json: Self.skyrJSON, headers: ["x-idempotent-replay": "true"])
+        harness.syncManager.resetBackoffForTesting()
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(harness.recordedRequests == ["POST /api/foods", "POST /api/foods"])
+        #expect(harness.foodRepository.food(id: "f-server")?.name == "Skyr")
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A create whose row was swapped before the app ended keeps the record and the edit on retry")
+    func createSwappedBeforeTheAppEndedIsFinishedOnRetry() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/foods", json: Self.skyrJSON, headers: ["x-idempotent-replay": "true"])
+        harness.stub("PATCH", "/api/foods/f-server", json: Self.renamedSkyrJSON)
+
+        let temp = try await harness.foodRepository.createFood(makeFoodCreate())
+        let row = try #require(harness.syncManager.queuedRows().first)
+        row.sentPayload = row.payload
+        _ = try await harness.foodRepository.updateFood(id: temp.id, makeFoodCreate(name: "Skyr nature"))
+        // The first attempt's response swapped the rows, then the app ended before the
+        // queue row was removed.
+        let server = try JSONDecoder().decode(FoodResponse.self, from: Data(Self.skyrJSON.utf8)).food
+        LocalRemap.replaceFood(id: temp.id, with: server, in: harness.context)
+        await harness.syncManager.drainPendingQueue()
+
+        #expect(harness.recordedRequests == ["POST /api/foods", "PATCH /api/foods/f-server"])
+        #expect(harness.foodRepository.searchLocal("Skyr").map(\.id) == ["f-server"])
+        #expect(harness.foodRepository.food(id: "f-server")?.name == "Skyr nature")
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("An edit made during the upload is diffed against the body that was sent")
+    func editsMadeDuringUploadDiffAgainstTheSentBody() {
+        var sent = makeFoodCreate()
+        sent.brand = ""
+        sent.barcode = "7610000000000"
+        sent.iron = 1
+        var edited = makeFoodCreate(name: "Skyr nature")
+        edited.barcode = "7610000000000"
+        edited.clearedKeys = ["brand", "iron"]
+
+        let edits = SyncManager.editsMadeDuringUpload(
+            sent: .createFood(body: sent, localId: "temp_1"),
+            current: .createFood(body: edited, localId: "temp_1"),
+            serverId: "f-server"
+        )
+
+        guard edits.count == 1, case let .updateFood(id, body) = edits[0] else {
+            Issue.record("expected one food update, got \(edits.map(\.typeName))")
+            return
+        }
+        #expect(id == "f-server")
+        #expect(body.name == "Skyr nature")
+        #expect(body.clearedKeys == ["iron"])
+        #expect(SyncManager.editsMadeDuringUpload(
+            sent: .createFood(body: sent, localId: "temp_1"),
+            current: .createFood(body: sent, localId: "temp_1"),
+            serverId: "f-server"
+        ).isEmpty)
+    }
+
+    @Test("An entry edit and a cleared note made while its create uploads reach the server")
+    func entryEditDuringInFlightCreateIsUploaded() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/entries", json: """
+        {"entry": {
+            "id": "e-server", "userId": "u1", "date": "2026-06-01", "mealType": "Lunch", "servings": 1,
+            "notes": "half portion", "quickName": "Soup", "quickCalories": 200, "foodName": "Soup", "calories": 200
+        }}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/entries/e-server", json: """
+        {"entry": {
+            "id": "e-server", "userId": "u1", "date": "2026-06-01", "mealType": "Lunch", "servings": 2,
+            "quickName": "Soup", "quickCalories": 200, "foodName": "Soup", "calories": 200
+        }}
+        """)
+
+        let temp = try await harness.entryRepository.createEntry(EntryCreate(
+            mealType: "Lunch", servings: 1, date: "2026-06-01", notes: "half portion",
+            quickName: "Soup", quickCalories: 200
+        ))
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/entries", by: harness)
+        _ = try await harness.entryRepository.updateEntry(id: temp.id, EntryUpdate(servings: 2, notes: .some(nil)))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/entries", "PATCH /api/entries/e-server"])
+        let body = try #require(harness.recordedBodies("PATCH", "/api/entries/e-server").first)
+        let update = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        #expect(update?["servings"] as? Double == 2)
+        #expect(update?["notes"] is NSNull)
+        #expect(update?["quickCalories"] as? Double == 200)
+        let entry = try #require(harness.entryRepository.entries(date: "2026-06-01").first)
+        #expect(entry.id == "e-server")
+        #expect(entry.servings == 2)
+        #expect(entry.notes == nil)
+        #expect(entry.totalCalories == 400)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A weight note cleared while its create uploads is cleared on the server")
+    func weightNoteClearedDuringInFlightCreateIsUploaded() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/weight", json: """
+        {"entry": {"id": "w-server", "userId": "u1", "weightKg": 74.2, "entryDate": "2026-06-01", "notes": "after run"}}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/weight/w-server", json: """
+        {"entry": {"id": "w-server", "userId": "u1", "weightKg": 74.0, "entryDate": "2026-06-01"}}
+        """)
+
+        let temp = try await harness.weightRepository.createEntry(
+            WeightCreate(weightKg: 74.2, entryDate: "2026-06-01", notes: "after run")
+        )
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/weight", by: harness)
+        _ = try await harness.weightRepository.updateEntry(id: temp.id, WeightUpdate(weightKg: 74.0, notes: .some(nil)))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/weight", "PATCH /api/weight/w-server"])
+        let body = try #require(harness.recordedBodies("PATCH", "/api/weight/w-server").first)
+        let update = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        #expect(update?["weightKg"] as? Double == 74.0)
+        #expect(update?["notes"] is NSNull)
+        let entry = try #require(harness.weightRepository.entries().first)
+        #expect(entry.id == "w-server")
+        #expect(entry.weightKg == 74.0)
+        #expect(entry.notes == nil)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A recipe edit made during its upload goes out with the server id of a drained temp food")
+    func recipeEditDuringInFlightCreateRemapsTempFood() async throws {
+        let harness = try RepositoryHarness(online: false)
+        harness.stub("POST", "/api/foods", json: """
+        {"food": {
+            "id": "f-server", "userId": "u1", "name": "Skyr", "servingSize": 150, "servingUnit": "g",
+            "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "isFavorite": false
+        }}
+        """)
+        harness.stub("POST", "/api/recipes", json: """
+        {"recipe": {
+            "id": "r-server", "userId": "u1", "name": "Bowl", "totalServings": 2,
+            "isFavorite": false, "cookedWeight": 400
+        }}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/recipes/r-server", json: """
+        {"recipe": {"id": "r-server", "userId": "u1", "name": "Big bowl", "totalServings": 2, "isFavorite": false}}
+        """)
+
+        let food = try await harness.foodRepository.createFood(makeFoodCreate())
+        let ingredients = [RecipeIngredientInput(foodId: food.id, quantity: 80, servingUnit: .g)]
+        let recipe = try await harness.recipeRepository.createRecipe(RecipeCreate(
+            name: "Bowl", totalServings: 2, ingredients: ingredients, cookedWeight: 400
+        ))
+        harness.connectivity.isOnline = true
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/recipes", by: harness)
+        // A screen opened before the food uploaded still holds its temp id.
+        let edited = [RecipeIngredientInput(foodId: food.id, quantity: 100, servingUnit: .g)]
+        _ = try await harness.recipeRepository.updateRecipe(id: recipe.id, RecipeUpdate(
+            name: "Big bowl", totalServings: 2, ingredients: edited, cookedWeight: .some(nil)
+        ))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/foods", "POST /api/recipes", "PATCH /api/recipes/r-server"])
+        let body = try #require(harness.recordedBodies("PATCH", "/api/recipes/r-server").first)
+        let update = try JSONDecoder().decode(RecipeUpdate.self, from: body)
+        #expect(update.name == "Big bowl")
+        #expect(update.ingredients?.map(\.foodId) == ["f-server"])
+        #expect(update.ingredients?.map(\.quantity) == [100])
+        #expect(update.cookedWeight == .some(nil))
+        #expect(harness.recipeRepository.recipe(id: "r-server")?.name == "Big bowl")
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(harness.syncManager.parkedRows().isEmpty)
+    }
+
+    @Test("Saving a recipe unchanged during its upload, from a screen holding a temp food id, sends nothing")
+    func untouchedRecipeResaveDuringUploadSendsNothing() async throws {
+        let harness = try RepositoryHarness(online: false)
+        harness.stub("POST", "/api/foods", json: """
+        {"food": {
+            "id": "f-server", "userId": "u1", "name": "Skyr", "servingSize": 150, "servingUnit": "g",
+            "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2, "fiber": 0, "isFavorite": false
+        }}
+        """)
+        harness.stub("POST", "/api/recipes", json: """
+        {"recipe": {"id": "r-server", "userId": "u1", "name": "Bowl", "totalServings": 2, "isFavorite": false}}
+        """, delayMs: 500)
+
+        let food = try await harness.foodRepository.createFood(makeFoodCreate())
+        let ingredients = [RecipeIngredientInput(foodId: food.id, quantity: 80, servingUnit: .g)]
+        let recipe = try await harness.recipeRepository.createRecipe(RecipeCreate(
+            name: "Bowl", totalServings: 2, ingredients: ingredients
+        ))
+        harness.connectivity.isOnline = true
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/recipes", by: harness)
+        _ = try await harness.recipeRepository.updateRecipe(id: recipe.id, RecipeUpdate(
+            name: "Bowl", totalServings: 2, ingredients: ingredients
+        ))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/foods", "POST /api/recipes"])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("Renaming a supplement while its create uploads leaves its ingredients alone and shows the server's copy")
+    func supplementRenameDuringInFlightCreateSendsNoIngredients() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/supplements", json: """
+        {"supplement": {
+            "id": "s-server", "userId": "u1", "name": "Magnesium",
+            "scheduleType": "daily", "isActive": true, "sortOrder": 0, "ingredients": []
+        }}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/supplements/s-server", json: """
+        {"supplement": {
+            "id": "s-server", "userId": "u1", "name": "Magnesium citrate",
+            "scheduleType": "daily", "isActive": true, "sortOrder": 0, "ingredients": []
+        }}
+        """)
+        let ingredients = [SupplementIngredientInput(
+            food: SupplementBackingFoodInput(
+                name: "Magnesium", servingSize: 1, servingUnit: "capsule",
+                calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0
+            ),
+            servings: 1
+        )]
+
+        let temp = try await harness.supplementRepository.createSupplement(
+            SupplementCreate(name: "Magnesium", scheduleType: .daily, ingredients: ingredients)
+        )
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/supplements", by: harness)
+        // The editor saves every field, the unchanged inline ingredient included.
+        _ = try await harness.supplementRepository.updateSupplement(id: temp.id, SupplementUpdate(
+            name: "Magnesium citrate", scheduleType: .daily, ingredients: ingredients
+        ))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/supplements", "PATCH /api/supplements/s-server"])
+        let body = try #require(harness.recordedBodies("PATCH", "/api/supplements/s-server").first)
+        let update = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(update["name"] as? String == "Magnesium citrate")
+        #expect(update["ingredients"] == nil)
+        #expect(harness.supplementRepository.supplements().map(\.name) == ["Magnesium citrate"])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("A queued supplement create keeps its reminder times when a food it uses gets its server id")
+    func supplementCreateRemapKeepsReminderTimes() {
+        var body = SupplementCreate(
+            name: "Vitamin D", scheduleType: .daily,
+            ingredients: [SupplementIngredientInput(foodId: "temp-f", servings: 1)]
+        )
+        body.reminderTimes = ["08:00", "20:00"]
+        let operation = SyncOperation.createSupplement(body: body, localId: "temp-s")
+
+        guard case let .createSupplement(remapped, _)? = operation.remappingReferences(from: "temp-f", to: "f-server")
+        else {
+            Issue.record("expected a remapped supplement create")
+            return
+        }
+        #expect(remapped.ingredients.map(\.foodId) == ["f-server"])
+        #expect(remapped.reminderTimes == ["08:00", "20:00"])
     }
 
     @Test("Queue survives across manager instances (persisted in the store)")

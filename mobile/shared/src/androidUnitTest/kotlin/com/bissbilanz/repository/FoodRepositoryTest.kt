@@ -1,9 +1,11 @@
 package com.bissbilanz.repository
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.api.OpenFoodFactsLookup
+import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.FoodEnrichResponse
@@ -25,6 +27,10 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.resolvedCalories
+import com.bissbilanz.util.resolvedName
+import com.bissbilanz.util.resolvedProtein
+import com.bissbilanz.util.totalMacros
 import io.ktor.http.headersOf
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -1347,6 +1353,178 @@ class FoodRepositoryTest {
             assertEquals(listOf("b", "a"), repository.localRecentFoods(10).map { it.id })
             assertEquals(emptyList(), db.userDataDatabaseQueries.selectEntriesWithoutLoggedAt().executeAsList())
         }
+
+    /**
+     * The server computes an entry's name and macros from its food as it is now, so a
+     * Local-mode diary must not keep the numbers from before a food edit: they changed
+     * the moment the entries were uploaded after sign-in.
+     */
+    @Test
+    fun aFoodEditChangesTheEntriesThatLogItAsTheServerWould() =
+        runTest {
+            val local = repositoryWith(mode = AppMode.LOCAL)
+            val entries = EntryRepository(api, db, cacheDb, syncQueue, json, NoopErrorReporter(), appModeManager(AppMode.LOCAL))
+            val skyr = TestFixtures.food(id = "f1", name = "Skyr")
+            seedFoodInCache(skyr)
+            val logged =
+                entries.createEntry(
+                    EntryCreate(mealType = "Lunch", servings = 2.0, date = "2024-01-15", foodId = "f1"),
+                    food = skyr,
+                )
+            val fromServer =
+                Entry(
+                    id = "e-server",
+                    foodId = "f1",
+                    date = "2024-01-15",
+                    mealType = "Dinner",
+                    servings = 1.0,
+                    foodName = "Skyr",
+                    calories = 200.0,
+                    protein = 20.0,
+                    carbs = 25.0,
+                    fat = 8.0,
+                    fiber = 3.0,
+                    servingSize = 100.0,
+                    servingUnit = "g",
+                )
+            db.userDataDatabaseQueries.cacheEntryRow(fromServer, json)
+            db.userDataDatabaseQueries.cacheEntryRow(
+                fromServer.copy(id = "e-quick", mealType = "Snacks", quickCalories = 150.0, calories = 150.0),
+                json,
+            )
+            val half =
+                entries.createEntry(
+                    EntryCreate(
+                        mealType = "Breakfast",
+                        servings = 1.0,
+                        date = "2024-01-15",
+                        foodId = "f1",
+                        quickName = "Half a Skyr",
+                        quickCalories = 100.0,
+                    ),
+                    food = skyr,
+                )
+            val halfLogged = entries.entriesByDateOnce("2024-01-15").single { it.id == half.id }
+            assertEquals("Half a Skyr", halfLogged.resolvedName())
+            assertEquals(100.0, halfLogged.resolvedCalories())
+            assertEquals(
+                100.0,
+                db.userDataDatabaseQueries
+                    .selectEntryById(half.id)
+                    .executeAsOne()
+                    .calories,
+            )
+            val rewritten = mutableListOf<Set<String>>()
+            local.onEntriesRewritten = { rewritten += it }
+
+            local.updateFood(
+                "f1",
+                FoodCreate(
+                    name = "Skyr nature",
+                    servingSize = 150.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 120.0,
+                    protein = 15.0,
+                    carbs = 6.0,
+                    fat = 0.3,
+                    fiber = 0.0,
+                ),
+                before = skyr,
+            )
+
+            val logs = entries.entriesByDateOnce("2024-01-15")
+            val day = logs.associateBy { it.id }
+            assertEquals(listOf("Skyr nature", "Skyr nature"), listOf(logged.id, "e-server").map { day.getValue(it).resolvedName() })
+            assertEquals(240.0, day.getValue(logged.id).resolvedCalories())
+            assertEquals(30.0, day.getValue(logged.id).resolvedProtein())
+            assertEquals(120.0, day.getValue("e-server").resolvedCalories())
+            assertEquals(150.0, day.getValue("e-server").servingSize)
+            assertEquals(150.0, day.getValue("e-quick").resolvedCalories())
+            assertEquals(15.0, day.getValue("e-quick").resolvedProtein())
+            assertEquals("Half a Skyr", day.getValue(half.id).resolvedName())
+            assertEquals(100.0, day.getValue(half.id).resolvedCalories())
+            assertEquals(15.0, day.getValue(half.id).resolvedProtein())
+            assertEquals(610.0, logs.totalMacros().calories)
+            val row = db.userDataDatabaseQueries.selectEntryById(logged.id).executeAsOne()
+            assertEquals("Skyr nature", row.foodName)
+            assertEquals(120.0, row.calories)
+            assertEquals(
+                "Half a Skyr",
+                db.userDataDatabaseQueries
+                    .selectEntryById(half.id)
+                    .executeAsOne()
+                    .foodName,
+            )
+            assertEquals(listOf(setOf("2024-01-15")), rewritten)
+        }
+
+    @Test
+    fun aFoodEditOfFieldsNoEntryShowsLeavesItsEntriesAlone() =
+        runTest {
+            val local = repositoryWith(mode = AppMode.LOCAL)
+            val skyr = TestFixtures.food(id = "f1", name = "Skyr")
+            seedFoodInCache(skyr)
+            log("e1", "f1", "2024-01-15", createdAt = "2024-01-15T08:00:00Z")
+            val before = db.userDataDatabaseQueries.selectEntryById("e1").executeAsOne()
+            val rewritten = mutableListOf<Set<String>>()
+            local.onEntriesRewritten = { rewritten += it }
+
+            local.updateFood("f1", skyrCreate("Skyr").copy(barcode = "7610000000000", iron = 2.0), before = skyr)
+
+            assertEquals(emptyList(), rewritten)
+            assertEquals(before, db.userDataDatabaseQueries.selectEntryById("e1").executeAsOne())
+            assertEquals("7610000000000", local.getFoodCached("f1")?.barcode)
+        }
+
+    @Test
+    fun aFoodEditIsQueuedAndReportedWhenItsEntriesCannotBeRewritten() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            UserDataDatabase.Schema.create(driver)
+            db = UserDataDatabase(driver)
+            val reported = mutableListOf<Throwable>()
+            val reporter =
+                object : com.bissbilanz.ErrorReporter {
+                    override fun captureException(e: Throwable) {
+                        reported.add(e)
+                    }
+                }
+            val synced =
+                FoodRepository(
+                    api,
+                    db,
+                    cacheDb,
+                    syncQueue,
+                    json,
+                    reporter,
+                    appModeManager(),
+                    offClient,
+                    mockk<ConnectivityProvider>(relaxed = true) { every { isOnline } returns MutableStateFlow(true) },
+                    kotlinx.coroutines.Dispatchers.Unconfined,
+                )
+            val skyr = TestFixtures.food(id = "f1", name = "Skyr")
+            seedFoodInCache(skyr)
+            driver.execute(null, "DROP TABLE CachedEntry", 0)
+
+            synced.updateFood("f1", skyrCreate("Skyr nature"), before = skyr)
+
+            coVerify { syncQueue.enqueue(match { it is SyncOperation.UpdateFood && it.id == "f1" }) }
+            assertEquals("Skyr nature", synced.getFoodCached("f1")?.name)
+            assertEquals(1, reported.size)
+        }
+
+    /** [TestFixtures.food] as the edit form sends it back. */
+    private fun skyrCreate(name: String) =
+        FoodCreate(
+            name = name,
+            servingSize = 100.0,
+            servingUnit = ServingUnit.g,
+            calories = 200.0,
+            protein = 20.0,
+            carbs = 25.0,
+            fat = 8.0,
+            fiber = 3.0,
+        )
 
     /** A row as it was cached before `CachedEntry.loggedAt` existed. */
     private fun legacyRow(entry: Entry) =
