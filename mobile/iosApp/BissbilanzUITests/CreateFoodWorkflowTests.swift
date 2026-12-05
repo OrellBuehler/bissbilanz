@@ -24,8 +24,7 @@ final class CreateFoodWorkflowTests: WorkflowUITestCase {
         row.press(forDuration: 1.2)
         tap(button(labeled: "Edit Food"), "Edit Food in the row's menu")
         fillMacros(edited, replacing: true)
-        tap(button(labeled: "Save"), "Save on the food form")
-        waitUntilGone(app.textFields["Calories (kcal)"], "the food form")
+        saveFoodForm()
         waitFor(button(labelStartingWith: "\(granola.name), \(whole(edited.calories)) calories"), "Foods to list the edited food")
 
         openTab("home")

@@ -266,6 +266,14 @@ class WorkflowUITestCase: XCTestCase {
         tap(button(labeled: "Create Food"), "Create Food in the menu")
         type(food.name, into: app.textFields["Name"], "the food's name field")
         fillMacros(food, replacing: false)
+        saveFoodForm()
+    }
+
+    /// Saves the open food form. The number pad of its last field rises over the lower half of
+    /// Save and its Done button floats over the rest, so a tap on Save's centre lands on the
+    /// keyboard until it is closed.
+    func saveFoodForm() {
+        dismissKeyboard()
         tap(button(labeled: "Save"), "Save on the food form")
         waitUntilGone(app.textFields["Calories (kcal)"], "the food form")
     }
