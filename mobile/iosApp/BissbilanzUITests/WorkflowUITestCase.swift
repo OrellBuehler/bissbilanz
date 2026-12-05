@@ -341,18 +341,13 @@ class WorkflowUITestCase: XCTestCase {
     /// Waits for Today's headline and macro columns to show [expected], each rounded the way the
     /// app rounds. Today keeps its scroll position under a pushed screen, and its header is only in
     /// the element tree near the top, so it is scrolled back there first.
-    func awaitDayTotals(
-        _ expected: Totals,
-        timeout: TimeInterval = WorkflowUITestCase.timeout,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
+    func awaitDayTotals(_ expected: Totals, file: StaticString = #filePath, line: UInt = #line) {
         let header = element("macroColumn.protein")
         for _ in 0 ..< 5 where !header.exists {
             app.swipeDown()
         }
         let eaten = NSPredicate(format: "label MATCHES %@", "(?s)(.*[^0-9])?\(whole(expected.calories)) eaten.*")
-        waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", timeout: timeout, file: file, line: line)
+        waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", file: file, line: line)
         let columns = [
             ("protein", expected.protein),
             ("carbs", expected.carbs),
@@ -361,7 +356,7 @@ class WorkflowUITestCase: XCTestCase {
         ]
         for (id, value) in columns {
             let column = NSPredicate(format: "identifier == %@ AND value BEGINSWITH %@", "macroColumn.\(id)", "\(whole(value)) of ")
-            waitFor(element(matching: column), "Today's \(id) column to read \(whole(value))", timeout: timeout, file: file, line: line)
+            waitFor(element(matching: column), "Today's \(id) column to read \(whole(value))", file: file, line: line)
         }
     }
 

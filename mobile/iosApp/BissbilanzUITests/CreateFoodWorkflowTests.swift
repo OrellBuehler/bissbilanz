@@ -29,22 +29,6 @@ final class CreateFoodWorkflowTests: WorkflowUITestCase {
 
         openTab("home")
         awaitToday()
-        // Today has its figures once its headline shows, so the known bug below costs a short
-        // look rather than the full wait.
-        let options = XCTExpectedFailure.Options()
-        let followsEdit = "Today to read \(whole(edited.calories)) eaten"
-        options.issueMatcher = { $0.compactDescription.contains(followsEdit) }
-        XCTExpectFailure(
-            """
-            Known bug: Local mode keeps the macros an entry was logged with. \
-            FoodRepository.updateFood rewrites the food but no entry that uses it, so Today \
-            keeps the old figures until the user signs in; the upload then hands the entries to \
-            the server, which joins them to the edited food, and the numbers change. Android's \
-            Local mode stores entries the same way.
-            """,
-            options: options
-        ) {
-            awaitDayTotals(edited.totals(1), timeout: 3)
-        }
+        awaitDayTotals(edited.totals(1))
     }
 }
