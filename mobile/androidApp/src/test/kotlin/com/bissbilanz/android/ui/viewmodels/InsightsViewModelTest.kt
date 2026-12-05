@@ -32,6 +32,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -40,6 +44,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InsightsViewModelTest {
@@ -300,6 +305,19 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
 
             assertEquals(30, InsightsViewModel.RANGE_DAYS[viewModel.selectedRange.value])
+        }
+
+    @Test
+    fun dailyStatsCoverExactlyTheSelectedDaysEndingToday() =
+        runTest {
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+            val viewModel = createViewModel()
+
+            coVerify { statsRepo.getDailyStats(today.minus(29, DateTimeUnit.DAY).toString(), today.toString()) }
+
+            viewModel.selectRange(0)
+
+            coVerify { statsRepo.getDailyStats(today.minus(6, DateTimeUnit.DAY).toString(), today.toString()) }
         }
 
     @Test
