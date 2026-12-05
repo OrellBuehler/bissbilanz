@@ -193,7 +193,7 @@ enum StoreScreenshotSeed {
         ))
 
         for offset in 0 ..< 35 {
-            let day = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
+            let day = Calendar.current.date(byAdding: .day, value: -offset, to: AppClock.now) ?? AppClock.now
             let date = dayString(day)
             try seedEntries(offset: offset, day: day, date: date, byKey: byKey, context: context)
             try seedBody(offset: offset, date: date, context: context)
@@ -211,7 +211,7 @@ enum StoreScreenshotSeed {
         guard FastingSessionStore.loadHistory().isEmpty else { return }
         let lengths: [Double] = [16.4, 15.2, 17]
         for (index, hours) in lengths.enumerated().reversed() {
-            let day = Calendar.current.date(byAdding: .day, value: -(index + 1), to: Date()) ?? Date()
+            let day = Calendar.current.date(byAdding: .day, value: -(index + 1), to: AppClock.now) ?? AppClock.now
             let start = Calendar.current.date(bySettingHour: 20, minute: 30, second: 0, of: day) ?? day
             FastingSessionStore.appendToHistory(FastingSession(
                 startedAt: start,
@@ -272,7 +272,7 @@ enum StoreScreenshotSeed {
             )
             context.insert(LocalSupplement(supplement: supplement))
             for offset in 0 ..< 14 where index < 2 && (offset + index) % 5 != 3 {
-                let day = Calendar.current.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
+                let day = Calendar.current.date(byAdding: .day, value: -offset, to: AppClock.now) ?? AppClock.now
                 let taken = Calendar.current.date(bySettingHour: index == 0 ? 8 : 21, minute: 5, second: 0, of: day) ?? day
                 context.insert(LocalSupplementLog(
                     supplementId: id,

@@ -195,7 +195,7 @@ enum FastingFormatting {
     /// "21:00" when the instant is today, otherwise the date and the time.
     @MainActor
     static func startLabel(_ date: Date) -> String {
-        if Calendar.current.isDateInToday(date) {
+        if date.isToday {
             return DateFormatting.timeString(from: date)
         }
         return "\(LedgerDateFormat.day(date)) \(DateFormatting.timeString(from: date))"
@@ -364,7 +364,8 @@ private struct FastingStartSection: View {
                 selection: $selectedProtocol,
                 options: FastingProtocolOption.allCases,
                 label: { $0.label },
-                accessibilityLabel: L10n.fastingProtocol
+                accessibilityLabel: L10n.fastingProtocol,
+                isWord: { $0 == .custom }
             )
             .padding(.top, 14)
             if selectedProtocol == .custom {

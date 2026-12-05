@@ -10,7 +10,7 @@ struct InsightsHeader: View {
     private static let ranges = [7, 30, 90]
 
     private var eyebrow: String {
-        let today = Date()
+        let today = AppClock.now
         let start = today.adding(days: -(range - 1))
         return LedgerDateFormat.dayRange(from: start, to: today)
     }

@@ -22,7 +22,7 @@ struct DashboardView: View {
     @State var entries: [Entry] = []
     @State var goals: Goals = .defaults
     @State var preferences: Preferences = .defaults
-    @State var selectedDate = Date()
+    @State var selectedDate = AppClock.now
     @State var isLoading = false
     /// True when the last entries refresh failed and the day is empty — lets us
     /// show a retry affordance instead of a misleading "No entries yet" state
@@ -42,7 +42,7 @@ struct DashboardView: View {
     @State private var slideEdge: Edge = .trailing
     /// The calendar day that was "today" at last activation, so we can roll the
     /// selected date forward after a midnight rollover while backgrounded.
-    @State private var trackedToday = Calendar.current.startOfDay(for: Date())
+    @State private var trackedToday = Calendar.current.startOfDay(for: AppClock.now)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -238,7 +238,7 @@ struct DashboardView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
-                let newToday = Calendar.current.startOfDay(for: Date())
+                let newToday = Calendar.current.startOfDay(for: AppClock.now)
                 if newToday != trackedToday {
                     // Day rolled over while backgrounded; if we were showing the old
                     // "today", follow the rollover instead of staying stuck on it.
@@ -246,7 +246,7 @@ struct DashboardView: View {
                     trackedToday = newToday
                     if followRollover {
                         // The date change re-runs `.task(id: dateString)`.
-                        selectedDate = Date()
+                        selectedDate = AppClock.now
                         return
                     }
                 }
@@ -485,7 +485,7 @@ struct DashboardView: View {
         let target = Calendar.current.startOfDay(for: selectedDate.adding(days: delta))
         guard delta != 0,
               DateFormatting.entryDateRange.contains(target),
-              target <= Calendar.current.startOfDay(for: Date())
+              target <= Calendar.current.startOfDay(for: AppClock.now)
         else { return }
         slideEdge = delta > 0 ? .trailing : .leading
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
@@ -497,7 +497,7 @@ struct DashboardView: View {
     private func goToToday() {
         slideEdge = .trailing
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
-            selectedDate = Date()
+            selectedDate = AppClock.now
         }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }

@@ -39,7 +39,7 @@ final class EntryWriter {
     /// and in Local mode — the same path the in-app search uses.
     func searchFoods(_ query: String) async -> [Food] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return suggestedFoods() }
+        guard !trimmed.isEmpty else { return await suggestedFoods() }
         return await foodRepository.searchFoods(query: trimmed)
     }
 
@@ -60,18 +60,19 @@ final class EntryWriter {
     /// `FoodRepository.spotlightFoods`) — used by the iOS 27 full-reindex hook
     /// (`SiriIOS27.swift`) when the system reports a problem with the
     /// Spotlight index and asks for everything again.
-    func allFoods() -> [Food] {
-        foodRepository.spotlightFoods()
+    func allFoods() async -> [Food] {
+        await foodRepository.spotlightFoods()
     }
 
     /// Favorites first, then recently logged foods — what Siri / Shortcuts show
     /// before the user types. Local store only, so it stays instant. Falls back
     /// to the whole cached catalog so the picker is never empty while the store
     /// has any foods at all.
-    func suggestedFoods(limit: Int = 12) -> [Food] {
+    func suggestedFoods(limit: Int = 12) async -> [Food] {
         var seen = Set<String>()
         var result: [Food] = []
-        for food in foodRepository.favorites() + foodRepository.localRecentFoods(limit: limit) {
+        let recents = await foodRepository.localRecentFoods(limit: limit)
+        for food in foodRepository.favorites() + recents {
             if seen.insert(food.id).inserted {
                 result.append(food)
             }
