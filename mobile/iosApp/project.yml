@@ -11,11 +11,14 @@ packages:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.17.1
   # Visual regression tests (BissbilanzSnapshotTests), the only target that
-  # links it. It brings swift-syntax, swift-custom-dump and
-  # swift-issue-reporting along, and Xcode resolves all of them for every build
-  # of the project, the release archive included. The generated project and
-  # its Package.resolved are not committed, so the three are pinned below to
+  # links it. It brings swift-syntax and swift-custom-dump along, and that one
+  # swift-issue-reporting, and Xcode resolves all of them for every build of
+  # the project, the release archive included. The generated project and its
+  # Package.resolved are not committed, so the first two are pinned below to
   # the versions SnapshotTesting resolved to; bump them together with it.
+  # swift-issue-reporting cannot be pinned here: custom-dump's manifest for
+  # toolchains before Swift 6.4 (the CodeQL job's Xcode 26) names it by its
+  # old URL, xctest-dynamic-overlay, and two URLs for it fail the resolution.
   SnapshotTesting:
     url: https://github.com/pointfreeco/swift-snapshot-testing
     exactVersion: 1.19.7
@@ -25,9 +28,6 @@ packages:
   CustomDump:
     url: https://github.com/pointfreeco/swift-custom-dump
     exactVersion: 1.7.3
-  IssueReporting:
-    url: https://github.com/pointfreeco/swift-issue-reporting
-    exactVersion: 2.1.2
 
 settings:
   base:
