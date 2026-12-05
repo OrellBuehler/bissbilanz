@@ -485,6 +485,27 @@ class TempIdCoalescingTest {
         assertEquals(emptyList(), (op as SyncOperation.UpdateSleep).clearedKeys)
     }
 
+    @Test
+    fun aQueuedFoodEditWrittenBeforeClearedKeysExistedStillDecodes() {
+        val op =
+            json.decodeFromString(
+                SyncOperation.serializer(),
+                """{"type":"update_food","id":"f1","body":"{}"}""",
+            )
+
+        assertEquals(SyncOperation.UpdateFood("f1", "{}"), op)
+    }
+
+    @Test
+    fun aFoodEditsClearedKeysSurviveARestart() =
+        runTest {
+            syncQueue.enqueue(SyncOperation.UpdateFood("server-1", json.encodeToString(foodCreate()), listOf("brand")))
+
+            val reloaded = SyncQueue(cacheDb, json, appModeManager())
+
+            assertEquals(listOf("brand"), (reloaded.drain().single().operation as SyncOperation.UpdateFood).clearedKeys)
+        }
+
     // Supplements
 
     @Test

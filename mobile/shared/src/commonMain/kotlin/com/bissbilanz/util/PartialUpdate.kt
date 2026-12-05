@@ -1,6 +1,9 @@
 package com.bissbilanz.util
 
+import com.bissbilanz.api.generated.model.FoodCreate
+import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -110,6 +113,36 @@ enum class DayPropertiesField(
 
 /** Wire keys for a set of clearable fields, sorted so the queued payload is stable. */
 fun Collection<ClearableField>.jsonKeys(): List<String> = map { it.jsonKey }.sorted().distinct()
+
+/**
+ * The keys of `FoodCreate` a food edit can empty: the brand, the barcode and every
+ * nutrient (each optional number of the model). The Nutri-Score, NOVA group, additives,
+ * ingredients text and photo are not on the edit form, so an edit never clears them.
+ */
+val FOOD_CLEARABLE_KEYS: List<String> =
+    FoodCreate.serializer().descriptor.let { descriptor ->
+        val nutrients =
+            (0 until descriptor.elementsCount).filter {
+                val element = descriptor.getElementDescriptor(it)
+                element.isNullable && element.kind == PrimitiveKind.DOUBLE
+            }
+        listOf("brand", "barcode") + nutrients.map { descriptor.getElementName(it) }
+    }
+
+/**
+ * The [FOOD_CLEARABLE_KEYS] that [before] holds a value for and [after] leaves empty. A
+ * food edit uploads the whole `FoodCreate`, whose nulls the shared Json drops, so these
+ * travel next to the body and become explicit nulls in the PATCH.
+ */
+inline fun <reified A, reified B> Json.clearedFoodKeys(
+    before: A,
+    after: B,
+): List<String> {
+    val old = encodeToJsonElement(before).jsonObject
+    val new = encodeToJsonElement(after).jsonObject
+    val held = { value: JsonElement? -> value != null && value !is JsonNull }
+    return FOOD_CLEARABLE_KEYS.filter { held(old[it]) && !held(new[it]) }.sorted()
+}
 
 /**
  * Encodes [value] and adds an explicit JSON `null` for every key in [clearedKeys], so a

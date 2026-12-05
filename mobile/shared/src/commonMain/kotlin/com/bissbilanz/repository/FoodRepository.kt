@@ -28,6 +28,7 @@ import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.catalogLabels
 import com.bissbilanz.util.changes
+import com.bissbilanz.util.clearedFoodKeys
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -430,12 +432,14 @@ class FoodRepository(
         @Suppress("NAME_SHADOWING")
         val id = resolveId(id)
         val bulkPending = !id.isTempId() && isLocalOnly(id)
-        val tempFood = mergeEditOntoCached(foodCreateToFood(food, id), getFoodCached(id))
+        val cached = getFoodCached(id)
+        val tempFood = mergeEditOntoCached(foodCreateToFood(food, id), cached)
         withContext(ioDispatcher) { cacheFood(tempFood) }
         if (id.isTempId()) {
             coalesceQueuedCreate(id, food)
         } else if (!bulkPending) {
-            syncQueue.enqueue(SyncOperation.UpdateFood(id, json.encodeToString(food)))
+            val cleared = cached?.let { json.clearedFoodKeys(it, food) }.orEmpty()
+            syncQueue.enqueue(SyncOperation.UpdateFood(id, json.encodeToString(food), cleared))
         }
         errorReporter.runHook { onFoodChanged?.invoke() }
         return tempFood
@@ -922,16 +926,19 @@ class FoodRepository(
                     is SyncOperation.ToggleFavorite -> food.copy(isFavorite = op.isFavorite)
                     is SyncOperation.SetFoodImage -> food.copy(imageUrl = op.imageUrl)
                     is SyncOperation.SetFoodLabels -> food.copy(labels = normalizeLabels(op.labels).sorted())
-                    is SyncOperation.UpdateFood -> food.withQueuedEdit(op.body) ?: return null
+                    is SyncOperation.UpdateFood -> food.withQueuedEdit(op.body, op.clearedKeys) ?: return null
                     else -> food
                 }
         }
         return food
     }
 
-    private fun Food.withQueuedEdit(body: String): Food? {
+    private fun Food.withQueuedEdit(
+        body: String,
+        clearedKeys: List<String>,
+    ): Food? {
         val edit = json.decodeOrNull<JsonObject>(body) ?: return null
-        val merged = JsonObject(json.encodeToJsonElement(this).jsonObject + edit)
+        val merged = JsonObject(json.encodeToJsonElement(this).jsonObject + edit + clearedKeys.associateWith { JsonNull })
         return json.decodeOrNull<Food>(merged.toString())
     }
 

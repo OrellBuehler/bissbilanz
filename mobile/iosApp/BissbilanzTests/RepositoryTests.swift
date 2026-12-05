@@ -571,6 +571,73 @@ struct RepositoryTests {
         #expect(repo.food(id: temp.id)?.nutriScore == "a")
     }
 
+    @Test("A field the edit form emptied is cleared locally and queued as an explicit null")
+    func foodEditClearsEmptiedFields() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.foodRepository
+        let stored = try JSONPatch.decode(Food.self, from: [
+            "id": "f1", "userId": "u1", "name": "Skyr", "brand": "Emmi", "barcode": "7610000000104",
+            "servingSize": 150, "servingUnit": "g", "calories": 98, "protein": 16, "carbs": 6, "fat": 0.2,
+            "fiber": 0, "isFavorite": false, "sodium": 55, "vitaminB12": 0.7, "nutriScore": "a",
+        ])
+        try harness.context.insert(LocalFood(food: stored))
+        try harness.context.save()
+        var edit = FoodCreate(
+            name: "Skyr", servingSize: 150, servingUnit: .g,
+            calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0, barcode: "7610000000104"
+        )
+        edit.vitaminB12 = 0.7
+        edit.clearedKeys = try FoodRepository.clearedKeys(editing: stored, with: edit)
+        #expect(edit.clearedKeys == ["brand", "sodium"])
+
+        _ = try await repo.updateFood(id: "f1", edit)
+
+        let updated = try #require(repo.food(id: "f1"))
+        #expect(updated.brand == nil)
+        #expect(updated.sodium == nil)
+        #expect(updated.vitaminB12 == 0.7)
+        #expect(updated.barcode == "7610000000104")
+        #expect(updated.nutriScore == "a")
+        guard case let .updateFood(id, body)? = harness.syncManager.queuedRows().first?.operation() else {
+            Issue.record("expected a queued updateFood operation")
+            return
+        }
+        let sent = try JSONPatch.dictionary(of: body)
+        #expect(id == "f1")
+        #expect(sent["brand"] is NSNull)
+        #expect(sent["sodium"] is NSNull)
+        #expect(sent["vitaminB12"] as? Double == 0.7)
+        #expect(sent["nutriScore"] == nil)
+    }
+
+    @Test("A field emptied on a food not uploaded yet is dropped from the queued create")
+    func tempFoodEditClearsEmptiedFields() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.foodRepository
+        var create = FoodCreate(
+            name: "Skyr", brand: "Emmi", servingSize: 150, servingUnit: .g,
+            calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0
+        )
+        create.sodium = 55
+        let temp = try await repo.createFood(create)
+        var edit = FoodCreate(
+            name: "Skyr", servingSize: 150, servingUnit: .g,
+            calories: 98, protein: 16, carbs: 6, fat: 0.2, fiber: 0
+        )
+        edit.clearedKeys = try FoodRepository.clearedKeys(editing: temp, with: edit)
+
+        _ = try await repo.updateFood(id: temp.id, edit)
+
+        guard case let .createFood(body, _)? = harness.syncManager.queuedRows().first?.operation() else {
+            Issue.record("expected a coalesced createFood operation")
+            return
+        }
+        #expect(body.brand == nil)
+        #expect(body.sodium == nil)
+        #expect(repo.food(id: temp.id)?.brand == nil)
+        #expect(repo.food(id: temp.id)?.sodium == nil)
+    }
+
     @Test("Toggle favorite flips the local row and queues; temp ids patch the queued create")
     func toggleFavoriteUpdatesLocalFirst() async throws {
         let harness = try RepositoryHarness()

@@ -698,6 +698,62 @@ class FoodRepositoryTest {
         }
 
     @Test
+    fun editingAFoodQueuesTheFieldsTheFormEmptiedAsClearedKeys() =
+        runTest {
+            seedFoodInCache(
+                TestFixtures.food(id = "srv-1", name = "Skyr").copy(
+                    brand = "Emmi",
+                    barcode = "7610000000000",
+                    sodium = 0.1,
+                    sugar = 4.0,
+                    nutriScore = "a",
+                    ingredientsText = "milk",
+                ),
+            )
+            val create =
+                FoodCreate(
+                    name = "Skyr",
+                    servingSize = 100.0,
+                    servingUnit = ServingUnit.g,
+                    calories = 60.0,
+                    protein = 11.0,
+                    carbs = 4.0,
+                    fat = 0.2,
+                    fiber = 0.0,
+                    sugar = 4.0,
+                )
+
+            val result = repository.updateFood("srv-1", create)
+
+            coVerify {
+                syncQueue.enqueue(
+                    match { it is SyncOperation.UpdateFood && it.clearedKeys == listOf("barcode", "brand", "sodium") },
+                )
+            }
+            assertNull(result.brand)
+            assertNull(result.barcode)
+            assertNull(result.sodium)
+            assertEquals("a", result.nutriScore)
+            assertEquals("milk", result.ingredientsText)
+        }
+
+    @Test
+    fun serverEnrichAppliesAQueuedEditsClearedFields() =
+        runTest {
+            seedFoodInCache(barcodeFood().copy(brand = null))
+            coEvery { syncQueue.all() } returns
+                listOf(queued(SyncOperation.UpdateFood("f1", """{"name":"Skyr"}""", listOf("brand", "sugar"))))
+            coEvery { api.enrichFood("f1") } returns
+                FoodEnrichResponse(food = barcodeFood(sugar = 4.5).copy(brand = "Emmi"), outcome = "updated")
+
+            val result = repository.enrichFood("f1", "4000000000000")
+
+            assertNull(result.food.brand)
+            assertNull(result.food.sugar)
+            assertEquals(result.food, cachedFood("f1"))
+        }
+
+    @Test
     fun deletingAFoodThatIsWaitingForItsBulkUploadDropsItsJobWithoutAServerCall() =
         runTest {
             seedFoodInCache(TestFixtures.food(id = "bulk-pending", name = "Waiting"))

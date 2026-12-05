@@ -373,6 +373,9 @@ struct FoodEditForm: View {
         if existingFood == nil { foodData.imageUrl = imageUrl }
 
         do {
+            if let existing = existingFood {
+                foodData.clearedKeys = try FoodRepository.clearedKeys(editing: existing, with: foodData)
+            }
             var saved: Food = if let existing = existingFood {
                 try await foodRepository.updateFood(id: existing.id, foodData)
             } else {
