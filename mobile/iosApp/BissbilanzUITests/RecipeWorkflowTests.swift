@@ -39,7 +39,9 @@ final class RecipeWorkflowTests: WorkflowUITestCase {
     /// form is a list, so Add Ingredient only exists once it is scrolled near.
     private func addIngredient(_ food: TestFood) {
         let add = button(labeled: "Add Ingredient")
+        dismissKeyboard()
         scrollTo(add, "Add Ingredient")
+        reveal(add)
         add.tap()
         let search = app.textFields.matching(NSPredicate(
             format: "identifier == %@ OR placeholderValue == %@",

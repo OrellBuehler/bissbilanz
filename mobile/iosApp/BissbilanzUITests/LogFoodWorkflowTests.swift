@@ -36,7 +36,7 @@ final class LogFoodWorkflowTests: WorkflowUITestCase {
         waitUntilGone(row, "the deleted row")
         back()
 
-        waitUntilGone(element("today.meal.Dinner"), "the Dinner rows on Today")
+        waitUntilGone(element("today.meal.dinner"), "the Dinner rows on Today")
         awaitDayTotals(.zero)
     }
 }

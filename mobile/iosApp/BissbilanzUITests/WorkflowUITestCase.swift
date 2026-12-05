@@ -98,7 +98,7 @@ class WorkflowUITestCase: XCTestCase {
     // MARK: Typing
 
     func type(_ text: String, into field: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
-        tap(field, description, file: file, line: line)
+        focus(field, description, file: file, line: line)
         field.typeText(text)
     }
 
@@ -106,11 +106,51 @@ class WorkflowUITestCase: XCTestCase {
     /// caret sits after the old text whichever way the field aligns it. An empty field reports its
     /// placeholder as its value; deleting that many characters from it changes nothing.
     func replace(_ field: XCUIElement, with text: String, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(field, description, file: file, line: line)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        focus(field, at: CGVector(dx: 0.95, dy: 0.5), description, file: file, line: line)
         let old = field.value as? String ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
         XCTAssertEqual(field.value as? String, text, "\(description) should hold \(text)", file: file, line: line)
+    }
+
+    /// Taps [field] once it is clear of the keyboard and of the form's bottom action bar. Both
+    /// cover the lower part of a form while XCUITest still counts what lies under them as
+    /// visible, and a tap there lands on the bar and leaves the previous field focused.
+    func focus(
+        _ field: XCUIElement,
+        at offset: CGVector = CGVector(dx: 0.5, dy: 0.5),
+        _ description: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        waitFor(field, description, file: file, line: line)
+        dismissKeyboard()
+        reveal(field)
+        field.coordinate(withNormalizedOffset: offset).tap()
+    }
+
+    /// Ends editing through the Done button the app's forms put above the keyboard.
+    func dismissKeyboard() {
+        let done = button(labeled: "Done")
+        guard done.exists else { return }
+        done.tap()
+        waitUntilGone(done, "the keyboard's Done button")
+    }
+
+    /// Drags the screen until [element] sits in the upper half of the window, above where a
+    /// bottom action bar or the keyboard could cover it.
+    func reveal(_ element: XCUIElement) {
+        let window = app.windows.firstMatch
+        let height = window.frame.height
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        for _ in 0 ..< 4 where element.frame.midY > window.frame.minY + height * 0.45 {
+            let distance = min(element.frame.midY - (window.frame.minY + height * 0.3), height * 0.4)
+            start.press(
+                forDuration: 0.1,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+        }
     }
 
     // MARK: Navigation
@@ -229,8 +269,9 @@ class WorkflowUITestCase: XCTestCase {
         }
     }
 
+    /// Today's rows of [meal]. Their identifier carries the meal's canonical, lowercase key.
     func mealOnToday(_ meal: String, containing name: String) -> XCUIElement {
-        element(matching: NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "today.meal.\(meal)", name))
+        element(matching: NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "today.meal.\(meal.lowercased())", name))
     }
 
     /// A row of the day log: its label starts with the entry's name and names its calories.
