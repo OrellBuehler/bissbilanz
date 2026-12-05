@@ -98,6 +98,7 @@ class RecipeRepository(
                             carbs = s.carbs,
                             fat = s.fat,
                             fiber = s.fiber,
+                            cookedWeight = s.cookedWeight,
                             ingredients = cached?.ingredients ?: emptyList(),
                             steps = cachedStepsFor(s.stepCount, cached),
                             labels = s.labels ?: cached?.labels,

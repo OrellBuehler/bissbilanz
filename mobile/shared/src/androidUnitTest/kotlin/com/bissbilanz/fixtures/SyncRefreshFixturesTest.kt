@@ -344,9 +344,6 @@ class SyncRefreshFixturesTest {
             mapOf(
                 "recipe_summary:stepCount" to
                     "the list's step count only decides whether cached steps are kept; RecipeDetail carries the steps",
-                "recipe_summary:cookedWeight" to
-                    "RecipeRepository.refresh builds the row from the list without it, so it is null until a detail " +
-                    "fetch (getRecipe) stores it; a known gap, scheduled separately",
                 "goals:userId" to "the goals row is the signed-in user's own",
                 "goals:updatedAt" to "goals carry no last-write-wins stamp locally; the queue stamps the edit time",
                 "goals:sodiumGoal" to
