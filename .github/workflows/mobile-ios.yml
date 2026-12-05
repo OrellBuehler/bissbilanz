@@ -151,12 +151,13 @@ jobs:
 
       # Every test step below runs on the simulator the snapshot references
       # were recorded on (iPhone 17, iOS 27.0; the script fails when the image
-      # no longer has it). Erased and booted now, so its first boot, minutes
-      # long, overlaps with the builds instead of holding up the tests.
-      - name: Boot the test simulator
+      # no longer has it), erased here. It boots only once the builds are done:
+      # booted beside them (3 cores, 7 GB) it slowed them down by far more
+      # than its first boot takes.
+      - name: Pick the test simulator
         working-directory: mobile/iosApp
         run: |
-          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh boot)
+          DEVICE_ID=$(../../scripts/ios/snapshot-tests.sh device)
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
 
       - name: Download shared simulator framework

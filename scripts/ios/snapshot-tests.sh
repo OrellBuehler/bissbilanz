@@ -5,11 +5,11 @@
 # fail on anything else (SnapshotEnvironment in SnapshotSupport.swift), so
 # change both together.
 #
-# Usage: scripts/ios/snapshot-tests.sh [never|failed|all|boot]
+# Usage: scripts/ios/snapshot-tests.sh [never|failed|all|device]
 #   never   compare only; a missing reference fails (the default, and CI)
 #   failed  re-record the references that differ or are missing
 #   all     re-record every reference
-#   boot    only erase (see below) and boot the simulator, and print its id
+#   device  only erase the simulator (see below) and print its id
 # A recording run fails on purpose: rerun with "never" to check the result.
 #
 # Needs macOS with the pinned Xcode, the shared framework staged and the
@@ -30,9 +30,9 @@ OS_VERSION="27.0"
 MODE="${1:-never}"
 
 case "$MODE" in
-  never | failed | all | boot) ;;
+  never | failed | all | device) ;;
   *)
-    echo "usage: $0 [never|failed|all|boot]" >&2
+    echo "usage: $0 [never|failed|all|device]" >&2
     exit 2
     ;;
 esac
@@ -62,13 +62,13 @@ if [ "$ERASE" = "true" ] || [ "$ERASE" = "1" ]; then
   xcrun simctl erase "$DEVICE_ID" >&2
   STATE="Shutdown"
 fi
+if [ "$MODE" = "device" ]; then
+  echo "$DEVICE_ID"
+  exit 0
+fi
 # Boots while the tests build; the first boot of a fresh simulator takes minutes.
 if [ "$STATE" != "Booted" ]; then
   xcrun simctl boot "$DEVICE_ID" >&2
-fi
-if [ "$MODE" = "boot" ]; then
-  echo "$DEVICE_ID"
-  exit 0
 fi
 
 if [ "$BUILD" = "1" ]; then
