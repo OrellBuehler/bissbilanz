@@ -1,0 +1,125 @@
+{
+	"$comment": "What every client sends for the entry and food writes it syncs. Hand-written, not generated: tests/contract/sync-requests.test.ts checks each body against the server's request schema, and the web (tests/shared-fixtures/sync-requests.test.ts), Android (SyncRequestFixturesTest) and iOS (SyncFixtureTests.requests) clients encode their own models into them. In a PATCH an explicit null clears the field and an absent key keeps it, so a client's PATCH must carry every key of the fixture with its value, nulls included; in a POST an absent key and a null mean the same. A known client gap is a `divergences` entry with its reason; that client's test asserts the gap is still there, so fixing it means deleting the entry. See docs/api-stability.md.",
+	"cases": [
+		{
+			"name": "entry_create_food",
+			"operation": "POST /api/entries",
+			"body": {
+				"foodId": "f00d0000-0000-4000-8000-000000000002",
+				"mealType": "Breakfast",
+				"servings": 1.5,
+				"date": "2026-03-02",
+				"notes": "mit Honig 🍯",
+				"eatenAt": "2026-03-02T07:30:00.000Z"
+			}
+		},
+		{
+			"name": "entry_create_recipe",
+			"operation": "POST /api/entries",
+			"body": {
+				"recipeId": "ec1e0000-0000-4000-8000-000000000001",
+				"mealType": "Lunch",
+				"servings": 0.5,
+				"date": "2026-03-02"
+			}
+		},
+		{
+			"name": "entry_create_quick",
+			"operation": "POST /api/entries",
+			"body": {
+				"mealType": "Snacks",
+				"servings": 1,
+				"date": "2026-03-02",
+				"quickName": "Gipfeli 🥐",
+				"quickCalories": 250,
+				"quickProtein": 5,
+				"quickCarbs": 26,
+				"quickFat": 14
+			}
+		},
+		{
+			"name": "entry_create_custom_meal",
+			"operation": "POST /api/entries",
+			"body": {
+				"foodId": "f00d0000-0000-4000-8000-000000000001",
+				"mealType": "Nachmittagsjause 🍵",
+				"servings": 1,
+				"date": "2026-03-02"
+			}
+		},
+		{
+			"name": "entry_update_servings_clear_notes",
+			"operation": "PATCH /api/entries/{id}",
+			"path": { "id": "e0000000-0000-4000-8000-000000000001" },
+			"body": { "servings": 2, "notes": null }
+		},
+		{
+			"name": "entry_update_move",
+			"operation": "PATCH /api/entries/{id}",
+			"path": { "id": "e0000000-0000-4000-8000-000000000001" },
+			"body": { "mealType": "Dinner", "date": "2026-03-03" }
+		},
+		{
+			"name": "entry_delete",
+			"operation": "DELETE /api/entries/{id}",
+			"path": { "id": "e0000000-0000-4000-8000-000000000001" },
+			"body": null
+		},
+		{
+			"name": "food_create_minimal",
+			"operation": "POST /api/foods",
+			"body": {
+				"name": "Apfel",
+				"servingSize": 150,
+				"servingUnit": "g",
+				"calories": 78,
+				"protein": 0.4,
+				"carbs": 21,
+				"fat": 0.3,
+				"fiber": 3.6
+			}
+		},
+		{
+			"name": "food_create_extended",
+			"operation": "POST /api/foods",
+			"body": {
+				"name": "Haferdrink 🌾",
+				"brand": "Oatly",
+				"servingSize": 250,
+				"servingUnit": "ml",
+				"calories": 115,
+				"protein": 2.5,
+				"carbs": 16.5,
+				"fat": 3.75,
+				"fiber": 2,
+				"sugar": 10,
+				"sodium": 0.25,
+				"calcium": 300,
+				"vitaminD": 2.5e-6,
+				"barcode": "7394376616228"
+			}
+		},
+		{
+			"name": "food_update_clear_brand",
+			"operation": "PATCH /api/foods/{id}",
+			"path": { "id": "f00d0000-0000-4000-8000-000000000003" },
+			"body": { "calories": 52, "brand": null, "barcode": null },
+			"divergences": [
+				{
+					"platform": "kotlin",
+					"reason": "A food edit uploads a whole FoodCreate, and the app's Json (encodeDefaults = false) leaves out every null, so clearing a brand, barcode or nutrient never reaches the server. Needs cleared keys on the queued UpdateFood, as entries already have."
+				},
+				{
+					"platform": "swift",
+					"reason": "A food edit uploads a whole FoodCreate whose synthesized encoder leaves out nil optionals, so clearing a brand, barcode or nutrient never reaches the server. Needs double optionals like EntryUpdate."
+				}
+			]
+		},
+		{
+			"name": "food_delete",
+			"operation": "DELETE /api/foods/{id}",
+			"path": { "id": "f00d0000-0000-4000-8000-000000000003" },
+			"body": null
+		}
+	]
+}
