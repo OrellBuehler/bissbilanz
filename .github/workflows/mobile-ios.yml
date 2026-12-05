@@ -123,7 +123,7 @@ jobs:
           retention-days: 1
 
   # Slower checks that need the compile signal first: Kotlin/Native tests, the device
-  # SDK build, the unit test suite and the App Intents UI tests.
+  # SDK build, the unit test suite, the App Intents UI tests and the workflow UI tests.
   ios-tests:
     needs: [changes, ios-build]
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.relevant == 'true'
@@ -135,7 +135,7 @@ jobs:
     # step below) — it's the only image with an iOS 27 SDK at all, so there's
     # nowhere else to run this job.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -206,21 +206,35 @@ jobs:
       # none of it ever executed. Compiling the test target is the blocking
       # gate: it deterministically catches exactly the rot the first run
       # surfaced (missing framework search paths, drifted call signatures).
-      # Runs against whichever iPhone simulator the installed Xcode ships,
-      # since the name changes with every Xcode release.
+      # Runs on the pinned model in the newest iOS runtime the Xcode ships. The
+      # last iPhone in the list was the foldable "iPhone Duo", whose narrow app
+      # window leaves forms almost no room above the keyboard; when an Xcode
+      # update drops the pinned model, the newest numbered iPhone stands in and
+      # the run says so.
       - name: Build iOS tests
+        id: build-tests
         working-directory: mobile/iosApp
+        env:
+          PINNED_SIMULATOR: iPhone 17
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available --json | jq -r '
+          DEVICE=$(xcrun simctl list devices available --json | jq -c --arg pinned "$PINNED_SIMULATOR" '
             [.devices | to_entries[]
              | select(.key | test("iOS"))
              | .value[]
-             | select(.name | startswith("iPhone"))
-             | .udid] | last')
-          if [ -z "$DEVICE_ID" ] || [ "$DEVICE_ID" = "null" ]; then
+             | select(.name | startswith("iPhone"))]
+            | (map(select(.name == $pinned)) | last)
+              // (map(select(.name | test("^iPhone [0-9]+( Pro)?$"))) | last)
+              // last')
+          DEVICE_ID=$(echo "$DEVICE" | jq -r '.udid // empty')
+          if [ -z "$DEVICE_ID" ]; then
             echo "No iPhone simulator available" >&2
             exit 1
           fi
+          DEVICE_NAME=$(echo "$DEVICE" | jq -r .name)
+          if [ "$DEVICE_NAME" != "$PINNED_SIMULATOR" ]; then
+            echo "::warning::$PINNED_SIMULATOR is not available; the tests run on $DEVICE_NAME"
+          fi
+          echo "Tests run on $DEVICE_NAME"
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcodebuild build-for-testing \
             -project Bissbilanz.xcodeproj \
@@ -239,17 +253,22 @@ jobs:
       # Serial: every test is @MainActor and StubURLProtocol keys its stubs
       # and recorded requests in process-wide statics.
       #
-      # -only-testing:BissbilanzTests excludes BissbilanzIntentsUITests (run
-      # separately below) and BissbilanzUITests (the ios-ui-tests job):
-      # "Build iOS tests" above already built them via the
-      # scheme's Test action, but a UI test relaunches the whole app per test
-      # method, and this step's 3x retry-on-failure would triple that cost for
-      # a much newer, less-proven test surface.
+      # -only-testing:BissbilanzTests excludes BissbilanzIntentsUITests and
+      # BissbilanzUITests (both run separately below): "Build iOS tests" above
+      # already built them via the scheme's Test action, but a UI test
+      # relaunches the whole app per test method, and this step's 3x
+      # retry-on-failure would triple that cost for a much newer, less-proven
+      # test surface.
+      #
+      # Each test step runs whenever the build succeeded, whatever the steps
+      # before it did, so one failing suite never hides another's result; any
+      # failed step still fails the job.
       # The on-device Foundation Models tests (meal-estimator eval, food
       # labeller) fail on the runner with ModelManagerError 1019 even though
       # availability reports `.available`; TEST_RUNNER_ forwards the variable
       # into the test process so those tests skip. Run them locally instead.
       - name: Run iOS unit tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         working-directory: mobile/iosApp
         env:
           TEST_RUNNER_SKIP_ON_DEVICE_MODEL_TESTS: '1'
@@ -290,6 +309,7 @@ jobs:
       # muddying that one. $DEVICE_ID already resolved to an iOS 27+ simulator
       # above — this target's deploymentTarget (project.yml) requires it.
       - name: Run iOS App Intents tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
         working-directory: mobile/iosApp
         run: |
           xcodebuild test-without-building \
@@ -312,73 +332,14 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The workflow UI tests (BissbilanzUITests): whole flows tapped through the app in
-  # Local mode on an in-memory store, so no server is needed on the runner. Beside
-  # ios-tests rather than in it, so the two run at once, and only when the iOS app
-  # itself changed: each test relaunches the app and the suite takes minutes.
-  ios-ui-tests:
-    needs: [changes, ios-build]
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.ios == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: mobile
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up the Xcode runner
-        uses: ./.github/actions/ios-setup
-
-      - name: Download shared simulator framework
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios-shared-framework-sim
-          path: mobile/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework
-
-      - name: Stage shared framework for Xcode
-        run: |
-          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
-          mkdir -p "$DEST"
-          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
-
-      - name: Generate Xcode project
-        working-directory: mobile/iosApp
-        run: xcodegen generate
-
-      # A regular "iPhone NN Pro" where the Xcode ships one: the last iPhone in the list
-      # can be an odd form factor whose app window leaves forms little room above the
-      # keyboard.
-      - name: Build iOS UI tests
-        working-directory: mobile/iosApp
-        run: |
-          DEVICE=$(xcrun simctl list devices available --json | jq -c '
-            [.devices | to_entries[]
-             | select(.key | test("iOS"))
-             | .value[]
-             | select(.name | startswith("iPhone"))]
-            | (map(select(.name | test("^iPhone [0-9]+ Pro$"))) | last) // last')
-          DEVICE_ID=$(echo "$DEVICE" | jq -r '.udid // empty')
-          if [ -z "$DEVICE_ID" ]; then
-            echo "No iPhone simulator available" >&2
-            exit 1
-          fi
-          echo "UI tests run on $(echo "$DEVICE" | jq -r .name)"
-          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
-          xcodebuild build-for-testing \
-            -project Bissbilanz.xcodeproj \
-            -scheme Bissbilanz \
-            -destination "id=$DEVICE_ID" \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            ARCHS=arm64
-
-      # Serial and without retries: a flaky flow should show up as red, not be
-      # hidden by a second attempt.
-      - name: Run iOS UI tests
+      # The workflow UI tests (BissbilanzUITests): whole flows tapped through the
+      # app in Local mode on an in-memory store, so no server is needed. On the
+      # products and simulator above, and only when the iOS app itself changed:
+      # each test relaunches the app and the suite takes minutes. Serial and
+      # without retries, so a flaky flow shows up red instead of being hidden by
+      # a second attempt.
+      - name: Run iOS workflow UI tests
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
         working-directory: mobile/iosApp
         run: |
           xcodebuild test-without-building \
@@ -392,7 +353,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
 
-      - name: Upload iOS UI test results
+      - name: Upload iOS workflow UI test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -406,7 +367,7 @@ jobs:
   ios-gate:
     if: always()
     permissions: {}
-    needs: [changes, ios-build, ios-tests, ios-ui-tests]
+    needs: [changes, ios-build, ios-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
