@@ -25,7 +25,7 @@ import kotlinx.serialization.encoding.*
  * @param id
  * @param name
  * @param brand
- * @param kind
+ * @param kind food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
  * @param servingSize
  * @param servingUnit
  * @param calories
@@ -34,13 +34,68 @@ import kotlinx.serialization.encoding.*
  * @param fat
  * @param fiber
  * @param ingredientsText
+ * @param userId
+ * @param saturatedFat
+ * @param monounsaturatedFat
+ * @param polyunsaturatedFat
+ * @param transFat
+ * @param cholesterol
+ * @param omega3
+ * @param omega6
+ * @param sugar
+ * @param addedSugars
+ * @param sugarAlcohols
+ * @param starch
+ * @param sodium
+ * @param potassium
+ * @param calcium
+ * @param iron
+ * @param magnesium
+ * @param phosphorus
+ * @param zinc
+ * @param copper
+ * @param manganese
+ * @param selenium
+ * @param iodine
+ * @param fluoride
+ * @param chromium
+ * @param molybdenum
+ * @param chloride
+ * @param vitaminA
+ * @param vitaminC
+ * @param vitaminD
+ * @param vitaminE
+ * @param vitaminK
+ * @param vitaminB1
+ * @param vitaminB2
+ * @param vitaminB3
+ * @param vitaminB5
+ * @param vitaminB6
+ * @param vitaminB7
+ * @param vitaminB9
+ * @param vitaminB12
+ * @param caffeine
+ * @param alcohol
+ * @param water
+ * @param salt
+ * @param barcode
+ * @param isFavorite
+ * @param nutriScore
+ * @param novaGroup
+ * @param additives
+ * @param imageUrl
+ * @param offCheckedAt
+ * @param createdAt
+ * @param updatedAt
+ * @param serverModifiedAt
  */
 @Serializable
 data class SupplementBackingFood(
     @SerialName(value = "id") @Required val id: kotlin.String,
     @SerialName(value = "name") @Required val name: kotlin.String,
     @SerialName(value = "brand") @Required val brand: kotlin.String?,
-    @SerialName(value = "kind") @Required val kind: SupplementBackingFood.Kind,
+    // food for a regular food; supplement for a backing food the server created for a supplement ingredient. Unknown values should be treated like food.
+    @SerialName(value = "kind") @Required val kind: kotlin.String,
     @SerialName(value = "servingSize") @Required val servingSize: kotlin.Double,
     @SerialName(value = "servingUnit") @Required val servingUnit: kotlin.String,
     @SerialName(value = "calories") @Required val calories: kotlin.Double,
@@ -49,20 +104,58 @@ data class SupplementBackingFood(
     @SerialName(value = "fat") @Required val fat: kotlin.Double,
     @SerialName(value = "fiber") @Required val fiber: kotlin.Double,
     @SerialName(value = "ingredientsText") val ingredientsText: kotlin.String? = null,
-) {
-    /**
-     *
-     *
-     * Values: food,supplement
-     */
-    @Serializable
-    enum class Kind(
-        val value: kotlin.String,
-    ) {
-        @SerialName(value = "food")
-        food("food"),
-
-        @SerialName(value = "supplement")
-        supplement("supplement"),
-    }
-}
+    @SerialName(value = "userId") val userId: kotlin.String? = null,
+    @SerialName(value = "saturatedFat") val saturatedFat: kotlin.Double? = null,
+    @SerialName(value = "monounsaturatedFat") val monounsaturatedFat: kotlin.Double? = null,
+    @SerialName(value = "polyunsaturatedFat") val polyunsaturatedFat: kotlin.Double? = null,
+    @SerialName(value = "transFat") val transFat: kotlin.Double? = null,
+    @SerialName(value = "cholesterol") val cholesterol: kotlin.Double? = null,
+    @SerialName(value = "omega3") val omega3: kotlin.Double? = null,
+    @SerialName(value = "omega6") val omega6: kotlin.Double? = null,
+    @SerialName(value = "sugar") val sugar: kotlin.Double? = null,
+    @SerialName(value = "addedSugars") val addedSugars: kotlin.Double? = null,
+    @SerialName(value = "sugarAlcohols") val sugarAlcohols: kotlin.Double? = null,
+    @SerialName(value = "starch") val starch: kotlin.Double? = null,
+    @SerialName(value = "sodium") val sodium: kotlin.Double? = null,
+    @SerialName(value = "potassium") val potassium: kotlin.Double? = null,
+    @SerialName(value = "calcium") val calcium: kotlin.Double? = null,
+    @SerialName(value = "iron") val iron: kotlin.Double? = null,
+    @SerialName(value = "magnesium") val magnesium: kotlin.Double? = null,
+    @SerialName(value = "phosphorus") val phosphorus: kotlin.Double? = null,
+    @SerialName(value = "zinc") val zinc: kotlin.Double? = null,
+    @SerialName(value = "copper") val copper: kotlin.Double? = null,
+    @SerialName(value = "manganese") val manganese: kotlin.Double? = null,
+    @SerialName(value = "selenium") val selenium: kotlin.Double? = null,
+    @SerialName(value = "iodine") val iodine: kotlin.Double? = null,
+    @SerialName(value = "fluoride") val fluoride: kotlin.Double? = null,
+    @SerialName(value = "chromium") val chromium: kotlin.Double? = null,
+    @SerialName(value = "molybdenum") val molybdenum: kotlin.Double? = null,
+    @SerialName(value = "chloride") val chloride: kotlin.Double? = null,
+    @SerialName(value = "vitaminA") val vitaminA: kotlin.Double? = null,
+    @SerialName(value = "vitaminC") val vitaminC: kotlin.Double? = null,
+    @SerialName(value = "vitaminD") val vitaminD: kotlin.Double? = null,
+    @SerialName(value = "vitaminE") val vitaminE: kotlin.Double? = null,
+    @SerialName(value = "vitaminK") val vitaminK: kotlin.Double? = null,
+    @SerialName(value = "vitaminB1") val vitaminB1: kotlin.Double? = null,
+    @SerialName(value = "vitaminB2") val vitaminB2: kotlin.Double? = null,
+    @SerialName(value = "vitaminB3") val vitaminB3: kotlin.Double? = null,
+    @SerialName(value = "vitaminB5") val vitaminB5: kotlin.Double? = null,
+    @SerialName(value = "vitaminB6") val vitaminB6: kotlin.Double? = null,
+    @SerialName(value = "vitaminB7") val vitaminB7: kotlin.Double? = null,
+    @SerialName(value = "vitaminB9") val vitaminB9: kotlin.Double? = null,
+    @SerialName(value = "vitaminB12") val vitaminB12: kotlin.Double? = null,
+    @SerialName(value = "caffeine") val caffeine: kotlin.Double? = null,
+    @SerialName(value = "alcohol") val alcohol: kotlin.Double? = null,
+    @SerialName(value = "water") val water: kotlin.Double? = null,
+    @SerialName(value = "salt") val salt: kotlin.Double? = null,
+    @SerialName(value = "barcode") val barcode: kotlin.String? = null,
+    @SerialName(value = "isFavorite") val isFavorite: kotlin.Boolean? = null,
+    @SerialName(value = "nutriScore") val nutriScore: kotlin.String? = null,
+    @SerialName(value = "novaGroup") val novaGroup: kotlin.Int? = null,
+    @SerialName(value = "additives") val additives: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName(value = "imageUrl") val imageUrl: kotlin.String? = null,
+    @SerialName(value = "offCheckedAt") val offCheckedAt: kotlin.String? = null,
+    @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
+    @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,
+    @SerialName(value = "serverModifiedAt") val serverModifiedAt: kotlin.String? = null,
+)

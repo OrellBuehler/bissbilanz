@@ -13,8 +13,8 @@ private final class SyncFixtureBundleToken {}
 /// same payloads through their repository refresh: the store must hold exactly as many
 /// rows as the fixture (a row whose stored JSON no longer decodes is dropped silently by
 /// the `compactMap` reads), and every field the server sent must come back from the
-/// stored model, encoded the way `LocalStoreCoding` stores it, unless the spec does not
-/// declare it (the case's `undocumented` list) or `notStored` gives the reason. Each
+/// stored model, encoded the way `LocalStoreCoding` stores it, unless `notStored` gives
+/// the reason (the generator fails on a field the spec does not declare). Each
 /// generated error response (404, 409, 400) goes through the real `SyncManager` drain.
 /// The web (`tests/shared-fixtures/sync-payloads.test.ts`) and Android
 /// (`SyncPayloadFixturesTest`, `SyncRefreshFixturesTest`, `SyncWriteFixturesTest`)
@@ -28,7 +28,6 @@ struct SyncFixtureTests {
         let count: Int
         let request: [String: Any]
         let headers: [String: String]
-        let undocumented: [String]
         let body: Any
 
         var path: [String: String] {
@@ -80,7 +79,6 @@ struct SyncFixtureTests {
                 count: (raw["count"] as? NSNumber)?.intValue ?? -1,
                 request: raw["request"] as? [String: Any] ?? [:],
                 headers: raw["headers"] as? [String: String] ?? [:],
-                undocumented: raw["undocumented"] as? [String] ?? [],
                 body: raw["body"] ?? NSNull()
             ))
         }
@@ -232,11 +230,12 @@ struct SyncFixtureTests {
         let rows: [Any]
     }
 
-    /// Fields a repository does not keep, as "Model:path", each with its reason. Keys the
-    /// spec does not declare need no entry: they come from the case's `undocumented` list.
+    /// Fields a repository does not keep, as "Model:path", each with its reason.
     private static let notStored: [String: String] = [
         "Goals:userId": "the goals row is the signed-in user's own",
-        "Goals:updatedAt": "goals carry no last-write-wins stamp locally; the queue stamps the edit time"
+        "Goals:updatedAt": "goals carry no last-write-wins stamp locally; the queue stamps the edit time",
+        "Supplement:lastRemindedAt": "the server's web push marker; the app schedules its own notifications and never sends it",
+        "Reminder:lastRemindedAt": "the server's web push marker; the app schedules its own notifications and never sends it"
     ]
 
     private static func encoded(_ value: some Encodable) throws -> Any {
@@ -359,22 +358,15 @@ struct SyncFixtureTests {
     ) -> [String] {
         let value = (fixtureCase.body as? [String: Any])?[stored.key]
         let sent: [Any]
-        let prefix: String
         if let list = value as? [Any] {
             sent = list
-            prefix = "\(stored.key)[]."
         } else if let value, !(value is NSNull) {
             sent = [value]
-            prefix = "\(stored.key)."
         } else {
             sent = []
-            prefix = "\(stored.key)."
         }
-        var skip = Set(fixtureCase.undocumented.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
         let modelPrefix = "\(stored.model):"
-        for key in notStored.keys where key.hasPrefix(modelPrefix) {
-            skip.insert(String(key.dropFirst(modelPrefix.count)))
-        }
+        let skip = Set(notStored.keys.filter { $0.hasPrefix(modelPrefix) }.map { String($0.dropFirst(modelPrefix.count)) })
         var out: [String] = []
         for item in sent {
             let id = rowId(item, stored.model)
@@ -412,6 +404,43 @@ struct SyncFixtureTests {
             }
         }
         #expect(failures.isEmpty, "Swift cannot decode the sync fixtures:\n\(failures.joined(separator: "\n"))")
+    }
+
+    /// `value` with every `kind` key set to `kind`.
+    private static func withKind(_ value: Any, _ kind: String) -> Any {
+        if let object = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (key, item) in object {
+                out[key] = key == "kind" ? kind : withKind(item, kind)
+            }
+            return out
+        }
+        if let list = value as? [Any] {
+            return list.map { withKind($0, kind) }
+        }
+        return value
+    }
+
+    private static func json(_ value: Any) throws -> String {
+        try String(decoding: JSONSerialization.data(withJSONObject: value), as: UTF8.self)
+    }
+
+    @Test("A food page and a supplement list with an unknown food kind still decode every row")
+    func unknownFoodKindDecodes() async throws {
+        let harness = try RepositoryHarness()
+        let foods = try Self.serverCase("sync-response-get-api-foods.json", "list")
+        let foodsPayload = try Self.json(Self.withKind(foods.body, "something-new"))
+        harness.stub("GET", "/api/foods", json: foodsPayload)
+        let page = try await harness.api.getFoodsDelta(limit: 3).foods
+        #expect(page.count == foods.count)
+        #expect(page.allSatisfy { $0.kind == "something-new" })
+
+        let supplements = try Self.serverCase("sync-response-get-api-supplements.json", "all")
+        let supplementsPayload = try Self.json(Self.withKind(supplements.body, "something-new"))
+        harness.stub("GET", "/api/supplements", json: supplementsPayload)
+        let list = try await harness.api.getSupplements(all: true)
+        #expect(list.count == supplements.count)
+        #expect(list.flatMap(\.ingredients).allSatisfy { $0.food.kind == "something-new" })
     }
 
     @Test("Refreshing a synced table from a fixture stores every row and every field the server sent")

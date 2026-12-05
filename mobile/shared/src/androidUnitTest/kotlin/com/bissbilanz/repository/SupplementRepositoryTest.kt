@@ -5,7 +5,6 @@ import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.api.generated.model.Supplement
-import com.bissbilanz.api.generated.model.SupplementBackingFood
 import com.bissbilanz.api.generated.model.SupplementCreate
 import com.bissbilanz.api.generated.model.SupplementIngredientInput
 import com.bissbilanz.api.generated.model.SupplementsListResponse
@@ -158,7 +157,7 @@ class SupplementRepositoryTest {
             assertEquals("temp_f1", ingredient.foodId)
             assertEquals(2.0, ingredient.servings)
             assertEquals("Vitamin D Drops", ingredient.food.name)
-            assertEquals(SupplementBackingFood.Kind.food, ingredient.food.kind)
+            assertEquals("food", ingredient.food.kind)
         }
 
     @Test

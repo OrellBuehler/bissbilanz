@@ -890,8 +890,7 @@
 				"SupplementsListResponse.full.enum-supplements-0-scheduleType-weekly.json",
 				"SupplementsListResponse.full.enum-supplements-0-scheduleType-specific-days.json",
 				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-noon.json",
-				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-evening.json",
-				"SupplementsListResponse.full.enum-supplements-0-ingredients-0-food-kind-supplement.json"
+				"SupplementsListResponse.full.enum-supplements-0-timeOfDay-evening.json"
 			],
 			"full": "SupplementsListResponse.full.json",
 			"minimal": "SupplementsListResponse.minimal.json",

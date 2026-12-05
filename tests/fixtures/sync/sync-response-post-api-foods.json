@@ -30,7 +30,6 @@
 			},
 			"status": 201,
 			"count": 1,
-			"undocumented": ["food.kind"],
 			"body": {
 				"food": {
 					"id": "c0000000-0000-4000-8000-000000000001",
@@ -120,7 +119,6 @@
 			},
 			"status": 201,
 			"count": 1,
-			"undocumented": ["food.kind"],
 			"body": {
 				"food": {
 					"id": "c0000000-0000-4000-8000-000000000001",
@@ -225,7 +223,7 @@
 					"userId": "0000000a-0000-4000-8000-000000000001",
 					"name": "Haferdrink 🌾",
 					"brand": "Oatly",
-					"kind": "food",
+					"kind": "zz_future_value",
 					"servingSize": 250,
 					"servingUnit": "ml",
 					"calories": 115,
