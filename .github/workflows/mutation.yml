@@ -1,8 +1,8 @@
 name: Mutation Testing
 
 # Report-only: surviving mutants show where the unit tests would not notice a change
-# in nutrient, recipe-math or offline-queue code. Never run on pull requests (a full
-# run takes well over an hour) and never gates anything.
+# in nutrient, macro, maintenance, recipe-math or offline-queue code. Never run on pull
+# requests (a full run takes well over an hour) and never gates anything.
 on:
   workflow_dispatch:
   schedule:
