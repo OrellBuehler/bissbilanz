@@ -31,7 +31,7 @@ struct CalorieRingComplicationView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        CalorieComplicationContent(snapshot: entry.snapshot, family: family)
+        CalorieComplicationContent(snapshot: entry.snapshot, family: family, isStale: entry.isStale)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
