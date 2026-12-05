@@ -22,6 +22,8 @@ export type NutrientDef = {
 	i18nKey: string;
 };
 
+// Stryker disable all: evaluated once on import, which Stryker's vitest runner cannot test reliably
+
 // ── Fat Breakdown ──────────────────────────────────────────────
 export const FAT_BREAKDOWN_NUTRIENTS: NutrientDef[] = [
 	{
@@ -460,6 +462,7 @@ export const CATEGORY_I18N_KEYS: Record<NutrientCategory, string> = {
 
 /** Default visible nutrients (shown by default before user customizes) */
 export const DEFAULT_VISIBLE_NUTRIENTS: string[] = ALL_NUTRIENT_KEYS;
+// Stryker restore all
 
 /** Pick all nutrient keys from a source object, defaulting missing values to null. */
 export function pickNutrients(src: Record<string, unknown>): Record<string, unknown> {
@@ -509,6 +512,7 @@ export function getCategoryLabel(
  * mineral fields all at 0 (bread, skyr, cream cheese), starch was 0 in 32 of 33
  * records that had it, and caffeine and alcohol were 0 wherever present.
  */
+// Stryker disable all: evaluated once on import, which Stryker's vitest runner cannot test reliably
 export const ZERO_RELIABLE_KEYS: ReadonlySet<string> = new Set([
 	'saturatedFat',
 	'transFat',
@@ -517,6 +521,8 @@ export const ZERO_RELIABLE_KEYS: ReadonlySet<string> = new Set([
 	'sodium',
 	'salt'
 ]);
+// Stryker restore all
 
+// Stryker disable next-line ArrowFunction: replaced on import, which Stryker's vitest runner cannot test reliably
 export const isUnreliableZero = (key: string, value: unknown): boolean =>
 	value === 0 && !ZERO_RELIABLE_KEYS.has(key);

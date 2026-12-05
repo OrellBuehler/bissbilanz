@@ -17,6 +17,7 @@ export const servingUnitValues = [
 ] as const;
 export type ServingUnit = (typeof servingUnitValues)[number];
 
+// Stryker disable all: evaluated once on import, which Stryker's vitest runner cannot test reliably
 export const servingUnitSchema = z.enum(servingUnitValues).meta({ id: 'ServingUnit' });
 
 export type UnitDimension = 'mass' | 'volume';
@@ -40,9 +41,12 @@ const UNIT_BASE: Record<ServingUnit, { dimension: UnitDimension; unitsPerBase: n
 	tbsp: { dimension: 'volume', unitsPerBase: 15 },
 	tsp: { dimension: 'volume', unitsPerBase: 5 }
 };
+// Stryker restore all
 
+// Stryker disable next-line ArrowFunction: replaced on import, which Stryker's vitest runner cannot test reliably
 export const unitDimension = (unit: ServingUnit): UnitDimension => UNIT_BASE[unit].dimension;
 
+// Stryker disable next-line ArrowFunction: replaced on import, which Stryker's vitest runner cannot test reliably
 export const isSameUnitDimension = (a: ServingUnit, b: ServingUnit): boolean =>
 	unitDimension(a) === unitDimension(b);
 

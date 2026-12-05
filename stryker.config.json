@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
 	"testRunner": "vitest",
-	"plugins": ["@stryker-mutator/vitest-runner", "./scripts/stryker-module-level-ignorer.mjs"],
+	"plugins": ["@stryker-mutator/vitest-runner"],
 	"vitest": { "configFile": "vitest.config.ts" },
 	"mutate": [
 		"src/lib/nutrients.ts",
@@ -28,7 +28,6 @@
 		".worktrees",
 		"static/ocr"
 	],
-	"ignorers": ["module-level"],
 	"ignoreStatic": true,
 	"disableBail": true,
 	"reporters": ["html", "clear-text", "progress"],
