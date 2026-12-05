@@ -426,5 +426,6 @@ private struct LogFoodPlusButton: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.logFood)
+        .accessibilityIdentifier("tab.logFood")
     }
 }

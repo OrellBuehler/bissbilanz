@@ -218,6 +218,7 @@ struct LedgerStepper: View {
         .accessibilityElement(children: entry == nil ? .ignore : .contain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue ?? value)
+        .accessibilityIdentifier("stepper")
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: if canIncrement { onIncrement() }
@@ -243,6 +244,7 @@ struct LedgerStepper: View {
         .buttonStyle(.ledgerPress)
         .disabled(!enabled)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("stepper.\(systemImage)")
     }
 }
 

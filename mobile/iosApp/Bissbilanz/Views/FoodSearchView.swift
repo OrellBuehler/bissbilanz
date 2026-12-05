@@ -1054,6 +1054,7 @@ private struct FoodPickerSearchRow: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
+                        .accessibilityIdentifier("foodSearch.field")
                     if !query.isEmpty {
                         Button {
                             query = ""

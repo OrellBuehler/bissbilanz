@@ -117,6 +117,12 @@ struct BarcodeScannerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         .task {
+            #if DEBUG
+            if let barcode = UITestLaunch.scannedBarcode {
+                handleBarcode(barcode)
+                return
+            }
+            #endif
             cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
             if cameraPermission == .notDetermined {
                 let granted = await AVCaptureDevice.requestAccess(for: .video)

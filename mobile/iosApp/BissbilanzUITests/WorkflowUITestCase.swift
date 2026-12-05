@@ -1,0 +1,321 @@
+import Foundation
+import XCTest
+
+/// A whole user workflow tapped through the app. Every test launches a fresh Debug build in
+/// Local mode on an in-memory store holding only the foods it passes (`UITestLaunch` in the
+/// app), so no test sees another's data and no server is involved. Elements are found by the
+/// accessibility identifiers the app sets (`tab.*`, `macroColumn.*`, `today.meal.*`,
+/// `stepper*`, `foodSearch.field`, `fasting.*`) or by their English labels, the app being
+/// launched in English.
+@MainActor
+class WorkflowUITestCase: XCTestCase {
+    let app = XCUIApplication()
+
+    nonisolated static let timeout: TimeInterval = 20
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    // MARK: Launch
+
+    func launch(fresh: Bool = false, foods: [TestFood] = [], scannedBarcode: String? = nil) throws {
+        app.launchArguments = ["-ui_test_mode", fresh ? "fresh" : "local", "-app_locale", "en"]
+        let records = try JSONSerialization.data(withJSONObject: foods.map(\.record))
+        app.launchEnvironment["UI_TEST_FOODS"] = String(decoding: records, as: UTF8.self)
+        if let scannedBarcode {
+            app.launchEnvironment["UI_TEST_SCANNED_BARCODE"] = scannedBarcode
+        }
+        app.launch()
+    }
+
+    // MARK: Finding and waiting
+
+    /// The first element carrying the accessibility identifier [identifier], whatever its type.
+    func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    func element(matching predicate: NSPredicate) -> XCUIElement {
+        app.descendants(matching: .any).matching(predicate).firstMatch
+    }
+
+    func button(labelStartingWith prefix: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    func button(labeled label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    @discardableResult
+    func waitFor(
+        _ element: XCUIElement,
+        _ description: String,
+        timeout: TimeInterval = WorkflowUITestCase.timeout,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIElement {
+        if !element.waitForExistence(timeout: timeout) {
+            fail("\(description) to appear", timeout: timeout, file: file, line: line)
+        }
+        return element
+    }
+
+    func waitUntilGone(
+        _ element: XCUIElement,
+        _ description: String,
+        timeout: TimeInterval = WorkflowUITestCase.timeout,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        if !element.waitForNonExistence(timeout: timeout) {
+            fail("\(description) to go away", timeout: timeout, file: file, line: line)
+        }
+    }
+
+    func tap(_ element: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(element, description, file: file, line: line)
+        element.tap()
+    }
+
+    /// Swipes up until [element] can be tapped, for rows further down a long screen.
+    func scrollTo(_ element: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
+        var swipes = 0
+        while !(element.exists && element.isHittable), swipes < 10 {
+            app.swipeUp()
+            swipes += 1
+        }
+        if !(element.exists && element.isHittable) {
+            fail("\(description) to scroll into view", timeout: 0, file: file, line: line)
+        }
+    }
+
+    private func fail(_ what: String, timeout: TimeInterval, file: StaticString, line: UInt) {
+        XCTFail("Waited \(Int(timeout)) s for \(what). Screen:\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    // MARK: Typing
+
+    func type(_ text: String, into field: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(field, description, file: file, line: line)
+        field.typeText(text)
+    }
+
+    /// Replaces what [field] holds with [text]. The tap lands at the field's trailing end, so the
+    /// caret sits after the old text whichever way the field aligns it. An empty field reports its
+    /// placeholder as its value; deleting that many characters from it changes nothing.
+    func replace(_ field: XCUIElement, with text: String, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(field, description, file: file, line: line)
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+        XCTAssertEqual(field.value as? String, text, "\(description) should hold \(text)", file: file, line: line)
+    }
+
+    // MARK: Navigation
+
+    func openTab(_ id: String) {
+        tap(element("tab.\(id)"), "the \(id) tab")
+    }
+
+    func awaitToday() {
+        waitFor(element("tab.home"), "the tab bar")
+        waitFor(element(matching: NSPredicate(format: "label CONTAINS %@", " eaten")), "Today's headline")
+    }
+
+    /// From the More tab, the screen whose row reads [label]. More is a list, so a row further
+    /// down only exists once it is scrolled near.
+    func openFromMore(_ label: String) {
+        openTab("settings")
+        let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, "\(label),")).firstMatch
+        scrollTo(row, "the \(label) row in More")
+        row.tap()
+    }
+
+    func back() {
+        tap(app.navigationBars.buttons.element(boundBy: 0), "the back button")
+    }
+
+    // MARK: Foods
+
+    /// Creates [food] through the Foods tab's create menu, leaving the serving at its 100 g default.
+    func createFood(_ food: TestFood) {
+        openTab("foods")
+        tap(button(labeled: "Create"), "the Foods create menu")
+        tap(button(labeled: "Create Food"), "Create Food in the menu")
+        type(food.name, into: app.textFields["Name"], "the food's name field")
+        fillMacros(food, replacing: false)
+        tap(button(labeled: "Save"), "Save on the food form")
+        waitUntilGone(app.textFields["Calories (kcal)"], "the food form")
+    }
+
+    func fillMacros(_ food: TestFood, replacing: Bool) {
+        let fields = [
+            ("Calories (kcal)", food.calories),
+            ("Protein (g)", food.protein),
+            ("Carbs (g)", food.carbs),
+            ("Fat (g)", food.fat),
+            ("Fiber (g)", food.fiber),
+        ]
+        for (label, value) in fields {
+            let field = app.textFields[label]
+            if replacing {
+                replace(field, with: number(value), "the \(label) field")
+            } else {
+                type(number(value), into: field, "the \(label) field")
+            }
+        }
+    }
+
+    // MARK: Log food
+
+    func openLogFood() {
+        tap(element("tab.logFood"), "the Log food button")
+        waitFor(app.textFields["foodSearch.field"], "the Log food search field")
+    }
+
+    /// Switches the open Log food sheet to [meal] through the meal menu of its header.
+    func chooseMeal(_ meal: String) {
+        tap(element(matching: NSPredicate(format: "label == %@", "Meal")), "the meal menu")
+        tap(button(labeled: meal), "\(meal) in the meal menu")
+        waitFor(element(matching: NSPredicate(format: "label == %@ AND value == %@", "Meal", meal)), "the meal menu to read \(meal)")
+    }
+
+    /// Finds [food] under All foods, opens its row, steps to [servings] and adds them.
+    func logFromSearch(_ food: TestFood, servings: Double) {
+        type(food.name, into: app.textFields["foodSearch.field"], "the Log food search field")
+        tap(button(labeled: "All foods"), "the All foods tab")
+        tap(button(labelStartingWith: "\(food.name), "), "the row of \(food.name)")
+        let stepper = waitFor(element("stepper"), "the servings stepper")
+        for _ in 0 ..< Int(((servings - 1) / 0.25).rounded()) {
+            stepper.increment()
+        }
+        tap(button(labeled: "Add \(number(food.servingSize * servings)) g"), "Add for \(number(servings)) servings")
+    }
+
+    func closeLogFood() {
+        tap(button(labeled: "Close"), "Close on Log food")
+        waitUntilGone(app.textFields["foodSearch.field"], "the Log food sheet")
+    }
+
+    /// The "Log to <meal>" button of a log form, and the meal it names.
+    func logToButton() -> (button: XCUIElement, meal: String) {
+        let logButton = waitFor(button(labelStartingWith: "Log to "), "the Log to button")
+        return (logButton, String(logButton.label.dropFirst("Log to ".count)))
+    }
+
+    // MARK: Today
+
+    /// Waits for Today's headline and macro columns to show [expected], each rounded the way the app rounds.
+    func awaitDayTotals(_ expected: Totals, file: StaticString = #filePath, line: UInt = #line) {
+        let eaten = NSPredicate(format: "label MATCHES %@", "(?s)(.*[^0-9])?\(whole(expected.calories)) eaten.*")
+        waitFor(element(matching: eaten), "Today to read \(whole(expected.calories)) eaten", file: file, line: line)
+        let columns = [
+            ("protein", expected.protein),
+            ("carbs", expected.carbs),
+            ("fat", expected.fat),
+            ("fiber", expected.fiber),
+        ]
+        for (id, value) in columns {
+            let column = NSPredicate(format: "identifier == %@ AND value BEGINSWITH %@", "macroColumn.\(id)", "\(whole(value)) of ")
+            waitFor(element(matching: column), "Today's \(id) column to read \(whole(value))", file: file, line: line)
+        }
+    }
+
+    func mealOnToday(_ meal: String, containing name: String) -> XCUIElement {
+        element(matching: NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "today.meal.\(meal)", name))
+    }
+
+    /// A row of the day log: its label starts with the entry's name and names its calories.
+    func dayLogRow(_ name: String, calories: Double) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND label CONTAINS %@",
+            "\(name), ",
+            ", \(whole(calories)) calories,"
+        )).firstMatch
+    }
+
+    // MARK: Numbers
+
+    /// A figure as the app shows it: rounded to a whole number.
+    func whole(_ value: Double) -> String {
+        String(Int(value.rounded()))
+    }
+
+    /// An amount as typed into a field or shown on a button: whole numbers bare, else one decimal.
+    func number(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+    }
+}
+
+struct TestFood {
+    let name: String
+    var servingSize: Double = 100
+    let calories: Double
+    let protein: Double
+    let carbs: Double
+    let fat: Double
+    let fiber: Double
+    var barcode: String?
+
+    func totals(_ servings: Double) -> Totals {
+        Totals(
+            calories: calories * servings,
+            protein: protein * servings,
+            carbs: carbs * servings,
+            fat: fat * servings,
+            fiber: fiber * servings
+        )
+    }
+
+    /// The food as the app stores it, for `UI_TEST_FOODS`.
+    var record: [String: Any] {
+        var record: [String: Any] = [:]
+        record["id"] = "ui-test-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))"
+        record["userId"] = "local"
+        record["name"] = name
+        record["servingSize"] = servingSize
+        record["servingUnit"] = "g"
+        record["calories"] = calories
+        record["protein"] = protein
+        record["carbs"] = carbs
+        record["fat"] = fat
+        record["fiber"] = fiber
+        record["isFavorite"] = false
+        if let barcode {
+            record["barcode"] = barcode
+        }
+        return record
+    }
+}
+
+struct Totals {
+    var calories: Double
+    var protein: Double
+    var carbs: Double
+    var fat: Double
+    var fiber: Double
+
+    static let zero = Totals(calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0)
+
+    static func + (lhs: Totals, rhs: Totals) -> Totals {
+        Totals(
+            calories: lhs.calories + rhs.calories,
+            protein: lhs.protein + rhs.protein,
+            carbs: lhs.carbs + rhs.carbs,
+            fat: lhs.fat + rhs.fat,
+            fiber: lhs.fiber + rhs.fiber
+        )
+    }
+
+    static func / (lhs: Totals, divisor: Double) -> Totals {
+        Totals(
+            calories: lhs.calories / divisor,
+            protein: lhs.protein / divisor,
+            carbs: lhs.carbs / divisor,
+            fat: lhs.fat / divisor,
+            fiber: lhs.fiber / divisor
+        )
+    }
+}

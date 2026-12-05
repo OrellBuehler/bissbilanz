@@ -38,6 +38,7 @@ jobs:
       pull-requests: read
     outputs:
       relevant: ${{ github.event_name == 'push' || steps.filter.outputs.relevant == 'true' }}
+      ios: ${{ steps.filter.outputs.ios == 'true' }}
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
@@ -48,6 +49,10 @@ jobs:
               - 'mobile/**'
               - 'tests/fixtures/shared/**'
               - 'analytics-parity/**'
+              - '.github/workflows/mobile-ios.yml'
+              - '.github/actions/ios-setup/**'
+            ios:
+              - 'mobile/iosApp/**'
               - '.github/workflows/mobile-ios.yml'
               - '.github/actions/ios-setup/**'
 
@@ -233,7 +238,8 @@ jobs:
       # and recorded requests in process-wide statics.
       #
       # -only-testing:BissbilanzTests excludes BissbilanzIntentsUITests (run
-      # separately below): "Build iOS tests" above already built both via the
+      # separately below) and BissbilanzUITests (the ios-ui-tests job):
+      # "Build iOS tests" above already built them via the
       # scheme's Test action, but a UI test relaunches the whole app per test
       # method, and this step's 3x retry-on-failure would triple that cost for
       # a much newer, less-proven test surface.
@@ -304,12 +310,96 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The workflow UI tests (BissbilanzUITests): whole flows tapped through the app in
+  # Local mode on an in-memory store, so no server is needed on the runner. Beside
+  # ios-tests rather than in it, so the two run at once, and only when the iOS app
+  # itself changed: each test relaunches the app and the suite takes minutes.
+  ios-ui-tests:
+    needs: [changes, ios-build]
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up the Xcode runner
+        uses: ./.github/actions/ios-setup
+
+      - name: Download shared simulator framework
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-shared-framework-sim
+          path: mobile/shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework
+
+      - name: Stage shared framework for Xcode
+        run: |
+          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
+          mkdir -p "$DEST"
+          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
+
+      - name: Generate Xcode project
+        working-directory: mobile/iosApp
+        run: xcodegen generate
+
+      - name: Build iOS UI tests
+        working-directory: mobile/iosApp
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+             | select(.key | test("iOS"))
+             | .value[]
+             | select(.name | startswith("iPhone"))
+             | .udid] | last')
+          if [ -z "$DEVICE_ID" ] || [ "$DEVICE_ID" = "null" ]; then
+            echo "No iPhone simulator available" >&2
+            exit 1
+          fi
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      # Serial and without retries: a flaky flow should show up as red, not be
+      # hidden by a second attempt.
+      - name: Run iOS UI tests
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -only-testing:BissbilanzUITests \
+            -resultBundlePath UITestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      - name: Upload iOS UI test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-ui-test-results
+          path: mobile/iosApp/UITestResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Always-reporting required check. Skipped jobs (draft PR, no relevant paths)
   # count as passing; a failed or cancelled one fails the gate.
   ios-gate:
     if: always()
     permissions: {}
-    needs: [changes, ios-build, ios-tests]
+    needs: [changes, ios-build, ios-tests, ios-ui-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -441,6 +441,7 @@ struct DashboardView: View {
                             MealLedgerRows(entries: mealEntries)
                         }
                         .buttonStyle(.ledgerPress)
+                        .accessibilityIdentifier("today.meal.\(meal)")
                     }
                 }
             }
