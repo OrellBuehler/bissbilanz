@@ -1295,27 +1295,51 @@ class FoodRepositoryTest {
             log("e4", "c", "2024-01-16", "2024-01-15T09:00:00.000Z")
             log("e5", "e", "2024-01-13", null, eatenAt = "2024-01-13T10:00:00Z")
             log("e6", "d", "2024-01-13", "2024-01-13T10:00:00Z")
-            // A row cached before entries kept their log time falls back to its date.
-            db.userDataDatabaseQueries.insertEntry(
-                "e7",
-                "2024-01-14",
-                "Lunch",
-                1.0,
-                "f",
-                null,
-                null,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                "{}",
-                null,
-            )
+            // A row without any log time falls back to its date.
+            legacyRow(Entry(id = "e7", foodId = "f", date = "2024-01-14", mealType = "Lunch", servings = 1.0))
 
             assertEquals(listOf("b", "c", "a", "f", "d", "e"), repository.localRecentFoods(10).map { it.id })
             assertEquals(listOf("b", "c"), repository.localRecentFoods(2).map { it.id })
         }
+
+    @Test
+    fun entriesCachedBeforeTheLogTimeColumnTakeItFromTheirJson() =
+        runTest {
+            listOf("a", "b").forEach { seedFoodInCache(TestFixtures.food(id = it, name = it)) }
+            log("e1", "a", "2024-01-15", "2024-01-15T12:00:00.000Z")
+            legacyRow(
+                Entry(
+                    id = "e2",
+                    foodId = "b",
+                    date = "2024-01-15",
+                    mealType = "Dinner",
+                    servings = 1.0,
+                    createdAt = "2024-01-15T18:00:00.000Z",
+                ),
+            )
+
+            assertEquals(listOf("b", "a"), repository.localRecentFoods(10).map { it.id })
+            assertEquals(emptyList(), db.userDataDatabaseQueries.selectEntriesWithoutLoggedAt().executeAsList())
+        }
+
+    /** A row as it was cached before `CachedEntry.loggedAt` existed. */
+    private fun legacyRow(entry: Entry) =
+        db.userDataDatabaseQueries.insertEntry(
+            entry.id,
+            entry.date,
+            entry.mealType,
+            entry.servings,
+            entry.foodId,
+            null,
+            null,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            json.encodeToString(entry),
+            null,
+        )
 
     private fun log(
         id: String,

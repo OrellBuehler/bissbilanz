@@ -206,6 +206,12 @@ insertEntry:
 INSERT OR REPLACE INTO CachedEntry(id, date, mealType, servings, foodId, recipeId, foodName, calories, protein, carbs, fat, fiber, jsonData, loggedAt)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+selectEntriesWithoutLoggedAt:
+SELECT id, jsonData FROM CachedEntry WHERE loggedAt IS NULL AND foodId IS NOT NULL;
+
+updateEntryLoggedAt:
+UPDATE CachedEntry SET loggedAt = ? WHERE id = ?;
+
 deleteEntry:
 DELETE FROM CachedEntry WHERE id = ?;
 

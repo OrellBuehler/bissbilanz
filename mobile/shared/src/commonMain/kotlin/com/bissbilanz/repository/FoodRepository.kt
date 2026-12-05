@@ -20,6 +20,7 @@ import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.Entry
 import com.bissbilanz.sync.ConnectivityProvider
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
@@ -338,11 +339,34 @@ class FoodRepository(
      */
     suspend fun localRecentFoods(limit: Int): List<Food> =
         withContext(ioDispatcher) {
+            if (!entryLogTimesBackfilled) {
+                backfillEntryLogTimes()
+                entryLogTimesBackfilled = true
+            }
             db.userDataDatabaseQueries
                 .selectRecentFoods(limit.toLong())
                 .executeAsList()
                 .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
         }
+
+    private var entryLogTimesBackfilled = false
+
+    /**
+     * Entries cached before `CachedEntry.loggedAt` existed (user-data migration 8) take it
+     * from their stored JSON, so the recents order holds for them as well. A rewrite of the
+     * row sets it anyway, but nothing rewrites an old day in Local mode.
+     */
+    private fun backfillEntryLogTimes() {
+        val queries = db.userDataDatabaseQueries
+        val rows = queries.selectEntriesWithoutLoggedAt().executeAsList()
+        if (rows.isEmpty()) return
+        queries.transaction {
+            for (row in rows) {
+                val loggedAt = json.decodeOrNull<Entry>(row.jsonData)?.loggedAtMillis() ?: continue
+                queries.updateEntryLoggedAt(loggedAt, row.id)
+            }
+        }
+    }
 
     suspend fun refreshRecentFoods(limit: Int = 20) {
         if (appModeManager.isLocal) {
