@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
@@ -55,6 +56,7 @@ private fun SemanticsNode.dump(): String =
         children.joinToString("") { it.dump() }
 
 /** Every window (sheets and dialogs included) as `screens/<name>.png`. */
+@OptIn(ExperimentalRoborazziApi::class)
 fun captureScreen(name: String) {
     captureScreenRoboImage("screens/$name.png")
 }
