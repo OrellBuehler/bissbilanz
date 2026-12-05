@@ -236,7 +236,21 @@ class LocalDataMigratorTest {
                     .map { it.foodId },
             )
             coVerify { api.logSupplement("srv-supp-1", "2024-01-15", any(), any()) }
-            coVerify { api.setGoals(Goals(2000.0, 150.0, 250.0, 65.0, 30.0, sodiumGoal = 2300.0, sugarGoal = 50.0)) }
+            coVerify {
+                api.setGoals(
+                    Goals(
+                        2000.0,
+                        150.0,
+                        250.0,
+                        65.0,
+                        30.0,
+                        sodiumGoal = 2300.0,
+                        sugarGoal = 50.0,
+                        targetWeightKg = 72.5,
+                        targetDate = "2025-06-01",
+                    ),
+                )
+            }
             coVerify { api.setDayProperties("2024-01-15", true) }
 
             // Local rows were re-keyed to the server ids.
@@ -1232,7 +1246,7 @@ class LocalDataMigratorTest {
     }
 
     private fun insertGoals() {
-        queries.insertGoals(2000.0, 150.0, 250.0, 65.0, 30.0, null, null, 2300.0, 50.0)
+        queries.insertGoals(2000.0, 150.0, 250.0, 65.0, 30.0, 72.5, "2025-06-01", 2300.0, 50.0)
     }
 
     private fun preferences() =

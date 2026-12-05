@@ -887,6 +887,8 @@ class LocalDataMigrator(
                 fiberGoal = row.fiberGoal,
                 sodiumGoal = row.sodiumGoal,
                 sugarGoal = row.sugarGoal,
+                targetWeightKg = row.targetWeightKg,
+                targetDate = row.targetDate,
             ),
         )
         progress(++done, total, STEP_GOALS)
