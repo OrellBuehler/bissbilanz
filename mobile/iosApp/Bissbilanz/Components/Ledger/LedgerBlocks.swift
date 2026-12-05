@@ -169,7 +169,7 @@ struct LedgerRow: View {
                     .foregroundStyle(labelColor)
                     .lineLimit(2)
                 if let suffix, !suffix.isEmpty {
-                    Text(suffix)
+                    Text(ChatNumberStyle.styled(suffix, type: .label))
                         .ledgerType(.label)
                         .foregroundStyle(Ledger.secondary)
                         .lineLimit(1)
