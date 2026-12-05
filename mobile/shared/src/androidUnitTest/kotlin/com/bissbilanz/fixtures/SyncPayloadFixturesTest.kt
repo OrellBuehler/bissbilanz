@@ -10,6 +10,7 @@ import com.bissbilanz.api.generated.model.FastingSessionResponse
 import com.bissbilanz.api.generated.model.FastingSessionsResponse
 import com.bissbilanz.api.generated.model.FavoritesResponse
 import com.bissbilanz.api.generated.model.FoodIdsResponse
+import com.bissbilanz.api.generated.model.FoodLabelsSetResponse
 import com.bissbilanz.api.generated.model.FoodResponse
 import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.GoalsResponse
@@ -17,14 +18,17 @@ import com.bissbilanz.api.generated.model.GoalsSetResponse
 import com.bissbilanz.api.generated.model.MealTypeResponse
 import com.bissbilanz.api.generated.model.MealTypesListResponse
 import com.bissbilanz.api.generated.model.PreferencesResponse
+import com.bissbilanz.api.generated.model.RecipeLabelsSetResponse
 import com.bissbilanz.api.generated.model.RecipeResponse
 import com.bissbilanz.api.generated.model.RecipesListResponse
+import com.bissbilanz.api.generated.model.ReminderResponse
 import com.bissbilanz.api.generated.model.RemindersListResponse
 import com.bissbilanz.api.generated.model.SleepEntriesResponse
 import com.bissbilanz.api.generated.model.SleepEntryResponse
 import com.bissbilanz.api.generated.model.SupplementChecklistResponse
 import com.bissbilanz.api.generated.model.SupplementHistoryResponse
 import com.bissbilanz.api.generated.model.SupplementLogResponse
+import com.bissbilanz.api.generated.model.SupplementResponse
 import com.bissbilanz.api.generated.model.SupplementsListResponse
 import com.bissbilanz.api.generated.model.WeightEntriesResponse
 import com.bissbilanz.api.generated.model.WeightEntryResponse
@@ -81,6 +85,7 @@ class SyncPayloadFixturesTest {
             "FastingSessionsResponse" to FastingSessionsResponse.serializer(),
             "FavoritesResponse" to FavoritesResponse.serializer(),
             "FoodIdsResponse" to FoodIdsResponse.serializer(),
+            "FoodLabelsSetResponse" to FoodLabelsSetResponse.serializer(),
             "FoodResponse" to FoodResponse.serializer(),
             "FoodsListResponse" to FoodsListResponse.serializer(),
             "GoalsResponse" to GoalsResponse.serializer(),
@@ -88,14 +93,17 @@ class SyncPayloadFixturesTest {
             "MealTypeResponse" to MealTypeResponse.serializer(),
             "MealTypesListResponse" to MealTypesListResponse.serializer(),
             "PreferencesResponse" to PreferencesResponse.serializer(),
+            "RecipeLabelsSetResponse" to RecipeLabelsSetResponse.serializer(),
             "RecipeResponse" to RecipeResponse.serializer(),
             "RecipesListResponse" to RecipesListResponse.serializer(),
+            "ReminderResponse" to ReminderResponse.serializer(),
             "RemindersListResponse" to RemindersListResponse.serializer(),
             "SleepEntriesResponse" to SleepEntriesResponse.serializer(),
             "SleepEntryResponse" to SleepEntryResponse.serializer(),
             "SupplementChecklistResponse" to SupplementChecklistResponse.serializer(),
             "SupplementHistoryResponse" to SupplementHistoryResponse.serializer(),
             "SupplementLogResponse" to SupplementLogResponse.serializer(),
+            "SupplementResponse" to SupplementResponse.serializer(),
             "SupplementsListResponse" to SupplementsListResponse.serializer(),
             "WeightEntriesResponse" to WeightEntriesResponse.serializer(),
             "WeightEntryResponse" to WeightEntryResponse.serializer(),
@@ -110,7 +118,7 @@ class SyncPayloadFixturesTest {
             val schema = (fixture["schema"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val cases = fixture.getValue("cases").jsonArray.map { it.jsonObject }
             if (schema == null) {
-                cases.filter { it.getValue("body") !is JsonNull }.forEach {
+                cases.filter { it.status < 300 && it.getValue("body") !is JsonNull }.forEach {
                     failures += "$file ${it.name}: a body without a schema"
                 }
                 continue

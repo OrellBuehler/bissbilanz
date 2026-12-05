@@ -10,18 +10,25 @@ private final class SyncFixtureBundleToken {}
 /// call against `StubURLProtocol` and must decode as many rows as the server sent,
 /// including the `_future` variants (unknown keys, unknown extensible-enum values) and
 /// the `_sparse` ones (every optional key left out). The synced tables then apply the
-/// same payloads through their repository refresh, and the store must hold exactly as
-/// many rows as the fixture: a row whose stored JSON no longer decodes is dropped
-/// silently by the `compactMap` reads, which is what this count catches.
+/// same payloads through their repository refresh: the store must hold exactly as many
+/// rows as the fixture (a row whose stored JSON no longer decodes is dropped silently by
+/// the `compactMap` reads), and every field the server sent must come back from the
+/// stored model, encoded the way `LocalStoreCoding` stores it, unless the spec does not
+/// declare it (the case's `undocumented` list) or `notStored` gives the reason. Each
+/// generated error response (404, 409, 400) goes through the real `SyncManager` drain.
 /// The web (`tests/shared-fixtures/sync-payloads.test.ts`) and Android
-/// (`SyncPayloadFixturesTest`) suites read the same files.
+/// (`SyncPayloadFixturesTest`, `SyncRefreshFixturesTest`, `SyncWriteFixturesTest`)
+/// suites read the same files.
 @MainActor
 struct SyncFixtureTests {
     private struct FixtureCase {
         let name: String
+        let variant: String
         let status: Int
         let count: Int
         let request: [String: Any]
+        let headers: [String: String]
+        let undocumented: [String]
         let body: Any
 
         var path: [String: String] {
@@ -42,6 +49,7 @@ struct SyncFixtureTests {
     }
 
     private struct Fixture {
+        let operation: String
         let schema: String?
         let cases: [FixtureCase]
     }
@@ -67,13 +75,16 @@ struct SyncFixtureTests {
         for raw in rawCases {
             cases.append(FixtureCase(
                 name: raw["name"] as? String ?? "?",
+                variant: raw["variant"] as? String ?? "?",
                 status: (raw["status"] as? NSNumber)?.intValue ?? 0,
                 count: (raw["count"] as? NSNumber)?.intValue ?? -1,
                 request: raw["request"] as? [String: Any] ?? [:],
+                headers: raw["headers"] as? [String: String] ?? [:],
+                undocumented: raw["undocumented"] as? [String] ?? [],
                 body: raw["body"] ?? NSNull()
             ))
         }
-        return Fixture(schema: root["schema"] as? String, cases: cases)
+        return Fixture(operation: root["operation"] as? String ?? "", schema: root["schema"] as? String, cases: cases)
     }
 
     private static func serverCase(_ file: String, _ name: String) throws -> FixtureCase {
@@ -91,7 +102,11 @@ struct SyncFixtureTests {
         let decoder = JSONDecoder()
         let payload = try fixtureCase.body is NSNull ? "" : fixtureCase.json()
         switch file {
-        case "sync-response-delete-api-entries-id.json", "sync-response-delete-api-foods-id.json":
+        case "sync-response-delete-api-entries-id.json", "sync-response-delete-api-foods-id.json",
+             "sync-response-delete-api-recipes-id.json", "sync-response-delete-api-weight-id.json",
+             "sync-response-delete-api-sleep-id.json", "sync-response-delete-api-fasts-id.json",
+             "sync-response-delete-api-supplements-id.json", "sync-response-delete-api-supplements-id-log-date.json",
+             "sync-response-delete-api-day-properties.json", "sync-response-delete-api-reminders-id.json":
             return fixtureCase.body is NSNull ? 0 : -1
         case "sync-response-get-api-foods.json":
             harness.stub("GET", "/api/foods", json: payload)
@@ -170,14 +185,22 @@ struct SyncFixtureTests {
         case "sync-response-post-api-foods.json", "sync-response-patch-api-foods-id.json":
             _ = try decoder.decode(FoodResponse.self, from: fixtureCase.data())
             return 1
-        case "sync-response-post-api-recipes.json":
+        case "sync-response-post-api-recipes.json", "sync-response-patch-api-recipes-id.json":
             _ = try decoder.decode(RecipeResponse.self, from: fixtureCase.data())
             return 1
-        case "sync-response-post-api-weight.json":
+        case "sync-response-put-api-foods-id-labels.json", "sync-response-put-api-recipes-id-labels.json":
+            return try decoder.decode(FoodLabelsSetResponse.self, from: fixtureCase.data()).labels.count
+        case "sync-response-post-api-weight.json", "sync-response-patch-api-weight-id.json":
             _ = try decoder.decode(WeightEntryResponse.self, from: fixtureCase.data())
             return 1
-        case "sync-response-post-api-sleep.json":
+        case "sync-response-post-api-sleep.json", "sync-response-patch-api-sleep-id.json":
             _ = try decoder.decode(SleepEntryResponse.self, from: fixtureCase.data())
+            return 1
+        case "sync-response-post-api-supplements.json", "sync-response-patch-api-supplements-id.json":
+            _ = try decoder.decode(SupplementResponse.self, from: fixtureCase.data())
+            return 1
+        case "sync-response-post-api-reminders.json", "sync-response-patch-api-reminders-id.json":
+            _ = try decoder.decode(ReminderResponse.self, from: fixtureCase.data())
             return 1
         case "sync-response-post-api-supplements-id-log.json":
             _ = try decoder.decode(SupplementLogResponse.self, from: fixtureCase.data())
@@ -192,7 +215,7 @@ struct SyncFixtureTests {
         case "sync-response-patch-api-preferences.json":
             _ = try decoder.decode(PreferencesResponse.self, from: fixtureCase.data())
             return 1
-        case "sync-response-post-api-fasts.json":
+        case "sync-response-post-api-fasts.json", "sync-response-patch-api-fasts-id.json":
             _ = try decoder.decode(FastingSessionResponse.self, from: fixtureCase.data())
             return 1
         default:
@@ -200,9 +223,29 @@ struct SyncFixtureTests {
         }
     }
 
-    /// Rows a repository holds after refreshing from the case into an empty store, nil
-    /// for files no repository refresh reads.
-    private func appliedCount(_ file: String, _ fixtureCase: FixtureCase) async throws -> Int? {
+    /// What a repository holds after refreshing from a case into an empty store.
+    private struct Stored {
+        /// The Swift model, the prefix of a `notStored` entry.
+        let model: String
+        /// The response key the rows come under.
+        let key: String
+        let rows: [Any]
+    }
+
+    /// Fields a repository does not keep, as "Model:path", each with its reason. Keys the
+    /// spec does not declare need no entry: they come from the case's `undocumented` list.
+    private static let notStored: [String: String] = [
+        "Goals:userId": "the goals row is the signed-in user's own",
+        "Goals:updatedAt": "goals carry no last-write-wins stamp locally; the queue stamps the edit time"
+    ]
+
+    private static func encoded(_ value: some Encodable) throws -> Any {
+        try JSONSerialization.jsonObject(with: JSONEncoder().encode(value), options: [.fragmentsAllowed])
+    }
+
+    /// The models a repository holds after refreshing from the case into an empty store,
+    /// encoded the way `LocalStoreCoding` stores them; nil for files no refresh reads.
+    private func storedRows(_ file: String, _ fixtureCase: FixtureCase) async throws -> Stored? {
         let harness = try RepositoryHarness()
         let payload = try fixtureCase.body is NSNull ? "" : fixtureCase.json()
         switch file {
@@ -211,7 +254,7 @@ struct SyncFixtureTests {
             harness.stub("GET", "/api/entries", json: payload)
             let repo = harness.entryRepository
             try await repo.refresh(date: date)
-            return repo.entries(date: date).count
+            return try Stored(model: "Entry", key: "entries", rows: repo.entries(date: date).map { try Self.encoded($0) })
         case "sync-response-get-api-foods.json":
             guard fixtureCase.query["barcode"] == nil else { return nil }
             let ids = try Self.serverCase("sync-response-get-api-foods-ids.json", fixtureCase.name == "empty" ? "empty" : "ids")
@@ -220,40 +263,132 @@ struct SyncFixtureTests {
             harness.stub("GET", "/api/foods/ids", json: idsPayload)
             let repo = harness.foodRepository
             try await repo.mirrorAll(pageSize: 1000, maxPages: 1)
-            return repo.allLocalFoods().count
+            return try Stored(model: "Food", key: "foods", rows: repo.allLocalFoods().map { try Self.encoded($0) })
         case "sync-response-get-api-recipes.json":
             harness.stub("GET", "/api/recipes", json: payload)
             let repo = harness.recipeRepository
             try await repo.refresh()
-            return repo.recipes().count
+            return try Stored(model: "Recipe", key: "recipes", rows: repo.recipes().map { try Self.encoded($0) })
         case "sync-response-get-api-weight.json":
             harness.stub("GET", "/api/weight", json: payload)
             let repo = harness.weightRepository
             try await repo.refresh()
-            return repo.entries().count
+            return try Stored(model: "WeightEntry", key: "entries", rows: repo.entries().map { try Self.encoded($0) })
         case "sync-response-get-api-sleep.json":
             harness.stub("GET", "/api/sleep", json: payload)
             let repo = harness.sleepRepository
             try await repo.refresh()
-            return repo.entries().count
+            return try Stored(model: "SleepEntry", key: "entries", rows: repo.entries().map { try Self.encoded($0) })
         case "sync-response-get-api-supplements.json":
             harness.stub("GET", "/api/supplements", json: payload)
             let repo = harness.supplementRepository
             try await repo.refresh()
-            return repo.supplements().count
+            return try Stored(model: "Supplement", key: "supplements", rows: repo.supplements().map { try Self.encoded($0) })
         case "sync-response-get-api-reminders.json":
             harness.stub("GET", "/api/reminders", json: payload)
             let repo = harness.reminderRepository
             try await repo.refresh()
-            return repo.reminders().count
+            return try Stored(model: "Reminder", key: "reminders", rows: repo.reminders().map { try Self.encoded($0) })
         case "sync-response-get-api-goals.json":
             harness.stub("GET", "/api/goals", json: payload)
             let repo = harness.goalsRepository
             try await repo.refresh()
-            return repo.goals() == nil ? 0 : 1
+            guard let goals = repo.goals() else { return Stored(model: "Goals", key: "goals", rows: []) }
+            let row = try Self.encoded(goals)
+            return Stored(model: "Goals", key: "goals", rows: [row])
         default:
             return nil
         }
+    }
+
+    private static func rowId(_ row: Any, _ model: String) -> String {
+        (row as? [String: Any])?["id"] as? String ?? model
+    }
+
+    /// Every field of `sent` that `stored` lost or changed, by path; numbers within a
+    /// relative 1e-6, null equal to absent.
+    private static func differences(
+        _ sent: Any, _ stored: Any?, _ path: String, skip: Set<String>, used: inout Set<String>
+    ) -> [String] {
+        if sent is NSNull {
+            return []
+        }
+        if skip.contains(path) {
+            used.insert(path)
+            return []
+        }
+        guard let stored, !(stored is NSNull) else {
+            return ["\(path) not stored (sent \(sent))"]
+        }
+        if let object = sent as? [String: Any] {
+            guard let other = stored as? [String: Any] else {
+                return ["\(path) stored as \(stored)"]
+            }
+            var out: [String] = []
+            for (key, value) in object where key != "zzFutureField" {
+                let child = path.isEmpty ? key : "\(path).\(key)"
+                out += differences(value, other[key], child, skip: skip, used: &used)
+            }
+            return out
+        }
+        if let list = sent as? [Any] {
+            guard let other = stored as? [Any], other.count == list.count else {
+                return ["\(path) stored as \(stored), sent \(list.count) elements"]
+            }
+            var out: [String] = []
+            for (index, value) in list.enumerated() {
+                out += differences(value, other[index], "\(path)[]", skip: skip, used: &used)
+            }
+            return out
+        }
+        if let string = sent as? String {
+            return (stored as? String) == string ? [] : ["\(path) stored as \(stored), sent \(string)"]
+        }
+        if let number = sent as? NSNumber, let other = stored as? NSNumber {
+            let value = number.doubleValue
+            let close = abs(value - other.doubleValue) <= 1e-6 * max(1, abs(value))
+            return close ? [] : ["\(path) stored as \(other), sent \(number)"]
+        }
+        return ["\(path) stored as \(stored), sent \(sent)"]
+    }
+
+    /// The fields of a server case's rows the store lost or changed; records the
+    /// `notStored` entries it used in `usedEntries`.
+    private static func fieldDifferences(
+        _ fixtureCase: FixtureCase, _ stored: Stored, usedEntries: inout Set<String>
+    ) -> [String] {
+        let value = (fixtureCase.body as? [String: Any])?[stored.key]
+        let sent: [Any]
+        let prefix: String
+        if let list = value as? [Any] {
+            sent = list
+            prefix = "\(stored.key)[]."
+        } else if let value, !(value is NSNull) {
+            sent = [value]
+            prefix = "\(stored.key)."
+        } else {
+            sent = []
+            prefix = "\(stored.key)."
+        }
+        var skip = Set(fixtureCase.undocumented.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
+        let modelPrefix = "\(stored.model):"
+        for key in notStored.keys where key.hasPrefix(modelPrefix) {
+            skip.insert(String(key.dropFirst(modelPrefix.count)))
+        }
+        var out: [String] = []
+        for item in sent {
+            let id = rowId(item, stored.model)
+            guard let row = stored.rows.first(where: { rowId($0, stored.model) == id }) else {
+                out.append("\(stored.model) \(id) not stored")
+                continue
+            }
+            var used: Set<String> = []
+            out += differences(item, row, "", skip: skip, used: &used).map { "\(stored.model) \(id): \($0)" }
+            for path in used where notStored[modelPrefix + path] != nil {
+                usedEntries.insert(modelPrefix + path)
+            }
+        }
+        return out
     }
 
     @Test("Every sync fixture decodes through the app's API calls with the server's row count")
@@ -279,25 +414,108 @@ struct SyncFixtureTests {
         #expect(failures.isEmpty, "Swift cannot decode the sync fixtures:\n\(failures.joined(separator: "\n"))")
     }
 
-    @Test("Refreshing a synced table from a fixture stores every row the server sent")
+    @Test("Refreshing a synced table from a fixture stores every row and every field the server sent")
     func everyRefreshStoresEveryRow() async throws {
         var failures: [String] = []
         var applied = 0
+        var compared = 0
+        var usedEntries: Set<String> = []
         for file in try Self.manifest() {
             for fixtureCase in try Self.load(file).cases where fixtureCase.status < 300 {
                 do {
-                    guard let count = try await appliedCount(file, fixtureCase) else { continue }
+                    guard let stored = try await storedRows(file, fixtureCase) else { continue }
                     applied += 1
-                    if count != fixtureCase.count {
-                        failures.append("\(file) \(fixtureCase.name): stored \(count) rows, the server sent \(fixtureCase.count)")
+                    if stored.rows.count != fixtureCase.count {
+                        failures.append("\(file) \(fixtureCase.name): stored \(stored.rows.count) rows, the server sent \(fixtureCase.count)")
                     }
+                    // The `_future` variants carry unknown enum values a model may map to a fallback.
+                    guard fixtureCase.variant == "server" else { continue }
+                    compared += 1
+                    let lost = Self.fieldDifferences(fixtureCase, stored, usedEntries: &usedEntries)
+                    failures += lost.map { "\(file) \(fixtureCase.name) \($0)" }
                 } catch {
                     failures.append("\(file) \(fixtureCase.name): \(error)")
                 }
             }
         }
         #expect(applied > 0)
-        #expect(failures.isEmpty, "Swift dropped synced rows:\n\(failures.joined(separator: "\n"))")
+        #expect(compared > 0)
+        let stale = Set(Self.notStored.keys).subtracting(usedEntries).sorted()
+        #expect(stale.isEmpty, "notStored entries no fixture exercises any more: \(stale)")
+        #expect(failures.isEmpty, "Swift dropped synced rows or fields:\n\(failures.joined(separator: "\n"))")
+    }
+
+    // MARK: - Error responses
+
+    /// How each generated error response must end in the real `SyncManager` drain, as
+    /// "file case" to outcome; Android's `SyncWriteFixturesTest` checks the same cases.
+    private static let errorOutcomes: [String: String] = [
+        "sync-response-post-api-entries.json invalid": "parked",
+        "sync-response-delete-api-recipes-id.json in_use": "parked",
+        "sync-response-delete-api-weight-id.json already_deleted": "removed",
+        "sync-response-patch-api-reminders-id.json stale": "removed with a conflict notice"
+    ]
+
+    /// The queued operation the app would send for an error case's request.
+    private static func errorOperation(_ file: String, _ fixtureCase: FixtureCase) throws -> SyncOperation? {
+        let id = fixtureCase.path["id"] ?? ""
+        let body = try JSONSerialization.data(withJSONObject: fixtureCase.request["body"] as? [String: Any] ?? [:])
+        let decoder = JSONDecoder()
+        switch file {
+        case "sync-response-post-api-entries.json":
+            let create = try decoder.decode(EntryCreate.self, from: body)
+            return .createEntry(body: create, localId: LocalStore.makeTempId())
+        case "sync-response-delete-api-recipes-id.json":
+            return .deleteRecipe(id: id, force: fixtureCase.query["force"] != nil)
+        case "sync-response-delete-api-weight-id.json":
+            return .deleteWeight(id: id)
+        case "sync-response-patch-api-reminders-id.json":
+            let update = try decoder.decode(ReminderUpdate.self, from: body)
+            return .updateReminder(id: id, body: update)
+        default:
+            return nil
+        }
+    }
+
+    @Test("Every generated error response ends in the sync drain the way the app means it")
+    func errorResponses() async throws {
+        var failures: [String] = []
+        var seen: Set<String> = []
+        for file in try Self.manifest() {
+            let fixture = try Self.load(file)
+            for fixtureCase in fixture.cases where fixtureCase.status >= 400 {
+                let key = "\(file) \(fixtureCase.name)"
+                seen.insert(key)
+                guard let expected = Self.errorOutcomes[key], let operation = try Self.errorOperation(file, fixtureCase) else {
+                    failures.append("\(key): no expected outcome or no operation")
+                    continue
+                }
+                let harness = try RepositoryHarness()
+                let parts = fixture.operation.split(separator: " ").map(String.init)
+                var path = parts[1]
+                for (name, value) in fixtureCase.path {
+                    path = path.replacingOccurrences(of: "{\(name)}", with: value)
+                }
+                let payload = try fixtureCase.json()
+                harness.stub(parts[0], path, status: fixtureCase.status, json: payload, headers: fixtureCase.headers)
+                harness.syncManager.enqueue(operation)
+                await harness.syncManager.drainPendingQueue()
+                let rows = harness.syncManager.queuedRows()
+                let outcome: String
+                if rows.isEmpty {
+                    outcome = harness.syncManager.conflictNotices.isEmpty ? "removed" : "removed with a conflict notice"
+                } else if rows.count == 1, rows[0].failedAt != nil {
+                    outcome = "parked"
+                } else {
+                    outcome = "kept"
+                }
+                if outcome != expected {
+                    failures.append("\(key): expected \(expected), got \(outcome)")
+                }
+            }
+        }
+        #expect(Set(Self.errorOutcomes.keys) == seen, "errorOutcomes must list exactly the generated error cases")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
     @Test("Recipe macros are whole-recipe totals, entry-embedded ones per serving")
@@ -337,19 +555,21 @@ struct SyncFixtureTests {
         let operation: String
         let id: String
         let body: [String: Any]?
-        let diverges: Bool
+        /// The exact problems of a recorded swift divergence; nil when there is none.
+        let expectedProblems: [String]?
     }
 
     private static func requestCases() throws -> [RequestCase] {
         let raw = try object("sync-requests")["cases"] as? [[String: Any]] ?? []
         return raw.map { item in
             let divergences = item["divergences"] as? [[String: Any]] ?? []
+            let divergence = divergences.first { ($0["platform"] as? String) == SharedFixtures.platform }
             return RequestCase(
                 name: item["name"] as? String ?? "?",
                 operation: item["operation"] as? String ?? "",
                 id: (item["path"] as? [String: String])?["id"] ?? "",
                 body: item["body"] as? [String: Any],
-                diverges: divergences.contains { ($0["platform"] as? String) == SharedFixtures.platform }
+                expectedProblems: divergence.map { $0["problems"] as? [String] ?? [] }
             )
         }
     }
@@ -430,12 +650,12 @@ struct SyncFixtureTests {
             if patch, value is NSNull, actual == nil {
                 out.append("\(key): left out instead of null")
             } else if !same(actual, value) {
-                out.append("\(key): sent \(String(describing: actual)), expected \(value)")
+                out.append("\(key): sent a different value")
             }
         }
         for (key, value) in sent where expected[key] == nil && !(value is NSNull) {
             if !same(value, unchanged[key] ?? NSNull()) {
-                out.append("\(key): sent \(value), the fixture does not")
+                out.append("\(key): sent but not in the fixture")
             }
         }
         return out
@@ -457,7 +677,12 @@ struct SyncFixtureTests {
         return false
     }
 
-    @Test("Every entry and food write sends what sync-requests.json says")
+    /// Each case's body is decoded into the request model the app queues (a food edit as
+    /// the whole stored food with the changes on top) and sent through `BissbilanzAPI`;
+    /// the body on the wire must match. This checks the models' encoders and the client,
+    /// not the repositories that fill the models. A swift divergence must produce exactly
+    /// the problems it lists.
+    @Test("The request models encode every entry and food write the way sync-requests.json says")
     func requests() async throws {
         let harness = try RepositoryHarness()
         var failures: [String] = []
@@ -475,10 +700,11 @@ struct SyncFixtureTests {
                 } else {
                     problems = []
                 }
-                if request.diverges, problems.isEmpty {
+                let expected = (request.expectedProblems ?? []).sorted()
+                if request.expectedProblems != nil, problems.isEmpty {
                     failures.append("\(request.name): matches now, drop its swift divergence")
-                } else if !request.diverges {
-                    failures.append(contentsOf: problems.map { "\(request.name): \($0)" })
+                } else if problems.sorted() != expected {
+                    failures.append("\(request.name): expected problems \(expected), got \(problems.sorted())")
                 }
             } catch {
                 failures.append("\(request.name): \(error)")

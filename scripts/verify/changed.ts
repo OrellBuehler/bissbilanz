@@ -44,6 +44,9 @@ const syncFixturesTouched = changed.some(
 	(f) =>
 		f.startsWith('src/lib/server/') ||
 		f.startsWith('src/routes/api/') ||
+		f === 'src/lib/utils/round-nutrition.ts' ||
+		f === 'src/lib/nutrients.ts' ||
+		f.startsWith('drizzle/') ||
 		f.startsWith('tests/fixtures/sync/') ||
 		f.startsWith('tests/integration-db/sync-fixtures')
 );

@@ -35,6 +35,24 @@
 		"sync-response-put-api-day-properties.json",
 		"sync-response-post-api-goals.json",
 		"sync-response-patch-api-preferences.json",
-		"sync-response-post-api-fasts.json"
+		"sync-response-post-api-fasts.json",
+		"sync-response-put-api-foods-id-labels.json",
+		"sync-response-put-api-recipes-id-labels.json",
+		"sync-response-patch-api-recipes-id.json",
+		"sync-response-delete-api-recipes-id.json",
+		"sync-response-patch-api-weight-id.json",
+		"sync-response-delete-api-weight-id.json",
+		"sync-response-patch-api-sleep-id.json",
+		"sync-response-delete-api-sleep-id.json",
+		"sync-response-patch-api-fasts-id.json",
+		"sync-response-delete-api-fasts-id.json",
+		"sync-response-post-api-supplements.json",
+		"sync-response-patch-api-supplements-id.json",
+		"sync-response-delete-api-supplements-id-log-date.json",
+		"sync-response-delete-api-supplements-id.json",
+		"sync-response-delete-api-day-properties.json",
+		"sync-response-post-api-reminders.json",
+		"sync-response-patch-api-reminders-id.json",
+		"sync-response-delete-api-reminders-id.json"
 	]
 }

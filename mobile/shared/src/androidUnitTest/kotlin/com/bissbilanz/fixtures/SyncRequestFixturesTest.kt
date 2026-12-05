@@ -26,12 +26,15 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * The Android side of tests/fixtures/sync/sync-requests.json: every entry and food write
- * goes through [BissbilanzApi] against a mock engine, which answers with the server's own
- * generated response, and the body it sent must match the fixture. A PATCH has to carry
+ * The Android side of tests/fixtures/sync/sync-requests.json: each fixture body is decoded
+ * into the generated request DTO the app queues (a food edit as the whole stored food with
+ * the changes on top, as FoodRepository uploads it), sent through [BissbilanzApi] against a
+ * mock engine that answers with the server's own generated response, and the body on the
+ * wire must match the fixture. This checks the DTO codecs, the Json configuration and the
+ * client's request building, not the repositories that fill the DTOs. A PATCH has to carry
  * every fixture key with its value, an explicit null included, since an absent key keeps
  * the stored value; for a POST, absent and null mean the same. A case with a `kotlin`
- * divergence must still differ, so the entry goes when the gap is fixed.
+ * divergence must produce exactly the problems it lists, so a partial fix or a new gap fails.
  */
 class SyncRequestFixturesTest {
     private val sent = mutableListOf<Pair<String, String>>()
@@ -55,24 +58,30 @@ class SyncRequestFixturesTest {
     private val json: Json = api.json
 
     @Test
-    fun everyWriteSendsWhatTheFixtureSays() =
+    fun apiClientEncodesEveryFixtureBody() =
         runBlocking {
             val failures = mutableListOf<String>()
             for (case in load("sync-requests.json").getValue("cases").jsonArray.map { it.jsonObject }) {
                 val name = case.getValue("name").jsonPrimitive.content
                 val operation = case.getValue("operation").jsonPrimitive.content
-                val diverges =
-                    case["divergences"]?.jsonArray.orEmpty().any {
-                        it.jsonObject
-                            .getValue("platform")
-                            .jsonPrimitive.content == "kotlin"
+                val divergence =
+                    case["divergences"]?.jsonArray.orEmpty().map { it.jsonObject }.firstOrNull {
+                        it.getValue("platform").jsonPrimitive.content == "kotlin"
                     }
+                val expected =
+                    divergence
+                        ?.getValue("problems")
+                        ?.jsonArray
+                        ?.map { it.jsonPrimitive.content }
+                        ?.sorted()
+                        .orEmpty()
                 try {
-                    val problems = check(case, operation)
-                    if (diverges && problems.isEmpty()) {
-                        failures += "$name: matches now, drop its kotlin divergence"
-                    } else if (!diverges) {
-                        failures += problems.map { "$name: $it" }
+                    val problems = check(case, operation).sorted()
+                    when {
+                        divergence != null && problems.isEmpty() -> failures += "$name: matches now, drop its kotlin divergence"
+                        problems != expected ->
+                            failures +=
+                                "$name: expected problems $expected, got $problems (sent ${sent.map { it.second }})"
                     }
                 } catch (e: Exception) {
                     failures += "$name: threw $e"
@@ -149,12 +158,12 @@ class SyncRequestFixturesTest {
             val actual = sent[key]
             when {
                 patch && value is JsonNull && actual == null -> out += "$key: left out instead of null"
-                !same(actual, value) -> out += "$key: sent $actual, expected $value"
+                !same(actual, value) -> out += "$key: sent a different value"
             }
         }
         for ((key, value) in sent) {
             if (key !in expected && value !is JsonNull && !same(value, unchanged[key] ?: JsonNull)) {
-                out += "$key: sent $value, the fixture does not"
+                out += "$key: sent but not in the fixture"
             }
         }
         return out

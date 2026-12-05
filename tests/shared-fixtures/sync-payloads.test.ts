@@ -6,6 +6,8 @@
  * (SyncFixtureTests) decode the same files. Files the web does not mirror carry a reason.
  */
 import 'fake-indexeddb/auto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	loadSyncFixture,
@@ -14,6 +16,7 @@ import {
 	type SyncCase,
 	type SyncFixture
 } from './helpers';
+import type { Table } from 'dexie';
 import type { DexieFood, DexieRecipe } from '$lib/db/types';
 
 type Answer = { status: number; body: unknown };
@@ -82,6 +85,7 @@ const { favoritesService } = await import('$lib/services/favorites-service.svelt
 const { reminderService } = await import('$lib/services/reminder-service.svelte');
 
 const FUTURE_FIELD = 'zzFutureField';
+const SEEDED = '2026-03-01T09:00:00.000Z';
 
 /** A fixture value without the future field the `_future` variants add on every object. */
 function strip(value: any): any {
@@ -218,6 +222,61 @@ async function expectRecipeChildren(item: any) {
 }
 
 const recipeRow = (item: any) => without(strip(item), ['ingredients', 'steps']);
+
+/** A queued delete: the local row goes first, whatever the server answers. */
+function deleteReader(
+	signature: string,
+	table: () => Table<any, any>,
+	remove: (id: string) => Promise<unknown>
+): Reader {
+	return {
+		apply: async (c) => {
+			const id = c.request.path!.id;
+			await table().put({ id });
+			route(signature, always(c));
+			await remove(id);
+		},
+		rows: async (c) => table().where('id').equals(c.request.path!.id).toArray(),
+		check: async (c) => expect(await table().get(c.request.path!.id)).toBeUndefined()
+	};
+}
+
+/** A queued edit: the server's copy replaces the local row. */
+function patchReader(
+	signature: string,
+	table: () => Table<any, any>,
+	update: (id: string, body: any) => Promise<unknown>
+): Reader {
+	return {
+		apply: async (c) => {
+			const id = c.request.path!.id;
+			await table().put({ id, name: 'stale', updatedAt: null });
+			route(signature, always(c));
+			await update(id, c.request.body);
+		},
+		rows: () => table().toArray()
+	};
+}
+
+function labelsReader(
+	signature: string,
+	table: () => Table<any, any>,
+	local: (id: string) => object,
+	setLabels: (id: string, labels: string[]) => Promise<string[]>
+): Reader {
+	return {
+		apply: async (c) => {
+			const id = c.request.path!.id;
+			await table().put(local(id));
+			route(signature, always(c));
+			expect(await setLabels(id, c.request.body.labels)).toEqual(c.body.dropped);
+		},
+		rows: async (c) => (await table().get(c.request.path!.id))?.labels ?? [],
+		itemKey: (label: string) => label,
+		rowKey: (label: string) => label,
+		expected: () => null
+	};
+}
 
 const PREFERENCES_NOT_MIRRORED = ['userId', 'correlationWindowDays', 'caloricLagDaysOverride'];
 const TIMEFRAME_NOT_MIRRORED = ['startTime', 'endTime'];
@@ -512,7 +571,130 @@ const readers: Record<string, Reader | Skip> = {
 			await fastingService.complete(c.request.body);
 		},
 		rows: () => db.fastingSessions.toArray()
-	}
+	},
+	'sync-response-put-api-foods-id-labels.json': labelsReader(
+		'PUT /api/foods/{id}/labels',
+		() => db.foods,
+		(id) => food(id, { labels: ['stale'] }),
+		foodService.setLabels
+	),
+	'sync-response-put-api-recipes-id-labels.json': labelsReader(
+		'PUT /api/recipes/{id}/labels',
+		() => db.recipes,
+		(id) => recipe(id, { labels: ['stale'] }),
+		recipeService.setLabels
+	),
+	'sync-response-patch-api-recipes-id.json': {
+		apply: async (c) => {
+			const id = c.request.path!.id;
+			await db.recipes.put(recipe(id, { cookedWeight: 500 }));
+			route('PATCH /api/recipes/{id}', always(c));
+			expect(await recipeService.update(id, c.request.body)).toEqual({ status: 'applied' });
+		},
+		rows: () => db.recipes.toArray(),
+		expected: recipeRow,
+		check: async (c) => expectRecipeChildren(c.body.recipe)
+	},
+	'sync-response-delete-api-recipes-id.json': {
+		apply: async (c) => {
+			const id = c.request.path!.id;
+			await db.recipes.put(recipe(id));
+			route('DELETE /api/recipes/{id}', always(c));
+			expect(await recipeService.delete(id)).toEqual(
+				c.status === 409
+					? { status: 'blocked', entryCount: c.body.entryCount }
+					: { status: 'deleted' }
+			);
+		},
+		rows: async (c) => db.recipes.where('id').equals(c.request.path!.id).toArray(),
+		check: async (c) => {
+			const kept = await db.recipes.get(c.request.path!.id);
+			expect(kept === undefined).toBe(c.status !== 409);
+		}
+	},
+	'sync-response-patch-api-weight-id.json': patchReader(
+		'PATCH /api/weight/{id}',
+		() => db.weightEntries,
+		weightService.update
+	),
+	'sync-response-delete-api-weight-id.json': deleteReader(
+		'DELETE /api/weight/{id}',
+		() => db.weightEntries,
+		weightService.delete
+	),
+	'sync-response-patch-api-sleep-id.json': patchReader(
+		'PATCH /api/sleep/{id}',
+		() => db.sleepEntries,
+		sleepService.update
+	),
+	'sync-response-delete-api-sleep-id.json': deleteReader(
+		'DELETE /api/sleep/{id}',
+		() => db.sleepEntries,
+		sleepService.delete
+	),
+	'sync-response-patch-api-fasts-id.json': patchReader(
+		'PATCH /api/fasts/{id}',
+		() => db.fastingSessions,
+		fastingService.update
+	),
+	'sync-response-delete-api-fasts-id.json': deleteReader(
+		'DELETE /api/fasts/{id}',
+		() => db.fastingSessions,
+		fastingService.delete
+	),
+	'sync-response-post-api-supplements.json': {
+		apply: async (c) => {
+			route('POST /api/supplements', always(c));
+			await supplementService.create(c.request.body);
+		},
+		rows: () => db.supplements.toArray()
+	},
+	'sync-response-patch-api-supplements-id.json': patchReader(
+		'PATCH /api/supplements/{id}',
+		() => db.supplements,
+		supplementService.update
+	),
+	'sync-response-delete-api-supplements-id.json': deleteReader(
+		'DELETE /api/supplements/{id}',
+		() => db.supplements,
+		supplementService.delete
+	),
+	'sync-response-delete-api-supplements-id-log-date.json': {
+		apply: async (c) => {
+			const { id, date } = c.request.path!;
+			await db.supplementLogs.put({ supplementId: id, date, takenAt: SEEDED, entryIds: [] });
+			route('DELETE /api/supplements/{id}/log/{date}', always(c));
+			const day = vi.fn(() => ({ status: 200, body: { entries: [] } }));
+			route('GET /api/entries', day);
+			await supplementService.unlog(id, date);
+			await vi.waitFor(() => expect(day).toHaveBeenCalled());
+		},
+		rows: (c) =>
+			db.supplementLogs
+				.where('[supplementId+date]')
+				.equals([c.request.path!.id, c.request.path!.date])
+				.toArray()
+	},
+	'sync-response-delete-api-day-properties.json': {
+		skip: 'the web never sends it: it clears a day with a PUT of nulls (dayPropertiesService.update)'
+	},
+	'sync-response-post-api-reminders.json': {
+		apply: async (c) => {
+			route('POST /api/reminders', always(c));
+			await reminderService.create(c.request.body);
+		},
+		rows: () => db.reminders.toArray()
+	},
+	'sync-response-patch-api-reminders-id.json': patchReader(
+		'PATCH /api/reminders/{id}',
+		() => db.reminders,
+		reminderService.update
+	),
+	'sync-response-delete-api-reminders-id.json': deleteReader(
+		'DELETE /api/reminders/{id}',
+		() => db.reminders,
+		reminderService.delete
+	)
 };
 
 function backingFoods(supplements: any[] = []): any[] {
@@ -539,12 +721,16 @@ for (const file of syncFixtureFiles()) {
 	describe(file, () => {
 		test.each(fixture.cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
 			await reader.apply(c);
+			expect(h.reported).toEqual([]);
+			if (c.status >= 400) {
+				await reader.check?.(c);
+				return;
+			}
 			const rows = await reader.rows(c);
 			const items = syncItems(fixture, c.body);
 			const itemKey = reader.itemKey ?? ((item: any) => item.id);
 			const rowKey = reader.rowKey ?? ((row: any) => row.id);
 
-			expect(h.reported).toEqual([]);
 			expect(rows.map(rowKey).sort()).toEqual(items.map(itemKey).sort());
 			expect(rows).toHaveLength(c.count);
 			for (const item of items) {
@@ -559,6 +745,34 @@ for (const file of syncFixtureFiles()) {
 		});
 	});
 }
+
+/** Every write a web service sends through the offline queue (withOfflineFallback or enqueue). */
+function queuedWebWrites(): string[] {
+	const dir = resolve(__dirname, '../../src/lib/services');
+	const found = new Set<string>();
+	for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+		const source = readFileSync(resolve(dir, file), 'utf-8');
+		const patterns = [
+			/method:\s*'(POST|PUT|PATCH|DELETE)',\s*url:\s*[`']([^`']+)[`']/g,
+			/enqueue\(\s*'(POST|PUT|PATCH|DELETE)',\s*[`']([^`']+)[`']/g
+		];
+		for (const pattern of patterns) {
+			for (const [, method, url] of source.matchAll(pattern)) {
+				found.add(`${method} ${url.replace(/\$\{[^}]+\}/g, '{}')}`);
+			}
+		}
+	}
+	return [...found].sort();
+}
+
+test('every write the web queues has a response fixture', () => {
+	const operations = new Set(
+		syncFixtureFiles().map((file) => loadSyncFixture(file).operation.replace(/\{\w+\}/g, '{}'))
+	);
+	const queued = queuedWebWrites();
+	expect(queued.length).toBeGreaterThan(20);
+	expect(queued.filter((operation) => !operations.has(operation))).toEqual([]);
+});
 
 describe('cross-fixture semantics', () => {
 	test('the food delta feed chains its pages through nextCursor', async () => {

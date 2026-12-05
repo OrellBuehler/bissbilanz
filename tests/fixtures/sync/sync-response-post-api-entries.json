@@ -129,6 +129,17 @@
 			}
 		},
 		{
+			"name": "invalid",
+			"variant": "server",
+			"request": { "body": { "mealType": "Lunch", "servings": 1, "date": "2026-03-02" } },
+			"status": 400,
+			"count": 0,
+			"body": {
+				"error": "Validation failed",
+				"details": { "_errors": ["foodId, recipeId, or quickCalories (> 0) is required"] }
+			}
+		},
+		{
 			"name": "food_entry_future",
 			"variant": "future",
 			"request": {

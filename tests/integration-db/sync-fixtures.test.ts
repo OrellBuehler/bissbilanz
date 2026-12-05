@@ -11,6 +11,15 @@
  * See docs/api-stability.md ("Sync fixtures").
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// The preferences response carries the assistant capability, which `$lib/server/env`
+// derives from these variables at module load (and Bun reads a local .env). Generate
+// as an unconfigured server so the output never depends on the machine.
+vi.hoisted(() => {
+	for (const key of Object.keys(process.env)) {
+		if (/^(ANTHROPIC_|OPENROUTER_|CLAUDE_)/.test(key)) delete process.env[key];
+	}
+});
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -39,6 +48,8 @@ type Request = {
 	who?: Who;
 	path?: Record<string, string>;
 	query?: Record<string, string>;
+	/** The queued edit's time (`X-Client-Edited-At`); EDITED_AT when not given. */
+	editedAt?: string;
 	body?: Json;
 };
 type CaseSpec = {
@@ -62,6 +73,7 @@ type FixtureCase = {
 	variant: 'server' | 'future' | 'sparse';
 	request: Request;
 	status: number;
+	headers?: Record<string, string>;
 	count: number;
 	removedIds?: string[];
 	undocumented?: string[];
@@ -72,6 +84,12 @@ const UPDATE = process.env.UPDATE_SYNC_FIXTURES === '1';
 const OUT_DIR = resolve(process.cwd(), 'tests/fixtures/sync');
 const MANIFEST = 'sync-manifest.json';
 const SERVER_NOW = '2026-03-02T18:00:05.000Z';
+/** Every seeded or requested time lies before this; any later one was stamped by the server. */
+const SERVER_STAMPED_AFTER = Date.parse('2026-06-01T00:00:00.000Z');
+/** Response headers clients act on, kept in the fixture when the server sends them. */
+const RECORDED_HEADERS = ['x-sync-conflict', 'retry-after'];
+const TIMESTAMP_KEY = /(At|^bedtime|^wakeTime)$/;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SEEDED_IDS = new Set(Object.values(ids));
 
@@ -393,7 +411,10 @@ const files: FileSpec[] = [
 						eatenAt: '2026-03-02T10:30:00.000Z'
 					}
 				}
-			}
+			},
+			// Only a root-level error: a field error is sent as `{ field: { _errors } }`, which
+			// does not match the documented `details: Record<string, string[]>`.
+			{ name: 'invalid', request: { body: { mealType: 'Lunch', servings: 1, date: DAY } } }
 		]
 	},
 	{
@@ -618,6 +639,236 @@ const files: FileSpec[] = [
 				}
 			}
 		]
+	},
+	// The remaining writes the apps queue (Android's SyncOperation, the web offline queue
+	// and iOS's SyncOperation). They run after every read, against seeded rows the earlier
+	// writes left alone, so each is the first edit of its row and wins last-write-wins.
+	{
+		file: 'sync-response-put-api-foods-id-labels.json',
+		method: 'PUT',
+		path: '/api/foods/{id}/labels',
+		items: ['labels'],
+		phase: 'write',
+		cases: [
+			{
+				name: 'replaced',
+				request: { path: { id: ids.foodFull }, body: { labels: ['yogurt', 'dairy'] } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-put-api-recipes-id-labels.json',
+		method: 'PUT',
+		path: '/api/recipes/{id}/labels',
+		items: ['labels'],
+		phase: 'write',
+		cases: [
+			{
+				name: 'replaced',
+				request: { path: { id: ids.recipeFull }, body: { labels: ['bowl', 'breakfast'] } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-patch-api-recipes-id.json',
+		method: 'PATCH',
+		path: '/api/recipes/{id}',
+		item: 'recipe',
+		phase: 'write',
+		cases: [
+			{
+				name: 'renamed_cleared_weight',
+				request: {
+					path: { id: ids.recipeFull },
+					body: { name: 'Overnight Oats 🥣 (gross)', cookedWeight: null, isFavorite: false }
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-recipes-id.json',
+		method: 'DELETE',
+		path: '/api/recipes/{id}',
+		phase: 'write',
+		cases: [
+			{ name: 'in_use', request: { path: { id: ids.recipeHalf } } },
+			{ name: 'forced', request: { path: { id: ids.recipeHalf }, query: { force: 'true' } } }
+		]
+	},
+	{
+		file: 'sync-response-patch-api-weight-id.json',
+		method: 'PATCH',
+		path: '/api/weight/{id}',
+		item: 'entry',
+		phase: 'write',
+		cases: [
+			{
+				name: 'weight_and_cleared_notes',
+				request: { path: { id: ids.weightMax }, body: { weightKg: 499.5, notes: null } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-weight-id.json',
+		method: 'DELETE',
+		path: '/api/weight/{id}',
+		phase: 'write',
+		cases: [
+			{ name: 'deleted', request: { path: { id: ids.weightPrev } } },
+			{ name: 'already_deleted', request: { path: { id: ids.weightPrev } } }
+		]
+	},
+	{
+		file: 'sync-response-patch-api-sleep-id.json',
+		method: 'PATCH',
+		path: '/api/sleep/{id}',
+		item: 'entry',
+		phase: 'write',
+		cases: [
+			{
+				name: 'quality_and_cleared_fields',
+				request: { path: { id: ids.sleepFull }, body: { quality: 8, wakeUps: null, notes: null } }
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-sleep-id.json',
+		method: 'DELETE',
+		path: '/api/sleep/{id}',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { path: { id: ids.sleepMin } } }]
+	},
+	{
+		file: 'sync-response-patch-api-fasts-id.json',
+		method: 'PATCH',
+		path: '/api/fasts/{id}',
+		item: 'session',
+		phase: 'write',
+		cases: [{ name: 'target', request: { path: { id: ids.fastMax }, body: { targetHours: 20 } } }]
+	},
+	{
+		file: 'sync-response-delete-api-fasts-id.json',
+		method: 'DELETE',
+		path: '/api/fasts/{id}',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { path: { id: ids.fastShort } } }]
+	},
+	{
+		file: 'sync-response-post-api-supplements.json',
+		method: 'POST',
+		path: '/api/supplements',
+		item: 'supplement',
+		phase: 'write',
+		cases: [
+			{
+				name: 'with_new_food',
+				request: {
+					body: {
+						name: 'Omega-3 🐟',
+						scheduleType: 'weekly',
+						scheduleDays: [0],
+						timeOfDay: 'anytime',
+						reminderTimes: ['21:00', '07:30'],
+						ingredients: [
+							{ foodId: ids.foodVitaminD, servings: 2 },
+							{
+								food: {
+									name: 'Fischöl',
+									servingSize: 1,
+									servingUnit: 'g',
+									calories: 9,
+									protein: 0,
+									carbs: 0,
+									fat: 1,
+									fiber: 0
+								}
+							}
+						]
+					}
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-patch-api-supplements-id.json',
+		method: 'PATCH',
+		path: '/api/supplements/{id}',
+		item: 'supplement',
+		phase: 'write',
+		cases: [
+			{
+				name: 'renamed_cleared_times',
+				request: {
+					path: { id: ids.supplementSpecificDays },
+					body: { name: 'Magnesium 400', timeOfDay: null, reminderTimes: null }
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-supplements-id-log-date.json',
+		method: 'DELETE',
+		path: '/api/supplements/{id}/log/{date}',
+		phase: 'write',
+		cases: [{ name: 'unlogged', request: { path: { id: ids.supplementDaily, date: PREV_DAY } } }]
+	},
+	{
+		file: 'sync-response-delete-api-supplements-id.json',
+		method: 'DELETE',
+		path: '/api/supplements/{id}',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { path: { id: ids.supplementInactive } } }]
+	},
+	{
+		file: 'sync-response-delete-api-day-properties.json',
+		method: 'DELETE',
+		path: '/api/day-properties',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { query: { date: PREV_DAY } } }]
+	},
+	{
+		file: 'sync-response-post-api-reminders.json',
+		method: 'POST',
+		path: '/api/reminders',
+		item: 'reminder',
+		phase: 'write',
+		cases: [
+			{
+				name: 'meal',
+				request: {
+					body: { kind: 'meal', mealType: 'dinner', time: '18:30', weekdays: [1, 2, 3, 4, 5] }
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-patch-api-reminders-id.json',
+		method: 'PATCH',
+		path: '/api/reminders/{id}',
+		item: 'reminder',
+		phase: 'write',
+		cases: [
+			{
+				name: 'disabled',
+				request: { path: { id: ids.reminderMeal }, body: { time: '11:00', enabled: false } }
+			},
+			// An edit made before the one above, arriving after it: it lost last-write-wins.
+			{
+				name: 'stale',
+				request: {
+					path: { id: ids.reminderMeal },
+					editedAt: '2026-03-02T17:00:00.000Z',
+					body: { time: '12:00' }
+				}
+			}
+		]
+	},
+	{
+		file: 'sync-response-delete-api-reminders-id.json',
+		method: 'DELETE',
+		path: '/api/reminders/{id}',
+		phase: 'write',
+		cases: [{ name: 'deleted', request: { path: { id: ids.reminderSleep } } }]
 	}
 ];
 
@@ -637,8 +888,23 @@ function componentName(method: Method, path: string, status: number): string | n
 	return schema?.meta?.()?.id ?? null;
 }
 
+/** `path: value` for every timestamp field that is not an ISO-8601 instant with an offset. */
+function nonIsoTimestamps(value: Json, path = '', out: string[] = []): string[] {
+	if (Array.isArray(value)) value.forEach((item) => nonIsoTimestamps(item, `${path}[]`, out));
+	else if (value && typeof value === 'object') {
+		for (const [key, item] of Object.entries(value)) {
+			const at = path ? `${path}.${key}` : key;
+			if (TIMESTAMP_KEY.test(key) && typeof item === 'string' && !ISO_INSTANT.test(item)) {
+				out.push(`${at}: ${item}`);
+			}
+			nonIsoTimestamps(item, at, out);
+		}
+	}
+	return out;
+}
+
 /** Ids the server generated and times it stamped with its own clock, pinned for a stable diff. */
-function pinGenerated(body: Json, startedAt: number, request: Request): Json {
+function pinGenerated(body: Json, request: Request): Json {
 	const sent = JSON.stringify(request);
 	const mapped = new Map<string, string>();
 	const walk = (value: Json): Json => {
@@ -653,7 +919,9 @@ function pinGenerated(body: Json, startedAt: number, request: Request): Json {
 			}
 			return mapped.get(value)!;
 		}
-		if (/^\d{4}-\d{2}-\d{2}T/.test(value) && Date.parse(value) >= startedAt) return SERVER_NOW;
+		if (/^\d{4}-\d{2}-\d{2}T/.test(value) && Date.parse(value) >= SERVER_STAMPED_AFTER) {
+			return SERVER_NOW;
+		}
 		return value;
 	};
 	return walk(body);
@@ -715,7 +983,7 @@ async function call(spec: FileSpec, request: Request) {
 	const url = new URL(`http://localhost${concretePath(spec.path, params)}`);
 	for (const [k, v] of Object.entries(request.query ?? {})) url.searchParams.set(k, v);
 	const headers = new Headers({ 'content-type': 'application/json' });
-	if (spec.method !== 'GET') headers.set('x-client-edited-at', EDITED_AT);
+	if (spec.method !== 'GET') headers.set('x-client-edited-at', request.editedAt ?? EDITED_AT);
 	const req = new Request(url, {
 		method: spec.method,
 		headers,
@@ -732,11 +1000,22 @@ async function call(spec: FileSpec, request: Request) {
 	} as unknown as RequestEvent);
 	await expectResponseContract(spec.method, spec.path, response);
 	const text = await response.text();
-	return { status: response.status, body: (text ? JSON.parse(text) : null) as Json };
+	const recorded = Object.fromEntries(
+		RECORDED_HEADERS.flatMap((name) => {
+			const value = response.headers.get(name);
+			return value === null ? [] : [[name, value]];
+		})
+	);
+	return {
+		status: response.status,
+		headers: Object.keys(recorded).length ? recorded : undefined,
+		body: (text ? JSON.parse(text) : null) as Json
+	};
 }
 
+const nonIso: string[] = [];
+
 async function build(): Promise<Map<string, Record<string, unknown>>> {
-	const startedAt = Date.now() - 60_000;
 	const output = new Map<string, Record<string, unknown>>();
 	for (const phase of ['delete', 'read', 'write'] as const) {
 		for (const spec of files.filter((f) => f.phase === phase)) {
@@ -744,8 +1023,9 @@ async function build(): Promise<Map<string, Record<string, unknown>>> {
 			let schema: string | null = null;
 			for (const c of spec.cases) {
 				const request = typeof c.request === 'function' ? c.request(cases) : c.request;
-				const { status, body: raw } = await call(spec, request);
-				const body = pinGenerated(spec.unordered ? sortedById(spec, raw) : raw, startedAt, request);
+				const { status, headers, body: raw } = await call(spec, request);
+				nonIso.push(...nonIsoTimestamps(raw).map((field) => `${spec.file} ${c.name} ${field}`));
+				const body = pinGenerated(spec.unordered ? sortedById(spec, raw) : raw, request);
 				const name =
 					status < 300 && spec.schema ? spec.schema : componentName(spec.method, spec.path, status);
 				if (status < 300 && name) schema = name;
@@ -756,6 +1036,7 @@ async function build(): Promise<Map<string, Record<string, unknown>>> {
 					variant: 'server',
 					request,
 					status,
+					...(headers ? { headers } : {}),
 					count: countOf(spec, body),
 					...(c.removedIds ? { removedIds: c.removedIds } : {}),
 					...(undocumented.length ? { undocumented } : {}),
@@ -807,6 +1088,7 @@ async function formatted(name: string, content: unknown) {
 describe('sync fixtures', () => {
 	it('match what the server produces', async () => {
 		const output = await build();
+		expect(nonIso, 'every *At, bedtime and wakeTime field is an ISO-8601 instant').toEqual([]);
 		const stale: string[] = [];
 		if (UPDATE) mkdirSync(OUT_DIR, { recursive: true });
 		for (const [name, content] of output) {

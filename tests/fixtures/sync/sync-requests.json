@@ -1,5 +1,5 @@
 {
-	"$comment": "What every client sends for the entry and food writes it syncs. Hand-written, not generated: tests/contract/sync-requests.test.ts checks each body against the server's request schema, and the web (tests/shared-fixtures/sync-requests.test.ts), Android (SyncRequestFixturesTest) and iOS (SyncFixtureTests.requests) clients encode their own models into them. In a PATCH an explicit null clears the field and an absent key keeps it, so a client's PATCH must carry every key of the fixture with its value, nulls included; in a POST an absent key and a null mean the same. A known client gap is a `divergences` entry with its reason; that client's test asserts the gap is still there, so fixing it means deleting the entry. See docs/api-stability.md.",
+	"$comment": "What every client sends for the entry and food writes it syncs. Hand-written, not generated: tests/contract/sync-requests.test.ts checks each body against the server's request schema, and the web (tests/shared-fixtures/sync-requests.test.ts), Android (SyncRequestFixturesTest) and iOS (SyncFixtureTests.requests) clients encode their own models into them. In a PATCH an explicit null clears the field and an absent key keeps it, so a client's PATCH must carry every key of the fixture with its value, nulls included; in a POST an absent key and a null mean the same. A known client gap is a `divergences` entry with its reason and the exact `problems` that client's test reports (`<key>: left out instead of null`, `<key>: sent a different value`, `<key>: sent but not in the fixture`); the test fails unless it reports exactly those, so a partial fix or a new gap fails and fixing the gap means deleting the entry. See docs/api-stability.md.",
 	"cases": [
 		{
 			"name": "entry_create_food",
@@ -100,6 +100,12 @@
 			}
 		},
 		{
+			"name": "food_update_calories",
+			"operation": "PATCH /api/foods/{id}",
+			"path": { "id": "f00d0000-0000-4000-8000-000000000001" },
+			"body": { "calories": 60, "protein": 3.8 }
+		},
+		{
 			"name": "food_update_clear_brand",
 			"operation": "PATCH /api/foods/{id}",
 			"path": { "id": "f00d0000-0000-4000-8000-000000000003" },
@@ -107,10 +113,12 @@
 			"divergences": [
 				{
 					"platform": "kotlin",
+					"problems": ["barcode: left out instead of null", "brand: left out instead of null"],
 					"reason": "A food edit uploads a whole FoodCreate, and the app's Json (encodeDefaults = false) leaves out every null, so clearing a brand, barcode or nutrient never reaches the server. Needs cleared keys on the queued UpdateFood, as entries already have."
 				},
 				{
 					"platform": "swift",
+					"problems": ["barcode: left out instead of null", "brand: left out instead of null"],
 					"reason": "A food edit uploads a whole FoodCreate whose synthesized encoder leaves out nil optionals, so clearing a brand, barcode or nutrient never reaches the server. Needs double optionals like EntryUpdate."
 				}
 			]

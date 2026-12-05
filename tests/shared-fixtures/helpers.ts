@@ -88,6 +88,7 @@ export type SyncCase = {
 	count: number;
 	removedIds?: string[];
 	undocumented?: string[];
+	headers?: Record<string, string>;
 	body: any;
 };
 
