@@ -598,8 +598,10 @@ struct SyncFixtureTests {
     }
 
     /// The app edits a food by uploading the whole stored food with the user's changes on top.
+    /// The stored food's nulls are left out: decoded into `FoodCreate` they would read as
+    /// clears, and only the fixture's own nulls are ones the user asked for.
     private static func editedFood(id: String, changes: [String: Any]) throws -> FoodCreate {
-        var merged = try storedFood(id: id)
+        var merged = try storedFood(id: id).filter { !($0.value is NSNull) }
         for (key, value) in changes {
             merged[key] = value
         }
@@ -637,7 +639,9 @@ struct SyncFixtureTests {
         return try JSONSerialization.jsonObject(with: sent) as? [String: Any]
     }
 
-    /// A key the fixture does not name passes only when it resends the stored value unchanged.
+    /// A key the fixture does not name passes only when it resends the stored value
+    /// unchanged. A null the fixture does not ask for is a clear the user never made, so a
+    /// PATCH may only send one for a field that is already empty.
     private static func mismatches(
         _ sent: [String: Any],
         _ expected: [String: Any],
@@ -653,8 +657,13 @@ struct SyncFixtureTests {
                 out.append("\(key): sent a different value")
             }
         }
-        for (key, value) in sent where expected[key] == nil && !(value is NSNull) {
-            if !same(value, unchanged[key] ?? NSNull()) {
+        for (key, value) in sent where expected[key] == nil {
+            let stored = unchanged[key]
+            if value is NSNull {
+                if patch, !(stored is NSNull) {
+                    out.append("\(key): sent null but the fixture clears nothing there")
+                }
+            } else if !same(value, stored ?? NSNull()) {
                 out.append("\(key): sent but not in the fixture")
             }
         }

@@ -148,7 +148,11 @@ class SyncRequestFixturesTest {
                     .jsonObject
             }.first { it.getValue("id").jsonPrimitive.content == id }
 
-    /** A key the fixture does not name passes only when it resends the stored value unchanged. */
+    /**
+     * A key the fixture does not name passes only when it resends the stored value
+     * unchanged. A null the fixture does not ask for is a clear the user never made, so a
+     * PATCH may only send one for a field that is already empty.
+     */
     private fun mismatches(
         sent: JsonObject,
         expected: JsonObject,
@@ -164,8 +168,11 @@ class SyncRequestFixturesTest {
             }
         }
         for ((key, value) in sent) {
-            if (key !in expected && value !is JsonNull && !same(value, unchanged[key] ?: JsonNull)) {
-                out += "$key: sent but not in the fixture"
+            if (key in expected) continue
+            val stored = unchanged[key]
+            when {
+                value is JsonNull -> if (patch && stored !is JsonNull) out += "$key: sent null but the fixture clears nothing there"
+                !same(value, stored ?: JsonNull) -> out += "$key: sent but not in the fixture"
             }
         }
         return out
