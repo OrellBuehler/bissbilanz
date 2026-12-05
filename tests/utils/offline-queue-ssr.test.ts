@@ -64,6 +64,7 @@ test('the queue and the sync loop do nothing during server rendering', async () 
 	vi.stubGlobal('fetch', fetchMock);
 
 	await queue.enqueue('POST', '/api/foods', {});
+	expect(await queue.releaseStrandedDependents()).toBe(0);
 	expect(await queue.drainQueue()).toEqual([]);
 	expect(await queue.pendingIdsFor('foods')).toEqual(new Set());
 	expect(await queue.nextRetryAt()).toBeNull();

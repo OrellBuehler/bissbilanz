@@ -307,6 +307,53 @@ describe('server answers', () => {
 		expect(calls(state.addSyncError)).toEqual([['rejected: HTTP 400']]);
 	});
 
+	test('a rejected edit of a food leaves the entries logging it to go out', async () => {
+		await enqueue(
+			'PATCH',
+			'/api/foods/f1',
+			{ barcode: '4000000000001' },
+			{ affectedTable: 'foods', affectedId: 'f1' }
+		);
+		await enqueue(
+			'POST',
+			'/api/entries',
+			{ foodId: 'f1', servings: 1, date: '2026-03-02' },
+			{ affectedTable: 'foodEntries', affectedId: 'e1' }
+		);
+		await enqueue(
+			'PUT',
+			'/api/day-properties',
+			{ date: '2026-03-02', waterMl: -5 },
+			{ affectedTable: 'dayProperties', affectedId: '2026-03-02' }
+		);
+		await enqueue(
+			'POST',
+			'/api/weight',
+			{ weightKg: 70, entryDate: '2026-03-02' },
+			{ affectedTable: 'weightEntries', affectedId: 'w1' }
+		);
+		serve((request) => {
+			if (request.method === 'POST') return json(201, { created: { id: `srv-${request.url}` } });
+			return request.method === 'PATCH'
+				? json(409, { error: 'duplicate barcode' })
+				: json(400, { error: 'invalid water' });
+		});
+
+		expect(await syncQueue()).toBe(4);
+
+		expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+			'PATCH /api/foods/f1',
+			'POST /api/entries',
+			'PUT /api/day-properties',
+			'POST /api/weight'
+		]);
+		expect((await queued()).map((q) => q.url)).toEqual(['/api/foods/f1', '/api/day-properties']);
+		expect(calls(state.addSyncError)).toEqual([
+			['rejected: duplicate barcode'],
+			['rejected: invalid water']
+		]);
+	});
+
 	test('a rejected create parks the writes that depend on it without sending them', async () => {
 		await enqueue(
 			'POST',

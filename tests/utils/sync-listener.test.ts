@@ -156,6 +156,72 @@ describe('startSyncListener', () => {
 		expect(onSynced).toHaveBeenCalledTimes(1);
 	});
 
+	test('first returns writes the old cascade parked to the queue, then sends them', async () => {
+		await db.syncQueue.bulkAdd([
+			{
+				method: 'PATCH',
+				url: '/api/foods/f1',
+				body: '{"barcode":"1"}',
+				createdAt: 1,
+				affectedTable: 'foods',
+				affectedId: 'f1',
+				failedAt: 1,
+				failureReason: 'duplicate barcode'
+			},
+			{
+				method: 'POST',
+				url: '/api/entries',
+				body: '{"foodId":"f1"}',
+				createdAt: 2,
+				affectedTable: 'foodEntries',
+				affectedId: 'e1',
+				failedAt: 1,
+				failureReason: 'depends on a change that failed'
+			}
+		]);
+		const startSyncListener = await freshListener();
+
+		startSyncListener();
+		await settle();
+
+		expect(sent).toEqual(['/api/entries']);
+		expect((await db.syncQueue.toArray()).map((q) => q.url)).toEqual(['/api/foods/f1']);
+	});
+
+	test('still drains, and reports why, when the parked writes cannot be read', async () => {
+		await db.syncQueue.bulkAdd([
+			{
+				method: 'POST',
+				url: '/api/foods',
+				body: 'not json',
+				createdAt: 1,
+				affectedTable: 'foods',
+				affectedId: 'f1',
+				failedAt: 1,
+				failureReason: 'HTTP 400'
+			},
+			{
+				method: 'POST',
+				url: '/api/entries',
+				body: 'not json',
+				createdAt: 2,
+				failedAt: 1,
+				failureReason: 'depends on a change that failed'
+			},
+			{ method: 'PATCH', url: '/api/foods/f2', body: '{}', createdAt: 3 }
+		]);
+		const startSyncListener = await freshListener();
+		const Sentry = await import('@sentry/sveltekit');
+
+		startSyncListener();
+		await settle();
+
+		expect(sent).toEqual(['/api/foods/f2']);
+		expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([
+			[expect.any(SyntaxError), { extra: { context: 'sync.releaseStrandedDependents' } }]
+		]);
+	});
+
 	test('starting it again adds no second set of listeners', async () => {
 		const onSynced = vi.fn();
 		const startSyncListener = await freshListener();

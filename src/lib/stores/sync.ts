@@ -10,6 +10,7 @@ import {
 	nextRetryAt,
 	remapQueuedIds,
 	rewriteIds,
+	releaseStrandedDependents,
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
@@ -312,7 +313,11 @@ export function startSyncListener(onSynced?: () => void): void {
 	// fire when the app loads while already connected, so without this an
 	// offline-then-closed write would sit unsent until the next disconnect.
 	// syncQueue() self-guards on offline/already-syncing, so this is safe.
-	void drain();
+	void releaseStrandedDependents()
+		.catch((err: unknown) => {
+			Sentry.captureException(err, { extra: { context: 'sync.releaseStrandedDependents' } });
+		})
+		.then(drain);
 
 	window.addEventListener('online', () => void drain());
 
