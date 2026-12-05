@@ -65,14 +65,16 @@ struct SnapshotEnvironmentMismatch: Error, CustomStringConvertible {
 enum SnapshotRenderError: Error, CustomStringConvertible {
     case noScene
     case notDrawn
-    case unsettled(seconds: Int)
+    case unsettled(draws: Int, kept: String?)
     case cutOff(points: Int)
 
     var description: String {
         switch self {
         case .noScene: "The test host has no window scene to draw in."
         case .notDrawn: "The window could not be drawn."
-        case let .unsettled(seconds): "The screen was still changing after \(seconds) seconds."
+        case let .unsettled(draws, kept):
+            "The screen was still changing after \(draws) draws."
+                + (kept.map { " The last two different ones are in \($0)." } ?? "")
         case let .cutOff(points):
             "A scroll view still hides \(points) points after the window grew to fit the screen: "
                 + "a nested scroll view of fixed height, or content that grows with the window."
@@ -87,17 +89,22 @@ extension UIUserInterfaceStyle {
 }
 
 /// Draws views the way the device shows them: in a window of the test host's
-/// scene, with the real safe areas for a screen, then waits until three draws
-/// in a row are identical (loads from the store). UIKit animations are off
-/// meanwhile: a sheet's spring moves by less than a pixel at its end, which two
-/// draws can miss.
+/// scene, with the real safe areas for a screen, then draws again until three
+/// draws in a row are identical (loads from the store). UIKit animations are
+/// off meanwhile: a sheet's spring moves by less than a pixel at its end, which
+/// two draws can miss.
 @MainActor
 enum SnapshotRenderer {
     /// Half the device's 3x: plenty to see a regression, a third of the bytes.
     static let scale: CGFloat = 2
     /// The pinned iPhone's width in points.
     static let width: CGFloat = 402
-    private static let settleLimit = 15
+    /// How many draws a screen gets to come to rest, about 15 seconds of
+    /// watching it. Counted in draws, not seconds: while the app keeps the main
+    /// thread busy (loading Insights held it for 6 to 7 seconds on CI) nothing
+    /// can be drawn, and that time is not a screen that keeps changing.
+    private static let drawLimit = 40
+    private static let pause = Duration.milliseconds(300)
     /// How tall a whole screen may grow, and in how many steps.
     private static let wholeHeightLimit: CGFloat = 10000
     private static let growLimit = 8
@@ -190,12 +197,14 @@ enum SnapshotRenderer {
         format.opaque = true
         format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
-        var previous: Data?
+        var previous: (image: UIImage, data: Data)?
+        var changedFrom: UIImage?
         var unchanged = 0
-        let deadline = ContinuousClock.now + .seconds(settleLimit)
-        try await Task.sleep(for: .milliseconds(500))
-        while ContinuousClock.now < deadline {
+        var busiest = try await busyWhileSleeping(for: .milliseconds(500))
+        var slowestDraw = Duration.zero
+        for _ in 0 ..< drawLimit {
             var drawn = false
+            let drawStart = ContinuousClock.now
             let image = renderer.image { context in
                 if fromLayers {
                     window.layoutIfNeeded()
@@ -208,14 +217,66 @@ enum SnapshotRenderer {
             guard drawn, let data = image.pngData() else {
                 throw SnapshotRenderError.notDrawn
             }
-            unchanged = data == previous ? unchanged + 1 : 0
+            slowestDraw = max(slowestDraw, ContinuousClock.now - drawStart)
+            if data == previous?.data {
+                unchanged += 1
+            } else {
+                unchanged = 0
+                changedFrom = previous?.image
+            }
             if unchanged == 2 {
+                reportSlow(busiest: busiest, slowestDraw: slowestDraw)
                 return image
             }
-            previous = data
-            try await Task.sleep(for: .milliseconds(300))
+            previous = (image, data)
+            let busy = try await busyWhileSleeping(for: pause)
+            busiest = max(busiest, busy)
         }
-        throw SnapshotRenderError.unsettled(seconds: settleLimit)
+        reportSlow(busiest: busiest, slowestDraw: slowestDraw)
+        let kept = keep([changedFrom, previous?.image].compactMap { $0 })
+        throw SnapshotRenderError.unsettled(draws: drawLimit, kept: kept)
+    }
+
+    /// Sleeps, and answers how much longer the main thread took to come back:
+    /// the time the app kept it busy.
+    private static func busyWhileSleeping(for duration: Duration) async throws -> Duration {
+        let start = ContinuousClock.now
+        try await Task.sleep(for: duration)
+        return ContinuousClock.now - start - duration
+    }
+
+    /// A main thread the app keeps busy for seconds, or a draw that takes that
+    /// long, is what makes a screen slow to come to rest, so the log says so.
+    private static func reportSlow(busiest: Duration, slowestDraw: Duration) {
+        guard busiest > .seconds(1) || slowestDraw > .seconds(1) else { return }
+        let name = Test.current?.name ?? "A snapshot"
+        print("\(name): main thread busy for up to \(seconds(busiest)) s, slowest draw \(seconds(slowestDraw)) s")
+    }
+
+    private static func seconds(_ duration: Duration) -> String {
+        let value = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        return String(format: "%.1f", value)
+    }
+
+    /// Writes the last two different draws of a screen that did not come to
+    /// rest next to the failure images CI uploads, and says where.
+    private static func keep(_ images: [UIImage]) -> String? {
+        guard let folder = ProcessInfo.processInfo.environment["SNAPSHOT_ARTIFACTS"], !images.isEmpty else {
+            return nil
+        }
+        let directory = URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent("unsettled")
+        let name = (Test.current?.name ?? "screen").replacingOccurrences(of: "()", with: "")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for (index, image) in images.enumerated() {
+                guard let data = image.pngData() else { throw SnapshotRenderError.notDrawn }
+                try data.write(to: directory.appendingPathComponent("\(name)-\(index + 1).png"))
+            }
+        } catch {
+            Issue.record(error, "Could not keep the draws of the screen that kept changing")
+            return nil
+        }
+        return directory.path
     }
 }
 
