@@ -6,7 +6,8 @@ import {
 	drainQueue,
 	removeFromQueue,
 	clearQueue,
-	setRetryScheduler,
+	setDrainRequester,
+	hasLiveWrites,
 	backoffDelay,
 	isTransientStatus
 } from '../../src/lib/stores/offline-queue';
@@ -139,20 +140,49 @@ describe('enqueue', () => {
 		expect(items[1].id).toBeGreaterThan(items[0].id!);
 	});
 
-	test('a write that already failed once waits out its backoff, and arms the retry timer', async () => {
-		const schedule = vi.fn();
-		setRetryScheduler(schedule);
+	test('every queued write asks the sync loop to drain', async () => {
+		const request = vi.fn();
+		setDrainRequester(request);
 
 		await enqueue('POST', '/api/foods', { name: 'A' });
-		expect(schedule).not.toHaveBeenCalled();
+		expect(request).toHaveBeenCalledTimes(1);
+		expect(await db.syncQueue.count()).toBe(1);
 
+		await enqueue('POST', '/api/foods', { name: 'B' }, { nextAttemptAt: Date.now() + 60_000 });
+		expect(request).toHaveBeenCalledTimes(2);
+	});
+
+	test('a write that failed once waits out its backoff in the place it was started', async () => {
+		await enqueue('POST', '/api/foods', { name: 'A' });
 		const gate = Date.now() + 60_000;
-		await enqueue('POST', '/api/foods', { name: 'B' }, { retryCount: 1, nextAttemptAt: gate });
-		expect(schedule).toHaveBeenCalledTimes(1);
+		await enqueue(
+			'POST',
+			'/api/foods',
+			{ name: 'B' },
+			{ retryCount: 1, nextAttemptAt: gate, createdAt: 1 }
+		);
 
-		const [, retry] = await db.syncQueue.toArray();
-		expect(retry).toMatchObject({ retryCount: 1, nextAttemptAt: gate });
-		expect((await drainQueue()).map((item) => item.body)).toEqual(['{"name":"A"}']);
+		const [retry, plain] = await db.syncQueue.orderBy('createdAt').toArray();
+		expect(retry).toMatchObject({ body: '{"name":"B"}', createdAt: 1, retryCount: 1 });
+		expect(retry.nextAttemptAt).toBe(gate);
+		expect(plain.body).toBe('{"name":"A"}');
+		expect(await drainQueue()).toEqual([]);
+	});
+
+	test('a parked write does not count as waiting', async () => {
+		expect(await hasLiveWrites()).toBe(false);
+		await db.syncQueue.add({
+			method: 'POST',
+			url: '/api/a',
+			body: '{}',
+			createdAt: 1,
+			failedAt: 1,
+			failureReason: 'HTTP 400'
+		});
+		expect(await hasLiveWrites()).toBe(false);
+
+		await enqueue('POST', '/api/b', {}, { nextAttemptAt: Date.now() + 60_000 });
+		expect(await hasLiveWrites()).toBe(true);
 	});
 });
 

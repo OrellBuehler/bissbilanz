@@ -250,6 +250,43 @@ describe('startSyncListener', () => {
 		vi.useRealTimers();
 	});
 
+	test('sends a write queued while online at once', async () => {
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+
+		await queue.enqueue('PATCH', '/api/foods/f1', {});
+		await settle();
+
+		expect(sent).toEqual(['/api/foods/f1']);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('sends a write queued during a pass right after that pass', async () => {
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+		let answerFirst!: () => void;
+		vi.mocked(fetch).mockImplementationOnce(async (url) => {
+			sent.push(url as string);
+			await new Promise<void>((resolve) => (answerFirst = resolve));
+			return new Response('{}', { status: 200 });
+		});
+
+		await queue.enqueue('PATCH', '/api/foods/f1', {});
+		await settle();
+		await queue.enqueue('PATCH', '/api/foods/f2', {});
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
+
+		answerFirst();
+		await vi.waitFor(() => expect(sent).toEqual(['/api/foods/f1', '/api/foods/f2']));
+		await settle();
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
 	test('starting it again adds no second set of listeners', async () => {
 		const onSynced = vi.fn();
 		const startSyncListener = await freshListener();

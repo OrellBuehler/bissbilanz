@@ -28,6 +28,8 @@ export async function enqueue(
 		clientEditedAt?: string;
 		retryCount?: number;
 		nextAttemptAt?: number;
+		/** When the write was started, if earlier than now: its place in the queue. */
+		createdAt?: number;
 	}
 ): Promise<void> {
 	if (!browser) return;
@@ -35,7 +37,7 @@ export async function enqueue(
 		method,
 		url,
 		body: JSON.stringify(body),
-		createdAt: Date.now(),
+		createdAt: meta?.createdAt ?? Date.now(),
 		affectedTable: meta?.affectedTable,
 		affectedId: meta?.affectedId,
 		// Stable across every retry → the server replays rather than re-applies.
@@ -45,15 +47,21 @@ export async function enqueue(
 		retryCount: meta?.retryCount ?? 0,
 		nextAttemptAt: meta?.nextAttemptAt ?? 0
 	});
-	// A write that waits out a backoff gets no online/visibility nudge.
-	if (meta?.nextAttemptAt) retryScheduler?.();
+	// Nothing else nudges the loop for a write queued while online.
+	drainRequester?.();
 }
 
-let retryScheduler: (() => void) | null = null;
+let drainRequester: (() => void) | null = null;
 
-/** Registers the sync loop's timer, armed whenever a write is queued behind a backoff gate. */
-export function setRetryScheduler(schedule: () => void): void {
-	retryScheduler = schedule;
+/** Registers the sync loop, asked to drain whenever a write is queued. */
+export function setDrainRequester(request: () => void): void {
+	drainRequester = request;
+}
+
+/** Whether a write is still waiting to go out; parked ones do not count. */
+export async function hasLiveWrites(): Promise<boolean> {
+	if (!browser) return false;
+	return (await db.syncQueue.filter((item) => !item.failedAt).first()) !== undefined;
 }
 
 const BASE_BACKOFF_MS = 2000;

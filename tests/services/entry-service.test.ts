@@ -138,7 +138,8 @@ describe('entryService.update — moving an entry to a different date', () => {
 				affectedId: 'e1',
 				idempotencyKey: 'key-1',
 				retryCount: 1,
-				nextAttemptAt: expect.any(Number)
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
 			}
 		);
 	});

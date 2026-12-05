@@ -13,7 +13,7 @@ import {
 	backoffDelay,
 	isTransientStatus,
 	releaseStrandedDependents,
-	setRetryScheduler,
+	setDrainRequester,
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
@@ -57,6 +57,8 @@ import { dayPropertiesService } from '$lib/services/day-properties-service.svelt
 let syncing = false;
 let listenerStarted = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** A write was queued since the current pass read its batch. */
+let drainRequested = false;
 
 /** Max transient-failure retries before an item is dead-lettered. */
 const MAX_RETRIES = 5;
@@ -64,8 +66,8 @@ const MAX_RETRIES = 5;
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
 	syncing = true;
+	drainRequested = false;
 	setSyncing(true);
-	clearSyncErrors();
 	// Re-derived fresh each pass: a drain that gets past the item that 401'd
 	// last time (e.g. after the user signs back in) clears the flag.
 	setAuthRequired(false);
@@ -86,6 +88,8 @@ export async function syncQueue(): Promise<number> {
 	try {
 		const queued = await drainQueue();
 		queuedCount = queued.length;
+		// A pass with nothing due (the head still backs off) leaves earlier notices up.
+		if (queued.length > 0) clearSyncErrors();
 		setPendingCount(queued.length);
 
 		for (const [index, req] of queued.entries()) {
@@ -143,7 +147,7 @@ export async function syncQueue(): Promise<number> {
 					// intact so it replays from the updated bundle.
 					await reloadForUpdate();
 					break;
-				} else if (response.status === 401 || response.status === 403) {
+				} else if (response.status === 401) {
 					// Auth expired — stop syncing; user needs to re-authenticate.
 					// Don't remove items from queue so they can be retried after re-login.
 					setAuthRequired(true);
@@ -153,8 +157,9 @@ export async function syncQueue(): Promise<number> {
 					response.status < 500 &&
 					!isTransientStatus(response.status)
 				) {
-					// Client errors (400, 409 duplicate/validation, 422, …) are unrecoverable
-					// as-is. Park them so the user can retry or discard.
+					// Client errors (400, 403, 409 duplicate/validation, 422, …) are
+					// unrecoverable as-is: signing in again does not lift a 403. Park them so
+					// the user can retry or discard, and go on with the rest.
 					const data = await response.json().catch(() => ({}));
 					const reason = (data as Record<string, string>).error ?? `HTTP ${response.status}`;
 					if (response.status !== 409) {
@@ -244,8 +249,9 @@ export async function syncQueue(): Promise<number> {
 	// work is very likely still queued, and an item with no backoff gate arms no
 	// timer — so without this a backlog above one batch would sit untouched until
 	// the next online/visibility event. Scheduled as a task (not a microtask) so
-	// this pass, including the table refreshes above, fully settles first.
-	if (queuedCount >= DRAIN_BATCH_SIZE && synced > 0) {
+	// this pass, including the table refreshes above, fully settles first. A write
+	// queued during this pass was not in its batch either.
+	if (drainRequested || (queuedCount >= DRAIN_BATCH_SIZE && synced > 0)) {
 		setTimeout(() => void syncQueue(), 0);
 	}
 
@@ -320,7 +326,12 @@ export function startSyncListener(onSynced?: () => void): void {
 		if (count > 0 && onSynced) onSynced();
 	};
 
-	setRetryScheduler(() => void scheduleNextDrain());
+	// A write queued while online goes out now, or right after the running pass;
+	// one behind a backoff gate gets its timer from that pass.
+	setDrainRequester(() => {
+		drainRequested = true;
+		void drain();
+	});
 
 	// Drain anything queued in a previous session. The 'online' event does NOT
 	// fire when the app loads while already connected, so without this an

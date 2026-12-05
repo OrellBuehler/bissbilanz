@@ -9,6 +9,7 @@ import { normalizeLabels } from '$lib/labels';
 import { sentWriteHeaders } from '$lib/utils/api';
 import {
 	isRetryableStatus,
+	mustQueue,
 	refreshTable,
 	reportRejection,
 	retryMeta,
@@ -421,7 +422,8 @@ type DeleteRecipeResult =
  * option: the entries have to be removed or changed explicitly first.
  */
 async function deleteRecipe(id: string): Promise<DeleteRecipeResult> {
-	if (browser && navigator.onLine === false) {
+	const startedAt = Date.now();
+	if (await mustQueue()) {
 		await queueDelete(id);
 		return { status: 'queued' };
 	}
@@ -438,7 +440,7 @@ async function deleteRecipe(id: string): Promise<DeleteRecipeResult> {
 			return { status: 'deleted' };
 		}
 		if (isRetryableStatus(response.status)) {
-			await queueDelete(id, retryMeta(sentWriteHeaders(response)));
+			await queueDelete(id, retryMeta(sentWriteHeaders(response), startedAt));
 			return { status: 'queued' };
 		}
 		// Rejected as it is (e.g. a stale-delete LWW conflict): a refresh puts
@@ -450,7 +452,7 @@ async function deleteRecipe(id: string): Promise<DeleteRecipeResult> {
 		if (typeof navigator === 'undefined' || navigator.onLine) {
 			Sentry.captureException(err, { extra: { context: 'recipe-service.remove' } });
 		}
-		await queueDelete(id, retryMeta(sentWriteHeaders(err)));
+		await queueDelete(id, retryMeta(sentWriteHeaders(err), startedAt));
 		return { status: 'queued' };
 	}
 }

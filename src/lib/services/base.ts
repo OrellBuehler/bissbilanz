@@ -2,7 +2,13 @@ import type { EntityTable, Table } from 'dexie';
 import * as Sentry from '@sentry/sveltekit';
 import { browser } from '$app/env';
 import { db } from '$lib/db';
-import { backoffDelay, enqueue, isTransientStatus, pendingIdsFor } from '$lib/stores/offline-queue';
+import {
+	backoffDelay,
+	enqueue,
+	hasLiveWrites,
+	isTransientStatus,
+	pendingIdsFor
+} from '$lib/stores/offline-queue';
 import { addSyncConflict, addSyncError } from '$lib/stores/sync-state.svelte';
 import { SYNC_CONFLICT_HEADER, SYNC_CONFLICT_SERVER_NEWER } from '$lib/sync/contract';
 import { isQueued, sentWriteHeaders, type SentWriteHeaders } from '$lib/utils/api';
@@ -81,25 +87,43 @@ export type OfflineFallbackResult<T> =
 	| { status: 'queued' }
 	| { status: 'error'; response: Response };
 
-/** Answers after which the same request can still go through: later, or once the user signs in again. */
-export const isRetryableStatus = (status: number) =>
-	isTransientStatus(status) || status === 401 || status === 403;
+/**
+ * Answers after which the same request can still go through: later, or once the
+ * user signs in again. A 403 is not one of them: signing in again does not lift it.
+ */
+export const isRetryableStatus = (status: number) => isTransientStatus(status) || status === 401;
 
-/** Queue metadata for a write whose online attempt failed: that attempt counts as the first try. */
-export const retryMeta = (sent: SentWriteHeaders) => ({
+/**
+ * Queue metadata for a write whose online attempt failed: that attempt counts as
+ * the first try, and the write keeps its place from when it was started, ahead of
+ * anything queued while its request was still open.
+ */
+export const retryMeta = (sent: SentWriteHeaders, startedAt: number) => ({
 	...sent,
+	createdAt: startedAt,
 	retryCount: 1,
 	nextAttemptAt: Date.now() + backoffDelay(1)
 });
+
+/**
+ * Whether a write must join the queue instead of going out now: offline, or while
+ * an earlier write still waits there. Sent online it would overtake that one, as a
+ * delete reaching the server before the create it undoes does. Parked writes do
+ * not hold anything back.
+ */
+export async function mustQueue(): Promise<boolean> {
+	return browser && (navigator.onLine === false || (await hasLiveWrites()));
+}
 
 export async function withOfflineFallback<T>(
 	apiCall: () => Promise<{ data?: T; error?: unknown; response: Response }>,
 	opts: WithOfflineFallbackOpts<T>
 ): Promise<OfflineFallbackResult<T>> {
-	// Enqueue directly while offline instead of letting the api client do it:
-	// the client only knows the URL, so it cannot attach `affectedId`, and
-	// without that a queued create can't be remapped to its server id later.
-	if (browser && navigator.onLine === false) {
+	const startedAt = Date.now();
+	// Enqueue directly instead of letting the api client do it: the client only
+	// knows the URL, so it cannot attach `affectedId`, and without that a queued
+	// create can't be remapped to its server id later.
+	if (await mustQueue()) {
 		await enqueue(opts.method, opts.url, opts.body, {
 			affectedTable: opts.affectedTable,
 			affectedId: opts.affectedId
@@ -119,7 +143,7 @@ export async function withOfflineFallback<T>(
 			Sentry.captureException(err, { extra: { url: opts.url } });
 			return { status: 'error', response: new Response(null, { status: 500 }) };
 		}
-		await queueRetry(opts, sent);
+		await queueRetry(opts, sent, startedAt);
 		return { status: 'queued' };
 	}
 	const { data, error, response } = result;
@@ -139,7 +163,7 @@ export async function withOfflineFallback<T>(
 	if (isRetryableStatus(response.status)) {
 		// Same key and edit time as the attempt that just failed: if it did reach
 		// the database, the server replays its answer instead of applying it twice.
-		await queueRetry(opts, sentWriteHeaders(response));
+		await queueRetry(opts, sentWriteHeaders(response), startedAt);
 		return { status: 'queued' };
 	}
 	// The row is gone already, which is what a delete wanted.
@@ -150,11 +174,15 @@ export async function withOfflineFallback<T>(
 	return { status: 'error', response };
 }
 
-async function queueRetry<T>(opts: WithOfflineFallbackOpts<T>, sent: SentWriteHeaders) {
+async function queueRetry<T>(
+	opts: WithOfflineFallbackOpts<T>,
+	sent: SentWriteHeaders,
+	startedAt: number
+) {
 	await enqueue(opts.method, opts.url, opts.body, {
 		affectedTable: opts.affectedTable,
 		affectedId: opts.affectedId,
-		...retryMeta(sent)
+		...retryMeta(sent, startedAt)
 	});
 }
 

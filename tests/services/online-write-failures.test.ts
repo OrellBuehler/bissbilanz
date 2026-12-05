@@ -1,11 +1,13 @@
 /**
  * An online write the server does not take must never vanish without a word. When the
- * same request can still go through (no connection, 5xx, 408/425/429, 401/403) it is
- * queued under the idempotency key and edit time the failed attempt carried, so a write
- * that did reach the database is replayed rather than applied twice. When the server
- * refuses it as it is (400, 404, 409, 410, 422) the server's copy replaces the optimistic
- * one and the user sees the notice the queue shows. Every write goes through the real
- * service, withOfflineFallback, apiFetch and offline queue; only fetch is stubbed.
+ * same request can still go through (no connection, 5xx, 408/425/429, 401) it is queued
+ * under the idempotency key and edit time the failed attempt carried, so a write that did
+ * reach the database is replayed rather than applied twice. When the server refuses it as
+ * it is (400, 403, 404, 409, 410, 422) the server's copy replaces the optimistic one and
+ * the user sees the notice the queue shows. While an earlier write still waits in the
+ * queue, a new one joins it instead of overtaking it. Every write goes through the real
+ * service, withOfflineFallback, apiFetch, offline queue and sync loop; only fetch is
+ * stubbed.
  */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -23,12 +25,20 @@ vi.mock('@sentry/sveltekit', () => ({
 }));
 vi.mock('$lib/stores/sync-state.svelte', () => ({
 	addSyncConflict: vi.fn(),
-	addSyncError: vi.fn()
+	addSyncError: vi.fn(),
+	setSyncing: vi.fn(),
+	setPendingCount: vi.fn(),
+	setFailedCount: vi.fn(),
+	setLastSyncedAt: vi.fn(),
+	clearSyncErrors: vi.fn(),
+	setAuthRequired: vi.fn()
 }));
 vi.mock('$lib/paraglide/messages', () => ({
 	sync_conflict_superseded: () => 'superseded',
 	sync_conflict_deleted: () => 'deleted',
-	sync_error_item: ({ reason }: { reason: string }) => `rejected: ${reason}`
+	sync_error_item: ({ reason }: { reason: string }) => `rejected: ${reason}`,
+	sync_error_gave_up: () => 'gave up',
+	sync_error_dependency: () => 'dependency'
 }));
 // The generated client builds a Request from a relative URL, which only a browser can
 // resolve. This one sends the same method, path and JSON body through the real apiFetch.
@@ -82,6 +92,7 @@ const { fastingService } = await import('$lib/services/fasting-service.svelte');
 const { goalsService } = await import('$lib/services/goals-service.svelte');
 const { preferencesService } = await import('$lib/services/preferences-service.svelte');
 const { dayPropertiesService } = await import('$lib/services/day-properties-service.svelte');
+const { syncQueue } = await import('$lib/stores/sync');
 
 const DAY = '2026-03-02';
 const ENTRY = 'e0000000-0000-4000-8000-000000000001';
@@ -93,9 +104,15 @@ const SLEEP = 'b0000000-0000-4000-8000-000000000001';
 const REMINDER = 'd0000000-0000-4000-8000-000000000001';
 const FAST = '90000000-0000-4000-8000-000000000001';
 
-type Sent = { method: string; url: string; key: string | null; editedAt: string | null };
+type Sent = {
+	method: string;
+	url: string;
+	key: string | null;
+	editedAt: string | null;
+	body: string | null;
+};
 let sent: Sent[];
-let answer: (method: string, url: string) => Response;
+let answer: (method: string, url: string) => Response | Promise<Response>;
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
 	new Response(JSON.stringify(body), {
@@ -104,6 +121,10 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 	});
 const notFound = () => json(404, { error: 'not found' });
 const requests = () => sent.map((s) => `${s.method} ${s.url}`);
+const writesSent = () => sent.filter((s) => s.method !== 'GET');
+const settle = async () => {
+	for (let i = 0; i < 100; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
 
 beforeEach(async () => {
 	sent = [];
@@ -120,7 +141,8 @@ beforeEach(async () => {
 				method,
 				url,
 				key: headers.get(IDEMPOTENCY_KEY_HEADER),
-				editedAt: headers.get(CLIENT_EDITED_AT_HEADER)
+				editedAt: headers.get(CLIENT_EDITED_AT_HEADER),
+				body: typeof init.body === 'string' ? init.body : null
 			});
 			return answer(method, url);
 		})
@@ -400,7 +422,7 @@ describe('a write the server could still take later', () => {
 		expect(vi.mocked(addSyncConflict).mock.calls).toEqual([]);
 	});
 
-	test.each([500, 502, 504, 408, 425, 429, 401, 403])(
+	test.each([500, 502, 504, 408, 425, 429, 401])(
 		'an entry answered %i is queued and its row kept',
 		async (status) => {
 			answer = () => json(status, { error: 'later' });
@@ -498,6 +520,17 @@ describe('a write the server refuses', () => {
 		expect(vi.mocked(addSyncError).mock.calls).toEqual([]);
 	});
 
+	test('a forbidden write is refused, not kept for a sign-in that cannot lift it', async () => {
+		answer = (method) =>
+			method === 'GET' ? json(200, { entries: [] }) : json(403, { error: 'forbidden' });
+
+		await entryService.create({ mealType: 'Lunch', servings: 1, date: DAY, quickName: 'Soup' });
+
+		expect(await db.syncQueue.count()).toBe(0);
+		expect(await db.foodEntries.count()).toBe(0);
+		expect(vi.mocked(addSyncError).mock.calls).toEqual([['rejected: forbidden']]);
+	});
+
 	test('a refused entry is removed from its day once the server has no such entry', async () => {
 		answer = (method) =>
 			method === 'GET' ? json(200, { entries: [] }) : json(422, { error: 'unknown food' });
@@ -564,6 +597,162 @@ describe('a write the server refuses', () => {
 		await db.dayProperties.put({ date: DAY, waterMl: 250 } as never);
 		expect(await dayPropertiesService.update(DAY, { waterMl: -5 })).toBe(false);
 		expect((await db.dayProperties.get(DAY))?.waterMl).toBe(250);
+	});
+});
+
+describe('a write made while an earlier one waits in the queue', () => {
+	const soup = { mealType: 'Lunch', servings: 1, date: DAY, quickName: 'Soup' };
+	const firstCreateFails = (key: string, id: string) => {
+		let attempts = 0;
+		return () => (++attempts === 1 ? json(503, {}) : json(201, { [key]: { id } }));
+	};
+	const drain = async () => {
+		await db.syncQueue.toCollection().modify({ nextAttemptAt: 0 });
+		await syncQueue();
+		await settle();
+	};
+	const writeLines = () => writesSent().map((s) => `${s.method} ${s.url}`);
+
+	test('a delete of an entry whose create waits goes out after it, to the server id', async () => {
+		const create = firstCreateFails('entry', ENTRY);
+		answer = (method) => {
+			if (method === 'GET') return json(200, { entries: [] });
+			return method === 'POST' ? create() : new Response(null, { status: 204 });
+		};
+		await entryService.create(soup);
+		const [row] = await db.foodEntries.toArray();
+
+		await entryService.delete(row.id);
+
+		expect(requests()).toEqual(['POST /api/entries']);
+		expect(await db.foodEntries.count()).toBe(0);
+		await drain();
+		expect(writeLines()).toEqual([
+			'POST /api/entries',
+			'POST /api/entries',
+			`DELETE /api/entries/${ENTRY}`
+		]);
+		expect(sent[1].key).toBe(sent[0].key);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('an edit of an entry whose create waits goes out after it, to the server id', async () => {
+		const create = firstCreateFails('entry', ENTRY);
+		answer = (method, url) => {
+			if (method === 'GET') return json(200, { entries: [] });
+			if (method === 'POST') return create();
+			return url === `/api/entries/${ENTRY}` ? json(200, { entry: { id: ENTRY } }) : notFound();
+		};
+		await entryService.create(soup);
+		const [row] = await db.foodEntries.toArray();
+
+		await entryService.update(row.id, { servings: 3 });
+
+		expect(requests()).toEqual(['POST /api/entries']);
+		expect((await db.foodEntries.get(row.id))?.servings).toBe(3);
+		await drain();
+		const [, , edit] = writesSent();
+		expect(writeLines()).toEqual([
+			'POST /api/entries',
+			'POST /api/entries',
+			`PATCH /api/entries/${ENTRY}`
+		]);
+		expect(JSON.parse(edit.body!)).toEqual({ servings: 3 });
+		expect(vi.mocked(addSyncConflict).mock.calls).toEqual([]);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('an entry of a food whose create waits goes out after it, with the server id', async () => {
+		const create = firstCreateFails('food', FOOD);
+		answer = (method, url) => {
+			if (method === 'GET') return json(200, { entries: [] });
+			if (url === '/api/foods') return create();
+			const { foodId } = JSON.parse(writesSent().at(-1)!.body!);
+			return foodId === FOOD
+				? json(201, { entry: { id: ENTRY } })
+				: json(422, { error: 'unknown food' });
+		};
+		await foodService.create({ name: 'Skyr', calories: 60 } as never);
+		const [food] = await db.foods.toArray();
+
+		await entryService.create({ foodId: food.id, mealType: 'Lunch', servings: 1, date: DAY });
+
+		expect(requests()).toEqual(['POST /api/foods']);
+		expect(await db.foodEntries.count()).toBe(1);
+		await drain();
+		const [, , entry] = writesSent();
+		expect(writeLines()).toEqual(['POST /api/foods', 'POST /api/foods', 'POST /api/entries']);
+		expect(JSON.parse(entry.body!).foodId).toBe(FOOD);
+		expect(vi.mocked(addSyncError).mock.calls).toEqual([]);
+		expect(await db.syncQueue.count()).toBe(0);
+	});
+
+	test('a parked write holds nothing back', async () => {
+		await db.syncQueue.add({
+			method: 'POST',
+			url: '/api/foods',
+			body: '{}',
+			createdAt: 1,
+			failedAt: 1,
+			failureReason: 'invalid'
+		});
+		answer = (method) =>
+			method === 'GET' ? json(200, { entries: [] }) : json(201, { entry: { id: ENTRY } });
+
+		const result = await entryService.create(soup);
+
+		expect(result.status).toBe('applied');
+		expect(requests()[0]).toBe('POST /api/entries');
+		expect(await db.syncQueue.count()).toBe(1);
+	});
+
+	test('a recipe delete is queued behind the waiting write and nothing is sent', async () => {
+		await seedRecipe();
+		await db.syncQueue.add({
+			method: 'POST',
+			url: '/api/foods',
+			body: '{}',
+			createdAt: 1,
+			nextAttemptAt: Date.now() + 60_000
+		});
+		answer = () => new Response(null, { status: 204 });
+
+		expect(await recipeService.delete(RECIPE)).toEqual({ status: 'queued' });
+
+		expect(sent).toEqual([]);
+		expect(await db.recipes.count()).toBe(0);
+		const queue = await db.syncQueue.orderBy('createdAt').toArray();
+		expect(queue.map((q) => `${q.method} ${q.url}`)).toEqual([
+			'POST /api/foods',
+			`DELETE /api/recipes/${RECIPE}`
+		]);
+	});
+
+	test('a write whose request is still open keeps its place ahead of one made meanwhile', async () => {
+		const T0 = Date.UTC(2026, 2, 2, 12, 0, 0);
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(T0);
+		try {
+			let fail!: (err: Error) => void;
+			answer = () => new Promise<Response>((_, reject) => (fail = reject));
+			const first = entryService.create({ ...soup, quickName: 'First' });
+			await settle();
+			expect(requests()).toEqual(['POST /api/entries']);
+
+			vi.stubGlobal('navigator', { onLine: false });
+			vi.setSystemTime(T0 + 5000);
+			await entryService.create({ ...soup, quickName: 'Second' });
+			vi.setSystemTime(T0 + 10_000);
+			fail(new TypeError('fetch failed'));
+
+			expect((await first).status).toBe('queued');
+		} finally {
+			vi.useRealTimers();
+		}
+		const queue = await db.syncQueue.orderBy('createdAt').toArray();
+		expect(queue.map((q) => JSON.parse(q.body).quickName)).toEqual(['First', 'Second']);
+		expect(queue[0].createdAt).toBe(T0);
+		expect(queue[0].idempotencyKey).toBe(sent[0].key);
 	});
 });
 
@@ -643,6 +832,21 @@ describe('a quick log hears what became of its entry', () => {
 		answer = () => json(503, {});
 
 		expect((await log()).status).toBe('queued');
+		expect(await db.foodEntries.count()).toBe(1);
+	});
+
+	test('behind a write still waiting: queued, with no undo until it goes out', async () => {
+		await db.syncQueue.add({
+			method: 'POST',
+			url: '/api/foods',
+			body: '{}',
+			createdAt: 1,
+			nextAttemptAt: Date.now() + 60_000
+		});
+		answer = () => json(201, { entry: { id: ENTRY } });
+
+		expect((await log()).status).toBe('queued');
+		expect(sent).toEqual([]);
 		expect(await db.foodEntries.count()).toBe(1);
 	});
 

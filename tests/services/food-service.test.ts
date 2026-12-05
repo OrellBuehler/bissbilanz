@@ -115,7 +115,8 @@ describe('foodService.setLabels', () => {
 				affectedId: 'f2',
 				idempotencyKey: 'key-1',
 				retryCount: 1,
-				nextAttemptAt: expect.any(Number)
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
 			}
 		);
 		// The optimistic row is what search sees while the write waits.

@@ -106,7 +106,8 @@ describe('withOfflineFallback', () => {
 				idempotencyKey: 'key-1',
 				clientEditedAt: '2026-01-01T00:00:00.000Z',
 				retryCount: 1,
-				nextAttemptAt: expect.any(Number)
+				nextAttemptAt: expect.any(Number),
+				createdAt: expect.any(Number)
 			}
 		);
 	});

@@ -493,24 +493,44 @@ describe('server answers', () => {
 		expect(calls(state.addSyncError)).toEqual([]);
 	});
 
-	test.each([401, 403])(
-		'a %s stops the pass and keeps every write for after sign-in',
-		async (status) => {
-			await enqueue('POST', '/api/entries', { a: 1 });
-			await enqueue('POST', '/api/entries', { a: 2 });
-			serve(() => json(status, { error: 'unauthorized' }));
+	test('a 401 stops the pass and keeps every write for after sign-in', async () => {
+		await enqueue('POST', '/api/entries', { a: 1 });
+		await enqueue('POST', '/api/entries', { a: 2 });
+		serve(() => json(401, { error: 'unauthorized' }));
 
-			expect(await syncQueue()).toBe(0);
+		expect(await syncQueue()).toBe(0);
 
-			expect(sent).toHaveLength(1);
-			expect((await queued()).map((q) => [q.retryCount, q.failedAt])).toEqual([
-				[0, undefined],
-				[0, undefined]
-			]);
-			expect(calls(state.setAuthRequired)).toEqual([[false], [true]]);
-			expect(calls(state.setPendingCount).at(-1)).toEqual([2]);
-		}
-	);
+		expect(sent).toHaveLength(1);
+		expect((await queued()).map((q) => [q.retryCount, q.failedAt])).toEqual([
+			[0, undefined],
+			[0, undefined]
+		]);
+		expect(calls(state.setAuthRequired)).toEqual([[false], [true]]);
+		expect(calls(state.setPendingCount).at(-1)).toEqual([2]);
+	});
+
+	test('a 403 parks that write and lets the rest go out, without asking to sign in', async () => {
+		await enqueue('PATCH', '/api/foods/f1', { a: 1 }, { affectedTable: 'foods', affectedId: 'f1' });
+		await enqueue('POST', '/api/entries', { a: 2 });
+		serve((request) =>
+			request.url === '/api/foods/f1' ? json(403, { error: 'forbidden' }) : json(201, {})
+		);
+
+		expect(await syncQueue()).toBe(2);
+
+		expect(sent.map((s) => s.url)).toEqual(['/api/foods/f1', '/api/entries']);
+		expect((await queued()).map((q) => [q.url, q.failureReason])).toEqual([
+			['/api/foods/f1', 'forbidden']
+		]);
+		expect(calls(state.setAuthRequired)).toEqual([[false]]);
+		expect(calls(state.addSyncError)).toEqual([['rejected: forbidden']]);
+		expect(calls(Sentry.captureMessage)).toEqual([
+			[
+				'Offline queue request rejected by the server',
+				{ level: 'warning', extra: { status: 403, method: 'PATCH', reason: 'forbidden' } }
+			]
+		]);
+	});
 
 	test('a pass that gets through clears the sign-in prompt', async () => {
 		await enqueue('POST', '/api/entries', {});
@@ -742,5 +762,15 @@ describe('retrying', () => {
 		expect(calls(state.setSyncing)).toEqual([[true], [false]]);
 		expect(calls(state.clearSyncErrors)).toHaveLength(1);
 		expect(calls(state.addSyncError)).toEqual([['rejected: invalid']]);
+	});
+
+	test('a pass with nothing due yet leaves the notices up', async () => {
+		await enqueue('POST', '/api/entries', {}, { retryCount: 1, nextAttemptAt: T0 + 2000 });
+		serve(() => json(201, {}));
+
+		expect(await syncQueue()).toBe(0);
+
+		expect(sent).toEqual([]);
+		expect(calls(state.clearSyncErrors)).toEqual([]);
 	});
 });
