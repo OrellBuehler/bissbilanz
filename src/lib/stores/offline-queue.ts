@@ -26,6 +26,8 @@ export async function enqueue(
 		affectedId?: string;
 		idempotencyKey?: string;
 		clientEditedAt?: string;
+		retryCount?: number;
+		nextAttemptAt?: number;
 	}
 ): Promise<void> {
 	if (!browser) return;
@@ -40,9 +42,30 @@ export async function enqueue(
 		idempotencyKey: meta?.idempotencyKey ?? crypto.randomUUID(),
 		// The moment the user made this edit, for last-write-wins resolution.
 		clientEditedAt: meta?.clientEditedAt ?? new Date().toISOString(),
-		retryCount: 0,
-		nextAttemptAt: 0
+		retryCount: meta?.retryCount ?? 0,
+		nextAttemptAt: meta?.nextAttemptAt ?? 0
 	});
+	// A write that waits out a backoff gets no online/visibility nudge.
+	if (meta?.nextAttemptAt) retryScheduler?.();
+}
+
+let retryScheduler: (() => void) | null = null;
+
+/** Registers the sync loop's timer, armed whenever a write is queued behind a backoff gate. */
+export function setRetryScheduler(schedule: () => void): void {
+	retryScheduler = schedule;
+}
+
+const BASE_BACKOFF_MS = 2000;
+
+/** Delay before the Nth retry (1-based): doubling, plus up to a second of jitter. */
+export function backoffDelay(retryCount: number): number {
+	return BASE_BACKOFF_MS * 2 ** (retryCount - 1) + Math.floor(Math.random() * 1000);
+}
+
+/** Server errors and 408/425/429 mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
+export function isTransientStatus(status: number): boolean {
+	return status >= 500 || status === 408 || status === 425 || status === 429;
 }
 
 /**

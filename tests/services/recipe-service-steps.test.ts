@@ -22,7 +22,8 @@ vi.mock('$lib/api/client', () => ({
 	}
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
 	enqueue: vi.fn(),
 	pendingIdsFor: vi.fn(async () => new Set<string>())
 }));
@@ -78,8 +79,8 @@ describe('recipeService steps', () => {
 			ingredients: [],
 			steps
 		});
-		// The mocked server answers 500, so nothing is applied — the optimistic rows stay.
-		expect(result.status).toBe('failed');
+		// The mocked server answers 500, so the write waits in the queue and the optimistic rows stay.
+		expect(result.status).toBe('queued');
 		expect(postBodies[0]).toMatchObject({ steps });
 		expect(await stepsOf('new1')).toEqual(steps);
 		expect((await db.recipes.get('new1'))?.stepCount).toBe(2);
@@ -174,7 +175,7 @@ describe('recipeService steps', () => {
 		]);
 
 		const result = await recipeService.duplicate('r1', 'Soup (copy)');
-		expect(result.status).toBe('failed');
+		expect(result.status).toBe('queued');
 		expect(postBodies[0]).toMatchObject({
 			name: 'Soup (copy)',
 			steps: [

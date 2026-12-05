@@ -17,7 +17,8 @@ vi.mock('$lib/api/client', () => ({
 	}
 }));
 
-vi.mock('$lib/stores/offline-queue', () => ({
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
 	enqueue: vi.fn()
 }));
 
@@ -109,7 +110,13 @@ describe('foodService.setLabels', () => {
 			'PUT',
 			'/api/foods/f2/labels',
 			{ labels: ['Breads', 'toast'] },
-			{ affectedTable: 'foods', affectedId: 'f2', idempotencyKey: 'key-1' }
+			{
+				affectedTable: 'foods',
+				affectedId: 'f2',
+				idempotencyKey: 'key-1',
+				retryCount: 1,
+				nextAttemptAt: expect.any(Number)
+			}
 		);
 		// The optimistic row is what search sees while the write waits.
 		const rows = await firstValue<DexieFood[]>(foodService.search('toast'));

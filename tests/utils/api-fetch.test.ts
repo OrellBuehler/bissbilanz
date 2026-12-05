@@ -461,5 +461,34 @@ describe('apiFetch', () => {
 			expect(sentWriteHeaders(new Error('x'))).toEqual({});
 			expect(sentWriteHeaders(null)).toEqual({});
 		});
+
+		test.each([
+			['a string URL', (url: string) => apiFetch(url, { method: 'PATCH', body: '{}' })],
+			['a Request', (url: string) => apiFetch(new Request(url, { method: 'PATCH', body: '{}' }))]
+		])('a write sent as %s keeps the headers it was answered for', async (_, send) => {
+			setOnline(true);
+			const fetchSpy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockResolvedValueOnce(new Response('{}', { status: 503 }));
+
+			const response = await send('http://localhost/api/foods/f1');
+
+			const [input, init] = fetchSpy.mock.calls[0];
+			const headers =
+				input instanceof Request ? input.headers : new Headers((init as RequestInit).headers);
+			expect(sentWriteHeaders(response)).toEqual({
+				idempotencyKey: headers.get('idempotency-key'),
+				clientEditedAt: headers.get('x-client-edited-at')
+			});
+			expect(sentWriteHeaders(response).idempotencyKey).toBeTruthy();
+		});
+
+		test('a read keeps no write headers', async () => {
+			setOnline(true);
+			vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 503 }));
+
+			expect(sentWriteHeaders(await apiFetch('/api/foods'))).toEqual({});
+			expect(sentWriteHeaders(new Response(null, { status: 503 }))).toEqual({});
+		});
 	});
 });

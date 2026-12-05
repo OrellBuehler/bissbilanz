@@ -38,19 +38,33 @@ function applySyncHeaders(headers: Headers, isWrite: boolean): Headers {
  */
 export type SentWriteHeaders = { idempotencyKey?: string; clientEditedAt?: string };
 
-export function sentWriteHeaders(err: unknown): SentWriteHeaders {
-	const sent = (err as { sentWrite?: SentWriteHeaders } | null)?.sentWrite;
+/** Headers of each write's response, for a write the server answered with a retryable error. */
+const answeredWrites = new WeakMap<Response, SentWriteHeaders>();
+
+/** The headers a write was sent with, from its thrown error or its response. */
+export function sentWriteHeaders(source: unknown): SentWriteHeaders {
+	if (source instanceof Response) return answeredWrites.get(source) ?? {};
+	const sent = (source as { sentWrite?: SentWriteHeaders } | null)?.sentWrite;
 	return sent ?? {};
+}
+
+function sentWith(headers: Headers): SentWriteHeaders {
+	return {
+		idempotencyKey: headers.get(IDEMPOTENCY_KEY_HEADER) ?? undefined,
+		clientEditedAt: headers.get(CLIENT_EDITED_AT_HEADER) ?? undefined
+	};
 }
 
 function tagFailedWrite(err: unknown, headers: Headers): never {
 	if (err && typeof err === 'object') {
-		(err as { sentWrite?: SentWriteHeaders }).sentWrite = {
-			idempotencyKey: headers.get(IDEMPOTENCY_KEY_HEADER) ?? undefined,
-			clientEditedAt: headers.get(CLIENT_EDITED_AT_HEADER) ?? undefined
-		};
+		(err as { sentWrite?: SentWriteHeaders }).sentWrite = sentWith(headers);
 	}
 	throw err;
+}
+
+function tagAnsweredWrite(response: Response, headers: Headers, isWrite: boolean): Response {
+	if (isWrite) answeredWrites.set(response, sentWith(headers));
+	return response;
 }
 
 export async function apiFetch(input: Request | string, init?: RequestInit): Promise<Response> {
@@ -86,7 +100,10 @@ async function apiFetchRequest(request: Request): Promise<Response> {
 			isWrite
 		);
 		try {
-			return await fetch(new Request(request, { headers }), { duplex: 'half' } as RequestInit);
+			const response = await fetch(new Request(request, { headers }), {
+				duplex: 'half'
+			} as RequestInit);
+			return tagAnsweredWrite(response, headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
 			throw err;
@@ -121,7 +138,7 @@ async function apiFetchString(url: string, options: RequestInit = {}): Promise<R
 			isWrite
 		);
 		try {
-			return await fetch(url, { ...options, headers });
+			return tagAnsweredWrite(await fetch(url, { ...options, headers }), headers, isWrite);
 		} catch (err) {
 			if (isWrite) tagFailedWrite(err, headers);
 			throw err;

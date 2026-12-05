@@ -5,7 +5,10 @@ import {
 	enqueue,
 	drainQueue,
 	removeFromQueue,
-	clearQueue
+	clearQueue,
+	setRetryScheduler,
+	backoffDelay,
+	isTransientStatus
 } from '../../src/lib/stores/offline-queue';
 
 beforeEach(async () => {
@@ -134,6 +137,49 @@ describe('enqueue', () => {
 		expect(items[0].id).toBeTruthy();
 		expect(items[1].id).toBeTruthy();
 		expect(items[1].id).toBeGreaterThan(items[0].id!);
+	});
+
+	test('a write that already failed once waits out its backoff, and arms the retry timer', async () => {
+		const schedule = vi.fn();
+		setRetryScheduler(schedule);
+
+		await enqueue('POST', '/api/foods', { name: 'A' });
+		expect(schedule).not.toHaveBeenCalled();
+
+		const gate = Date.now() + 60_000;
+		await enqueue('POST', '/api/foods', { name: 'B' }, { retryCount: 1, nextAttemptAt: gate });
+		expect(schedule).toHaveBeenCalledTimes(1);
+
+		const [, retry] = await db.syncQueue.toArray();
+		expect(retry).toMatchObject({ retryCount: 1, nextAttemptAt: gate });
+		expect((await drainQueue()).map((item) => item.body)).toEqual(['{"name":"A"}']);
+	});
+});
+
+describe('retry rules', () => {
+	test('backoff doubles from 2 s and adds up to a second of jitter', () => {
+		const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+		expect([1, 2, 3, 4].map(backoffDelay)).toEqual([2000, 4000, 8000, 16000]);
+		random.mockReturnValue(0.9995);
+		expect(backoffDelay(1)).toBe(2999);
+		random.mockRestore();
+	});
+
+	test.each([
+		[500, true],
+		[503, true],
+		[599, true],
+		[408, true],
+		[425, true],
+		[429, true],
+		[400, false],
+		[401, false],
+		[404, false],
+		[409, false],
+		[422, false],
+		[499, false]
+	])('%i is transient: %s', (status, transient) => {
+		expect(isTransientStatus(status)).toBe(transient);
 	});
 });
 

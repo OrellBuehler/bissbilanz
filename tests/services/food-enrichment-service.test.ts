@@ -10,7 +10,10 @@ const h = vi.hoisted(() => ({
 
 vi.mock('$lib/api/client', () => ({ api: { GET: h.GET, POST: h.POST, DELETE: h.DELETE } }));
 vi.mock('@sentry/sveltekit', () => ({ addBreadcrumb: h.addBreadcrumb, captureException: vi.fn() }));
-vi.mock('$lib/stores/offline-queue', () => ({ enqueue: vi.fn() }));
+vi.mock('$lib/stores/offline-queue', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/stores/offline-queue')>()),
+	enqueue: vi.fn()
+}));
 
 const { foodService, FoodEnrichmentRequestError } =
 	await import('../../src/lib/services/food-service.svelte');

@@ -222,6 +222,30 @@ describe('startSyncListener', () => {
 		]);
 	});
 
+	test('sends a write queued behind a backoff gate once the gate has passed', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		const startSyncListener = await freshListener();
+		const queue = await import('$lib/stores/offline-queue');
+		startSyncListener();
+		await settle();
+
+		await queue.enqueue(
+			'PATCH',
+			'/api/foods/f1',
+			{},
+			{ retryCount: 1, nextAttemptAt: Date.now() + 2000 }
+		);
+		await settle();
+		vi.advanceTimersByTime(2049);
+		await settle();
+		expect(sent).toEqual([]);
+
+		vi.advanceTimersByTime(1);
+		await settle();
+		expect(sent).toEqual(['/api/foods/f1']);
+		vi.useRealTimers();
+	});
+
 	test('starting it again adds no second set of listeners', async () => {
 		const onSynced = vi.fn();
 		const startSyncListener = await freshListener();

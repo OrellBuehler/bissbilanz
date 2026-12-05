@@ -72,14 +72,10 @@ async function update(date: string, patch: DayPropertiesPatch): Promise<boolean>
 		await db.dayProperties.put(next);
 	}
 
-	let ok = true;
+	let ok = false;
 	try {
-		await withOfflineFallback(
-			async () => {
-				const result = await api.PUT('/api/day-properties', { body: { date, ...patch } });
-				if (result.error) ok = false;
-				return result;
-			},
+		const result = await withOfflineFallback(
+			() => api.PUT('/api/day-properties', { body: { date, ...patch } }),
 			{
 				method: 'PUT',
 				url: '/api/day-properties',
@@ -88,8 +84,8 @@ async function update(date: string, patch: DayPropertiesPatch): Promise<boolean>
 				affectedId: date
 			}
 		);
+		ok = result.status !== 'error';
 	} catch (err) {
-		ok = false;
 		if (!(browser && !navigator.onLine)) {
 			Sentry.captureException(err, { extra: { context: 'day-properties-service.update' } });
 		}

@@ -10,7 +10,10 @@ import {
 	nextRetryAt,
 	remapQueuedIds,
 	rewriteIds,
+	backoffDelay,
+	isTransientStatus,
 	releaseStrandedDependents,
+	setRetryScheduler,
 	type QueuedRequest
 } from '$lib/stores/offline-queue';
 import { db } from '$lib/db';
@@ -55,17 +58,6 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Max transient-failure retries before an item is dead-lettered. */
 const MAX_RETRIES = 5;
-/** Exponential backoff base; doubles each retry up to the cap. */
-const BASE_BACKOFF_MS = 2000;
-const MAX_BACKOFF_MS = 5 * 60 * 1000;
-/** 4xx statuses that mean "try again later", not "this request is invalid" (matches the mobile SyncManager). */
-const TRANSIENT_CLIENT_STATUSES = new Set([408, 425, 429]);
-
-/** Backoff delay for the Nth retry (1-based), with jitter to avoid thundering. */
-function backoffDelay(retryCount: number): number {
-	const exp = Math.min(BASE_BACKOFF_MS * 2 ** (retryCount - 1), MAX_BACKOFF_MS);
-	return exp + Math.floor(Math.random() * 1000);
-}
 
 export async function syncQueue(): Promise<number> {
 	if (!browser || syncing || !navigator.onLine) return 0;
@@ -153,7 +145,7 @@ export async function syncQueue(): Promise<number> {
 				} else if (
 					response.status >= 400 &&
 					response.status < 500 &&
-					!TRANSIENT_CLIENT_STATUSES.has(response.status)
+					!isTransientStatus(response.status)
 				) {
 					// Client errors (400, 409 duplicate/validation, 422, …) are unrecoverable
 					// as-is. Park them so the user can retry or discard.
@@ -308,6 +300,8 @@ export function startSyncListener(onSynced?: () => void): void {
 		const count = await syncQueue();
 		if (count > 0 && onSynced) onSynced();
 	};
+
+	setRetryScheduler(() => void scheduleNextDrain());
 
 	// Drain anything queued in a previous session. The 'online' event does NOT
 	// fire when the app loads while already connected, so without this an
