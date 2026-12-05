@@ -45,10 +45,3 @@ extension [KotlinInt: KotlinDouble] {
         return unboxed
     }
 }
-
-extension String {
-    /// Uppercases the first character only — the shared analytics' fallback for a
-    /// token string no card has a translation for (mirrors Kotlin's
-    /// `replaceFirstChar { it.uppercase() }`).
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
