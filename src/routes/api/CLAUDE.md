@@ -12,6 +12,7 @@ Applies to `src/routes/api/**`. The same stability rules bind `src/lib/server/va
 - The OpenAPI spec (`docs/openapi.json`) and TS/Kotlin clients are generated from the Zod schemas via `bun run api:generate` — rerun and commit the output after changing API routes or validation schemas (the API Contract workflow fails otherwise)
 - Every new route goes into `src/lib/server/openapi.ts`; `tests/contract/openapi-coverage.test.ts` fails otherwise
 - Every new or changed endpoint needs an `expectResponseContract(method, path, response)` assertion (`tests/helpers/contract.ts`) in its `tests/api/*.test.ts` test, for each documented status it exercises — `tests/contract/response-contract-coverage.test.ts` fails on a documented 2xx JSON operation with none
+- A change to what a synced route returns shows up in `tests/fixtures/sync/`: run `bun run api:fixtures:sync` (Docker), commit the diff and keep the web, Android and iOS tests that decode those files green. A new synced entity gets a case in `tests/integration-db/sync-fixtures-spec.ts` ("Sync fixtures" in `docs/api-stability.md`)
 
 ## API Stability (CRITICAL)
 

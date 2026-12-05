@@ -149,6 +149,44 @@ Only for the contract step above, or for a security fix with no additive alterna
 for every response schema the iOS app decodes into `mobile/iosApp/BissbilanzTests/Fixtures/`, and
 the iOS unit tests decode each one. A server change that breaks Swift decoding fails CI.
 
+## Sync fixtures
+
+The decode fixtures above come from the spec. `tests/fixtures/sync/` holds what the server
+actually sends for every synced entity (entries, foods, recipes, meal types, goals, preferences,
+weight, sleep, fasts, supplements, day properties, favorites, reminders, and the writes the apps
+queue), and every client decodes those same files in its unit tests.
+
+- **Generated, never edited.** `tests/integration-db/sync-fixtures.test.ts` seeds a Postgres
+  (Testcontainers), calls the real route handlers and writes one `sync-response-<method>-<path>.json`
+  per operation plus `sync-manifest.json`. Each case keeps the request, status, row `count` and
+  body; ids and timestamps are pinned so the output is stable. Edge cases: nulls, absent optionals,
+  unicode, large numbers, custom meal types and lowercase meal input. Every case also gets a
+  `_future` variant (an unknown `zzFutureField` on every object, an unknown value in every
+  `x-extensible-enum`) and a `_sparse` one (only the keys the spec requires). Fields the server
+  sends but the spec doesn't document are listed per case under `undocumented`.
+- **Regenerate** with `bun run api:fixtures:sync` (needs Docker) after changing a route, a
+  validation schema or the seed, review the diff and commit it. `bun run api:fixtures:sync:check`
+  fails on stale fixtures; `bun run verify` runs it when Docker is available, `verify:changed` when
+  server, route or fixture files changed, and the Integration Tests workflow on every non-draft PR.
+- **Who reads them.** Web: `tests/shared-fixtures/sync-payloads.test.ts` applies each fixture
+  through the services into Dexie and compares the mirrored rows, and `sync-replay.test.ts`
+  replays the writes through the offline queue (temp ids replaced, idempotent replay, and a
+  fast-check property that no queued operation is lost or reordered). Android:
+  `SyncPayloadFixturesTest` (`mobile/shared/src/androidUnitTest`) decodes every case with the
+  generated DTOs and re-encodes it; only an `undocumented` field may drop. iOS:
+  `SyncFixtureTests` decodes every case through `BissbilanzAPI`, and refreshing a synced repository
+  from a case must store exactly `count` rows. The apps' tests also check recipe macros (whole-recipe
+  totals on the recipe, per serving on an entry) and canonical meal-type casing.
+- **Requests.** `sync-requests.json` is hand-written: what clients send for entry and food writes.
+  `tests/contract/sync-requests.test.ts` validates each body against the documented request schema,
+  and the web, Android (`SyncRequestFixturesTest`) and iOS clients must send it. In a PATCH an
+  explicit null clears a field, so the client has to send it. A known client gap is a
+  `divergences` entry with its reason; that client's test fails once the gap is fixed, so the entry
+  gets removed with the fix.
+
+When a fixture diff shows a changed shape, treat it like any other contract change: additive only,
+and fix any client test it breaks before merging.
+
 ## Pending contract steps
 
 Compatibility paths kept only for shipped builds. Remove each in a separate PR labelled

@@ -87,6 +87,7 @@ bun run test:mobile             # Playwright e2e tests
 bun run api:generate            # Regenerate after changing API routes or validation schemas
 bun run mcp:generate            # Regenerate docs/mcp-tools.json after changing MCP tools/prompts
 bun run api:check               # Quick TS-only staleness check (no Docker)
+bun run api:fixtures:sync       # Regenerate tests/fixtures/sync (real handler payloads every client decodes; needs Docker)
 scripts/api/verify.sh           # Full API stability gate, same as CI (needs Docker)
 ```
 

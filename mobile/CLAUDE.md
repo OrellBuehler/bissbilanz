@@ -28,5 +28,6 @@ cd mobile && ./gradlew :shared:ktlintCheck :androidApp:ktlintCheck
 - Every feature ships on Android and iOS (and Wear OS / Apple Watch where relevant): implement both or say explicitly in the PR which one is deferred
 - Token refresh (iOS `AuthManager`, shared `AuthManager.kt`): single-flight, and after a transient failure (429, 5xx, offline) block further refreshes for `Retry-After` or an exponential backoff. Only a 400/401/403 from the token endpoint ends the session. On iOS a refresh attempt must not publish `authState`: observers of `.authenticated` restart sync and bulk upload, which turned one 401 into hundreds of token requests a minute (BISSBILANZ-49)
 - The API is additive-only and the server deploys before the mobile builds that use a new field or endpoint — see `src/routes/api/CLAUDE.md`
+- `SyncPayloadFixturesTest` and `SyncRequestFixturesTest` (`shared/src/androidUnitTest/.../fixtures/`) decode the server-generated `tests/fixtures/sync/` payloads with the generated DTOs and send the shared request fixtures through `BissbilanzApi`. A red one means the app would drop or misread real server data, so fix the model or client, not the fixture ("Sync fixtures" in `docs/api-stability.md`)
 
 iOS-specific rules (CI as the compile gate, Swift 6 concurrency, signing, Codable contract tests) live in `mobile/iosApp/CLAUDE.md`.
