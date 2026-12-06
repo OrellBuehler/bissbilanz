@@ -5404,7 +5404,7 @@ enum L10n {
         localized(
             "goals_activity_credit_example",
             en: "400 kcal burned adds \(calories) kcal to that day's budget.",
-            de: "400 kcal verbrannt erhöhen das Budget dieses Tages um \(calories) kcal."
+            de: "400 verbrannte kcal erhöhen das Budget dieses Tages um \(calories) kcal."
         )
     }
 

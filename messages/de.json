@@ -804,7 +804,7 @@
 	"goals_activity_adjust": "Ziele um Trainingskalorien erhöhen",
 	"goals_activity_adjust_desc": "Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: am Tag erfasst oder von den Handy-Apps aus Apple Health oder Health Connect übernommen.",
 	"goals_activity_credit_percent": "Anrechnungsanteil",
-	"goals_activity_credit_example": "400 kcal verbrannt erhöhen das Budget dieses Tages um {value} kcal.",
+	"goals_activity_credit_example": "400 verbrannte kcal erhöhen das Budget dieses Tages um {value} kcal.",
 	"analytics_forecast_target_eta": "Ziel voraussichtlich",
 	"analytics_forecast_target_none": "Bei dieser Rate kein Ziel in Sicht",
 	"analytics_target_distance": "Zum Ziel",

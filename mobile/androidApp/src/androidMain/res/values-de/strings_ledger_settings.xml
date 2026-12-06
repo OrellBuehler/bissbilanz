@@ -9,7 +9,7 @@
     <string name="settings_section_help">Hilfe</string>
     <string name="settings_ai_task_processor_label">Verarbeitung durch</string>
     <string name="settings_activity_credit_label">Anrechnung</string>
-    <string name="settings_activity_credit_example">400 kcal verbrannt erhöhen das Budget dieses Tages um %1$d kcal.</string>
+    <string name="settings_activity_credit_example">400 verbrannte kcal erhöhen das Budget dieses Tages um %1$d kcal.</string>
     <string name="pending_sync_waiting_title">Wartet auf Upload</string>
     <string name="maintenance_weeks">%1$d Wo.</string>
     <string name="maintenance_muscle">Muskeln</string>
