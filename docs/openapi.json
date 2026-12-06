@@ -3403,6 +3403,165 @@
 				}
 			}
 		},
+		"/api/widgets/installations/{id}": {
+			"put": {
+				"operationId": "saveWidgetInstallation",
+				"tags": ["Widgets"],
+				"description": "Register or refresh an app installation whose home screen widgets reload from the server. `id` is a UUID the app generates once per installation; `pushToken` is the WidgetKit push token (hex), absent until the device has one. After a write that changes the widgets' figures (from the web, MCP, the assistant or another device) the server sends a WidgetKit push to every other installation, at most one per installation every 15 minutes; the installation the change came from is skipped. Pushes go out only when the server has an APNs key (`pushEnabled`). Any other installation holding the same push token is removed. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/WidgetInstallationUpsert"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Saved",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WidgetInstallationResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenResponse"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteWidgetInstallation",
+				"tags": ["Widgets"],
+				"description": "Forget an installation (sign-out) and revoke the tokens minted for its widget extension. Succeeds when the installation is already gone. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"204": {
+						"$ref": "#/components/responses/DeletedResponse"
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenResponse"
+					}
+				}
+			}
+		},
+		"/api/widgets/installations/{id}/token": {
+			"post": {
+				"operationId": "mintWidgetToken",
+				"tags": ["Widgets"],
+				"description": "Mint a token pair for the installation's widget extension. Its only scope is widgets:read, which allows GET /api/widgets/summary and nothing else; it refreshes through POST /api/auth/mobile/token like the app's own tokens but in a family of its own (90 days). Minting again revokes the installation's previous widget tokens. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						},
+						"required": true
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Token pair for the widget extension",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MobileTokenResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenResponse"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitedResponse"
+					}
+				}
+			}
+		},
+		"/api/widgets/summary": {
+			"get": {
+				"operationId": "getWidgetSummary",
+				"tags": ["Widgets"],
+				"description": "What the home screen widgets draw for one day: totals, the day's goals with the activity credit applied (null when no goals are set), calories per meal and the latest weight. `date` defaults to the user's today. Accepts widget extension tokens (scope widgets:read) as well as regular ones.",
+				"parameters": [
+					{
+						"in": "query",
+						"name": "date",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WidgetSummaryResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					}
+				}
+			}
+		},
 		"/api/account": {
 			"get": {
 				"operationId": "getAccount",
@@ -9891,6 +10050,34 @@
 					}
 				}
 			},
+			"WidgetInstallationUpsert": {
+				"type": "object",
+				"properties": {
+					"pushToken": {
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 32,
+								"maxLength": 400,
+								"pattern": "^[0-9a-fA-F]+$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"environment": {
+						"type": "string",
+						"enum": ["sandbox", "production"]
+					},
+					"bundleId": {
+						"type": "string",
+						"maxLength": 200,
+						"pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"
+					}
+				},
+				"required": ["environment"]
+			},
 			"AiTaskCreate": {
 				"type": "object",
 				"properties": {
@@ -15195,6 +15382,133 @@
 					"startDate",
 					"endDate"
 				],
+				"additionalProperties": false
+			},
+			"WidgetInstallationResponse": {
+				"type": "object",
+				"properties": {
+					"installationId": {
+						"type": "string",
+						"format": "uuid",
+						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+					},
+					"hasPushToken": {
+						"type": "boolean"
+					},
+					"pushEnabled": {
+						"type": "boolean"
+					}
+				},
+				"required": ["installationId", "hasPushToken", "pushEnabled"],
+				"additionalProperties": false
+			},
+			"WidgetSummaryResponse": {
+				"type": "object",
+				"properties": {
+					"date": {
+						"type": "string"
+					},
+					"totals": {
+						"$ref": "#/components/schemas/WidgetSummaryTotals"
+					},
+					"goals": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/WidgetSummaryGoals"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"meals": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/WidgetSummaryMeal"
+						}
+					},
+					"latestWeight": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/WidgetSummaryWeight"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["date", "totals", "goals", "meals", "latestWeight"],
+				"additionalProperties": false
+			},
+			"WidgetSummaryTotals": {
+				"type": "object",
+				"properties": {
+					"calories": {
+						"type": "number"
+					},
+					"protein": {
+						"type": "number"
+					},
+					"carbs": {
+						"type": "number"
+					},
+					"fat": {
+						"type": "number"
+					},
+					"fiber": {
+						"type": "number"
+					}
+				},
+				"required": ["calories", "protein", "carbs", "fat", "fiber"],
+				"additionalProperties": false
+			},
+			"WidgetSummaryGoals": {
+				"type": "object",
+				"properties": {
+					"calorieGoal": {
+						"type": "number"
+					},
+					"proteinGoal": {
+						"type": "number"
+					},
+					"carbGoal": {
+						"type": "number"
+					},
+					"fatGoal": {
+						"type": "number"
+					},
+					"fiberGoal": {
+						"type": "number"
+					}
+				},
+				"required": ["calorieGoal", "proteinGoal", "carbGoal", "fatGoal", "fiberGoal"],
+				"additionalProperties": false
+			},
+			"WidgetSummaryMeal": {
+				"type": "object",
+				"properties": {
+					"mealType": {
+						"type": "string"
+					},
+					"calories": {
+						"type": "number"
+					}
+				},
+				"required": ["mealType", "calories"],
+				"additionalProperties": false
+			},
+			"WidgetSummaryWeight": {
+				"type": "object",
+				"properties": {
+					"weightKg": {
+						"type": "number"
+					},
+					"entryDate": {
+						"type": "string"
+					}
+				},
+				"required": ["weightKg", "entryDate"],
 				"additionalProperties": false
 			},
 			"AccountResponse": {

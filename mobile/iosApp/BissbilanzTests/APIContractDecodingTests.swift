@@ -116,7 +116,10 @@ struct APIContractDecodingTests {
         entry("ChatRunResponse", ChatRunResponse.self),
         entry("ChatActionDecisionResponse", ChatActionDecisionResponse.self),
         // The body of every rejected chat request (`ChatRejection`).
-        entry("ChatErrorResponse", ChatErrorResponse.self)
+        entry("ChatErrorResponse", ChatErrorResponse.self),
+        entry("WidgetInstallationResponse", WidgetInstallationResponse.self),
+        // Decoded by the widget extension (`WidgetServerRefresher`), not `BissbilanzAPI`.
+        entry("WidgetSummaryResponse", WidgetSummary.self)
     ]
 
     private struct FixtureManifest: Decodable {

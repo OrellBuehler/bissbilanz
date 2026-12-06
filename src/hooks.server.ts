@@ -3,7 +3,11 @@ import { json, redirect } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { getSessionWithUser, getUserById, cleanExpiredSessions } from '$lib/server/session';
-import { validateAccessToken, cleanupExpiredOAuthData } from '$lib/server/oauth';
+import {
+	validateAccessToken,
+	cleanupExpiredOAuthData,
+	SCOPE_WIDGETS_READ
+} from '$lib/server/oauth';
 import { securityHeaders } from '$lib/server/security';
 import { rateLimitWrite } from '$lib/server/rate-limit';
 import { rateLimitedResponse } from '$lib/server/errors';
@@ -24,6 +28,10 @@ import { startReminderScheduler } from '$lib/server/push/scheduler';
 import { startClaudeWorker } from '$lib/server/claude/tasks/executor';
 import { startChatWorker } from '$lib/server/claude/chat/executor';
 import { startFoodEnrichmentWorker } from '$lib/server/food-enrichment/worker';
+import { apnsConfig } from '$lib/server/widgets/apns';
+import { cleanupStaleWidgetInstallations } from '$lib/server/widgets/installations';
+import { notifyWidgetChange } from '$lib/server/widgets/notify';
+import { affectsWidgets } from '$lib/server/widgets/triggers';
 import { acceptsBearerAuth } from '$lib/server/auth-paths';
 import { readIdempotencyKey } from '$lib/server/sync/headers';
 import {
@@ -49,6 +57,8 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 
 /** Scope a bearer token must carry to act on the REST API on a user's behalf. */
 const API_ACCESS_SCOPE = 'mcp:access';
+/** The one request a widget extension token (scope widgets:read) may make. */
+const WIDGET_SUMMARY_PATH = '/api/widgets/summary';
 
 // Process-lifetime guard — runMigrations() only needs to run once per process.
 // In dev, HMR can re-invoke init() without a full restart; in prod this still
@@ -71,7 +81,8 @@ async function startServer() {
 			'idempotency-cleanup': cleanupIdempotencyKeys,
 			'ai-tasks-cleanup': cleanupAiTasks,
 			'image-cleanup': cleanupOrphanedImages,
-			'oauth-cleanup': cleanupExpiredOAuthData
+			'oauth-cleanup': cleanupExpiredOAuthData,
+			'widget-installations-cleanup': cleanupStaleWidgetInstallations
 		};
 		for (const [job, run] of Object.entries(jobs)) {
 			run().catch((err) => {
@@ -82,6 +93,9 @@ async function startServer() {
 	};
 	runCleanup();
 	setInterval(runCleanup, 3600000);
+	if (!apnsConfig()) {
+		console.info('[widget-push] APNS_* not set: widget push updates are off');
+	}
 	startReminderScheduler();
 	startClaudeWorker();
 	startChatWorker();
@@ -187,7 +201,11 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 					// here too. Every token issued to date defaults to this scope, so this
 					// rejects nothing currently valid — it makes the field load-bearing so
 					// narrower scopes can actually restrict access later.
-					if (!tokenResult.scopes.includes(API_ACCESS_SCOPE)) {
+					const widgetRead =
+						tokenResult.scopes.includes(SCOPE_WIDGETS_READ) &&
+						event.request.method === 'GET' &&
+						pathname === WIDGET_SUMMARY_PATH;
+					if (!tokenResult.scopes.includes(API_ACCESS_SCOPE) && !widgetRead) {
 						return json({ error: 'insufficient_scope' }, { status: 403 });
 					}
 					bearerUser = await withDbRetry(() => getUserById(tokenResult.userId));
@@ -195,6 +213,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 						return json({ error: 'Unauthorized' }, { status: 401 });
 					}
 					event.locals.tokenScopes = tokenResult.scopes;
+					event.locals.tokenFamilyId = tokenResult.familyId;
 				}
 			}
 
@@ -315,12 +334,27 @@ const idempotencyHandle: Handle = async ({ event, resolve }) => {
 	return withIdempotency(event, resolve, user.id, key);
 };
 
+/**
+ * Schedules a widget push after a successful write that changes what the home
+ * screen widgets draw. Innermost, so it sees the handler's own status; the push
+ * itself goes out later from a timer and never affects this response.
+ */
+const widgetPushHandle: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	const user = event.locals.user;
+	if (user && affectsWidgets(event.request.method, event.url.pathname, response.status)) {
+		notifyWidgetChange(user.id, event.locals.tokenFamilyId ?? null);
+	}
+	return response;
+};
+
 export const handle = sequence(
 	Sentry.sentryHandle(),
 	paraglideHandle,
 	sessionHandle,
 	clientVersionHandle,
-	idempotencyHandle
+	idempotencyHandle,
+	widgetPushHandle
 );
 
 const logUnexpectedError: HandleServerError = ({ kind, error }) => {

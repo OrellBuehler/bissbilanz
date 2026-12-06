@@ -436,7 +436,12 @@ final class AuthManager {
         rejectedRefreshToken = nil
     }
 
+    /// Runs first in `logout`, with the access token that is about to go (the
+    /// widget push registration removes this device's installation with it).
+    @ObservationIgnored var onSignOut: ((String?) -> Void)?
+
     func logout() {
+        onSignOut?(accessToken)
         tokenStorage.delete(Self.accessTokenKey)
         tokenStorage.delete(Self.refreshTokenKey)
         tokenStorage.delete(Self.providerKey)

@@ -73,6 +73,7 @@ struct MacroSnapshotProvider<Intent: MacroWidgetConfigurationIntent>: AppIntentT
     }
 
     func timeline(for configuration: Intent, in _: Context) async -> Timeline<MacroSnapshotEntry> {
+        await WidgetServerRefresher.shared.refreshIfNeeded()
         let now = Date()
         var entries = [
             MacroSnapshotEntry(date: now, snapshot: WidgetSnapshotStore.currentSnapshot(at: now), macro: configuration.macro),

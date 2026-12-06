@@ -12,6 +12,7 @@ import { processCorrection } from './correction';
 import { failCorrectionsWithoutProcessor } from './corrections';
 import { processTask, type ProcessOptions, type ProcessResult } from './processor';
 import { ensureRun } from './runs';
+import { notifyWidgetChange } from '../../widgets/notify';
 
 const MAX_CONCURRENCY = 2;
 const SWEEP_INTERVAL_MS = 2 * 60_000;
@@ -59,6 +60,8 @@ async function runJob(job: Job): Promise<void> {
 			extra: { taskId: job.taskId }
 		});
 	} finally {
+		// A run may have logged or corrected entries on the server.
+		notifyWidgetChange(job.userId);
 		controllers.delete(key);
 		activeUsers.delete(job.userId);
 		queuedIds.delete(key);

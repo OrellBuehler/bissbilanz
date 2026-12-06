@@ -41,5 +41,6 @@ struct ProteinWidget: Widget {
         .configurationDisplayName(strings.protein)
         .description(strings.proteinWidgetDescription)
         .supportedFamilies([.systemSmall, .accessoryCircular])
+        .bissbilanzPushUpdates()
     }
 }

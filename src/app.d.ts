@@ -10,6 +10,8 @@ declare global {
 			session?: Session;
 			/** Scopes of the bearer token that authenticated this request; unset for cookie sessions. */
 			tokenScopes?: string[];
+			/** Token family of that bearer token, used to skip the device that made a change. */
+			tokenFamilyId?: string;
 		}
 	}
 }

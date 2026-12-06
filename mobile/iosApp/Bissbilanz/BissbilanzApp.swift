@@ -64,6 +64,7 @@ struct BissbilanzApp: App {
     @State private var mcpConnectionStatus: McpConnectionStatus
     @State private var aiTaskProcessor: AiTaskProcessor
     @State private var chatStore: ChatStore
+    @State private var widgetPushRegistrar: WidgetPushRegistrar
     private let modelContainer: ModelContainer
     /// Set when the on-disk store could not be opened in Local mode. The app then
     /// shows `StoreUnavailableView` instead of running against the empty in-memory
@@ -334,6 +335,19 @@ struct BissbilanzApp: App {
             await chatRefresher.run(plan, isCurrent: isCurrent)
         }
         _chatStore = State(wrappedValue: chat)
+
+        // The widgets' own server credential and WidgetKit push token. Off in
+        // every test and screenshot run: those have no account and no keychain.
+        let widgetPush = WidgetPushRegistrar(
+            api: api,
+            authManager: auth,
+            appMode: appMode,
+            enabled: !(Self.isRunningTests || Self.isStoreScreenshotRun || Self.isUITestRun)
+        )
+        auth.onSignOut = { accessToken in
+            _ = widgetPush.signedOut(accessToken: accessToken)
+        }
+        _widgetPushRegistrar = State(wrappedValue: widgetPush)
 
         let router = DeepLinkRouter()
         #if DEBUG
@@ -623,6 +637,7 @@ struct BissbilanzApp: App {
                 if state == .authenticated {
                     syncManager.scheduleDrain()
                     bulkUploadManager.start()
+                    Task { await widgetPushRegistrar.sync() }
                 }
             }
             .onChange(of: appModeManager.mode) { _, _ in
@@ -631,6 +646,7 @@ struct BissbilanzApp: App {
                 aiTaskStore.resetAccountState()
                 chatStore.resetAccountState()
                 defaultModeToSyncedIfNeeded()
+                Task { await widgetPushRegistrar.sync() }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
@@ -789,6 +805,8 @@ struct BissbilanzApp: App {
         // Keeps the "send to assistant" gate in AIMealSheet current without
         // ever blocking it on a network call — see McpConnectionStatus.
         await mcpConnectionStatus.refresh()
+        // A new WidgetKit push token, or the daily re-registration.
+        await widgetPushRegistrar.sync()
         // Surface any widget-extension quick-add failures (the extension has no
         // Sentry of its own — see QuickAddDiagnostics).
         for entry in QuickAddDiagnostics.drain() {
