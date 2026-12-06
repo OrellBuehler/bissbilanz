@@ -6,6 +6,8 @@ import com.bissbilanz.android.aitasks.AiTaskNotificationPreferences
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
 import com.bissbilanz.android.aitasks.AiTaskUploadQueue
 import com.bissbilanz.android.aitasks.McpConnectionStore
+import com.bissbilanz.android.appfunctions.AppFunctionsAccess
+import com.bissbilanz.android.appfunctions.BissbilanzAppFunctions
 import com.bissbilanz.android.bulk.BulkImportScheduler
 import com.bissbilanz.android.bulk.BulkUploadController
 import com.bissbilanz.android.bulk.BulkUploadPreferences
@@ -69,6 +71,7 @@ import com.bissbilanz.foodpackage.LocalFoodPackageService
 import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.migration.AccountDowngrader
 import com.bissbilanz.migration.LocalDataMigrator
+import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
 import com.bissbilanz.storage.PlainStorage
 import com.bissbilanz.sync.ConnectivityProvider
@@ -159,6 +162,25 @@ internal val appModule =
         single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get()) }
         single { WearStatePublisher(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
         single { AssistantFoodLogger(get(), get(), get()) }
+        single { AppFunctionsAccess(androidContext(), get(), get()) }
+        single {
+            val access = get<AppFunctionsAccess>()
+            val appMode = get<AppModeManager>()
+            val auth = get<AuthManager>()
+            BissbilanzAppFunctions(
+                entryRepository = get(),
+                foodRepository = get(),
+                recipeRepository = get(),
+                weightRepository = get(),
+                goalsRepository = get(),
+                preferencesRepository = get(),
+                fastingManager = get(),
+                errorReporter = get(),
+                enabled = { access.preferences.enabled },
+                // As for the widgets: a diary exists once the user signed in or chose Local mode.
+                signedIn = { appMode.isLocal || auth.getAccessToken() != null },
+            )
+        }
         single { ViewedDiaryDay() }
         single { ChatPreferences(androidContext()) }
         single {

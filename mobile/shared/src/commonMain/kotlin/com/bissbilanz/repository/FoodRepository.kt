@@ -912,7 +912,8 @@ class FoodRepository(
             emptyList()
         }
 
-    private fun searchFoodsCached(query: String): List<Food> {
+    /** The local mirror's matches for [query], the same tiers as the server; no network, so it answers offline at once. */
+    fun searchFoodsCached(query: String): List<Food> {
         val trimmed = query.trim()
         // The query is folded exactly like a stored label, so "Breads" meets "bread".
         val label = normalizeLabel(trimmed) ?: ""
