@@ -161,6 +161,7 @@ private struct LedgerTabButton: View {
         .accessibilityLabel(item.title)
         .accessibilityValue(item.badge > 0 ? L10n.ledgerTabBadge(item.badge) : "")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("tab.\(item.id)")
         .accessibilityShowsLargeContentViewer {
             Text(item.title)
         }
