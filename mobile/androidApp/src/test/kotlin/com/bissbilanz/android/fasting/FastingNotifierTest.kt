@@ -4,9 +4,10 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
+import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.android.MainActivity
@@ -18,7 +19,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -56,6 +56,7 @@ class FastingNotifierTest {
 
     @After
     fun tearDown() {
+        FastingNotifier.suppressed = false
         JavaTimeZone.setDefault(zone)
     }
 
@@ -75,7 +76,7 @@ class FastingNotifierTest {
 
         val notification = assertNotNull(posted())
         assertEquals("Fasting in progress", notification.title())
-        assertEquals("Target: 16 h · ends 22:48", notification.text())
+        assertEquals("16h target · ends at 22:48", notification.text())
         assertTrue(NotificationCompat.Style.extractStyleFromNotification(notification) is NotificationCompat.ProgressStyle)
         assertEquals(85, notification.extras.getInt(Notification.EXTRA_PROGRESS))
         assertEquals(FastingNotifier.CHANNEL_ID, notification.channelId)
@@ -96,7 +97,7 @@ class FastingNotifierTest {
         val notification = FastingNotifier.build(context, session, reached)
 
         assertEquals("Fasting target reached", notification.title())
-        assertEquals("Target: 16 h · reached 22:48", notification.text())
+        assertEquals("16h target · reached at 22:48", notification.text())
         assertEquals(100, notification.extras.getInt(Notification.EXTRA_PROGRESS))
     }
 
@@ -104,20 +105,20 @@ class FastingNotifierTest {
     fun anEndOnAnotherDayCarriesItsDate() {
         val overnight = session.copy(targetHours = 36)
 
-        assertEquals("Target: 36 h · ends 12/1 18:48", FastingNotifier.build(context, overnight, running).text())
+        assertEquals("36h target · ends on 12/1 at 18:48", FastingNotifier.build(context, overnight, running).text())
     }
 
     @Test
-    fun theClockLabelIsTheTimeTodayAndDateAndTimeOtherwise() {
-        val zurich = kotlinx.datetime.TimeZone.of("Europe/Zurich")
-
-        assertEquals("22:48", FastingNotifier.clockLabel(start + 16.hours, running, Locale.GERMANY, zurich))
-        assertEquals("1.12. 06:48", FastingNotifier.clockLabel(start + 24.hours, running, Locale.GERMANY, zurich))
+    @Config(qualifiers = "de")
+    fun inGermanTheTextSaysWhenTheFastEnds() {
+        assertEquals("16 h Ziel · endet um 22:48", FastingNotifier.build(context, session, running).text())
+        assertEquals("16 h Ziel · erreicht um 22:48", FastingNotifier.build(context, session, reached).text())
+        assertEquals("36 h Ziel · endet am 1.12. um 18:48", FastingNotifier.build(context, session.copy(targetHours = 36), running).text())
     }
 
     @Test
-    fun onAndroid16PromotionIsRequestedAndTheNotificationMeetsItsRules() {
-        val notification = FastingNotifier.build(context, session, running, sdkInt = Build.VERSION_CODES.BAKLAVA)
+    fun whereSupportedPromotionIsRequestedAndTheNotificationMeetsItsRules() {
+        val notification = FastingNotifier.build(context, session, running, promote = true)
 
         assertTrue(NotificationCompat.isRequestPromotedOngoing(notification))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
@@ -130,7 +131,8 @@ class FastingNotifierTest {
     }
 
     @Test
-    fun belowAndroid16PromotionIsNotRequested() {
+    fun belowAndroid16Qpr2PromotionIsNotRequested() {
+        assertFalse(FastingLiveUpdate.requestsPromotion())
         assertFalse(NotificationCompat.isRequestPromotedOngoing(FastingNotifier.build(context, session, running)))
     }
 
@@ -142,7 +144,7 @@ class FastingNotifierTest {
         val notification = assertNotNull(posted())
         assertFalse(NotificationCompat.isRequestPromotedOngoing(notification))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
-        assertEquals("Target: 16 h · ends 22:48", notification.text())
+        assertEquals("16h target · ends at 22:48", notification.text())
         assertEquals(100, notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
         assertEquals(85, notification.extras.getInt(Notification.EXTRA_PROGRESS))
         assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
@@ -182,11 +184,16 @@ class FastingNotifierTest {
     }
 
     @Test
-    fun onceTheTargetIsReachedNoRefreshIsArmed() {
+    fun onceTheTargetIsReachedOnlyTheMidnightRedrawIsArmed() {
         FastingNotifier.show(context, session, running)
         FastingNotifier.show(context, session, reached)
 
         assertNotNull(posted())
+        assertEquals(Instant.parse("2026-11-30T23:00:00Z").toEpochMilliseconds(), alarms.single().triggerAtTime)
+
+        FastingNotifier.show(context, session, Instant.parse("2026-11-30T23:00:00Z"))
+
+        assertEquals("16h target · reached on 11/30 at 22:48", posted()?.text())
         assertTrue(alarms.isEmpty())
     }
 
@@ -201,6 +208,13 @@ class FastingNotifierTest {
     }
 
     @Test
+    fun clearingWithNothingArmedLeavesNoAlarm() {
+        FastingNotifier.clear(context)
+
+        assertTrue(alarms.isEmpty())
+    }
+
+    @Test
     fun switchedOffNothingIsPosted() {
         FastingNotificationPreferences(context).enabled = false
 
@@ -211,11 +225,14 @@ class FastingNotifierTest {
     }
 
     @Test
-    fun aDismissedFastIsNotPostedAgainButTheNextFastIs() {
+    fun aDismissalTakesTheNotificationDownAndKeepsItDownForThatFastOnly() {
         FastingNotifier.show(context, session, running)
 
         FastingNotifier.onDismissed(context, "fast-1")
-        context.getSystemService(NotificationManager::class.java).cancel(FastingNotifier.NOTIFICATION_ID)
+
+        assertNull(posted())
+        assertTrue(alarms.isEmpty())
+
         FastingNotifier.show(context, session, running + 30.minutes)
 
         assertNull(posted())
@@ -229,6 +246,55 @@ class FastingNotifierTest {
     @Test
     fun withoutTheNotificationPermissionNothingIsPosted() {
         shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        FastingNotifier.show(context, session, running)
+
+        assertNull(posted())
+        assertTrue(alarms.isEmpty())
+    }
+
+    @Test
+    fun withNotificationsBlockedNothingIsPostedOrArmed() {
+        notificationManager.setNotificationsEnabled(false)
+
+        FastingNotifier.show(context, session, running)
+
+        assertNull(posted())
+        assertTrue(alarms.isEmpty())
+    }
+
+    @Test
+    fun withTheFastingChannelSwitchedOffNothingIsPostedOrArmed() {
+        context
+            .getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(FastingNotifier.CHANNEL_ID, "Fasting", NotificationManager.IMPORTANCE_NONE))
+
+        FastingNotifier.show(context, session, running)
+
+        assertNull(posted())
+        assertTrue(alarms.isEmpty())
+    }
+
+    @Test
+    fun theChannelStaysAboveMinimizedSoTheNotificationCanBePromoted() {
+        FastingNotifier.show(context, session, running)
+
+        val channel =
+            assertNotNull(context.getSystemService(NotificationManager::class.java).getNotificationChannel(FastingNotifier.CHANNEL_ID))
+        assertTrue(channel.importance > NotificationManager.IMPORTANCE_MIN)
+    }
+
+    @Test
+    fun theManifestDeclaresThePromotedNotificationsPermission() {
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+
+        assertTrue(Manifest.permission.POST_PROMOTED_NOTIFICATIONS in info.requestedPermissions.orEmpty())
+    }
+
+    @Test
+    fun theStoreScreenshotModePostsNothing() {
+        FastingNotifier.suppressed = true
 
         FastingNotifier.show(context, session, running)
 

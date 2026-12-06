@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -74,11 +75,13 @@ import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.openNotificationSettings
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatShortDate
+import com.bissbilanz.android.util.isPermanentlyDenied
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -151,6 +154,18 @@ fun FastingScreen(
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) { granted -> if (granted) scope.launch { fastingManager.refresh() } }
+    // The "Notifications are off" row asks first and only sends the user to the system
+    // settings once Android stops showing the dialog.
+    val activity = LocalActivity.current
+    val allowNotificationsLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            when {
+                granted -> scope.launch { fastingManager.refresh() }
+                activity.isPermanentlyDenied(Manifest.permission.POST_NOTIFICATIONS) -> openNotificationSettings(context)
+            }
+        }
 
     if (showEndConfirmation) {
         LedgerAlertDialog(
@@ -319,6 +334,14 @@ fun FastingScreen(
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                     fastingManager.setNotificationEnabled(enabled)
+                },
+                onAccessChange = { fastingManager.reconcileLocal() },
+                onAllowNotifications = {
+                    if (needsNotificationPermission(it)) {
+                        allowNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openNotificationSettings(it)
+                    }
                 },
             )
 

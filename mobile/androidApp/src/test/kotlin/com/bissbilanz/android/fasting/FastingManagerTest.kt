@@ -232,7 +232,7 @@ class FastingManagerTest {
     @Test
     fun loweringTheTargetBelowTheElapsedTimeShowsItReachedAndStopsRefreshing() {
         val fastingManager = localManager()
-        fastingManager.start(targetHours = 16, startedAt = Clock.System.now() - 5.hours)
+        fastingManager.start(targetHours = 36, startedAt = Clock.System.now() - 30.hours)
 
         fastingManager.changeTarget(4)
 
@@ -316,7 +316,6 @@ class FastingManagerTest {
         val fastingManager = localManager()
         fastingManager.start(targetHours = 16)
         FastingNotifier.onDismissed(context, checkNotNull(fastingManager.session.value).id)
-        context.getSystemService(NotificationManager::class.java).cancel(FastingNotifier.NOTIFICATION_ID)
 
         fastingManager.reconcileLocal()
         fastingManager.changeTarget(18)
@@ -324,4 +323,29 @@ class FastingManagerTest {
         assertNull(posted())
         assertTrue(refreshes().isEmpty())
     }
+
+    @Test
+    fun wipingTakesTheFastsAndTheirNotificationWithTheAccountsData() =
+        runTest {
+            val fastingManager = localManager()
+            fastingManager.start(targetHours = 16)
+            fastingManager.stop()
+            fastingManager.start(targetHours = 16)
+            FastingNotificationPreferences(context).dismissedSessionId = "fast-0"
+            val store = FastingSessionStore(context, json)
+
+            fastingManager.wipe()
+
+            assertNull(fastingManager.session.value)
+            assertTrue(fastingManager.history.value.isEmpty())
+            assertNull(store.loadCurrent())
+            assertTrue(store.loadHistory().isEmpty())
+            assertNull(FastingNotificationPreferences(context).dismissedSessionId)
+            assertNull(posted())
+            assertTrue(refreshes().isEmpty())
+
+            FastingNotifier.restore(context, store)
+
+            assertNull(posted())
+        }
 }

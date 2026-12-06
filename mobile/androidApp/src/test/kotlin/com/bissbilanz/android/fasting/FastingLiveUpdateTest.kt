@@ -1,6 +1,7 @@
 package com.bissbilanz.android.fasting
 
 import android.os.Build
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,6 +13,7 @@ import kotlin.time.Instant
 
 class FastingLiveUpdateTest {
     private val start = Instant.parse("2026-11-30T18:00:00Z")
+    private val zurich = TimeZone.of("Europe/Zurich")
 
     private fun session(targetHours: Int = 16) =
         FastingSession(id = "fast", startedAtEpochMs = start.toEpochMilliseconds(), targetHours = targetHours)
@@ -51,10 +53,20 @@ class FastingLiveUpdateTest {
     }
 
     @Test
-    fun theLastRefreshLandsOnTheTargetAndNoneFollowsIt() {
-        assertEquals(start + 7.hours, FastingLiveUpdate.nextRefresh(session(7), start + 6.hours + 55.minutes))
-        assertNull(FastingLiveUpdate.nextRefresh(session(), start + 16.hours))
-        assertNull(FastingLiveUpdate.nextRefresh(session(), start + 40.hours))
+    fun theLastStepLandsOnTheTarget() {
+        assertEquals(start + 7.hours, FastingLiveUpdate.nextRefresh(session(7), start + 6.hours + 55.minutes, zurich))
+    }
+
+    @Test
+    fun aTargetReachedTodayIsRedrawnOnceAtMidnightToGainItsDate() {
+        val morning =
+            FastingSession(id = "fast", startedAtEpochMs = Instant.parse("2026-11-30T05:48:00Z").toEpochMilliseconds(), targetHours = 16)
+        val midnight = Instant.parse("2026-11-30T23:00:00Z")
+
+        assertEquals(midnight, FastingLiveUpdate.nextRefresh(morning, morning.targetEnd, zurich))
+        assertEquals(midnight, FastingLiveUpdate.nextRefresh(morning, morning.targetEnd + 10.minutes, zurich))
+        assertNull(FastingLiveUpdate.nextRefresh(morning, midnight, zurich))
+        assertNull(FastingLiveUpdate.nextRefresh(morning, midnight + 20.hours, zurich))
     }
 
     @Test
@@ -63,10 +75,11 @@ class FastingLiveUpdateTest {
     }
 
     @Test
-    fun promotionIsOnlyRequestedFromAndroid16() {
-        assertFalse(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.VANILLA_ICE_CREAM))
-        assertFalse(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.O))
-        assertTrue(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.BAKLAVA))
-        assertTrue(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.BAKLAVA + 1))
+    fun promotionIsOnlyRequestedFromAndroid16Qpr2() {
+        assertFalse(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.O, 2_600_000))
+        assertFalse(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.VANILLA_ICE_CREAM, 3_500_000))
+        assertFalse(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.BAKLAVA, Build.VERSION_CODES_FULL.BAKLAVA))
+        assertTrue(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.BAKLAVA, Build.VERSION_CODES_FULL.BAKLAVA_1))
+        assertTrue(FastingLiveUpdate.requestsPromotion(Build.VERSION_CODES.BAKLAVA + 1, Build.VERSION_CODES_FULL.CINNAMON_BUN))
     }
 }

@@ -153,6 +153,15 @@ class FastingManager(
         syncQueue.enqueue(SyncOperation.UpsertFast(session.id, json.encodeToString(session.toUpsert())))
     }
 
+    /** Sign-out and "start fresh": the running fast, its history and its notification go with the account's data. */
+    fun wipe() {
+        store.clearAll()
+        FastingNotificationPreferences(context).dismissedSessionId = null
+        _session.value = null
+        _history.value = emptyList()
+        FastingNotifier.clear(context)
+    }
+
     fun setNotificationEnabled(enabled: Boolean) {
         val prefs = FastingNotificationPreferences(context)
         prefs.enabled = enabled

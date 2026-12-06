@@ -126,6 +126,34 @@ class FastingLiveUpdateReceiverTest {
     }
 
     @Test
+    fun aSwipeThatColdStartsTheAppLeavesNothingPosted() {
+        store.saveCurrent(session)
+        FastingNotifier.show(context, session)
+
+        receive(FastingLiveUpdateReceiver.ACTION_REFRESH)
+        receive(FastingLiveUpdateReceiver.ACTION_DISMISSED, "fast-1")
+
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+
+        receive(FastingLiveUpdateReceiver.ACTION_REFRESH)
+        BootAndTimeChangeReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+    }
+
+    @Test
+    fun endFastWithoutARunningFastTakesAStaleNotificationDown() {
+        FastingNotifier.show(context, session)
+
+        EndFastReceiver().onReceive(context, Intent())
+
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+    }
+
+    @Test
     fun aRebootPostsTheRunningFastAgain() {
         store.saveCurrent(session)
 

@@ -151,6 +151,9 @@ android {
         // Per-app languages: AppCompatDelegate.setApplicationLocales is the platform
         // LocaleManager on API 33+ and a backport below it (minSdk is 26).
         implementation(libs.appcompat)
+        // NotificationCompat.ProgressStyle and setRequestPromotedOngoing (the fasting Live
+        // Update) need 1.17 or later; declared so a transitive downgrade cannot drop them.
+        implementation(libs.androidx.core)
         implementation(libs.sentry.android)
         implementation(libs.coil.compose)
         implementation(libs.coil.network.okhttp)

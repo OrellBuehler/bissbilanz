@@ -18,8 +18,7 @@ import com.bissbilanz.android.bulk.BulkUploadWorker
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ChatOutbox
 import com.bissbilanz.android.chat.ChatRunWatcher
-import com.bissbilanz.android.fasting.FastingNotifier
-import com.bissbilanz.android.fasting.FastingSessionStore
+import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.health.HealthExporter
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
 import com.bissbilanz.android.images.LocalImageStore
@@ -190,6 +189,9 @@ class BissbilanzApplication :
             // redraw once the logout drops the token (see the signed-in observer below).
             FoodShortcutPublisher.clear(this@BissbilanzApplication)
             WidgetFoodImages.clear(this@BissbilanzApplication)
+            // The fasts live in their own store; a running one left behind would come back
+            // as a notification after the next boot and upload to whoever signs in next.
+            koin.get<FastingManager>().wipe()
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()
@@ -295,14 +297,6 @@ class BissbilanzApplication :
         // them from a known-good state on every start.
         RescheduleRemindersWorker.enqueue(this)
         RescheduleGeneralRemindersWorker.enqueue(this)
-        hookScope.launch {
-            try {
-                FastingNotifier.restore(this@BissbilanzApplication, koin.get<FastingSessionStore>())
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                hookErrors.captureException(e)
-            }
-        }
 
         // The assistant dismissing a task is the one AI task outcome the user has to
         // hear about — the meal never got logged. Acknowledgement happens when the list

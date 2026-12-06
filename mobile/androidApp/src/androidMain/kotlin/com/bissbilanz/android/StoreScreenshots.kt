@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.fasting.FastingNotifier
 import com.bissbilanz.android.navigation.NavTabPrefs
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.tips.TipIds
@@ -208,6 +209,9 @@ object StoreScreenshots {
             TipIds.HEALTH_CONNECT_SLEEP,
         ).forEach(tipStore::dismiss)
         NavTabPrefs(context).setTabs(listOf("foods", "insights", "weight"))
+        // The demo diary runs a fast; its Live Update chip would show in the status bar.
+        FastingNotifier.suppressed = true
+        FastingNotifier.clear(context)
     }
 
     /**
