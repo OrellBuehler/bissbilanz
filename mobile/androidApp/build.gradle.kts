@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.sentry)
     alias(libs.plugins.kover)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.ksp)
 }
 
 val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")
@@ -24,6 +25,11 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
         }
     }
+}
+
+// Generates the App Functions service, its function ids and the XML schema the platform indexes.
+dependencies {
+    add("kspAndroid", libs.appfunctions.compiler)
 }
 
 val appVersion = (findProperty("APP_VERSION") as? String)?.trimStart('v') ?: "dev"
@@ -165,6 +171,7 @@ android {
         implementation(libs.work.runtime)
         implementation(libs.reorderable)
         implementation(libs.guava)
+        implementation(libs.appfunctions)
         debugImplementation(libs.compose.ui.tooling)
         testImplementation(libs.kotlin.test)
         testImplementation(libs.kotlin.test.junit)

@@ -6,6 +6,9 @@ import com.bissbilanz.android.aitasks.AiTaskNotificationPreferences
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
 import com.bissbilanz.android.aitasks.AiTaskUploadQueue
 import com.bissbilanz.android.aitasks.McpConnectionStore
+import com.bissbilanz.android.appfunctions.AppFunctionsAccess
+import com.bissbilanz.android.appfunctions.BissbilanzAppFunctions
+import com.bissbilanz.android.appfunctions.hasDiary
 import com.bissbilanz.android.bulk.BulkImportScheduler
 import com.bissbilanz.android.bulk.BulkUploadController
 import com.bissbilanz.android.bulk.BulkUploadPreferences
@@ -52,11 +55,15 @@ import com.bissbilanz.android.ui.viewmodels.SleepViewModel
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
 import com.bissbilanz.android.wear.WearStatePublisher
 import com.bissbilanz.android.widget.AssistantFoodLogger
+import com.bissbilanz.android.widget.widgetsSignedIn
 import com.bissbilanz.api.sanitizeClientVersion
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.SecureStorage
 import com.bissbilanz.auth.jwtSubject
 import com.bissbilanz.cache.DatabaseDriverFactory
+import com.bissbilanz.chat.ChatChangeScope
+import com.bissbilanz.chat.ChatDomain
+import com.bissbilanz.chat.ChatRefreshPlan
 import com.bissbilanz.foodpackage.AndroidBulkPackageReader
 import com.bissbilanz.foodpackage.AndroidFoodPackageArchive
 import com.bissbilanz.foodpackage.BulkFoodUploader
@@ -69,6 +76,7 @@ import com.bissbilanz.foodpackage.LocalFoodPackageService
 import com.bissbilanz.foodpackage.PackageImageStore
 import com.bissbilanz.migration.AccountDowngrader
 import com.bissbilanz.migration.LocalDataMigrator
+import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
 import com.bissbilanz.storage.PlainStorage
 import com.bissbilanz.sync.ConnectivityProvider
@@ -159,6 +167,37 @@ internal val appModule =
         single { HealthExporter(androidContext(), get(), get(), get(), get(), get(), get()) }
         single { WearStatePublisher(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
         single { AssistantFoodLogger(get(), get(), get()) }
+        single {
+            AppFunctionsAccess(
+                androidContext(),
+                get(),
+                get(),
+                hasDiary = hasDiary(get<AuthManager>().authState, get<AppModeManager>().mode),
+            )
+        }
+        single {
+            val access = get<AppFunctionsAccess>()
+            BissbilanzAppFunctions(
+                entryRepository = get(),
+                foodRepository = get(),
+                recipeRepository = get(),
+                weightRepository = get(),
+                goalsRepository = get(),
+                preferencesRepository = get(),
+                fastingManager = get(),
+                errorReporter = get(),
+                enabled = { access.preferences.enabled },
+                // As for the widgets: a diary exists once the user signed in or chose Local mode.
+                signedIn = ::widgetsSignedIn,
+                // Today reads the day's water and activity once; the assistant chat's signal reloads it.
+                onDayPropertiesChanged = { date ->
+                    get<ChatDataRefresher>().request(
+                        ChatRefreshPlan(mapOf(ChatDomain.DAY_PROPERTIES to ChatChangeScope(dates = setOf(date)))),
+                        viewedDate = null,
+                    )
+                },
+            )
+        }
         single { ViewedDiaryDay() }
         single { ChatPreferences(androidContext()) }
         single {

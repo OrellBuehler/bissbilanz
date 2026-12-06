@@ -366,6 +366,11 @@
     <string name="ai_tasks_reply_notification_title">Claude hat geantwortet</string>
     <string name="ai_tasks_reply_notification_summary">Antworten von Claude</string>
 
+    <!-- App Functions: assistants built into Android (Android 16+) -->
+    <string name="app_functions_toggle">Assistent auf diesem Handy</string>
+    <string name="app_functions_toggle_desc">Erlaubt Assistenten, die Android in deinen Apps handeln lässt, etwa Gemini, die heutigen Summen zu lesen und Essen, Wasser, Gewicht und Fasten für dich einzutragen</string>
+    <string name="app_functions_display_description">Heutige Kalorien und Makros lesen, deine Lebensmittel finden und Essen, Wasser, Gewicht und Fasten in deinem Bissbilanz-Tagebuch eintragen.</string>
+
     <!-- Connect an assistant -->
     <string name="connect_assistant_title">KI-Assistent verbinden</string>
     <string name="connect_assistant_intro">Erfasse Mahlzeiten per Chat, lass dir tägliche oder wöchentliche Auswertungen erstellen und erhalte Essenspläne, die zu deinen Zielen passen – mit dem KI-Assistenten, den du schon nutzt.</string>

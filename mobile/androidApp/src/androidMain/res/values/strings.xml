@@ -368,6 +368,11 @@
     <string name="ai_tasks_reply_notification_title">Claude replied</string>
     <string name="ai_tasks_reply_notification_summary">Answers from Claude</string>
 
+    <!-- App Functions: assistants built into Android (Android 16+) -->
+    <string name="app_functions_toggle">Assistant on this phone</string>
+    <string name="app_functions_toggle_desc">Lets assistants that Android allows to act in your apps, such as Gemini, read today\'s totals and log food, water, weight and fasts for you</string>
+    <string name="app_functions_display_description">Read today\'s calories and macros, find your foods and log food, water, weight and fasts in your Bissbilanz diary.</string>
+
     <!-- Connect an assistant -->
     <string name="connect_assistant_title">Connect an assistant</string>
     <string name="connect_assistant_intro">Log meals by chatting, ask for daily or weekly reviews and get meal plans that fit your goals, using the AI assistant you already have.</string>

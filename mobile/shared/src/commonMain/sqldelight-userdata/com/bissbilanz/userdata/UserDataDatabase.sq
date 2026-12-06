@@ -301,6 +301,11 @@ ORDER BY
     END,
     name;
 
+-- Every food whose name matches :pattern, without searchFoods' row limit; the caller
+-- passes a pattern that also matches other cases (LIKE folds ASCII only) and compares.
+selectFoodsNamed:
+SELECT * FROM CachedFood WHERE name LIKE :pattern ESCAPE '\';
+
 -- Foods recently logged via cached entries (Local mode replacement for /api/foods/recent):
 -- latest log first like the server, ties by food id.
 selectRecentFoods:
@@ -362,6 +367,9 @@ deleteAllRecipes:
 DELETE FROM CachedRecipe;
 
 -- Same tiers as the server: name, then English label.
+selectRecipesNamed:
+SELECT * FROM CachedRecipe WHERE name LIKE :pattern ESCAPE '\';
+
 searchRecipes:
 SELECT * FROM CachedRecipe
 WHERE name LIKE :pattern
