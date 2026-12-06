@@ -18,6 +18,7 @@ import com.bissbilanz.android.bulk.BulkUploadWorker
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ChatOutbox
 import com.bissbilanz.android.chat.ChatRunWatcher
+import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.health.HealthExporter
 import com.bissbilanz.android.images.ApiHostAuthInterceptor
 import com.bissbilanz.android.images.LocalImageStore
@@ -188,6 +189,9 @@ class BissbilanzApplication :
             // redraw once the logout drops the token (see the signed-in observer below).
             FoodShortcutPublisher.clear(this@BissbilanzApplication)
             WidgetFoodImages.clear(this@BissbilanzApplication)
+            // The fasts live in their own store; a running one left behind would come back
+            // as a notification after the next boot and upload to whoever signs in next.
+            koin.get<FastingManager>().wipe()
         }
         // A diary entry that points at a food still waiting for its bulk upload sends that food first.
         koin.get<SyncManager>().bulkFoodGate = koin.get<BulkFoodUploader>()

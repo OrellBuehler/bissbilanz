@@ -71,6 +71,10 @@ class FastingSessionStore(
         prefs.edit().remove(KEY_CURRENT).apply()
     }
 
+    fun clearAll() {
+        prefs.edit().clear().apply()
+    }
+
     /** Finished fasts, most recent first. */
     fun loadHistory(): List<FastingSession> =
         prefs.getString(KEY_HISTORY, null)?.let {
