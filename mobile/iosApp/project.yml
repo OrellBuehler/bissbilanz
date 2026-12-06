@@ -319,7 +319,8 @@ targets:
         # (WKRunsIndependentlyOfCompanionApp) is a deliberate Phase 2 change.
         WKCompanionAppBundleIdentifier: com.bissbilanz.ios
         CFBundleDisplayName: Bissbilanz
-        # Lets the complication's `bissbilanz://log` deep link open the watch app.
+        # Lets the complications' deep links (`WatchDeepLink`: `bissbilanz://log`,
+        # `…://quick-log`, …) open the watch app.
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - bissbilanz

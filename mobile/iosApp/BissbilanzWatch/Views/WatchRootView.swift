@@ -3,7 +3,9 @@ import SwiftUI
 /// Four horizontally-paged tabs — Insights, Log, Weight, Sleep. Each tab is a
 /// single glance in its own `NavigationStack`; logging opens from the toolbar
 /// (a sheet for weight and sleep, a pushed detail for food). Complication deep
-/// links (`bissbilanz://log`, `…://weight`, `…://sleep`) jump straight to a tab.
+/// links (`WatchDeepLink`: `bissbilanz://log`, `…://weight`, …) jump straight to
+/// a tab; the quick-log one (`…://quick-log`) also opens the voice log where
+/// the watch offers it.
 ///
 /// The watch is always Ledger's dark appearance on true black: ink text, Geist
 /// and Geist Mono, colour only on the calorie figure and thin bars.
@@ -17,11 +19,15 @@ struct WatchRootView: View {
 
     @State private var selection: Tab = Self.initialTab
 
+    /// Set by the quick-log complication's link; the Log tab clears it.
+    @State private var opensVoiceLog = false
+
     private static var initialTab: Tab {
         #if DEBUG
         guard WatchScreenshotSeed.isRequested else { return .insights }
         switch WatchScreenshotSeed.screen {
-        case .insights, .meals, .complications: return .insights
+        case .insights, .meals, .complications, .proteinComplications, .macroComplications, .weightComplications:
+            return .insights
         case .log, .logDetail, .voice, .voiceConfirm: return .log
         case .weight, .weightLog: return .weight
         case .sleep, .sleepLog: return .sleep
@@ -31,11 +37,20 @@ struct WatchRootView: View {
         #endif
     }
 
+    private static func tab(for link: WatchDeepLink) -> Tab {
+        switch link {
+        case .insights: .insights
+        case .log, .quickLog: .log
+        case .weight: .weight
+        case .sleep: .sleep
+        }
+    }
+
     var body: some View {
         Group {
             #if DEBUG
-            if WatchScreenshotSeed.isRequested, WatchScreenshotSeed.screen == .complications {
-                WatchComplicationGallery()
+            if WatchScreenshotSeed.isRequested, let page = WatchScreenshotSeed.screen.complicationPage {
+                WatchComplicationGallery(page: page)
             } else {
                 tabs
             }
@@ -60,7 +75,7 @@ struct WatchRootView: View {
             .tag(Tab.insights)
 
             NavigationStack {
-                LogListView()
+                LogListView(opensVoiceLog: $opensVoiceLog)
             }
             .watchLedgerBackground()
             .tag(Tab.log)
@@ -79,12 +94,9 @@ struct WatchRootView: View {
         }
         .tabViewStyle(.page)
         .onOpenURL { url in
-            switch url.host {
-            case "log": selection = .log
-            case "weight": selection = .weight
-            case "sleep": selection = .sleep
-            default: selection = .insights
-            }
+            let link = WatchDeepLink(url: url)
+            selection = Self.tab(for: link)
+            opensVoiceLog = link == .quickLog
         }
     }
 }

@@ -214,15 +214,13 @@ struct WatchStrings {
 
     /// Signed kilogram delta, e.g. "−0.3 kg" / "+0,4 kg".
     func signedKg(_ value: Double) -> String {
-        let sign = value > 0 ? "+" : (value < 0 ? "−" : "")
-        return "\(sign)\(kg(abs(value))) kg"
+        "\(WatchFigureFormat.signedKg(value, localeCode: localeCode)) kg"
     }
 
     /// A weight to one decimal with the separator of the watch's language:
     /// "76.9" / "76,9".
     func kg(_ value: Double) -> String {
-        let text = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
-        return isGerman ? text.replacingOccurrences(of: ".", with: ",") : text
+        WatchFigureFormat.kg(value, localeCode: localeCode)
     }
 
     func mealName(_ key: String) -> String {
@@ -237,8 +235,7 @@ struct WatchStrings {
 
     /// Whole numbers, never grouped ("1640"), as the phone prints them.
     func integer(_ value: Double) -> String {
-        guard value.isFinite else { return "0" }
-        return "\(Int(value.rounded()))"
+        WatchFigureFormat.integer(value)
     }
 
     /// Trims trailing zeros so 1.0 → "1" and 1.25 → "1.25".

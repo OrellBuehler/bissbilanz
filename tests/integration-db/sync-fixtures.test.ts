@@ -770,7 +770,7 @@ const files: FileSpec[] = [
 						name: 'Omega-3 🐟',
 						scheduleType: 'weekly',
 						scheduleDays: [0],
-						scheduleStartDate: '2026-01-01',
+						scheduleStartDate: '2026-03-01',
 						timeOfDay: 'anytime',
 						reminderTimes: ['21:00', '07:30'],
 						ingredients: [

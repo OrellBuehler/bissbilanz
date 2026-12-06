@@ -88,7 +88,11 @@ struct WatchState: Codable, Equatable, Sendable {
             snapshot: .placeholder,
             mealTypes: ["Breakfast", "Lunch", "Dinner", "Snacks"],
             recents: [],
-            weight: WatchWeightInfo(latestKg: 78.4, latestDate: nil, delta7dKg: -0.3),
+            weight: WatchWeightInfo(
+                latestKg: 78.4,
+                latestDate: WidgetSnapshotStore.isoDateString(from: Date()),
+                delta7dKg: -0.3
+            ),
             sleep: WatchSleepInfo(date: "", durationMinutes: 452, quality: 8),
             privateCloudComputeEnabled: true
         )

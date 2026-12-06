@@ -95,6 +95,9 @@ for locale in en de; do
     capture "$locale" weight-log weight-log
     capture "$locale" sleep-log sleep-log
     capture "$locale" complications complications
+    capture "$locale" complications-protein complications-protein
+    capture "$locale" complications-macros complications-macros
+    capture "$locale" complications-weight complications-weight
   else
     capture "$locale" today insights
     capture "$locale" log log
