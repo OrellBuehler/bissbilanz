@@ -5,6 +5,7 @@ vi.mock('../../src/lib/server/widgets/notify', () => ({ notifyWidgetChange }));
 
 const { affectsWidgets, notifyWidgetsAfterTools, WIDGET_TOOLS } =
 	await import('../../src/lib/server/widgets/triggers');
+const { createMcpServer } = await import('../../src/lib/server/mcp/server');
 
 const ID = '10000000-0000-4000-8000-000000000001';
 
@@ -91,8 +92,7 @@ describe('notifyWidgetsAfterTools', () => {
 		expect(registered.get('log_sleep')).toBe(callback);
 	});
 
-	test('every widget tool exists on the MCP server', async () => {
-		const { createMcpServer } = await import('../../src/lib/server/mcp/server');
+	test('every widget tool exists on the MCP server', () => {
 		const tools = Object.keys(
 			(createMcpServer('user-1') as unknown as { _registeredTools: Record<string, unknown> })
 				._registeredTools
