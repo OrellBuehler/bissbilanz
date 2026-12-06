@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
+import com.bissbilanz.android.appfunctions.AppFunctionsAccess
 import com.bissbilanz.android.bulk.formatCount
 import com.bissbilanz.android.health.HealthConnectService
 import com.bissbilanz.android.navigation.LocalBarRoutes
@@ -51,6 +52,8 @@ fun SettingsScreen(navController: NavController) {
     val syncManager: SyncManager = koinInject()
     val healthConnect: HealthConnectService = koinInject()
     val healthAvailable = remember { healthConnect.isAvailable() }
+    val appFunctionsAccess: AppFunctionsAccess = koinInject()
+    val appFunctionsAvailable = remember { appFunctionsAccess.available }
     val syncState by syncManager.state.collectAsStateWithLifecycle()
     val bulkStore: BulkUploadStore = koinInject()
     val bulkCounts by remember(bulkStore) { bulkStore.countsFlow() }
@@ -197,7 +200,13 @@ fun SettingsScreen(navController: NavController) {
                         .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
                 verticalArrangement = Arrangement.spacedBy(SettingsSectionGap),
             ) {
-                SettingsDestinationSections(navController, barRoutes, isLocalMode, healthAvailable)
+                SettingsDestinationSections(
+                    navController,
+                    barRoutes,
+                    isLocalMode,
+                    healthAvailable,
+                    appFunctions = appFunctionsAccess.takeIf { appFunctionsAvailable },
+                )
 
                 SettingsSection(stringResource(R.string.settings_daily_goals)) {
                     DailyGoalRows(goals = goals, onSave = { viewModel.setGoals(it) })

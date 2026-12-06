@@ -13,6 +13,7 @@ import com.bissbilanz.android.aitasks.AiTaskNotifier
 import com.bissbilanz.android.aitasks.AiTaskPollWorker
 import com.bissbilanz.android.aitasks.AiTaskReplyAlerts
 import com.bissbilanz.android.aitasks.McpConnectionStore
+import com.bissbilanz.android.appfunctions.AppFunctionsAccess
 import com.bissbilanz.android.bulk.BulkUploadPreferences
 import com.bissbilanz.android.bulk.BulkUploadWorker
 import com.bissbilanz.android.chat.ChatDataRefresher
@@ -357,6 +358,9 @@ class BissbilanzApplication :
         koin.get<CoroutineScope>().launch {
             koin.get<LocalImageSweeper>().sweep()
         }
+
+        // Enables the App Functions while the switch is on and a diary exists, and follows both.
+        koin.get<AppFunctionsAccess>().start()
     }
 
     private var lastLocales = ""
