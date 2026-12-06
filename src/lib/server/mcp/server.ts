@@ -24,6 +24,7 @@ import { ASSISTANT_PREFERENCE_FIELDS } from './create-handlers';
 import { scheduleTypeValues } from '$lib/supplement-units';
 import { aiTaskStatusValues } from '$lib/server/schema';
 import { MAX_BATCH_ITEMS, MAX_LABELS_PER_FOOD } from '$lib/server/labels';
+import { notifyWidgetsAfterTools } from '$lib/server/widgets/triggers';
 import {
 	handleCreateFood,
 	handleUpdateFood,
@@ -167,6 +168,7 @@ export function createMcpServer(userId: string): McpServer {
 		},
 		{ instructions: MCP_INSTRUCTIONS }
 	);
+	notifyWidgetsAfterTools(server, userId);
 
 	server.registerTool(
 		'get_daily_status',

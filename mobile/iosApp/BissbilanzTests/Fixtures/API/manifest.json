@@ -966,6 +966,30 @@
 					"path": "/api/weight/latest"
 				}
 			]
+		},
+		"WidgetInstallationResponse": {
+			"enumVariants": [],
+			"full": "WidgetInstallationResponse.full.json",
+			"minimal": "WidgetInstallationResponse.minimal.json",
+			"operations": [
+				{
+					"method": "PUT",
+					"operationId": "saveWidgetInstallation",
+					"path": "/api/widgets/installations/{id}"
+				}
+			]
+		},
+		"WidgetSummaryResponse": {
+			"enumVariants": [],
+			"full": "WidgetSummaryResponse.full.json",
+			"minimal": "WidgetSummaryResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "getWidgetSummary",
+					"path": "/api/widgets/summary"
+				}
+			]
 		}
 	}
 }

@@ -17,6 +17,7 @@ import type { LoopToolResult } from './loop';
 import { addOpenFoodFactsDetail, type CreatedFood } from './off-detail';
 import { offsetString } from './prompt';
 import { withFence } from './runs';
+import { notifyWidgetChange } from '../../widgets/notify';
 import {
 	isFoodUsedOutsideTask,
 	listTaskEntries,
@@ -864,6 +865,7 @@ async function applyCorrection(
 		return outcome;
 	});
 	await addOpenFoodFactsDetail(userId, created);
+	if (outcome === 'changed') notifyWidgetChange(userId);
 	return outcome;
 }
 

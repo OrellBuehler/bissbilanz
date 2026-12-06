@@ -33,7 +33,8 @@ const OWNED_TABLES = [
 	'uploads',
 	'user_goals',
 	'user_preferences',
-	'weight_entries'
+	'weight_entries',
+	'widget_installations'
 ];
 
 const FOOD_OATS = '00000000-0000-4000-8000-000000000101';
