@@ -58,6 +58,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Favorite foods for the quick-access widget (name + kcal per serving).
     let favorites: [FavoriteFood]
     let generatedAt: Date
+    /// Written by the widget extension from the server's summary
+    /// (`WidgetServerRefresher`) rather than by the app or a quick-add. Only
+    /// a snapshot the app has just written counts as fresh: one the refresher
+    /// wrote may already be behind the change a push announces. Optional so
+    /// snapshots of earlier builds still decode.
+    var fromServer: Bool?
 }
 
 extension WidgetSnapshot {

@@ -347,6 +347,7 @@ struct BissbilanzApp: App {
         auth.onSignOut = { accessToken in
             _ = widgetPush.signedOut(accessToken: accessToken)
         }
+        auth.onSignIn = { widgetPush.signedIn() }
         _widgetPushRegistrar = State(wrappedValue: widgetPush)
 
         let router = DeepLinkRouter()
@@ -812,6 +813,12 @@ struct BissbilanzApp: App {
         for entry in QuickAddDiagnostics.drain() {
             ErrorReporter.captureWarning(
                 "Quick add (widget extension): \(entry.phase)",
+                context: ["details": entry.message, "timestamp": entry.timestamp.description]
+            )
+        }
+        for entry in WidgetRefreshDiagnostics.drain() {
+            ErrorReporter.captureWarning(
+                "Widget refresh: \(entry.phase)",
                 context: ["details": entry.message, "timestamp": entry.timestamp.description]
             )
         }

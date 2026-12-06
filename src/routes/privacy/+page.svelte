@@ -256,9 +256,11 @@
 				this the app stores a widget push token (an address Apple's push service issues for the
 				widgets on your device) with your account, and the server sends Apple a message that only
 				says the widgets' data changed; none of your data is in it. The widgets then load the day's
-				totals from the server with a sign-in of their own that can only read them. The token is
-				deleted when you sign out or delete your account, when Apple reports it no longer valid, and
-				after 60 days without the app checking in.
+				totals from the server with a sign-in of their own that can only read them (and remove this
+				device's registration). The token is deleted when you sign out (if your phone is offline at
+				that moment, the next time the app reaches the server), when you delete your account, when
+				Apple reports it no longer valid, and after 60 days without the app checking in. An account
+				keeps the registrations of its 10 most recently used devices.
 			</p>
 			<p class="mb-6">
 				If you enable reminders in the web app (including when it's installed to your home screen),

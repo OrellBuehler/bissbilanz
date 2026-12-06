@@ -2,33 +2,32 @@
 import Foundation
 import Testing
 
-private final class MemoryWidgetCredentials: @unchecked Sendable {
+private final class MemorySecureValue<Value: Codable & Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var value: WidgetCredential?
+    private var value: Value?
 
-    init(_ value: WidgetCredential? = nil) {
-        self.value = value
+    var current: Value? {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 
+    var secure: WidgetSecureValue<Value> {
+        WidgetSecureValue(load: { self.current }, save: { self.current = $0 })
+    }
+}
+
+private final class MemoryWidgetCredentials: Sendable {
+    let credential = MemorySecureValue<WidgetCredential>()
+    let retired = MemorySecureValue<[WidgetCredential]>()
+    let installationId = MemorySecureValue<String>()
+
     var current: WidgetCredential? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return value
-        }
-        set {
-            lock.lock()
-            defer { lock.unlock() }
-            value = newValue
-        }
+        get { credential.current }
+        set { credential.current = newValue }
     }
 
     var storage: WidgetCredentialStorage {
-        WidgetCredentialStorage(
-            load: { self.current },
-            save: { self.current = $0 },
-            delete: { self.current = nil }
-        )
+        WidgetCredentialStorage(credential: credential.secure, retired: retired.secure, installationId: installationId.secure)
     }
 }
 
@@ -88,6 +87,8 @@ private enum WidgetStub {
     static func json(_ data: Data) -> [String: Any] {
         (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
+
+    static let lunch = WidgetLocalEntry(mealType: "Lunch", calories: 300, protein: 20, carbs: 30, fat: 10, fiber: 4)
 }
 
 private func snapshot(
@@ -95,7 +96,8 @@ private func snapshot(
     generatedAt: Date,
     localeCode: String = "de",
     calorieGoal: Double = 2000,
-    favorites: [WidgetSnapshot.FavoriteFood] = [WidgetSnapshot.FavoriteFood(id: "f1", name: "Oats", calories: 350)]
+    favorites: [WidgetSnapshot.FavoriteFood] = [WidgetSnapshot.FavoriteFood(id: "f1", name: "Oats", calories: 350)],
+    fromServer: Bool? = nil
 ) -> WidgetSnapshot {
     WidgetSnapshot(
         date: day,
@@ -114,7 +116,8 @@ private func snapshot(
         latestWeightKg: 80,
         latestWeightDate: "2027-01-01",
         favorites: favorites,
-        generatedAt: generatedAt
+        generatedAt: generatedAt,
+        fromServer: fromServer
     )
 }
 
@@ -152,6 +155,24 @@ struct WidgetSummaryMergeTests {
         #expect(merged.localeCode == "de")
         #expect(merged.favorites == previous.favorites)
         #expect(merged.generatedAt == now)
+        #expect(merged.fromServer == true)
+    }
+
+    @Test("Entries the server has not received are added to its figures")
+    func addsUnsyncedEntries() {
+        let merged = WidgetSnapshot.merging(summary(goals: nil), into: nil, adding: [WidgetStub.lunch], at: WidgetStub.start)
+
+        #expect(merged.calories == 1500)
+        #expect(merged.protein == 100)
+        #expect(merged.carbs == 180)
+        #expect(merged.fat == 50)
+        #expect(merged.fiber == 24)
+        #expect(merged.meals == [
+            WidgetSnapshot.Meal(mealType: "Breakfast", calories: 700),
+            WidgetSnapshot.Meal(mealType: "Lunch", calories: 300),
+            WidgetSnapshot.Meal(mealType: "Dinner", calories: 500),
+        ])
+        #expect(merged.fromServer == true)
     }
 
     @Test("Goals the server has none of stay as the app wrote them")
@@ -171,6 +192,64 @@ struct WidgetSummaryMergeTests {
         #expect(merged.calorieGoal == 0)
         #expect(merged.favorites.isEmpty)
         #expect(merged.localeCode == WidgetSnapshotStore.systemLocaleCode())
+    }
+
+    @Test("A snapshot written before the refresher existed still decodes")
+    func decodesEarlierSnapshots() throws {
+        let data = try JSONEncoder().encode(snapshot(day: "2027-01-15", generatedAt: WidgetStub.start, fromServer: true))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "fromServer")
+
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+
+        #expect(decoded.fromServer == nil)
+        #expect(decoded.calories == 10)
+    }
+
+    @Test("A quick-add in Synced mode adds the entry to the day the widgets show")
+    func quickAddAddsToTheDay() {
+        let current = snapshot(day: "2027-01-15", generatedAt: WidgetStub.start, fromServer: true)
+        let now = WidgetStub.start.addingTimeInterval(60)
+        var rebuilt = false
+
+        let updated = WidgetSnapshot.afterQuickAdd(WidgetStub.lunch, day: "2027-01-15", current: current, isLocal: false, at: now) {
+            rebuilt = true
+            return current
+        }
+
+        #expect(!rebuilt)
+        #expect(updated.calories == 310)
+        #expect(updated.protein == 21)
+        #expect(updated.fiber == 5)
+        #expect(updated.meals == [WidgetSnapshot.Meal(mealType: "Lunch", calories: 310)])
+        #expect(updated.favorites == current.favorites)
+        #expect(updated.calorieGoal == current.calorieGoal)
+        #expect(updated.generatedAt == now)
+        #expect(updated.fromServer == nil)
+    }
+
+    @Test("A quick-add in Local mode, on a new day or before any snapshot rebuilds from the store")
+    func quickAddRebuilds() {
+        let current = snapshot(day: "2027-01-15", generatedAt: WidgetStub.start)
+        let store = snapshot(day: "2027-01-16", generatedAt: WidgetStub.start, calorieGoal: 1800)
+        let cases: [(WidgetSnapshot?, String, Bool)] = [
+            (current, "2027-01-15", true),
+            (current, "2027-01-16", false),
+            (nil, "2027-01-15", false),
+        ]
+
+        for (stored, day, isLocal) in cases {
+            let updated = WidgetSnapshot.afterQuickAdd(WidgetStub.lunch, day: day, current: stored, isLocal: isLocal, at: WidgetStub.start) {
+                store
+            }
+            #expect(updated == store)
+        }
+    }
+
+    @Test("Timelines poll less often while the server pushes")
+    func pollsLessWithPushes() {
+        #expect(WidgetTimelinePolicy.refreshInterval(serverPushes: false) == 30 * 60)
+        #expect(WidgetTimelinePolicy.refreshInterval(serverPushes: true) == 2 * 60 * 60)
     }
 
     @Test("A renewed credential keeps its installation and is due a minute early")
@@ -207,11 +286,13 @@ private final class RefreshHarness {
     let baseURL = WidgetStub.baseURL()
     let credentials: MemoryWidgetCredentials
     var isLocal = false
-    var pending = false
-    var pendingError: Error?
+    var local = WidgetLocalChanges(recentlyQueued: false, unsynced: [])
+    var localError: Error?
+    var queuedAfter: [Date] = []
     var stored: WidgetSnapshot?
     var saved: [WidgetSnapshot] = []
     var reports: [String] = []
+    var reloads = 0
     var now = WidgetStub.start
     private(set) var refresher: WidgetServerRefresher!
 
@@ -235,13 +316,16 @@ private final class RefreshHarness {
                 self.saved.append(snapshot)
                 self.stored = snapshot
             },
-            hasPendingChanges: {
-                if let error = self.pendingError { throw error }
-                return self.pending
+            localChanges: { _, queuedAfter in
+                self.queuedAfter.append(queuedAfter)
+                if let error = self.localError { throw error }
+                return self.local
             },
             session: WidgetStub.session(),
             now: { self.now },
-            report: { phase, _ in self.reports.append(phase) }
+            report: { phase, _ in self.reports.append(phase) },
+            reloadWidgets: { self.reloads += 1 },
+            sleep: { duration in try? await Task.sleep(for: duration) }
         ))
     }
 
@@ -254,11 +338,18 @@ private final class RefreshHarness {
     }
 
     var tokenURL: String {
-        baseURL + WidgetServerRefresher.renewalPath
+        baseURL + WidgetCredential.renewalPath
     }
 
     var requests: [String] {
         StubURLProtocol.recordedRequests(baseURL: baseURL)
+    }
+
+    func waitForReload() async {
+        let giveUp = Date().addingTimeInterval(5)
+        while reloads == 0, Date() < giveUp {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 }
 
@@ -277,11 +368,13 @@ struct WidgetServerRefreshTests {
         #expect(harness.saved.count == 1)
         #expect(harness.stored?.calories == 1200)
         #expect(harness.stored?.localeCode == "de")
+        #expect(harness.stored?.fromServer == true)
         #expect(StubURLProtocol.recordedQueries("GET", harness.summaryURL) == ["date=\(harness.day)"])
         let headers = StubURLProtocol.recordedHeaders("GET", harness.summaryURL).first ?? [:]
         #expect(headers["Authorization"] == "Bearer widget-access")
         #expect(headers["X-Client-Platform"] == "ios")
         #expect(harness.reports.isEmpty)
+        #expect(harness.reloads == 0)
     }
 
     @Test("Nothing is fetched in Local mode")
@@ -310,19 +403,55 @@ struct WidgetServerRefreshTests {
         #expect(harness.requests.isEmpty)
     }
 
-    @Test("Changes still queued for the server keep the app's snapshot")
-    func skipsPendingChanges() async {
+    @Test("A snapshot the refresher wrote does not hold back the change a push announces")
+    func refetchesOwnSnapshot() async {
         let harness = RefreshHarness()
-        harness.pending = true
+        harness.stored = snapshot(day: harness.day, generatedAt: WidgetStub.start.addingTimeInterval(-10), fromServer: true)
+        StubURLProtocol.stub("GET", harness.summaryURL, json: WidgetStub.summary(day: harness.day))
+
+        #expect(await harness.refresher.refreshIfNeeded() == .updated)
+        #expect(harness.requests == ["GET /api/widgets/summary"])
+    }
+
+    @Test("Widget kinds reloading one after another share the last fetch")
+    func sharesTheLastFetch() async {
+        let harness = RefreshHarness()
+        StubURLProtocol.stub("GET", harness.summaryURL, json: WidgetStub.summary(day: harness.day))
+        #expect(await harness.refresher.refreshIfNeeded() == .updated)
+
+        harness.now = WidgetStub.start.addingTimeInterval(3)
+        #expect(await harness.refresher.refreshIfNeeded() == .skipped(.fresh))
+
+        harness.now = WidgetStub.start.addingTimeInterval(10)
+        #expect(await harness.refresher.refreshIfNeeded() == .updated)
+        #expect(harness.requests.count == 2)
+    }
+
+    @Test("Changes just queued for the server keep the app's snapshot")
+    func skipsRecentlyQueuedChanges() async {
+        let harness = RefreshHarness()
+        harness.local.recentlyQueued = true
 
         #expect(await harness.refresher.refreshIfNeeded() == .skipped(.pendingChanges))
         #expect(harness.requests.isEmpty)
+        #expect(harness.queuedAfter == [WidgetStub.start.addingTimeInterval(-WidgetServerRefresher.pendingHold)])
+    }
+
+    @Test("Entries queued for longer are added to the server's day")
+    func addsLongQueuedEntries() async {
+        let harness = RefreshHarness()
+        harness.local.unsynced = [WidgetStub.lunch]
+        StubURLProtocol.stub("GET", harness.summaryURL, json: WidgetStub.summary(day: harness.day))
+
+        #expect(await harness.refresher.refreshIfNeeded() == .updated)
+        #expect(harness.stored?.calories == 1500)
+        #expect(harness.stored?.meals.map(\.mealType) == ["Breakfast", "Lunch", "Dinner"])
     }
 
     @Test("An unreadable sync queue is reported and nothing is fetched")
     func reportsQueueFailure() async {
         let harness = RefreshHarness()
-        harness.pendingError = URLError(.unknown)
+        harness.localError = URLError(.unknown)
 
         #expect(await harness.refresher.refreshIfNeeded() == .failed)
         #expect(harness.reports == ["widget_refresh_pending"])
@@ -370,6 +499,16 @@ struct WidgetServerRefreshTests {
         #expect(harness.saved.isEmpty)
     }
 
+    @Test("A throttled renewal keeps the credential for the next reload")
+    func keepsCredentialWhenRenewalIsThrottled() async {
+        let harness = RefreshHarness(expiresIn: -1)
+        StubURLProtocol.stub("POST", harness.tokenURL, status: 429)
+
+        #expect(await harness.refresher.refreshIfNeeded() == .skipped(.unreachable))
+        #expect(harness.credentials.current?.accessToken == "widget-access")
+        #expect(harness.reports.isEmpty)
+    }
+
     @Test("Offline, the widgets keep their snapshot and nothing is reported")
     func staysQuietOffline() async {
         let harness = RefreshHarness()
@@ -411,6 +550,28 @@ struct WidgetServerRefreshTests {
         #expect(outcomes == [.updated, .updated])
         #expect(harness.requests == ["GET /api/widgets/summary"])
     }
+
+    @Test("A timeline gets the refresh's outcome when it arrives in time")
+    func answersInTime() async {
+        let harness = RefreshHarness()
+        StubURLProtocol.stub("GET", harness.summaryURL, json: WidgetStub.summary(day: harness.day))
+
+        #expect(await harness.refresher.refreshIfNeeded(within: .seconds(5)) == .updated)
+        #expect(harness.reloads == 0)
+    }
+
+    @Test("A slow server does not hold the timeline back, and its answer reloads the widgets")
+    func timesOut() async {
+        let harness = RefreshHarness()
+        StubURLProtocol.stub("GET", harness.summaryURL, json: WidgetStub.summary(day: harness.day), delayMs: 500)
+
+        #expect(await harness.refresher.refreshIfNeeded(within: .milliseconds(50)) == .skipped(.timedOut))
+        #expect(harness.saved.isEmpty)
+
+        await harness.waitForReload()
+        #expect(harness.reloads == 1)
+        #expect(harness.stored?.calories == 1200)
+    }
 }
 
 @MainActor
@@ -422,10 +583,11 @@ private final class RegistrarHarness {
     let auth: AuthManager
     let appMode: AppModeManager
     var pushToken: String? = "ab12cd34ab12cd34ab12cd34ab12cd34"
+    var serverPushes: [Bool] = []
     var now = WidgetStub.start
     private(set) var registrar: WidgetPushRegistrar!
 
-    init(mode: AppMode = .synced, enabled: Bool = true) {
+    init(mode: AppMode = .synced, enabled: Bool = true, presetInstallation: Bool = true) {
         let baseURL = WidgetStub.baseURL()
         let defaults = UserDefaults(suiteName: "widget-push-\(UUID().uuidString)")!
         let session = WidgetStub.session()
@@ -437,7 +599,9 @@ private final class RegistrarHarness {
         self.auth = auth
         self.appMode = appMode
         appMode.setMode(mode)
-        defaults.set(installationId, forKey: WidgetPushRegistrar.installationIdKey)
+        if presetInstallation {
+            credentials.installationId.current = installationId
+        }
         registrar = WidgetPushRegistrar(
             api: api,
             authManager: auth,
@@ -446,6 +610,7 @@ private final class RegistrarHarness {
             defaults: defaults,
             session: session,
             pushToken: { self.pushToken },
+            setServerPushes: { self.serverPushes.append($0) },
             bundleId: "com.example.app",
             enabled: enabled,
             now: { self.now }
@@ -459,12 +624,20 @@ private final class RegistrarHarness {
         StubURLProtocol.stub("DELETE", installationURL, status: 204)
     }
 
+    var installationPath: String {
+        "/api/widgets/installations/\(installationId)"
+    }
+
     var installationURL: String {
-        "\(baseURL)/api/widgets/installations/\(installationId)"
+        baseURL + installationPath
     }
 
     var mintURL: String {
         "\(installationURL)/token"
+    }
+
+    var tokenURL: String {
+        baseURL + WidgetCredential.renewalPath
     }
 
     var requests: [String] {
@@ -473,6 +646,10 @@ private final class RegistrarHarness {
 
     var putBodies: [[String: Any]] {
         StubURLProtocol.recordedBodies("PUT", installationURL).map(WidgetStub.json)
+    }
+
+    var deleteAuthorizations: [String?] {
+        StubURLProtocol.recordedHeaders("DELETE", installationURL).map { $0["Authorization"] }
     }
 }
 
@@ -485,8 +662,7 @@ struct WidgetPushRegistrarTests {
 
         await harness.registrar.sync()
 
-        let path = "/api/widgets/installations/\(harness.installationId)"
-        #expect(harness.requests == ["POST \(path)/token", "PUT \(path)"])
+        #expect(harness.requests == ["POST \(harness.installationPath)/token", "PUT \(harness.installationPath)"])
         #expect(harness.credentials.current?.accessToken == "widget-access")
         #expect(harness.credentials.current?.installationId == harness.installationId)
         #expect(harness.credentials.current?.baseURL == harness.baseURL)
@@ -496,6 +672,18 @@ struct WidgetPushRegistrarTests {
         #expect(body["bundleId"] as? String == "com.example.app")
         let headers = StubURLProtocol.recordedHeaders("POST", harness.mintURL).first ?? [:]
         #expect(headers["Authorization"] == "Bearer app-access")
+        #expect(harness.serverPushes == [true])
+    }
+
+    @Test("The installation id is created once and kept with the credential")
+    func keepsTheInstallationId() async throws {
+        let harness = RegistrarHarness(presetInstallation: false)
+
+        await harness.registrar.sync()
+
+        let id = try #require(harness.credentials.installationId.current)
+        #expect(UUID(uuidString: id) != nil)
+        #expect(harness.requests.first == "POST /api/widgets/installations/\(id)/token")
     }
 
     @Test("Registers again only for a new token or after a day")
@@ -518,14 +706,20 @@ struct WidgetPushRegistrarTests {
         #expect(StubURLProtocol.recordedBodies("POST", harness.mintURL).count == 1)
     }
 
-    @Test("A device without a push token says so")
+    @Test("A device without a push token says so, and the widgets keep polling")
     func registersMissingToken() async {
         let harness = RegistrarHarness()
         harness.pushToken = nil
+        StubURLProtocol.stub(
+            "PUT",
+            harness.installationURL,
+            json: #"{"installationId":"\#(harness.installationId)","hasPushToken":false,"pushEnabled":true}"#
+        )
 
         await harness.registrar.sync()
 
         #expect(harness.putBodies.first?["pushToken"] is NSNull)
+        #expect(harness.serverPushes == [false])
     }
 
     @Test("A credential for another installation or a month old is replaced")
@@ -540,6 +734,31 @@ struct WidgetPushRegistrarTests {
         #expect(harness.credentials.current?.issuedAt == harness.now)
     }
 
+    @Test("A sign-in removes the previous account's installation and mints a credential for the new one")
+    func replacesTheCredentialOnSignIn() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        StubURLProtocol.stub("POST", harness.mintURL, json: WidgetStub.tokens(access: "second-access", refresh: "second-refresh"))
+
+        harness.registrar.signedIn()
+        await harness.registrar.sync()
+
+        #expect(harness.requests == [
+            "POST \(harness.installationPath)/token",
+            "PUT \(harness.installationPath)",
+            "DELETE \(harness.installationPath)",
+            "POST \(harness.installationPath)/token",
+            "PUT \(harness.installationPath)",
+        ])
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access"])
+        #expect(harness.credentials.current?.accessToken == "second-access")
+        #expect(harness.credentials.retired.current == nil)
+        #expect(harness.defaults.object(forKey: WidgetPushRegistrar.remintKey) == nil)
+
+        await harness.registrar.sync()
+        #expect(harness.requests.count == 5)
+    }
+
     @Test("Local mode, a signed-out app and test runs register nothing")
     func staysOffWithoutAccount() async {
         let local = RegistrarHarness(mode: .local)
@@ -548,6 +767,7 @@ struct WidgetPushRegistrarTests {
 
         let disabled = RegistrarHarness(enabled: false)
         await disabled.registrar.sync()
+        disabled.registrar.signedIn()
         await disabled.registrar.signedOut(accessToken: "app-access").value
         #expect(disabled.requests.isEmpty)
 
@@ -557,18 +777,119 @@ struct WidgetPushRegistrarTests {
         #expect(signedOut.requests.isEmpty)
     }
 
-    @Test("Signing out removes the installation with the outgoing token and forgets the credential")
+    @Test("Signing out removes the installation with the widget credential and forgets it")
     func removesOnSignOut() async {
         let harness = RegistrarHarness()
         await harness.registrar.sync()
 
         await harness.registrar.signedOut(accessToken: "app-access").value
 
-        #expect(harness.requests.last == "DELETE /api/widgets/installations/\(harness.installationId)")
-        let headers = StubURLProtocol.recordedHeaders("DELETE", harness.installationURL).first ?? [:]
-        #expect(headers["Authorization"] == "Bearer app-access")
+        #expect(harness.requests.last == "DELETE \(harness.installationPath)")
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access"])
         #expect(harness.credentials.current == nil)
+        #expect(harness.credentials.retired.current == nil)
         #expect(harness.defaults.object(forKey: WidgetPushRegistrar.registeredAtKey) == nil)
+        #expect(harness.serverPushes == [true, false])
+    }
+
+    @Test("A sign-out made offline is finished on a later launch")
+    func finishesSignOutLater() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        StubURLProtocol.stubError("DELETE", harness.installationURL, code: .notConnectedToInternet)
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+
+        #expect(harness.credentials.current == nil)
+        #expect(harness.credentials.retired.current?.map(\.accessToken) == ["widget-access"])
+
+        StubURLProtocol.stub("DELETE", harness.installationURL, status: 204)
+        harness.auth.logout()
+        await harness.registrar.sync()
+
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access", "Bearer widget-access"])
+        #expect(harness.credentials.retired.current == nil)
+        #expect(StubURLProtocol.recordedBodies("POST", harness.mintURL).count == 1)
+    }
+
+    @Test("A credential left behind after a sign-out is retired on the next run")
+    func retiresLeftoverCredential() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+
+        harness.auth.logout()
+        await harness.registrar.sync()
+
+        #expect(harness.requests.last == "DELETE \(harness.installationPath)")
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access"])
+        #expect(harness.credentials.current == nil)
+        #expect(harness.credentials.retired.current == nil)
+    }
+
+    @Test("A server error keeps the retired credential for the next try")
+    func keepsRetiredOnServerError() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        StubURLProtocol.stub("DELETE", harness.installationURL, status: 503)
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+
+        #expect(harness.credentials.retired.current?.count == 1)
+    }
+
+    @Test("An expired widget token is renewed before it removes the installation")
+    func renewsBeforeRemoving() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        harness.now = WidgetStub.start.addingTimeInterval(2 * 3600)
+        StubURLProtocol.stub("POST", harness.tokenURL, json: WidgetStub.tokens(access: "renewed-access", refresh: "renewed-refresh"))
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+
+        #expect(Array(harness.requests.suffix(2)) == ["POST /api/auth/mobile/token", "DELETE \(harness.installationPath)"])
+        #expect(harness.deleteAuthorizations == ["Bearer renewed-access"])
+        #expect(harness.credentials.retired.current == nil)
+    }
+
+    @Test("A refused widget token is renewed once, and kept while renewing is throttled")
+    func renewsOnUnauthorized() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        StubURLProtocol.stubSequence("DELETE", harness.installationURL, [(status: 401, json: "{}", headers: [:])])
+        StubURLProtocol.stub("POST", harness.tokenURL, status: 429)
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+        #expect(harness.credentials.retired.current?.count == 1)
+
+        StubURLProtocol.stubSequence("DELETE", harness.installationURL, [(status: 401, json: "{}", headers: [:])])
+        StubURLProtocol.stub("POST", harness.tokenURL, json: WidgetStub.tokens())
+        await harness.registrar.sync()
+
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access", "Bearer widget-access", "Bearer new-access"])
+        #expect(harness.credentials.retired.current == nil)
+    }
+
+    @Test("A revoked widget token leaves the installation to the server's cleanup")
+    func dropsRevokedCredential() async {
+        let harness = RegistrarHarness()
+        await harness.registrar.sync()
+        StubURLProtocol.stub("DELETE", harness.installationURL, status: 401)
+        StubURLProtocol.stub("POST", harness.tokenURL, status: 401)
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+
+        #expect(harness.deleteAuthorizations == ["Bearer widget-access"])
+        #expect(harness.credentials.retired.current == nil)
+    }
+
+    @Test("Without a widget credential the outgoing access token removes the installation")
+    func removesWithTheAppToken() async {
+        let harness = RegistrarHarness()
+
+        await harness.registrar.signedOut(accessToken: "app-access").value
+
+        #expect(harness.requests == ["DELETE \(harness.installationPath)"])
+        #expect(harness.deleteAuthorizations == ["Bearer app-access"])
     }
 
     @Test("Logout hands the outgoing access token to the sign-out hook first")
@@ -581,5 +902,19 @@ struct WidgetPushRegistrarTests {
 
         #expect(seen == ["app-access"])
         #expect(harness.auth.accessToken == nil)
+    }
+
+    @Test("A sign-in calls the sign-in hook once its tokens are stored")
+    func signInCallsTheHook() async {
+        let harness = RegistrarHarness()
+        harness.auth.logout()
+        var seen: [String?] = []
+        harness.auth.onSignIn = { seen.append(harness.auth.accessToken) }
+        StubURLProtocol.stub("POST", "\(harness.baseURL)/api/auth/mobile/apple", json: WidgetStub.tokens(access: "signed-in"))
+
+        let signedIn = await harness.auth.signInWithApple(identityToken: "token", nonce: "nonce", name: nil)
+
+        #expect(signedIn)
+        #expect(seen == ["signed-in"])
     }
 }

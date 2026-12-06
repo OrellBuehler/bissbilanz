@@ -6,6 +6,7 @@ import Foundation
 /// widget is placed any more.
 enum WidgetPushTokenStore {
     static let key = "widget_push_token_v1"
+    static let serverPushesKey = "widget_push_server_enabled_v1"
 
     static func save(_ token: Data?) {
         guard let defaults = UserDefaults(suiteName: WidgetSnapshotStore.appGroupId) else { return }
@@ -18,6 +19,17 @@ enum WidgetPushTokenStore {
 
     static func load() -> String? {
         UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.string(forKey: key)
+    }
+
+    /// Whether the server has this device's push token and an APNs key, as it
+    /// answered the last registration. The widget timelines poll less often
+    /// while it does (`WidgetTimelinePolicy`).
+    static var serverPushes: Bool {
+        UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.bool(forKey: serverPushesKey) ?? false
+    }
+
+    static func setServerPushes(_ enabled: Bool) {
+        UserDefaults(suiteName: WidgetSnapshotStore.appGroupId)?.set(enabled, forKey: serverPushesKey)
     }
 
     static func hex(_ token: Data) -> String {
