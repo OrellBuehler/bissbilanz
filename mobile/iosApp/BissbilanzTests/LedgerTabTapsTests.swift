@@ -37,6 +37,16 @@ struct LedgerTabTapsTests {
         #expect(taps.popRequest(for: home) == 1)
         #expect(taps.popRequest(for: "chat") == 0)
     }
+
+    @Test("A request without a tap, as a widget's plain tap makes, pops that tab once")
+    func requestPopCounts() {
+        var taps = LedgerTabTaps()
+        taps.requestPop(home)
+        #expect(taps.popRequest(for: home) == 1)
+        #expect(taps.popRequest(for: TabBarLayout.settingsId) == 0)
+        #expect(taps.tap(home, selected: home) == nil)
+        #expect(taps.popRequest(for: home) == 2)
+    }
 }
 
 @Suite("Tab stack")
@@ -70,7 +80,7 @@ struct LedgerTabStackTests {
         #expect(LedgerTabStack.navigationControllers(in: tab) == [outer, inner])
         #expect(LedgerTabStack.popToRoot(in: tab, animated: false))
         #expect(outer.viewControllers.count == 1)
-        #expect(inner.viewControllers.count == 2)
+        #expect(LedgerTabStack.navigationControllers(in: tab) == [outer])
     }
 
     @Test("A wrapping stack with nothing pushed is passed over for the one inside it")
@@ -88,6 +98,33 @@ struct LedgerTabStackTests {
         let navigation = stack(2)
         #expect(LedgerTabStack.popToRoot(in: navigation, animated: false))
         #expect(navigation.viewControllers.count == 1)
+    }
+
+    @Test("A tap while a push is running pops once the push has ended")
+    func popsAfterRunningTransition() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let navigation = stack(1)
+        window.rootViewController = navigation
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        try await waitUntil { navigation.viewIfLoaded?.window != nil && navigation.transitionCoordinator == nil }
+
+        navigation.pushViewController(UIViewController(), animated: true)
+        try #require(navigation.transitionCoordinator != nil)
+        #expect(LedgerTabStack.popToRoot(in: navigation, animated: false))
+        #expect(navigation.viewControllers.count == 2)
+        try await waitUntil { navigation.viewControllers.count == 1 }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        for _ in 0 ..< 100 where !condition() {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(condition())
     }
 
     @Test("At its root the stack stays, and a tab without one reports it")

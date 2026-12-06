@@ -189,10 +189,11 @@ struct ContentView: View {
                 }
         }
         // A widget's plain tap promises the dashboard, also when the app
-        // opens on another tab.
+        // opens on another tab or a screen is pushed on Today.
         .onChange(of: deepLinkRouter.homeRequested, initial: true) { _, requested in
             guard requested else { return }
             selectedTab = TabBarLayout.homeId
+            tabTaps.requestPop(TabBarLayout.homeId)
             deepLinkRouter.homeRequested = false
         }
         // Photos shared from another app wait here until this view exists,

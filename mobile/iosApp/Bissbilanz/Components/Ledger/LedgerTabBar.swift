@@ -117,14 +117,23 @@ enum LedgerTabStack {
         return found
     }
 
-    /// Pops the shallowest stack with a screen pushed back to its first one,
-    /// unless a push or pop is still running. False when the tab holds no stack.
+    /// Pops the shallowest stack with a screen pushed back to its first one.
+    /// While a push, a pop or a sheet's dismissal runs, the pop waits for it
+    /// to end and looks again. False when the tab holds no stack.
     static func popToRoot(in tab: UIViewController, animated: Bool) -> Bool {
         let stacks = navigationControllers(in: tab)
-        if let stack = stacks.first(where: { $0.viewControllers.count > 1 }), stack.transitionCoordinator == nil {
+        guard let stack = stacks.first(where: { $0.viewControllers.count > 1 }) else { return !stacks.isEmpty }
+        if let transition = stack.transitionCoordinator {
+            transition.animate(alongsideTransition: nil) { [weak tab] _ in
+                guard let tab else { return }
+                Task { @MainActor in
+                    _ = LedgerTabStack.popToRoot(in: tab, animated: animated)
+                }
+            }
+        } else {
             stack.popToRootViewController(animated: animated)
         }
-        return !stacks.isEmpty
+        return true
     }
 }
 
@@ -138,8 +147,14 @@ struct LedgerTabTaps: Equatable {
     /// The tab to select, or nil when `tapped` is showing and pops instead.
     mutating func tap(_ tapped: String, selected: String) -> String? {
         guard tapped == selected else { return tapped }
-        popRequests[tapped, default: 0] += 1
+        requestPop(tapped)
         return nil
+    }
+
+    /// Back to the first screen without a tap, for a link that promises the
+    /// tab's root (a widget's plain tap opens the dashboard).
+    mutating func requestPop(_ tab: String) {
+        popRequests[tab, default: 0] += 1
     }
 
     func popRequest(for tab: String) -> Int {
