@@ -38,8 +38,15 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.spyk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -416,6 +423,29 @@ class SyncManagerTest {
                 manager.state.value.errors
                     .isEmpty(),
             )
+        }
+
+    @Test
+    fun enqueueingOfflineUpdatesThePendingCount() =
+        runBlocking {
+            isOnline.value = false
+            val listenerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val listening =
+                SyncManager(syncQueue, connectivityProvider, api, userDb, json, NoopErrorReporter(), appModeManager(), listenerScope)
+            try {
+                syncQueue.enqueue(SyncOperation.DeleteEntry("e0"))
+                listening.startNetworkListener()
+                withTimeout(5_000) {
+                    while (listening.state.value.pendingCount < 1) delay(10)
+                    var next = 1
+                    while (listening.state.value.pendingCount < 3) {
+                        syncQueue.enqueue(SyncOperation.DeleteEntry("e${next++}"))
+                        delay(20)
+                    }
+                }
+            } finally {
+                listenerScope.cancel()
+            }
         }
 
     @Test

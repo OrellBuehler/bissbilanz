@@ -575,6 +575,7 @@ private struct LedgerMacroColumnView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(column.label)
         .accessibilityValue(column.accessibilityValue ?? column.value + column.suffix)
+        .accessibilityIdentifier("macroColumn.\(column.id)")
     }
 }
 

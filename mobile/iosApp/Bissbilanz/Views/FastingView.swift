@@ -480,9 +480,11 @@ private struct FastingActions: View {
                     .frame(maxWidth: 160)
                 Button(L10n.endFast, action: onEnd)
                     .buttonStyle(.ledgerPrimaryWide)
+                    .accessibilityIdentifier("fasting.end")
             } else {
                 Button(L10n.startFast, action: onStart)
                     .buttonStyle(.ledgerPrimaryWide)
+                    .accessibilityIdentifier("fasting.start")
             }
         }
         .controlSize(.large)

@@ -94,8 +94,11 @@ struct BissbilanzApp: App {
     /// See `StoreScreenshotSeed`.
     #if DEBUG
     private static let isStoreScreenshotRun = StoreScreenshotSeed.isRequested
+    /// A Debug build launched by the workflow UI tests; see `UITestLaunch`.
+    private static let isUITestRun = UITestLaunch.isRequested
     #else
     private static let isStoreScreenshotRun = false
+    private static let isUITestRun = false
     #endif
 
     /// Set when the Settings "Show tips" switch is turned back on; read and
@@ -108,6 +111,9 @@ struct BissbilanzApp: App {
     init() {
         // Start crash reporting before anything else can fail.
         ErrorReporter.start()
+        #if DEBUG
+        UITestLaunch.resetDefaults()
+        #endif
 
         // Ledger chrome for the UIKit bars and controls, before any is built.
         MainActor.assumeIsolated {
@@ -118,8 +124,8 @@ struct BissbilanzApp: App {
             try? Tips.resetDatastore()
             UserDefaults.standard.removeObject(forKey: Self.resetTipsOnLaunchKey)
         }
-        // Never configured in a store screenshot run, so no tip covers a screen.
-        if !Self.isStoreScreenshotRun {
+        // Never configured in a store screenshot or UI test run, so no tip covers a screen.
+        if !Self.isStoreScreenshotRun, !Self.isUITestRun {
             try? Tips.configure([.displayFrequency(.daily)])
         }
         TipSettings.isEnabled = UserDefaults.standard.object(forKey: TipSettings.enabledKey) as? Bool ?? true
@@ -132,6 +138,9 @@ struct BissbilanzApp: App {
         let auth = AuthManager(updateGate: gate)
         let api = BissbilanzAPI(authManager: auth, updateGate: gate)
         let appMode = AppModeManager()
+        #if DEBUG
+        UITestLaunch.prepare(appMode: appMode)
+        #endif
         let connectivity = ConnectivityMonitor()
         connectivity.start()
 
@@ -147,7 +156,7 @@ struct BissbilanzApp: App {
         // store keeps those runs hermetic instead of reading/writing the
         // simulator's real on-disk App Group store.
         let container: ModelContainer
-        if Self.isRunningTests || Self.isStoreScreenshotRun {
+        if Self.isRunningTests || Self.isStoreScreenshotRun || Self.isUITestRun {
             storeUnavailable = nil
             do {
                 container = try LocalStore.makeContainer(inMemory: true)
@@ -172,6 +181,13 @@ struct BissbilanzApp: App {
                 try StoreScreenshotSeed.seed(container: container)
             } catch {
                 fatalError("Failed to seed the store screenshot data: \(error)")
+            }
+        }
+        if Self.isUITestRun {
+            do {
+                try UITestLaunch.seed(container: container)
+            } catch {
+                fatalError("Failed to seed the UI test foods: \(error)")
             }
         }
         #endif

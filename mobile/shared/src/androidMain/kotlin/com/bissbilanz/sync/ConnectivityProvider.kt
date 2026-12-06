@@ -8,6 +8,7 @@ import android.net.NetworkRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
 
 actual class ConnectivityProvider(
     context: Context,
@@ -18,14 +19,20 @@ actual class ConnectivityProvider(
     private val _isOnline = MutableStateFlow(checkCurrentConnectivity())
     actual val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
+    // While onLost runs, activeNetwork can still name the network being lost (or not yet name
+    // its replacement), so the networks this callback has seen decide instead.
+    private val networks = ConcurrentHashMap.newKeySet<Network>()
+
     private val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                networks.add(network)
                 _isOnline.value = true
             }
 
             override fun onLost(network: Network) {
-                _isOnline.value = checkCurrentConnectivity()
+                networks.remove(network)
+                _isOnline.value = networks.isNotEmpty()
             }
         }
 

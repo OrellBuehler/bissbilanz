@@ -48,9 +48,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ScannerTestSeam
 import com.bissbilanz.android.navigation.NAV_KEY_CREATE_FOOD_BARCODE
 import com.bissbilanz.android.ui.components.CameraStatusPanel
 import com.bissbilanz.android.ui.components.CameraTheme
@@ -72,7 +75,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -114,8 +119,12 @@ fun BarcodeScannerScreen(navController: NavController) {
             try {
                 val food = foodRepo.findOrCreateByBarcode(barcode)
                 if (food != null) {
-                    navController.navigate("food/${food.id}") {
-                        popUpTo("scanner") { inclusive = true }
+                    // The lookup may resume on a network thread when the composition runs on an
+                    // unconfined dispatcher (as in UI tests); navigation has to happen on main.
+                    withContext(Dispatchers.Main.immediate) {
+                        navController.navigate("food/${food.id}") {
+                            popUpTo("scanner") { inclusive = true }
+                        }
                     }
                 } else {
                     scanState = ScanState.NOT_FOUND
@@ -127,6 +136,15 @@ fun BarcodeScannerScreen(navController: NavController) {
                 // offering "Create food" here would duplicate a known barcode.
                 scanState = ScanState.LOOKUP_FAILED
             }
+        }
+    }
+
+    if (BuildConfig.DEBUG) {
+        val injected by ScannerTestSeam.barcode.collectAsStateWithLifecycle()
+        LaunchedEffect(injected) {
+            val barcode = injected ?: return@LaunchedEffect
+            ScannerTestSeam.consume()
+            if (scanState == ScanState.SCANNING) lookup(barcode)
         }
     }
 
