@@ -17,6 +17,8 @@
 	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
 	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
@@ -24,7 +26,13 @@
 	import QuickFoodEntry, { type QuickLogPayload } from './QuickFoodEntry.svelte';
 	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
 	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
-	import { foodItem, recipeItem, type LogFoodItem } from './log-food/items';
+	import { amountLabel, foodItem, recipeItem, type LogFoodItem } from './log-food/items';
+	import {
+		HISTORY_DAYS,
+		fitCaption,
+		fitSuggestions,
+		type FitSuggestion
+	} from './log-food/suggestions';
 	import { logFood, openLogFood } from '$lib/stores/log-food.svelte';
 	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -39,7 +47,8 @@
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 	import { api } from '$lib/api/client';
 	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
-	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
+	import { today, currentTime24h, timeToIsoString, shiftDate } from '$lib/utils/dates';
+	import { formatKcal } from '$lib/utils/number';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import type { DexieFood, DexieRecipe, DexieFoodEntry } from '$lib/db/types';
@@ -178,6 +187,20 @@
 		)
 	);
 
+	// What the user logged lately, on this device: the usual amounts and how
+	// often, for the "Fits what's left" group.
+	const historyQuery = useLiveQuery(
+		() => entryService.entriesBetween(shiftDate(today(), 1 - HISTORY_DAYS), today()),
+		[] as DexieFoodEntry[]
+	);
+	const historyFoodsQuery = useLiveQuery(
+		() =>
+			foodService.foodsByIds([
+				...new Set(historyQuery.value.flatMap((entry) => (entry.foodId ? [entry.foodId] : [])))
+			]),
+		[] as DexieFood[]
+	);
+
 	const mealOptions = $derived(
 		orderMealTypes(
 			[...DEFAULT_MEAL_TYPES, ...customMealsQuery.value.map((mt: { name: string }) => mt.name)],
@@ -308,6 +331,41 @@
 
 	const visible = (items: LogFoodItem[]) =>
 		pinned ? items.filter((item) => item.key !== pinned?.key) : items;
+
+	const historyItems = $derived.by((): LogFoodItem[] => {
+		const recipeIds = new Set(
+			historyQuery.value.flatMap((entry) => (entry.recipeId ? [entry.recipeId] : []))
+		);
+		return [
+			...historyFoodsQuery.value.map((food) => foodItem(food)),
+			...recipes.filter((recipe) => recipeIds.has(recipe.id)).map(recipeItem)
+		];
+	});
+
+	// Today's suggestions sit above the recents, out of the way of a search or
+	// a food the sheet was opened for.
+	const fits = $derived(
+		tab === 'recent' && !query.trim() && !pinned
+			? fitSuggestions({
+					date,
+					today: today(),
+					goals: goalsQuery.value,
+					activityCalories: dayPropsQuery.value?.activityCalories,
+					preferences: prefsQuery.value,
+					dayEntries: entriesQuery.value,
+					mealType,
+					items: [...recentItems, ...favoriteItems, ...historyItems],
+					history: historyQuery.value
+				})
+			: []
+	);
+
+	/** A suggestion's own row key, so opening it leaves the same food's recent row closed. */
+	const fitItem = ({ item, suggestion }: FitSuggestion): LogFoodItem => ({
+		...item,
+		key: `fits:${item.key}`,
+		lastServings: suggestion.servings
+	});
 
 	// ── Actions ────────────────────────────────────────────────────────
 	/** Online hits become foods first; returns the item to log or expand. */
@@ -476,6 +534,26 @@
 	/>
 {/snippet}
 
+{#snippet fitRow(fit: FitSuggestion)}
+	{@const item = fitItem(fit)}
+	{#if expandedKey === item.key}
+		{@render row(item)}
+	{:else}
+		<PickRow
+			name={item.name}
+			meta={fitCaption(fit)}
+			calories={fit.suggestion.calories}
+			onclick={() => toggle(item)}
+			onAdd={() => log(item, fit.suggestion.servings)}
+			addLabel={m.ledger_fits_add({
+				amount: amountLabel(item, fit.suggestion.servings),
+				name: item.name
+			})}
+			busy={busyKey === item.key}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet header()}
 	<div class="flex items-start justify-between gap-2">
 		<div class="flex min-w-0 flex-col gap-0.5">
@@ -598,6 +676,21 @@
 				id="log-food-panel-{tab}"
 				aria-labelledby="log-food-tab-{tab}"
 			>
+				{#if fits.length > 0}
+					<LedgerSection
+						title={m.ledger_fits_title()}
+						status={remainingKcal === null
+							? undefined
+							: m.ledger_fits_left({ value: formatKcal(remainingKcal) })}
+						level={3}
+						class="pt-3"
+					>
+						{#each fits as fit (fit.item.key)}
+							{@render fitRow(fit)}
+						{/each}
+					</LedgerSection>
+					<SectionHeader title={m.add_food_tab_recent()} level={3} class="mt-[22px]" />
+				{/if}
 				{#if pinned}
 					<div class="pt-3 pb-1">{@render row(pinned)}</div>
 				{/if}

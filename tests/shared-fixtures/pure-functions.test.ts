@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { classifyGoalOutcome, summarizeGoalAdherence } from '$lib/analytics/goal-adherence';
 import { adjustCalorieGoalForActivity, adjustGoalsForActivity } from '$lib/utils/activity-goals';
+import { suggestForRemainingBudget, usualServings } from '$lib/utils/budget-suggestions';
 import { convertQuantityForMacros, type ServingUnit } from '$lib/units';
 import {
 	caloriesPerHundredGrams,
@@ -22,10 +23,11 @@ import {
 import { runRecipeMacros } from './runners';
 
 /**
- * Cross-platform consistency for goal rules, recipe math and label parsing. The
- * same JSON fixtures (tests/fixtures/shared/) are asserted by the Kotlin shared
- * module (SharedFixturesTest) and the iOS app (SharedFixtureTests), so the three
- * implementations cannot drift apart unnoticed.
+ * Cross-platform consistency for goal rules, recipe math, label parsing and
+ * budget suggestions. The same JSON fixtures (tests/fixtures/shared/) are
+ * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
+ * (SharedFixtureTests), so the three implementations cannot drift apart
+ * unnoticed.
  */
 
 const labelKeys = [
@@ -90,6 +92,10 @@ function run(c: FixtureCase): unknown {
 			return isVolumeBasis(i.rows);
 		case 'parseDecimal':
 			return parseDecimal(i.token, i.energyKJ);
+		case 'suggestForRemainingBudget':
+			return suggestForRemainingBudget(i as Parameters<typeof suggestForRemainingBudget>[0]);
+		case 'usualServings':
+			return usualServings(i.newestFirst);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
@@ -106,6 +112,11 @@ function suite(file: string, fixture: FixtureFile) {
 	});
 }
 
-for (const file of ['goal-rules.json', 'recipe-math.json', 'label-parsing.json']) {
+for (const file of [
+	'goal-rules.json',
+	'recipe-math.json',
+	'label-parsing.json',
+	'budget-suggestions.json'
+]) {
 	suite(file, loadFixture(file));
 }
