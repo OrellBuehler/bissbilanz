@@ -430,6 +430,17 @@ class FoodRepository(
         return cached?.let { json.decodeOrNull<Food>(it.jsonData) }
     }
 
+    /** The cached foods among [ids]; ids the mirror does not hold are left out. */
+    suspend fun cachedFoods(ids: Collection<String>): List<Food> =
+        withContext(ioDispatcher) {
+            ids.distinct().chunked(FOOD_ID_CHUNK).flatMap { chunk ->
+                db.userDataDatabaseQueries
+                    .selectFoodsByIds(chunk)
+                    .executeAsList()
+                    .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
+            }
+        }
+
     /**
      * Local-only name resolution for the Assistant / shortcut logging fallback,
      * which has to resolve offline and instantly: an exact (case-insensitive) match
@@ -1304,5 +1315,8 @@ class FoodRepository(
         private val UNREACHABLE_STATUSES = setOf(502, 503, 504)
 
         private const val HTTP_TOO_MANY_REQUESTS = 429
+
+        // SQLite caps the parameters of one statement.
+        private const val FOOD_ID_CHUNK = 500
     }
 }

@@ -84,6 +84,13 @@ final class LocalEntry {
         LocalStoreCoding.decode(Entry.self, from: jsonData)
     }
 
+    /// When the entry was logged: its `createdAt`, else its eaten time. Decodes
+    /// a stamp from the row, so read it off the main actor.
+    var loggedAt: String? {
+        let stamp = LocalStoreCoding.decode(EntryLoggedAt.self, from: jsonData)
+        return stamp?.createdAt ?? stamp?.eatenAt
+    }
+
     /// The foods of `rows`, most recently logged first, as the server orders
     /// /api/foods/recent: by the latest `createdAt` of their entries (the
     /// eaten time, else the day, for an entry without one), then by id, so
