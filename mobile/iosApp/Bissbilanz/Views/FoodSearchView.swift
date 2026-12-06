@@ -4,7 +4,8 @@ import SwiftUI
 /// The food picker. With a `date` it is Log food: a "Log to <meal>" header,
 /// the search field with the scanner beside it, Recent / Favorites / All foods
 /// / Recipes, and rows that expand in place into a stepper and an add button
-/// (the row's "+" adds one serving directly). Without a date it is the Foods
+/// (the row's "+" adds one serving directly); on today Recent opens with
+/// "Fits what's left" (`BudgetSuggestions.fits`). Without a date it is the Foods
 /// tab: the same list as a catalog, where a row opens the log form and the
 /// header holds the create, share, import and merge actions.
 struct FoodSearchView: View {
@@ -91,6 +92,9 @@ struct FoodSearchView: View {
     /// The day's calories left before the expanded entry, for its "leaves …" line.
     @State private var remainingCalories: Double?
     @State private var isAdding = false
+    /// "Fits what's left" at the top of Recent: today only, from this device's store.
+    @State private var fits: [FitSuggestion] = []
+    @State private var fitsTask: Task<Void, Never>?
 
     private var isLogMode: Bool {
         date != nil
@@ -183,7 +187,10 @@ struct FoodSearchView: View {
                     await loadRecent()
                 }
             },
-            onLogged: { refreshRemaining() }
+            onLogged: {
+                refreshRemaining()
+                refreshFits()
+            }
         ))
         .sheet(item: $mergeCandidates) { candidates in
             FoodMergeSheet(candidates: candidates) { merged in
@@ -229,9 +236,14 @@ struct FoodSearchView: View {
             loadMealTypes()
             refreshRemaining()
             allRecipes = recipeRepository.recipes()
+            refreshFits()
             await loadRecent()
             await loadFavorites()
+            refreshFits()
             await loadAll()
+        }
+        .onChange(of: mealType) {
+            refreshFits()
         }
     }
 
@@ -462,7 +474,8 @@ struct FoodSearchView: View {
     @ViewBuilder
     private var recentTab: some View {
         let items = recentFoods.filter { matches($0) }
-        if items.isEmpty {
+        let shownFits = query.isEmpty && !isSelecting ? fits : []
+        if items.isEmpty, shownFits.isEmpty {
             if !recentLoaded {
                 Color.clear
             } else if query.isEmpty {
@@ -472,8 +485,27 @@ struct FoodSearchView: View {
             }
         } else {
             List(selection: selection) {
-                ForEach(items) { food in
-                    foodRow(food)
+                if shownFits.isEmpty {
+                    ForEach(items) { food in
+                        foodRow(food)
+                    }
+                } else {
+                    Section {
+                        ForEach(shownFits) { fit in
+                            fitRow(fit)
+                        }
+                    } header: {
+                        fitsHeader
+                    }
+                    if !items.isEmpty {
+                        Section {
+                            ForEach(items) { food in
+                                foodRow(food)
+                            }
+                        } header: {
+                            listHeader(L10n.recent)
+                        }
+                    }
                 }
             }
             .ledgerList()
@@ -536,6 +568,53 @@ struct FoodSearchView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Ledger.ground)
             .listRowInsets(EdgeInsets())
+    }
+
+    private var fitsHeader: some View {
+        LedgerSectionHeader(L10n.ledgerFitsTitle) {
+            if let remainingCalories {
+                Text(L10n.ledgerFitsLeft(MacroFormat.kcal(remainingCalories)))
+                    .ledgerType(.meta)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.top, 12)
+        .padding(.horizontal, Ledger.Metric.screenPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ledger.ground)
+        .listRowInsets(EdgeInsets())
+    }
+
+    /// A food opens in place with the proposed amount set; a recipe opens its
+    /// log sheet, as in the Recipes tab. The "+" logs the proposed amount.
+    @ViewBuilder
+    private func fitRow(_ fit: FitSuggestion) -> some View {
+        if let food = fit.food, expandedFoodId == "fits:\(fit.id)" {
+            FoodPickerExpandedRow(
+                food: food,
+                servings: $expandedServings,
+                remainingCalories: remainingCalories,
+                isToday: true,
+                isAdding: isAdding,
+                onCollapse: { openFit(fit) },
+                onAdd: { Task { await addExpanded(food) } }
+            )
+            .listRowInsets(EdgeInsets(
+                top: 4,
+                leading: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed,
+                bottom: 4,
+                trailing: Ledger.Metric.screenPadding - Ledger.Metric.expandedBleed
+            ))
+            .listRowBackground(Ledger.ground)
+            .listRowSeparator(.hidden)
+        } else {
+            FoodPickerFitRow(
+                fit: fit,
+                onOpen: { openFit(fit) },
+                onAdd: { Task { await quickLogFit(fit) } }
+            )
+        }
     }
 
     private func emptyState(_ title: String, message: String) -> some View {
@@ -785,6 +864,7 @@ struct FoodSearchView: View {
                 expandedFoodId = nil
             }
             refreshRemaining()
+            refreshFits()
         } catch {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             toastMessage = L10n.failedToLog
@@ -799,9 +879,87 @@ struct FoodSearchView: View {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             toastMessage = "\(food.name) \(L10n.logged)"
             refreshRemaining()
+            refreshFits()
         } catch {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             toastMessage = L10n.failedToLog
+        }
+    }
+
+    private func openFit(_ fit: FitSuggestion) {
+        guard fit.food != nil else {
+            selectedRecipe = fit.recipe
+            return
+        }
+        let key = "fits:\(fit.id)"
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+            if expandedFoodId == key {
+                expandedFoodId = nil
+            } else {
+                expandedServings = fit.suggestion.servings
+                expandedFoodId = key
+            }
+        }
+        refreshRemaining()
+    }
+
+    private func quickLogFit(_ fit: FitSuggestion) async {
+        guard let date else { return }
+        let servings = fit.suggestion.servings
+        do {
+            if let food = fit.food {
+                try await entryRepository.createEntry(
+                    EntryCreate(foodId: food.id, mealType: mealType, servings: servings, date: date),
+                    food: food
+                )
+            } else if let recipe = fit.recipe {
+                try await entryRepository.createEntry(
+                    EntryCreate(recipeId: recipe.id, mealType: mealType, servings: servings, date: date),
+                    recipe: recipe
+                )
+            }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toastMessage = "\(fit.name) \(L10n.logged)"
+            refreshRemaining()
+            refreshFits()
+        } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            toastMessage = L10n.failedToLog
+        }
+    }
+
+    /// Recomputes "Fits what's left" for the day and meal Log food is on, from
+    /// recents, favourites and the last 90 days of this device's diary. Nothing
+    /// for another day, and nothing without calorie goals (no stand-in goals here).
+    private func refreshFits() {
+        fitsTask?.cancel()
+        guard let date, date == DateFormatting.today else {
+            fits = []
+            return
+        }
+        let container = modelContext.container
+        fitsTask = Task {
+            let history = await LoggedAmountsReader.read(
+                container: container,
+                from: DateFormatting.isoDay(daysBefore: BudgetSuggestions.historyDays),
+                to: date
+            )
+            guard !Task.isCancelled else { return }
+            let loggedRecipes = Set(history.compactMap(\.recipeId))
+            let foods = recentFoods + favoriteFoods + foodRepository.foods(ids: history.compactMap(\.foodId))
+            let recipes = allRecipes.filter(\.isFavorite) + allRecipes.filter { loggedRecipes.contains($0.id) }
+            fits = BudgetSuggestions.fits(
+                date: date,
+                today: DateFormatting.today,
+                goals: goalsRepository.goals(),
+                activityCalories: entryRepository.dayProperties(date: date)?.activityCalories,
+                preferences: preferencesRepository.preferences() ?? .defaults,
+                dayEntries: entryRepository.entries(date: date),
+                mealType: mealType,
+                foods: foods,
+                recipes: recipes,
+                history: history
+            )
         }
     }
 
@@ -1176,6 +1334,40 @@ private struct FoodPickerExpandedRow: View {
     private func step(by delta: Double) {
         let next = ((servings + delta) / Self.step).rounded() * Self.step
         servings = min(max(next, Self.range.lowerBound), Self.range.upperBound)
+    }
+}
+
+/// A "Fits what's left" row: the name over the proposed amount and the gap it
+/// closes most, the calories of that amount, and the accent "+" that logs it.
+private struct FoodPickerFitRow: View {
+    let fit: FitSuggestion
+    let onOpen: () -> Void
+    let onAdd: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: onOpen) {
+                LedgerFoodRowContent(
+                    name: fit.name,
+                    brand: fit.food?.brand,
+                    calories: fit.suggestion.macros.calories,
+                    protein: fit.suggestion.macros.protein,
+                    carbs: fit.suggestion.macros.carbs,
+                    fat: fit.suggestion.macros.fat,
+                    imageUrl: fit.food?.imageUrl ?? fit.recipe?.imageUrl,
+                    meta: fit.caption
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.ledgerPress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(fit.name), \(fit.caption), \(MacroFormat.kcal(fit.suggestion.macros.calories)) kcal")
+            .accessibilityAddTraits(.isButton)
+
+            LedgerAddButton(accessibilityLabel: L10n.ledgerFitsAdd(fit.amount, name: fit.name), action: onAdd)
+                .padding(.trailing, -10)
+        }
+        .ledgerListRow()
     }
 }
 

@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The two-line picker row: name (16) over a mono macro line ("P 34 · C 0 ·
-/// F 2", led by the brand when there is one), mono calories on the right.
-/// Content only — callers put it in a `Button` or a list row of their own.
+/// F 2", led by the brand when there is one; `meta` replaces the macros),
+/// mono calories on the right. Content only — callers put it in a `Button`
+/// or a list row of their own.
 struct LedgerFoodRowContent: View {
     let name: String
     var brand: String?
@@ -12,6 +13,7 @@ struct LedgerFoodRowContent: View {
     let fat: Double
     var imageUrl: String?
     var isFavorite = false
+    var meta: String?
 
     @ScaledMetric(relativeTo: .body) private var thumbnail: CGFloat = 36
 
@@ -36,7 +38,7 @@ struct LedgerFoodRowContent: View {
                             .accessibilityHidden(true)
                     }
                 }
-                LedgerMacroLine(brand: brand, protein: protein, carbs: carbs, fat: fat)
+                LedgerMacroLine(brand: brand, protein: protein, carbs: carbs, fat: fat, meta: meta)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(MacroFormat.kcal(calories))
@@ -56,6 +58,7 @@ struct LedgerMacroLine: View {
     let protein: Double
     let carbs: Double
     let fat: Double
+    var meta: String?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -65,7 +68,7 @@ struct LedgerMacroLine: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            Text(Self.macros(protein: protein, carbs: carbs, fat: fat))
+            Text(meta ?? Self.macros(protein: protein, carbs: carbs, fat: fat))
                 .ledgerType(.meta)
                 .lineLimit(1)
                 .fixedSize()

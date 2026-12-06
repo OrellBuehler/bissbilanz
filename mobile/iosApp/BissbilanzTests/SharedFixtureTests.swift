@@ -282,6 +282,77 @@ struct SharedFixtureTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
+    // MARK: - Remaining budget suggestions
+
+    @Test("Remaining budget suggestions match the shared fixtures")
+    func budgetSuggestions() throws {
+        let failures = try SharedFixtures.check("budget-suggestions") { fixtureCase in
+            let input = fixtureCase.input
+            switch fixtureCase.fn {
+            case "suggestForRemainingBudget":
+                let activity = input["activity"] as? [String: Any] ?? [:]
+                let goals = try (input["goals"] as? [String: Any]).map { try SharedFixtures.decode(Goals.self, from: $0) }
+                let loggedToday = (input["loggedToday"] as? [[String: Any]] ?? []).map {
+                    BudgetLoggedEntry(key: $0["key"] as? String ?? "", mealType: $0["mealType"] as? String ?? "")
+                }
+                let candidates = (input["candidates"] as? [[String: Any]] ?? []).map { raw in
+                    BudgetCandidate(
+                        key: raw["key"] as? String ?? "",
+                        perServing: Self.budgetMacros(raw["perServing"]),
+                        usualServings: SharedFixtures.number(raw["usualServings"]) ?? 0,
+                        logCount: (raw["logCount"] as? NSNumber)?.intValue ?? 0
+                    )
+                }
+                let suggestions = BudgetSuggestions.suggest(
+                    date: input["date"] as? String ?? "",
+                    today: input["today"] as? String ?? "",
+                    goals: goals,
+                    activityCalories: (input["activityCalories"] as? NSNumber)?.intValue,
+                    activityEnabled: (activity["enabled"] as? Bool) ?? false,
+                    creditPercent: (activity["creditPercent"] as? NSNumber)?.intValue ?? 0,
+                    eaten: Self.budgetMacros(input["eaten"]),
+                    mealType: input["mealType"] as? String ?? "",
+                    loggedToday: loggedToday,
+                    candidates: candidates,
+                    limit: (input["limit"] as? NSNumber)?.intValue ?? BudgetSuggestions.defaultLimit
+                )
+                return suggestions.map(Self.budgetSuggestionJSON)
+
+            case "usualServings":
+                let newestFirst = (input["newestFirst"] as? [NSNumber] ?? []).map(\.doubleValue)
+                return SharedFixtures.orNull(BudgetSuggestions.usualServings(newestFirst))
+
+            default:
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+        }
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    private static func budgetMacros(_ raw: Any?) -> BudgetMacros {
+        let object = raw as? [String: Any] ?? [:]
+        return BudgetMacros(
+            calories: SharedFixtures.number(object["calories"]) ?? 0,
+            protein: SharedFixtures.number(object["protein"]) ?? 0,
+            carbs: SharedFixtures.number(object["carbs"]) ?? 0,
+            fat: SharedFixtures.number(object["fat"]) ?? 0,
+            fiber: SharedFixtures.number(object["fiber"]) ?? 0
+        )
+    }
+
+    private static func budgetSuggestionJSON(_ suggestion: BudgetSuggestion) -> [String: Any] {
+        var json: [String: Any] = [:]
+        json["key"] = suggestion.key
+        json["servings"] = suggestion.servings
+        json["calories"] = suggestion.macros.calories
+        json["protein"] = suggestion.macros.protein
+        json["carbs"] = suggestion.macros.carbs
+        json["fat"] = suggestion.macros.fat
+        json["fiber"] = suggestion.macros.fiber
+        json["helps"] = suggestion.helps.map { $0.rawValue as Any } ?? NSNull()
+        return json
+    }
+
     // MARK: - Sync scenarios
 
     /// Every case queues a few changes, scripts the server's answers over the stubbed
