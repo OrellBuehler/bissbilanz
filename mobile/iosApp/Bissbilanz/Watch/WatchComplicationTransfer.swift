@@ -8,7 +8,7 @@ import WatchConnectivity
 /// WatchConnectivity grants 50 a day and only while one of the app's
 /// complications is on the active face — and the phone publishes on every save
 /// and every background pull. So a transfer goes out only when something the
-/// face draws changed since the last one (`WidgetSnapshot.complicationSignature`).
+/// face draws changed since the last one (`WatchState.complicationSignature`).
 /// Neither is a promise that the watch app runs; its own scheduled refresh
 /// (`WatchBackgroundRefresh`) is what picks the state up when watchOS lets
 /// both pass.
@@ -74,7 +74,7 @@ struct WatchComplicationLedger {
         payload: [String: Any],
         over channel: some WatchComplicationChannel
     ) -> WatchComplicationTransfer {
-        let signature = state.snapshot.complicationSignature
+        let signature = state.complicationSignature
         let plan = WatchComplicationTransfer.plan(
             signature: signature,
             lastSent: defaults.string(forKey: Self.signatureKey),

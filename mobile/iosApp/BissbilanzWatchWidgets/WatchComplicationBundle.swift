@@ -5,5 +5,9 @@ import WidgetKit
 struct WatchComplicationBundle: WidgetBundle {
     var body: some Widget {
         CalorieRingComplication()
+        ProteinComplication()
+        MacrosComplication()
+        WeightComplication()
+        QuickLogComplication()
     }
 }

@@ -343,7 +343,7 @@ final class WatchConnectivityManager: NSObject {
 
     /// Writes a state from the phone to the store, unless it is older than
     /// the stored one (see `WatchState.supersedes`), and reloads the
-    /// complication when that changes what it draws
+    /// complications when that changes what they draw, the weight included
     /// (`WatchComplicationTimeline.needsReload`). Synchronous and off the main
     /// actor, so a delegate callback has done both before it returns. Answers
     /// whether the state is the newest, for the live UI.
@@ -352,7 +352,7 @@ final class WatchConnectivityManager: NSObject {
         guard state.supersedes(stored) else { return false }
         guard stored != state else { return true }
         WatchStore.save(state)
-        if WatchComplicationTimeline.needsReload(from: stored?.snapshot, to: state.snapshot, now: Date()) {
+        if WatchComplicationTimeline.needsReload(from: stored, to: state, now: Date()) {
             WidgetCenter.shared.reloadAllTimelines()
         }
         return true

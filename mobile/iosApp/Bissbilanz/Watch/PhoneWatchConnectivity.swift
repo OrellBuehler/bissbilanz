@@ -269,7 +269,7 @@ extension PhoneWatchConnectivity: WCSessionDelegate {
         let isComplication = userInfoTransfer.isCurrentComplicationInfo
         let signature = WatchPayloadCodec.decode(
             WatchState.self, from: userInfoTransfer.userInfo, key: WatchPayloadKey.state
-        )?.snapshot.complicationSignature
+        )?.complicationSignature
         Task { @MainActor in
             guard self.complicationLedger.forget(failed: signature) else {
                 ErrorReporter.addBreadcrumb(

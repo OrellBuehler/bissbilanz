@@ -50,7 +50,7 @@ struct WatchComplicationTimelineTests {
         let now = try localDate(10, 10)
         let midnight = try localDate(11, 0)
         let timeline = WatchComplicationTimeline(
-            stored: snapshot(generatedAt: now.addingTimeInterval(-3600)),
+            stored: state(snapshot(generatedAt: now.addingTimeInterval(-3600))),
             now: now
         )
 
@@ -72,7 +72,7 @@ struct WatchComplicationTimelineTests {
         let now = try localDate(10, 7)
         let sentLastNight = try localDate(9, 21)
         let timeline = WatchComplicationTimeline(
-            stored: snapshot(day: "2026-06-09", generatedAt: sentLastNight),
+            stored: state(snapshot(day: "2026-06-09", generatedAt: sentLastNight)),
             now: now
         )
 
@@ -87,7 +87,7 @@ struct WatchComplicationTimelineTests {
     func oldStateIsStale() throws {
         let now = try localDate(10, 10)
         let timeline = WatchComplicationTimeline(
-            stored: snapshot(day: "2026-06-09", generatedAt: now.addingTimeInterval(-25 * 3600)),
+            stored: state(snapshot(day: "2026-06-09", generatedAt: now.addingTimeInterval(-25 * 3600))),
             now: now
         )
 
@@ -100,7 +100,10 @@ struct WatchComplicationTimelineTests {
         let sent = try localDate(9, 11)
         let staleAt = try localDate(10, 11)
         let midnight = try localDate(11, 0)
-        let timeline = WatchComplicationTimeline(stored: snapshot(day: "2026-06-09", generatedAt: sent), now: now)
+        let timeline = WatchComplicationTimeline(
+            stored: state(snapshot(day: "2026-06-09", generatedAt: sent)),
+            now: now
+        )
 
         #expect(timeline.entries.map(\.date) == [now, staleAt, midnight])
         #expect(timeline.entries.map(\.isStale) == [false, true, true])
@@ -115,6 +118,8 @@ struct WatchComplicationTimelineTests {
             #expect(entry.snapshot.calorieGoal == 0)
             #expect(entry.snapshot.calories == 0)
             #expect(entry.snapshot.favorites.isEmpty)
+            #expect(entry.weight == nil)
+            #expect(!entry.hasState)
             #expect(!entry.isStale)
         }
     }
@@ -129,7 +134,7 @@ struct WatchComplicationTimelineTests {
         let tomorrow = WatchComplicationTimeline.day(of: gap.newDay, calendar: calendar)
 
         let timeline = WatchComplicationTimeline(
-            stored: snapshot(day: today, generatedAt: now.addingTimeInterval(-600)),
+            stored: state(snapshot(day: today, generatedAt: now.addingTimeInterval(-600))),
             now: now,
             calendar: calendar
         )
@@ -153,7 +158,7 @@ struct WatchComplicationTimelineTests {
             let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 11)))
 
             let timeline = WatchComplicationTimeline(
-                stored: snapshot(generatedAt: now.addingTimeInterval(-600)),
+                stored: state(snapshot(generatedAt: now.addingTimeInterval(-600))),
                 now: now,
                 calendar: calendar
             )
@@ -202,25 +207,36 @@ struct WatchComplicationReloadTests {
     @Test("The first state, and any change on the face, reloads")
     func changesReload() throws {
         let now = try localDate(10, 10)
-        let stored = snapshot(generatedAt: now.addingTimeInterval(-600))
+        let stored = state(snapshot(generatedAt: now.addingTimeInterval(-600)))
 
         #expect(WatchComplicationTimeline.needsReload(from: nil, to: stored, now: now))
         #expect(WatchComplicationTimeline.needsReload(
-            from: stored, to: snapshot(goal: 2400, generatedAt: now), now: now
+            from: stored, to: state(snapshot(goal: 2400, generatedAt: now)), now: now
         ))
         #expect(WatchComplicationTimeline.needsReload(
-            from: stored, to: snapshot(calories: 1650, generatedAt: now), now: now
+            from: stored, to: state(snapshot(calories: 1650, generatedAt: now)), now: now
         ))
+    }
+
+    @Test("A new weigh-in reloads, though the snapshot's figures are the same")
+    func weightChangeReloads() throws {
+        let now = try localDate(10, 10)
+        var stored = state(snapshot(generatedAt: now.addingTimeInterval(-600)))
+        stored.weight = WatchWeightInfo(latestKg: 77.2, latestDate: "2026-06-09", delta7dKg: -0.3)
+        var weighed = state(snapshot(generatedAt: now))
+        weighed.weight = WatchWeightInfo(latestKg: 76.9, latestDate: "2026-06-10", delta7dKg: -0.6)
+
+        #expect(WatchComplicationTimeline.needsReload(from: stored, to: weighed, now: now))
     }
 
     @Test("The same figures again cost no reload while the timeline holds no dimming")
     func unchangedFiguresSkip() throws {
         let now = try localDate(10, 10)
-        let stored = snapshot(generatedAt: now.addingTimeInterval(-600))
+        let stored = state(snapshot(generatedAt: now.addingTimeInterval(-600)))
 
         #expect(!WatchComplicationTimeline.needsReload(from: stored, to: stored, now: now))
         #expect(!WatchComplicationTimeline.needsReload(
-            from: stored, to: snapshot(generatedAt: now), now: now
+            from: stored, to: state(snapshot(generatedAt: now)), now: now
         ))
     }
 
@@ -229,13 +245,13 @@ struct WatchComplicationReloadTests {
         let now = try localDate(10, 10)
         let sentYesterdayMorning = try localDate(9, 11)
         let sentLongAgo = try localDate(8, 9)
-        let fresh = snapshot(generatedAt: now)
+        let fresh = state(snapshot(generatedAt: now))
 
         #expect(WatchComplicationTimeline.needsReload(
-            from: snapshot(generatedAt: sentYesterdayMorning), to: fresh, now: now
+            from: state(snapshot(generatedAt: sentYesterdayMorning)), to: fresh, now: now
         ))
         #expect(WatchComplicationTimeline.needsReload(
-            from: snapshot(generatedAt: sentLongAgo), to: fresh, now: now
+            from: state(snapshot(generatedAt: sentLongAgo)), to: fresh, now: now
         ))
     }
 }
@@ -387,10 +403,10 @@ struct WatchComplicationLedgerTests {
             ledger.send(older, payload: [:], over: channel)
             ledger.send(latest, payload: [:], over: channel)
 
-            #expect(!ledger.forget(failed: older.snapshot.complicationSignature))
+            #expect(!ledger.forget(failed: older.complicationSignature))
             #expect(ledger.send(latest, payload: [:], over: channel) == .skip)
 
-            #expect(ledger.forget(failed: latest.snapshot.complicationSignature))
+            #expect(ledger.forget(failed: latest.complicationSignature))
             #expect(ledger.send(latest, payload: [:], over: channel) == .complication)
         }
     }

@@ -26,8 +26,26 @@ enum WatchScreenshotSeed {
         case sleep
         /// The sleep logger sheet.
         case sleepLog = "sleep-log"
-        /// The complication views at their sizes, in place of the app.
+        /// The calorie complication's views at their sizes, in place of the app.
         case complications
+        /// The protein complication's views.
+        case proteinComplications = "complications-protein"
+        /// The macros complication's views.
+        case macroComplications = "complications-macros"
+        /// The weight and quick-log complications' views.
+        case weightComplications = "complications-weight"
+
+        /// The gallery page a complication screen shows, nil for the app's
+        /// own screens.
+        var complicationPage: WatchComplicationGallery.Page? {
+            switch self {
+            case .complications: .calories
+            case .proteinComplications: .protein
+            case .macroComplications: .macros
+            case .weightComplications: .weight
+            default: nil
+            }
+        }
     }
 
     /// An invented voice estimate for the review screen.
