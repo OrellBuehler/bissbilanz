@@ -9,11 +9,8 @@
 	import { getMonthName, today } from '$lib/utils/dates';
 	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { heatmapStatus, type HeatmapStatus } from '$lib/utils/insights';
-	import {
-		adjustCalorieGoalForActivity,
-		type ActivityAdjustmentOptions
-	} from '$lib/utils/activity-goals';
+	import { heatmapDay, type HeatmapStatus } from '$lib/utils/insights';
+	import type { ActivityAdjustmentOptions } from '$lib/utils/activity-goals';
 	import { inkShade } from '$lib/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
@@ -131,15 +128,9 @@
 				? 'color-mix(in oklab, var(--ink) 82%, transparent)'
 				: inkShade(step);
 
-	// The day's goal raised by its activity, the budget Today showed that day.
-	const dayGoal = (date: string) =>
-		adjustCalorieGoalForActivity(calorieGoal, days[date]?.activityCalories, activity) ?? 0;
-
-	const statusOf = (date: string): HeatmapStatus => {
-		const entry = days[date];
-		if (!entry) return 'none';
-		return heatmapStatus(entry.calories, entry.hasEntries, dayGoal(date));
-	};
+	// Against the day's goal raised by its activity, the budget Today showed that day.
+	const statusOf = (date: string): HeatmapStatus =>
+		heatmapDay(days[date], calorieGoal, activity).status;
 	const isDark = (status: HeatmapStatus) =>
 		status === 'on-target' || status === 'over' || status === 'over-high';
 
@@ -158,7 +149,7 @@
 		const parts = [shortDayLabel(date)];
 		if (day?.hasEntries) {
 			parts.push(`${Math.round(day.calories)} kcal`, statusLabel[statusOf(date)]());
-			const bonus = calorieGoal > 0 ? dayGoal(date) - calorieGoal : 0;
+			const { bonus } = heatmapDay(day, calorieGoal, activity);
 			if (bonus > 0) parts.push(m.ledger_activity({ value: bonus }));
 		} else {
 			parts.push(m.insights_no_entries());
