@@ -11,7 +11,12 @@ export default defineConfig({
 	retries: process.env.CI ? 1 : 0,
 	snapshotPathTemplate: 'tests/e2e/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
 	expect: {
-		toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.002 }
+		toHaveScreenshot: {
+			animations: 'disabled',
+			caret: 'hide',
+			maxDiffPixelRatio: 0.002,
+			stylePath: './tests/e2e/utils/screenshot.css'
+		}
 	},
 	reporter: process.env.CI
 		? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
