@@ -489,11 +489,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.bissbilanz.ios.intentsuitests
 
   # Whole user workflows driven through the UI (XCUITest): log, edit and delete an
-  # entry, create and edit a food, scan a barcode, a recipe, weight and a fast, and
-  # the first launch without an account. Each test launches a Debug build in Local
-  # mode on an in-memory store (`-ui_test_mode`, see Bissbilanz/Utilities/UITestLaunch.swift),
-  # so no server and no signing are involved. Run by the "Run iOS workflow UI tests"
-  # step of the `ios-tests` job.
+  # entry, create and edit a food, scan a barcode, a recipe, weight and a fast, a tap
+  # on the tab showing, and the first launch without an account. Each test launches
+  # a Debug build in Local mode on an in-memory store (`-ui_test_mode`, see
+  # Bissbilanz/Utilities/UITestLaunch.swift), so no server and no signing are
+  # involved. Run by the "Run iOS workflow UI tests" step of the `ios-tests` job.
   BissbilanzUITests:
     type: bundle.ui-testing
     platform: iOS

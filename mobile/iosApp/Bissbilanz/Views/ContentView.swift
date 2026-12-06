@@ -74,6 +74,7 @@ struct ContentView: View {
     /// Nil until the user switches tabs, so the app opens on the landing tab
     /// (Settings in a store screenshot run that asks for it).
     @State private var selectedTab: String? = StoreScreenshotLaunch.initialTab
+    @State private var tabTaps = LedgerTabTaps()
     @State private var showSessionExpiredPrompt = false
     /// The tab bar's "+": Log food, quick entry or the AI meal estimate, for
     /// the day the dashboard shows (today from every other tab).
@@ -141,6 +142,12 @@ struct ContentView: View {
         logLauncher.request = LogFoodRequest(kind: kind, date: logDate)
     }
 
+    private func tapTab(_ id: String) {
+        if let next = tabTaps.tap(id, selected: tabSelection.wrappedValue) {
+            selectedTab = next
+        }
+    }
+
     var body: some View {
         @Bindable var deepLinkRouter = deepLinkRouter
         @Bindable var foodPackageInbox = foodPackageInbox
@@ -149,19 +156,28 @@ struct ContentView: View {
         TabView(selection: tabSelection) {
             Tab(L10n.home, systemImage: "house", value: TabBarLayout.homeId) {
                 DashboardView()
-                    .ledgerTabContent(barHeight: tabChromeHeight)
+                    .ledgerTabContent(
+                        barHeight: tabChromeHeight,
+                        popRequest: tabTaps.popRequest(for: TabBarLayout.homeId)
+                    )
             }
 
             ForEach(visibleTabs) { tab in
                 Tab(tab.label, systemImage: tab.icon, value: tab.rawValue) {
                     tab.tabRoot
-                        .ledgerTabContent(barHeight: tabChromeHeight)
+                        .ledgerTabContent(
+                            barHeight: tabChromeHeight,
+                            popRequest: tabTaps.popRequest(for: tab.rawValue)
+                        )
                 }
             }
 
             Tab(L10n.settings, systemImage: "gear", value: TabBarLayout.settingsId) {
                 SettingsView()
-                    .ledgerTabContent(barHeight: tabChromeHeight)
+                    .ledgerTabContent(
+                        barHeight: tabChromeHeight,
+                        popRequest: tabTaps.popRequest(for: TabBarLayout.settingsId)
+                    )
             }
         }
         .overlay(alignment: .bottom) {
@@ -173,10 +189,11 @@ struct ContentView: View {
                 }
         }
         // A widget's plain tap promises the dashboard, also when the app
-        // opens on another tab.
+        // opens on another tab or a screen is pushed on Today.
         .onChange(of: deepLinkRouter.homeRequested, initial: true) { _, requested in
             guard requested else { return }
             selectedTab = TabBarLayout.homeId
+            tabTaps.requestPop(TabBarLayout.homeId)
             deepLinkRouter.homeRequested = false
         }
         // Photos shared from another app wait here until this view exists,
@@ -319,7 +336,7 @@ struct ContentView: View {
             BulkUploadBanner()
             SyncConflictBanner()
             if !isKeyboardVisible {
-                LedgerTabBar(items: tabBarItems, selection: tabSelection) {
+                LedgerTabBar(items: tabBarItems, selection: tabSelection.wrappedValue, onTap: { tapTab($0) }) {
                     LogFoodPlusButton(onRequest: { requestLog($0) }) {
                         deepLinkRouter.pending = .scanner
                     }
