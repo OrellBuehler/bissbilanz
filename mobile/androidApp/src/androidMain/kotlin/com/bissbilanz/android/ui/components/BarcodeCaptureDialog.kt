@@ -60,8 +60,11 @@ fun BarcodeCaptureDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val cameraOn = cameraPermission.granted && !cameraError
+        val gesture = rememberBackGesture()
+        BackGestureHandler(gesture, enabled = true, onBack = onDismiss)
         CameraTheme(cameraOn = cameraOn) {
             Scaffold(
+                modifier = Modifier.backGestureSurface(gesture, fullScreen = true),
                 topBar = {
                     CameraTopBar(
                         title = stringResource(R.string.scan_barcode_title),

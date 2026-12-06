@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -39,7 +40,10 @@ import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.SyncConflictBanner
+import com.bissbilanz.android.ui.components.predictiveBackEnter
+import com.bissbilanz.android.ui.components.predictiveBackExit
 import com.bissbilanz.android.ui.theme.Motion
+import com.bissbilanz.android.ui.theme.rememberReduceMotion
 import com.bissbilanz.android.ui.util.rememberPreference
 import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.mode.AppMode
@@ -47,6 +51,9 @@ import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.AiTaskRepository
 import com.bissbilanz.repository.isUnreadDismissal
 import com.bissbilanz.util.unreadReplies
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 
 sealed class Screen(
@@ -108,6 +115,7 @@ fun tabScreen(id: String): Screen = tabScreens.getValue(id)
 
 const val NAV_KEY_CREATE_FOOD_BARCODE = "create_food_barcode"
 const val NAV_KEY_EDIT_SUPPLEMENT_ID = "edit_supplement_id"
+private const val NAV_KEY_TAB_RESELECTED = "tab_reselected"
 
 /** Screens that are only ever pushed, so the bar steps aside for them. */
 private val pushedRoutes =
@@ -136,6 +144,38 @@ fun NavController.selectTab(route: String) {
         restoreState = true
     }
 }
+
+/**
+ * A tap on the bar. Another tab is switched to as [selectTab] does, keeping its back stack. The
+ * tab already on screen goes back to its root, as back would: [selectTab] would only restore the
+ * back stack it saves, so nothing would happen. Its root screen then hears of the tap through
+ * [tabReselections] and leaves a level of its own (the chat closes its open conversation).
+ */
+fun NavController.tapTab(
+    route: String,
+    barRoutes: List<String>,
+) {
+    val currentTab =
+        navigatorProvider
+            .getNavigator(ComposeNavigator::class.java)
+            .backStack.value
+            .lastOrNull { it.destination.route in barRoutes }
+            ?.destination
+            ?.route
+    if (currentTab != route) {
+        selectTab(route)
+        return
+    }
+    popBackStack(route, inclusive = false)
+    currentBackStackEntry?.savedStateHandle?.set(NAV_KEY_TAB_RESELECTED, true)
+}
+
+/** Each tap on this tab root's own bar tab while its tab is on screen ([tapTab]), delivered once. */
+fun NavBackStackEntry.tabReselections(): Flow<Unit> =
+    savedStateHandle
+        .getStateFlow(NAV_KEY_TAB_RESELECTED, false)
+        .filter { it }
+        .map { savedStateHandle[NAV_KEY_TAB_RESELECTED] = false }
 
 /**
  * Opens [route] from anywhere but the bar itself — a Settings row, a link on another
@@ -205,6 +245,7 @@ private fun AppScaffold(
     snackbarHostState: SnackbarHostState,
     onLogFood: () -> Unit,
 ) {
+    val reduceMotion = rememberReduceMotion()
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         // Kept invisible until the landing tab is on screen, so a cold start does not show
@@ -260,6 +301,7 @@ private fun AppScaffold(
                 val aiTaskAttention = remember(aiTasks) { aiTaskAttentionCount(aiTasks) }
                 val badgeDescription =
                     if (aiTaskAttention > 0) pluralStringResource(R.plurals.nav_ai_tasks_badge, aiTaskAttention, aiTaskAttention) else ""
+                val barRoutes = LocalBarRoutes.current
                 val tipTitle = stringResource(R.string.tip_favorites_title)
                 val tipText = stringResource(R.string.tip_favorites_text)
                 LedgerTabBar(
@@ -269,7 +311,7 @@ private fun AppScaffold(
                                 key = screen.route,
                                 label = stringResource(screen.tabLabelRes),
                                 selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
-                                onClick = { navController.selectTab(screen.route) },
+                                onClick = { navController.tapTab(screen.route, barRoutes) },
                                 decorate =
                                     when {
                                         // One-tap logging is only worth advertising once someone
@@ -345,6 +387,10 @@ private fun AppScaffold(
                             spring(dampingRatio = Motion.DEFAULT_DAMPING, stiffness = Motion.DEFAULT_STIFFNESS),
                         ) { it / 5 }
                 },
+                // A back swipe seeks these, so they run on one curve for the whole way; the
+                // springs above would fade the screen out before the swipe has gone anywhere.
+                predictivePopEnterTransition = { edge -> predictiveBackEnter(edge, reduceMotion) },
+                predictivePopExitTransition = { edge -> predictiveBackExit(edge, reduceMotion) },
             ) {
                 bissbilanzDestinations(navController, visibleTabs)
             }
@@ -365,10 +411,10 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     // a pushed screen with one everywhere else. Same rule as the bar's own visibility.
     fun tabCandidate(
         screen: Screen,
-        content: @Composable (showBack: Boolean) -> Unit,
+        content: @Composable NavBackStackEntry.(showBack: Boolean) -> Unit,
     ) {
-        composable(screen.route) {
-            content(!NavTabs.isTabRoot(screen.route, tabRoutes()))
+        composable(screen.route) { entry ->
+            entry.content(!NavTabs.isTabRoot(screen.route, tabRoutes()))
         }
     }
 
@@ -485,7 +531,7 @@ internal fun NavGraphBuilder.bissbilanzDestinations(
     }
     tabCandidate(Screen.Chat) { showBack ->
         com.bissbilanz.android.ui.screens
-            .ChatScreen(navController, showBack)
+            .ChatScreen(navController, showBack, tabReselections = remember(this) { tabReselections() })
     }
     composable("connect-claude") {
         com.bissbilanz.android.ui.screens

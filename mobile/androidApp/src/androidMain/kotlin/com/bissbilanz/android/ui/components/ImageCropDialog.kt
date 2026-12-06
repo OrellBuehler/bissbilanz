@@ -102,9 +102,13 @@ private fun CropContent(
         offsetY = 0f
     }
 
+    val gesture = rememberBackGesture()
+    BackGestureHandler(gesture, enabled = true, onBack = onCancel)
+
     BoxWithConstraints(
         modifier =
             Modifier
+                .backGestureSurface(gesture, fullScreen = true)
                 .fillMaxSize()
                 .background(ground),
     ) {
