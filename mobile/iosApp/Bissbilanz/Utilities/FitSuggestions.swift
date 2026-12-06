@@ -15,10 +15,11 @@ struct FitSuggestion: Identifiable {
         food?.name ?? recipe?.name ?? ""
     }
 
-    /// The proposed amount: "150 g" of a food, "1.5 ×" of a recipe.
+    /// The proposed amount: "150 g" of a food with a serving size, else the
+    /// count, "1.5 ×", as on the web.
     var amount: String {
         let servings = suggestion.servings
-        if let food {
+        if let food, food.servingSize > 0 {
             return "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
         }
         return "\(MacroFormat.servings(servings)) \u{00D7}"
@@ -31,12 +32,21 @@ struct FitSuggestion: Identifiable {
         let figure = abs(grams) < 10 ? MacroFormat.nutrient((grams * 10).rounded() / 10) : MacroFormat.kcal(grams)
         return "\(amount) \u{00B7} \(L10n.ledgerFitsHelps(macro, grams: figure))"
     }
+
+    /// The entry "+" logs: the proposed amount of this food or recipe, in the
+    /// meal and on the day Log food is on.
+    func entry(mealType: String, date: String) -> EntryCreate? {
+        if let food {
+            return EntryCreate(foodId: food.id, mealType: mealType, servings: suggestion.servings, date: date)
+        }
+        if let recipe {
+            return EntryCreate(recipeId: recipe.id, mealType: mealType, servings: suggestion.servings, date: date)
+        }
+        return nil
+    }
 }
 
 extension BudgetSuggestions {
-    /// How far back the diary is read for what the user logs and how much of it.
-    static let historyDays = 90
-
     static func key(foodId: String?, recipeId: String?) -> String? {
         if let foodId { return "food:\(foodId)" }
         if let recipeId { return "recipe:\(recipeId)" }
@@ -60,39 +70,22 @@ extension BudgetSuggestions {
     }
 
     /// The foods and recipes Log food already lists (recents, favourites and
-    /// whatever the diary holds) as suggestion candidates: each with the amount
-    /// the user usually logs of it and how often they did, read from
-    /// `history`; one serving when the diary has none. Mirrors the web's
-    /// `budgetCandidates` (`src/lib/components/entries/log-food/suggestions.ts`).
-    static func candidates(foods: [Food], recipes: [Recipe], history: [LoggedAmount]) -> [BudgetCandidate] {
-        var logged: [String: [LoggedAmount]] = [:]
-        for amount in history {
-            if let key = amount.key {
-                logged[key, default: []].append(amount)
-            }
-        }
-        var pool: [(key: String, perServing: BudgetMacros)] = foods.map { ("food:\($0.id)", macros($0)) }
+    /// whatever the diary holds) as suggestion candidates, by the shared
+    /// `candidates(today:items:history:)` rule. The store keeps no last amount
+    /// for a recent food, so without history one serving stands in. Mirrors
+    /// the web's `fitCandidates` (`src/lib/components/entries/log-food/suggestions.ts`).
+    static func candidates(today: String, foods: [Food], recipes: [Recipe], history: [LoggedAmount]) -> [BudgetCandidate] {
+        var items = foods.map { BudgetPoolItem(key: "food:\($0.id)", perServing: macros($0), lastServings: nil) }
         for recipe in recipes {
             if let perServing = macros(recipe) {
-                pool.append(("recipe:\(recipe.id)", perServing))
+                items.append(BudgetPoolItem(key: "recipe:\(recipe.id)", perServing: perServing, lastServings: nil))
             }
         }
-
-        var seen = Set<String>()
-        var candidates: [BudgetCandidate] = []
-        for (key, perServing) in pool where seen.insert(key).inserted {
-            let newestFirst = (logged[key] ?? []).sorted { lhs, rhs in
-                if lhs.date != rhs.date { return lhs.date > rhs.date }
-                return (lhs.createdAt ?? "") > (rhs.createdAt ?? "")
-            }
-            candidates.append(BudgetCandidate(
-                key: key,
-                perServing: perServing,
-                usualServings: usualServings(newestFirst.map(\.servings)) ?? 1,
-                logCount: newestFirst.count
-            ))
+        let logged = history.compactMap { amount -> BudgetHistoryEntry? in
+            guard let key = amount.key else { return nil }
+            return BudgetHistoryEntry(id: amount.id, key: key, servings: amount.servings, date: amount.date, loggedAt: amount.loggedAt)
         }
-        return candidates
+        return candidates(today: today, items: items, history: logged)
     }
 
     /// What "Fits what's left" shows for the day and meal Log food logs to.
@@ -129,7 +122,7 @@ extension BudgetSuggestions {
             eaten: eaten,
             mealType: mealType,
             loggedToday: loggedToday,
-            candidates: candidates(foods: foods, recipes: recipes, history: history)
+            candidates: candidates(today: today, foods: foods, recipes: recipes, history: history)
         )
         var foodsByKey: [String: Food] = [:]
         for food in foods where foodsByKey["food:\(food.id)"] == nil {

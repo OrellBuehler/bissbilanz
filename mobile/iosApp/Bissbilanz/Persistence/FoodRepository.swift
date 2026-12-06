@@ -46,13 +46,6 @@ final class FoodRepository {
         fetchRow(id: TempIdMap.resolved(id))?.toFood()
     }
 
-    /// The stored foods among `ids`, one fetch per 500; ids the store does not hold are left out.
-    func foods(ids: [String]) -> [Food] {
-        Array(Set(ids)).chunked(into: 500).flatMap { chunk in
-            fetchRows(FetchDescriptor<LocalFood>(predicate: #Predicate { chunk.contains($0.id) })).compactMap { $0.toFood() }
-        }
-    }
-
     func favorites() -> [Food] {
         let descriptor = FetchDescriptor<LocalFood>(
             predicate: #Predicate { $0.isFavorite },

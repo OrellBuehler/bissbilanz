@@ -139,7 +139,7 @@ extension L10n {
     }
 
     static func ledgerFitsAdd(_ amount: String, name: String) -> String {
-        localized("ledger_fits_add", en: "Add \(amount) of \(name)", de: "\(amount) \(name) hinzufügen")
+        localized("ledger_fits_add", en: "Add \(name) (\(amount))", de: "\(name) hinzufügen (\(amount))")
     }
 
     private static func localized(_ key: String, en: String, de: String) -> String {

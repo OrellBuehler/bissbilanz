@@ -68,10 +68,21 @@ struct LedgerMacroLine: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            Text(meta ?? Self.macros(protein: protein, carbs: carbs, fat: fat))
-                .ledgerType(.meta)
-                .lineLimit(1)
-                .fixedSize()
+            if let meta {
+                // A caption ("112.5 g · +37.5 g Kohlenhydrate") can outgrow a
+                // narrow row or a large text size: it shrinks a little, then
+                // truncates, instead of running into the calories.
+                Text(meta)
+                    .ledgerType(.meta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .truncationMode(.tail)
+            } else {
+                Text(Self.macros(protein: protein, carbs: carbs, fat: fat))
+                    .ledgerType(.meta)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         }
         .foregroundStyle(Ledger.secondary)
     }

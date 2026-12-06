@@ -5,8 +5,8 @@ import Testing
 
 /// The glue around the shared remaining-budget rule (the rule itself is pinned
 /// by `SharedFixtureTests.budgetSuggestions`): candidates from the diary,
-/// recents and favourites, what Log food shows, the row caption and the
-/// background diary read.
+/// recents and favourites, what Log food shows, the row caption, what "+"
+/// logs and the background diary read.
 @Suite("Fits what's left")
 @MainActor
 struct FitSuggestionsTests {
@@ -15,12 +15,12 @@ struct FitSuggestionsTests {
         sodiumGoal: nil, sugarGoal: nil
     )
 
-    private static func food(_ id: String, _ macros: [Double]) throws -> Food {
+    private static func food(_ id: String, _ macros: [Double], servingSize: Double = 100) throws -> Food {
         try JSONPatch.decode(Food.self, from: [
             "id": id,
             "userId": "u1",
             "name": id,
-            "servingSize": 100,
+            "servingSize": servingSize,
             "servingUnit": "g",
             "calories": macros[0],
             "protein": macros[1],
@@ -62,30 +62,50 @@ struct FitSuggestionsTests {
         return try JSONPatch.decode(Entry.self, from: dict)
     }
 
-    private static func logged(food: String? = nil, recipe: String? = nil, _ servings: Double, _ date: String, _ createdAt: String? = nil) -> LoggedAmount {
-        LoggedAmount(foodId: food, recipeId: recipe, servings: servings, date: date, createdAt: createdAt)
+    private static func logged(food: String? = nil, recipe: String? = nil, _ servings: Double, _ date: String, _ loggedAt: Double? = nil) -> LoggedAmount {
+        LoggedAmount(
+            id: UUID().uuidString,
+            foodId: food,
+            recipeId: recipe,
+            servings: servings,
+            date: date,
+            loggedAt: loggedAt
+        )
+    }
+
+    private static func fit(_ food: Food?, _ recipe: Recipe?, servings: Double, helps: BudgetMacro?) -> FitSuggestion {
+        let key = food.map { "food:\($0.id)" } ?? recipe.map { "recipe:\($0.id)" } ?? ""
+        let macros = BudgetMacros(calories: 147, protein: 24, carbs: 9, fat: 0.3, fiber: 0)
+        return FitSuggestion(
+            food: food,
+            recipe: recipe,
+            suggestion: BudgetSuggestion(key: key, servings: servings, macros: macros, helps: helps)
+        )
     }
 
     // MARK: - Candidates
 
-    @Test("The usual amount and the count come from the diary, newest first")
+    @Test("The usual amount and the count come from the 90 days of diary, newest first")
     func usualAmountFromTheDiary() throws {
         let history = [
-            Self.logged(food: "skyr", 1, "2026-06-01", "2026-06-01T08:00:00Z"),
-            Self.logged(food: "skyr", 1.5, "2026-06-03", "2026-06-03T08:00:00Z"),
-            Self.logged(food: "skyr", 1, "2026-06-05", "2026-06-05T07:00:00Z"),
-            Self.logged(food: "skyr", 1.5, "2026-06-05", "2026-06-05T19:00:00Z"),
+            Self.logged(food: "skyr", 1, "2026-06-01", 1_780_300_000_000),
+            Self.logged(food: "skyr", 1.5, "2026-06-03", 1_780_400_000_000),
+            Self.logged(food: "skyr", 1, "2026-06-05", 1_780_500_000_000),
+            Self.logged(food: "skyr", 1.5, "2026-06-05", 1_780_600_000_000),
+            Self.logged(food: "skyr", 3, "2026-03-12"),
+            Self.logged(food: "skyr", 3, "2026-03-12"),
             Self.logged(recipe: "chili", 2, "2026-06-04"),
             Self.logged(3, "2026-06-04"),
         ]
 
         let candidates = try BudgetSuggestions.candidates(
+            today: "2026-06-10",
             foods: [Self.food("skyr", [100, 10, 10, 2, 1])],
             recipes: [Self.recipe("chili", [100, 10, 10, 2, 1]), Self.recipe("unknown", nil)],
             history: history
         )
 
-        // 1 and 1.5 were each logged twice; 1.5 was the latest.
+        // 1 and 1.5 were each logged twice in the window; 1.5 was the latest.
         let perServing = BudgetMacros(calories: 100, protein: 10, carbs: 10, fat: 2, fiber: 1)
         #expect(candidates == [
             BudgetCandidate(key: "food:skyr", perServing: perServing, usualServings: 1.5, logCount: 4),
@@ -96,6 +116,7 @@ struct FitSuggestionsTests {
     @Test("Without history one serving, and a food listed twice counts once")
     func withoutHistory() throws {
         let candidates = try BudgetSuggestions.candidates(
+            today: "2026-06-10",
             foods: [Self.food("apple", [100, 10, 10, 2, 1]), Self.food("apple", [999, 0, 0, 0, 0])],
             recipes: [],
             history: [Self.logged(food: "other", 2, "2026-06-01")]
@@ -104,6 +125,13 @@ struct FitSuggestionsTests {
         #expect(candidates.map(\.key) == ["food:apple"])
         #expect(candidates.first?.usualServings == 1)
         #expect(candidates.first?.perServing.calories == 100)
+    }
+
+    @Test("The history window is the 90 days up to today")
+    func historyWindow() {
+        #expect(BudgetSuggestions.historyStart("2026-03-01") == "2025-12-02")
+        #expect(BudgetSuggestions.historyStart("2026-06-10") == "2026-03-13")
+        #expect(BudgetSuggestions.historyStart("June 10") == nil)
     }
 
     // MARK: - What Log food shows
@@ -182,56 +210,74 @@ struct FitSuggestionsTests {
         let savedLocale = L10n.currentLocale
         L10n.currentLocale = .en
         defer { L10n.currentLocale = savedLocale }
-        let macros = BudgetMacros(calories: 147, protein: 24, carbs: 9, fat: 0.3, fiber: 0)
-        let skyr = try FitSuggestion(
-            food: Self.food("skyr", [98, 16, 6, 0.2, 0]),
-            recipe: nil,
-            suggestion: BudgetSuggestion(key: "food:skyr", servings: 1.5, macros: macros, helps: .protein)
-        )
-        let chili = try FitSuggestion(
-            food: nil,
-            recipe: Self.recipe("chili", [450, 35, 40, 14, 9]),
-            suggestion: BudgetSuggestion(key: "recipe:chili", servings: 2, macros: macros, helps: nil)
-        )
+        let skyr = try Self.fit(Self.food("skyr", [98, 16, 6, 0.2, 0]), nil, servings: 1.5, helps: .protein)
+        let chili = try Self.fit(nil, Self.recipe("chili", [450, 35, 40, 14, 9]), servings: 2, helps: nil)
+        let unsized = try Self.fit(Self.food("tea", [2, 0, 0, 0, 0], servingSize: 0), nil, servings: 1.5, helps: nil)
 
         #expect(skyr.caption == "150 g \u{00B7} +24 g protein")
         #expect(chili.caption == "2 \u{00D7}")
         #expect(chili.name == "chili")
+        // A food without a serving size is a count, as on the web.
+        #expect(unsized.caption == "1.5 \u{00D7}")
+        #expect(L10n.ledgerFitsAdd(skyr.amount, name: skyr.name) == "Add skyr (150 g)")
 
         L10n.currentLocale = .de
         #expect(skyr.caption == "150 g \u{00B7} +24 g Protein")
         #expect(L10n.ledgerFitsHelps(.fat, grams: "0,3") == "+0,3 g Fett")
+        #expect(L10n.ledgerFitsAdd("150 g", name: "Skyr") == "Skyr hinzufügen (150 g)")
+    }
+
+    // MARK: - What "+" logs
+
+    @Test("\"+\" logs the proposed amount into the meal and day it is given")
+    func addLogsTheProposedAmount() throws {
+        let skyr = try Self.fit(Self.food("skyr", [98, 16, 6, 0.2, 0]), nil, servings: 1.5, helps: .protein)
+        let chili = try Self.fit(nil, Self.recipe("chili", [450, 35, 40, 14, 9]), servings: 0.75, helps: nil)
+
+        let food = try #require(skyr.entry(mealType: "Dinner", date: "2026-06-10"))
+        #expect(food.foodId == "skyr")
+        #expect(food.recipeId == nil)
+        #expect(food.servings == 1.5)
+        #expect(food.mealType == "Dinner")
+        #expect(food.date == "2026-06-10")
+
+        let recipe = try #require(chili.entry(mealType: "Lunch", date: "2026-06-09"))
+        #expect(recipe.recipeId == "chili")
+        #expect(recipe.foodId == nil)
+        #expect(recipe.servings == 0.75)
+        #expect(recipe.mealType == "Lunch")
+        #expect(recipe.date == "2026-06-09")
     }
 
     // MARK: - Reads
 
-    @Test("The diary is read on a background context, within the days asked for")
-    func readsLoggedAmounts() async throws {
+    @Test("The diary and its foods are read on a background context, within the days asked for")
+    func readsLoggedHistory() async throws {
         let harness = try RepositoryHarness(mode: .local)
-        let inside = try harness.entry(id: "e1", date: "2026-06-09", foodId: "f1")
-        let recipe = try harness.entry(id: "e2", date: "2026-06-10", recipeId: "r1")
-        let quick = try harness.entry(id: "e3", date: "2026-06-10")
-        let outside = try harness.entry(id: "e4", date: "2026-03-01", foodId: "f2")
-        for (entry, date) in [(inside, "2026-06-09"), (recipe, "2026-06-10"), (quick, "2026-06-10"), (outside, "2026-03-01")] {
+        let tempFood = LocalStore.makeTempId()
+        TempIdMap.record(from: tempFood, to: "f3")
+        let entries = try [
+            (harness.entry(id: "e1", date: "2026-06-09", foodId: "f1", eatenAt: "2026-06-09T08:00:00Z"), "2026-06-09"),
+            (harness.entry(id: "e2", date: "2026-06-10", recipeId: "r1"), "2026-06-10"),
+            (harness.entry(id: "e3", date: "2026-06-10"), "2026-06-10"),
+            (harness.entry(id: "e4", date: "2026-03-01", foodId: "f2"), "2026-03-01"),
+            (harness.entry(id: "e5", date: "2026-06-08", foodId: tempFood), "2026-06-08"),
+        ]
+        for (entry, date) in entries {
             harness.context.insert(LocalEntry(entry: entry, date: date))
+        }
+        for (id, name) in [("f1", "Oats"), ("f2", "Rice"), ("f3", "Skyr")] {
+            try harness.context.insert(LocalFood(food: harness.food(id: id, name: name)))
         }
         try harness.context.save()
 
-        let amounts = await LoggedAmountsReader.read(container: harness.container, from: "2026-03-12", to: "2026-06-10")
+        let history = await LoggedAmountsReader.read(container: harness.container, from: "2026-03-12", to: "2026-06-10")
 
-        #expect(Set(amounts.compactMap(\.key)) == ["food:f1", "recipe:r1"])
-        #expect(amounts.allSatisfy { $0.servings == 1 })
-    }
-
-    @Test("Stored foods are looked up by id in one go")
-    func foodsByIds() throws {
-        let harness = try RepositoryHarness(mode: .local)
-        try harness.context.insert(LocalFood(food: harness.food(id: "f1", name: "Oats")))
-        try harness.context.insert(LocalFood(food: harness.food(id: "f2", name: "Rice")))
-        try harness.context.save()
-
-        let foods = harness.foodRepository.foods(ids: ["f2", "missing", "f2"])
-
-        #expect(foods.map(\.name) == ["Rice"])
+        #expect(Set(history.amounts.compactMap(\.key)) == ["food:f1", "recipe:r1", "food:f3"])
+        #expect(history.amounts.allSatisfy { $0.servings == 1 })
+        #expect(history.amounts.first { $0.id == "e1" }?.loggedAt == 1_780_992_000_000)
+        #expect(history.amounts.first { $0.id == "e2" }?.loggedAt == nil)
+        // Only the foods logged in the window, a temporary id under the server's.
+        #expect(Set(history.foods.map(\.name)) == ["Oats", "Skyr"])
     }
 }

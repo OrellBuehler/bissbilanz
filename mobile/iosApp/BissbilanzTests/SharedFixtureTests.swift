@@ -322,6 +322,30 @@ struct SharedFixtureTests {
                 let newestFirst = (input["newestFirst"] as? [NSNumber] ?? []).map(\.doubleValue)
                 return SharedFixtures.orNull(BudgetSuggestions.usualServings(newestFirst))
 
+            case "budgetCandidates":
+                let items = (input["items"] as? [[String: Any]] ?? []).map { raw in
+                    BudgetPoolItem(
+                        key: raw["key"] as? String ?? "",
+                        perServing: Self.budgetMacros(raw["perServing"]),
+                        lastServings: SharedFixtures.number(raw["lastServings"])
+                    )
+                }
+                let history = (input["history"] as? [[String: Any]] ?? []).map { raw in
+                    BudgetHistoryEntry(
+                        id: raw["id"] as? String ?? "",
+                        key: raw["key"] as? String ?? "",
+                        servings: SharedFixtures.number(raw["servings"]) ?? 0,
+                        date: raw["date"] as? String ?? "",
+                        loggedAt: SharedFixtures.number(raw["loggedAt"])
+                    )
+                }
+                let candidates = BudgetSuggestions.candidates(
+                    today: input["today"] as? String ?? "",
+                    items: items,
+                    history: history
+                )
+                return candidates.map(Self.budgetCandidateJSON)
+
             default:
                 throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
             }
@@ -350,6 +374,21 @@ struct SharedFixtureTests {
         json["fat"] = suggestion.macros.fat
         json["fiber"] = suggestion.macros.fiber
         json["helps"] = suggestion.helps.map { $0.rawValue as Any } ?? NSNull()
+        return json
+    }
+
+    private static func budgetCandidateJSON(_ candidate: BudgetCandidate) -> [String: Any] {
+        var perServing: [String: Any] = [:]
+        perServing["calories"] = candidate.perServing.calories
+        perServing["protein"] = candidate.perServing.protein
+        perServing["carbs"] = candidate.perServing.carbs
+        perServing["fat"] = candidate.perServing.fat
+        perServing["fiber"] = candidate.perServing.fiber
+        var json: [String: Any] = [:]
+        json["key"] = candidate.key
+        json["perServing"] = perServing
+        json["usualServings"] = candidate.usualServings
+        json["logCount"] = candidate.logCount
         return json
     }
 

@@ -44,6 +44,23 @@ struct BudgetCandidate: Equatable, Sendable {
     let logCount: Int
 }
 
+/// A food or recipe Log food lists; `lastServings` is the amount last logged,
+/// where known.
+struct BudgetPoolItem: Equatable, Sendable {
+    let key: String
+    let perServing: BudgetMacros
+    let lastServings: Double?
+}
+
+/// One diary entry; `loggedAt` is when it was logged, in epoch milliseconds.
+struct BudgetHistoryEntry: Equatable, Sendable {
+    let id: String
+    let key: String
+    let servings: Double
+    let date: String
+    let loggedAt: Double?
+}
+
 struct BudgetLoggedEntry: Equatable, Sendable {
     let key: String
     let mealType: String
@@ -64,6 +81,9 @@ struct BudgetSuggestion: Equatable, Sendable {
 enum BudgetSuggestions {
     static let minRemainingKcal = 100.0
     static let defaultLimit = 3
+    /// How many days of the diary, today included, say what the user logs and
+    /// how much of it.
+    static let historyDays = 90
 
     private static let portions = [1.0, 0.75, 0.5]
     private static let proteinBehindWeight = 2.0
@@ -114,6 +134,48 @@ enum BudgetSuggestions {
             }
         }
         return usual
+    }
+
+    /// The first day of the history window that ends on `today`; nil when
+    /// `today` is not a "yyyy-MM-dd" day.
+    static func historyStart(_ today: String) -> String? {
+        DateFormatting.date(from: today).map { DateFormatting.isoString(from: $0.adding(days: 1 - historyDays)) }
+    }
+
+    /// Newest first: the later day, then the later log (an unknown time
+    /// counts as the earliest of its day), then the greater id.
+    private static func isNewer(_ lhs: BudgetHistoryEntry, than rhs: BudgetHistoryEntry) -> Bool {
+        if lhs.date != rhs.date { return rhs.date.utf16.lexicographicallyPrecedes(lhs.date.utf16) }
+        let lhsAt = lhs.loggedAt ?? -.infinity
+        let rhsAt = rhs.loggedAt ?? -.infinity
+        if lhsAt != rhsAt { return lhsAt > rhsAt }
+        return rhs.id.utf16.lexicographicallyPrecedes(lhs.id.utf16)
+    }
+
+    /// The suggestion candidates: each item once, the first time it is
+    /// listed, with the amount the user logs most often in the history window
+    /// and how many times they logged it there. Without history in the window
+    /// the item's last amount stands in, else one serving. Mirrors the web's
+    /// `budgetCandidates`; pinned by `tests/fixtures/shared/budget-suggestions.json`.
+    static func candidates(today: String, items: [BudgetPoolItem], history: [BudgetHistoryEntry]) -> [BudgetCandidate] {
+        let start = historyStart(today) ?? today
+        var logged: [String: [BudgetHistoryEntry]] = [:]
+        for entry in history where entry.date >= start && entry.date <= today {
+            logged[entry.key, default: []].append(entry)
+        }
+        var seen = Set<String>()
+        var candidates: [BudgetCandidate] = []
+        for item in items where seen.insert(item.key).inserted {
+            let entries = (logged[item.key] ?? []).sorted { isNewer($0, than: $1) }
+            let last = item.lastServings.flatMap { $0 > 0 ? $0 : nil }
+            candidates.append(BudgetCandidate(
+                key: item.key,
+                perServing: item.perServing,
+                usualServings: usualServings(entries.map(\.servings)) ?? last ?? 1,
+                logCount: entries.count
+            ))
+        }
+        return candidates
     }
 
     /// Only for today, with a calorie goal and at least `minRemainingKcal` left

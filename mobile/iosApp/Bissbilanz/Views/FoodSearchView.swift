@@ -64,6 +64,8 @@ struct FoodSearchView: View {
     @State private var selectedFood: Food?
     @State private var allRecipes: [Recipe] = []
     @State private var selectedRecipe: Recipe?
+    /// The amount the recipe log sheet opens with: a suggestion's proposed one, else one serving.
+    @State private var selectedRecipeServings: Double?
     @State private var editingFood: Food?
     @State private var showCreateFood = false
     @State private var showCreateRecipe = false
@@ -168,6 +170,7 @@ struct FoodSearchView: View {
             date: date,
             selectedFood: $selectedFood,
             selectedRecipe: $selectedRecipe,
+            recipeServings: selectedRecipeServings,
             editingFood: $editingFood,
             showCreateFood: $showCreateFood,
             showCreateRecipe: $showCreateRecipe,
@@ -652,6 +655,7 @@ struct FoodSearchView: View {
     private func recipeRow(_ recipe: Recipe) -> some View {
         HStack(spacing: 4) {
             Button {
+                selectedRecipeServings = nil
                 selectedRecipe = recipe
             } label: {
                 LedgerFoodRowContent(
@@ -670,6 +674,7 @@ struct FoodSearchView: View {
             .accessibilityAddTraits(.isButton)
             if isLogMode {
                 LedgerAddButton(accessibilityLabel: "\(L10n.log) \(recipe.name)") {
+                    selectedRecipeServings = nil
                     selectedRecipe = recipe
                 }
                 .padding(.trailing, -10)
@@ -888,6 +893,7 @@ struct FoodSearchView: View {
 
     private func openFit(_ fit: FitSuggestion) {
         guard fit.food != nil else {
+            selectedRecipeServings = fit.suggestion.servings
             selectedRecipe = fit.recipe
             return
         }
@@ -904,19 +910,12 @@ struct FoodSearchView: View {
     }
 
     private func quickLogFit(_ fit: FitSuggestion) async {
-        guard let date else { return }
-        let servings = fit.suggestion.servings
+        guard let date, let entry = fit.entry(mealType: mealType, date: date) else { return }
         do {
             if let food = fit.food {
-                try await entryRepository.createEntry(
-                    EntryCreate(foodId: food.id, mealType: mealType, servings: servings, date: date),
-                    food: food
-                )
+                try await entryRepository.createEntry(entry, food: food)
             } else if let recipe = fit.recipe {
-                try await entryRepository.createEntry(
-                    EntryCreate(recipeId: recipe.id, mealType: mealType, servings: servings, date: date),
-                    recipe: recipe
-                )
+                try await entryRepository.createEntry(entry, recipe: recipe)
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             toastMessage = "\(fit.name) \(L10n.logged)"
@@ -929,8 +928,9 @@ struct FoodSearchView: View {
     }
 
     /// Recomputes "Fits what's left" for the day and meal Log food is on, from
-    /// recents, favourites and the last 90 days of this device's diary. Nothing
-    /// for another day, and nothing without calorie goals (no stand-in goals here).
+    /// recents, favourites and the last 90 days of this device's diary (read,
+    /// with the foods it names, off the main actor). Nothing for another day,
+    /// and nothing without calorie goals (no stand-in goals here).
     private func refreshFits() {
         fitsTask?.cancel()
         guard let date, date == DateFormatting.today else {
@@ -941,12 +941,12 @@ struct FoodSearchView: View {
         fitsTask = Task {
             let history = await LoggedAmountsReader.read(
                 container: container,
-                from: DateFormatting.isoDay(daysBefore: BudgetSuggestions.historyDays),
+                from: BudgetSuggestions.historyStart(date) ?? date,
                 to: date
             )
             guard !Task.isCancelled else { return }
-            let loggedRecipes = Set(history.compactMap(\.recipeId))
-            let foods = recentFoods + favoriteFoods + foodRepository.foods(ids: history.compactMap(\.foodId))
+            let loggedRecipes = Set(history.amounts.compactMap(\.recipeId))
+            let foods = recentFoods + favoriteFoods + history.foods
             let recipes = allRecipes.filter(\.isFavorite) + allRecipes.filter { loggedRecipes.contains($0.id) }
             fits = BudgetSuggestions.fits(
                 date: date,
@@ -958,7 +958,7 @@ struct FoodSearchView: View {
                 mealType: mealType,
                 foods: foods,
                 recipes: recipes,
-                history: history
+                history: history.amounts
             )
         }
     }
@@ -1056,6 +1056,7 @@ struct FoodSearchView: View {
         for index in favoriteFoods.indices where favoriteFoods[index].id == updated.id {
             favoriteFoods[index] = updated
         }
+        refreshFits()
     }
 
     /// The debounce checks `Task.isCancelled` before calling this, but never
@@ -1376,6 +1377,7 @@ private struct FoodPickerSheets: ViewModifier {
     let date: String?
     @Binding var selectedFood: Food?
     @Binding var selectedRecipe: Recipe?
+    let recipeServings: Double?
     @Binding var editingFood: Food?
     @Binding var showCreateFood: Bool
     @Binding var showCreateRecipe: Bool
@@ -1409,7 +1411,7 @@ private struct FoodPickerSheets: ViewModifier {
                 onSheetDismissed()
                 onLogged()
             }) { recipe in
-                LogRecipeSheet(recipe: recipe, date: logDate) {
+                LogRecipeSheet(recipe: recipe, date: logDate, initialServings: recipeServings) {
                     toastMessage = "\(recipe.name) \(L10n.logged)"
                 }
                 .ledgerSheet()
