@@ -136,6 +136,7 @@ roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi
 compose-ui-test-junit4-android = { group = "androidx.compose.ui", name = "ui-test-junit4-android" }
 test-runner = { group = "androidx.test", name = "runner", version = "1.7.0" }
 test-rules = { group = "androidx.test", name = "rules", version = "1.7.0" }
+test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version = "3.7.0" }
 
 # App Functions (Android 16+ on-device agent functions)
 appfunctions = { group = "androidx.appfunctions", name = "appfunctions", version.ref = "appfunctions" }

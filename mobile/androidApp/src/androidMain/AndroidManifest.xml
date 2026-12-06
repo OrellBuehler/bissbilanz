@@ -38,9 +38,17 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Predictive back: the default from Android 16 for this targetSdk, set so older versions
+         join in: Android 15 shows the system's back-to-home and cross-activity previews, 13 and 14
+         behind Developer options › Predictive back animations. The in-app previews need the
+         progress events Android 14 brings; on 13 back completes on release. Back is only ever
+         taken through OnBackPressedDispatcher handlers (BackGestureHandler and the like): from 13
+         with this on the system calls no onBackPressed and sends no KEYCODE_BACK, and below 13
+         ComponentActivity.onBackPressed forwards to the same dispatcher. -->
     <application
         android:name=".BissbilanzApplication"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

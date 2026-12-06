@@ -188,6 +188,7 @@ android {
         androidTestImplementation(libs.compose.ui.test.junit4.android)
         androidTestImplementation(libs.test.runner)
         androidTestImplementation(libs.test.rules)
+        androidTestImplementation(libs.test.espresso.core)
     }
 }
 
