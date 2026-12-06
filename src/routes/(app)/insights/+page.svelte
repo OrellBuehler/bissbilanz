@@ -319,6 +319,10 @@
 				<CalendarHeatmap
 					initialDays={pageData.calendarDays}
 					fallbackGoal={goals?.calorieGoal ?? null}
+					activity={{
+						enabled: pageData.dailyStatus.activityGoalAdjustment,
+						creditPercent: pageData.dailyStatus.activityCreditPercent
+					}}
 				/>
 			</OverviewSection>
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { heatmapStatus } from '../../src/lib/utils/insights';
+import { heatmapDay, heatmapStatus } from '../../src/lib/utils/insights';
 
 describe('heatmapStatus', () => {
 	test('returns "none" when no entries', () => {
@@ -58,5 +58,35 @@ describe('heatmapStatus', () => {
 
 	test('just above 130% is "over-high"', () => {
 		expect(heatmapStatus(2601, true, 2000)).toBe('over-high');
+	});
+});
+
+describe('heatmapDay', () => {
+	const on = { enabled: true, creditPercent: 50 };
+	const off = { enabled: false, creditPercent: 50 };
+
+	test('judges a day against its activity-raised goal', () => {
+		// 2250 is over a 2000 goal by 12.5 %, on target against 2000 + 600 × 50 %.
+		const day = { calories: 2250, hasEntries: true, activityCalories: 600 };
+		expect(heatmapDay(day, 2000, on)).toEqual({ status: 'on-target', bonus: 300 });
+		expect(heatmapDay(day, 2000, off)).toEqual({ status: 'over', bonus: 0 });
+	});
+
+	test('the bonus is whole kcal, also on a fractional goal', () => {
+		const day = { calories: 2000, hasEntries: true, activityCalories: 400 };
+		expect(heatmapDay(day, 2000.1, { enabled: true, creditPercent: 50 }).bonus).toBe(200);
+		expect(heatmapDay(day, 1999.7, { enabled: true, creditPercent: 33 }).bonus).toBe(132);
+	});
+
+	test('a day without activity, a missing day and no goal', () => {
+		expect(heatmapDay({ calories: 1500, hasEntries: true }, 2000, on)).toEqual({
+			status: 'under',
+			bonus: 0
+		});
+		expect(heatmapDay(undefined, 2000, on)).toEqual({ status: 'none', bonus: 0 });
+		expect(heatmapDay({ calories: 1500, hasEntries: true, activityCalories: 400 }, 0, on)).toEqual({
+			status: 'no-goal',
+			bonus: 0
+		});
 	});
 });

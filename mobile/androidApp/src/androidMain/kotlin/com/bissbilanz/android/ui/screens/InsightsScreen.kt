@@ -268,6 +268,7 @@ fun InsightsScreen(
                                     onPrevMonth = { viewModel.prevMonth() },
                                     onNextMonth = { viewModel.nextMonth() },
                                     onDayClick = { },
+                                    prefs = prefs,
                                 )
                             }
                             Spacer(modifier = Modifier.height(Dimens.CardGap))
@@ -830,6 +831,14 @@ private fun GoalAdherenceCard(
                 caption = misses.takeIf { it.isNotEmpty() }?.joinToString(" · "),
                 captionStyle = Ledger.type.caption,
                 divider = index != rows.lastIndex,
+            )
+        }
+        if (prefs?.activityGoalAdjustment == true) {
+            InsightGap()
+            Text(
+                stringResource(R.string.insights_goal_activity_note),
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
             )
         }
     }

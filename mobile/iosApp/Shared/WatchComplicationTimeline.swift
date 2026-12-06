@@ -123,16 +123,22 @@ struct WatchComplicationTimeline {
 }
 
 extension WidgetSnapshot {
-    /// The figures the calorie, protein and macro complications draw, as they
-    /// round them, plus the day and language. The day is in it so a new day
-    /// always gets one transfer, which also keeps the face from marking an
-    /// unchanged goal as stale (`WatchComplicationTimeline.staleAfter`).
+    /// The figures the calorie, protein and macro complications draw, printed
+    /// by the faces' own `WatchFigureFormat.integer` (so a value crossing a .5
+    /// tie moves the signature exactly when it moves the face), the
+    /// calories-left figure and whether it reads "over", plus the day and
+    /// language. The goals are the phone's activity-adjusted ones, so a workout
+    /// that raises the budget changes the signature too. The day is in it so a
+    /// new day always gets one transfer, which also keeps the face from marking
+    /// an unchanged goal as stale (`WatchComplicationTimeline.staleAfter`).
     /// Favorites, meals and the build time are left out: they change on syncs
     /// the face cannot show.
     var complicationSignature: String {
+        let isOver = calorieGoal > 0 && calories > calorieGoal
+        let left = WatchFigureFormat.integer(abs(calorieGoal - calories))
         let figures = [calories, calorieGoal, protein, proteinGoal, carbs, carbGoal, fat, fatGoal, fiber, fiberGoal]
-            .map { String(format: "%.0f", $0) }
-        return ([date, localeCode] + figures).joined(separator: "|")
+            .map(WatchFigureFormat.integer)
+        return ([date, localeCode, left, isOver ? "over" : "left"] + figures).joined(separator: "|")
     }
 }
 
@@ -151,13 +157,16 @@ extension WatchState {
 
     /// Everything the watch face draws: the snapshot's figures
     /// (`WidgetSnapshot.complicationSignature`) and the weight complication's,
-    /// rounded as it prints them. The phone compares it before spending a
-    /// complication transfer, the watch before spending a reload.
+    /// printed by the same `WatchFigureFormat` helpers the face uses. The phone
+    /// compares it before spending a complication transfer, the watch before
+    /// spending a reload.
     var complicationSignature: String {
         let weight = complicationWeight
-        let figures = [weight?.latestKg, weight?.delta7dKg].map { value in
-            value.map { String(format: "%.1f", $0) } ?? "-"
-        }
+        let localeCode = snapshot.localeCode
+        let figures = [
+            weight?.latestKg.map { WatchFigureFormat.kg($0, localeCode: localeCode) },
+            weight?.delta7dKg.map { WatchFigureFormat.signedKg($0, localeCode: localeCode) },
+        ].map { $0 ?? "-" }
         return ([snapshot.complicationSignature, weight?.latestDate ?? "-"] + figures).joined(separator: "|")
     }
 }

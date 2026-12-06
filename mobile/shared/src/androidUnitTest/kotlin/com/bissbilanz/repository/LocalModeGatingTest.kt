@@ -212,6 +212,8 @@ class LocalModeGatingTest {
             seedEntry(TestFixtures.entry(id = "e3", date = "2024-01-15"))
             // Entry outside the requested month must be excluded.
             seedEntry(TestFixtures.entry(id = "e4", date = "2024-02-01"))
+            // The day's activity rides along, for its activity-adjusted goal.
+            entryRepository.setDayProperties("2024-01-10", activityCalories = 400)
 
             val days = statsRepository.getCalendarStats("2024-01")
 
@@ -220,6 +222,8 @@ class LocalModeGatingTest {
             // TestFixtures.entry carries a food with 200 kcal and 1 serving.
             assertEquals(400.0, days[0].calories)
             assertEquals(200.0, days[1].calories)
+            assertEquals(400, days[0].activityCalories)
+            assertEquals(null, days[1].activityCalories)
         }
 
     private fun seedFood(food: Food) {

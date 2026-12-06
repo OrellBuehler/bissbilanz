@@ -50,6 +50,29 @@ class ActivityGoalsTest {
     }
 
     @Test
+    fun calorieGoalForADayFollowsTheSameRule() {
+        assertEquals(
+            adjustGoalsForActivity(GOALS, 333, enabled = true, creditPercent = 50)?.goals?.calorieGoal,
+            adjustCalorieGoalForActivity(2000.0, 333, enabled = true, creditPercent = 50),
+        )
+        assertEquals(2167.0, adjustCalorieGoalForActivity(2000.0, 333, enabled = true, creditPercent = 50))
+        assertEquals(2000.0, adjustCalorieGoalForActivity(2000.0, 333, enabled = false, creditPercent = 50))
+        assertEquals(2000.0, adjustCalorieGoalForActivity(2000.0, null, enabled = true, creditPercent = 50))
+        assertNull(adjustCalorieGoalForActivity(null, 333, enabled = true, creditPercent = 50))
+    }
+
+    @Test
+    fun keepsFractionalGoalsWhenTheCreditedShareRoundsToZero() {
+        val goals = GOALS.copy(proteinGoal = 152.5, fatGoal = 71.6)
+        val zeroCredit = adjustGoalsForActivity(goals, 400, enabled = true, creditPercent = 0)
+        assertEquals(goals, zeroCredit?.goals)
+        assertEquals(0, zeroCredit?.activityBonus)
+        val tinyShare = adjustGoalsForActivity(goals, 1, enabled = true, creditPercent = 33)
+        assertEquals(goals, tinyShare?.goals)
+        assertEquals(0, tinyShare?.activityBonus)
+    }
+
+    @Test
     fun raisesCaloriesAndMacrosProportionallyAt100PercentCredit() {
         val result = adjustGoalsForActivity(GOALS, 400, enabled = true, creditPercent = 100)
         assertEquals(2400.0, result?.goals?.calorieGoal)

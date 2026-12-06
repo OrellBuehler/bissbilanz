@@ -12,7 +12,7 @@ import { todayInTimeZone, shiftDate } from '$lib/utils/dates';
 import { getUserTimeZone } from '$lib/server/preferences';
 import { getDB, foodEntries } from '$lib/server/db';
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { getFastingDays, getNotedDays } from '$lib/server/day-properties';
+import { getDayPropertiesRange, getFastingDays, getNotedDays } from '$lib/server/day-properties';
 import { listFastingSessions } from '$lib/server/fasting';
 import { fastLocalDates } from '$lib/utils/fasting';
 import type { TopFoodsSort } from '$lib/server/validation/stats';
@@ -175,6 +175,23 @@ export const markFastDays = (
 };
 
 /**
+ * Adds each listed day's recorded activity calories, so a client can judge the
+ * day against its activity-adjusted goal ($lib/utils/activity-goals.ts) the way
+ * Today and the adherence insight do. Days without entries or a fast are not
+ * added: the calendar only lists those.
+ */
+export const attachActivityCalories = (
+	days: Record<string, CalendarDay>,
+	dayProps: Array<{ date: string; activityCalories: number | null }>
+): Record<string, CalendarDay> => {
+	for (const { date, activityCalories } of dayProps) {
+		const day = days[date];
+		if (day && activityCalories != null) day.activityCalories = activityCalories;
+	}
+	return days;
+};
+
+/**
  * Fasts that can reach into [startDate, endDate]. The lower bound is pulled back
  * a week because a fast is filtered by its start instant but marks every day it
  * runs through.
@@ -194,17 +211,18 @@ export const getCalendarStats = async (
 	const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
 	const lastDay = new Date(year, month + 1, 0).getDate();
 	const endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-	const [entries, fasts, timeZone, notedDates] = await Promise.all([
+	const [entries, fasts, timeZone, notedDates, dayProps] = await Promise.all([
 		listEntriesByDateRange(userId, startDate, endDate),
 		listFastsTouchingRange(userId, startDate, endDate),
 		getUserTimeZone(userId),
-		getNotedDays(userId, startDate, endDate)
+		getNotedDays(userId, startDate, endDate),
+		getDayPropertiesRange(userId, startDate, endDate)
 	]);
 	const days = markFastDays(computeCalendarDays(entries), fasts, timeZone);
 	for (const date of Object.keys(days)) {
 		if (date < startDate || date > endDate) delete days[date];
 	}
-	return { days, notedDates };
+	return { days: attachActivityCalories(days, dayProps), notedDates };
 };
 
 export const getDailyBreakdown = async (

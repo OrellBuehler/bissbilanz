@@ -1249,6 +1249,7 @@
     <string name="insights_goal_days_met">%1$d/%2$d days</string>
     <string name="insights_goal_days_below">%1$d below</string>
     <string name="insights_goal_days_above">%1$d above</string>
+    <string name="insights_goal_activity_note">Goals include activity credit</string>
     <string name="insights_sleep_date_label">Date</string>
     <string name="insights_sleep_pick_date">Pick date</string>
     <string name="insights_sleep_duration_label">Duration</string>
@@ -1495,7 +1496,7 @@
     <!-- Settings: workout goal adjustment -->
     <string name="settings_activity_goal_adjustment_title">Workout calories</string>
     <string name="settings_activity_goal_adjustment">Increase goals by workout calories</string>
-    <string name="settings_activity_goal_adjustment_desc">Raises today\'s calorie and macro goals by a share of the activity calories logged for the day.</string>
+    <string name="settings_activity_goal_adjustment_desc">Raises a day\'s calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Health Connect or entered on the day.</string>
     <string name="settings_activity_credit_percent">Credit: %1$d%%</string>
     <string name="settings_ai_task_processor_title">AI task processing</string>
     <string name="settings_ai_task_processor_desc">Choose who processes the meal-logging tasks you queue.</string>

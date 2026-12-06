@@ -87,7 +87,7 @@ private struct WeightComplicationRectangular: View {
                 Spacer(minLength: 4)
                 if let day = weight.day {
                     Text(strings.dayLabel(day))
-                        .ledgerType(LedgerType(face: .monoRegular, size: 11, relativeTo: .caption2))
+                        .ledgerType(LedgerType(face: .regular, size: 11, relativeTo: .caption2))
                 }
             }
             .foregroundStyle(secondary)

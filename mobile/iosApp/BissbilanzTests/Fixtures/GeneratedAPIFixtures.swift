@@ -129,7 +129,7 @@ enum GeneratedAPIFixtures {
         "StreaksResponse.minimal": "{\n\t\"currentStreak\": 3,\n\t\"longestStreak\": 10\n}\n",
         "StreaksResponse.full": "{\n\t\"currentStreak\": 3,\n\t\"longestStreak\": 10\n}\n",
         "CalendarResponse.minimal": "{\n\t\"days\": {\n\t\t\"sample\": {\n\t\t\t\"calories\": 450,\n\t\t\t\"hasEntries\": true\n\t\t}\n\t},\n\t\"notedDates\": [\"sample-notedDates\"]\n}\n",
-        "CalendarResponse.full": "{\n\t\"days\": {\n\t\t\"sample\": {\n\t\t\t\"calories\": 450,\n\t\t\t\"hasEntries\": true,\n\t\t\t\"hasFast\": true\n\t\t}\n\t},\n\t\"notedDates\": [\"sample-notedDates\"]\n}\n",
+        "CalendarResponse.full": "{\n\t\"days\": {\n\t\t\"sample\": {\n\t\t\t\"activityCalories\": 250,\n\t\t\t\"calories\": 450,\n\t\t\t\"hasEntries\": true,\n\t\t\t\"hasFast\": true\n\t\t}\n\t},\n\t\"notedDates\": [\"sample-notedDates\"]\n}\n",
         "DayPropertiesResponse.minimal": "{\n\t\"properties\": null\n}\n",
         "DayPropertiesResponse.full": "{\n\t\"properties\": {\n\t\t\"activityCalories\": 250,\n\t\t\"activityCaloriesSource\": \"manual\",\n\t\t\"activityNote\": \"sample-activityNote\",\n\t\t\"date\": \"sample-date\",\n\t\t\"isFastingDay\": true,\n\t\t\"notes\": \"sample-notes\",\n\t\t\"waterMl\": 2000\n\t}\n}\n",
         "DayPropertiesResponse.full.enum-properties-activityCaloriesSource-apple-health": "{\n\t\"properties\": {\n\t\t\"activityCalories\": 250,\n\t\t\"activityCaloriesSource\": \"apple_health\",\n\t\t\"activityNote\": \"sample-activityNote\",\n\t\t\"date\": \"sample-date\",\n\t\t\"isFastingDay\": true,\n\t\t\"notes\": \"sample-notes\",\n\t\t\"waterMl\": 2000\n\t}\n}\n",

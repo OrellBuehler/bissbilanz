@@ -15,17 +15,29 @@
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Trainingskalorien anrechnen</h2>
 <p class="mb-6">
-	Ebenfalls auf der Seite Ziele erhöht <strong>Trainingskalorien dem heutigen Ziel anrechnen</strong
-	>
-	dein Kalorien- (und proportional dein Makro-)Ziel an Tagen, an denen du aktiv warst, statt dass du verbrannte
-	Kalorien aus deinem normalen Budget nachessen musst. Der Regler darunter bestimmt, wie viel Anteil eines
-	Trainings angerechnet wird — 100% rechnet jede verbrannte Kalorie an, tiefere Werte sind vorsichtiger.
+	Ebenfalls auf der Seite Ziele erhöht <strong>Ziele um Trainingskalorien erhöhen</strong> das
+	Kalorienbudget an Tagen, an denen du aktiv warst, statt dass du verbrannte Kalorien aus deinem
+	normalen Budget nachessen musst. Protein, Kohlenhydrate, Fett und Ballaststoffe steigen im
+	gleichen Verhältnis, deine Makroverteilung bleibt also gleich. Der Regler
+	<strong>Anrechnungsanteil</strong>
+	darunter bestimmt, welcher Anteil der verbrannten Kalorien dazukommt — 100% rechnet jede verbrannte
+	Kalorie an, tiefere Werte sind vorsichtiger (bei 50% ergeben 400 verbrannte kcal 200 kcal mehr).
+</p>
+<p class="mb-6">
+	Überall, wo das Budget eines Tages steht — «kcal übrig» unter Heute, ein vergangener Tag, «heute
+	noch» beim Erfassen, die Rezeptvorschläge, die Widgets und die Uhr —, ist es das erhöhte, und die
+	Überschrift nennt den Zuschlag (zum Beispiel «+200 Aktivität»). Zielerreichung und Kalender messen
+	jeden Tag an seinem eigenen erhöhten Ziel. Die Erhaltungskalorien ändern sich nicht: Sie ergeben
+	sich aus dem, was du gegessen hast, und wie sich dein Gewicht entwickelt hat.
 </p>
 <p class="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
 	<Badge variant="outline">iPhone</Badge>
 	<Badge variant="outline">Android</Badge>
-	Die mobilen Apps können Aktivitätskalorien automatisch aus Apple Health oder Health Connect übernehmen;
-	im Web trägst du sie selbst in der Karte <strong>Tageseigenschaften</strong> eines Tages ein.
+	Die mobilen Apps können die Trainingskalorien eines Tages automatisch aus Apple Health oder Health Connect
+	übernehmen; im Web trägst du sie selbst in der Karte <strong>Aktivität</strong> eines Tages ein. Der
+	Wert wird mit dem Tag gespeichert, so sehen alle Geräte und verbundenen Assistenten dasselbe Budget.
+	Ein selbst eingetragener Wert hat immer Vorrang vor einem Import, und ein Import ersetzt nur einen Wert
+	aus derselben Gesundheits-App.
 </p>
 
 <h2 class="mb-3 mt-8 text-xl font-semibold">Erhaltungskalorien</h2>

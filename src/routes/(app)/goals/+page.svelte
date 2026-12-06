@@ -8,6 +8,7 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import FieldRow from '$lib/components/ledger/FieldRow.svelte';
 	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import BottomActionBar from '$lib/components/ledger/BottomActionBar.svelte';
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
@@ -235,6 +236,13 @@
 					step={5}
 					onValueChange={commitActivityCreditPercent}
 				/>
+				<p class="type-label text-ink-secondary">
+					<NumText
+						text={m.goals_activity_credit_example({
+							value: String(Math.round((400 * activityCreditPercent) / 100))
+						})}
+					/>
+				</p>
 			</div>
 		{/if}
 	</LedgerSection>

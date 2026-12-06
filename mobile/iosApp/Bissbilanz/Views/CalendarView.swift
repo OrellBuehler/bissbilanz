@@ -2,12 +2,14 @@ import SwiftUI
 
 /// The month as a ledger grid: mono day numbers on hairlines, today circled
 /// in ink, each logged day with its calories and a short bar for its state
-/// (goal met, over, logged), then the month's totals.
+/// (goal met, over, logged; against the day's activity-adjusted goal), then
+/// the month's totals.
 struct CalendarView: View {
     @Environment(BissbilanzAPI.self) private var api
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(EntryRepository.self) private var entryRepository
     @Environment(GoalsRepository.self) private var goalsRepository
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     /// Pushed (Settings) rather than a tab root: the native bar stays then,
     /// with its back button.
     @Environment(\.isPresented) private var isPresented
@@ -74,7 +76,8 @@ struct CalendarView: View {
             calendarDays = entryRepository.calendarDays(
                 year: year,
                 month: month,
-                calorieGoal: goalsRepository.goals()?.calorieGoal
+                calorieGoal: goalsRepository.goals()?.calorieGoal,
+                preferences: preferencesRepository.preferences() ?? .defaults
             )
         } else {
             do {
@@ -82,7 +85,8 @@ struct CalendarView: View {
                 let days = try await api.getCalendarStats(month: month, year: year)
                 calendarDays = CalendarDay.days(
                     from: days,
-                    calorieGoal: goalsRepository.goals()?.calorieGoal
+                    calorieGoal: goalsRepository.goals()?.calorieGoal,
+                    preferences: preferencesRepository.preferences() ?? .defaults
                 )
             } catch {
                 ErrorReporter.captureWarning("Calendar stats fetch failed", context: ["reason": ErrorReporter.reason(for: error)])

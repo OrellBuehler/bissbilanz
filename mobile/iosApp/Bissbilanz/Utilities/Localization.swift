@@ -603,6 +603,14 @@ enum L10n {
         )
     }
 
+    static func intentActivityBonus(_ value: String) -> String {
+        localized(
+            "intent_activity_bonus",
+            en: "The goal includes \(value) kcal from workouts.",
+            de: "Das Ziel enthält \(value) kcal aus Training."
+        )
+    }
+
     static func intentCaloriesLeft(_ value: String) -> String {
         localized("intent_calories_left", en: "\(value) kcal left.", de: "Noch \(value) kcal übrig.")
     }
@@ -1692,6 +1700,14 @@ enum L10n {
 
     static var goalAchievement: String {
         localized("goal_achievement", en: "Goal Achievement", de: "Zielerreichung")
+    }
+
+    static var insightsGoalActivityNote: String {
+        localized(
+            "insights_goal_activity_note",
+            en: "Goals include activity credit",
+            de: "Ziele inkl. Aktivitätsgutschrift"
+        )
     }
 
     static var daysWithinGoal: String {
@@ -5379,8 +5395,16 @@ enum L10n {
     static var goalsActivityAdjustmentFooter: String {
         localized(
             "goals_activity_adjustment_footer",
-            en: "When on, a day's calorie and macro goals rise by a share of that day's workout calories from Apple Health.",
-            de: "Wenn aktiviert, werden die Kalorien- und Makroziele eines Tages um einen Anteil der an diesem Tag verbrannten Trainingskalorien aus Apple Health erhöht."
+            en: "Raises a day's calorie budget, and the macro goals in proportion, by a share of the calories burned that day: read from Apple Health or entered on the day.",
+            de: "Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Apple Health übernommen oder am Tag erfasst."
+        )
+    }
+
+    static func goalsActivityCreditExample(_ calories: Int) -> String {
+        localized(
+            "goals_activity_credit_example",
+            en: "400 kcal burned adds \(calories) kcal to that day's budget.",
+            de: "400 verbrannte kcal erhöhen das Budget dieses Tages um \(calories) kcal."
         )
     }
 

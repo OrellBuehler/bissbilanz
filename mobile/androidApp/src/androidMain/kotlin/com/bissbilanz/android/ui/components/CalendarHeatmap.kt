@@ -41,6 +41,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.insights.ShadeSwatch
 import com.bissbilanz.android.ui.theme.Ledger
@@ -48,6 +49,7 @@ import com.bissbilanz.android.util.displayName
 import com.bissbilanz.android.util.formatIsoDate
 import com.bissbilanz.android.util.formatMonthYear
 import com.bissbilanz.model.CalendarDay
+import com.bissbilanz.model.Preferences
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -73,6 +75,23 @@ internal fun heatStep(
 }
 
 /**
+ * The day's calorie goal raised by its activity when [prefs] switch the activity goal
+ * adjustment on: the budget Today showed that day. The calendars judge a day against it,
+ * like the goal adherence insight. Null without a goal.
+ */
+internal fun calendarDayGoal(
+    day: CalendarDay?,
+    calorieGoal: Double?,
+    prefs: Preferences?,
+): Double? =
+    adjustCalorieGoalForActivity(
+        calorieGoal,
+        day?.activityCalories,
+        enabled = prefs?.activityGoalAdjustment ?: false,
+        creditPercent = prefs?.activityCreditPercent ?: 100,
+    )
+
+/**
  * A month of days, each filled with a step of ink by how its calories compare with the goal:
  * light under it, darker on target, solid ink over it. Days without entries stay empty.
  * Tapping a day shows its calories and share of the goal.
@@ -88,6 +107,7 @@ fun CalendarHeatmap(
     onNextMonth: () -> Unit,
     onDayClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    prefs: Preferences? = null,
 ) {
     val revealFraction = remember { Animatable(0f) }
     LaunchedEffect(month, year) {
@@ -122,7 +142,11 @@ fun CalendarHeatmap(
                 else -> 31
             }
         val offset = (firstOfMonth.dayOfWeek.ordinal - DayOfWeek.MONDAY.ordinal + 7) % 7
-        val steps = (1..daysInMonth).map { heatStep(dayMap[LocalDate(year, month, it).toString()], calorieGoal) }
+        val steps =
+            (1..daysInMonth).map {
+                val day = dayMap[LocalDate(year, month, it).toString()]
+                heatStep(day, calendarDayGoal(day, calorieGoal, prefs) ?: 0.0)
+            }
 
         val density = LocalDensity.current
         val dayHeaders = DayOfWeek.entries.map { it.displayName(TextStyle.NARROW) }
@@ -229,9 +253,14 @@ fun CalendarHeatmap(
                         Text(formatIsoDate(selDay))
                         if (calDay != null && calDay.hasEntries) {
                             Text(stringResource(R.string.chart_kcal_format, calDay.calories.roundToInt()), style = Ledger.type.labelStrong)
-                            if (calorieGoal > 0) {
-                                val pct = (calDay.calories / calorieGoal * 100).roundToInt()
+                            val dayGoal = calendarDayGoal(calDay, calorieGoal, prefs) ?: 0.0
+                            if (dayGoal > 0) {
+                                val pct = (calDay.calories / dayGoal * 100).roundToInt()
                                 Text(stringResource(R.string.chart_percent_of_goal, pct))
+                            }
+                            val bonus = (dayGoal - calorieGoal).roundToInt()
+                            if (calorieGoal > 0 && bonus > 0) {
+                                Text(stringResource(R.string.day_activity_goal_bonus, bonus))
                             }
                         } else {
                             Text(noDataText)

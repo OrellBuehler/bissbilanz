@@ -37,26 +37,30 @@ struct DaySummaryEntity: AppEntity, IndexedEntity {
     @Property(title: "Fasting Day")
     var isFastingDay: Bool
 
-    /// The goals in force when the summary was built. Plain stored values rather
-    /// than `@Property`: they describe the target, not the day, and a day
-    /// without goals must read as "no goal" instead of zero.
+    /// The goals in force for the day, raised by its activity like the
+    /// dashboard's when that adjustment is on. Plain stored values rather than
+    /// `@Property`: they describe the target, not the day, and a day without
+    /// goals must read as "no goal" instead of zero.
     let calorieGoal: Double?
     let proteinGoal: Double?
     let carbGoal: Double?
     let fatGoal: Double?
     let fiberGoal: Double?
+    /// The kcal the day's activity added to `calorieGoal` (0 without).
+    let activityBonus: Int
 
     /// The plain stored properties are assigned first on purpose: the
     /// `@Property` ones are written through the wrapper's setter, which counts
     /// as a use of `self` and is only allowed once every other stored property
     /// holds a value.
-    init(dateString: String, entries: [Entry], isFastingDay: Bool, goals: Goals?) {
+    init(dateString: String, entries: [Entry], isFastingDay: Bool, goals: Goals?, activityBonus: Int = 0) {
         id = dateString
         calorieGoal = goals?.calorieGoal
         proteinGoal = goals?.proteinGoal
         carbGoal = goals?.carbGoal
         fatGoal = goals?.fatGoal
         fiberGoal = goals?.fiberGoal
+        self.activityBonus = goals == nil ? 0 : activityBonus
         date = DateFormatting.date(from: dateString) ?? Date()
         calories = entries.reduce(0) { $0 + $1.totalCalories }
         protein = entries.reduce(0) { $0 + $1.totalProtein }

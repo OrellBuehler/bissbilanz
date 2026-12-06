@@ -103,10 +103,12 @@ struct ActivityAdjustedGoals {
 /// macro ratios stay put. `sodiumGoal`/`sugarGoal`/`targetWeightKg`/
 /// `targetDate` are untouched — they aren't calorie-proportional.
 ///
+/// The bonus is whole kcal without a cap; scaled macro goals are whole grams.
 /// Returns `goals` unchanged with a zero bonus when the feature is off, there
-/// are no (or non-positive) activity calories, or the day has no positive
-/// calorie goal to scale from — mirrors the server's own adjustment (see the
-/// activity-goal-adjustment server PR).
+/// are no (or non-positive) activity calories, the credited share rounds to
+/// nothing, or the day has no positive calorie goal to scale from. Mirrors the
+/// web's and Kotlin's `adjustGoalsForActivity`; all three run the cases in
+/// `tests/fixtures/shared/goal-rules.json`.
 func adjustGoalsForActivity(
     goals: Goals,
     activityCalories: Int?,
@@ -134,4 +136,32 @@ func adjustGoalsForActivity(
         targetDate: goals.targetDate
     )
     return ActivityAdjustedGoals(goals: adjusted, activityBonus: bonus)
+}
+
+/// A day's calorie goal raised by its activity, by the same rule as
+/// `adjustGoalsForActivity`, for screens that judge a day by calories alone
+/// (the calendars). Nil without a goal. Mirrors the web's and Kotlin's
+/// `adjustCalorieGoalForActivity`.
+func adjustCalorieGoalForActivity(
+    _ calorieGoal: Double?,
+    activityCalories: Int?,
+    enabled: Bool,
+    creditPercent: Int
+) -> Double? {
+    guard let calorieGoal else { return nil }
+    let goals = Goals(
+        calorieGoal: calorieGoal,
+        proteinGoal: 0,
+        carbGoal: 0,
+        fatGoal: 0,
+        fiberGoal: 0,
+        sodiumGoal: nil,
+        sugarGoal: nil
+    )
+    return adjustGoalsForActivity(
+        goals: goals,
+        activityCalories: activityCalories,
+        enabled: enabled,
+        creditPercent: creditPercent
+    ).goals.calorieGoal
 }

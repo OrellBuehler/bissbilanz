@@ -255,6 +255,7 @@ internal fun ActivityGoalAdjustmentSection(
                 onValueChangeFinished = { onCreditPercentChange(creditDraft) },
                 valueRange = 0f..100f,
                 steps = 19,
+                caption = stringResource(R.string.settings_activity_credit_example, (400 * creditDraft / 100.0).roundToInt()),
                 divider = false,
             )
         }

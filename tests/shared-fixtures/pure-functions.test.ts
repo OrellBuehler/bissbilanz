@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { classifyGoalOutcome, summarizeGoalAdherence } from '$lib/analytics/goal-adherence';
-import { adjustGoalsForActivity } from '$lib/utils/activity-goals';
+import { adjustCalorieGoalForActivity, adjustGoalsForActivity } from '$lib/utils/activity-goals';
 import { convertQuantityForMacros, type ServingUnit } from '$lib/units';
 import {
 	caloriesPerHundredGrams,
@@ -52,6 +52,11 @@ function run(c: FixtureCase): unknown {
 			})!;
 			return { activityBonus, goals };
 		}
+		case 'adjustCalorieGoalForActivity':
+			return adjustCalorieGoalForActivity(i.calorieGoal, i.activityCalories, {
+				enabled: i.enabled,
+				creditPercent: i.creditPercent
+			});
 		case 'summarizeGoalAdherence':
 			return summarizeGoalAdherence(i.days, i.goals, i.activity).macros;
 		case 'convertQuantityForMacros':

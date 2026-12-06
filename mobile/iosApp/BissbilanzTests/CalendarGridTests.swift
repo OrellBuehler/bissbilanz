@@ -87,4 +87,42 @@ struct CalendarStatsContractTests {
         #expect(!days[0].hasGoal)
         #expect(!days[0].metGoal)
     }
+
+    @Test("CalendarResponse reads a day's activity calories, absent on older servers")
+    func decodesActivityCalories() throws {
+        let json = """
+        {"days":{"2026-07-01":{"calories":1830,"hasEntries":true,"activityCalories":400},\
+        "2026-07-02":{"calories":2210,"hasEntries":true}}}
+        """
+        let response = try JSONDecoder().decode(CalendarResponse.self, from: Data(json.utf8))
+        #expect(response.days["2026-07-01"]?.activityCalories == 400)
+        #expect(response.days["2026-07-02"]?.activityCalories == nil)
+    }
+
+    @Test("CalendarDay.days judges each day against its activity-adjusted goal")
+    func mapsWireDaysWithActivity() {
+        let wire = [
+            "2026-07-01": CalendarDayData(calories: 2250, hasEntries: true, activityCalories: 600),
+            "2026-07-02": CalendarDayData(calories: 2250, hasEntries: true),
+        ]
+        var preferences = Preferences.defaults
+        preferences.activityGoalAdjustment = true
+        preferences.activityCreditPercent = 50
+
+        let adjusted = CalendarDay.days(from: wire, calorieGoal: 2000, preferences: preferences)
+        // 600 kcal at 50% raises the first day's goal to 2300.
+        #expect(adjusted.map(\.metGoal) == [true, false])
+
+        // Switched off, activity changes nothing.
+        let plain = CalendarDay.days(from: wire, calorieGoal: 2000)
+        #expect(plain.map(\.metGoal) == [false, false])
+    }
+
+    @Test("adjustCalorieGoalForActivity follows the shared rule")
+    func calorieGoalForADay() {
+        #expect(adjustCalorieGoalForActivity(2000, activityCalories: 333, enabled: true, creditPercent: 50) == 2167)
+        #expect(adjustCalorieGoalForActivity(2000, activityCalories: 333, enabled: false, creditPercent: 50) == 2000)
+        #expect(adjustCalorieGoalForActivity(2000, activityCalories: nil, enabled: true, creditPercent: 50) == 2000)
+        #expect(adjustCalorieGoalForActivity(nil, activityCalories: 333, enabled: true, creditPercent: 50) == nil)
+    }
 }

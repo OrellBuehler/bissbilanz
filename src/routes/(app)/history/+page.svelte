@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Calendar, { dayStatusFor, type DayStatus } from '$lib/components/history/Calendar.svelte';
+	import Calendar from '$lib/components/history/Calendar.svelte';
+	import { calendarDayStatuses, type DayStatus } from '$lib/components/history/day-status';
 	import CalorieTrendChart from '$lib/components/charts/CalorieTrendChart.svelte';
 	import MacroBreakdownChart from '$lib/components/charts/MacroBreakdownChart.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
@@ -48,9 +49,10 @@
 	let calorieGoal: number | undefined = $state(data.calorieGoal ?? undefined);
 	let chartLoading = $state(false);
 	// svelte-ignore state_referenced_locally
-	let calendarDays: Record<string, { calories: number; hasEntries: boolean }> = $state(
-		data.calendarDays
-	);
+	let calendarDays: Record<
+		string,
+		{ calories: number; hasEntries: boolean; activityCalories?: number }
+	> = $state(data.calendarDays);
 	// svelte-ignore state_referenced_locally
 	let goalsCalorieGoal: number | null = $state(data.calorieGoal);
 	// svelte-ignore state_referenced_locally
@@ -75,14 +77,9 @@
 		{ key: 'fiber', label: () => m.macro_fiber() }
 	] as const satisfies Array<{ key: MacroKey; label: () => string }>;
 
-	const dayStatus: Record<string, DayStatus> = $derived.by(() => {
-		const status: Record<string, DayStatus> = {};
-		for (const [date, day] of Object.entries(calendarDays)) {
-			if (!day.hasEntries) continue;
-			status[date] = dayStatusFor(day.calories, goalsCalorieGoal);
-		}
-		return status;
-	});
+	const dayStatus: Record<string, DayStatus> = $derived(
+		calendarDayStatuses(calendarDays, goalsCalorieGoal, data.activity)
+	);
 
 	// The shown month's figures, as on mobile: days logged, goals met, average calories.
 	const monthFigures = $derived.by(() => {

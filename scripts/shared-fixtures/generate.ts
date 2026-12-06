@@ -226,6 +226,15 @@ function goalRules(): FixtureFile {
 			fiberGoal: 30,
 			sodiumGoal: 2300,
 			sugarGoal: 50
+		},
+		fractional: {
+			calorieGoal: 2150,
+			proteinGoal: 152.5,
+			carbGoal: 230.4,
+			fatGoal: 71.6,
+			fiberGoal: 28.5,
+			sodiumGoal: 2300,
+			sugarGoal: 50
 		}
 	};
 	const credits: [boolean, number][] = [
@@ -236,7 +245,7 @@ function goalRules(): FixtureFile {
 		[true, 100]
 	];
 	for (const [setName, goals] of Object.entries(goalSets)) {
-		for (const activityCalories of [null, 0, -50, 1, 120, 333, 900]) {
+		for (const activityCalories of [null, 0, -50, 1, 120, 333, 900, 5000]) {
 			for (const [enabled, creditPercent] of credits) {
 				const tag = `${setName}_activity${activityCalories ?? 'null'}_${enabled ? `credit${creditPercent}` : 'off'}`;
 				cases.push(

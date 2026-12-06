@@ -362,6 +362,29 @@ struct WatchComplicationSignatureTests {
         #expect(first.complicationSignature == second.complicationSignature)
     }
 
+    @Test("A figure on a .5 tie changes the signature exactly when the face's rounding moves")
+    func tiesRoundLikeTheFace() {
+        // The face rounds ties away from zero (96.5 g prints "97", a 0.25 kg
+        // change "+0.3"). A signature printed with ties-to-even kept "96" and
+        // "0.2", so the face never reloaded for the new figure.
+        let below = figureSnapshot(protein: 96.4)
+        let tie = figureSnapshot(protein: 96.5)
+        #expect(WatchMacroFigure(.protein, snapshot: below, hasState: true).value == "96")
+        #expect(WatchMacroFigure(.protein, snapshot: tie, hasState: true).value == "97")
+        #expect(below.complicationSignature != tie.complicationSignature)
+        #expect(tie.complicationSignature == figureSnapshot(protein: 96.9).complicationSignature)
+
+        let snapshot = figureSnapshot()
+        let smallChange = WatchWeightInfo(latestKg: 76.9, latestDate: "2026-06-10", delta7dKg: 0.24)
+        let tieChange = WatchWeightInfo(latestKg: 76.9, latestDate: "2026-06-10", delta7dKg: 0.25)
+        #expect(WatchWeightFigure(smallChange, today: "2026-06-10").delta(localeCode: "en") == "+0.2 kg")
+        #expect(WatchWeightFigure(tieChange, today: "2026-06-10").delta(localeCode: "en") == "+0.3 kg")
+        #expect(
+            figureState(snapshot, weight: smallChange).complicationSignature
+                != figureState(snapshot, weight: tieChange).complicationSignature
+        )
+    }
+
     @Test("Without the weight glance, the snapshot's latest weight stands in, without a change")
     func snapshotWeightStandsIn() {
         let withSnapshotWeight = figureSnapshot(latestWeightKg: 77.4, latestWeightDate: "2026-06-08")

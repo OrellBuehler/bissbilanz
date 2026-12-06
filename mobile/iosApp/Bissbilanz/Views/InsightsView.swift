@@ -175,6 +175,7 @@ struct InsightsView: View {
             streaks: streaks,
             dailyStats: dailyStats,
             goals: goals,
+            preferences: preferencesRepository.preferences() ?? .defaults,
             mealBreakdown: mealBreakdown,
             calendarMonth: calendarMonth,
             calendarDays: calendarDays,
@@ -241,6 +242,10 @@ struct InsightsView: View {
             month: components.month ?? 1,
             year: components.year ?? Calendar.current.component(.year, from: AppClock.now)
         ) else { return }
-        calendarDays = CalendarDay.days(from: wire, calorieGoal: goals?.calorieGoal)
+        calendarDays = CalendarDay.days(
+            from: wire,
+            calorieGoal: goals?.calorieGoal,
+            preferences: preferencesRepository.preferences() ?? .defaults
+        )
     }
 }

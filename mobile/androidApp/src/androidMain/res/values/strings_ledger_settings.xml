@@ -9,6 +9,7 @@
     <string name="settings_section_help">Help</string>
     <string name="settings_ai_task_processor_label">Processed by</string>
     <string name="settings_activity_credit_label">Credit</string>
+    <string name="settings_activity_credit_example">400 kcal burned adds %1$d kcal to that day\'s budget.</string>
     <string name="pending_sync_waiting_title">Waiting to upload</string>
     <string name="maintenance_weeks">%1$d wk</string>
     <string name="maintenance_muscle">Muscle</string>

@@ -4,7 +4,8 @@
 	"implementations": {
 		"classifyGoalOutcome": ["web", "kotlin"],
 		"adjustGoalsForActivity": ["web", "kotlin", "swift"],
-		"summarizeGoalAdherence": ["web", "kotlin"]
+		"summarizeGoalAdherence": ["web", "kotlin"],
+		"adjustCalorieGoalForActivity": ["web", "kotlin", "swift"]
 	},
 	"cases": [
 		{
@@ -500,6 +501,152 @@
 			}
 		},
 		{
+			"fn": "adjustGoalsForActivity",
+			"name": "zero_credit_keeps_fractional_goals",
+			"input": {
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				},
+				"activityCalories": 400,
+				"enabled": true,
+				"creditPercent": 0
+			},
+			"expected": {
+				"activityBonus": 0,
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				}
+			}
+		},
+		{
+			"fn": "adjustGoalsForActivity",
+			"name": "share_rounding_to_zero_keeps_fractional_goals",
+			"input": {
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				},
+				"activityCalories": 1,
+				"enabled": true,
+				"creditPercent": 33
+			},
+			"expected": {
+				"activityBonus": 0,
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				}
+			}
+		},
+		{
+			"fn": "adjustGoalsForActivity",
+			"name": "no_activity_keeps_fractional_goals",
+			"input": {
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5
+				},
+				"activityCalories": null,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": {
+				"activityBonus": 0,
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5
+				}
+			}
+		},
+		{
+			"fn": "adjustGoalsForActivity",
+			"name": "fractional_goals_scale_to_whole_grams",
+			"input": {
+				"goals": {
+					"calorieGoal": 2150,
+					"proteinGoal": 152.5,
+					"carbGoal": 230.4,
+					"fatGoal": 71.6,
+					"fiberGoal": 28.5,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				},
+				"activityCalories": 300,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": {
+				"activityBonus": 300,
+				"goals": {
+					"calorieGoal": 2450,
+					"proteinGoal": 174,
+					"carbGoal": 263,
+					"fatGoal": 82,
+					"fiberGoal": 32,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				}
+			}
+		},
+		{
+			"fn": "adjustGoalsForActivity",
+			"name": "very_high_activity_has_no_cap",
+			"input": {
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 65,
+					"fiberGoal": 30,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				},
+				"activityCalories": 5000,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": {
+				"activityBonus": 5000,
+				"goals": {
+					"calorieGoal": 7000,
+					"proteinGoal": 525,
+					"carbGoal": 875,
+					"fatGoal": 228,
+					"fiberGoal": 105,
+					"sodiumGoal": 2300,
+					"sugarGoal": 50
+				}
+			}
+		},
+		{
 			"fn": "summarizeGoalAdherence",
 			"name": "mixed_week",
 			"input": {
@@ -901,6 +1048,116 @@
 					"eligible": 0
 				}
 			]
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_half_credit_rounds_the_share",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": 333,
+				"enabled": true,
+				"creditPercent": 50
+			},
+			"expected": 2167
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_full_credit",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": 400,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": 2400
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_switched_off",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": 400,
+				"enabled": false,
+				"creditPercent": 100
+			},
+			"expected": 2000
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_zero_credit",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": 400,
+				"enabled": true,
+				"creditPercent": 0
+			},
+			"expected": 2000
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_no_activity",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": null,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": 2000
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_share_rounding_to_zero_keeps_fractional_goal",
+			"input": {
+				"calorieGoal": 2150.5,
+				"activityCalories": 1,
+				"enabled": true,
+				"creditPercent": 40
+			},
+			"expected": 2150.5
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_fractional_goal_gets_whole_bonus",
+			"input": {
+				"calorieGoal": 2150.5,
+				"activityCalories": 300,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": 2450.5
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_very_high_activity_has_no_cap",
+			"input": {
+				"calorieGoal": 2000,
+				"activityCalories": 5000,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": 7000
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_zero_goal_stays_zero",
+			"input": {
+				"calorieGoal": 0,
+				"activityCalories": 400,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": 0
+		},
+		{
+			"fn": "adjustCalorieGoalForActivity",
+			"name": "calendar_goal_without_goal_is_null",
+			"input": {
+				"calorieGoal": null,
+				"activityCalories": 400,
+				"enabled": true,
+				"creditPercent": 100
+			},
+			"expected": null
 		}
 	]
 }

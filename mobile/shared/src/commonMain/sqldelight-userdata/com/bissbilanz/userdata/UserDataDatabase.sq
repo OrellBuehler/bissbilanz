@@ -498,6 +498,9 @@ SELECT * FROM CachedDayProperties;
 selectDayProperties:
 SELECT * FROM CachedDayProperties WHERE date = ?;
 
+selectDayPropertiesByDateRange:
+SELECT * FROM CachedDayProperties WHERE date >= ? AND date <= ?;
+
 upsertDayProperties:
 INSERT OR REPLACE INTO CachedDayProperties(date, isFastingDay, notes, waterMl, activityCalories, activityNote, activityCaloriesSource) VALUES (?, ?, ?, ?, ?, ?, ?);
 

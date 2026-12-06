@@ -12,8 +12,10 @@ struct WeightView: View {
         connectivity.state.strings
     }
 
+    /// The weight the weight complication shows: the phone's glance or, from a
+    /// phone build that sends none, the snapshot's latest weight.
     private var weight: WatchWeightInfo {
-        connectivity.state.weight ?? .empty
+        connectivity.state.complicationWeight ?? .empty
     }
 
     private static var seededLogger: Bool {

@@ -33,10 +33,11 @@
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
+	import { refreshLogFoodDay, remainingKcalForDay } from './log-food/day';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 	import { api } from '$lib/api/client';
-	import { sumEntries } from '$lib/utils/nutrition';
 	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
@@ -94,7 +95,7 @@
 		}
 		void loadRecent();
 		void goalsService.refresh();
-		void entryService.refresh(date);
+		refreshLogFoodDay(date);
 		mealTypeService.refresh();
 	}
 
@@ -166,11 +167,16 @@
 	const prefsQuery = useLiveQuery(() => preferencesService.preferences(), undefined);
 	const customMealsQuery = useLiveQuery(() => mealTypeService.mealTypes(), []);
 
-	const remainingKcal = $derived.by(() => {
-		const goal = goalsQuery.value?.calorieGoal;
-		if (!goal) return null;
-		return goal - sumEntries(entriesQuery.value).calories;
-	});
+	const dayPropsQuery = useLiveQuery(() => dayPropertiesService.watch(date), undefined);
+
+	const remainingKcal = $derived(
+		remainingKcalForDay(
+			goalsQuery.value?.calorieGoal,
+			dayPropsQuery.value?.activityCalories,
+			prefsQuery.value,
+			entriesQuery.value
+		)
+	);
 
 	const mealOptions = $derived(
 		orderMealTypes(
@@ -552,7 +558,7 @@
 							if (!value) return;
 							date = value.toString();
 							dayPickerOpen = false;
-							void entryService.refresh(date);
+							refreshLogFoodDay(date);
 						}}
 					/>
 				</div>

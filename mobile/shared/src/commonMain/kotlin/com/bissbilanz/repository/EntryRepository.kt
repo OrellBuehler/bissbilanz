@@ -62,8 +62,10 @@ class EntryRepository(
 
     /**
      * Fired after [setDayProperties] or [deleteDayProperties] changed a day's activity
-     * calories locally. They move the day's goal when activity goal adjustment is on,
-     * so Android redraws the widgets that show it. Water or notes edits don't fire it.
+     * calories locally, or [getDayProperties] cached a server value that changed them
+     * (another device or the web saved activity for the day). They move the day's goal
+     * when activity goal adjustment is on, so Android redraws the widgets and the watch
+     * that show it. Water or notes edits don't fire it.
      */
     var onDayPropertiesChanged: (suspend (date: String) -> Unit)? = null
 
@@ -259,13 +261,17 @@ class EntryRepository(
         }
         return try {
             val props = api.getDayProperties(date)
-            withContext(Dispatchers.IO) {
-                if (props != null) {
-                    cacheDayProperties(props)
-                } else {
-                    db.userDataDatabaseQueries.deleteDayProperties(date)
+            val cachedActivity =
+                withContext(Dispatchers.IO) {
+                    val before = cachedDayProperties(date)?.activityCalories
+                    if (props != null) {
+                        cacheDayProperties(props)
+                    } else {
+                        db.userDataDatabaseQueries.deleteDayProperties(date)
+                    }
+                    before
                 }
-            }
+            if (props?.activityCalories != cachedActivity) notifyDayPropertiesChanged(date)
             props
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
