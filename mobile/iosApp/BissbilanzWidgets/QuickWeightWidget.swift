@@ -12,6 +12,7 @@ struct QuickWeightWidget: Widget {
         .configurationDisplayName(strings.weight)
         .description(strings.quickWeightWidgetDescription)
         .supportedFamilies([.systemSmall])
+        .bissbilanzPushUpdates()
     }
 }
 

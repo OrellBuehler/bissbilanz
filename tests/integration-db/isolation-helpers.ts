@@ -15,6 +15,7 @@ import {
 	foodLabels,
 	foods,
 	identities,
+	oauthClients,
 	pushSubscriptions,
 	recipeIngredients,
 	recipeLabels,
@@ -28,7 +29,8 @@ import {
 	userGoals,
 	userPreferences,
 	users,
-	weightEntries
+	weightEntries,
+	widgetInstallations
 } from '$lib/server/schema';
 import type { getTestDB } from './helpers';
 
@@ -286,6 +288,27 @@ export const seeders = {
 		});
 	},
 
+	widgetInstallations: async (w: World) => {
+		// The server creates the app's OAuth client at startup; widget tokens are minted for it.
+		await w.db
+			.insert(oauthClients)
+			.values({
+				clientId: 'bissbilanz-mobile',
+				clientName: 'Bissbilanz Mobile',
+				tokenEndpointAuthMethod: 'none',
+				allowedRedirectUris: []
+			})
+			.onConflictDoNothing();
+		w.a.widgetInstallation = randomUUID();
+		await w.db.insert(widgetInstallations).values({
+			userId: w.A,
+			installationId: w.a.widgetInstallation,
+			pushToken: 'aa'.repeat(32),
+			environment: 'production',
+			accessFamilyId: randomUUID()
+		});
+	},
+
 	identities: async (w: World) => {
 		const [first] = await w.db
 			.insert(identities)
@@ -371,6 +394,7 @@ const snapshotQueries = (w: World) => {
 		sleepEntries: db.select().from(sleepEntries).where(own(sleepEntries)),
 		aiTasks: db.select().from(aiTasks).where(own(aiTasks)),
 		pushSubscriptions: db.select().from(pushSubscriptions).where(own(pushSubscriptions)),
+		widgetInstallations: db.select().from(widgetInstallations).where(own(widgetInstallations)),
 		uploads: db.select().from(uploads).where(own(uploads)),
 		identities: db.select().from(identities).where(own(identities)),
 		catalogAccess: db.select().from(catalogAccess).where(own(catalogAccess))

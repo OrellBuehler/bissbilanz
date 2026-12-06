@@ -46,6 +46,7 @@ Bissbilanz is a food tracking application that allows users to:
 - **Date Handling:** @internationalized/date
 - **Food Data:** Open Food Facts API
 - **Offline Storage:** Dexie (IndexedDB)
+- **iOS widget push:** WidgetKit push updates over APNs from `src/lib/server/widgets/` (token-based ES256 JWT, `node:http2` because Bun's `fetch` cannot reach APNs; optional `APNS_*` env, a silent no-op when unset). Writes that change what the widgets draw (`affectsWidgets` in the server hook, `WIDGET_TOOLS` and `WIDGET_TOOL_CONDITIONS` for MCP and chat tools, the activity-goal preferences, an AI task's auto-log and applied corrections) call `notifyWidgetChange`, which coalesces per user (15 s burst, 15 min per installation) and skips the device that made the change. A new route or tool that changes entries, goals, the activity adjustment, day properties, weight, foods, recipes, supplement logs or meal types belongs in those lists; every other writing MCP tool goes into `NON_WIDGET_WRITE_TOOLS` (a test fails on a tool in neither). Only a 410 drops a push token (and `BadDeviceToken` that one token); configuration errors pause pushes for an hour and are reported once, 429 and 5xx retry with backoff. An account keeps its 10 most recently refreshed installations. iOS side: `mobile/iosApp/CLAUDE.md`
 
 ### Development
 

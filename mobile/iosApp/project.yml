@@ -236,6 +236,14 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.bissbilanz
+        # WidgetKit push updates (WidgetPushSupport.swift): the token belongs
+        # to this extension, so the capability goes here, not on the app.
+        # Push Notifications must be enabled on the App ID
+        # com.bissbilanz.ios.widgets and its App Store profile regenerated
+        # (scripts/ios/refresh-provisioning-profiles.mjs), or the release job's
+        # profile check fails. Export signs with the distribution profile,
+        # which carries the production value.
+        aps-environment: development
         # NOT adding com.apple.developer.icloud-container-identifiers here:
         # automatic signing can't provision a profile for a capability the App
         # ID doesn't already have enabled in the Apple Developer Portal, and

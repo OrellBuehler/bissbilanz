@@ -1863,6 +1863,35 @@ export const pushSubscriptions = pgTable(
 	(table) => [index('idx_push_subscriptions_user_id').on(table.userId)]
 );
 
+// One row per app installation whose widgets reload from the server: the APNs
+// widget push token (null until the device reports one) and the token family
+// minted for the widget extension's own read-only access.
+export const widgetInstallations = pgTable(
+	'widget_installations',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		installationId: uuid('installation_id').notNull(),
+		bundleId: text('bundle_id'),
+		environment: text('environment'),
+		pushToken: text('push_token'),
+		originFamilyId: uuid('origin_family_id'),
+		accessFamilyId: uuid('access_family_id'),
+		lastPushedAt: timestamp('last_pushed_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		uniqueIndex('idx_widget_installations_user_installation').on(
+			table.userId,
+			table.installationId
+		),
+		index('idx_widget_installations_push_token').on(table.pushToken)
+	]
+);
+
 // Type exports
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

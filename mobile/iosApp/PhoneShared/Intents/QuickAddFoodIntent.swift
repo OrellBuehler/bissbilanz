@@ -71,8 +71,9 @@ struct QuickAddFoodIntent: AppIntent {
         )
         let context = ModelContext(container)
 
+        let entry: Entry
         do {
-            try QuickAddWriter.write(
+            entry = try QuickAddWriter.write(
                 foodId: foodId,
                 meal: meal ?? .forCurrentTime(),
                 servings: servings,
@@ -88,8 +89,15 @@ struct QuickAddFoodIntent: AppIntent {
             return .result()
         }
 
-        let localeCode = WidgetSnapshotStore.currentLocaleCode()
-        let snapshot = WidgetSnapshotWriter.buildSnapshot(context: context, localeCode: localeCode)
+        let snapshot = WidgetSnapshot.afterQuickAdd(
+            WidgetLocalEntry(entry: entry),
+            day: entry.date ?? DateFormatting.today,
+            current: WidgetSnapshotStore.load(),
+            isLocal: isLocal,
+            at: Date()
+        ) {
+            WidgetSnapshotWriter.buildSnapshot(context: context, localeCode: WidgetSnapshotStore.currentLocaleCode())
+        }
         WidgetSnapshotWriter.saveAndReload(snapshot)
 
         return .result()

@@ -568,6 +568,13 @@
       "when": 1796037164975,
       "tag": "0080_stiff_lifeguard",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796556820652,
+      "tag": "0081_dizzy_spitfire",
+      "breakpoints": true
     }
   ]
 }

@@ -264,6 +264,7 @@ final class AuthManager {
             storeTokens(tokenResponse)
             if let provider { tokenStorage.save(Self.providerKey, provider) }
             resetRefreshState()
+            onSignIn?()
             authState = .authenticated
             return true
         } catch {
@@ -300,6 +301,7 @@ final class AuthManager {
             storeTokens(tokenResponse)
             tokenStorage.save(Self.providerKey, SignInPlan.appleProviderID)
             resetRefreshState()
+            onSignIn?()
             authState = .authenticated
             return true
         } catch {
@@ -436,7 +438,17 @@ final class AuthManager {
         rejectedRefreshToken = nil
     }
 
+    /// Runs first in `logout`, with the access token that is about to go (the
+    /// widget push registration removes this device's installation with it).
+    @ObservationIgnored var onSignOut: ((String?) -> Void)?
+
+    /// Runs when a sign-in has stored new tokens, before `authState` changes.
+    /// A session that expired ends in a sign-in without a `logout`, possibly
+    /// as another account, so the widget credential is replaced here.
+    @ObservationIgnored var onSignIn: (() -> Void)?
+
     func logout() {
+        onSignOut?(accessToken)
         tokenStorage.delete(Self.accessTokenKey)
         tokenStorage.delete(Self.refreshTokenKey)
         tokenStorage.delete(Self.providerKey)
