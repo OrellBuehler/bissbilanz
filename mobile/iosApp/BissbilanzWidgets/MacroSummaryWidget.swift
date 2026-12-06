@@ -13,6 +13,7 @@ struct MacroSummaryWidget: Widget {
         .configurationDisplayName(strings.macroSummaryWidgetDisplayName)
         .description(strings.macroSummaryWidgetDescription)
         .supportedFamilies([.systemMedium])
+        .bissbilanzPushUpdates()
     }
 }
 

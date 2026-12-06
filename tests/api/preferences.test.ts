@@ -92,6 +92,9 @@ vi.mock('$lib/server/claude/chat/capability', () => ({
 	getClaudeCapabilitiesSafe
 }));
 
+const notifyWidgetChange = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange }));
+
 const { GET, PATCH } = await import('../../src/routes/api/preferences/+server');
 
 describe('api/preferences', () => {
@@ -225,6 +228,25 @@ describe('api/preferences', () => {
 
 			expect(response.status).toBe(200);
 			expect(data.preferences.showChartWidget).toBe(false);
+		});
+
+		test('reloads the iOS widgets only for the settings that adjust the goals', async () => {
+			notifyWidgetChange.mockClear();
+			mockUpdateResult = { ...TEST_PREFERENCES, activityCreditPercent: 50 };
+			const event = createMockEvent({
+				user: TEST_USER,
+				body: { activityCreditPercent: 50 },
+				method: 'PATCH'
+			});
+			event.locals.tokenFamilyId = 'family-phone';
+			const response = await PATCH(event);
+			await expectResponseContract('PATCH', '/api/preferences', response);
+			expect(notifyWidgetChange).toHaveBeenCalledWith(TEST_USER.id, 'family-phone');
+
+			notifyWidgetChange.mockClear();
+			mockUpdateResult = { ...TEST_PREFERENCES, locale: 'de' };
+			await PATCH(createMockEvent({ user: TEST_USER, body: { locale: 'de' }, method: 'PATCH' }));
+			expect(notifyWidgetChange).not.toHaveBeenCalled();
 		});
 
 		test('handles partial update with only locale', async () => {

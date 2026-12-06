@@ -1336,6 +1336,40 @@ const resources: Resource[] = [
 		]
 	},
 	{
+		name: 'widget installations',
+		seed: seeders.widgetInstallations,
+		probes: [
+			{
+				name: 'DELETE by installation id',
+				attack: idCall('api/widgets/installations/[id]', 'DELETE', (w) => w.a.widgetInstallation),
+				expect: [204]
+			},
+			{
+				name: 'PUT without a push token',
+				attack: idCall('api/widgets/installations/[id]', 'PUT', (w) => w.a.widgetInstallation, {
+					body: { environment: 'sandbox' }
+				}),
+				expect: [200]
+			},
+			{
+				name: 'mint widget tokens',
+				attack: idCall(
+					'api/widgets/installations/[id]/token',
+					'POST',
+					(w) => w.a.widgetInstallation
+				),
+				expect: [200],
+				controlExpect: [200]
+			},
+			{
+				name: 'summary',
+				attack: () => ({ route: 'api/widgets/summary', method: 'GET' }),
+				expect: [200],
+				emptyLike: true
+			}
+		]
+	},
+	{
 		name: 'push subscriptions',
 		seed: seeders.pushSubscriptions,
 		probes: [

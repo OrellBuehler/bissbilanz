@@ -42,5 +42,6 @@ struct CaloriesWidget: Widget {
         .configurationDisplayName(strings.calories)
         .description(strings.caloriesWidgetDescription)
         .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryInline])
+        .bissbilanzPushUpdates()
     }
 }

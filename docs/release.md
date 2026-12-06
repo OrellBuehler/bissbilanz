@@ -51,6 +51,12 @@ real device before or shortly after shipping:
   spots around large photo uploads and retry
 - **Label editors** (Android + iOS food label pickers) — no on-device QA since merge
 - **Widgets** (iOS home screen + Apple Watch, Android Glance) — App Group / staging paths
+- **iOS widget push updates** (iOS 26+, `APNS_*` set on the server) — log food on the web
+  with the iPhone app closed; the widgets should show it within a minute or so. Test with a
+  TestFlight or App Store build: a Release build run from Xcode is development-signed and
+  gets a sandbox push token, but registers it as `production`, so APNs refuses its pushes
+  (`BadDeviceToken`). Then sign out offline and back online: the installation should be gone
+  from `widget_installations` after the next launch
 - **Wear OS app** — health sync, complications
 
 If a release doesn't touch these areas, skip the ones that are clearly unaffected — but

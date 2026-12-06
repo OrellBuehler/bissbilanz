@@ -1037,6 +1037,58 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/widgets/installations/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Register or refresh an app installation whose home screen widgets reload from the server. `id` is a UUID the app generates once per installation; `pushToken` is the WidgetKit push token (hex), absent until the device has one. After a write that changes the widgets' figures (from the web, MCP, the assistant or another device) the server sends a WidgetKit push to every other installation, at most one per installation every 15 minutes; the installation the change came from is skipped. Pushes go out only when the server has an APNs key (`pushEnabled`). Any other installation holding the same push token is removed, and an account keeps its 10 most recently refreshed installations. Rate-limited to 30 an hour per account. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		put: operations['saveWidgetInstallation'];
+		post?: never;
+		/** @description Forget an installation (sign-out) and revoke the tokens minted for its widget extension. Succeeds when the installation is already gone. Also accepts the installation's own widget extension token (scope widgets:read), which removes only the installation it was minted for: the app keeps that token after a sign-out it could not report and retries with it. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		delete: operations['deleteWidgetInstallation'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/widgets/installations/{id}/token': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Mint a token pair for the installation's widget extension. Its only scope is widgets:read, which allows GET /api/widgets/summary and deleting this installation, nothing else; it refreshes through POST /api/auth/mobile/token like the app's own tokens but in a family of its own (90 days). Minting again revokes the installation's previous widget tokens. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		post: operations['mintWidgetToken'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/widgets/summary': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What the home screen widgets draw for one day: totals, the day's goals with the activity credit applied (null when no goals are set), calories per meal and the latest weight. `date` defaults to the user's today. Accepts widget extension tokens (scope widgets:read) as well as regular ones. */
+		get: operations['getWidgetSummary'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/account': {
 		parameters: {
 			query?: never;
@@ -2323,6 +2375,12 @@ export interface components {
 		MealTypeUpdate: {
 			name?: string;
 			sortOrder?: number;
+		};
+		WidgetInstallationUpsert: {
+			pushToken?: string | null;
+			/** @enum {string} */
+			environment: 'sandbox' | 'production';
+			bundleId?: string;
 		};
 		AiTaskCreate: {
 			description?: string | null;
@@ -3667,6 +3725,41 @@ export interface components {
 			lastWeight: number;
 			startDate: string;
 			endDate: string;
+		};
+		WidgetInstallationResponse: {
+			/** Format: uuid */
+			installationId: string;
+			hasPushToken: boolean;
+			pushEnabled: boolean;
+		};
+		WidgetSummaryResponse: {
+			date: string;
+			totals: components['schemas']['WidgetSummaryTotals'];
+			goals: components['schemas']['WidgetSummaryGoals'] | null;
+			meals: components['schemas']['WidgetSummaryMeal'][];
+			latestWeight: components['schemas']['WidgetSummaryWeight'] | null;
+		};
+		WidgetSummaryTotals: {
+			calories: number;
+			protein: number;
+			carbs: number;
+			fat: number;
+			fiber: number;
+		};
+		WidgetSummaryGoals: {
+			calorieGoal: number;
+			proteinGoal: number;
+			carbGoal: number;
+			fatGoal: number;
+			fiberGoal: number;
+		};
+		WidgetSummaryMeal: {
+			mealType: string;
+			calories: number;
+		};
+		WidgetSummaryWeight: {
+			weightKg: number;
+			entryDate: string;
 		};
 		AccountResponse: {
 			user: components['schemas']['AccountUser'];
@@ -6759,6 +6852,103 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['MaintenanceResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+		};
+	};
+	saveWidgetInstallation: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['WidgetInstallationUpsert'];
+			};
+		};
+		responses: {
+			/** @description Saved */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['WidgetInstallationResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			403: components['responses']['ForbiddenResponse'];
+			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	deleteWidgetInstallation: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			204: components['responses']['DeletedResponse'];
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			403: components['responses']['ForbiddenResponse'];
+		};
+	};
+	mintWidgetToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Token pair for the widget extension */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MobileTokenResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			403: components['responses']['ForbiddenResponse'];
+			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	getWidgetSummary: {
+		parameters: {
+			query?: {
+				date?: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['WidgetSummaryResponse'];
 				};
 			};
 			400: components['responses']['ValidationErrorResponse'];

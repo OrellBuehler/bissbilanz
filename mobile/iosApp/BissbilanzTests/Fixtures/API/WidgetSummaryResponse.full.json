@@ -1,0 +1,27 @@
+{
+	"date": "sample-date",
+	"goals": {
+		"calorieGoal": 12.5,
+		"carbGoal": 12.5,
+		"fatGoal": 12.5,
+		"fiberGoal": 12.5,
+		"proteinGoal": 12.5
+	},
+	"latestWeight": {
+		"entryDate": "sample-entryDate",
+		"weightKg": 70
+	},
+	"meals": [
+		{
+			"calories": 450,
+			"mealType": "sample-mealType"
+		}
+	],
+	"totals": {
+		"calories": 450,
+		"carbs": 50,
+		"fat": 15,
+		"fiber": 8,
+		"protein": 30
+	}
+}

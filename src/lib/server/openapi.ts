@@ -196,6 +196,11 @@ import {
 	authProvidersResponseSchema,
 	mobileTokenResponseSchema
 } from './validation/responses/auth';
+import { widgetInstallationUpsertSchema, widgetSummaryQuerySchema } from './validation/widgets';
+import {
+	widgetInstallationResponseSchema,
+	widgetSummaryResponseSchema
+} from './validation/responses/widgets';
 
 const uuidPathId = z.object({ id: z.string().uuid() });
 
@@ -1978,6 +1983,83 @@ export const apiPaths = {
 				'200': {
 					description: 'Success',
 					content: { 'application/json': { schema: maintenanceResponseSchema } }
+				},
+				'400': res400,
+				'401': res401
+			}
+		}
+	},
+
+	// ── Widgets ───────────────────────────────────────────
+	'/api/widgets/installations/{id}': {
+		put: {
+			operationId: 'saveWidgetInstallation',
+			tags: ['Widgets'],
+			description:
+				"Register or refresh an app installation whose home screen widgets reload from the server. `id` is a UUID the app generates once per installation; `pushToken` is the WidgetKit push token (hex), absent until the device has one. After a write that changes the widgets' figures (from the web, MCP, the assistant or another device) the server sends a WidgetKit push to every other installation, at most one per installation every 15 minutes; the installation the change came from is skipped. Pushes go out only when the server has an APNs key (`pushEnabled`). Any other installation holding the same push token is removed, and an account keeps its 10 most recently refreshed installations. Rate-limited to 30 an hour per account." +
+				CHAT_AUTH,
+			requestParams: { path: uuidPathId },
+			requestBody: {
+				required: true,
+				content: { 'application/json': { schema: widgetInstallationUpsertSchema } }
+			},
+			responses: {
+				'200': {
+					description: 'Saved',
+					content: { 'application/json': { schema: widgetInstallationResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'403': res403,
+				'429': res429
+			}
+		},
+		delete: {
+			operationId: 'deleteWidgetInstallation',
+			tags: ['Widgets'],
+			description:
+				"Forget an installation (sign-out) and revoke the tokens minted for its widget extension. Succeeds when the installation is already gone. Also accepts the installation's own widget extension token (scope widgets:read), which removes only the installation it was minted for: the app keeps that token after a sign-out it could not report and retries with it." +
+				CHAT_AUTH,
+			requestParams: { path: uuidPathId },
+			responses: {
+				'204': res204,
+				'400': res400,
+				'401': res401,
+				'403': res403
+			}
+		}
+	},
+	'/api/widgets/installations/{id}/token': {
+		post: {
+			operationId: 'mintWidgetToken',
+			tags: ['Widgets'],
+			description:
+				"Mint a token pair for the installation's widget extension. Its only scope is widgets:read, which allows GET /api/widgets/summary and deleting this installation, nothing else; it refreshes through POST /api/auth/mobile/token like the app's own tokens but in a family of its own (90 days). Minting again revokes the installation's previous widget tokens." +
+				CHAT_AUTH,
+			requestParams: { path: uuidPathId },
+			responses: {
+				'200': {
+					description: 'Token pair for the widget extension',
+					content: { 'application/json': { schema: mobileTokenResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'403': res403,
+				'429': res429
+			}
+		}
+	},
+	'/api/widgets/summary': {
+		get: {
+			operationId: 'getWidgetSummary',
+			tags: ['Widgets'],
+			description:
+				"What the home screen widgets draw for one day: totals, the day's goals with the activity credit applied (null when no goals are set), calories per meal and the latest weight. `date` defaults to the user's today. Accepts widget extension tokens (scope widgets:read) as well as regular ones.",
+			requestParams: { query: widgetSummaryQuerySchema },
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: widgetSummaryResponseSchema } }
 				},
 				'400': res400,
 				'401': res401

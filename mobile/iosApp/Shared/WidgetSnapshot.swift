@@ -4,11 +4,12 @@ import Foundation
 /// after every data change. Every widget renders from this — this file is
 /// compiled into the phone app, the phone widget extension, the watch app
 /// and the watch widget extension alike (see `Shared/` in project.yml).
-/// The iOS widget extension (`BissbilanzWidgets`) never touches the network,
-/// but it does write to the App Group SwiftData store directly for
-/// interactive quick-add (`QuickAddFoodIntent`, in `PhoneShared/` — phone
-/// targets only), rebuilding and re-caching this snapshot afterward so the
-/// read path here stays unchanged. The watch never touches SwiftData; it
+/// The iOS widget extension (`BissbilanzWidgets`) rewrites it from the
+/// server's day summary before a timeline in Synced mode
+/// (`WidgetServerRefresher`, phone targets only), and writes to the App Group
+/// SwiftData store directly for interactive quick-add (`QuickAddFoodIntent`,
+/// in `PhoneShared/`), rebuilding and re-caching this snapshot afterward so
+/// the read path here stays unchanged. The watch never touches SwiftData; it
 /// only ever reads this via `WatchState`.
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     struct Meal: Codable, Equatable, Sendable {
@@ -57,6 +58,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Favorite foods for the quick-access widget (name + kcal per serving).
     let favorites: [FavoriteFood]
     let generatedAt: Date
+    /// Written by the widget extension from the server's summary
+    /// (`WidgetServerRefresher`) rather than by the app or a quick-add. Only
+    /// a snapshot the app has just written counts as fresh: one the refresher
+    /// wrote may already be behind the change a push announces. Optional so
+    /// snapshots of earlier builds still decode.
+    var fromServer: Bool?
 }
 
 extension WidgetSnapshot {

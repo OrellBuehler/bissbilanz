@@ -107,4 +107,40 @@ describe('validateEnv', () => {
 			'TEST_AUTH_TOKEN is required when TEST_MODE is enabled'
 		);
 	});
+
+	describe('APNs widget push', () => {
+		const pemLine = (kind: string) => `-----${kind} PRIVATE KEY-----`;
+		const apns = {
+			APNS_KEY_ID: 'ABC123DEFG',
+			APNS_TEAM_ID: 'TEAM123456',
+			APNS_PRIVATE_KEY: `${pemLine('BEGIN')}\\nabc\\n${pemLine('END')}`,
+			APNS_BUNDLE_ID: 'com.example.app'
+		};
+
+		test('accepts a complete configuration', () => {
+			expect(validateEnv({ ...validEnv, ...apns })).toEqual([]);
+		});
+
+		test('rejects a partial configuration', () => {
+			expect(validateEnv({ ...validEnv, APNS_KEY_ID: apns.APNS_KEY_ID })).toContain(
+				'APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY, APNS_BUNDLE_ID must be set together (or all left unset)'
+			);
+		});
+
+		test('rejects malformed values', () => {
+			const problems = validateEnv({
+				...validEnv,
+				APNS_KEY_ID: 'short',
+				APNS_TEAM_ID: 'lowercase12',
+				APNS_PRIVATE_KEY: 'not a key',
+				APNS_BUNDLE_ID: 'nodots'
+			});
+			expect(problems).toEqual([
+				'APNS_KEY_ID must be the 10-character identifier from the developer account',
+				'APNS_TEAM_ID must be the 10-character identifier from the developer account',
+				'APNS_PRIVATE_KEY must be the contents of the .p8 key file',
+				'APNS_BUNDLE_ID must be the iOS app bundle id, such as com.example.app'
+			]);
+		});
+	});
 });
