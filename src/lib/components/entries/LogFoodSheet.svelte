@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as Sentry from '@sentry/sveltekit';
+	import { liveQuery } from 'dexie';
 	import { goto } from '$lib/i18n';
 	import { dev } from '$app/env';
 	import { untrack } from 'svelte';
@@ -17,6 +18,8 @@
 	import OutlinedField from '$lib/components/ledger/OutlinedField.svelte';
 	import UnderlineTabs from '$lib/components/ledger/UnderlineTabs.svelte';
 	import SectionHeader from '$lib/components/ledger/SectionHeader.svelte';
+	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
+	import PickRow from '$lib/components/ledger/PickRow.svelte';
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
@@ -24,7 +27,21 @@
 	import QuickFoodEntry, { type QuickLogPayload } from './QuickFoodEntry.svelte';
 	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
 	import AiTaskCaptureModal from '$lib/components/ai-tasks/AiTaskCaptureModal.svelte';
-	import { foodItem, recipeItem, type LogFoodItem } from './log-food/items';
+	import {
+		amountLabel,
+		entryRequest,
+		foodItem,
+		recipeItem,
+		type LogFoodItem
+	} from './log-food/items';
+	import {
+		fitAdd,
+		fitCaption,
+		fitItem,
+		fitSuggestions,
+		type FitSuggestion
+	} from './log-food/suggestions';
+	import { budgetHistoryStart } from '$lib/utils/budget-suggestions';
 	import { logFood, openLogFood } from '$lib/stores/log-food.svelte';
 	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -40,6 +57,7 @@
 	import { api } from '$lib/api/client';
 	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
+	import { formatKcal } from '$lib/utils/number';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
 	import { mealLabel } from '$lib/utils/meal-label';
 	import type { DexieFood, DexieRecipe, DexieFoodEntry } from '$lib/db/types';
@@ -178,6 +196,23 @@
 		)
 	);
 
+	// What the user logged lately, on this device: the usual amounts and how
+	// often, for the "Fits what's left" group. Read only while the sheet is
+	// open on today, and from the day it opens on.
+	const historyQuery = useLiveQuery(() => {
+		const day = today();
+		return logFood.open && date === day
+			? entryService.entriesBetween(budgetHistoryStart(day), day)
+			: liveQuery(async (): Promise<DexieFoodEntry[]> => []);
+	}, [] as DexieFoodEntry[]);
+	const historyFoodsQuery = useLiveQuery(
+		() =>
+			foodService.foodsByIds([
+				...new Set(historyQuery.value.flatMap((entry) => (entry.foodId ? [entry.foodId] : [])))
+			]),
+		[] as DexieFood[]
+	);
+
 	const mealOptions = $derived(
 		orderMealTypes(
 			[...DEFAULT_MEAL_TYPES, ...customMealsQuery.value.map((mt: { name: string }) => mt.name)],
@@ -309,6 +344,34 @@
 	const visible = (items: LogFoodItem[]) =>
 		pinned ? items.filter((item) => item.key !== pinned?.key) : items;
 
+	const historyItems = $derived.by((): LogFoodItem[] => {
+		const recipeIds = new Set(
+			historyQuery.value.flatMap((entry) => (entry.recipeId ? [entry.recipeId] : []))
+		);
+		return [
+			...historyFoodsQuery.value.map((food) => foodItem(food)),
+			...recipes.filter((recipe) => recipeIds.has(recipe.id)).map(recipeItem)
+		];
+	});
+
+	// Today's suggestions sit above the recents, out of the way of a search or
+	// a food the sheet was opened for.
+	const fits = $derived(
+		tab === 'recent' && !query.trim() && !pinned
+			? fitSuggestions({
+					date,
+					today: today(),
+					goals: goalsQuery.value,
+					activityCalories: dayPropsQuery.value?.activityCalories,
+					preferences: prefsQuery.value,
+					dayEntries: entriesQuery.value,
+					mealType,
+					items: [...recentItems, ...favoriteItems, ...historyItems],
+					history: historyQuery.value
+				})
+			: []
+	);
+
 	// ── Actions ────────────────────────────────────────────────────────
 	/** Online hits become foods first; returns the item to log or expand. */
 	async function resolve(item: LogFoodItem): Promise<LogFoodItem | null> {
@@ -347,13 +410,14 @@
 		try {
 			const resolved = await resolve(item);
 			if (!resolved) return;
-			await entryService.create({
-				...(resolved.kind === 'recipe' ? { recipeId: resolved.id } : { foodId: resolved.id }),
-				mealType,
-				servings: amount,
-				date,
-				eatenAt: timeToIsoString(currentTime24h(), date) ?? undefined
-			});
+			await entryService.create(
+				entryRequest(resolved, {
+					mealType,
+					date,
+					servings: amount,
+					eatenAt: timeToIsoString(currentTime24h(), date) ?? undefined
+				})
+			);
 			toast.success(m.ledger_logged({ name: resolved.name, meal: mealLabel(mealType) }));
 			if (expandedKey === item.key || expandedKey === resolved.key) expandedKey = null;
 			if (pinned && (pinned.key === item.key || pinned.key === resolved.key)) pinned = null;
@@ -363,6 +427,11 @@
 		} finally {
 			busyKey = null;
 		}
+	}
+
+	function logFit(fit: FitSuggestion) {
+		const add = fitAdd(fit);
+		return log(add.item, add.servings);
 	}
 
 	async function logQuick(payload: QuickLogPayload, eatenTime: string) {
@@ -474,6 +543,26 @@
 		onAdd={() => log(item, servings)}
 		onDetails={() => (logFood.open = false)}
 	/>
+{/snippet}
+
+{#snippet fitRow(fit: FitSuggestion)}
+	{@const item = fitItem(fit)}
+	{#if expandedKey === item.key}
+		{@render row(item)}
+	{:else}
+		<PickRow
+			name={item.name}
+			meta={fitCaption(fit)}
+			calories={fit.suggestion.calories}
+			onclick={() => toggle(item)}
+			onAdd={() => logFit(fit)}
+			addLabel={m.ledger_fits_add({
+				amount: amountLabel(item, fit.suggestion.servings),
+				name: item.name
+			})}
+			busy={busyKey === item.key}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet header()}
@@ -598,6 +687,24 @@
 				id="log-food-panel-{tab}"
 				aria-labelledby="log-food-tab-{tab}"
 			>
+				{#if fits.length > 0}
+					<LedgerSection
+						id="log-food-fits"
+						title={m.ledger_fits_title()}
+						status={remainingKcal === null
+							? undefined
+							: m.ledger_fits_left({ value: formatKcal(remainingKcal) })}
+						level={3}
+						class="pt-3"
+					>
+						{#each fits as fit (fit.item.key)}
+							{@render fitRow(fit)}
+						{/each}
+					</LedgerSection>
+					{#if visible(listItems).length > 0}
+						<SectionHeader title={m.add_food_tab_recent()} level={3} class="mt-[22px]" />
+					{/if}
+				{/if}
 				{#if pinned}
 					<div class="pt-3 pb-1">{@render row(pinned)}</div>
 				{/if}
@@ -622,7 +729,7 @@
 								</Button>
 							{/snippet}
 						</EmptyState>
-					{:else if tab !== 'all'}
+					{:else if tab !== 'all' && fits.length === 0}
 						<p class="type-label py-6 text-ink-secondary">
 							{tab === 'recent'
 								? m.add_food_no_recent()

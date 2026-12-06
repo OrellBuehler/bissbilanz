@@ -121,6 +121,27 @@ extension L10n {
         localized("ledger_tab_suggestions", en: "Suggestions", de: "Vorschläge")
     }
 
+    static var ledgerFitsTitle: String {
+        localized("ledger_fits_title", en: "Fits what's left", de: "Was noch passt")
+    }
+
+    static func ledgerFitsLeft(_ kcal: String) -> String {
+        localized("ledger_fits_left", en: "\(kcal) kcal left", de: "\(kcal) kcal übrig")
+    }
+
+    static func ledgerFitsHelps(_ macro: BudgetMacro, grams: String) -> String {
+        switch macro {
+        case .protein: localized("ledger_fits_protein", en: "+\(grams) g protein", de: "+\(grams) g Protein")
+        case .carbs: localized("ledger_fits_carbs", en: "+\(grams) g carbs", de: "+\(grams) g Kohlenhydrate")
+        case .fat: localized("ledger_fits_fat", en: "+\(grams) g fat", de: "+\(grams) g Fett")
+        case .fiber: localized("ledger_fits_fiber", en: "+\(grams) g fiber", de: "+\(grams) g Ballaststoffe")
+        }
+    }
+
+    static func ledgerFitsAdd(_ amount: String, name: String) -> String {
+        localized("ledger_fits_add", en: "Add \(name) (\(amount))", de: "\(name) hinzufügen (\(amount))")
+    }
+
     private static func localized(_ key: String, en: String, de: String) -> String {
         switch currentLocale {
         case .en: en

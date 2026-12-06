@@ -10,6 +10,11 @@ function entriesByDate(date: string) {
 	return liveQuery(() => db.foodEntries.where('date').equals(date).sortBy('createdAt'));
 }
 
+/** The cached entries of every day from `from` through `to`, as far as this device holds them. */
+function entriesBetween(from: string, to: string) {
+	return liveQuery(() => db.foodEntries.where('date').between(from, to, true, true).toArray());
+}
+
 async function refresh(date: string) {
 	try {
 		const { data } = await api.GET('/api/entries', {
@@ -264,6 +269,7 @@ async function copyEntries(fromDate: string, toDate: string) {
 
 export const entryService = {
 	entriesByDate,
+	entriesBetween,
 	refresh,
 	create,
 	update,

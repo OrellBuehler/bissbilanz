@@ -7,6 +7,12 @@ const DAY = `/home?date=${FIXED_DATE}`;
 test.beforeEach(async ({ page }) => {
 	await resetAndSeed();
 	await prepare(page, { fixedClock: true });
+	// The server asks Open Food Facts live; whether its hits arrive before a
+	// screenshot depends on the network, so the picker gets none.
+	await page.route(
+		(url) => url.pathname === '/api/openfoodfacts/search',
+		(route) => route.fulfill({ json: { results: [] } })
+	);
 	await gotoReady(page, DAY);
 	await page.getByRole('button', { name: 'Add to Lunch' }).click();
 	await expect(page.getByPlaceholder('Search foods...')).toBeVisible();

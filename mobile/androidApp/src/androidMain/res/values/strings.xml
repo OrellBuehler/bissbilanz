@@ -1804,6 +1804,13 @@
     <string name="log_food_add_one">Add one serving of %1$s</string>
     <string name="log_food_add_amount">Add %1$s</string>
     <string name="log_food_leaves">leaves %1$s kcal today</string>
+    <string name="log_food_fits_title">Fits what\'s left</string>
+    <string name="log_food_fits_left">%1$s kcal left</string>
+    <string name="log_food_fits_protein">+%1$s g protein</string>
+    <string name="log_food_fits_carbs">+%1$s g carbs</string>
+    <string name="log_food_fits_fat">+%1$s g fat</string>
+    <string name="log_food_fits_fiber">+%1$s g fiber</string>
+    <string name="log_food_fits_add">Add %2$s (%1$s)</string>
     <string name="log_food_show_nutrients">Nutrients</string>
     <string name="log_food_less">Less</string>
     <string name="log_food_more">More</string>
