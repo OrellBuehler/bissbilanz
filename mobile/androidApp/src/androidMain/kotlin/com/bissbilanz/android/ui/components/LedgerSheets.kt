@@ -109,7 +109,9 @@ private fun Modifier.sheetBackGesture(
 ): Modifier =
     graphicsLayer {
         val progress = gesture.progress
-        if (progress > 0f && size.width > 0f && size.height > 0f) {
+        // requireOffset() throws while Material's offset is still NaN (Material checks isNaN on its
+        // internal offset). It only is before the sheet first settles: a visible sheet has one.
+        if (progress > 0f && sheetState.isVisible && size.width > 0f && size.height > 0f) {
             scaleX = sheetScaleX(progress)
             scaleY = sheetScaleY(progress)
             transformOrigin = TransformOrigin(0.5f, (sheetState.requireOffset() + size.height) / size.height)

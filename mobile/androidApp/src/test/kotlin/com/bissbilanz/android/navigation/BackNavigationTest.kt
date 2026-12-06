@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.bissbilanz.android.screenshots.PHONE
 import com.bissbilanz.android.screenshots.ScreenshotApp
 import com.bissbilanz.android.screenshots.SeededApp

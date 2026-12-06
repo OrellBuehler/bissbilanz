@@ -9,8 +9,9 @@ import kotlin.test.assertTrue
 
 /**
  * Predictive back on Android 13 to 15 needs the manifest opt-in, and with it the system stops
- * delivering `onBackPressed` and `KEYCODE_BACK`: back is only ever taken through the dispatcher's
- * handlers, each enabled only while it has something to go back to.
+ * delivering `onBackPressed` and `KEYCODE_BACK` there (below 13 `ComponentActivity` forwards them
+ * to the dispatcher): back is only ever taken through the dispatcher's handlers, each enabled only
+ * while it has something to go back to.
  */
 class PredictiveBackSetupTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -45,11 +46,31 @@ class PredictiveBackSetupTest {
     /** `enabled` defaults to true, and an always enabled handler takes the back-to-home preview away. */
     @Test
     fun everyBackHandlerSaysWhenItIsEnabled() {
-        val call = Regex("""\b(BackHandler|PredictiveBackHandler)\s*(\{|\((?![^)]*\benabled\b))""")
+        val call = Regex("""(?<!fun )\b(BackHandler|PredictiveBackHandler|BackGestureHandler)\s*(\{|\((?![^)]*\benabled\b))""")
         assertTrue(
             offenders(call).isEmpty(),
             "pass enabled = while there is something to go back to:\n${offenders(call).joinToString("\n")}",
         )
+    }
+
+    /**
+     * Only a full-screen dialog window always takes back: the window has its own dispatcher, so the
+     * screen under it keeps its preview, and back always closes it.
+     */
+    @Test
+    fun onlyFullScreenDialogsAlwaysTakeBack() {
+        val always = Regex("""\b(BackHandler|PredictiveBackHandler|BackGestureHandler)\s*\([^)]*\benabled\s*=\s*true\b""")
+        val dialogs = setOf("BarcodeCaptureDialog.kt", "AiTaskImageViewer.kt", "ImageCropDialog.kt", "PhotoReviewDialog.kt")
+        val found = offenders(always)
+        assertEquals(dialogs, found.map { File(it.substringBefore(":")).name }.toSet(), found.joinToString("\n"))
+    }
+
+    /** Material's own sheet stays shrunk after a cancelled swipe; `LedgerBottomSheet` handles back itself. */
+    @Test
+    fun everySheetIsALedgerBottomSheet() {
+        val sheet = Regex("""\bModalBottomSheet\s*\(""")
+        val elsewhere = offenders(sheet).filterNot { File(it.substringBefore(":")).name == "LedgerSheets.kt" }
+        assertTrue(elsewhere.isEmpty(), "use LedgerBottomSheet:\n${elsewhere.joinToString("\n")}")
     }
 
     private fun offenders(pattern: Regex): List<String> {

@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 @Stable
 class BackGesture {
     private var raw by mutableFloatStateOf(0f)
-    private var settling: Job? = null
+    private var animation: Job? = null
 
     val progress: Float get() = PredictiveBackEasing.transform(raw)
 
@@ -60,17 +60,21 @@ class BackGesture {
     internal val shiftSign: Float get() = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
 
     internal fun follow(event: BackEventCompat) {
-        settling?.cancel()
+        animation?.cancel()
         swipeEdge = event.swipeEdge
         raw = event.progress
         inProgress = true
     }
 
-    internal suspend fun finish() = animateTo(1f)
+    /** Plays the rest of a released swipe; [reset] or a new swipe stops it. */
+    internal suspend fun finish(scope: CoroutineScope) {
+        animation?.cancel()
+        scope.launch { animateTo(1f) }.also { animation = it }.join()
+    }
 
     internal fun settleIn(scope: CoroutineScope) {
-        settling?.cancel()
-        settling =
+        animation?.cancel()
+        animation =
             scope.launch {
                 animateTo(0f)
                 inProgress = false
@@ -78,7 +82,7 @@ class BackGesture {
     }
 
     internal fun reset() {
-        settling?.cancel()
+        animation?.cancel()
         raw = 0f
         inProgress = false
     }
@@ -94,8 +98,9 @@ fun rememberBackGesture(): BackGesture = remember { BackGesture() }
 
 /**
  * Takes back while [enabled] and lets [gesture] follow the swipe. A cancelled swipe settles back;
- * a released one calls [onBack] at once, or with [finishBeforeBack] once the surface is gone. With
- * animations removed nothing moves and a release only calls [onBack].
+ * a released one calls [onBack] at once, or with [finishBeforeBack] once the surface is gone (or
+ * a new swipe or [BackGesturePane] stopped it), and then settles back for a surface that stays.
+ * With animations removed nothing moves and a release only calls [onBack].
  *
  * [enabled] must only be true while there is something to go back to: an enabled handler takes the
  * system's back-to-home and cross-activity previews away.
@@ -125,9 +130,10 @@ fun BackGestureHandler(
         }
         if (moved && finishBeforeBack) {
             try {
-                gesture.finish()
+                gesture.finish(scope)
             } finally {
                 currentOnBack()
+                gesture.settleIn(scope)
             }
         } else {
             currentOnBack()
@@ -158,7 +164,8 @@ fun Modifier.backGestureSurface(
 
 /**
  * Part of a screen a back swipe leaves for [behind], which only exists during the swipe. They move
- * as screens do in the nav host ([predictiveBackExit], [predictiveBackEnter]).
+ * as screens do in the nav host ([predictiveBackExit], [predictiveBackEnter]). The pane always
+ * comes in and goes at rest, whatever a swipe still running on [gesture] left behind.
  */
 @Composable
 fun BackGesturePane(
@@ -167,7 +174,10 @@ fun BackGesturePane(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    DisposableEffect(gesture) { onDispose { gesture.reset() } }
+    DisposableEffect(gesture) {
+        gesture.reset()
+        onDispose { gesture.reset() }
+    }
     Box(modifier) {
         if (gesture.inProgress) {
             Box(

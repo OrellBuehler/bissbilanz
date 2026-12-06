@@ -16,7 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.window.DialogProperties
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
@@ -129,11 +129,75 @@ class PredictiveBackTest {
         compose.mainClock.autoAdvance = false
 
         compose.runOnUiThread { activityBack.onBackPressed() }
+        compose.waitForIdle()
         assertEquals(0, backs)
 
         compose.mainClock.advanceTimeBy(400)
         compose.waitForIdle()
         assertEquals(1, backs)
+    }
+
+    private var open by mutableStateOf(true)
+    private lateinit var paneGesture: BackGesture
+
+    /** The chat as it is: back closes the conversation, and the list stands in its place. */
+    private fun showClosablePane() {
+        compose.setContent {
+            BissbilanzTheme {
+                val gesture = rememberBackGesture().also { paneGesture = it }
+                BackGestureHandler(gesture, enabled = open, finishBeforeBack = true) {
+                    backs++
+                    open = false
+                }
+                if (open) {
+                    BackGesturePane(gesture, behind = { Text("List") }, modifier = Modifier.fillMaxSize()) { Text("Conversation") }
+                } else {
+                    Text("List")
+                }
+            }
+        }
+    }
+
+    private fun assertOpenAtRest() {
+        open = true
+        compose.waitForIdle()
+        compose.onNodeWithText("List").assertDoesNotExist()
+        assertEquals(0f, left("Conversation"))
+        assertEquals(0f, paneGesture.progress, "the conversation is fully visible")
+        assertFalse(paneGesture.inProgress)
+    }
+
+    @Test
+    fun aSecondSwipeWhileThePaneLeavesLeavesTheNextOneAtRest() {
+        showClosablePane()
+        swipe(activityBack, 0.4f)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { activityBack.onBackPressed() }
+        compose.mainClock.advanceTimeBy(100)
+
+        swipe(activityBack, 0.5f)
+        release(activityBack)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertFalse(open)
+
+        assertOpenAtRest()
+    }
+
+    @Test
+    fun aPaneClosedWhileItLeavesComesBackAtRest() {
+        showClosablePane()
+        swipe(activityBack, 0.4f)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { activityBack.onBackPressed() }
+        compose.mainClock.advanceTimeBy(100)
+
+        open = false
+        compose.mainClock.advanceTimeBy(50)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertOpenAtRest()
     }
 
     @Test
@@ -142,8 +206,9 @@ class PredictiveBackTest {
         compose.mainClock.autoAdvance = false
 
         compose.runOnUiThread { activityBack.onBackPressed() }
+        compose.waitForIdle()
 
-        assertEquals(1, backs)
+        assertEquals(1, backs, "no frame needed")
     }
 
     @Test
