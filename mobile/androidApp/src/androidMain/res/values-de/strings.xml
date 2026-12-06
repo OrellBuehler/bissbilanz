@@ -1796,7 +1796,7 @@
     <string name="log_food_fits_carbs">+%1$s g Kohlenhydrate</string>
     <string name="log_food_fits_fat">+%1$s g Fett</string>
     <string name="log_food_fits_fiber">+%1$s g Ballaststoffe</string>
-    <string name="log_food_fits_add">%1$s %2$s hinzufügen</string>
+    <string name="log_food_fits_add">%2$s hinzufügen (%1$s)</string>
     <string name="log_food_show_nutrients">Nährwerte</string>
     <string name="log_food_less">Weniger</string>
     <string name="log_food_more">Mehr</string>

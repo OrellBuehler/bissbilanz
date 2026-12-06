@@ -3,9 +3,9 @@ package com.bissbilanz.android.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
-import com.bissbilanz.analytics.FIT_HISTORY_DAYS
 import com.bissbilanz.analytics.FitSuggestion
 import com.bissbilanz.analytics.adjustGoalsForActivity
+import com.bissbilanz.analytics.budgetHistoryStart
 import com.bissbilanz.analytics.fitSuggestions
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
@@ -18,24 +18,27 @@ import com.bissbilanz.model.Recipe
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.LoggedAmount
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.util.resolvedCalories
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
@@ -47,6 +50,7 @@ class AddFoodViewModel(
     private val prefsRepo: PreferencesRepository,
     private val errorReporter: ErrorReporter,
     private val goalsRepo: GoalsRepository,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     val recentFoods: StateFlow<List<Food>> = foodRepo.recentFoods
 
@@ -140,13 +144,14 @@ class AddFoodViewModel(
     private class FitCandidates(
         val foods: List<Food>,
         val recipes: List<Recipe>,
-        val history: List<Entry>,
+        val history: List<LoggedAmount>,
     )
 
     /**
      * "Fits what's left": foods and recipes from the user's own history that fit what is left of
      * today's calories, read from this device's mirror alone, so it holds offline and in Local
-     * mode. Empty for any other day.
+     * mode. Empty for any other day. Worked out off the main thread; a failed read is reported and
+     * leaves the group empty until the day or meal changes.
      */
     val fits: StateFlow<List<FitSuggestion>> =
         combine(day, meal) { date, mealType -> date to mealType }
@@ -162,7 +167,7 @@ class AddFoodViewModel(
                             prefsRepo.preferences(),
                             flow { emit(dayActivityCalories(date)) },
                         ) { entries, goals, prefs, calories -> FitDay(entries, goals, prefs, calories) }
-                    val history = entryRepo.entriesBetween(today.minus(FIT_HISTORY_DAYS, DateTimeUnit.DAY).toString(), date)
+                    val history = entryRepo.loggedAmountsBetween(budgetHistoryStart(date), date)
                     val candidates =
                         combine(history, recentFoods, favoriteFoods, allRecipes) { entries, recents, favorites, recipes ->
                             val historyFoods = foodRepo.cachedFoods(entries.mapNotNull { it.foodId })
@@ -186,9 +191,13 @@ class AddFoodViewModel(
                             recipes = pool.recipes,
                             history = pool.history,
                         )
+                    }.catch { e ->
+                        errorReporter.captureException(e)
+                        emit(emptyList())
                     }
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            }.flowOn(computeDispatcher)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private suspend fun dayActivityCalories(date: String): Int? =
         try {

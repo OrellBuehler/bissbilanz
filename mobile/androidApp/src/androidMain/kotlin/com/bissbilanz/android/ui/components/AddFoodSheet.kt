@@ -274,7 +274,7 @@ fun AddFoodSheet(
                             log = log,
                         )
                     when (selectedTab) {
-                        TAB_RECENT -> RecentList(viewModel, picker)
+                        TAB_RECENT -> RecentList(viewModel, picker, showFits = query.isBlank())
                         TAB_FAVORITES -> FavoritesList(viewModel, picker)
                         TAB_ALL -> AllFoodsList(viewModel, query, picker)
                         TAB_RECIPES -> RecipesList(viewModel, query, picker)
@@ -473,10 +473,11 @@ private fun SearchRow(
 private fun RecentList(
     viewModel: AddFoodViewModel,
     picker: PickerState,
+    showFits: Boolean,
 ) {
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
     val fitsState = viewModel.fits.collectAsStateWithLifecycle()
-    val fits = fitsState.value
+    val fits = if (showFits) fitsState.value else emptyList()
     if (recentFoods.isEmpty() && fits.isEmpty()) {
         EmptyState(stringResource(R.string.food_search_no_recent))
         return
@@ -528,12 +529,8 @@ private fun LazyListScope.fitRows(
         val food = fit.food
         val recipe = fit.recipe
         val name = food?.name ?: recipe?.name.orEmpty()
-        val amount =
-            if (food != null) {
-                servingLabel(food.servingSize * servings, unitLabel(food.servingUnit.value))
-            } else {
-                "${formatLocalizedNumber(servings, 2)} ×"
-            }
+        val amountFor = { chosen: Double -> fitAmount(food, chosen) }
+        val amount = amountFor(servings)
         val log: (Double) -> Unit = { chosen ->
             when {
                 food != null -> picker.log.food(food, chosen)
@@ -549,13 +546,7 @@ private fun LazyListScope.fitRows(
                 name = name,
                 detail = listOfNotNull(food?.brand?.takeIf { it.isNotBlank() }, amount).joinToString(" · "),
                 perServing = perServing,
-                amountFor = { chosen ->
-                    if (food != null) {
-                        servingLabel(food.servingSize * chosen, unitLabel(food.servingUnit.value))
-                    } else {
-                        "${formatLocalizedNumber(chosen, 2)} ×"
-                    }
-                },
+                amountFor = amountFor,
                 picker = picker,
                 onAdd = log,
                 nutrients = food?.let { { chosen -> ExtendedNutrientSections(food = it, visibleNutrients = null, servings = chosen) } },
@@ -574,6 +565,17 @@ private fun LazyListScope.fitRows(
         }
     }
 }
+
+/** "150 g" of a food with a serving size, else the count: "1.5 ×", as on the web. */
+private fun fitAmount(
+    food: Food?,
+    servings: Double,
+): String =
+    if (food != null && food.servingSize > 0) {
+        servingLabel(food.servingSize * servings, unitLabel(food.servingUnit.value))
+    } else {
+        "${formatLocalizedNumber(servings, 2)} ×"
+    }
 
 /** "+31 g protein": the gap a suggestion closes most, null when it closes none. */
 @Composable
@@ -843,10 +845,12 @@ private fun ExpandedPick(
     nutrients: (@Composable (Double) -> Unit)?,
     initialServings: Double = 1.0,
 ) {
-    var servingsText by rememberSaveable(name) { mutableStateOf(formatLocalizedNumber(initialServings, 2)) }
+    val initialText = formatLocalizedNumber(initialServings, 2)
+    var servingsText by rememberSaveable(name, initialServings) { mutableStateOf(initialText) }
     var showNutrients by rememberSaveable(name) { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    val servings = servingsText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
+    // The stepper shows two decimals; an amount left as it was offered is logged exactly (1.125, not 1.13).
+    val servings = if (servingsText == initialText) initialServings else servingsText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }
     val total = perServing.times(servings ?: 1.0)
 
     if (showTimePicker) {

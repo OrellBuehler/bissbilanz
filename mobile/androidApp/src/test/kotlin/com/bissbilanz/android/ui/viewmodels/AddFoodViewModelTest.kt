@@ -10,15 +10,18 @@ import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.LoggedAmount
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -76,7 +79,7 @@ class AddFoodViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo)
+    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo, testDispatcher)
 
     private fun testFood(id: String = "food-1") =
         Food(
@@ -462,12 +465,13 @@ class AddFoodViewModelTest {
                     quickFiber = 15.0,
                 )
             val yesterday = today.minus(1, DateTimeUnit.DAY).toString()
-            val history = listOf(eaten, Entry(id = "h1", foodId = "skyr", date = yesterday, mealType = "Breakfast", servings = 1.5))
+            val history =
+                listOf(LoggedAmount(id = "h1", foodId = "skyr", recipeId = null, servings = 1.5, date = yesterday, loggedAt = null))
             every { goalsRepo.goals() } returns
                 flowOf(Goals(calorieGoal = 2000.0, proteinGoal = 150.0, carbGoal = 250.0, fatGoal = 70.0, fiberGoal = 30.0))
             every { entryRepo.entriesByDate(today.toString()) } returns flowOf(listOf(eaten))
             every { entryRepo.entriesByDate(yesterday) } returns flowOf(emptyList())
-            every { entryRepo.entriesBetween(any(), any()) } returns flowOf(history)
+            every { entryRepo.loggedAmountsBetween(any(), any()) } returns flowOf(history)
             coEvery { entryRepo.localDayProperties(any()) } returns null
             coEvery { foodRepo.cachedFoods(listOf("skyr")) } returns listOf(skyr)
             val vm = viewModel()
@@ -481,11 +485,33 @@ class AddFoodViewModelTest {
             assertEquals(skyr, fit.food)
             assertEquals(1.5, fit.suggestion.servings)
             assertEquals(BudgetMacro.PROTEIN, fit.suggestion.helps)
-            coVerify { entryRepo.entriesBetween(today.minus(90, DateTimeUnit.DAY).toString(), today.toString()) }
+            verify { entryRepo.loggedAmountsBetween(today.minus(89, DateTimeUnit.DAY).toString(), today.toString()) }
 
             vm.showDay(yesterday)
             advanceUntilIdle()
 
+            assertEquals(emptyList(), vm.fits.value)
+        }
+
+    @Test
+    fun aFailedHistoryReadIsReportedAndLeavesNoSuggestions() =
+        runTest {
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+            val failure = IllegalStateException("database closed")
+            every { goalsRepo.goals() } returns
+                flowOf(Goals(calorieGoal = 2000.0, proteinGoal = 150.0, carbGoal = 250.0, fatGoal = 70.0, fiberGoal = 30.0))
+            every { entryRepo.entriesByDate(today) } returns flowOf(emptyList())
+            every { entryRepo.loggedAmountsBetween(any(), any()) } returns flow { throw failure }
+            coEvery { entryRepo.localDayProperties(any()) } returns null
+            val vm = viewModel()
+            backgroundScope.launch { vm.fits.collect {} }
+
+            vm.showMeal("Lunch")
+            vm.showDay(today)
+            advanceUntilIdle()
+
+            // Coroutines may hand the exception on as a copy with the stack recovered, so match it by message.
+            verify { errorReporter.captureException(match { it.message == failure.message }) }
             assertEquals(emptyList(), vm.fits.value)
         }
 

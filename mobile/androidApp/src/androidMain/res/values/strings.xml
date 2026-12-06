@@ -1798,7 +1798,7 @@
     <string name="log_food_fits_carbs">+%1$s g carbs</string>
     <string name="log_food_fits_fat">+%1$s g fat</string>
     <string name="log_food_fits_fiber">+%1$s g fiber</string>
-    <string name="log_food_fits_add">Add %1$s of %2$s</string>
+    <string name="log_food_fits_add">Add %2$s (%1$s)</string>
     <string name="log_food_show_nutrients">Nutrients</string>
     <string name="log_food_less">Less</string>
     <string name="log_food_more">More</string>

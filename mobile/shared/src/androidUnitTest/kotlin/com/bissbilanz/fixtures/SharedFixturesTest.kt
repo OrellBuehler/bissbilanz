@@ -2,12 +2,15 @@ package com.bissbilanz.fixtures
 
 import com.bissbilanz.analytics.BUDGET_SUGGESTION_LIMIT
 import com.bissbilanz.analytics.BudgetCandidate
+import com.bissbilanz.analytics.BudgetHistoryEntry
 import com.bissbilanz.analytics.BudgetLoggedEntry
 import com.bissbilanz.analytics.BudgetMacros
+import com.bissbilanz.analytics.BudgetPoolItem
 import com.bissbilanz.analytics.GoalMacro
 import com.bissbilanz.analytics.GoalRule
 import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
+import com.bissbilanz.analytics.budgetCandidates
 import com.bissbilanz.analytics.classifyGoalOutcome
 import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
@@ -47,6 +50,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 
@@ -214,12 +218,60 @@ class SharedFixturesTest {
 
             "usualServings" -> usualServings(i.getValue("newestFirst").jsonArray.map { it.jsonPrimitive.double }).json()
 
+            "budgetCandidates" -> {
+                val candidates =
+                    budgetCandidates(
+                        today = i.string("today"),
+                        items =
+                            i.getValue("items").jsonArray.map {
+                                val item = it.jsonObject
+                                BudgetPoolItem(
+                                    key = item.string("key"),
+                                    perServing = item.getValue("perServing").jsonObject.budgetMacros(),
+                                    lastServings = item.doubleOrNull("lastServings"),
+                                )
+                            },
+                        history =
+                            i.getValue("history").jsonArray.map {
+                                val entry = it.jsonObject
+                                BudgetHistoryEntry(
+                                    id = entry.string("id"),
+                                    key = entry.string("key"),
+                                    servings = entry.double("servings"),
+                                    date = entry.string("date"),
+                                    loggedAt = entry.getValue("loggedAt").jsonPrimitive.longOrNull,
+                                )
+                            },
+                    )
+                buildJsonArray {
+                    for (candidate in candidates) {
+                        add(
+                            buildJsonObject {
+                                put("key", candidate.key)
+                                put("perServing", candidate.perServing.json())
+                                put("usualServings", candidate.usualServings)
+                                put("logCount", candidate.logCount)
+                            },
+                        )
+                    }
+                }
+            }
+
             else -> error("no Kotlin harness for fn ${case.fn}")
         }
     }
 
     private fun JsonObject.budgetMacros(): BudgetMacros =
         BudgetMacros(double("calories"), double("protein"), double("carbs"), double("fat"), double("fiber"))
+
+    private fun BudgetMacros.json(): JsonObject =
+        buildJsonObject {
+            put("calories", calories)
+            put("protein", protein)
+            put("carbs", carbs)
+            put("fat", fat)
+            put("fiber", fiber)
+        }
 
     private fun runRecipeMath(case: FixtureCase): JsonElement {
         val i = case.input

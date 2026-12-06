@@ -33,6 +33,16 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
+/** One logged food or recipe: what, how much, on which day and when ([loggedAt], epoch millis). */
+data class LoggedAmount(
+    val id: String,
+    val foodId: String?,
+    val recipeId: String?,
+    val servings: Double,
+    val date: String,
+    val loggedAt: Long?,
+)
+
 class EntryRepository(
     private val api: BissbilanzApi,
     private val db: UserDataDatabase,
@@ -76,16 +86,18 @@ class EntryRepository(
             .mapToList(Dispatchers.IO)
             .map { rows -> rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) } }
 
-    /** The cached entries from [from] to [to], both included: every day this device has loaded. */
-    fun entriesBetween(
+    /**
+     * The foods and recipes logged from [from] to [to], both included, on every day this device
+     * has loaded: the columns alone, no entry is decoded.
+     */
+    fun loggedAmountsBetween(
         from: String,
         to: String,
-    ): Flow<List<Entry>> =
+    ): Flow<List<LoggedAmount>> =
         db.userDataDatabaseQueries
-            .selectEntriesByDateRange(from, to)
+            .selectLoggedAmountsBetween(from, to, ::LoggedAmount)
             .asFlow()
             .mapToList(Dispatchers.IO)
-            .map { rows -> rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) } }
 
     suspend fun entriesByDateOnce(date: String): List<Entry> =
         withContext(Dispatchers.IO) {

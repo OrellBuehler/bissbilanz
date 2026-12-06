@@ -4,6 +4,7 @@ import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Goals
 import com.bissbilanz.model.Recipe
+import com.bissbilanz.repository.LoggedAmount
 import com.bissbilanz.test.TestFixtures
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,18 +45,16 @@ private fun logged(
     key: String,
     servings: Double,
     date: String,
-    createdAt: String? = null,
-    mealType: String = "Breakfast",
-): Entry {
+    loggedAt: Long? = null,
+): LoggedAmount {
     val (kind, id) = key.split(":")
-    return Entry(
-        id = "$key-$date-$createdAt",
+    return LoggedAmount(
+        id = "$key-$date-$loggedAt-$servings",
         foodId = id.takeIf { kind == "food" },
         recipeId = id.takeIf { kind == "recipe" },
-        date = date,
-        mealType = mealType,
         servings = servings,
-        createdAt = createdAt,
+        date = date,
+        loggedAt = loggedAt,
     )
 }
 
@@ -70,7 +69,15 @@ private fun dayEntry(
         if (key !=
             null
         ) {
-            logged(key, 1.0, "2026-06-10", mealType = mealType)
+            val (kind, id) = key.split(":")
+            Entry(
+                id = key,
+                foodId = id.takeIf { kind == "food" },
+                recipeId = id.takeIf { kind == "recipe" },
+                date = "2026-06-10",
+                mealType = mealType,
+                servings = 1.0,
+            )
         } else {
             Entry(id = "quick", date = "2026-06-10", mealType = mealType, servings = 1.0)
         }
@@ -84,16 +91,19 @@ class BudgetCandidatesTest {
     fun theUsualAmountAndTheCountComeFromTheDiaryNewestFirst() {
         val history =
             listOf(
-                logged("food:skyr", 1.0, "2026-06-01", "2026-06-01T08:00:00Z"),
-                logged("food:skyr", 1.5, "2026-06-03", "2026-06-03T08:00:00Z"),
-                logged("food:skyr", 1.0, "2026-06-05", "2026-06-05T07:00:00Z"),
-                logged("food:skyr", 1.5, "2026-06-05", "2026-06-05T19:00:00Z"),
+                logged("food:skyr", 1.0, "2026-06-01", 1_780_300_000_000),
+                logged("food:skyr", 1.5, "2026-06-03", 1_780_400_000_000),
+                logged("food:skyr", 1.0, "2026-06-05", 1_780_500_000_000),
+                logged("food:skyr", 1.5, "2026-06-05", 1_780_600_000_000),
                 logged("recipe:chili", 2.0, "2026-06-04"),
+                logged("food:skyr", 3.0, "2026-03-12"),
+                logged("food:skyr", 3.0, "2026-03-12", 1),
             )
 
-        val candidates = budgetCandidates(listOf(food("skyr")), listOf(recipe("chili", listOf(100.0, 10.0, 10.0, 2.0, 1.0))), history)
+        val candidates =
+            fitCandidates("2026-06-10", listOf(food("skyr")), listOf(recipe("chili", listOf(100.0, 10.0, 10.0, 2.0, 1.0))), history)
 
-        // 1 and 1.5 were each logged twice; 1.5 was the latest.
+        // 1 and 1.5 were each logged twice in the 90 days; 1.5 was the latest.
         val perServing = BudgetMacros(100.0, 10.0, 10.0, 2.0, 1.0)
         assertEquals(
             listOf(
@@ -107,12 +117,13 @@ class BudgetCandidatesTest {
     @Test
     fun withoutHistoryOneServingAndRepeatsCountOnce() {
         val candidates =
-            budgetCandidates(
+            fitCandidates(
+                "2026-06-10",
                 listOf(food("apple"), food("apple", listOf(999.0, 0.0, 0.0, 0.0, 0.0))),
                 emptyList(),
                 listOf(
                     logged("food:other", 2.0, "2026-06-01"),
-                    Entry(id = "quick", date = "2026-06-01", mealType = "Lunch", servings = 3.0),
+                    LoggedAmount(id = "quick", foodId = null, recipeId = null, servings = 3.0, date = "2026-06-01", loggedAt = null),
                 ),
             )
 

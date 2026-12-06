@@ -1,6 +1,9 @@
 package com.bissbilanz.analytics
 
 import com.bissbilanz.model.Goals
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlin.math.max
 import kotlin.math.min
 
@@ -39,6 +42,22 @@ data class BudgetCandidate(
     val logCount: Int,
 )
 
+/** A food or recipe Log food lists; [lastServings] is the amount last logged, where known. */
+data class BudgetPoolItem(
+    val key: String,
+    val perServing: BudgetMacros,
+    val lastServings: Double?,
+)
+
+/** One diary entry; [loggedAt] is when it was logged, in epoch milliseconds. */
+data class BudgetHistoryEntry(
+    val id: String,
+    val key: String,
+    val servings: Double,
+    val date: String,
+    val loggedAt: Long?,
+)
+
 data class BudgetLoggedEntry(
     val key: String,
     val mealType: String,
@@ -53,6 +72,9 @@ data class BudgetSuggestion(
 
 const val MIN_REMAINING_KCAL = 100.0
 const val BUDGET_SUGGESTION_LIMIT = 3
+
+/** How many days of the diary, today included, say what the user logs and how much of it. */
+const val BUDGET_HISTORY_DAYS = 90
 
 private val PORTIONS = listOf(1.0, 0.75, 0.5)
 private const val PROTEIN_BEHIND_WEIGHT = 2.0
@@ -93,6 +115,35 @@ fun usualServings(newestFirst: List<Double>): Double? {
         }
     }
     return usual
+}
+
+/** The first day of the history window that ends on [today]. */
+fun budgetHistoryStart(today: String): String = LocalDate.parse(today).minus(BUDGET_HISTORY_DAYS - 1, DateTimeUnit.DAY).toString()
+
+private val newestFirst =
+    compareByDescending<BudgetHistoryEntry> { it.date }
+        .thenByDescending { it.loggedAt ?: Long.MIN_VALUE }
+        .thenByDescending { it.id }
+
+/**
+ * The suggestion candidates: each item once, the first time it is listed, with the amount the user
+ * logs most often in the history window and how many times they logged it there. Without history
+ * in the window the item's last amount stands in, else one serving. Mirrors the web's
+ * budgetCandidates (src/lib/utils/budget-suggestions.ts); pinned by
+ * tests/fixtures/shared/budget-suggestions.json.
+ */
+fun budgetCandidates(
+    today: String,
+    items: List<BudgetPoolItem>,
+    history: List<BudgetHistoryEntry>,
+): List<BudgetCandidate> {
+    val start = budgetHistoryStart(today)
+    val logged = history.filter { it.date >= start && it.date <= today }.groupBy { it.key }
+    return items.distinctBy { it.key }.map { item ->
+        val entries = logged[item.key].orEmpty().sortedWith(newestFirst)
+        val last = item.lastServings?.takeIf { it > 0 }
+        BudgetCandidate(item.key, item.perServing, usualServings(entries.map { it.servings }) ?: last ?: 1.0, entries.size)
+    }
 }
 
 private class Gap(
