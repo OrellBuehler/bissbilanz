@@ -40,6 +40,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bissbilanz.analytics.BudgetMacro
+import com.bissbilanz.analytics.BudgetSuggestion
+import com.bissbilanz.analytics.FitSuggestion
 import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.StoreScreenshots
@@ -85,6 +89,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import kotlin.math.abs
 import kotlin.time.Clock
 
 private const val TAB_RECENT = 0
@@ -100,7 +105,9 @@ private const val SERVING_STEP = 0.5
  * assistant's ways to log.
  * Tapping a row expands it in place with a serving stepper and an add button; the "+" on a row
  * adds one serving directly. The sheet stays open after logging so several things can be
- * logged in a row, and each expanded row says what it leaves of the day's calories.
+ * logged in a row, and each expanded row says what it leaves of the day's calories. Today, the
+ * Recent tab opens with "Fits what's left": a few of the user's own foods and recipes that fit
+ * the calories still open, at a proposed amount (shared analytics/FitSuggestions.kt).
  *
  * [onScanBarcode], [onDescribeMeal] and [onAskAssistant] are the other ways to log; each is
  * offered when given.
@@ -162,6 +169,7 @@ fun AddFoodSheet(
     // The caller's meal is only the default: the user may be logging something else.
     var selectedMeal by rememberSaveable(mealType) { mutableStateOf(mealType) }
     var expandedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedMeal) { viewModel.showMeal(selectedMeal) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     UiMessageSnackbar(snackbarMessage, snackbarHostState, viewModel::clearSnackbar)
@@ -467,13 +475,120 @@ private fun RecentList(
     picker: PickerState,
 ) {
     val recentFoods by viewModel.recentFoods.collectAsStateWithLifecycle()
-    if (recentFoods.isEmpty()) {
+    val fitsState = viewModel.fits.collectAsStateWithLifecycle()
+    val fits = fitsState.value
+    if (recentFoods.isEmpty() && fits.isEmpty()) {
         EmptyState(stringResource(R.string.food_search_no_recent))
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxHeight()) {
+    val listState = rememberLazyListState()
+    // The suggestions arrive after the recents: a list still at its top stays there, so they show
+    // above the recents instead of the list keeping the first recent row in view. [fits] is read
+    // above, so a change recomposes this list and runs the check.
+    SideEffect {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxHeight()) {
+        if (fits.isNotEmpty()) {
+            item(key = "fits-header") {
+                SectionHeader(stringResource(R.string.log_food_fits_title), modifier = Modifier.padding(top = 12.dp)) {
+                    picker.caloriesLeft?.let { left ->
+                        Text(
+                            stringResource(R.string.log_food_fits_left, left.formatAsInt()),
+                            style = Ledger.type.meta,
+                            color = Ledger.colors.secondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            fitRows(fits, picker)
+            if (recentFoods.isNotEmpty()) {
+                item(key = "recent-header") {
+                    SectionHeader(stringResource(R.string.food_search_tab_recent), modifier = Modifier.padding(top = 22.dp))
+                }
+            }
+        }
         foodRows(recentFoods, picker, keyPrefix = "recent")
     }
+}
+
+/**
+ * The "Fits what's left" rows: each at the amount the rule proposes, with the gap it closes most
+ * as its caption; "+" logs that amount, a tap opens the row with the amount already set.
+ */
+private fun LazyListScope.fitRows(
+    fits: List<FitSuggestion>,
+    picker: PickerState,
+) {
+    items(fits, key = { "fits-${it.suggestion.key}" }) { fit ->
+        val key = "fits:${fit.suggestion.key}"
+        val servings = fit.suggestion.servings
+        val calories = fit.suggestion.macros.calories
+        val food = fit.food
+        val recipe = fit.recipe
+        val name = food?.name ?: recipe?.name.orEmpty()
+        val amount =
+            if (food != null) {
+                servingLabel(food.servingSize * servings, unitLabel(food.servingUnit.value))
+            } else {
+                "${formatLocalizedNumber(servings, 2)} ×"
+            }
+        val log: (Double) -> Unit = { chosen ->
+            when {
+                food != null -> picker.log.food(food, chosen)
+                recipe != null -> picker.log.recipe(recipe, chosen)
+            }
+        }
+        if (picker.expandedKey == key) {
+            val perServing =
+                food?.let { PickMacros(it.calories, it.protein, it.carbs, it.fat) }
+                    ?: recipe?.let { PickMacros(it.calories, it.protein, it.carbs, it.fat) }
+                    ?: return@items
+            ExpandedPick(
+                name = name,
+                detail = listOfNotNull(food?.brand?.takeIf { it.isNotBlank() }, amount).joinToString(" · "),
+                perServing = perServing,
+                amountFor = { chosen ->
+                    if (food != null) {
+                        servingLabel(food.servingSize * chosen, unitLabel(food.servingUnit.value))
+                    } else {
+                        "${formatLocalizedNumber(chosen, 2)} ×"
+                    }
+                },
+                picker = picker,
+                onAdd = log,
+                nutrients = food?.let { { chosen -> ExtendedNutrientSections(food = it, visibleNutrients = null, servings = chosen) } },
+                initialServings = servings,
+            )
+        } else {
+            LedgerPickRow(
+                name = name,
+                brand = food?.brand,
+                meta = listOfNotNull(amount, fitHelps(fit.suggestion)).joinToString(" · "),
+                calories = calories.formatAsInt(),
+                onClick = { picker.onExpand(key) },
+                onAdd = { log(servings) },
+                addDescription = stringResource(R.string.log_food_fits_add, amount, name),
+            )
+        }
+    }
+}
+
+/** "+31 g protein": the gap a suggestion closes most, null when it closes none. */
+@Composable
+private fun fitHelps(suggestion: BudgetSuggestion): String? {
+    val macro = suggestion.helps ?: return null
+    val grams = suggestion.macros[macro]
+    val value = formatLocalizedNumber(grams, if (abs(grams) < 10) 1 else 0)
+    val res =
+        when (macro) {
+            BudgetMacro.PROTEIN -> R.string.log_food_fits_protein
+            BudgetMacro.CARBS -> R.string.log_food_fits_carbs
+            BudgetMacro.FAT -> R.string.log_food_fits_fat
+            BudgetMacro.FIBER -> R.string.log_food_fits_fiber
+        }
+    return stringResource(res, value)
 }
 
 @Composable
@@ -726,8 +841,9 @@ private fun ExpandedPick(
     picker: PickerState,
     onAdd: (Double) -> Unit,
     nutrients: (@Composable (Double) -> Unit)?,
+    initialServings: Double = 1.0,
 ) {
-    var servingsText by rememberSaveable(name) { mutableStateOf(formatLocalizedNumber(1.0, 2)) }
+    var servingsText by rememberSaveable(name) { mutableStateOf(formatLocalizedNumber(initialServings, 2)) }
     var showNutrients by rememberSaveable(name) { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     val servings = servingsText.toLocalizedDoubleOrNull()?.takeIf { it > 0 }

@@ -76,6 +76,17 @@ class EntryRepository(
             .mapToList(Dispatchers.IO)
             .map { rows -> rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) } }
 
+    /** The cached entries from [from] to [to], both included: every day this device has loaded. */
+    fun entriesBetween(
+        from: String,
+        to: String,
+    ): Flow<List<Entry>> =
+        db.userDataDatabaseQueries
+            .selectEntriesByDateRange(from, to)
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { rows -> rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) } }
+
     suspend fun entriesByDateOnce(date: String): List<Entry> =
         withContext(Dispatchers.IO) {
             db.userDataDatabaseQueries

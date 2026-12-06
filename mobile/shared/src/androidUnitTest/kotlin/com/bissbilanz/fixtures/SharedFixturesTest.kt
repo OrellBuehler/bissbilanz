@@ -1,11 +1,17 @@
 package com.bissbilanz.fixtures
 
+import com.bissbilanz.analytics.BUDGET_SUGGESTION_LIMIT
+import com.bissbilanz.analytics.BudgetCandidate
+import com.bissbilanz.analytics.BudgetLoggedEntry
+import com.bissbilanz.analytics.BudgetMacros
 import com.bissbilanz.analytics.GoalMacro
 import com.bissbilanz.analytics.GoalRule
 import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.classifyGoalOutcome
+import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
+import com.bissbilanz.analytics.usualServings
 import com.bissbilanz.api.generated.model.DailyStat
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.Goals
@@ -34,6 +40,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
@@ -44,7 +51,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -57,6 +64,9 @@ class SharedFixturesTest {
 
     @Test
     fun labelParsing() = runFixture("label-parsing.json", ::runLabelParsing)
+
+    @Test
+    fun budgetSuggestions() = runFixture("budget-suggestions.json", ::runBudgetSuggestions)
 
     @Test
     fun generatedGoalRules() = runFixture("generated-goal-rules.json", ::runGoalRules)
@@ -152,6 +162,64 @@ class SharedFixturesTest {
     }
 
     private fun GoalMacro.key(): String = name.lowercase()
+
+    private fun runBudgetSuggestions(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "suggestForRemainingBudget" -> {
+                val activity = i.getValue("activity").jsonObject
+                val suggestions =
+                    suggestForRemainingBudget(
+                        date = i.string("date"),
+                        today = i.string("today"),
+                        goals = (i.getValue("goals") as? JsonObject)?.let { fixtureJson.decodeFromJsonElement<Goals>(it) },
+                        activityCalories = i.getValue("activityCalories").jsonPrimitive.intOrNull,
+                        activityEnabled = activity.getValue("enabled").jsonPrimitive.booleanOrNull!!,
+                        creditPercent = activity.getValue("creditPercent").jsonPrimitive.intOrNull!!,
+                        eaten = i.getValue("eaten").jsonObject.budgetMacros(),
+                        mealType = i.string("mealType"),
+                        loggedToday =
+                            i.getValue("loggedToday").jsonArray.map {
+                                BudgetLoggedEntry(it.jsonObject.string("key"), it.jsonObject.string("mealType"))
+                            },
+                        candidates =
+                            i.getValue("candidates").jsonArray.map {
+                                val candidate = it.jsonObject
+                                BudgetCandidate(
+                                    key = candidate.string("key"),
+                                    perServing = candidate.getValue("perServing").jsonObject.budgetMacros(),
+                                    usualServings = candidate.double("usualServings"),
+                                    logCount = candidate.getValue("logCount").jsonPrimitive.int,
+                                )
+                            },
+                        limit = i["limit"]?.jsonPrimitive?.intOrNull ?: BUDGET_SUGGESTION_LIMIT,
+                    )
+                buildJsonArray {
+                    for (suggestion in suggestions) {
+                        add(
+                            buildJsonObject {
+                                put("key", suggestion.key)
+                                put("servings", suggestion.servings)
+                                put("calories", suggestion.macros.calories)
+                                put("protein", suggestion.macros.protein)
+                                put("carbs", suggestion.macros.carbs)
+                                put("fat", suggestion.macros.fat)
+                                put("fiber", suggestion.macros.fiber)
+                                put("helps", suggestion.helps?.wire)
+                            },
+                        )
+                    }
+                }
+            }
+
+            "usualServings" -> usualServings(i.getValue("newestFirst").jsonArray.map { it.jsonPrimitive.double }).json()
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    private fun JsonObject.budgetMacros(): BudgetMacros =
+        BudgetMacros(double("calories"), double("protein"), double("carbs"), double("fat"), double("fiber"))
 
     private fun runRecipeMath(case: FixtureCase): JsonElement {
         val i = case.input
