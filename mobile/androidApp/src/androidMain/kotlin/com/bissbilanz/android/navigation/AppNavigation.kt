@@ -39,7 +39,10 @@ import com.bissbilanz.android.tips.TipIds
 import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.SyncConflictBanner
+import com.bissbilanz.android.ui.components.predictiveBackEnter
+import com.bissbilanz.android.ui.components.predictiveBackExit
 import com.bissbilanz.android.ui.theme.Motion
+import com.bissbilanz.android.ui.theme.rememberReduceMotion
 import com.bissbilanz.android.ui.util.rememberPreference
 import com.bissbilanz.api.generated.model.AiTask
 import com.bissbilanz.mode.AppMode
@@ -205,6 +208,7 @@ private fun AppScaffold(
     snackbarHostState: SnackbarHostState,
     onLogFood: () -> Unit,
 ) {
+    val reduceMotion = rememberReduceMotion()
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         // Kept invisible until the landing tab is on screen, so a cold start does not show
@@ -345,6 +349,10 @@ private fun AppScaffold(
                             spring(dampingRatio = Motion.DEFAULT_DAMPING, stiffness = Motion.DEFAULT_STIFFNESS),
                         ) { it / 5 }
                 },
+                // A back swipe seeks these, so they run on one curve for the whole way; the
+                // springs above would fade the screen out before the swipe has gone anywhere.
+                predictivePopEnterTransition = { edge -> predictiveBackEnter(edge, reduceMotion) },
+                predictivePopExitTransition = { edge -> predictiveBackExit(edge, reduceMotion) },
             ) {
                 bissbilanzDestinations(navController, visibleTabs)
             }

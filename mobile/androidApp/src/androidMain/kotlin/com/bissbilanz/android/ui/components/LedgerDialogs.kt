@@ -80,14 +80,22 @@ fun DialogAction(
     )
 }
 
-/** The surface of every Ledger dialog: ground, radius 12, hairline edge, no tint or shadow. */
+/**
+ * The surface of every Ledger dialog: ground, radius 12, hairline edge, no tint or shadow. It
+ * follows a back swipe and calls [onBack] when one is released, while [backEnabled]; inside the
+ * dialog's window, so this handler goes before the screen's.
+ */
 @Composable
 private fun LedgerDialogSurface(
+    onBack: () -> Unit,
+    backEnabled: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val gesture = rememberBackGesture()
+    BackGestureHandler(gesture, enabled = backEnabled, onBack = onBack)
     Surface(
-        modifier = modifier,
+        modifier = modifier.backGestureSurface(gesture),
         shape = DialogShape,
         color = Ledger.colors.ground,
         contentColor = Ledger.colors.ink,
@@ -134,7 +142,11 @@ fun LedgerAlertDialog(
     body: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
-        LedgerDialogSurface(modifier = Modifier.sizeIn(minWidth = 280.dp, maxWidth = 560.dp)) {
+        LedgerDialogSurface(
+            onBack = onDismissRequest,
+            backEnabled = properties.dismissOnBackPress,
+            modifier = Modifier.sizeIn(minWidth = 280.dp, maxWidth = 560.dp),
+        ) {
             Column(modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 12.dp)) {
                 Text(
                     title,
@@ -314,7 +326,11 @@ fun LedgerDatePickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        LedgerDialogSurface(modifier = Modifier.requiredWidth(360.dp).heightIn(max = 568.dp)) {
+        LedgerDialogSurface(
+            onBack = onDismiss,
+            backEnabled = true,
+            modifier = Modifier.requiredWidth(360.dp).heightIn(max = 568.dp),
+        ) {
             Column(verticalArrangement = Arrangement.SpaceBetween) {
                 Box(modifier = Modifier.weight(1f, fill = false)) {
                     PickerFigures { DatePicker(state = state, colors = colors) }

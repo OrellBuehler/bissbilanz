@@ -60,7 +60,9 @@ fun AiTaskImageViewer(
     ) {
         CompositionLocalProvider(LocalLedgerColors provides DarkLedgerColors) {
             val pagerState = rememberPagerState(initialPage = initialIndex) { imageUrls.size }
-            Box(modifier = Modifier.fillMaxSize().background(Ledger.colors.ground)) {
+            val gesture = rememberBackGesture()
+            BackGestureHandler(gesture, enabled = true, onBack = onDismiss)
+            Box(modifier = Modifier.backGestureSurface(gesture, fullScreen = true).fillMaxSize().background(Ledger.colors.ground)) {
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                     ZoomableTaskImage(
                         imageUrl = imageUrls[page],

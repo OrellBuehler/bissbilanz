@@ -20,12 +20,16 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -33,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
+import kotlinx.coroutines.launch
+import kotlin.math.min
 
 // The one bottom sheet of the app: ground colour, no drag handle, a hairline along its
 // rounded top edge, a header with Close, the content, and an optional bottom action bar.
@@ -44,6 +50,11 @@ private val SheetShape = RoundedCornerShape(topStart = Dimens.LargeRadius, topEn
  * tint, radius 12 at the top and a hairline along that top edge, so the sheet stays distinct
  * from the dimmed screen in dark mode (where the ground and the scrim are nearly the same).
  * Its content is usually a [LedgerSheetContent], or a custom layout under a [LedgerSheetHeader].
+ *
+ * Back is taken here, not by Material: its sheet stays shrunk after a cancelled back swipe
+ * (Material 3 1.5 animates the shrink away in the job the cancel has just cancelled). The sheet
+ * shrinks toward the bottom of the screen as Material's does, a cancel settles it back, and a
+ * release hides it and then calls [onDismissRequest].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,20 +66,65 @@ fun LedgerBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val edge = Ledger.colors.hairline
+    val gesture = rememberBackGesture()
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.sheetBackGesture(gesture, sheetState),
         sheetState = sheetState,
         shape = SheetShape,
         containerColor = Ledger.colors.ground,
         contentColor = Ledger.colors.ink,
         tonalElevation = 0.dp,
         dragHandle = null,
-        properties = properties,
+        properties =
+            ModalBottomSheetProperties(
+                securePolicy = properties.securePolicy,
+                shouldDismissOnBackPress = false,
+                shouldDismissOnClickOutside = properties.shouldDismissOnClickOutside,
+            ),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().sheetTopEdge(edge), content = content)
+        BackGestureHandler(gesture, enabled = properties.shouldDismissOnBackPress && sheetState.isVisible) {
+            scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().sheetContentBackGesture(gesture).sheetTopEdge(edge),
+            content = content,
+        )
     }
 }
+
+private val SheetShrinkX = 48.dp
+private val SheetShrinkY = 24.dp
+
+private fun GraphicsLayerScope.sheetScaleX(progress: Float) = 1f - min(SheetShrinkX.toPx(), size.width) * progress / size.width
+
+private fun GraphicsLayerScope.sheetScaleY(progress: Float) = 1f - min(SheetShrinkY.toPx(), size.height) * progress / size.height
+
+// Applied outside Material's offset, so the pivot at offset + height is the sheet's bottom edge.
+@OptIn(ExperimentalMaterial3Api::class)
+private fun Modifier.sheetBackGesture(
+    gesture: BackGesture,
+    sheetState: SheetState,
+): Modifier =
+    graphicsLayer {
+        val progress = gesture.progress
+        if (progress > 0f && size.width > 0f && size.height > 0f) {
+            scaleX = sheetScaleX(progress)
+            scaleY = sheetScaleY(progress)
+            transformOrigin = TransformOrigin(0.5f, (sheetState.requireOffset() + size.height) / size.height)
+        }
+    }
+
+// Undoes the sheet's extra vertical shrink, so the content keeps its proportions.
+private fun Modifier.sheetContentBackGesture(gesture: BackGesture): Modifier =
+    graphicsLayer {
+        val progress = gesture.progress
+        if (progress > 0f && size.width > 0f && size.height > 0f) {
+            scaleY = sheetScaleX(progress) / sheetScaleY(progress)
+            transformOrigin = TransformOrigin(0.5f, 0f)
+        }
+    }
 
 /**
  * The hairline along a sheet's top edge, following its rounded corners. Drawn on the sheet's

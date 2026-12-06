@@ -57,6 +57,23 @@ object TestServer {
             .objects()
             .filter { it.getString("name") == name }
 
+    /** One serving of [grams] of the food [foodId], with one cooking step, [step]. */
+    fun createRecipe(
+        name: String,
+        foodId: String,
+        grams: Double,
+        step: String,
+    ): String {
+        val ingredient = JSONObject().put("foodId", foodId).put("quantity", grams).put("servingUnit", "g")
+        val body =
+            JSONObject()
+                .put("name", name)
+                .put("totalServings", 1)
+                .put("ingredients", JSONArray().put(ingredient))
+                .put("steps", JSONArray().put(JSONObject().put("text", step)))
+        return JSONObject(call("POST", "/api/recipes", body)).getJSONObject("recipe").getString("id")
+    }
+
     fun deleteRecipe(id: String) {
         call("DELETE", "/api/recipes/$id?force=true")
     }

@@ -1,6 +1,5 @@
 package com.bissbilanz.android.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +69,8 @@ import com.bissbilanz.android.tips.openHelp
 import com.bissbilanz.android.ui.components.AiTaskImageViewer
 import com.bissbilanz.android.ui.components.AppSnackbarHost
 import com.bissbilanz.android.ui.components.AppTopBar
+import com.bissbilanz.android.ui.components.BackGestureHandler
+import com.bissbilanz.android.ui.components.BackGesturePane
 import com.bissbilanz.android.ui.components.ChatComposer
 import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
@@ -90,6 +91,7 @@ import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.chatRows
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.message
+import com.bissbilanz.android.ui.components.rememberBackGesture
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
@@ -180,7 +182,8 @@ fun ChatScreen(
     }
     val openItem = conversations.orEmpty().firstOrNull { it.id == openId }
     val hasList = conversations.orEmpty().any { it.id != openId || !state.isNew }
-    BackHandler(enabled = openId != null && hasList) { viewModel.close() }
+    val backToList = rememberBackGesture()
+    BackGestureHandler(backToList, enabled = openId != null && hasList, finishBeforeBack = true) { viewModel.close() }
 
     Scaffold(
         topBar = {
@@ -229,7 +232,7 @@ fun ChatScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (openId == null) {
+            val list: @Composable () -> Unit = {
                 ConversationList(
                     conversations = conversations,
                     failed = state.listFailed,
@@ -238,81 +241,86 @@ fun ChatScreen(
                     onDelete = { deleting = it },
                     onRefresh = { viewModel.refreshConversations() },
                 )
+            }
+            if (openId == null) {
+                list()
             } else {
                 val thread = state.thread
-                Column(modifier = Modifier.fillMaxSize()) {
-                    val block = ChatProblems.block(capability)
-                    if (block != null) Banner(stringResource(block.message()), stringResource(R.string.chat_blocked_hint))
-                    if (!noticeSeen) {
-                        ChatPrivacyNotice(
-                            onSeen = chatPrefs::markNoticeSeen,
-                            onPrivacyPolicy = { uriHandler.openUri(PRIVACY_URL) },
-                            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.ListGap),
-                        )
-                    }
-                    if (thread != null && thread.activeRun != null) {
-                        when {
-                            state.followFailed ->
-                                Banner(
-                                    stringResource(R.string.chat_connection_lost),
-                                    null,
-                                    actionLabel = stringResource(R.string.action_retry),
-                                ) {
-                                    viewModel.retryLoad()
-                                }
-                            state.connection == ChatConnection.RECONNECTING -> Banner(stringResource(R.string.chat_reconnecting), null)
+                BackGesturePane(backToList, behind = list, modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        val block = ChatProblems.block(capability)
+                        if (block != null) Banner(stringResource(block.message()), stringResource(R.string.chat_blocked_hint))
+                        if (!noticeSeen) {
+                            ChatPrivacyNotice(
+                                onSeen = chatPrefs::markNoticeSeen,
+                                onPrivacyPolicy = { uriHandler.openUri(PRIVACY_URL) },
+                                modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.ListGap),
+                            )
                         }
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        when {
-                            thread == null && state.threadFailed ->
-                                EmptyState(stringResource(R.string.chat_thread_load_failed), Icons.AutoMirrored.Filled.Chat) {
-                                    SecondaryButton(
-                                        onClick = { viewModel.retryLoad() },
-                                    ) { Text(stringResource(R.string.action_retry), maxLines = 1) }
-                                }
-                            thread == null -> LoadingScreen()
-                            else -> {
-                                val outbox = pending.filter { it.conversationId == openId && it.accepted == null }
-                                val rows =
-                                    remember(thread, outbox) {
-                                        chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns)
+                        if (thread != null && thread.activeRun != null) {
+                            when {
+                                state.followFailed ->
+                                    Banner(
+                                        stringResource(R.string.chat_connection_lost),
+                                        null,
+                                        actionLabel = stringResource(R.string.action_retry),
+                                    ) {
+                                        viewModel.retryLoad()
                                     }
-                                // Keyed so another conversation starts with its own scroll position.
-                                key(openId) {
-                                    ConversationView(
-                                        rows = rows,
-                                        viewModel = viewModel,
-                                        stateDeciding = state.deciding,
-                                        activeRun = thread.activeRun,
-                                        onSuggestion = { suggestion ->
-                                            viewModel.setDraft(suggestion)
-                                            focusRequester.requestFocus()
-                                        },
-                                        onOpenPhoto = { urls, index -> gallery = urls to index },
-                                    )
+                                state.connection == ChatConnection.RECONNECTING -> Banner(stringResource(R.string.chat_reconnecting), null)
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            when {
+                                thread == null && state.threadFailed ->
+                                    EmptyState(stringResource(R.string.chat_thread_load_failed), Icons.AutoMirrored.Filled.Chat) {
+                                        SecondaryButton(
+                                            onClick = { viewModel.retryLoad() },
+                                        ) { Text(stringResource(R.string.action_retry), maxLines = 1) }
+                                    }
+                                thread == null -> LoadingScreen()
+                                else -> {
+                                    val outbox = pending.filter { it.conversationId == openId && it.accepted == null }
+                                    val rows =
+                                        remember(thread, outbox) {
+                                            chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns)
+                                        }
+                                    // Keyed so another conversation starts with its own scroll position.
+                                    key(openId) {
+                                        ConversationView(
+                                            rows = rows,
+                                            viewModel = viewModel,
+                                            stateDeciding = state.deciding,
+                                            activeRun = thread.activeRun,
+                                            onSuggestion = { suggestion ->
+                                                viewModel.setDraft(suggestion)
+                                                focusRequester.requestFocus()
+                                            },
+                                            onOpenPhoto = { urls, index -> gallery = urls to index },
+                                        )
+                                    }
                                 }
                             }
                         }
+                        ChatComposer(
+                            text = draft,
+                            onTextChange = {
+                                draft = it
+                                viewModel.updateDraft(it.text)
+                            },
+                            attachments = attachments,
+                            photoRoom = photoRoom,
+                            onAttach = viewModel::attach,
+                            onRemoveAttachment = viewModel::removeAttachment,
+                            canSend = viewModel.canSend(draft.text) && thread != null,
+                            working = state.activeRunWorking,
+                            stopping = state.stopping,
+                            enabled = block == null && thread != null,
+                            onSend = viewModel::send,
+                            onStop = viewModel::stop,
+                            focusRequester = focusRequester,
+                        )
                     }
-                    ChatComposer(
-                        text = draft,
-                        onTextChange = {
-                            draft = it
-                            viewModel.updateDraft(it.text)
-                        },
-                        attachments = attachments,
-                        photoRoom = photoRoom,
-                        onAttach = viewModel::attach,
-                        onRemoveAttachment = viewModel::removeAttachment,
-                        canSend = viewModel.canSend(draft.text) && thread != null,
-                        working = state.activeRunWorking,
-                        stopping = state.stopping,
-                        enabled = block == null && thread != null,
-                        onSend = viewModel::send,
-                        onStop = viewModel::stop,
-                        focusRequester = focusRequester,
-                    )
                 }
             }
         }
