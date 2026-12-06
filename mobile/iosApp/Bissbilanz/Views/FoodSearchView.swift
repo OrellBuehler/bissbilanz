@@ -325,6 +325,7 @@ struct FoodSearchView: View {
                 LedgerIconGlyph(systemImage: "ellipsis")
             }
             .accessibilityLabel(L10n.more)
+            .accessibilityIdentifier("foods.overflow")
 
             Menu {
                 Button {
