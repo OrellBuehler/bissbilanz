@@ -79,3 +79,15 @@ export const servingCaption = (item: LogFoodItem): string =>
 	]
 		.filter(Boolean)
 		.join(' · ');
+
+/** The entry logging `servings` of a food or recipe row into a meal of a day. */
+export const entryRequest = (
+	item: Pick<LogFoodItem, 'kind' | 'id'>,
+	target: { mealType: string; date: string; servings: number; eatenAt?: string }
+) => ({
+	...(item.kind === 'recipe' ? { recipeId: item.id } : { foodId: item.id }),
+	mealType: target.mealType,
+	servings: target.servings,
+	date: target.date,
+	eatenAt: target.eatenAt
+});

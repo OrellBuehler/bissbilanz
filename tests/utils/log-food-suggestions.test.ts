@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import * as runtime from '$lib/paraglide/runtime';
 import {
-	budgetCandidates,
+	fitAdd,
+	fitCandidates,
 	fitCaption,
 	fitSuggestions,
 	type HistoryEntry
 } from '$lib/components/entries/log-food/suggestions';
-import type { LogFoodItem } from '$lib/components/entries/log-food/items';
+import { entryRequest, type LogFoodItem } from '$lib/components/entries/log-food/items';
 import type { BudgetSuggestion } from '$lib/utils/budget-suggestions';
 
 const item = (key: string, overrides: Partial<LogFoodItem> = {}): LogFoodItem => {
@@ -28,9 +29,11 @@ const item = (key: string, overrides: Partial<LogFoodItem> = {}): LogFoodItem =>
 	};
 };
 
+let nextId = 0;
 const logged = (key: string, servings: number, date: string, createdAt: string | null = null) => {
 	const [kind, id] = key.split(':');
 	return {
+		id: `entry-${nextId++}`,
 		foodId: kind === 'food' ? id : null,
 		recipeId: kind === 'recipe' ? id : null,
 		servings,
@@ -49,7 +52,11 @@ describe('Log food suggestion candidates', () => {
 			logged('recipe:chili', 2, '2026-06-04')
 		];
 
-		const candidates = budgetCandidates([item('food:skyr'), item('recipe:chili')], history);
+		const candidates = fitCandidates(
+			'2026-06-10',
+			[item('food:skyr'), item('recipe:chili')],
+			history
+		);
 
 		// 1 and 1.5 were each logged twice; 1.5 was the latest.
 		expect(candidates).toEqual([
@@ -69,7 +76,8 @@ describe('Log food suggestion candidates', () => {
 	});
 
 	test('without history the recents amount stands in, else one serving', () => {
-		const candidates = budgetCandidates(
+		const candidates = fitCandidates(
+			'2026-06-10',
 			[item('food:recent', { lastServings: 2.5 }), item('food:favorite')],
 			[]
 		);
@@ -81,7 +89,8 @@ describe('Log food suggestion candidates', () => {
 	});
 
 	test('online hits, unknown nutrition and repeats are left out; missing macros count as zero', () => {
-		const candidates = budgetCandidates(
+		const candidates = fitCandidates(
+			'2026-06-10',
 			[
 				item('catalog:c1', { calories: null }),
 				item('off:123', { calories: 50 }),
@@ -89,7 +98,12 @@ describe('Log food suggestion candidates', () => {
 				item('food:bare', { protein: null, carbs: null, fat: null, fiber: null }),
 				item('food:bare', { calories: 999 })
 			],
-			[logged('food:bare', 1, '2026-06-01'), { ...logged('food:x', 1, '2026-06-01'), foodId: null }]
+			[
+				logged('food:bare', 1, '2026-06-01'),
+				{ ...logged('food:x', 1, '2026-06-01'), foodId: null },
+				logged('food:bare', 2, '2026-03-12'),
+				logged('food:bare', 2, '2026-03-12')
+			]
 		);
 
 		expect(candidates).toEqual([
@@ -100,6 +114,81 @@ describe('Log food suggestion candidates', () => {
 				logCount: 1
 			}
 		]);
+	});
+
+	test('a timestamp that does not parse counts as unknown', () => {
+		const candidates = fitCandidates(
+			'2026-06-10',
+			[item('food:skyr')],
+			[
+				logged('food:skyr', 2, '2026-06-05', 'not a time'),
+				logged('food:skyr', 1, '2026-06-05', '2026-06-05T08:00:00Z')
+			]
+		);
+
+		expect(candidates[0].usualServings).toBe(1);
+	});
+});
+
+describe('Fits what is left add', () => {
+	test('"+" logs the proposed amount of that food into the meal and day it is given', () => {
+		const fit = {
+			item: item('food:skyr', { lastServings: 1 }),
+			suggestion: {
+				key: 'food:skyr',
+				servings: 1.5,
+				calories: 147,
+				protein: 24,
+				carbs: 9,
+				fat: 0.3,
+				fiber: 0,
+				helps: 'protein' as const
+			}
+		};
+		const add = fitAdd(fit);
+
+		expect(add.item.key).toBe('fits:food:skyr');
+		expect(add.item.lastServings).toBe(1.5);
+		expect(
+			entryRequest(add.item, { mealType: 'Dinner', date: '2026-06-10', servings: add.servings })
+		).toEqual({
+			foodId: 'skyr',
+			mealType: 'Dinner',
+			servings: 1.5,
+			date: '2026-06-10',
+			eatenAt: undefined
+		});
+	});
+
+	test('a recipe is logged as a recipe', () => {
+		const add = fitAdd({
+			item: item('recipe:chili'),
+			suggestion: {
+				key: 'recipe:chili',
+				servings: 0.75,
+				calories: 300,
+				protein: 20,
+				carbs: 30,
+				fat: 10,
+				fiber: 5,
+				helps: null
+			}
+		});
+
+		expect(
+			entryRequest(add.item, {
+				mealType: 'Lunch',
+				date: '2026-06-10',
+				servings: add.servings,
+				eatenAt: '2026-06-10T11:30:00.000Z'
+			})
+		).toEqual({
+			recipeId: 'chili',
+			mealType: 'Lunch',
+			servings: 0.75,
+			date: '2026-06-10',
+			eatenAt: '2026-06-10T11:30:00.000Z'
+		});
 	});
 });
 

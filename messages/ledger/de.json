@@ -91,5 +91,5 @@
 	"ledger_fits_carbs": "+{value} g Kohlenhydrate",
 	"ledger_fits_fat": "+{value} g Fett",
 	"ledger_fits_fiber": "+{value} g Ballaststoffe",
-	"ledger_fits_add": "{amount} {name} hinzufügen"
+	"ledger_fits_add": "{name} hinzufügen ({amount})"
 }

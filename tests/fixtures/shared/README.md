@@ -10,7 +10,7 @@ Behaviour implemented on more than one platform (web TS, Kotlin shared module, S
 | `budget-suggestions.json`  | same                                                | same                                                | `SharedFixtureTests.budgetSuggestions`  |
 | `conflict-resolution.json` | `tests/shared-fixtures/conflict-resolution.test.ts` | `SharedSyncFixturesTest` (real `SyncManager` drain) | `SharedFixtureTests.conflictResolution` |
 
-`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed). Edit a file, then run all three suites.
+`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed; the `budgetCandidates` cases of `budget-suggestions` were worked out by hand and then checked against all three). Edit a file, then run all three suites.
 
 ### Sync scenarios
 

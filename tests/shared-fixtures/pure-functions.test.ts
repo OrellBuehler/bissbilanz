@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { classifyGoalOutcome, summarizeGoalAdherence } from '$lib/analytics/goal-adherence';
 import { adjustCalorieGoalForActivity, adjustGoalsForActivity } from '$lib/utils/activity-goals';
-import { suggestForRemainingBudget, usualServings } from '$lib/utils/budget-suggestions';
+import {
+	budgetCandidates,
+	suggestForRemainingBudget,
+	usualServings
+} from '$lib/utils/budget-suggestions';
 import { convertQuantityForMacros, type ServingUnit } from '$lib/units';
 import {
 	caloriesPerHundredGrams,
@@ -96,6 +100,8 @@ function run(c: FixtureCase): unknown {
 			return suggestForRemainingBudget(i as Parameters<typeof suggestForRemainingBudget>[0]);
 		case 'usualServings':
 			return usualServings(i.newestFirst);
+		case 'budgetCandidates':
+			return budgetCandidates(i.today, i.items, i.history);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}

@@ -1,5 +1,6 @@
 import type { Goals } from '$lib/utils/insights';
 import { adjustGoalsForActivity, type ActivityAdjustmentOptions } from '$lib/utils/activity-goals';
+import { shiftDate } from '$lib/utils/dates';
 
 export type BudgetMacros = {
 	calories: number;
@@ -24,6 +25,22 @@ export type BudgetSuggestion = BudgetMacros & {
 	helps: BudgetMacro | null;
 };
 
+/** A food or recipe Log food lists; `lastServings` is the amount last logged, where known. */
+export type BudgetPoolItem = {
+	key: string;
+	perServing: BudgetMacros;
+	lastServings: number | null;
+};
+
+/** One diary entry; `loggedAt` is when it was logged, in epoch milliseconds. */
+export type BudgetHistoryEntry = {
+	id: string;
+	key: string;
+	servings: number;
+	date: string;
+	loggedAt: number | null;
+};
+
 export type BudgetSuggestionInput = {
 	date: string;
 	today: string;
@@ -39,6 +56,8 @@ export type BudgetSuggestionInput = {
 
 export const MIN_REMAINING_KCAL = 100;
 export const BUDGET_SUGGESTION_LIMIT = 3;
+/** How many days of the diary, today included, say what the user logs and how much of it. */
+export const BUDGET_HISTORY_DAYS = 90;
 
 const PORTIONS = [1, 0.75, 0.5];
 const PROTEIN_BEHIND_WEIGHT = 2;
@@ -76,6 +95,50 @@ export function usualServings(newestFirst: number[]): number | null {
 }
 
 const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The first day of the history window that ends on `today`. */
+export const budgetHistoryStart = (today: string) => shiftDate(today, 1 - BUDGET_HISTORY_DAYS);
+
+const newestFirst = (a: BudgetHistoryEntry, b: BudgetHistoryEntry) =>
+	compareKeys(b.date, a.date) ||
+	(b.loggedAt ?? -Infinity) - (a.loggedAt ?? -Infinity) ||
+	compareKeys(b.id, a.id);
+
+/**
+ * The suggestion candidates: each item once, the first time it is listed,
+ * with the amount the user logs most often in the history window and how many
+ * times they logged it there. Without history in the window the item's last
+ * amount stands in, else one serving.
+ */
+export function budgetCandidates(
+	today: string,
+	items: BudgetPoolItem[],
+	history: BudgetHistoryEntry[]
+): BudgetCandidate[] {
+	const start = budgetHistoryStart(today);
+	const logged = new Map<string, BudgetHistoryEntry[]>();
+	for (const entry of history) {
+		if (entry.date < start || entry.date > today) continue;
+		const entries = logged.get(entry.key);
+		if (entries) entries.push(entry);
+		else logged.set(entry.key, [entry]);
+	}
+	const seen = new Set<string>();
+	const candidates: BudgetCandidate[] = [];
+	for (const item of items) {
+		if (seen.has(item.key)) continue;
+		seen.add(item.key);
+		const entries = (logged.get(item.key) ?? []).sort(newestFirst);
+		const last = item.lastServings !== null && item.lastServings > 0 ? item.lastServings : null;
+		candidates.push({
+			key: item.key,
+			perServing: item.perServing,
+			usualServings: usualServings(entries.map((entry) => entry.servings)) ?? last ?? 1,
+			logCount: entries.length
+		});
+	}
+	return candidates;
+}
 
 /**
  * Foods and recipes from the user's own history that fit what is left of
