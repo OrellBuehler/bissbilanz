@@ -197,6 +197,13 @@ Web Push (logging and supplement reminders in the PWA) is optional: set `VAPID_P
 Notifications section appears in Settings. Leave them unset and the feature stays hidden.
 Rotating the public key invalidates existing browser subscriptions.
 
+WidgetKit push updates (the server reloads the iOS widgets after a change made on the web,
+another device or by an assistant) are optional too: set `APNS_KEY_ID`, `APNS_TEAM_ID`,
+`APNS_PRIVATE_KEY` (the contents of an APNs `.p8` auth key) and `APNS_BUNDLE_ID` (the iOS
+app's bundle id) together. Unset, the server sends nothing and logs that once at startup; the
+widgets still fetch the day themselves on their own refresh. Deploy the server before the iOS
+build that registers widgets.
+
 Android:
 
 ```bash

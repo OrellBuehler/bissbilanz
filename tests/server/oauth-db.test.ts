@@ -84,6 +84,7 @@ const {
 	refreshAccessToken,
 	validateAccessToken,
 	revokeClientTokens,
+	revokeTokenFamilyById,
 	cleanupExpiredOAuthData
 } = await import('$lib/server/oauth');
 
@@ -707,6 +708,36 @@ describe('oauth-db', () => {
 			expect(await validateAccessToken('access-token')).toBeTruthy();
 
 			expect(getCalls().some((c) => c.method === 'update')).toBe(false);
+		});
+
+		test('reports the token family, or the row itself for a token issued before families', async () => {
+			const row = {
+				id: 'token-123',
+				userId: TEST_USER.id,
+				clientId: 'test-client',
+				scopes: ['mcp:access'],
+				accessTokenUsedAt: new Date()
+			};
+			setResult({ ...row, familyId: 'family-1' });
+			expect((await validateAccessToken('access-token'))?.familyId).toBe('family-1');
+
+			setResult({ ...row, familyId: null });
+			expect((await validateAccessToken('access-token'))?.familyId).toBe('token-123');
+		});
+	});
+
+	describe('revokeTokenFamilyById', () => {
+		test('deletes every token of the family', async () => {
+			setResult([]);
+			await revokeTokenFamilyById('family-1');
+			expect(getCalls().map((c) => c.method)).toEqual(['delete', 'where']);
+		});
+
+		test('runs inside a given transaction', async () => {
+			const tx = { delete: vi.fn(() => ({ where: vi.fn(async () => []) })) };
+			await revokeTokenFamilyById('family-1', tx as never);
+			expect(tx.delete).toHaveBeenCalledTimes(1);
+			expect(getCalls()).toEqual([]);
 		});
 	});
 

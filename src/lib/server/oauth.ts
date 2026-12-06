@@ -36,6 +36,8 @@ export const SCOPE_API_ACCESS = 'mcp:access';
 /** Lets a bearer token delete, export or import the account. First-party mobile apps only. */
 export const SCOPE_ACCOUNT_MANAGE = 'account:manage';
 export const FIRST_PARTY_SCOPES = [SCOPE_API_ACCESS, SCOPE_ACCOUNT_MANAGE];
+/** Lets a bearer token read the widget summary and nothing else (the iOS widget extension). */
+export const SCOPE_WIDGETS_READ = 'widgets:read';
 
 export function generateToken(bytes: number = 32): string {
 	return randomBytes(bytes).toString('base64url');
@@ -400,13 +402,20 @@ function familyIdOf(row: { id: string; familyId: string | null }): string {
 	return row.familyId ?? row.id;
 }
 
-function familyFilter(row: { id: string; familyId: string | null }) {
-	const familyId = familyIdOf(row);
+function familyIdFilter(familyId: string) {
 	return or(eq(oauthTokens.familyId, familyId), eq(oauthTokens.id, familyId));
+}
+
+function familyFilter(row: { id: string; familyId: string | null }) {
+	return familyIdFilter(familyIdOf(row));
 }
 
 async function revokeTokenFamily(tx: Tx, row: { id: string; familyId: string | null }) {
 	await tx.delete(oauthTokens).where(familyFilter(row));
+}
+
+export async function revokeTokenFamilyById(familyId: string, conn?: Tx): Promise<void> {
+	await (conn ?? getDB()).delete(oauthTokens).where(familyIdFilter(familyId));
 }
 
 /**
@@ -535,7 +544,7 @@ export async function refreshAccessToken(
 
 export async function validateAccessToken(
 	token: string
-): Promise<{ userId: string; clientId: string; scopes: string[] } | undefined> {
+): Promise<{ userId: string; clientId: string; scopes: string[]; familyId: string } | undefined> {
 	const db = getDB();
 
 	const tokenHash = hashAccessToken(token);
@@ -561,7 +570,8 @@ export async function validateAccessToken(
 	return {
 		userId: tokenRecord.userId,
 		clientId: tokenRecord.clientId,
-		scopes: tokenRecord.scopes
+		scopes: tokenRecord.scopes,
+		familyId: familyIdOf(tokenRecord)
 	};
 }
 

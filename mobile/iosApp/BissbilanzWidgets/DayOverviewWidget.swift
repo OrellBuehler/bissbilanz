@@ -12,6 +12,7 @@ struct DayOverviewWidget: Widget {
         .configurationDisplayName(strings.dayOverviewWidgetDisplayName)
         .description(strings.dayOverviewWidgetDescription)
         .supportedFamilies(Self.supportedFamilies)
+        .bissbilanzPushUpdates()
     }
 
     /// `.systemExtraLargePortrait` is new in iOS/iPadOS 27 (WWDC26 "WidgetKit

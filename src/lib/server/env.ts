@@ -89,6 +89,26 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
 	if (appleSet.length > 0 && appleSet.length < appleVars.length) {
 		problems.push(`${appleVars.join(', ')} must be set together (or all left unset)`);
 	}
+	// Widget push (APNs) is all-or-nothing as well; unset keeps the sender asleep.
+	const apnsVars = ['APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_PRIVATE_KEY', 'APNS_BUNDLE_ID'];
+	const apnsSet = apnsVars.filter((key) => env[key]?.trim());
+	if (apnsSet.length > 0 && apnsSet.length < apnsVars.length) {
+		problems.push(`${apnsVars.join(', ')} must be set together (or all left unset)`);
+	}
+	for (const key of ['APNS_KEY_ID', 'APNS_TEAM_ID']) {
+		const value = env[key]?.trim();
+		if (value && !/^[A-Z0-9]{10}$/.test(value)) {
+			problems.push(`${key} must be the 10-character identifier from the developer account`);
+		}
+	}
+	const apnsKey = env.APNS_PRIVATE_KEY?.trim();
+	if (apnsKey && !apnsKey.includes('-----BEGIN PRIVATE KEY-----')) {
+		problems.push('APNS_PRIVATE_KEY must be the contents of the .p8 key file');
+	}
+	const apnsBundle = env.APNS_BUNDLE_ID?.trim();
+	if (apnsBundle && !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(apnsBundle)) {
+		problems.push('APNS_BUNDLE_ID must be the iOS app bundle id, such as com.example.app');
+	}
 	const claudeModel = env.CLAUDE_MODEL?.trim();
 	if (claudeModel?.startsWith(OPENROUTER_MODEL_PREFIX)) {
 		if (!isOpenRouterModelId(claudeModel)) {
@@ -198,6 +218,14 @@ export const config = {
 		publicKey: process.env.VAPID_PUBLIC_KEY?.trim(),
 		privateKey: process.env.VAPID_PRIVATE_KEY?.trim(),
 		subject: process.env.VAPID_SUBJECT?.trim()
+	},
+	// WidgetKit push updates (optional): without the key, widget installations still
+	// register but nothing is sent to APNs.
+	apns: {
+		keyId: process.env.APNS_KEY_ID?.trim() || undefined,
+		teamId: process.env.APNS_TEAM_ID?.trim() || undefined,
+		privateKey: process.env.APNS_PRIVATE_KEY?.trim() || undefined,
+		bundleId: process.env.APNS_BUNDLE_ID?.trim() || undefined
 	},
 	// Claude (optional): no API key keeps the feature off everywhere. Budgets are
 	// validated at startup by validateEnv, so the fallbacks only cover unset vars.

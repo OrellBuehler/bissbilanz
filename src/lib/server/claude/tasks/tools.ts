@@ -35,6 +35,7 @@ import { completeByModel, dismissByModel, type OutcomeContext } from './outcomes
 import { ledgerGetOrCreate, loadRun, transitionFenced, withFence } from './runs';
 import { checkAgainstOff, offHintOf, servingHint, type OffHint } from './serving';
 import { recordTaskFoods } from './task-scope';
+import { notifyWidgetChange } from '../../widgets/notify';
 import type { Fence, Proposal, ProposalItem, TaskMode, TaskOutcome } from './types';
 
 export const TOOL_RESULT_MAX_CHARS = 8000;
@@ -743,6 +744,7 @@ async function logFood(input: LogInput, ctx: TaskToolContext): Promise<unknown> 
 		return { entryId };
 	});
 	ctx.seen.set(hash, occurrence + 1);
+	if (!('alreadyLogged' in result)) notifyWidgetChange(ctx.userId);
 	return result;
 }
 

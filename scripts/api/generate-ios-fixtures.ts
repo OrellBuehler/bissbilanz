@@ -103,7 +103,9 @@ const SCHEMA_NAMES: string[] = [
 	'ChatEvent',
 	'ChatRunResponse',
 	'ChatActionDecisionResponse',
-	'ChatErrorResponse'
+	'ChatErrorResponse',
+	'WidgetInstallationResponse',
+	'WidgetSummaryResponse'
 ];
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');

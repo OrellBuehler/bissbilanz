@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<NumText text={m.privacy_effective_date({ date: 'November 21, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'December 6, 2026' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">
@@ -251,6 +251,18 @@
 				notification content leaves your phone.
 			</p>
 			<p class="mb-6">
+				On iOS 26 and later, the server can refresh the iOS app's Home Screen and Lock Screen
+				widgets when your data changes on the web, on another device or through an assistant. For
+				this the app stores a widget push token (an address Apple's push service issues for the
+				widgets on your device) with your account, and the server sends Apple a message that only
+				says the widgets' data changed; none of your data is in it. The widgets then load the day's
+				totals from the server with a sign-in of their own that can only read them (and remove this
+				device's registration). The token is deleted when you sign out (if your phone is offline at
+				that moment, the next time the app reaches the server), when you delete your account, when
+				Apple reports it no longer valid, and after 60 days without the app checking in. An account
+				keeps the registrations of its 10 most recently used devices.
+			</p>
+			<p class="mb-6">
 				If you enable reminders in the web app (including when it's installed to your home screen),
 				it uses your browser's Web Push service to deliver them, which requires storing a delivery
 				endpoint and keys for your browser install. The reminder text is encrypted before it is
@@ -295,6 +307,13 @@
 					is the only one Bissbilanz ever sees. In the iOS app this runs natively on your device; on
 					the web and on Android it goes through Apple's sign-in page. Their privacy policy is
 					available at
+					<a href="https://www.apple.com/legal/privacy/" class="underline">apple.com</a>.
+				</li>
+				<li>
+					<strong>Apple Push Notification service (widget updates, iOS):</strong> Receives the
+					widget push token of your device and a signal that your widgets' data changed, so iOS
+					reloads them. No personal data and none of your entries are sent. Apple's privacy policy
+					is available at
 					<a href="https://www.apple.com/legal/privacy/" class="underline">apple.com</a>.
 				</li>
 				<li>
