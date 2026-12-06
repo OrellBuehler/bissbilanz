@@ -2,10 +2,15 @@ package com.bissbilanz.android.navigation
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.createGraph
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,6 +37,7 @@ class TabNavigationTest {
 
     private fun navController(): TestNavHostController {
         val navController = TestNavHostController(context)
+        navController.setViewModelStore(ViewModelStore())
         navController.navigatorProvider.addNavigator(ComposeNavigator())
         navController.graph =
             navController.createGraph(startDestination = Screen.Dashboard.route) {
@@ -99,6 +105,72 @@ class TabNavigationTest {
 
         assertEquals(listOf("settings", "sleep"), nav.topRoutes())
         assertFalse(NavTabs.isTabRoot(nav.currentDestination?.route, visibleTabs))
+    }
+
+    private fun TestNavHostController.routes(): List<String> = currentBackStack.value.mapNotNull { it.destination.route }
+
+    private fun NavBackStackEntry.reselected(): Boolean = runBlocking { withTimeoutOrNull(100) { tabReselections().first() } } != null
+
+    @Test
+    fun aTapOnTodayLeavesTheScreenPushedOnIt() {
+        val nav = navController()
+        nav.openDestination("chat", barRoutes)
+
+        nav.tapTab("dashboard", barRoutes)
+
+        assertEquals(listOf("dashboard"), nav.routes())
+    }
+
+    @Test
+    fun aTapOnTheTabOnScreenGoesBackToItsRoot() {
+        val nav = navController()
+        nav.tapTab("foods", barRoutes)
+        nav.navigate("food/apple")
+        nav.navigate("food/pear")
+
+        nav.tapTab("foods", barRoutes)
+
+        assertEquals(listOf("dashboard", "foods"), nav.routes())
+    }
+
+    @Test
+    fun aTapOnMoreGoesBackToMore() {
+        val nav = navController()
+        nav.tapTab("settings", barRoutes)
+        nav.openDestination("reminders", barRoutes)
+
+        nav.tapTab("settings", barRoutes)
+
+        assertEquals(listOf("dashboard", "settings"), nav.routes())
+    }
+
+    @Test
+    fun aTapOnAnotherTabStillKeepsEachTabsBackStack() {
+        val nav = navController()
+        nav.tapTab("foods", barRoutes)
+        nav.navigate("food/apple")
+
+        nav.tapTab("dashboard", barRoutes)
+        assertEquals(listOf("dashboard"), nav.routes())
+
+        nav.tapTab("foods", barRoutes)
+        assertEquals(listOf("dashboard", "foods", "food/{foodId}"), nav.routes())
+    }
+
+    @Test
+    fun onlyATapOnTheTabOnScreenReachesItsRoot() {
+        val nav = navController()
+        nav.tapTab("foods", barRoutes)
+        val foods = checkNotNull(nav.currentBackStackEntry)
+        assertFalse(foods.reselected(), "switching to a tab is not a tap on it")
+
+        nav.navigate("food/apple")
+        nav.tapTab("foods", barRoutes)
+        assertTrue(foods.reselected())
+        assertFalse(foods.reselected(), "a tap is delivered once")
+
+        nav.tapTab("foods", barRoutes)
+        assertTrue(foods.reselected(), "a tap on the root itself reaches it too")
     }
 
     /**

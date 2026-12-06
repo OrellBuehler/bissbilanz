@@ -38,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -103,6 +104,8 @@ import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatStatus
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -112,13 +115,15 @@ private const val PRIVACY_URL = "https://bissbilanz.orellbuehler.ch/privacy"
 
 /**
  * The assistant chat: the list of conversations, or the one that is open. Needs an account;
- * in Local mode it only says so, even when reached through a stale link or tab.
+ * in Local mode it only says so, even when reached through a stale link or tab. On the bar, a
+ * tap on its own tab ([tabReselections]) goes back to the list as back does.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     navController: NavController,
     showBack: Boolean = false,
+    tabReselections: Flow<Unit> = emptyFlow(),
 ) {
     val appModeManager: AppModeManager = koinInject()
     val mode by appModeManager.mode.collectAsStateWithLifecycle()
@@ -183,7 +188,12 @@ fun ChatScreen(
     val openItem = conversations.orEmpty().firstOrNull { it.id == openId }
     val hasList = conversations.orEmpty().any { it.id != openId || !state.isNew }
     val backToList = rememberBackGesture()
-    BackGestureHandler(backToList, enabled = openId != null && hasList, finishBeforeBack = true) { viewModel.close() }
+    val canGoBackToList = openId != null && hasList
+    BackGestureHandler(backToList, enabled = canGoBackToList, finishBeforeBack = true) { viewModel.close() }
+    val currentCanGoBackToList by rememberUpdatedState(canGoBackToList)
+    LaunchedEffect(tabReselections) {
+        tabReselections.collect { if (currentCanGoBackToList) viewModel.close() }
+    }
 
     Scaffold(
         topBar = {
