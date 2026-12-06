@@ -15,6 +15,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +46,7 @@ class AppFunctionsRowTest {
             .commit()
     }
 
-    private fun access() = AppFunctionsAccess(context, reporter, CoroutineScope(Dispatchers.Unconfined))
+    private fun access() = AppFunctionsAccess(context, reporter, CoroutineScope(Dispatchers.Unconfined), flowOf(true))
 
     @Test
     fun isOnByDefaultAndSwitchesTheDeviceSetting() {
@@ -62,17 +63,6 @@ class AppFunctionsRowTest {
         composeTestRule.onNodeWithText(toggle).performClick()
 
         assertTrue(access.preferences.enabled)
-        verify(exactly = 0) { reporter.captureException(any()) }
-    }
-
-    @Test
-    fun isNotOfferedBeforeAndroid16() {
-        val access = access()
-        access.preferences.enabled = false
-
-        access.reapply()
-
-        assertFalse(access.available)
         verify(exactly = 0) { reporter.captureException(any()) }
     }
 }

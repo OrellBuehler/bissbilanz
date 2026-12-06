@@ -27,6 +27,7 @@ import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
 import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.caseInsensitiveNamePattern
 import com.bissbilanz.util.catalogLabels
 import com.bissbilanz.util.changes
 import com.bissbilanz.util.changesEntries
@@ -922,6 +923,16 @@ class FoodRepository(
             .executeAsList()
             .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
     }
+
+    /** Every cached food named exactly [name], ignoring case (beyond ASCII too); unlike [searchFoodsCached] without a row limit. */
+    suspend fun foodsNamedCached(name: String): List<Food> =
+        withContext(ioDispatcher) {
+            db.userDataDatabaseQueries
+                .selectFoodsNamed(caseInsensitiveNamePattern(name))
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<Food>(it.jsonData) }
+                .filter { it.name.equals(name, ignoreCase = true) }
+        }
 
     /**
      * Looks up a barcode in Open Food Facts: via the backend proxy when synced, via

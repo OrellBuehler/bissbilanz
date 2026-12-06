@@ -21,6 +21,7 @@ import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
 import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.RecipeField
+import com.bissbilanz.util.caseInsensitiveNamePattern
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
@@ -336,6 +337,16 @@ class RecipeRepository(
                 .mapNotNull { json.decodeOrNull<RecipeDetail>(it.jsonData) }
         }
     }
+
+    /** Every cached recipe named exactly [name], ignoring case (beyond ASCII too). */
+    suspend fun recipesNamedCached(name: String): List<RecipeDetail> =
+        withContext(Dispatchers.IO) {
+            db.userDataDatabaseQueries
+                .selectRecipesNamed(caseInsensitiveNamePattern(name))
+                .executeAsList()
+                .mapNotNull { json.decodeOrNull<RecipeDetail>(it.jsonData) }
+                .filter { it.name.equals(name, ignoreCase = true) }
+        }
 
     suspend fun deleteRecipe(id: String) {
         @Suppress("NAME_SHADOWING")

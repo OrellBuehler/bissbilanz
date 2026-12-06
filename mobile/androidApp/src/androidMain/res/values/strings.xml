@@ -370,7 +370,7 @@
 
     <!-- App Functions: assistants built into Android (Android 16+) -->
     <string name="app_functions_toggle">Assistant on this phone</string>
-    <string name="app_functions_toggle_desc">Lets assistants built into Android, such as Gemini, read today\'s totals and log food, water, weight and fasts for you</string>
+    <string name="app_functions_toggle_desc">Lets assistants that Android allows to act in your apps, such as Gemini, read today\'s totals and log food, water, weight and fasts for you</string>
     <string name="app_functions_display_description">Read today\'s calories and macros, find your foods and log food, water, weight and fasts in your Bissbilanz diary.</string>
 
     <!-- Connect an assistant -->

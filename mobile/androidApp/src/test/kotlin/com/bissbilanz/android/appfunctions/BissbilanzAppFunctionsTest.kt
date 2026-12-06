@@ -10,10 +10,15 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.screenshots.ScreenshotApp
 import com.bissbilanz.android.screenshots.SeededApp
+import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.api.generated.model.DayProperties
+import com.bissbilanz.api.generated.model.DayPropertiesSet
+import com.bissbilanz.api.generated.model.PreferencesUpdate.FavoriteMealAssignmentMode
 import com.bissbilanz.api.generated.model.RecipeIngredientInput
 import com.bissbilanz.api.generated.model.ServingUnit
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.FoodCreate
@@ -31,7 +36,11 @@ import com.bissbilanz.sync.SyncQueue
 import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.json.Json
@@ -39,21 +48,27 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The functions against the real app graph in Local mode (or Synced, offline) on an empty diary,
- * with the clock stopped at Monday 30 Nov 2026 20:30 in Zurich ([SeededApp]). Called directly, so
- * an omitted parameter is passed as the null the App Functions library delivers for it.
+ * The functions against the real app graph in Local mode, or signed in with the server stubbed
+ * (`signedIn()`), with the clock stopped at Monday 30 Nov 2026 20:30 in Zurich ([SeededApp]).
+ * Called directly, so an omitted parameter is passed as the null the App Functions library
+ * delivers for it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31], application = ScreenshotApp::class)
@@ -64,21 +79,39 @@ class BissbilanzAppFunctionsTest {
     private val koin get() = GlobalContext.get()
     private var enabled = true
     private var signedIn = true
+    private val api = mockk<BissbilanzApi>(relaxed = true)
 
-    private val functions by lazy {
-        BissbilanzAppFunctions(
-            entryRepository = koin.get(),
-            foodRepository = koin.get(),
-            recipeRepository = koin.get(),
-            weightRepository = koin.get(),
-            goalsRepository = koin.get(),
-            preferencesRepository = koin.get(),
-            fastingManager = koin.get(),
-            errorReporter = koin.get(),
-            enabled = { enabled },
-            signedIn = { signedIn },
-        )
+    private fun appFunctions(
+        entryRepository: EntryRepository = koin.get(),
+        errorReporter: ErrorReporter = koin.get(),
+        onDayPropertiesChanged: (String) -> Unit = {},
+        refreshTimeout: Duration = BissbilanzAppFunctions.REFRESH_TIMEOUT,
+    ) = BissbilanzAppFunctions(
+        entryRepository = entryRepository,
+        foodRepository = koin.get(),
+        recipeRepository = koin.get(),
+        weightRepository = koin.get(),
+        goalsRepository = koin.get(),
+        preferencesRepository = koin.get(),
+        fastingManager = koin.get(),
+        errorReporter = errorReporter,
+        enabled = { enabled },
+        signedIn = { signedIn },
+        onDayPropertiesChanged = onDayPropertiesChanged,
+        refreshTimeout = refreshTimeout,
+    )
+
+    private val functions by lazy { appFunctions() }
+
+    /** Synced mode against a stubbed server; call it before anything reads the repositories. */
+    private fun signedIn() {
+        coEvery { api.getEntries(any()) } returns emptyList()
+        coEvery { api.getDayProperties(any()) } returns null
+        loadKoinModules(module { single<BissbilanzApi> { api } })
+        koin.get<AppModeManager>().setMode(AppMode.SYNCED)
     }
+
+    private fun day(waterMl: Int) = DayProperties(TODAY, false, null, waterMl, null, null, null)
 
     private suspend fun food(
         name: String,
@@ -118,16 +151,18 @@ class BissbilanzAppFunctionsTest {
             assertEquals(1.0, entry.servings)
             assertEquals(89, entry.calories)
             assertEquals("Dinner", entry.mealType, "20:30 without favourite-meal timeframes is dinner")
-            assertEquals(DAY, assertNotNull(result.dailyStatus).date)
-            assertEquals(89, result.dailyStatus?.caloriesEaten)
+            val status = assertNotNull(result.dailyStatus)
+            assertEquals(DAY, status.date)
+            assertEquals(89, status.caloriesEaten)
+            assertTrue(status.upToDate, "Local mode has no server to fall behind")
             assertEquals(listOf(entry.id), entriesToday().map { it.id })
             assertTrue(queued().isEmpty(), "Local mode never queues an upload")
         }
 
     @Test
-    fun queuesTheEntryForUploadWhenSignedInAndOffline() =
+    fun queuesTheEntryForUploadWhenSignedIn() =
         runTest {
-            koin.get<AppModeManager>().setMode(AppMode.SYNCED)
+            signedIn()
             val oats = food("Oats", calories = 380.0)
 
             val result = functions.logFood(query = null, itemId = oats.id, servings = 0.5, mealType = "breakfast")
@@ -140,6 +175,40 @@ class BissbilanzAppFunctionsTest {
             assertEquals(TODAY, body.date)
             assertEquals(result.entry?.id, create.localId)
             assertEquals(190, result.entry?.calories)
+            assertEquals(
+                create.localId,
+                result.dailyStatus
+                    ?.entries
+                    ?.single()
+                    ?.id,
+                "the refresh keeps the entry waiting to upload",
+            )
+        }
+
+    @Test
+    fun aWriteThatHasBegunFinishesWhenTheCallerGivesUp() =
+        runTest {
+            val tea = food("Tea")
+            val started = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            var written = false
+            val entries =
+                mockk<EntryRepository>(relaxed = true) {
+                    coEvery { createEntry(any(), any(), any()) } coAnswers {
+                        started.complete(Unit)
+                        gate.await()
+                        written = true
+                        Entry(id = "e1", mealType = "Dinner", servings = 1.0)
+                    }
+                }
+
+            val call = launch(Dispatchers.Default) { appFunctions(entryRepository = entries).logFood(null, tea.id, null, null) }
+            started.await()
+            call.cancel()
+            gate.complete(Unit)
+            call.join()
+
+            assertTrue(written, "a cancelled call must not stop between caching the row and queueing its upload")
         }
 
     @Test
@@ -160,6 +229,39 @@ class BissbilanzAppFunctionsTest {
 
             assertTrue(exact.logged, "an exact name wins over names that only start with it")
             assertEquals("Oat milk", exact.entry?.name)
+        }
+
+    @Test
+    fun findsTheExactNameBeyondTheSearchesRowLimitAndInAnyCase() =
+        runTest {
+            repeat(60) { food("Aardvark apple ${it + 10}") }
+            val apple = food("Apple")
+            food("Äpfel", calories = 52.0)
+            food("Apfel")
+
+            assertFalse(apple.id in koin.get<FoodRepository>().searchFoodsCached("apple").map { it.id }, "the search stops before it")
+            assertEquals("Apple", functions.logFood("apple", null, null, null).entry?.name)
+            assertEquals(
+                apple.id,
+                functions
+                    .searchFoods("apple", 1)
+                    .items
+                    .single()
+                    .itemId,
+            )
+            assertEquals("Äpfel", functions.logFood("äpfel", null, null, null).entry?.name, "SQLite folds ASCII only")
+
+            food("APPLE")
+            val twice = functions.logFood("apple", null, null, null)
+
+            assertFalse(twice.logged, "two foods of that name, even when the search would only have shown one")
+            assertEquals(
+                setOf("Apple", "APPLE"),
+                twice.candidates
+                    .take(2)
+                    .map { it.name }
+                    .toSet(),
+            )
         }
 
     @Test
@@ -211,15 +313,47 @@ class BissbilanzAppFunctionsTest {
         }
 
     @Test
-    fun keepsTheCanonicalMealsAndCustomMealsVerbatim() =
+    fun anIdFromBeforeTheUploadStillFindsTheFood() =
+        runTest {
+            val tea = food("Tea")
+            koin.get<SyncQueue>().recordTempIdRemap("temp_from-an-earlier-search", tea.id)
+
+            val result = functions.logFood(query = null, itemId = "temp_from-an-earlier-search", servings = null, mealType = null)
+
+            assertEquals("Tea", result.entry?.name)
+        }
+
+    @Test
+    fun acceptsTheUsersMealsInAnyCaseAndNothingElse() =
         runTest {
             val tea = food("Tea", calories = 2.0)
-            val meals =
-                listOf("snack", "SNACKS", "lunch", "Brunch", "  brunch  ").map {
-                    functions.logFood(query = null, itemId = tea.id, servings = null, mealType = it).entry?.mealType
-                }
+            koin.get<EntryRepository>().createEntry(
+                EntryCreate(mealType = "Brunch", servings = 1.0, date = "2026-11-28", quickName = "Eggs", quickCalories = 150.0),
+            )
+            val meal: suspend (String) -> String? = { functions.logFood(null, tea.id, null, it).entry?.mealType }
 
-            assertEquals(listOf("Snacks", "Snacks", "Lunch", "Brunch", "brunch"), meals)
+            assertEquals(
+                listOf("Snacks", "Snacks", "Lunch", "Breakfast", "Dinner", "Brunch", "Brunch"),
+                listOf("snack", "SNACKS", "lunch", "Frühstück", "ABENDESSEN", "brunch", "  BRUNCH  ").map { meal(it) },
+            )
+            val unknown = assertFailsWith<AppFunctionInvalidArgumentException> { meal("Elevenses") }
+            assertTrue("Breakfast, Lunch, Dinner, Snacks, Brunch" in unknown.errorMessage.orEmpty(), unknown.errorMessage)
+            assertEquals(listOf("Breakfast", "Lunch", "Dinner", "Snacks", "Brunch"), functions.getDailyStatus().mealTypes)
+            assertTrue(entriesToday().none { it.mealType == "Elevenses" })
+        }
+
+    @Test
+    fun asksForTheMealWhenTheUserPicksItEveryTime() =
+        runTest {
+            val tea = food("Tea")
+            koin.get<PreferencesRepository>().updatePreferences(
+                PreferencesUpdate(favoriteMealAssignmentMode = FavoriteMealAssignmentMode.ask_meal),
+            )
+
+            val error = assertFailsWith<AppFunctionInvalidArgumentException> { functions.logFood(null, tea.id, null, null) }
+
+            assertTrue("Breakfast" in error.errorMessage.orEmpty())
+            assertEquals("Lunch", functions.logFood(null, tea.id, null, "lunch").entry?.mealType)
         }
 
     @Test
@@ -250,9 +384,11 @@ class BissbilanzAppFunctionsTest {
                     mealType = null,
                 )
             }
-            assertFailsWith<AppFunctionElementNotFoundException> {
-                functions.logFood(query = "Durian", itemId = null, servings = null, mealType = null)
-            }
+            val missing =
+                assertFailsWith<AppFunctionElementNotFoundException> {
+                    functions.logFood(query = "Durian", itemId = null, servings = null, mealType = null)
+                }
+            assertFalse("quickLogFood" in missing.errorMessage.orEmpty(), "a miss must not invite an invented estimate")
             assertFailsWith<AppFunctionInvalidArgumentException> { functions.quickLogFood(" ", 100.0, null, null, null, null, null) }
             assertFailsWith<AppFunctionInvalidArgumentException> {
                 functions.quickLogFood(
@@ -271,8 +407,9 @@ class BissbilanzAppFunctionsTest {
             assertFailsWith<AppFunctionInvalidArgumentException> {
                 functions.quickLogFood("Curry", 600.0, null, null, Double.POSITIVE_INFINITY, null, null)
             }
-            assertFailsWith<AppFunctionInvalidArgumentException> { functions.logWater(0) }
-            assertFailsWith<AppFunctionInvalidArgumentException> { functions.logWater(20001) }
+            listOf(0, 20001, -20001, Int.MIN_VALUE).forEach { ml ->
+                assertFailsWith<AppFunctionInvalidArgumentException>("water $ml") { functions.logWater(ml) }
+            }
             assertFailsWith<AppFunctionInvalidArgumentException> { functions.logWeight(0.0) }
             assertFailsWith<AppFunctionInvalidArgumentException> { functions.logWeight(500.1) }
             assertFailsWith<AppFunctionInvalidArgumentException> { functions.startFast(0, null) }
@@ -311,6 +448,9 @@ class BissbilanzAppFunctionsTest {
     @Test
     fun addsAndRemovesWaterWithinTheDaysLimits() =
         runTest {
+            val changed = mutableListOf<String>()
+            val functions = appFunctions(onDayPropertiesChanged = { changed += it })
+
             val first = functions.logWater(250)
             val second = functions.logWater(-400)
             val third = functions.logWater(20000)
@@ -320,6 +460,65 @@ class BissbilanzAppFunctionsTest {
             assertEquals(20000, third.waterMl)
             assertEquals(20000, koin.get<EntryRepository>().localDayProperties(TODAY)?.waterMl)
             assertEquals(20000, functions.getDailyStatus().waterMl)
+            assertEquals(List(3) { TODAY }, changed, "an open Today screen reloads the day's water")
+        }
+
+    @Test
+    fun addsWaterToTheServersTotalNotToAStaleCopy() =
+        runTest {
+            signedIn()
+            val entries = koin.get<EntryRepository>()
+            coEvery { api.getDayProperties(TODAY) } returns day(waterMl = 250)
+            entries.getDayProperties(TODAY)
+            // The web adds 500 ml; this phone's copy still says 250.
+            coEvery { api.getDayProperties(TODAY) } returns day(waterMl = 750)
+
+            val result = functions.logWater(250)
+
+            assertEquals(WaterResult(DAY, 250, 1000, 2000), result)
+            val set = queued().filterIsInstance<SyncOperation.SetDayProperties>().single()
+            assertEquals(1000, koin.get<Json>().decodeFromString<DayPropertiesSet>(set.body).waterMl)
+
+            val next = functions.logWater(250)
+
+            assertEquals(1250, next.waterMl, "the change still waiting to upload is newer than the server's copy")
+        }
+
+    @Test
+    fun usesThePhonesCopyWhenTheServerIsTooSlow() =
+        runTest {
+            signedIn()
+            coEvery { api.getDayProperties(TODAY) } returns day(waterMl = 400)
+            koin.get<EntryRepository>().getDayProperties(TODAY)
+            coEvery { api.getDayProperties(TODAY) } coAnswers { awaitCancellation() }
+            coEvery { api.getEntries(TODAY) } coAnswers { awaitCancellation() }
+            val functions = appFunctions(refreshTimeout = 50.milliseconds)
+
+            assertEquals(500, functions.logWater(100).waterMl)
+            val status = functions.getDailyStatus()
+
+            assertFalse(status.upToDate)
+            assertEquals(500, status.waterMl)
+        }
+
+    @Test
+    fun readsWhatWasLoggedElsewhereAndSaysWhenItCouldNot() =
+        runTest {
+            signedIn()
+            coEvery { api.getEntries(TODAY) } returns
+                listOf(Entry(id = "web-1", date = TODAY, mealType = "Lunch", servings = 1.0, quickName = "Soup", quickCalories = 300.0))
+
+            val status = functions.getDailyStatus()
+
+            assertTrue(status.upToDate)
+            assertEquals(300, status.caloriesEaten)
+            assertEquals(listOf("Soup"), status.entries.map { it.name })
+
+            coEvery { api.getEntries(TODAY) } throws IOException("offline")
+            val offline = functions.getDailyStatus()
+
+            assertFalse(offline.upToDate)
+            assertEquals(300, offline.caloriesEaten, "the mirror answers")
         }
 
     @Test
@@ -342,11 +541,14 @@ class BissbilanzAppFunctionsTest {
             val manager = koin.get<FastingManager>()
             manager.wipe()
 
-            val started = functions.startFast(targetHours = 18, startedAt = LocalTime(21, 0))
+            assertFailsWith<AppFunctionInvalidArgumentException>("21:00 is 30 minutes ahead: a slip, not last night") {
+                functions.startFast(targetHours = 18, startedAt = LocalTime(21, 0))
+            }
+            val started = functions.startFast(targetHours = 18, startedAt = LocalTime(23, 45))
 
-            assertEquals(LocalDateTime.of(2026, 11, 29, 21, 0), started.startedAt, "21:00 is still ahead today, so it means last night")
-            assertEquals(LocalDateTime.of(2026, 11, 30, 15, 0), started.targetReachedAt)
-            assertEquals(23 * 60 + 30, started.elapsedMinutes)
+            assertEquals(Instant.parse("2026-11-29T22:45:00Z"), started.startedAt, "more than 3 hours ahead means last night")
+            assertEquals(Instant.parse("2026-11-30T16:45:00Z"), started.targetReachedAt)
+            assertEquals(20 * 60 + 45, started.elapsedMinutes)
             assertTrue(started.reachedTarget)
             assertNull(started.endedAt)
             assertEquals(started.id, manager.session.value?.id, "the Live Update follows the manager's session")
@@ -356,18 +558,18 @@ class BissbilanzAppFunctionsTest {
             val ended = functions.endFast()
 
             assertEquals(started.id, ended.id)
-            assertEquals(LocalDateTime.of(2026, 11, 30, 20, 30), ended.endedAt)
+            assertEquals(Instant.parse("2026-11-30T19:30:00Z"), ended.endedAt)
             assertNull(manager.session.value)
             assertEquals(listOf(started.id), manager.history.value.map { it.id })
             assertEquals(true, koin.get<EntryRepository>().localDayProperties(TODAY)?.isFastingDay)
             assertNull(functions.getDailyStatus().runningFast)
             assertFailsWith<AppFunctionElementNotFoundException> { functions.endFast() }
 
-            val now = functions.startFast(targetHours = null, startedAt = null)
+            val earlierToday = functions.startFast(targetHours = null, startedAt = LocalTime(18, 0))
 
-            assertEquals(16, now.targetHours)
-            assertEquals(LocalDateTime.of(2026, 11, 30, 20, 30), now.startedAt)
-            assertFalse(now.reachedTarget)
+            assertEquals(16, earlierToday.targetHours)
+            assertEquals(Instant.parse("2026-11-30T17:00:00Z"), earlierToday.startedAt)
+            assertFalse(earlierToday.reachedTarget)
             manager.wipe()
         }
 
@@ -389,6 +591,18 @@ class BissbilanzAppFunctionsTest {
         }
 
     @Test
+    fun capsTheNamesHandedToTheAssistant() =
+        runTest {
+            val long = food("Imported " + "x".repeat(400))
+
+            val item = functions.searchFoods(query = "imported", limit = null).items.single()
+            val entry = functions.logFood(query = null, itemId = long.id, servings = null, mealType = null).entry
+
+            assertEquals(BissbilanzAppFunctions.MAX_NAME_LENGTH, item.name.length)
+            assertEquals(BissbilanzAppFunctions.MAX_NAME_LENGTH, entry?.name?.length)
+        }
+
+    @Test
     fun refusesWhenSwitchedOffOrWithoutADiary() =
         runTest {
             val tea = food("Tea")
@@ -405,26 +619,30 @@ class BissbilanzAppFunctionsTest {
         }
 
     @Test
+    fun theAppsGraphFollowsTheSwitchAndTheAccount() =
+        runTest {
+            val wired = koin.get<BissbilanzAppFunctions>()
+
+            assertEquals(DAY, wired.getDailyStatus().date, "Local mode is a diary")
+
+            koin.get<AppModeManager>().setMode(AppMode.SYNCED)
+            assertFailsWith<AppFunctionNotSupportedException>("signed out") { wired.getDailyStatus() }
+
+            koin.get<AppFunctionsAccess>().setEnabled(false)
+            assertFailsWith<AppFunctionDisabledException> { wired.getDailyStatus() }
+        }
+
+    @Test
     fun reportsAnUnexpectedFailureAndHidesItsDetails() =
         runTest {
             val reporter = mockk<ErrorReporter>(relaxed = true)
             val failure = IllegalStateException("database is locked")
-            val entries = mockk<EntryRepository> { coEvery { entriesByDateOnce(any()) } throws failure }
-            val broken =
-                BissbilanzAppFunctions(
-                    entryRepository = entries,
-                    foodRepository = koin.get(),
-                    recipeRepository = koin.get(),
-                    weightRepository = koin.get(),
-                    goalsRepository = koin.get(),
-                    preferencesRepository = koin.get(),
-                    fastingManager = koin.get(),
-                    errorReporter = reporter,
-                    enabled = { true },
-                    signedIn = { true },
-                )
+            val entries = mockk<EntryRepository>(relaxed = true) { coEvery { entriesByDateOnce(any()) } throws failure }
 
-            val error = assertFailsWith<AppFunctionAppUnknownException> { broken.getDailyStatus() }
+            val error =
+                assertFailsWith<AppFunctionAppUnknownException> {
+                    appFunctions(entryRepository = entries, errorReporter = reporter).getDailyStatus()
+                }
 
             assertFalse("database" in error.errorMessage.orEmpty())
             verify { reporter.captureException(failure) }

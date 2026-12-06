@@ -13,9 +13,12 @@ import com.bissbilanz.android.fasting.FastingManager
 import com.bissbilanz.android.fasting.FastingSession
 import com.bissbilanz.android.ui.viewmodels.DEFAULT_WATER_GOAL_ML
 import com.bissbilanz.android.ui.viewmodels.MAX_WATER_ML
+import com.bissbilanz.android.wear.watchMealTypes
+import com.bissbilanz.api.generated.model.DayProperties
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
+import com.bissbilanz.model.Preferences
 import com.bissbilanz.model.Recipe
 import com.bissbilanz.model.WeightCreate
 import com.bissbilanz.repository.EntryRepository
@@ -25,6 +28,7 @@ import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.util.mealForCurrentTime
+import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.normalizeMealType
 import com.bissbilanz.util.resolveDefaultMeal
 import com.bissbilanz.util.resolvedCalories
@@ -37,8 +41,14 @@ import com.bissbilanz.util.totalMacros
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -47,20 +57,23 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toJavaLocalDate
-import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
-import kotlin.math.abs
+import java.io.IOException
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 /**
- * What the App Functions do, apart from the service the platform binds to: every read comes
- * from the local mirror and every write goes through the repositories (and so the sync queue),
- * exactly like a widget or watch log, so it works offline and in Local mode.
+ * What the App Functions do, apart from the service the platform binds to: reads come from the
+ * local mirror (refreshed from the server first, within [refreshTimeout], when signed in) and
+ * every write goes through the repositories and so the sync queue, exactly like a widget or watch
+ * log, so it works offline and in Local mode.
  */
 class BissbilanzAppFunctions(
     private val entryRepository: EntryRepository,
@@ -73,10 +86,14 @@ class BissbilanzAppFunctions(
     private val errorReporter: ErrorReporter,
     private val enabled: () -> Boolean,
     private val signedIn: suspend () -> Boolean,
+    private val onDayPropertiesChanged: (date: String) -> Unit = {},
     private val clock: Clock = Clock.System,
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val refreshTimeout: Duration = REFRESH_TIMEOUT,
 ) {
+    private val waterLock = Mutex()
+
     suspend fun getDailyStatus(): DailyStatus = call { dailyStatus() }
 
     suspend fun searchFoods(
@@ -86,7 +103,12 @@ class BissbilanzAppFunctions(
         call {
             val max = (limit ?: 0).let { if (it <= 0) DEFAULT_SEARCH_LIMIT else it.coerceAtMost(MAX_SEARCH_LIMIT) }
             val trimmed = query?.trim().orEmpty()
-            val items = if (trimmed.isEmpty()) favoritesAndRecents(max) else matches(trimmed).take(max)
+            val items =
+                if (trimmed.isEmpty()) {
+                    favoritesAndRecents(max)
+                } else {
+                    (named(trimmed) + matches(trimmed)).distinctBy { it.id }.take(max)
+                }
             FoodSearchResult(items.map { it.toFoodItem() })
         }
 
@@ -105,39 +127,44 @@ class BissbilanzAppFunctions(
                 when {
                     id.isNotEmpty() ->
                         byId(id) ?: throw AppFunctionElementNotFoundException(
-                            "No food or recipe has the itemId $id. Call searchFoods for current ids.",
+                            "No food or recipe has the itemId $id. Search again for current ids.",
                         )
                     name.isNotEmpty() -> {
-                        val matches = matches(name)
-                        if (matches.isEmpty()) {
-                            throw AppFunctionElementNotFoundException(
-                                "No food or recipe called \"$name\" in the user's database. " +
-                                    "Use quickLogFood with a calorie estimate instead.",
-                            )
-                        }
-                        matches.filter { it.name.equals(name, ignoreCase = true) }.singleOrNull()
-                            ?: return@call LogFoodResult(
+                        // The exact names come from their own query: the search below stops at 50 rows.
+                        val exact = named(name)
+                        exact.singleOrNull() ?: run {
+                            val candidates = (exact + matches(name)).distinctBy { it.id }
+                            if (candidates.isEmpty()) {
+                                throw AppFunctionElementNotFoundException(
+                                    "No food or recipe called \"$name\" in the user's database. " +
+                                        "Search with fewer or other words, or ask the user which food they mean.",
+                                )
+                            }
+                            return@call LogFoodResult(
                                 logged = false,
                                 entry = null,
-                                candidates = matches.take(MAX_CANDIDATES).map { it.toFoodItem() },
+                                candidates = candidates.take(MAX_CANDIDATES).map { it.toFoodItem() },
                                 dailyStatus = null,
                             )
+                        }
                     }
-                    else -> throw AppFunctionInvalidArgumentException("Pass the food's name as query, or an itemId from searchFoods.")
+                    else -> throw AppFunctionInvalidArgumentException("Pass the food's name as query, or an itemId from a search.")
                 }
             val date = today().toString()
             val entry =
-                when (item) {
-                    is Item.OwnFood ->
-                        entryRepository.createEntry(
-                            EntryCreate(foodId = item.food.id, mealType = meal, servings = amount, date = date),
-                            food = item.food,
-                        )
-                    is Item.OwnRecipe ->
-                        entryRepository.createEntry(
-                            EntryCreate(recipeId = item.recipe.id, mealType = meal, servings = amount, date = date),
-                            recipe = item.recipe,
-                        )
+                write {
+                    when (item) {
+                        is Item.OwnFood ->
+                            entryRepository.createEntry(
+                                EntryCreate(foodId = item.food.id, mealType = meal, servings = amount, date = date),
+                                food = item.food,
+                            )
+                        is Item.OwnRecipe ->
+                            entryRepository.createEntry(
+                                EntryCreate(recipeId = item.recipe.id, mealType = meal, servings = amount, date = date),
+                                recipe = item.recipe,
+                            )
+                    }
                 }
             LogFoodResult(logged = true, entry = entry.toDiaryEntry(), candidates = emptyList(), dailyStatus = dailyStatus())
         }
@@ -165,34 +192,40 @@ class BissbilanzAppFunctions(
                     throw AppFunctionInvalidArgumentException("$field must be between 0 and $MAX_QUICK_GRAMS grams.")
                 }
             }
-            val entry =
-                entryRepository.createEntry(
-                    EntryCreate(
-                        mealType = meal(mealType),
-                        servings = 1.0,
-                        date = today().toString(),
-                        quickName = trimmed,
-                        quickCalories = calories,
-                        quickProtein = protein,
-                        quickCarbs = carbs,
-                        quickFat = fat,
-                        quickFiber = fiber,
-                    ),
+            val create =
+                EntryCreate(
+                    mealType = meal(mealType),
+                    servings = 1.0,
+                    date = today().toString(),
+                    quickName = trimmed,
+                    quickCalories = calories,
+                    quickProtein = protein,
+                    quickCarbs = carbs,
+                    quickFat = fat,
+                    quickFiber = fiber,
                 )
+            val entry = write { entryRepository.createEntry(create) }
             QuickLogResult(entry = entry.toDiaryEntry(), dailyStatus = dailyStatus())
         }
 
     suspend fun logWater(amountMl: Int): WaterResult =
         call {
-            if (amountMl == 0 || abs(amountMl) > MAX_WATER_ML) {
+            if (amountMl == 0 || amountMl !in -MAX_WATER_ML..MAX_WATER_ML) {
                 throw AppFunctionInvalidArgumentException("amountMl must not be 0 and at most $MAX_WATER_ML in either direction.")
             }
             val day = today()
             val date = day.toString()
-            val current = entryRepository.localDayProperties(date)?.waterMl ?: 0
-            val total = (current + amountMl).coerceIn(0, MAX_WATER_ML)
-            entryRepository.setDayProperties(date, waterMl = total)
-            WaterResult(date = day.toJavaLocalDate(), changeMl = total - current, waterMl = total, waterGoalMl = waterGoal())
+            // The day's water is stored as a total: adding to a stale copy would overwrite what
+            // another device or the web added since, so the server's copy is read first.
+            val (before, total) =
+                waterLock.withLock {
+                    val before = freshDayProperties(date)?.waterMl ?: 0
+                    val total = (before + amountMl).coerceIn(0, MAX_WATER_ML)
+                    write { entryRepository.setDayProperties(date, waterMl = total) }
+                    before to total
+                }
+            onDayPropertiesChanged(date)
+            WaterResult(date = day.toJavaLocalDate(), changeMl = total - before, waterMl = total, waterGoalMl = waterGoal())
         }
 
     suspend fun logWeight(weightKg: Double): WeightResult =
@@ -200,7 +233,7 @@ class BissbilanzAppFunctions(
             if (!weightKg.isFinite() || weightKg <= 0.0 || weightKg > MAX_WEIGHT_KG) {
                 throw AppFunctionInvalidArgumentException("weightKg must be more than 0 and at most $MAX_WEIGHT_KG.")
             }
-            val entry = weightRepository.createEntry(WeightCreate(weightKg = weightKg, entryDate = today().toString()))
+            val entry = write { weightRepository.createEntry(WeightCreate(weightKg = weightKg, entryDate = today().toString())) }
             WeightResult(id = entry.id, date = LocalDate.parse(entry.entryDate).toJavaLocalDate(), weightKg = entry.weightKg)
         }
 
@@ -215,10 +248,11 @@ class BissbilanzAppFunctions(
             }
             fastingManager.session.value?.let {
                 throw AppFunctionElementAlreadyExistsException(
-                    "A fast is already running since ${local(it.startedAt)}. End it with endFast before starting another.",
+                    "A fast is already running since ${it.startedAt.toLocalDateTime(timeZone())}. End it before starting another.",
                 )
             }
-            fastingManager.start(target, startedAt?.let(::mostRecent) ?: clock.now())
+            val start = startedAt?.let(::startOf) ?: clock.now()
+            write { fastingManager.start(target, start) }
             val session = fastingManager.session.value ?: throw IllegalStateException("The fast did not start")
             fastStatus(session)
         }
@@ -226,7 +260,8 @@ class BissbilanzAppFunctions(
     suspend fun endFast(): FastStatus =
         call {
             val current = fastingManager.session.value ?: throw AppFunctionElementNotFoundException("No fast is running.")
-            fastingManager.stop()
+            write { fastingManager.stop() }
+            onDayPropertiesChanged(today().toString())
             val ended =
                 fastingManager.history.value.firstOrNull { it.id == current.id }
                     ?: current.copy(endedAtEpochMs = clock.now().toEpochMilliseconds())
@@ -264,11 +299,18 @@ class BissbilanzAppFunctions(
         }
     }
 
+    /**
+     * A write finishes once begun: cancelled between caching the row and queueing its upload (the
+     * assistant gave up, the system unbound the service), the row would be dropped by the next refresh.
+     */
+    private suspend fun <T> write(block: suspend () -> T): T = withContext(NonCancellable) { block() }
+
     private fun today(): LocalDate = clock.todayIn(timeZone())
 
     private suspend fun dailyStatus(): DailyStatus {
         val day = today()
         val date = day.toString()
+        val upToDate = refreshToday(date)
         val entries = entryRepository.entriesByDateOnce(date)
         val rawGoals = goalsRepository.goalsOnce()
         val dayProperties = entryRepository.localDayProperties(date)
@@ -298,7 +340,43 @@ class BissbilanzAppFunctions(
             waterGoalMl = prefs?.waterGoalMl ?: DEFAULT_WATER_GOAL_ML,
             entries = entries.map { it.toDiaryEntry() },
             runningFast = fastingManager.session.value?.let(::fastStatus),
+            mealTypes = knownMeals(prefs),
+            upToDate = upToDate,
         )
+    }
+
+    /**
+     * Signed in, the day's entries and details as the server has them now (the web, the server's
+     * tools or another device may have logged since this phone last synced), within [refreshTimeout].
+     * False when that failed or took too long; the mirror answers then. In Local mode a no-op.
+     */
+    private suspend fun refreshToday(date: String): Boolean =
+        withTimeoutOrNull(refreshTimeout) {
+            coroutineScope {
+                launch { entryRepository.getDayProperties(date) }
+                try {
+                    entryRepository.refreshWithoutViewing(date)
+                    true
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    if (generateSequence<Throwable>(e) { it.cause }.any { it is IOException }) {
+                        errorReporter.addBreadcrumb("App Function read today offline: ${e.message.orEmpty().take(120)}", CATEGORY)
+                    } else {
+                        errorReporter.captureException(e)
+                    }
+                    false
+                }
+            }
+        } ?: false
+
+    /**
+     * The day's details as the server has them (a change of this phone still waiting to upload
+     * wins, see [EntryRepository.getDayProperties]), or the mirror when that takes too long.
+     */
+    private suspend fun freshDayProperties(date: String): DayProperties? {
+        var fresh: DayProperties? = null
+        val answered = withTimeoutOrNull(refreshTimeout) { fresh = entryRepository.getDayProperties(date) } != null
+        return if (answered) fresh else entryRepository.localDayProperties(date)
     }
 
     private suspend fun waterGoal(): Int = preferencesRepository.preferences().first()?.waterGoalMl ?: DEFAULT_WATER_GOAL_ML
@@ -313,20 +391,56 @@ class BissbilanzAppFunctions(
         return servings
     }
 
-    /** Blank means the meal the user's favourite-meal timeframes, or else the time of day, pick, as for an Assistant log. */
+    /**
+     * One of the user's meals in its stored spelling: the four defaults (also by their German
+     * names) or a meal type the user has, matched ignoring case. Blank means the meal the user's
+     * favourite-meal timeframes, or else the time of day, pick, as for an Assistant log, unless
+     * the user chooses the meal for every log.
+     */
     private suspend fun meal(value: String?): String {
         val trimmed = value?.trim().orEmpty()
         if (trimmed.length > MAX_MEAL_LENGTH) {
             throw AppFunctionInvalidArgumentException("mealType must be at most $MAX_MEAL_LENGTH characters.")
         }
-        if (trimmed.isNotEmpty()) return normalizeMealType(trimmed)
         val prefs = preferencesRepository.preferences().first()
-        return normalizeMealType(resolveDefaultMeal(prefs) ?: mealForCurrentTime(clock.now().toLocalDateTime(timeZone()).hour))
+        if (trimmed.isEmpty()) {
+            if (prefs?.favoriteMealAssignmentMode == ASK_MEAL) {
+                throw AppFunctionInvalidArgumentException(
+                    "The user picks the meal for every log: ask which meal and pass mealType, one of ${knownMeals(prefs).joinToString()}.",
+                )
+            }
+            return normalizeMealType(resolveDefaultMeal(prefs) ?: mealForCurrentTime(clock.now().toLocalDateTime(timeZone()).hour))
+        }
+        normalizeMealType(trimmed).takeIf { it in mealTypes }?.let { return it }
+        val folded = trimmed.lowercase()
+        GERMAN_MEALS[folded]?.let { return it }
+        val known = knownMeals(prefs)
+        return known.firstOrNull { it.lowercase() == folded }
+            ?: throw AppFunctionInvalidArgumentException(
+                "\"$trimmed\" is not one of the user's meals. Pass one of: ${known.joinToString()}.",
+            )
     }
 
-    private fun byId(id: String): Item? =
-        foodRepository.getFoodCached(id)?.let(Item::OwnFood)
-            ?: recipeRepository.getRecipeCached(id)?.let(Item::OwnRecipe)
+    /** The defaults, then the user's own meal types: logged in the last [MEAL_HISTORY_DAYS] days, in timeframes or the meal order. */
+    private suspend fun knownMeals(prefs: Preferences?): List<String> {
+        val since = today().minus(MEAL_HISTORY_DAYS, DateTimeUnit.DAY).toString()
+        val custom =
+            entryRepository.mealTypesSince(since) +
+                prefs?.favoriteMealTimeframes.orEmpty().map { it.mealType } +
+                prefs?.mealOrder.orEmpty()
+        return watchMealTypes(custom.map { it.trim() }.filter { it.isNotEmpty() })
+    }
+
+    private suspend fun byId(id: String): Item? =
+        foodRepository.getFoodCached(foodRepository.resolveId(id))?.let(Item::OwnFood)
+            ?: recipeRepository.getRecipeCached(recipeRepository.resolveId(id))?.let(Item::OwnRecipe)
+
+    /** Every food and recipe named exactly [name], ignoring case; favourites first. */
+    private suspend fun named(name: String): List<Item> =
+        (
+            foodRepository.foodsNamedCached(name).map(Item::OwnFood) +
+                recipeRepository.recipesNamedCached(name).map(Item::OwnRecipe)
+        ).sortedByDescending { it.isFavorite }
 
     /** Exact names first, then names starting with [query], then the rest; favourites first within each. */
     private suspend fun matches(query: String): List<Item> {
@@ -356,13 +470,23 @@ class BissbilanzAppFunctions(
         return (favoriteFoods + favoriteRecipes + recent).distinctBy { it.id }.take(max)
     }
 
-    /** The most recent past moment at [time]: today, or yesterday when today's is still ahead. */
-    private fun mostRecent(time: LocalTime): Instant {
+    /**
+     * When a fast that began at [time] started: today, or yesterday when today's [time] is more
+     * than [FUTURE_START_WINDOW] ahead ("20:00" said at 07:00 means last night). A time just ahead
+     * is a mistake, not last night: refused rather than turned into a fast of nearly a day.
+     */
+    private fun startOf(time: LocalTime): Instant {
         val zone = timeZone()
         val now = clock.now()
         val today = now.toLocalDateTime(zone).date
         val candidate = LocalDateTime(today, time).toInstant(zone)
-        return if (candidate <= now) candidate else LocalDateTime(today.minus(1, DateTimeUnit.DAY), time).toInstant(zone)
+        if (candidate <= now) return candidate
+        if (candidate - now <= FUTURE_START_WINDOW) {
+            throw AppFunctionInvalidArgumentException(
+                "startedAt $time is still ahead today. A fast starts now or earlier: leave startedAt out to start it now.",
+            )
+        }
+        return LocalDateTime(today.minus(1, DateTimeUnit.DAY), time).toInstant(zone)
     }
 
     private fun fastStatus(session: FastingSession): FastStatus {
@@ -370,16 +494,14 @@ class BissbilanzAppFunctions(
         val elapsed = end - session.startedAt
         return FastStatus(
             id = session.id,
-            startedAt = local(session.startedAt),
+            startedAt = session.startedAt.toJavaInstant(),
             targetHours = session.targetHours,
-            targetReachedAt = local(session.targetEnd),
+            targetReachedAt = session.targetEnd.toJavaInstant(),
             elapsedMinutes = elapsed.inWholeMinutes.toInt().coerceAtLeast(0),
-            endedAt = session.endedAt?.let(::local),
+            endedAt = session.endedAt?.toJavaInstant(),
             reachedTarget = elapsed >= session.targetHours.hours,
         )
     }
-
-    private fun local(instant: Instant): java.time.LocalDateTime = instant.toLocalDateTime(timeZone()).toJavaLocalDateTime()
 
     private sealed interface Item {
         val id: String
@@ -399,8 +521,8 @@ class BissbilanzAppFunctions(
                 FoodItem(
                     itemId = food.id,
                     type = "food",
-                    name = food.name,
-                    brand = food.brand,
+                    name = food.name.take(MAX_NAME_LENGTH),
+                    brand = food.brand?.take(MAX_NAME_LENGTH),
                     serving = "${number(food.servingSize)} ${food.servingUnit.value}",
                     calories = food.calories.roundToInt(),
                     proteinGrams = food.protein.oneDecimal(),
@@ -424,7 +546,7 @@ class BissbilanzAppFunctions(
                 return FoodItem(
                     itemId = recipe.id,
                     type = "recipe",
-                    name = recipe.name,
+                    name = recipe.name.take(MAX_NAME_LENGTH),
                     brand = null,
                     serving = grams?.let { "$servings (${number(it)} g)" } ?: servings,
                     calories = recipe.calories.roundToInt(),
@@ -443,6 +565,8 @@ class BissbilanzAppFunctions(
         const val MAX_SEARCH_LIMIT = 25
         const val MAX_CANDIDATES = 10
         const val MAX_SERVINGS = 1000.0
+
+        /** Also the cap on names handed to the assistant: an imported package's names are untrusted text. */
         const val MAX_NAME_LENGTH = 200
         const val MAX_MEAL_LENGTH = 50
         const val MAX_QUICK_CALORIES = 10000.0
@@ -450,6 +574,20 @@ class BissbilanzAppFunctions(
         const val MAX_WEIGHT_KG = 500.0
         const val DEFAULT_FAST_HOURS = 16
         const val MAX_FAST_HOURS = 168
+        const val MEAL_HISTORY_DAYS = 90
+        val REFRESH_TIMEOUT = 3.seconds
+        val FUTURE_START_WINDOW = 3.hours
+        private const val ASK_MEAL = "ask_meal"
+        private const val CATEGORY = "app-functions"
+
+        /** The app's German meal names, which a German-speaking assistant may pass on. */
+        private val GERMAN_MEALS =
+            mapOf(
+                "frühstück" to "Breakfast",
+                "mittagessen" to "Lunch",
+                "abendessen" to "Dinner",
+                "zwischenmahlzeit" to "Snacks",
+            )
     }
 }
 
@@ -457,7 +595,7 @@ private fun Entry.toDiaryEntry() =
     DiaryEntry(
         id = id,
         mealType = normalizeMealType(mealType),
-        name = resolvedName(),
+        name = resolvedName().take(BissbilanzAppFunctions.MAX_NAME_LENGTH),
         servings = servings,
         calories = resolvedCalories().roundToInt(),
         proteinGrams = resolvedProtein().oneDecimal(),

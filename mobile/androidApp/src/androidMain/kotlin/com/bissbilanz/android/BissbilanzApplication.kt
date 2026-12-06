@@ -359,7 +359,8 @@ class BissbilanzApplication :
             koin.get<LocalImageSweeper>().sweep()
         }
 
-        koin.get<AppFunctionsAccess>().reapply()
+        // Enables the App Functions while the switch is on and a diary exists, and follows both.
+        koin.get<AppFunctionsAccess>().start()
     }
 
     private var lastLocales = ""

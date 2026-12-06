@@ -12,6 +12,8 @@ import java.time.LocalTime
  * The functions system assistants on Android 16+ can call (App Functions). KSP generates the
  * concrete `BissbilanzAppFunctionService` the manifest declares, and the XML the platform
  * indexes; the KDoc below is what the assistant reads. The work happens in [BissbilanzAppFunctions].
+ * Every function is declared disabled: [AppFunctionsAccess] enables them once the user has a diary
+ * (signed in or Local mode) and the setting is on, and disables them again on sign-out.
  */
 @RequiresApi(36)
 @AppFunctionServiceEntryPoint(
@@ -23,13 +25,14 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
 
     /**
      * Reads today's food diary in Bissbilanz: calories eaten, the calorie goal and what is left,
-     * protein, carbs, fat and fiber against their goals, water, every entry with its meal, and
-     * the fast in progress. Read-only. Answers questions such as "how many calories do I have
-     * left?". The goal already includes the day's activity bonus when the user turned that on.
+     * protein, carbs, fat and fiber against their goals, water, every entry with its meal, the
+     * fast in progress and the user's meal types. Read-only. Answers questions such as "how many
+     * calories do I have left?". The goal already includes the day's activity bonus when the user
+     * turned that on. Offline, it shows what this phone last synced.
      *
      * @return Today's diary against the user's goals.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun getDailyStatus(): DailyStatus = functions.getDailyStatus()
 
     /**
@@ -41,7 +44,7 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      * @param limit How many items to return, 10 when omitted, at most 25.
      * @return The matches, best first, with nutrition per serving.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun searchFoods(
         query: String? = null,
         limit: Int? = null,
@@ -55,10 +58,10 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      * @param query The food's or recipe's name, for example "Banana". Ignored when itemId is given.
      * @param itemId The itemId of a food or recipe, as found by a search.
      * @param servings Number of servings of the item's own serving size, not grams. 1 when omitted.
-     * @param mealType Breakfast, Lunch, Dinner or Snacks, or one of the user's own meal types spelled exactly as in the app. When omitted, the meal is chosen from the time of day.
+     * @param mealType Breakfast, Lunch, Dinner, Snacks or one of the user's own meal types (any case). When omitted, the user's meal times or the time of day pick it, unless the user chooses the meal for every log; then it is required.
      * @return Whether an entry was written, the entry and today's updated diary, or the candidates to choose from.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun logFood(
         query: String? = null,
         itemId: String? = null,
@@ -77,10 +80,10 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      * @param carbs Carbohydrates of the whole portion in grams.
      * @param fat Fat of the whole portion in grams.
      * @param fiber Fiber of the whole portion in grams.
-     * @param mealType Breakfast, Lunch, Dinner or Snacks, or one of the user's own meal types spelled exactly as in the app. When omitted, the meal is chosen from the time of day.
+     * @param mealType Breakfast, Lunch, Dinner, Snacks or one of the user's own meal types (any case). When omitted, the user's meal times or the time of day pick it, unless the user chooses the meal for every log; then it is required.
      * @return The entry and today's updated diary.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun quickLogFood(
         name: String,
         calories: Double,
@@ -98,7 +101,7 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      * @param amountMl Millilitres to add, for example 250 for a glass; negative to remove.
      * @return Today's water total and goal.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun logWater(amountMl: Int): WaterResult = functions.logWater(amountMl)
 
     /**
@@ -107,18 +110,18 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      * @param weightKg The weight in kilograms, for example 72.4. Convert pounds first (1 lb = 0.4536 kg).
      * @return The weight entry that was written.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun logWeight(weightKg: Double): WeightResult = functions.logWeight(weightKg)
 
     /**
-     * Starts a fast in Bissbilanz, shown as a running timer on the phone. Fails when a fast is
-     * already running.
+     * Starts a fast in Bissbilanz, which tracks it until it is ended (with a timer notification
+     * when the user allows notifications). Fails when a fast is already running.
      *
      * @param targetHours The fasting target in hours, 1 to 168. 16 when omitted.
-     * @param startedAt The local time the fast began, for a fast that started earlier, for example 20:00 last night. The most recent past occurrence of that time is used. Now when omitted.
+     * @param startedAt The local time the fast began, for a fast that started earlier, for example 20:00 last night. Today's time when it has passed, otherwise yesterday's; a time less than 3 hours ahead is refused. Now when omitted.
      * @return The running fast.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun startFast(
         targetHours: Int? = null,
         startedAt: LocalTime? = null,
@@ -130,6 +133,6 @@ abstract class BaseBissbilanzAppFunctionService : AppFunctionService() {
      *
      * @return The finished fast with its duration.
      */
-    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    @AppFunctionDeclaration(isEnabled = false, isDescribedByKDoc = true)
     suspend fun endFast(): FastStatus = functions.endFast()
 }

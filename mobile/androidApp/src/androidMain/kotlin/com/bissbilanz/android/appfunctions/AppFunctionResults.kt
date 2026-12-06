@@ -1,8 +1,8 @@
 package com.bissbilanz.android.appfunctions
 
 import androidx.appfunctions.AppFunctionSerializable
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 /**
  * Eaten grams of one macro against its goal for the day.
@@ -43,7 +43,7 @@ data class DiaryEntry(
 )
 
 /**
- * A fast, running or finished. Times are local to the phone's time zone.
+ * A fast, running or finished. Times are instants (UTC); say them in the user's local time.
  *
  * @property id The fast's id.
  * @property startedAt When the fast started.
@@ -56,11 +56,11 @@ data class DiaryEntry(
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class FastStatus(
     val id: String,
-    val startedAt: LocalDateTime,
+    val startedAt: Instant,
     val targetHours: Int,
-    val targetReachedAt: LocalDateTime,
+    val targetReachedAt: Instant,
     val elapsedMinutes: Int,
-    val endedAt: LocalDateTime?,
+    val endedAt: Instant?,
     val reachedTarget: Boolean,
 )
 
@@ -80,6 +80,8 @@ data class FastStatus(
  * @property waterGoalMl The daily water goal in millilitres.
  * @property entries Every diary entry of the day.
  * @property runningFast The fast in progress; null when the user is not fasting.
+ * @property mealTypes The user's meal types, the values mealType accepts: Breakfast, Lunch, Dinner, Snacks and the user's own.
+ * @property upToDate False when the phone could not reach the Bissbilanz server just now: the figures are then what this phone last synced and can miss what was logged elsewhere since. Always true without an account.
  */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class DailyStatus(
@@ -96,6 +98,8 @@ data class DailyStatus(
     val waterGoalMl: Int,
     val entries: List<DiaryEntry>,
     val runningFast: FastStatus?,
+    val mealTypes: List<String>,
+    val upToDate: Boolean,
 )
 
 /**

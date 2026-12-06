@@ -304,9 +304,12 @@
 
         <!-- App Functions (Android 16+): system assistants granted EXECUTE_APP_FUNCTIONS call
              the functions declared in appfunctions/BaseBissbilanzAppFunctionService. KSP
-             generates this class and bissbilanz_app_functions.xml; only the system can bind. -->
+             generates this class and bissbilanz_app_functions.xml; only the system can bind.
+             Enabled from API 36 only (values-v36): below it the base class and the bind
+             permission don't exist. -->
         <service
             android:name=".appfunctions.BissbilanzAppFunctionService"
+            android:enabled="@bool/app_functions_service_enabled"
             android:exported="true"
             android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
             tools:targetApi="36">
