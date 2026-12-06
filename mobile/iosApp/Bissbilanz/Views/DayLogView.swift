@@ -374,11 +374,16 @@ struct DayLogView: View {
             try await entryRepository.refresh(date: date)
             entries = entryRepository.entries(date: date)
             resolveEntryImages()
-            loadGoals()
         } catch {
             // Local data still renders — only block the screen when there is none.
             if entries.isEmpty { self.error = error }
         }
+        do {
+            try await entryRepository.refreshDayProperties(date: date)
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "DayLogView.refreshDayProperties"])
+        }
+        loadGoals()
         isLoading = false
     }
 
