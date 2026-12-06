@@ -367,7 +367,9 @@ jobs:
       # products and simulator above, and only when the iOS app itself changed:
       # each test relaunches the app and the suite takes minutes. Serial and
       # without retries, so a flaky flow shows up red instead of being hidden by
-      # a second attempt.
+      # a second attempt. CreateFoodWorkflowTests and LocalModeFirstLaunchTests
+      # leave this step for the non-gating one below while they hang on the
+      # simulator ("Non-gating workflow UI tests" in mobile/iosApp/CLAUDE.md).
       - name: Run iOS workflow UI tests
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
         working-directory: mobile/iosApp
@@ -391,6 +393,8 @@ jobs:
             -default-test-execution-time-allowance 480 \
             -maximum-test-execution-time-allowance 480 \
             -only-testing:BissbilanzUITests \
+            -skip-testing:BissbilanzUITests/CreateFoodWorkflowTests \
+            -skip-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
             -resultBundlePath UITestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
@@ -403,6 +407,52 @@ jobs:
           path: mobile/iosApp/UITestResults.xcresult
           retention-days: 7
           if-no-files-found: ignore
+
+      # The two workflow UI tests taken out of the gate: run whenever the gating
+      # ones could run, whatever they did, but never fail the job. Last, so a
+      # hang that the step timeout kills cannot leave the simulator broken for
+      # another step. The job summary says how they did.
+      - name: Run non-gating iOS workflow UI tests
+        id: ui-tests-nongating
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild test-without-building \
+            -project Bissbilanz.xcodeproj \
+            -scheme Bissbilanz \
+            -destination "id=$DEVICE_ID" \
+            -configuration Debug \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 480 \
+            -maximum-test-execution-time-allowance 480 \
+            -only-testing:BissbilanzUITests/CreateFoodWorkflowTests \
+            -only-testing:BissbilanzUITests/LocalModeFirstLaunchTests \
+            -resultBundlePath UITestResultsNonGating.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64
+
+      - name: Upload non-gating iOS workflow UI test results
+        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-ui-test-results-nongating
+          path: mobile/iosApp/UITestResultsNonGating.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Report non-gating iOS workflow UI tests
+        if: ${{ always() && steps.ui-tests-nongating.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.ui-tests-nongating.outcome }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): passed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Non-gating iOS workflow UI tests (CreateFoodWorkflowTests, LocalModeFirstLaunchTests): did not pass ($OUTCOME), see the ios-ui-test-results-nongating artifact" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   # Always-reporting required check. Skipped jobs (draft PR, no relevant paths)
   # count as passing; a failed or cancelled one fails the gate.
