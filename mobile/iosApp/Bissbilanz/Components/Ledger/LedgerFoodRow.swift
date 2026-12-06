@@ -70,13 +70,15 @@ struct LedgerMacroLine: View {
             }
             if let meta {
                 // A caption ("112.5 g · +37.5 g Kohlenhydrate") can outgrow a
-                // narrow row or a large text size: it shrinks a little, then
-                // truncates, instead of running into the calories.
+                // narrow row or a large text size: the brand gives way first,
+                // then it shrinks a little and truncates, instead of running
+                // into the calories.
                 Text(meta)
                     .ledgerType(.meta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .truncationMode(.tail)
+                    .layoutPriority(1)
             } else {
                 Text(Self.macros(protein: protein, carbs: carbs, fat: fat))
                     .ledgerType(.meta)
