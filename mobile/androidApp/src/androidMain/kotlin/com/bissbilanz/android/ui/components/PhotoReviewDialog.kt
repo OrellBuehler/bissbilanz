@@ -42,10 +42,13 @@ fun PhotoReviewDialog(
         CameraTheme(cameraOn = true) {
             val cutout = rememberCutoutState(bitmap)
             val shown = cutout.shown
+            val gesture = rememberBackGesture()
+            BackGestureHandler(gesture, enabled = true, onBack = onCancel)
 
             Box(
                 modifier =
                     Modifier
+                        .backGestureSurface(gesture, fullScreen = true)
                         .fillMaxSize()
                         .background(Ledger.colors.ground),
             ) {
