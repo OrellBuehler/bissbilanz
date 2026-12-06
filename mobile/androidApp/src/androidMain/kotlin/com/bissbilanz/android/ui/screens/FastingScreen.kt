@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -272,10 +273,7 @@ fun FastingScreen(
                         modifier = Modifier.weight(1f),
                         onClick = {
                             haptic(HapticFeedbackType.LongPress)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
+                            if (needsNotificationPermission(context)) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                             fastingManager.start(selectedProtocol.hours ?: customHours, startOverride ?: Clock.System.now())
@@ -312,6 +310,17 @@ fun FastingScreen(
                     onResetStart = { startOverride = null },
                 )
             }
+
+            Spacer(Modifier.height(Dimens.CardGap + 8.dp))
+            FastingNotificationSection(
+                session = current,
+                onEnabledChange = { enabled ->
+                    if (enabled && needsNotificationPermission(context)) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    fastingManager.setNotificationEnabled(enabled)
+                },
+            )
 
             Spacer(Modifier.height(Dimens.CardGap + 8.dp))
             HistorySection(history, onEdit = { editing = it })
@@ -709,6 +718,10 @@ private fun FastingInstantDialog(
         dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }
+
+private fun needsNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
 /** "21:00" when the fast started today, otherwise "Thu 21:00"-style date + time. */
 private fun formatStartLabel(

@@ -1,7 +1,11 @@
 package com.bissbilanz.android.fasting
 
+import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.BissbilanzApi
@@ -19,8 +23,11 @@ import kotlinx.serialization.json.Json
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -42,11 +49,13 @@ class FastingManagerTest {
     ): FastingManager {
         // A fresh prefs slate per test: FastingSessionStore is SharedPreferences-backed
         // and Robolectric's app context persists across tests in the same class.
-        context
-            .getSharedPreferences("fasting", Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .commit()
+        listOf("fasting", "fasting_notification").forEach {
+            context
+                .getSharedPreferences(it, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .commit()
+        }
         return FastingManager(
             context,
             FastingSessionStore(context, json),
@@ -202,4 +211,117 @@ class FastingManagerTest {
             assertEquals(running, fastingManager.session.value)
             assertEquals(listOf("queued"), fastingManager.history.value.map { it.id })
         }
+
+    private fun posted(): Notification? =
+        shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FastingNotifier.NOTIFICATION_ID)
+
+    private fun refreshes() = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+
+    private fun localManager() = manager(mockk<BissbilanzApi>(), mockk<AppModeManager> { every { isLocal } returns true })
+
+    @Test
+    fun startingAFastPostsItsNotificationAndArmsTheNextRefresh() {
+        val fastingManager = localManager()
+
+        fastingManager.start(targetHours = 16)
+
+        assertEquals("Fasting in progress", assertNotNull(posted()).extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
+        assertEquals(1, refreshes().size)
+    }
+
+    @Test
+    fun loweringTheTargetBelowTheElapsedTimeShowsItReachedAndStopsRefreshing() {
+        val fastingManager = localManager()
+        fastingManager.start(targetHours = 16, startedAt = Clock.System.now() - 5.hours)
+
+        fastingManager.changeTarget(4)
+
+        val notification = assertNotNull(posted())
+        assertEquals("Fasting target reached", notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
+        assertEquals(100, notification.extras.getInt(Notification.EXTRA_PROGRESS))
+        assertTrue(refreshes().isEmpty())
+    }
+
+    @Test
+    fun endingTheFastRemovesTheNotificationAndItsRefresh() =
+        runTest {
+            val fastingManager = localManager()
+            fastingManager.start(targetHours = 16)
+
+            fastingManager.stop()
+
+            assertNull(posted())
+            assertTrue(refreshes().isEmpty())
+        }
+
+    @Test
+    fun discardingTheFastRemovesTheNotification() {
+        val fastingManager = localManager()
+        fastingManager.start(targetHours = 16)
+
+        fastingManager.discard()
+
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+    }
+
+    @Test
+    fun aFastEndedOutsideTheManagerIsClearedOnReconcile() {
+        val fastingManager = localManager()
+        fastingManager.start(targetHours = 16)
+
+        FastingSessionStore(context, json).clearCurrent()
+        fastingManager.reconcileLocal()
+
+        assertNull(fastingManager.session.value)
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+    }
+
+    @Test
+    fun aServerRefreshListingTheRunningFastLeavesItsNotification() =
+        runTest {
+            val api = mockk<BissbilanzApi>()
+            val fastingManager = manager(api, mockk<AppModeManager> { every { isLocal } returns false })
+            fastingManager.start(targetHours = 16)
+            val runningId = checkNotNull(fastingManager.session.value).id
+            coEvery { api.getFastingSessions(limit = any(), from = any(), to = any()) } returns listOf(serverSession(runningId))
+
+            fastingManager.refresh()
+            fastingManager.refreshHistory(setOf(runningId))
+
+            assertNotNull(posted())
+            assertEquals(1, refreshes().size)
+        }
+
+    @Test
+    fun switchingTheNotificationOffClearsItAndOnBringsItBackAfterADismissal() {
+        val fastingManager = localManager()
+        fastingManager.start(targetHours = 16)
+        val runningId = checkNotNull(fastingManager.session.value).id
+
+        fastingManager.setNotificationEnabled(false)
+
+        assertNull(posted())
+
+        FastingNotifier.onDismissed(context, runningId)
+        fastingManager.setNotificationEnabled(true)
+
+        assertNotNull(posted())
+        assertNull(FastingNotificationPreferences(context).dismissedSessionId)
+    }
+
+    @Test
+    fun aDismissedNotificationStaysAwayWhenTheScreenReconciles() {
+        val fastingManager = localManager()
+        fastingManager.start(targetHours = 16)
+        FastingNotifier.onDismissed(context, checkNotNull(fastingManager.session.value).id)
+        context.getSystemService(NotificationManager::class.java).cancel(FastingNotifier.NOTIFICATION_ID)
+
+        fastingManager.reconcileLocal()
+        fastingManager.changeTarget(18)
+
+        assertNull(posted())
+        assertTrue(refreshes().isEmpty())
+    }
 }
