@@ -51,6 +51,8 @@ real device before or shortly after shipping:
   spots around large photo uploads and retry
 - **Label editors** (Android + iOS food label pickers) — no on-device QA since merge
 - **Widgets** (iOS home screen + Apple Watch, Android Glance) — App Group / staging paths
+- **iOS widget push updates** (iOS 26+, `APNS_*` set on the server) — log food on the web
+  with the iPhone app closed; the widgets should show it within a minute or so
 - **Wear OS app** — health sync, complications
 
 If a release doesn't touch these areas, skip the ones that are clearly unaffected — but
