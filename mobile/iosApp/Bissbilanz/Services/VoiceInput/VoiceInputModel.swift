@@ -21,6 +21,9 @@ enum VoiceTranscriptUpdate: Equatable, Sendable {
 enum VoiceInputError: Error, Equatable, Sendable {
     case microphoneDenied
     case speechRecognitionDenied
+    /// Screen Time or a device profile blocks speech recognition; Settings
+    /// in the app cannot change that.
+    case speechRecognitionRestricted
     /// The engine cannot transcribe the spoken language on this device.
     case unsupportedLanguage
     /// The speech model is not on the device and cannot be downloaded now.
@@ -38,13 +41,29 @@ enum VoiceInputError: Error, Equatable, Sendable {
         }
     }
 
+    /// How a stream of results that ended with `error` ends the updates: as
+    /// the end of the text (nil) only when the engine cancelled it itself. A
+    /// failing analysis ends every results stream with its error or with a
+    /// `CancellationError`, which is then a failure like any other.
+    static func ending(_ error: any Error, cancelledByEngine: Bool) -> VoiceInputError? {
+        if cancelledByEngine {
+            return nil
+        }
+        if error is CancellationError {
+            return .failed("results ended early")
+        }
+        return VoiceInputError(error)
+    }
+
     /// Whether the next engine may still succeed where this one failed. The
-    /// microphone and the user's choices are the same for every engine, and the
-    /// iOS 26 transcribers use the models on-device `SFSpeechRecognizer` would.
+    /// microphone and the user's choices are the same for every engine, and a
+    /// model that cannot be downloaded now (offline) would not help the
+    /// on-device `SFSpeechRecognizer` either.
     var triesNextEngine: Bool {
         switch self {
         case .unsupportedLanguage, .failed: true
-        case .microphoneDenied, .speechRecognitionDenied, .modelUnavailable, .audioUnavailable, .nothingHeard: false
+        case .microphoneDenied, .speechRecognitionDenied, .speechRecognitionRestricted, .modelUnavailable,
+             .audioUnavailable, .nothingHeard: false
         }
     }
 
@@ -52,6 +71,7 @@ enum VoiceInputError: Error, Equatable, Sendable {
         switch self {
         case .microphoneDenied: "microphone_denied"
         case .speechRecognitionDenied: "speech_recognition_denied"
+        case .speechRecognitionRestricted: "speech_recognition_restricted"
         case .unsupportedLanguage: "unsupported_language"
         case .modelUnavailable: "model_unavailable"
         case .audioUnavailable: "audio_unavailable"
@@ -69,16 +89,24 @@ enum VoiceEngineKind: String, Sendable {
 }
 
 /// One way of turning the microphone into text. `transcribe` returns at once;
-/// setup (permissions of its own, a model download) happens inside the stream.
+/// setup (a model download) happens inside the stream. One transcription at a
+/// time: `transcribe` cancels the one before, and `finish` and `cancel` act on
+/// the current one synchronously, so a call that belongs to an earlier one can
+/// never reach a newer one, and nothing of an engine outlives `cancel()` (the
+/// microphone is off and the audio session released when it returns).
 @MainActor
 protocol VoiceTranscriptionEngine: AnyObject, Sendable {
     var kind: VoiceEngineKind { get }
     func supports(_ locale: Locale) async -> Bool
+    /// Asks for the permissions the engine needs beyond the microphone;
+    /// nil when it may run. Called before the controller's watchdog runs, so
+    /// a permission alert can take as long as the user needs.
+    func authorize() async -> VoiceInputError?
     func transcribe(locale: Locale) -> AsyncThrowingStream<VoiceTranscriptUpdate, Error>
     /// Stops the microphone; the stream ends after the last final result.
-    func finish() async
+    func finish()
     /// Stops at once; the stream ends without further results.
-    func cancel() async
+    func cancel()
 }
 
 @MainActor
@@ -184,6 +212,12 @@ enum VoiceLocale {
     static func standard(for locale: Locale) -> Locale {
         let language = locale.language.languageCode?.identifier ?? AppLocale.en.rawValue
         return standard(for: AppLocale(rawValue: language) ?? .en)
+    }
+
+    /// `locale`, then its language's main region.
+    static func candidates(for locale: Locale) -> [Locale] {
+        let main = standard(for: locale)
+        return main.identifier == locale.identifier ? [locale] : [locale, main]
     }
 
     /// The language's name in the app language ("German", "Deutsch").

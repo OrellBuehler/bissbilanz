@@ -12,6 +12,11 @@ import Speech
 /// is installed it runs now and the better one downloads in the background for
 /// next time. Double-gated like every iOS 26 API here: `#if compiler(>=6.2)`
 /// and `@available`.
+///
+/// Every transcription gets a token (`run`, bumped by `cancel()`); the setup
+/// and `finish()` tasks check it after each wait, and each holds the updates
+/// of its own transcription, so a task of an earlier one never touches a newer
+/// one.
 @available(iOS 26.0, *)
 @MainActor
 final class SpeechAnalyzerVoiceEngine: VoiceTranscriptionEngine {
@@ -22,9 +27,11 @@ final class SpeechAnalyzerVoiceEngine: VoiceTranscriptionEngine {
     /// so the user learns why.
     static let downloadStall: Duration = .seconds(15)
 
+    private var run = 0
     private var updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation?
     private var setup: Task<Void, Never>?
     private var results: Task<Void, Never>?
+    private var finalizing: Task<Void, Never>?
     private var capture: VoiceAudioCapture?
     private var inputs: AsyncStream<AnalyzerInput>.Continuation?
     private var analyzer: SpeechAnalyzer?
@@ -36,81 +43,109 @@ final class SpeechAnalyzerVoiceEngine: VoiceTranscriptionEngine {
         return await DictationTranscriber.supportedLocale(equivalentTo: locale) != nil
     }
 
+    func authorize() async -> VoiceInputError? {
+        nil
+    }
+
     func transcribe(locale: Locale) -> AsyncThrowingStream<VoiceTranscriptUpdate, Error> {
-        tearDown()
+        cancel()
+        let token = run
         let (stream, updates) = AsyncThrowingStream.makeStream(of: VoiceTranscriptUpdate.self)
         self.updates = updates
-        setup = Task { await self.begin(locale: locale, updates: updates) }
+        setup = Task { await self.begin(locale: locale, updates: updates, token: token) }
         return stream
     }
 
-    func finish() async {
-        guard let analyzer else {
-            await cancel()
-            return
+    func finish() {
+        guard let analyzer, let pending = updates else {
+            return cancel()
         }
+        let token = run
         capture?.stop()
         capture = nil
         inputs?.finish()
         inputs = nil
-        do {
-            // The results stream ends once this returns, and `results` then
-            // ends the updates after the last final result.
-            try await analyzer.finalizeAndFinishThroughEndOfInput()
-        } catch {
-            updates?.finish(throwing: VoiceInputError(error))
+        // The results stream ends once this returns, and `results` then ends
+        // the updates after the last final result.
+        finalizing = Task {
+            do {
+                try await analyzer.finalizeAndFinishThroughEndOfInput()
+                if token == self.run {
+                    self.analyzer = nil
+                }
+            } catch {
+                let cancelled = Task.isCancelled || token != self.run
+                if let failure = VoiceInputError.ending(error, cancelledByEngine: cancelled) {
+                    pending.finish(throwing: failure)
+                } else {
+                    pending.finish()
+                }
+            }
         }
     }
 
-    func cancel() async {
+    func cancel() {
+        run += 1
+        let pending = updates
         let running = analyzer
-        tearDown()
-        await running?.cancelAndFinishNow()
-        updates?.finish()
         updates = nil
-    }
-
-    private func tearDown() {
+        analyzer = nil
         setup?.cancel()
         setup = nil
         results?.cancel()
         results = nil
+        finalizing?.cancel()
+        finalizing = nil
         capture?.stop()
         capture = nil
         inputs?.finish()
         inputs = nil
-        analyzer = nil
+        pending?.finish()
+        if let running {
+            Task { await running.cancelAndFinishNow() }
+        }
     }
 
     /// Resources go into the properties as soon as they exist, so a `cancel()`
-    /// while this waits stops them; after each wait a cancelled setup stops.
-    private func begin(locale: Locale, updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation) async {
+    /// while this waits stops them; after each wait a stale token stops it.
+    private func begin(
+        locale: Locale,
+        updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation,
+        token: Int
+    ) async {
         do {
             let module = try await Self.readyModule(for: locale, updates: updates)
-            try Task.checkCancellation()
+            try ensureCurrent(token)
             guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module.speechModule]) else {
-                throw VoiceInputError.modelUnavailable
+                throw VoiceInputError.failed("no audio format for the model")
             }
-            try Task.checkCancellation()
+            try ensureCurrent(token)
             let capture = VoiceAudioCapture()
             self.capture = capture
             let microphone = try capture.prepare()
             let (sequence, inputs) = AsyncStream.makeStream(of: AnalyzerInput.self)
             self.inputs = inputs
-            guard let feed = AnalyzerAudioFeed(from: microphone, to: format, inputs: inputs) else {
-                throw VoiceInputError.audioUnavailable
+            guard let feed = AnalyzerAudioFeed(from: microphone, to: format, inputs: inputs, updates: updates) else {
+                throw VoiceInputError.failed("no audio converter")
             }
             let analyzer = SpeechAnalyzer(modules: [module.speechModule])
             self.analyzer = analyzer
             results = module.forward(to: updates)
             try await analyzer.start(inputSequence: sequence)
-            try Task.checkCancellation()
+            try ensureCurrent(token)
             try capture.start(format: microphone, sink: { feed.append($0) })
             updates.yield(.listening)
         } catch {
-            guard !Task.isCancelled else { return }
-            tearDown()
+            guard token == run, !Task.isCancelled else { return }
             updates.finish(throwing: VoiceInputError(error))
+            cancel()
+        }
+    }
+
+    private func ensureCurrent(_ token: Int) throws {
+        try Task.checkCancellation()
+        guard token == run else {
+            throw CancellationError()
         }
     }
 
@@ -155,6 +190,9 @@ final class SpeechAnalyzerVoiceEngine: VoiceTranscriptionEngine {
         return modules
     }
 
+    /// A refused request (no locale reservation left, an unsupported asset)
+    /// is the analyzer's own failure, so the recognizer gets a turn; only a
+    /// download that cannot happen now explains itself.
     private static func install(
         _ module: AnalyzerModule,
         keeping locale: Locale,
@@ -165,8 +203,9 @@ final class SpeechAnalyzerVoiceEngine: VoiceTranscriptionEngine {
         do {
             request = try await AssetInventory.assetInstallationRequest(supporting: [module.speechModule])
         } catch {
-            report("speech model request refused", module: module.name, reason: ErrorReporter.reason(for: error))
-            throw VoiceInputError.modelUnavailable
+            let reason = ErrorReporter.reason(for: error)
+            report("speech model request refused", module: module.name, reason: reason)
+            throw VoiceInputError.failed("speech model request refused: \(reason)")
         }
         guard let request else { return }
         updates.yield(.downloading(request.progress.fractionCompleted))
@@ -325,32 +364,42 @@ private enum AnalyzerModule {
         isFinal ? .final(text) : .volatile(text)
     }
 
-    /// A cancelled analysis ends its results with a `CancellationError`; that
-    /// is the end of the text, not a failure.
+    /// The end of the text only when the engine cancelled this forwarding
+    /// itself; a `CancellationError` from a failing analysis is a failure.
     static func end(_ updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation, _ error: any Error) {
-        if error is CancellationError {
-            updates.finish()
+        if let failure = VoiceInputError.ending(error, cancelledByEngine: Task.isCancelled) {
+            updates.finish(throwing: failure)
         } else {
-            updates.finish(throwing: VoiceInputError(error))
+            updates.finish()
         }
     }
 }
 
 /// Converts microphone buffers to the analyzer's format and queues them. Only
 /// the audio tap calls `append`, one buffer at a time, which is what makes the
-/// unchecked `Sendable` sound.
+/// unchecked `Sendable` sound. A conversion that fails ends the transcription
+/// with a failure, so the controller does not wait for its watchdog.
 @available(iOS 26.0, *)
 private final class AnalyzerAudioFeed: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let format: AVAudioFormat
     private let inputs: AsyncStream<AnalyzerInput>.Continuation
+    private let updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation
     private var failed = false
 
-    init?(from microphone: AVAudioFormat, to format: AVAudioFormat, inputs: AsyncStream<AnalyzerInput>.Continuation) {
+    init?(
+        from microphone: AVAudioFormat,
+        to format: AVAudioFormat,
+        inputs: AsyncStream<AnalyzerInput>.Continuation,
+        updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation
+    ) {
         guard let converter = AVAudioConverter(from: microphone, to: format) else { return nil }
+        // Live audio: no priming frames, as in Apple's sample.
+        converter.primeMethod = .none
         self.converter = converter
         self.format = format
         self.inputs = inputs
+        self.updates = updates
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
@@ -364,7 +413,6 @@ private final class AnalyzerAudioFeed: @unchecked Sendable {
             source.take(inputStatus)
         }
         if status == .error || error != nil {
-            // Stops the input, so the analyzer finishes with what it has.
             failed = true
             ErrorReporter.captureWarning("Voice input audio conversion failed", context: [
                 "from": "\(buffer.format)",
@@ -372,6 +420,7 @@ private final class AnalyzerAudioFeed: @unchecked Sendable {
                 "error": error.map { ErrorReporter.reason(for: $0) } ?? "status",
             ])
             inputs.finish()
+            updates.finish(throwing: VoiceInputError.failed("audio conversion"))
             return
         }
         guard output.frameLength > 0 else { return }

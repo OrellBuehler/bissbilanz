@@ -61,6 +61,18 @@ extension L10n {
         )
     }
 
+    static var voiceInputSpeechRecognitionRestricted: String {
+        localized(
+            "voice_input_speech_recognition_restricted",
+            en: "Speech recognition is restricted on this iPhone, for example by Screen Time.",
+            de: "Die Spracherkennung ist auf diesem iPhone eingeschränkt, zum Beispiel durch Bildschirmzeit."
+        )
+    }
+
+    static func voiceInputInserted(_ text: String) -> String {
+        localized("voice_input_inserted", en: "Added: \(text)", de: "Eingefügt: \(text)")
+    }
+
     static func voiceInputUnsupported(_ language: String) -> String {
         localized(
             "voice_input_unsupported",
@@ -90,8 +102,8 @@ extension L10n {
     static var voiceInputNothingHeard: String {
         localized(
             "voice_input_nothing_heard",
-            en: "Didn't catch anything. Tap Speak to try again.",
-            de: "Nichts verstanden. Tippe auf Sprechen, um es erneut zu versuchen."
+            en: "Didn't catch anything. Try again.",
+            de: "Nichts verstanden. Versuche es erneut."
         )
     }
 
@@ -107,6 +119,7 @@ extension L10n {
         switch error {
         case .microphoneDenied: voiceInputMicrophoneDenied
         case .speechRecognitionDenied: voiceInputSpeechRecognitionDenied
+        case .speechRecognitionRestricted: voiceInputSpeechRecognitionRestricted
         case .unsupportedLanguage: voiceInputUnsupported(language)
         case .modelUnavailable: voiceInputModelUnavailable(language)
         case .audioUnavailable: voiceInputAudioUnavailable

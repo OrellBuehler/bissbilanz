@@ -170,6 +170,12 @@ struct AIMealSheet: View {
             }
             .onAppear { mealEstimator.prewarm() }
             .onDisappear { voice.cancel() }
+            // The voice block sits under the field, below the fold at medium height.
+            .onChange(of: voice.phase.isActive) { _, active in
+                if active {
+                    detent = .large
+                }
+            }
             .task { await loadPendingCount() }
             .task { await voice.refreshAvailability() }
             // Best-effort refresh, never awaited by anything the user is

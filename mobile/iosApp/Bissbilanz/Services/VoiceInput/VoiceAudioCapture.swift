@@ -3,7 +3,9 @@ import AVFoundation
 /// The microphone for voice input: a record audio session and an engine tap
 /// that hands each buffer to a sink on the audio thread. The tap block is made
 /// in a nonisolated function: one formed on the main actor would carry its
-/// isolation, and Swift 6 traps when the audio thread calls it.
+/// isolation, and Swift 6 traps when the audio thread calls it. `stop()`
+/// removes the tap, stops the engine and releases the session, so other
+/// audio resumes; the engines call it on every way out.
 @MainActor
 final class VoiceAudioCapture {
     private let engine = AVAudioEngine()
@@ -16,7 +18,9 @@ final class VoiceAudioCapture {
     func prepare() throws -> AVAudioFormat {
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            // `.record` silences other audio by itself; ducking is not an
+            // option for it.
+            try session.setCategory(.record, mode: .measurement, options: [])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
             Self.report("voice input audio session refused", error)

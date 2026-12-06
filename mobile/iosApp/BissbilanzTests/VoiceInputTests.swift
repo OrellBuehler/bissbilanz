@@ -4,15 +4,28 @@ import Foundation
 import Testing
 import UIKit
 
-/// A scripted engine: the test yields its updates and decides what finishing does.
+private typealias UpdateContinuation = AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation
+
+/// A scripted engine with the contract of the real ones: one transcription at
+/// a time, `finish` and `cancel` act on the current one, and work that ends
+/// late holds the updates of its own transcription. The test yields the
+/// updates and decides what finishing does.
 @MainActor
 private final class FakeVoiceEngine: VoiceTranscriptionEngine {
     let kind: VoiceEngineKind
     var supported: Bool
-    /// What `finish()` does with the stream; ends it when nil.
-    var onFinish: ((AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation) -> Void)?
-    private(set) var continuation: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation?
+    /// What `authorize()` answers, after `authorizeDelay` (a permission alert).
+    var refusal: VoiceInputError?
+    var authorizeDelay: Duration?
+    /// What `finish()` does with the current stream; ends it when nil.
+    var onFinish: ((UpdateContinuation) -> Void)?
+    /// `finish()` leaves the stream to `completeLateFinishes()`, like a
+    /// finalization that takes its time.
+    var finishesLate = false
+    private(set) var continuation: UpdateContinuation?
+    private(set) var lateFinishes: [UpdateContinuation] = []
     private(set) var locales: [Locale] = []
+    private(set) var authorizeCount = 0
     private(set) var finishCount = 0
     private(set) var cancelCount = 0
 
@@ -25,26 +38,38 @@ private final class FakeVoiceEngine: VoiceTranscriptionEngine {
         supported
     }
 
+    func authorize() async -> VoiceInputError? {
+        authorizeCount += 1
+        if let authorizeDelay {
+            try? await Task.sleep(for: authorizeDelay)
+        }
+        return refusal
+    }
+
     func transcribe(locale: Locale) -> AsyncThrowingStream<VoiceTranscriptUpdate, Error> {
+        continuation?.finish()
         locales.append(locale)
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: VoiceTranscriptUpdate.self)
         self.continuation = continuation
         return stream
     }
 
-    func finish() async {
+    func finish() {
         finishCount += 1
         guard let continuation else { return }
-        if let onFinish {
+        if finishesLate {
+            lateFinishes.append(continuation)
+        } else if let onFinish {
             onFinish(continuation)
         } else {
             continuation.finish()
         }
     }
 
-    func cancel() async {
+    func cancel() {
         cancelCount += 1
         continuation?.finish()
+        continuation = nil
     }
 
     func send(_ updates: VoiceTranscriptUpdate...) {
@@ -55,6 +80,16 @@ private final class FakeVoiceEngine: VoiceTranscriptionEngine {
 
     func fail(_ error: VoiceInputError) {
         continuation?.finish(throwing: error)
+    }
+
+    /// The finalizations `finish()` left running end now, each on its own
+    /// transcription, as an analysis cancelled under it ends.
+    func completeLateFinishes() {
+        for pending in lateFinishes {
+            pending.yield(.final("late"))
+            pending.finish(throwing: CancellationError())
+        }
+        lateFinishes = []
     }
 }
 
@@ -127,9 +162,11 @@ struct VoiceInputControllerTests {
         #expect(VoiceEngines.kinds(analyzerAvailable: true) == [.analyzer, .recognizer])
     }
 
-    @Test("This OS gets the analyzer first and the recognizer as the fallback")
-    func standardEnginesOnThisOS() throws {
-        try #require(VoiceEngines.analyzerAvailable, "The test simulator runs iOS 26 or later")
+    @Test(
+        "An OS with the analyzer gets it first and the recognizer as the fallback",
+        .enabled(if: VoiceEngines.analyzerAvailable, "The analyzer needs iOS 26")
+    )
+    func standardEnginesOnThisOS() {
         let engines = VoiceEngines.standard()
         #expect(engines.map { $0.kind } == [.analyzer, .recognizer])
         #expect(engines.last is SpeechRecognizerVoiceEngine)
@@ -187,6 +224,30 @@ struct VoiceInputControllerTests {
         #expect(engine.locales.isEmpty)
     }
 
+    @Test("A refused speech recognition permission is explained, not listened past")
+    func speechRecognitionRefused() async throws {
+        let recognizer = FakeVoiceEngine(.recognizer)
+        recognizer.refusal = .speechRecognitionRestricted
+        let voice = controller([recognizer])
+        voice.start { _ in }
+        try await waitUntil { !voice.phase.isActive }
+        #expect(voice.phase == .failed(.speechRecognitionRestricted))
+        #expect(recognizer.locales.isEmpty)
+    }
+
+    @Test("The setup watchdog does not run while a permission alert is up")
+    func permissionAlertIsNotTimed() async throws {
+        let recognizer = FakeVoiceEngine(.recognizer)
+        recognizer.authorizeDelay = .milliseconds(400)
+        var timing = Self.patient
+        timing.startTimeout = .milliseconds(150)
+        let voice = controller([recognizer], timing: timing)
+        _ = try await startListening(voice, recognizer)
+        #expect(recognizer.authorizeCount == 1)
+        #expect(recognizer.locales.count == 1)
+        voice.cancel()
+    }
+
     @Test("A model download shows its progress, then listening begins")
     func downloadThenListen() async throws {
         let engine = FakeVoiceEngine(.analyzer)
@@ -204,7 +265,7 @@ struct VoiceInputControllerTests {
         voice.cancel()
     }
 
-    @Test("Cancelling a download stops waiting for it")
+    @Test("Cancelling a download stops the engine at once")
     func cancelDownload() async throws {
         let engine = FakeVoiceEngine(.analyzer)
         let voice = controller([engine])
@@ -214,11 +275,10 @@ struct VoiceInputControllerTests {
         try await waitUntil { voice.phase == .downloading(0.1) }
         voice.stop()
         #expect(voice.phase == .idle)
-        try await waitUntil { engine.cancelCount == 1 }
         #expect(engine.cancelCount == 1)
     }
 
-    @Test("A model that cannot be installed is explained, not retried with the recognizer")
+    @Test("A model that cannot be downloaded now is explained, not retried with the recognizer")
     func modelUnavailableExplains() async throws {
         let analyzer = FakeVoiceEngine(.analyzer)
         let recognizer = FakeVoiceEngine(.recognizer)
@@ -230,6 +290,7 @@ struct VoiceInputControllerTests {
         try await waitUntil { !voice.phase.isActive }
         #expect(voice.phase == .failed(.modelUnavailable))
         #expect(recognizer.locales.isEmpty)
+        #expect(analyzer.cancelCount >= 1)
     }
 
     @Test("An analyzer failure before anything was heard falls back to the recognizer")
@@ -243,13 +304,35 @@ struct VoiceInputControllerTests {
         analyzer.fail(.failed("insufficient resources"))
         try await waitUntil { recognizer.continuation != nil }
         #expect(analyzer.cancelCount == 1)
+        #expect(recognizer.authorizeCount == 1)
         #expect(voice.engineKind == .recognizer)
         recognizer.send(.listening, .final("Toast."))
         try await waitUntil { voice.transcript.finalized == "Toast." }
         voice.stop()
-        try await waitUntil { delivered.texts == ["Toast."] }
+        try await waitUntil { !delivered.texts.isEmpty }
         #expect(delivered.texts == ["Toast."])
         #expect(voice.phase == .idle)
+        #expect(recognizer.cancelCount == 1)
+    }
+
+    @Test("A fallback after listening leaves no interruption observer behind")
+    func fallbackDropsInterruptionObserver() async throws {
+        let analyzer = FakeVoiceEngine(.analyzer)
+        let recognizer = FakeVoiceEngine(.recognizer)
+        let voice = controller([analyzer, recognizer])
+        _ = try await startListening(voice, analyzer)
+        analyzer.fail(.failed("insufficient resources"))
+        try await waitUntil { recognizer.continuation != nil }
+        #expect(voice.phase == .preparing)
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+        )
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(voice.phase == .preparing)
+        #expect(recognizer.cancelCount == 0)
+        voice.cancel()
     }
 
     @Test("A failure after speech keeps what was heard")
@@ -265,6 +348,20 @@ struct VoiceInputControllerTests {
         #expect(delivered.texts == ["Two eggs. and"])
         #expect(recognizer.locales.isEmpty)
         #expect(voice.phase == .idle)
+    }
+
+    @Test("After Done, a failure ends voice input instead of starting the next engine")
+    func noFallbackAfterDone() async throws {
+        let analyzer = FakeVoiceEngine(.analyzer)
+        analyzer.onFinish = { $0.finish(throwing: VoiceInputError.failed("finalize failed")) }
+        let recognizer = FakeVoiceEngine(.recognizer)
+        let voice = controller([analyzer, recognizer])
+        _ = try await startListening(voice, analyzer)
+        voice.stop()
+        try await waitUntil { !voice.phase.isActive }
+        #expect(voice.phase == .failed(.failed("finalize failed")))
+        #expect(recognizer.authorizeCount == 0)
+        #expect(recognizer.locales.isEmpty)
     }
 
     @Test("A setup that never answers moves on to the next engine")
@@ -313,9 +410,11 @@ struct VoiceInputControllerTests {
         #expect(engine.finishCount == 1)
         #expect(delivered.texts == ["Two eggs. And toast."])
         #expect(voice.phase == .idle)
+        // Released after the text is handed over: the microphone is off.
+        #expect(engine.cancelCount == 1)
     }
 
-    @Test("Done with nothing heard says so")
+    @Test("Done with nothing heard says so and releases the engine")
     func nothingHeard() async throws {
         let engine = FakeVoiceEngine(.analyzer)
         let voice = controller([engine])
@@ -324,11 +423,12 @@ struct VoiceInputControllerTests {
         try await waitUntil { !voice.phase.isActive }
         #expect(voice.phase == .failed(.nothingHeard))
         #expect(delivered.texts.isEmpty)
+        #expect(engine.cancelCount == 1)
         voice.dismissFailure()
         #expect(voice.phase == .idle)
     }
 
-    @Test("Cancel mid-utterance drops the text and ignores the engine afterwards")
+    @Test("Cancel mid-utterance drops the text, including results already on their way")
     func cancelMidUtterance() async throws {
         let engine = FakeVoiceEngine(.analyzer)
         let voice = controller([engine])
@@ -336,12 +436,15 @@ struct VoiceInputControllerTests {
         engine.send(.volatile("two eg"))
         try await waitUntil { voice.transcript.volatile == "two eg" }
 
+        // Queued before the cancel in the same turn: the stream still hands
+        // it to the cancelled loop, which must drop it.
+        engine.send(.final("Two eggs."))
         voice.cancel()
         #expect(voice.phase == .idle)
         #expect(voice.transcript.isEmpty)
-        try await waitUntil { engine.cancelCount == 1 }
-        engine.send(.final("Two eggs."))
+        #expect(engine.cancelCount == 1)
         try await Task.sleep(for: .milliseconds(50))
+        #expect(voice.transcript.isEmpty)
         #expect(delivered.texts.isEmpty)
         #expect(voice.phase == .idle)
 
@@ -350,6 +453,36 @@ struct VoiceInputControllerTests {
         try await waitUntil { engine.locales.count == 2 }
         #expect(voice.phase.isActive)
         voice.cancel()
+    }
+
+    @Test("Work of an earlier transcription that ends late never reaches a newer one")
+    func lateFinishOfEarlierRun() async throws {
+        let engine = FakeVoiceEngine(.analyzer)
+        engine.finishesLate = true
+        var timing = Self.patient
+        timing.finishTimeout = .milliseconds(50)
+        let voice = controller([engine], timing: timing)
+        let first = try await startListening(voice, engine)
+        engine.send(.final("Two eggs"))
+        try await waitUntil { voice.transcript.finalized == "Two eggs" }
+        voice.stop()
+        try await waitUntil { !first.texts.isEmpty }
+        #expect(first.texts == ["Two eggs"])
+        #expect(engine.lateFinishes.count == 1)
+
+        engine.finishesLate = false
+        let second = try await startListening(voice, engine)
+        engine.completeLateFinishes()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(voice.phase == .listening)
+        #expect(voice.transcript.isEmpty)
+
+        engine.send(.final("Toast"))
+        try await waitUntil { voice.transcript.finalized == "Toast" }
+        voice.stop()
+        try await waitUntil { !second.texts.isEmpty }
+        #expect(second.texts == ["Toast"])
+        #expect(first.texts == ["Two eggs"])
     }
 
     @Test("An interruption ends listening and keeps what was heard")
@@ -409,7 +542,7 @@ struct VoiceInputControllerTests {
         try await waitUntil { voice.transcript.volatile == "and toast" }
         voice.stop()
         try await waitUntil { !delivered.texts.isEmpty }
-        #expect(engine.cancelCount == 1)
+        #expect(engine.cancelCount >= 1)
         #expect(delivered.texts == ["Two eggs and toast"])
     }
 
@@ -479,8 +612,65 @@ struct VoiceInputTextTests {
     func recognizerRepeats() {
         var segments = RecognizerSegments()
         #expect(segments.update(text: "Two eggs", endsSegment: true) == [.final("Two eggs")])
-        #expect(segments.update(text: "Two eggs and toast", endsSegment: false) == [.volatile(" and toast")])
-        #expect(segments.update(text: "Two eggs and toast.", endsSegment: true) == [.final(" and toast.")])
+        #expect(segments.update(text: "Two eggs and toast", endsSegment: false) == [.volatile("and toast")])
+        #expect(segments.update(text: "Two eggs and toast.", endsSegment: true) == [.final("and toast.")])
+    }
+
+    @Test("A last result with every segment adds nothing twice")
+    func recognizerWholeTranscriptAtEnd() {
+        var segments = RecognizerSegments()
+        #expect(segments.update(text: "Two eggs.", endsSegment: true) == [.final("Two eggs.")])
+        #expect(segments.update(text: "And toast.", endsSegment: true) == [.final("And toast.")])
+        #expect(segments.update(text: "Two eggs. And toast.", endsSegment: true) == [.volatile("")])
+    }
+
+    @Test("A result that revises the finalized words' punctuation keeps only the new words")
+    func recognizerRevisesPrefix() {
+        var segments = RecognizerSegments()
+        #expect(segments.update(text: "Two eggs.", endsSegment: true) == [.final("Two eggs.")])
+        #expect(segments.update(text: "two eggs and toast", endsSegment: false) == [.volatile("and toast")])
+        #expect(segments.update(text: "Two eggs, and toast.", endsSegment: true) == [.final("and toast.")])
+    }
+
+    @Test("The recognizer has to speak the wanted language on the device")
+    func recognizerChoice() {
+        struct Candidate {
+            let name: String
+            let language: String
+            let onDevice: Bool
+        }
+        func choose(_ candidates: [Candidate], _ language: String) -> String? {
+            SpeechRecognizerVoiceEngine.choose(
+                candidates,
+                language: language,
+                languageOf: { $0.language },
+                onDevice: { $0.onDevice }
+            )?.name
+        }
+        // English in Switzerland with a German keyboard: the recognizer asked
+        // for en-CH comes back German.
+        #expect(choose([
+            Candidate(name: "en-CH", language: "de", onDevice: true),
+            Candidate(name: "en-US", language: "en", onDevice: true),
+        ], "en") == "en-US")
+        // A regional recognizer without on-device recognition: the main region.
+        #expect(choose([
+            Candidate(name: "de-CH", language: "de", onDevice: false),
+            Candidate(name: "de-DE", language: "de", onDevice: true),
+        ], "de") == "de-DE")
+        #expect(choose([
+            Candidate(name: "de-CH", language: "de", onDevice: true),
+            Candidate(name: "de-DE", language: "de", onDevice: true),
+        ], "de") == "de-CH")
+        #expect(choose([Candidate(name: "en-US", language: "en", onDevice: false)], "en") == nil)
+        #expect(choose([Candidate(name: "de-DE", language: "de", onDevice: true)], "en") == nil)
+    }
+
+    @Test("Recognizers are tried in the user's region, then the language's main one")
+    func recognizerLocales() {
+        #expect(VoiceLocale.candidates(for: Locale(identifier: "de-CH")).map { languageTag($0) } == ["de-CH", "de-DE"])
+        #expect(VoiceLocale.candidates(for: Locale(identifier: "en-CH")).map { languageTag($0) } == ["en-CH", "en-US"])
+        #expect(VoiceLocale.candidates(for: VoiceLocale.standard(for: AppLocale.de)).map { languageTag($0) } == ["de-DE"])
     }
 
     @Test("The spoken language follows the app language in the user's region")
@@ -515,7 +705,18 @@ struct VoiceInputTextTests {
         #expect(!VoiceInputError.modelUnavailable.triesNextEngine)
         #expect(!VoiceInputError.microphoneDenied.triesNextEngine)
         #expect(!VoiceInputError.speechRecognitionDenied.triesNextEngine)
+        #expect(!VoiceInputError.speechRecognitionRestricted.triesNextEngine)
         #expect(!VoiceInputError.audioUnavailable.triesNextEngine)
         #expect(VoiceInputError(VoiceInputError.modelUnavailable) == .modelUnavailable)
+    }
+
+    @Test("Results that end with a cancellation the engine did not ask for are a failure")
+    func streamEnding() {
+        #expect(VoiceInputError.ending(CancellationError(), cancelledByEngine: true) == nil)
+        #expect(VoiceInputError.ending(VoiceInputError.failed("x"), cancelledByEngine: true) == nil)
+        let unasked = VoiceInputError.ending(CancellationError(), cancelledByEngine: false)
+        #expect(unasked == .failed("results ended early"))
+        #expect(unasked?.triesNextEngine == true)
+        #expect(VoiceInputError.ending(VoiceInputError.modelUnavailable, cancelledByEngine: false) == .modelUnavailable)
     }
 }

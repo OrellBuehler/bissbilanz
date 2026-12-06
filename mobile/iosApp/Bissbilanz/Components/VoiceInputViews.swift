@@ -93,20 +93,15 @@ private struct VoiceInputDownloadBlock: View {
 
     var body: some View {
         LedgerExpandedRow(bleeds: bleeds) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(L10n.voiceInputDownloading(language))
-                        .ledgerType(.labelMedium)
-                        .foregroundStyle(Ledger.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(MacroFormat.percent(fraction * 100))
-                        .ledgerType(.metaLarge)
-                        .foregroundStyle(Ledger.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                LedgerBar(value: fraction, tint: Ledger.accent, height: 4)
+            // The app's progress style: label, thin ink bar, mono percent,
+            // and VoiceOver reads it as progress.
+            ProgressView(value: min(max(fraction, 0), 1)) {
+                Text(L10n.voiceInputDownloading(language))
+                    .fixedSize(horizontal: false, vertical: true)
+            } currentValueLabel: {
+                Text(MacroFormat.percent(fraction * 100))
             }
+            .progressViewStyle(LedgerProgressViewStyle())
             LedgerFormNote(L10n.voiceInputDownloadNote)
             Button(L10n.cancel) { voice.cancel() }
                 .buttonStyle(.ledgerSecondaryWide)

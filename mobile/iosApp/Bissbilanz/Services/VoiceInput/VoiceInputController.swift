@@ -28,10 +28,12 @@ enum VoiceInputPhase: Equatable {
 
 /// Voice input for one text field. Asks for the microphone, runs the best
 /// engine the device has (the next one only when an engine fails for a reason
-/// of its own, before anything was heard), shows the text while it is spoken
-/// and hands the final text over when listening ends: Done, a pause after
-/// speaking, an interruption or the time limit. Cancel drops it. A watchdog
-/// bounds every phase, so no state waits for good.
+/// of its own, before anything was heard and before Done), shows the text
+/// while it is spoken and hands the final text over when listening ends: Done,
+/// a pause after speaking, an interruption or the time limit. Cancel drops it.
+/// A watchdog bounds every phase after the permission alerts, so no state
+/// waits for good, and every way out cancels the engine, which turns the
+/// microphone off.
 @MainActor
 @Observable
 final class VoiceInputController {
@@ -76,6 +78,8 @@ final class VoiceInputController {
     @ObservationIgnored private var interruptions: VoiceInterruptionObserver?
     @ObservationIgnored private var listeningSince: ContinuousClock.Instant?
     @ObservationIgnored private var startTimedOut = false
+    /// Done (or the end of speech) was asked for: no other engine starts after.
+    @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private var generation = 0
 
     init(
@@ -91,6 +95,13 @@ final class VoiceInputController {
     }
 
     func refreshAvailability() async {
+        #if DEBUG
+        // Store screenshots show the same controls on every simulator.
+        if StoreScreenshotSeed.isRequested {
+            isOffered = false
+            return
+        }
+        #endif
         let spoken = locale()
         var offered = false
         for candidate in engines where !offered {
@@ -107,6 +118,7 @@ final class VoiceInputController {
         let current = generation
         transcript = VoiceTranscript()
         engineKind = nil
+        stopRequested = false
         self.onText = onText
         phase = .preparing
         session = Task { await self.run(current) }
@@ -117,10 +129,10 @@ final class VoiceInputController {
     func stop() {
         switch phase {
         case .listening:
+            stopRequested = true
             phase = .finishing
             armWatchdog(generation)
-            let finishing = engine
-            Task { await finishing?.finish() }
+            engine?.finish()
         case .preparing, .downloading:
             cancel()
         case .idle, .finishing, .failed:
@@ -131,12 +143,10 @@ final class VoiceInputController {
     func cancel() {
         guard phase.isActive else { return }
         generation += 1
-        let cancelled = engine
         session?.cancel()
         reset()
         transcript = VoiceTranscript()
         phase = .idle
-        Task { await cancelled?.cancel() }
     }
 
     /// A call or Siri, the microphone going away, the media services
@@ -160,7 +170,12 @@ final class VoiceInputController {
         spokenLocale = spoken
         var failure = VoiceInputError.unsupportedLanguage
         for candidate in engines {
-            guard await candidate.supports(spoken), current == generation else { continue }
+            guard await candidate.supports(spoken) else { continue }
+            guard current == generation else { return }
+            if let refused = await candidate.authorize() {
+                return end(current, failure: refused)
+            }
+            guard current == generation else { return }
             do {
                 try await listen(with: candidate, locale: spoken, current)
                 return end(current, failure: nil)
@@ -171,9 +186,8 @@ final class VoiceInputController {
                     "engine": candidate.kind.rawValue,
                     "reason": reason.telemetryReason,
                 ])
-                await candidate.cancel()
-                guard current == generation else { return }
-                guard transcript.isEmpty, reason.triesNextEngine else {
+                releaseEngine()
+                guard transcript.isEmpty, reason.triesNextEngine, !stopRequested else {
                     return end(current, failure: reason)
                 }
                 failure = reason
@@ -207,10 +221,12 @@ final class VoiceInputController {
             guard phase.isSettingUp else { return }
             phase = .listening
             listeningSince = .now
+            interruptions?.invalidate()
             interruptions = VoiceInterruptionObserver { [weak self] in
                 self?.interrupt()
             }
             armWatchdog(current)
+            announce(L10n.voiceInputListening(languageName))
         case let .volatile(text):
             guard transcript.volatile != text else { return }
             transcript.show(text)
@@ -241,22 +257,41 @@ final class VoiceInputController {
         reset()
         transcript = VoiceTranscript()
         if text.isEmpty {
-            phase = .failed(failure ?? .nothingHeard)
+            let shown = failure ?? .nothingHeard
+            phase = .failed(shown)
+            announce(L10n.voiceInputError(shown, language: languageName))
         } else {
             phase = .idle
             deliver?(text)
+            announce(L10n.voiceInputInserted(text))
         }
     }
 
     private func reset() {
+        releaseEngine()
+        onText = nil
+        session = nil
+    }
+
+    /// Stops the watchdog, the interruption observer and the engine (the
+    /// microphone with it).
+    private func releaseEngine() {
         watchdog?.cancel()
         watchdog = nil
         interruptions?.invalidate()
         interruptions = nil
+        engine?.cancel()
         engine = nil
-        onText = nil
         listeningSince = nil
-        session = nil
+    }
+
+    private var languageName: String {
+        VoiceLocale.languageName(of: spokenLocale ?? locale())
+    }
+
+    /// VoiceOver hears listening start, the text it added and why nothing was.
+    private func announce(_ message: String) {
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     private func armWatchdog(_ current: Int) {
@@ -293,14 +328,12 @@ final class VoiceInputController {
         switch phase {
         case .preparing, .downloading:
             startTimedOut = true
-            let stalled = engine
-            Task { await stalled?.cancel() }
+            engine?.cancel()
         case .listening:
             stop()
         case .finishing:
             // No last result in time: keep what was heard so far.
-            let stalled = engine
-            Task { await stalled?.cancel() }
+            engine?.cancel()
         case .idle, .failed:
             break
         }
@@ -341,7 +374,7 @@ final class VoiceInterruptionObserver {
     }
 
     /// An interruption that begins, the input device going away, or any of the
-    /// other notifications.
+    /// other notifications (the engine stops itself on a configuration change).
     nonisolated static func endsListening(_ notification: Notification) -> Bool {
         switch notification.name {
         case AVAudioSession.interruptionNotification:

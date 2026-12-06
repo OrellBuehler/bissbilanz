@@ -6,34 +6,53 @@ import Speech
 /// fallback when the iOS 26 analyzer fails for a reason of its own. On-device
 /// only: a recognizer that would send the audio to Apple's servers counts as
 /// unsupported, so no audio ever leaves the phone. It needs the speech
-/// recognition permission on top of the microphone.
+/// recognition permission on top of the microphone. Setup has no waits, so a
+/// transcription starts within `transcribe` and `cancel()` ends it at once.
 @MainActor
 final class SpeechRecognizerVoiceEngine: VoiceTranscriptionEngine {
     let kind = VoiceEngineKind.recognizer
 
     private var updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation?
-    private var setup: Task<Void, Never>?
     private var capture: VoiceAudioCapture?
     private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
 
+    /// Before the permission is answered the on-device flag is not relied on
+    /// (it may not be known yet); `transcribe` checks it again and explains.
     func supports(_ locale: Locale) async -> Bool {
-        Self.recognizer(for: locale)?.supportsOnDeviceRecognition == true
+        if Self.recognizer(for: locale) != nil {
+            return true
+        }
+        return SFSpeechRecognizer.authorizationStatus() == .notDetermined
+            && Self.recognizer(for: locale, requiringOnDevice: false) != nil
+    }
+
+    func authorize() async -> VoiceInputError? {
+        let status = await Self.authorization()
+        switch status {
+        case .authorized:
+            return nil
+        case .restricted:
+            return .speechRecognitionRestricted
+        case .denied, .notDetermined:
+            return .speechRecognitionDenied
+        @unknown default:
+            return .speechRecognitionDenied
+        }
     }
 
     func transcribe(locale: Locale) -> AsyncThrowingStream<VoiceTranscriptUpdate, Error> {
-        tearDown()
+        cancel()
         let (stream, updates) = AsyncThrowingStream.makeStream(of: VoiceTranscriptUpdate.self)
         self.updates = updates
-        setup = Task { await self.begin(locale: locale, updates: updates) }
+        begin(locale: locale, updates: updates)
         return stream
     }
 
-    func finish() async {
-        guard let request else {
-            await cancel()
-            return
+    func finish() {
+        guard let request, updates != nil else {
+            return cancel()
         }
         capture?.stop()
         capture = nil
@@ -41,30 +60,21 @@ final class SpeechRecognizerVoiceEngine: VoiceTranscriptionEngine {
         request.endAudio()
     }
 
-    func cancel() async {
-        tearDown()
-        updates?.finish()
+    func cancel() {
+        let pending = updates
         updates = nil
-    }
-
-    private func tearDown() {
-        setup?.cancel()
-        setup = nil
         capture?.stop()
         capture = nil
         task?.cancel()
         task = nil
         request = nil
         recognizer = nil
+        pending?.finish()
     }
 
-    private func begin(locale: Locale, updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation) async {
+    private func begin(locale: Locale, updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation) {
         do {
-            guard await Self.authorized() else {
-                throw VoiceInputError.speechRecognitionDenied
-            }
-            try Task.checkCancellation()
-            guard let recognizer = Self.recognizer(for: locale), recognizer.supportsOnDeviceRecognition else {
+            guard let recognizer = Self.recognizer(for: locale) else {
                 throw VoiceInputError.unsupportedLanguage
             }
             guard recognizer.isAvailable else {
@@ -85,35 +95,46 @@ final class SpeechRecognizerVoiceEngine: VoiceTranscriptionEngine {
             try capture.start(format: microphone, sink: { feed.append($0) })
             updates.yield(.listening)
         } catch {
-            guard !Task.isCancelled else { return }
-            tearDown()
             updates.finish(throwing: VoiceInputError(error))
+            cancel()
         }
     }
 
-    /// The recognizer for `locale`, else for its language's main region.
-    nonisolated static func recognizer(for locale: Locale) -> SFSpeechRecognizer? {
-        SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: VoiceLocale.standard(for: locale))
+    /// The on-device recognizer for `locale`'s language: `locale` itself, else
+    /// its language's main region. `SFSpeechRecognizer(locale:)` can hand back
+    /// a recognizer for another language (the keyboard's dictation language),
+    /// so the language is checked, not just that one came back.
+    nonisolated static func recognizer(for locale: Locale, requiringOnDevice: Bool = true) -> SFSpeechRecognizer? {
+        choose(
+            VoiceLocale.candidates(for: locale).compactMap { SFSpeechRecognizer(locale: $0) },
+            language: locale.language.languageCode?.identifier,
+            languageOf: { $0.locale.language.languageCode?.identifier },
+            onDevice: { !requiringOnDevice || $0.supportsOnDeviceRecognition }
+        )
     }
 
-    nonisolated static func authorized() async -> Bool {
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized:
-            return true
-        case .notDetermined:
-            let status = await withCheckedContinuation {
-                (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
-                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-            }
-            return status == .authorized
-        case .denied, .restricted:
-            return false
-        @unknown default:
-            return false
+    /// The first candidate in `language` that recognizes on the device.
+    nonisolated static func choose<Candidate>(
+        _ candidates: [Candidate],
+        language: String?,
+        languageOf: (Candidate) -> String?,
+        onDevice: (Candidate) -> Bool
+    ) -> Candidate? {
+        guard let language else { return nil }
+        return candidates.first { languageOf($0) == language && onDevice($0) }
+    }
+
+    nonisolated static func authorization() async -> SFSpeechRecognizerAuthorizationStatus {
+        let status = SFSpeechRecognizer.authorizationStatus()
+        guard status == .notDetermined else { return status }
+        return await withCheckedContinuation {
+            (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
     }
 
-    /// Made outside the main actor: the recognizer calls it on its own queue.
+    /// Made outside the main actor: the recognizer calls it on its `queue`
+    /// (the main operation queue unless set otherwise), one result at a time.
     nonisolated static func resultHandler(
         _ updates: AsyncThrowingStream<VoiceTranscriptUpdate, Error>.Continuation
     ) -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
@@ -150,25 +171,44 @@ final class SpeechRecognizerVoiceEngine: VoiceTranscriptionEngine {
 /// Maps the recognizer's results onto finalized and volatile text. On-device
 /// recognition since iOS 17 can start a new segment after a pause (metadata on
 /// a result marks the end of one) whose results no longer repeat the earlier
-/// text; a recognizer that does repeat it has that prefix taken off.
+/// text, while other results repeat everything heard so far, revised or not.
+/// Words already finalized are taken off the front, compared without case
+/// and punctuation: everything finalized so far, else the last segment.
 struct RecognizerSegments {
-    private var committedText = ""
+    private var committedWords: [String] = []
+    private var segmentWords: [String] = []
 
     mutating func update(text: String, endsSegment: Bool) -> [VoiceTranscriptUpdate] {
-        let fresh = !committedText.isEmpty && text.hasPrefix(committedText)
-            ? String(text.dropFirst(committedText.count))
-            : text
+        let fresh = Self.fresh(text, after: [committedWords, segmentWords])
         guard endsSegment else { return [.volatile(fresh)] }
-        committedText = text
+        segmentWords = Self.words(text)
+        committedWords += Self.words(fresh)
         if fresh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return [.volatile("")]
         }
         return [.final(fresh)]
     }
+
+    private static func fresh(_ text: String, after prefixes: [[String]]) -> String {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let normalized = words.map { normalize($0) }
+        for prefix in prefixes where !prefix.isEmpty && normalized.starts(with: prefix) {
+            return words.dropFirst(prefix.count).joined(separator: " ")
+        }
+        return text
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).map { normalize($0) }
+    }
+
+    private static func normalize(_ word: Substring) -> String {
+        word.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    }
 }
 
-/// `RecognizerSegments` for the result handler, which the recognizer calls on
-/// its own serial queue, one result at a time.
+/// `RecognizerSegments` for the result handler, which the recognizer calls
+/// one result at a time.
 private final class RecognizerSegmentsBox: @unchecked Sendable {
     private var segments = RecognizerSegments()
 
