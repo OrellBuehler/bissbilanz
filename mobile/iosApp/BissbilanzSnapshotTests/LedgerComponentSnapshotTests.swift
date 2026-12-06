@@ -215,7 +215,8 @@ extension SnapshotTests {
                         LedgerTabItem(id: "insights", title: "Insights"),
                         LedgerTabItem(id: "settings", title: "More", badge: 2),
                     ],
-                    selection: .constant("home")
+                    selection: "home",
+                    onTap: { _ in }
                 ) {
                     LedgerTabPlusGlyph()
                 }

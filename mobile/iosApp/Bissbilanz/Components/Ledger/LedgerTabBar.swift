@@ -9,35 +9,50 @@ extension View {
     /// UIKit children), so the inset is set there, where every screen of the
     /// tab, the root and everything pushed, inherits it: content ends above
     /// the bar, and a screen's own bottom bar (a log bar, a composer) sits on
-    /// top of it.
-    func ledgerTabContent(barHeight: CGFloat) -> some View {
+    /// top of it. Each time `popRequest` moves, the tab goes back to its first
+    /// screen (`LedgerTabTaps`).
+    func ledgerTabContent(barHeight: CGFloat, popRequest: Int) -> some View {
         toolbar(.hidden, for: .tabBar)
-            .background(LedgerTabBarInset(height: barHeight))
+            .background(LedgerTabBridge(height: barHeight, popRequest: popRequest))
     }
 }
 
-/// Sets `additionalSafeAreaInsets.bottom` of the view controller that holds
-/// the tab (the child of the `UITabBarController`) to the Ledger tab bar's
-/// height.
-private struct LedgerTabBarInset: UIViewRepresentable {
+/// The tab's view controller (the child of the `UITabBarController`): its
+/// `additionalSafeAreaInsets.bottom` set to the Ledger tab bar's height, and
+/// its navigation stack popped to the root when `popRequest` moves.
+private struct LedgerTabBridge: UIViewRepresentable {
     let height: CGFloat
+    let popRequest: Int
 
-    func makeUIView(context _: Context) -> LedgerTabBarInsetView {
-        LedgerTabBarInsetView()
+    func makeUIView(context _: Context) -> LedgerTabBridgeView {
+        LedgerTabBridgeView(popRequest: popRequest)
     }
 
-    func updateUIView(_ view: LedgerTabBarInsetView, context _: Context) {
+    func updateUIView(_ view: LedgerTabBridgeView, context _: Context) {
         view.height = height
+        view.popRequest = popRequest
     }
 }
 
-private final class LedgerTabBarInsetView: UIView {
+private final class LedgerTabBridgeView: UIView {
     var height: CGFloat = 0 {
         didSet { apply() }
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    var popRequest: Int {
+        didSet {
+            guard popRequest != oldValue else { return }
+            // After the SwiftUI update that delivered it: the pop writes the
+            // stack's navigation state back.
+            Task { @MainActor [weak self] in
+                self?.popToRoot()
+            }
+        }
+    }
+
+    init(popRequest: Int) {
+        self.popRequest = popRequest
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
     }
 
@@ -58,6 +73,13 @@ private final class LedgerTabBarInsetView: UIView {
         }
     }
 
+    private func popToRoot() {
+        if let controller = tabController, LedgerTabStack.popToRoot(in: controller, animated: true) {
+            return
+        }
+        ErrorReporter.addBreadcrumb("Tab re-tap found no navigation stack", category: "navigation")
+    }
+
     /// The first view controller up the responder chain, then up its parents
     /// to the one the tab bar controller holds.
     private var tabController: UIViewController? {
@@ -74,6 +96,57 @@ private final class LedgerTabBarInsetView: UIView {
     }
 }
 
+/// A tab's navigation stack, popped through UIKit: the stacks push with
+/// view-destination links and keep no path, so SwiftUI has no handle to pop
+/// them. Their `UINavigationController` pops as its back button does, and
+/// SwiftUI follows (`navigationDestination` bindings included).
+@MainActor
+enum LedgerTabStack {
+    /// The navigation controllers under the tab, shallowest first: the tab's
+    /// own stack before any nested in a screen it pushed.
+    static func navigationControllers(in tab: UIViewController) -> [UINavigationController] {
+        var found: [UINavigationController] = []
+        var queue = [tab]
+        while !queue.isEmpty {
+            let controller = queue.removeFirst()
+            if let navigation = controller as? UINavigationController {
+                found.append(navigation)
+            }
+            queue.append(contentsOf: controller.children)
+        }
+        return found
+    }
+
+    /// Pops the shallowest stack with a screen pushed back to its first one,
+    /// unless a push or pop is still running. False when the tab holds no stack.
+    static func popToRoot(in tab: UIViewController, animated: Bool) -> Bool {
+        let stacks = navigationControllers(in: tab)
+        if let stack = stacks.first(where: { $0.viewControllers.count > 1 }), stack.transitionCoordinator == nil {
+            stack.popToRootViewController(animated: animated)
+        }
+        return !stacks.isEmpty
+    }
+}
+
+/// The Ledger tab bar's taps, handled as on the system tab bar: a tap on
+/// another tab selects it, showing the screen it was left on; a tap on the
+/// tab showing takes it back to its first screen. Those are counted per tab,
+/// and the tab's content pops when its count moves (`ledgerTabContent`).
+struct LedgerTabTaps: Equatable {
+    private(set) var popRequests: [String: Int] = [:]
+
+    /// The tab to select, or nil when `tapped` is showing and pops instead.
+    mutating func tap(_ tapped: String, selected: String) -> String? {
+        guard tapped == selected else { return tapped }
+        popRequests[tapped, default: 0] += 1
+        return nil
+    }
+
+    func popRequest(for tab: String) -> Int {
+        popRequests[tab] ?? 0
+    }
+}
+
 /// One text item of `LedgerTabBar`.
 struct LedgerTabItem: Identifiable, Equatable {
     let id: String
@@ -85,10 +158,12 @@ struct LedgerTabItem: Identifiable, Equatable {
 /// hidden): ground colour, hairline top border, text-only items, the selected
 /// one in ink with a 2-point bar on its top edge, and the round ink "+" in the
 /// centre slot. Items share the width by their natural size, shrinking text
-/// only when the German labels would not fit otherwise.
+/// only when the German labels would not fit otherwise. A tap reports the
+/// item's id to `onTap`, the selected one's too (`LedgerTabTaps`).
 struct LedgerTabBar<Plus: View>: View {
     let items: [LedgerTabItem]
-    @Binding var selection: String
+    let selection: String
+    let onTap: (String) -> Void
     @ViewBuilder let plus: Plus
 
     /// The "+" goes after this many items: the middle for an even count,
@@ -104,11 +179,11 @@ struct LedgerTabBar<Plus: View>: View {
                 .frame(height: Ledger.Metric.hairline)
             LedgerTabBarLayout(plusIndex: plusIndex) {
                 ForEach(Array(items.prefix(plusIndex))) { item in
-                    LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
+                    LedgerTabButton(item: item, isSelected: item.id == selection) { onTap(item.id) }
                 }
                 plus
                 ForEach(Array(items.dropFirst(plusIndex))) { item in
-                    LedgerTabButton(item: item, isSelected: item.id == selection) { selection = item.id }
+                    LedgerTabButton(item: item, isSelected: item.id == selection) { onTap(item.id) }
                 }
             }
             .padding(.horizontal, 12)
