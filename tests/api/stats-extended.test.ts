@@ -11,15 +11,29 @@ let mockStreaksResult: any = null;
 let mockGoalsResult: any = null;
 let mockDayPropertiesRangeResult: any[] = [];
 let mockPreferencesResult: any = null;
+let mockEntriesRangeResult: any[] = [];
 
-vi.mock('$lib/server/stats', () => ({
-	getCalendarStats: async () => mockCalendarResult,
-	getDailyBreakdown: async () => mockDailyBreakdownResult,
-	getMealBreakdown: async () => mockMealBreakdownResult,
-	getTopFoods: async () => mockTopFoodsResult,
-	getStreaks: async () => mockStreaksResult,
-	getWeeklyStats: async () => null,
-	getMonthlyStats: async () => null
+// A null mockCalendarResult runs the real getCalendarStats on the mocked rows below.
+vi.mock('$lib/server/stats', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('$lib/server/stats')>();
+	return {
+		getCalendarStats: async (...args: Parameters<typeof actual.getCalendarStats>) =>
+			mockCalendarResult ?? actual.getCalendarStats(...args),
+		getDailyBreakdown: async () => mockDailyBreakdownResult,
+		getMealBreakdown: async () => mockMealBreakdownResult,
+		getTopFoods: async () => mockTopFoodsResult,
+		getStreaks: async () => mockStreaksResult,
+		getWeeklyStats: async () => null,
+		getMonthlyStats: async () => null
+	};
+});
+
+vi.mock('$lib/server/entries', () => ({
+	listEntriesByDateRange: async () => mockEntriesRangeResult
+}));
+
+vi.mock('$lib/server/fasting', () => ({
+	listFastingSessions: async () => []
 }));
 
 vi.mock('$lib/server/goals', () => ({
@@ -29,11 +43,14 @@ vi.mock('$lib/server/goals', () => ({
 }));
 
 vi.mock('$lib/server/day-properties', () => ({
-	getDayPropertiesRange: async () => mockDayPropertiesRangeResult
+	getDayPropertiesRange: async () => mockDayPropertiesRangeResult,
+	getFastingDays: async () => new Set<string>(),
+	getNotedDays: async () => []
 }));
 
 vi.mock('$lib/server/preferences', () => ({
 	getPreferences: async () => mockPreferencesResult,
+	getUserTimeZone: async () => 'UTC',
 	DEFAULT_PREFERENCES: { activityGoalAdjustment: false, activityCreditPercent: 100 }
 }));
 
@@ -53,6 +70,7 @@ describe('api/stats - extended endpoints', () => {
 		mockGoalsResult = null;
 		mockDayPropertiesRangeResult = [];
 		mockPreferencesResult = null;
+		mockEntriesRangeResult = [];
 	});
 
 	describe('GET /api/stats/calendar', () => {
@@ -86,13 +104,16 @@ describe('api/stats - extended endpoints', () => {
 		});
 
 		test("returns a day's activity calories for the adjusted goal", async () => {
-			mockCalendarResult = {
-				days: {
-					'2026-02-01': { calories: 2350, hasEntries: true, activityCalories: 400 },
-					'2026-02-02': { calories: 1900, hasEntries: true }
-				},
-				notedDates: []
-			};
+			const entry = { servings: 1, calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+			mockEntriesRangeResult = [
+				{ ...entry, date: '2026-02-01', calories: 2350 },
+				{ ...entry, date: '2026-02-02', calories: 1900 }
+			];
+			mockDayPropertiesRangeResult = [
+				{ date: '2026-02-01', activityCalories: 400 },
+				{ date: '2026-02-02', activityCalories: null },
+				{ date: '2026-02-03', activityCalories: 250 }
+			];
 			const event = createMockEvent({
 				user: TEST_USER,
 				searchParams: { month: '2026-02' }
@@ -101,8 +122,13 @@ describe('api/stats - extended endpoints', () => {
 			await expectResponseContract('GET', '/api/stats/calendar', response);
 			const data = await response.json();
 			expect(response.status).toBe(200);
-			expect(data.days['2026-02-01'].activityCalories).toBe(400);
+			expect(data.days['2026-02-01']).toEqual({
+				calories: 2350,
+				hasEntries: true,
+				activityCalories: 400
+			});
 			expect(data.days['2026-02-02'].activityCalories).toBeUndefined();
+			expect(data.days['2026-02-03']).toBeUndefined();
 		});
 
 		test('returns 400 when month parameter missing', async () => {

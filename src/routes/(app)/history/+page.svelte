@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Calendar, { dayStatusFor, type DayStatus } from '$lib/components/history/Calendar.svelte';
+	import Calendar from '$lib/components/history/Calendar.svelte';
+	import { calendarDayStatuses, type DayStatus } from '$lib/components/history/day-status';
 	import CalorieTrendChart from '$lib/components/charts/CalorieTrendChart.svelte';
 	import MacroBreakdownChart from '$lib/components/charts/MacroBreakdownChart.svelte';
 	import ScreenHeader from '$lib/components/ledger/ScreenHeader.svelte';
@@ -19,7 +20,6 @@
 	import { formatGrams, formatKcal } from '$lib/utils/number';
 	import { today as todayIso, daysAgo } from '$lib/utils/dates';
 	import { appLocale } from '$lib/utils/ledger-dates';
-	import { adjustCalorieGoalForActivity } from '$lib/utils/activity-goals';
 	import { goto } from '$lib/i18n';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
@@ -77,18 +77,9 @@
 		{ key: 'fiber', label: () => m.macro_fiber() }
 	] as const satisfies Array<{ key: MacroKey; label: () => string }>;
 
-	const dayStatus: Record<string, DayStatus> = $derived.by(() => {
-		const status: Record<string, DayStatus> = {};
-		for (const [date, day] of Object.entries(calendarDays)) {
-			if (!day.hasEntries) continue;
-			// Judged against the day's activity-adjusted goal, as Today showed it.
-			status[date] = dayStatusFor(
-				day.calories,
-				adjustCalorieGoalForActivity(goalsCalorieGoal, day.activityCalories, data.activity)
-			);
-		}
-		return status;
-	});
+	const dayStatus: Record<string, DayStatus> = $derived(
+		calendarDayStatuses(calendarDays, goalsCalorieGoal, data.activity)
+	);
 
 	// The shown month's figures, as on mobile: days logged, goals met, average calories.
 	const monthFigures = $derived.by(() => {

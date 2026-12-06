@@ -2,6 +2,7 @@ package com.bissbilanz.fixtures
 
 import com.bissbilanz.analytics.GoalMacro
 import com.bissbilanz.analytics.GoalRule
+import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.classifyGoalOutcome
 import com.bissbilanz.analytics.summarizeGoalAdherence
@@ -111,6 +112,14 @@ class SharedFixturesTest {
                     )
                 }
             }
+
+            "adjustCalorieGoalForActivity" ->
+                adjustCalorieGoalForActivity(
+                    i.getValue("calorieGoal").jsonPrimitive.doubleOrNull,
+                    i.getValue("activityCalories").jsonPrimitive.intOrNull,
+                    i.getValue("enabled").jsonPrimitive.booleanOrNull!!,
+                    i.getValue("creditPercent").jsonPrimitive.intOrNull!!,
+                ).json()
 
             "summarizeGoalAdherence" -> {
                 val days = i.getValue("days").jsonArray.map { fixtureJson.decodeFromJsonElement<DailyStat>(it) }

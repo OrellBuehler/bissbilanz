@@ -35,6 +35,14 @@ struct SharedFixtureTests {
                     "sugarGoal": SharedFixtures.orNull(result.goals.sugarGoal),
                 ]
                 return ["activityBonus": result.activityBonus, "goals": adjusted] as [String: Any]
+            case "adjustCalorieGoalForActivity":
+                let goal = adjustCalorieGoalForActivity(
+                    (input["calorieGoal"] as? NSNumber)?.doubleValue,
+                    activityCalories: (input["activityCalories"] as? NSNumber)?.intValue,
+                    enabled: (input["enabled"] as? Bool) ?? false,
+                    creditPercent: (input["creditPercent"] as? NSNumber)?.intValue ?? 0
+                )
+                return SharedFixtures.orNull(goal)
             default:
                 throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
             }
