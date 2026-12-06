@@ -7,6 +7,9 @@
     <!-- Ongoing "fast in progress" notification and supplement reminders; both
          features work without it, only their notifications are missing. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets the running fast's notification become a Live Update (Android 16+). A normal
+         permission without a prompt; the user can still switch Live Updates off per app. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Reboot clears all pending alarms, so supplement reminders must re-arm. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Lets reminders fire on time instead of whenever an idle phone gets round to
@@ -301,6 +304,10 @@
 
         <receiver
             android:name=".fasting.EndFastReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".fasting.FastingLiveUpdateReceiver"
             android:exported="false" />
 
         <!-- Supplement reminders. The first two are targeted only by our own explicit,

@@ -1,8 +1,10 @@
 package com.bissbilanz.android.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -73,11 +75,13 @@ import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SectionHeader
+import com.bissbilanz.android.ui.openNotificationSettings
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.util.formatDayMonth
 import com.bissbilanz.android.util.formatShortDate
+import com.bissbilanz.android.util.isPermanentlyDenied
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -150,6 +154,18 @@ fun FastingScreen(
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) { granted -> if (granted) scope.launch { fastingManager.refresh() } }
+    // The "Notifications are off" row asks first and only sends the user to the system
+    // settings once Android stops showing the dialog.
+    val activity = LocalActivity.current
+    val allowNotificationsLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            when {
+                granted -> scope.launch { fastingManager.refresh() }
+                activity.isPermanentlyDenied(Manifest.permission.POST_NOTIFICATIONS) -> openNotificationSettings(context)
+            }
+        }
 
     if (showEndConfirmation) {
         LedgerAlertDialog(
@@ -272,10 +288,7 @@ fun FastingScreen(
                         modifier = Modifier.weight(1f),
                         onClick = {
                             haptic(HapticFeedbackType.LongPress)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
+                            if (needsNotificationPermission(context)) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                             fastingManager.start(selectedProtocol.hours ?: customHours, startOverride ?: Clock.System.now())
@@ -312,6 +325,25 @@ fun FastingScreen(
                     onResetStart = { startOverride = null },
                 )
             }
+
+            Spacer(Modifier.height(Dimens.CardGap + 8.dp))
+            FastingNotificationSection(
+                session = current,
+                onEnabledChange = { enabled ->
+                    if (enabled && needsNotificationPermission(context)) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    fastingManager.setNotificationEnabled(enabled)
+                },
+                onAccessChange = { fastingManager.reconcileLocal() },
+                onAllowNotifications = {
+                    if (needsNotificationPermission(it)) {
+                        allowNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openNotificationSettings(it)
+                    }
+                },
+            )
 
             Spacer(Modifier.height(Dimens.CardGap + 8.dp))
             HistorySection(history, onEdit = { editing = it })
@@ -709,6 +741,10 @@ private fun FastingInstantDialog(
         dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     )
 }
+
+private fun needsNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
 /** "21:00" when the fast started today, otherwise "Thu 21:00"-style date + time. */
 private fun formatStartLabel(

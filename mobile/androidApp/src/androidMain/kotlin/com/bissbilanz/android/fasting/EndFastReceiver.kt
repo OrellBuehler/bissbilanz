@@ -28,7 +28,11 @@ class EndFastReceiver : BroadcastReceiver() {
         val koin = KoinJavaComponent.getKoin()
         try {
             val store = koin.get<FastingSessionStore>()
-            val current = store.loadCurrent() ?: return
+            val current =
+                store.loadCurrent() ?: run {
+                    FastingNotifier.clear(context)
+                    return
+                }
             val endedAt = Clock.System.now()
             val ended = current.copy(endedAtEpochMs = endedAt.toEpochMilliseconds())
             store.appendToHistory(ended)

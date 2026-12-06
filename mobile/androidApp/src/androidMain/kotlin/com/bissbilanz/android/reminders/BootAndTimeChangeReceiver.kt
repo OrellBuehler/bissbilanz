@@ -4,10 +4,14 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.fasting.FastingNotifier
+import com.bissbilanz.android.fasting.FastingSessionStore
+import org.koin.java.KoinJavaComponent
 
 /**
- * Re-arms reminders after the events that silently drop pending alarms or move what
- * "08:00" means:
+ * Re-arms reminders, and re-posts a running fast's notification, after the events that
+ * silently drop pending alarms and notifications or move what "08:00" means:
  *
  * - BOOT_COMPLETED / MY_PACKAGE_REPLACED — the system clears all alarms
  * - TIMEZONE_CHANGED / TIME_SET — reminder times are wall-clock, so 08:00 must be
@@ -32,7 +36,17 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
             -> {
                 RescheduleRemindersWorker.enqueue(context)
                 RescheduleGeneralRemindersWorker.enqueue(context)
+                restoreFastingNotification(context)
             }
+        }
+    }
+
+    private fun restoreFastingNotification(context: Context) {
+        val koin = KoinJavaComponent.getKoin()
+        try {
+            FastingNotifier.restore(context, koin.get<FastingSessionStore>())
+        } catch (e: Exception) {
+            koin.get<ErrorReporter>().captureException(e)
         }
     }
 }

@@ -153,11 +153,27 @@ class FastingManager(
         syncQueue.enqueue(SyncOperation.UpsertFast(session.id, json.encodeToString(session.toUpsert())))
     }
 
+    /** Sign-out and "start fresh": the running fast, its history and its notification go with the account's data. */
+    fun wipe() {
+        store.clearAll()
+        FastingNotificationPreferences(context).dismissedSessionId = null
+        _session.value = null
+        _history.value = emptyList()
+        FastingNotifier.clear(context)
+    }
+
+    fun setNotificationEnabled(enabled: Boolean) {
+        val prefs = FastingNotificationPreferences(context)
+        prefs.enabled = enabled
+        prefs.dismissedSessionId = null
+        reconcileLocal()
+    }
+
     /**
      * Reconciles in-memory state with the store — the notification's End Fast
      * action can clear the session from outside the UI — and re-posts the
-     * notification if it was dismissed while a fast is still running. Synchronous
-     * (no network) so it can be called from a [android.content.BroadcastReceiver].
+     * notification unless the user switched it off or dismissed it for this fast.
+     * Synchronous (no network) so it can be called from a [android.content.BroadcastReceiver].
      */
     fun reconcileLocal() {
         val stored = store.loadCurrent()
