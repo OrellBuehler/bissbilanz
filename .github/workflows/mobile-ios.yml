@@ -372,12 +372,24 @@ jobs:
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
         working-directory: mobile/iosApp
         run: |
+          # Typing into a word field once left the app animating for good, so every later action
+          # waited a minute for the animations to end and the job ran out of time. The keyboard
+          # runs without predictions, corrections and slide-to-type, and a test that still hangs
+          # fails on its own time allowance instead of taking the others with it.
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          for key in KeyboardPrediction KeyboardAutocorrection KeyboardCheckSpelling; do
+            xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.Preferences "$key" -bool NO
+          done
+          xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.ContinuousPath EnabledForSimulator -bool NO
           xcodebuild test-without-building \
             -project Bissbilanz.xcodeproj \
             -scheme Bissbilanz \
             -destination "id=$DEVICE_ID" \
             -configuration Debug \
             -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 480 \
+            -maximum-test-execution-time-allowance 480 \
             -only-testing:BissbilanzUITests \
             -resultBundlePath UITestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
