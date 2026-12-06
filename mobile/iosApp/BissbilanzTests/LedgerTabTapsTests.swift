@@ -104,27 +104,32 @@ struct LedgerTabStackTests {
     func popsAfterRunningTransition() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        let navigation = stack(1)
+        let root = AppearanceProbe()
+        let navigation = UINavigationController(rootViewController: root)
         window.rootViewController = navigation
         window.isHidden = false
         defer {
             window.isHidden = true
             window.rootViewController = nil
         }
-        try await waitUntil { navigation.viewIfLoaded?.window != nil && navigation.transitionCoordinator == nil }
+        // A stack that has not appeared yet pushes without a transition.
+        let appeared = try await waitUntil { root.hasAppeared && navigation.transitionCoordinator == nil }
+        try #require(appeared)
 
         navigation.pushViewController(UIViewController(), animated: true)
-        try #require(navigation.transitionCoordinator != nil)
+        let transitioning = try await waitUntil { navigation.transitionCoordinator != nil }
+        try #require(transitioning)
         #expect(LedgerTabStack.popToRoot(in: navigation, animated: false))
         #expect(navigation.viewControllers.count == 2)
-        try await waitUntil { navigation.viewControllers.count == 1 }
+        let popped = try await waitUntil { navigation.viewControllers.count == 1 }
+        #expect(popped)
     }
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0 ..< 100 where !condition() {
-            try await Task.sleep(for: .milliseconds(50))
+    private func waitUntil(_ condition: () -> Bool) async throws -> Bool {
+        for _ in 0 ..< 150 where !condition() {
+            try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(condition())
+        return condition()
     }
 
     @Test("At its root the stack stays, and a tab without one reports it")
@@ -137,5 +142,14 @@ struct LedgerTabStackTests {
         tab.addChild(navigation)
         #expect(LedgerTabStack.popToRoot(in: tab, animated: false))
         #expect(navigation.viewControllers == [root])
+    }
+}
+
+private final class AppearanceProbe: UIViewController {
+    private(set) var hasAppeared = false
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hasAppeared = true
     }
 }
