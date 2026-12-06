@@ -1045,10 +1045,10 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Register or refresh an app installation whose home screen widgets reload from the server. `id` is a UUID the app generates once per installation; `pushToken` is the WidgetKit push token (hex), absent until the device has one. After a write that changes the widgets' figures (from the web, MCP, the assistant or another device) the server sends a WidgetKit push to every other installation, at most one per installation every 15 minutes; the installation the change came from is skipped. Pushes go out only when the server has an APNs key (`pushEnabled`). Any other installation holding the same push token is removed. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		/** @description Register or refresh an app installation whose home screen widgets reload from the server. `id` is a UUID the app generates once per installation; `pushToken` is the WidgetKit push token (hex), absent until the device has one. After a write that changes the widgets' figures (from the web, MCP, the assistant or another device) the server sends a WidgetKit push to every other installation, at most one per installation every 15 minutes; the installation the change came from is skipped. Pushes go out only when the server has an APNs key (`pushEnabled`). Any other installation holding the same push token is removed, and an account keeps its 10 most recently refreshed installations. Rate-limited to 30 an hour per account. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
 		put: operations['saveWidgetInstallation'];
 		post?: never;
-		/** @description Forget an installation (sign-out) and revoke the tokens minted for its widget extension. Succeeds when the installation is already gone. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		/** @description Forget an installation (sign-out) and revoke the tokens minted for its widget extension. Succeeds when the installation is already gone. Also accepts the installation's own widget extension token (scope widgets:read), which removes only the installation it was minted for: the app keeps that token after a sign-out it could not report and retries with it. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
 		delete: operations['deleteWidgetInstallation'];
 		options?: never;
 		head?: never;
@@ -1064,7 +1064,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Mint a token pair for the installation's widget extension. Its only scope is widgets:read, which allows GET /api/widgets/summary and nothing else; it refreshes through POST /api/auth/mobile/token like the app's own tokens but in a family of its own (90 days). Minting again revokes the installation's previous widget tokens. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
+		/** @description Mint a token pair for the installation's widget extension. Its only scope is widgets:read, which allows GET /api/widgets/summary and deleting this installation, nothing else; it refreshes through POST /api/auth/mobile/token like the app's own tokens but in a family of its own (90 days). Minting again revokes the installation's previous widget tokens. First-party callers only: a cookie session or a bearer token with the account:manage scope (the mobile apps); other tokens get 403. */
 		post: operations['mintWidgetToken'];
 		delete?: never;
 		options?: never;
@@ -6885,6 +6885,7 @@ export interface operations {
 			400: components['responses']['ValidationErrorResponse'];
 			401: components['responses']['UnauthorizedResponse'];
 			403: components['responses']['ForbiddenResponse'];
+			429: components['responses']['RateLimitedResponse'];
 		};
 	};
 	deleteWidgetInstallation: {

@@ -28,7 +28,8 @@ import { startReminderScheduler } from '$lib/server/push/scheduler';
 import { startClaudeWorker } from '$lib/server/claude/tasks/executor';
 import { startChatWorker } from '$lib/server/claude/chat/executor';
 import { startFoodEnrichmentWorker } from '$lib/server/food-enrichment/worker';
-import { apnsConfig } from '$lib/server/widgets/apns';
+import { apnsConfig, checkApnsKey } from '$lib/server/widgets/apns';
+import { widgetTokenAllows } from '$lib/server/widgets/scope';
 import { cleanupStaleWidgetInstallations } from '$lib/server/widgets/installations';
 import { notifyWidgetChange } from '$lib/server/widgets/notify';
 import { affectsWidgets } from '$lib/server/widgets/triggers';
@@ -57,8 +58,6 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 
 /** Scope a bearer token must carry to act on the REST API on a user's behalf. */
 const API_ACCESS_SCOPE = 'mcp:access';
-/** The one request a widget extension token (scope widgets:read) may make. */
-const WIDGET_SUMMARY_PATH = '/api/widgets/summary';
 
 // Process-lifetime guard — runMigrations() only needs to run once per process.
 // In dev, HMR can re-invoke init() without a full restart; in prod this still
@@ -93,8 +92,11 @@ async function startServer() {
 	};
 	runCleanup();
 	setInterval(runCleanup, 3600000);
-	if (!apnsConfig()) {
+	const apns = apnsConfig();
+	if (!apns) {
 		console.info('[widget-push] APNS_* not set: widget push updates are off');
+	} else {
+		void checkApnsKey(apns);
 	}
 	startReminderScheduler();
 	startClaudeWorker();
@@ -201,11 +203,10 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 					// here too. Every token issued to date defaults to this scope, so this
 					// rejects nothing currently valid — it makes the field load-bearing so
 					// narrower scopes can actually restrict access later.
-					const widgetRead =
+					const widgetRequest =
 						tokenResult.scopes.includes(SCOPE_WIDGETS_READ) &&
-						event.request.method === 'GET' &&
-						pathname === WIDGET_SUMMARY_PATH;
-					if (!tokenResult.scopes.includes(API_ACCESS_SCOPE) && !widgetRead) {
+						widgetTokenAllows(event.request.method, pathname);
+					if (!tokenResult.scopes.includes(API_ACCESS_SCOPE) && !widgetRequest) {
 						return json({ error: 'insufficient_scope' }, { status: 403 });
 					}
 					bearerUser = await withDbRetry(() => getUserById(tokenResult.userId));

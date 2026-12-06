@@ -25,7 +25,8 @@ const h = vi.hoisted(() => ({
 	searchFdcFoods: vi.fn(),
 	getFdcFood: vi.fn(),
 	addOff: vi.fn(),
-	recordTaskFoods: vi.fn()
+	recordTaskFoods: vi.fn(),
+	notifyWidgetChange: vi.fn()
 }));
 
 const TX = { tx: true };
@@ -61,6 +62,7 @@ vi.mock('$lib/server/claude/tasks/outcomes', () => ({
 }));
 vi.mock('$lib/server/claude/tasks/off-detail', () => ({ addOpenFoodFactsDetail: h.addOff }));
 vi.mock('$lib/server/claude/tasks/task-scope', () => ({ recordTaskFoods: h.recordTaskFoods }));
+vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange: h.notifyWidgetChange }));
 vi.mock('$lib/server/fooddata-central', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/fooddata-central')>()),
 	searchFdcFoods: h.searchFdcFoods,
@@ -456,6 +458,12 @@ describe('log_food in auto mode', () => {
 		);
 		expect(result.body).toEqual({ entryId: 'entry-0', alreadyLogged: true });
 		expect(h.createEntry).not.toHaveBeenCalled();
+		expect(h.notifyWidgetChange).not.toHaveBeenCalled();
+	});
+
+	test('a logged entry reloads the iOS widgets', async () => {
+		await runTaskTool('log_food', logInput({ quickName: 'x', quickCalories: 5 }), makeCtx());
+		expect(h.notifyWidgetChange).toHaveBeenCalledWith('user-1');
 	});
 
 	test('identical items in one attempt get distinct occurrence keys; the time does not matter', async () => {

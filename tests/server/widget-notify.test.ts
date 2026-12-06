@@ -18,8 +18,15 @@ vi.mock('../../src/lib/server/widgets/installations', () => ({
 	dropWidgetPushToken: vi.fn()
 }));
 
-const { createWidgetNotifier, notifyWidgetChange, WIDGET_PUSH_BURST_MS, WIDGET_PUSH_INTERVAL_MS } =
-	await import('../../src/lib/server/widgets/notify');
+const {
+	createWidgetNotifier,
+	notifyWidgetChange,
+	WIDGET_PUSH_BURST_MS,
+	WIDGET_PUSH_CONFIG_PAUSE_MS,
+	WIDGET_PUSH_INTERVAL_MS,
+	WIDGET_PUSH_MAX_RETRIES,
+	WIDGET_PUSH_RETRY_MAX_MS
+} = await import('../../src/lib/server/widgets/notify');
 
 const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 const apns = {
@@ -216,55 +223,123 @@ describe('widget notifier', () => {
 		expect(store.markPushed).not.toHaveBeenCalled();
 	});
 
-	test('reports a rejected provider token once and asks for a new one', async () => {
-		const { notifier, requests, respond, signer } = setup();
+	test('an expired provider token is signed again and the push retried later', async () => {
+		const { notifier, requests, respond, signer, store } = setup();
 		respond(async () => ({ status: 403, reason: 'ExpiredProviderToken' }));
 		notifier.notify('user-1');
 		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
-		notifier.notify('user-1');
-		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(signer.invalidate).toHaveBeenCalledTimes(1);
+		expect(Sentry.captureMessage).not.toHaveBeenCalled();
 
-		expect(signer.invalidate).toHaveBeenCalledTimes(2);
+		respond(async () => ({ status: 200 }));
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_INTERVAL_MS);
 		expect(requests.map((r) => r.headers.authorization)).toEqual(['bearer jwt-1', 'bearer jwt-2']);
-		expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
-		expect(Sentry.captureMessage).toHaveBeenCalledWith(
-			'APNs rejected the provider token: ExpiredProviderToken',
-			expect.objectContaining({ level: 'warning' })
-		);
+		expect(store.markPushed).toHaveBeenCalledTimes(1);
+		expect(notifier.pendingUsers()).toBe(0);
 	});
 
-	test('leaves a throttled push as a breadcrumb', async () => {
-		const { notifier, store, respond } = setup();
+	test('a throttled push is retried after the interval and the device gets nothing sooner', async () => {
+		const { notifier, requests, respond, store } = setup();
 		respond(async () => ({ status: 429, reason: 'TooManyRequests' }));
 		notifier.notify('user-1');
 		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(1);
 		expect(Sentry.addBreadcrumb).toHaveBeenCalledWith(
 			expect.objectContaining({ category: 'widget-push' })
 		);
 		expect(Sentry.captureMessage).not.toHaveBeenCalled();
-		expect(store.markPushed).not.toHaveBeenCalled();
+
+		respond(async () => ({ status: 200 }));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_INTERVAL_MS - WIDGET_PUSH_BURST_MS - 1);
+		expect(requests).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(requests).toHaveLength(2);
+		expect(store.markPushed).toHaveBeenCalledTimes(1);
+		expect(notifier.pendingUsers()).toBe(0);
 	});
 
-	test('reports any other refusal once per reason', async () => {
-		const { notifier, respond } = setup();
+	test('a push APNs keeps deferring is given up, and the device stays spaced', async () => {
+		const { notifier, requests, respond } = setup();
+		respond(async () => ({ status: 503, reason: 'ServiceUnavailable' }));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(8 * 60 * 60_000);
+		expect(requests).toHaveLength(WIDGET_PUSH_MAX_RETRIES + 1);
+		expect(notifier.pendingUsers()).toBe(0);
+
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(WIDGET_PUSH_MAX_RETRIES + 1);
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_RETRY_MAX_MS);
+		expect(requests).toHaveLength(WIDGET_PUSH_MAX_RETRIES + 2);
+
+		// Long after its last retry the device starts afresh.
+		await vi.advanceTimersByTimeAsync(3 * WIDGET_PUSH_RETRY_MAX_MS);
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(WIDGET_PUSH_MAX_RETRIES + 3);
+	});
+
+	test('a configuration APNs refuses is reported once, keeps the tokens and pauses sending', async () => {
+		const { notifier, requests, respond, store } = setup();
 		respond(async () => ({ status: 400, reason: 'TopicDisallowed' }));
 		notifier.notify('user-1');
 		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
 		notifier.notify('user-2');
 		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(1);
+		expect(store.dropToken).not.toHaveBeenCalled();
 		expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
 		expect(Sentry.captureMessage).toHaveBeenCalledWith(
-			'APNs refused a widget push: 400 TopicDisallowed',
-			expect.anything()
+			expect.stringContaining('APNs refuses every widget push: 400 TopicDisallowed'),
+			expect.objectContaining({ level: 'warning' })
 		);
+
+		respond(async () => ({ status: 200 }));
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_CONFIG_PAUSE_MS);
+		expect(requests).toHaveLength(2);
+		expect(store.markPushed).toHaveBeenCalledTimes(1);
 	});
 
-	test('keeps going when one delivery throws', async () => {
+	test('a token of the wrong environment is dropped and reported once', async () => {
+		const { notifier, respond, store } = setup();
+		respond(async () => ({ status: 400, reason: 'BadDeviceToken' }));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		notifier.notify('user-2');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(store.dropToken).toHaveBeenCalledTimes(2);
+		expect(store.dropToken).toHaveBeenCalledWith('inst-1', 'aa11');
+		expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+	});
+
+	test('reports any other refusal once per reason and leaves it at that', async () => {
+		const { notifier, requests, respond, store } = setup();
+		respond(async () => ({ status: 413, reason: 'PayloadTooLarge' }));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		notifier.notify('user-2');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(2);
+		expect(store.dropToken).not.toHaveBeenCalled();
+		expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+		expect(Sentry.captureMessage).toHaveBeenCalledWith(
+			'APNs refused a widget push: 413 PayloadTooLarge',
+			expect.anything()
+		);
+		expect(notifier.pendingUsers()).toBe(0);
+	});
+
+	test('a dropped connection is reported once per error code and retried', async () => {
 		const { notifier, requests, respond, store } = setup({
 			targets: [target({ id: 'a', pushToken: 'aa01' }), target({ id: 'b', pushToken: 'aa02' })]
 		});
 		respond(async (request) => {
-			if (request.path.endsWith('aa01')) throw new Error('connection reset');
+			if (request.path.endsWith('aa01')) {
+				throw Object.assign(new Error('read ECONNRESET 17.188.1.1:443'), { code: 'ECONNRESET' });
+			}
 			return { status: 200 };
 		});
 		notifier.notify('user-1');
@@ -272,6 +347,42 @@ describe('widget notifier', () => {
 		expect(requests).toHaveLength(2);
 		expect(store.markPushed).toHaveBeenCalledWith('b', expect.any(Date));
 		expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_INTERVAL_MS);
+		expect(requests.map((r) => r.path)).toEqual([
+			'/3/device/aa01',
+			'/3/device/aa02',
+			'/3/device/aa01'
+		]);
+		expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+	});
+
+	test('a key that cannot sign pauses sending and is reported', async () => {
+		const { notifier, requests, signer } = setup();
+		signer.get.mockRejectedValueOnce(new Error('bad key'));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(0);
+		expect(Sentry.captureException).toHaveBeenCalledWith(
+			expect.objectContaining({ message: 'bad key' }),
+			expect.objectContaining({ tags: { job: 'widget-push' } })
+		);
+
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_CONFIG_PAUSE_MS);
+		expect(requests).toHaveLength(1);
+	});
+
+	test('a push whose outcome cannot be recorded does not stop the others', async () => {
+		const { notifier, requests, store } = setup({
+			targets: [target({ id: 'a', pushToken: 'aa01' }), target({ id: 'b', pushToken: 'aa02' })]
+		});
+		store.markPushed.mockRejectedValueOnce(Object.assign(new Error('db down'), { code: '57P01' }));
+		notifier.notify('user-1');
+		await vi.advanceTimersByTimeAsync(WIDGET_PUSH_BURST_MS);
+		expect(requests).toHaveLength(2);
+		expect(store.markPushed).toHaveBeenCalledTimes(2);
+		expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+		expect(notifier.pendingUsers()).toBe(0);
 	});
 
 	test('reports a failed lookup instead of throwing', async () => {

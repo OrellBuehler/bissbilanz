@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
 	getUserById: vi.fn(),
 	notifyWidgetChange: vi.fn(),
 	cleanupStaleWidgetInstallations: vi.fn(async () => {}),
-	apnsConfig: vi.fn((): unknown => null)
+	apnsConfig: vi.fn((): unknown => null),
+	checkApnsKey: vi.fn(async () => true)
 }));
 
 vi.mock('$app/env/public', () => ({ PUBLIC_SENTRY_DSN: '', PUBLIC_SENTRY_ENVIRONMENT: '' }));
@@ -63,7 +64,10 @@ vi.mock('$lib/server/oauth', () => ({
 }));
 vi.mock('$lib/server/mobile-auth', () => ({ ensureMobileClient: async () => {} }));
 vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange: mocks.notifyWidgetChange }));
-vi.mock('$lib/server/widgets/apns', () => ({ apnsConfig: mocks.apnsConfig }));
+vi.mock('$lib/server/widgets/apns', () => ({
+	apnsConfig: mocks.apnsConfig,
+	checkApnsKey: mocks.checkApnsKey
+}));
 vi.mock('$lib/server/widgets/installations', () => ({
 	cleanupStaleWidgetInstallations: mocks.cleanupStaleWidgetInstallations
 }));
@@ -130,11 +134,24 @@ describe('widget hooks', () => {
 			expect(event.locals.tokenScopes).toEqual(['widgets:read']);
 		});
 
+		test('may remove its installation', async () => {
+			const event = request(
+				'/api/widgets/installations/10000000-0000-4000-8000-0000000000f1',
+				'DELETE'
+			);
+			const { response, reached } = await send(event, 204);
+			expect(reached).toBe(true);
+			expect(response.status).toBe(204);
+			expect(event.locals.tokenFamilyId).toBe('widget-family');
+		});
+
 		test.each([
 			['GET', '/api/entries'],
 			['GET', '/api/widgets/summary/extra'],
 			['POST', '/api/widgets/summary'],
 			['POST', '/api/widgets/installations/x/token'],
+			['PUT', '/api/widgets/installations/x'],
+			['DELETE', '/api/widgets/installations/x/token'],
 			['GET', '/uploads/photo.webp']
 		])('may not %s %s', async (method, path) => {
 			const { response, reached } = await send(request(path, method));
@@ -196,9 +213,11 @@ describe('widget hooks', () => {
 			expect(mocks.cleanupStaleWidgetInstallations).toHaveBeenCalledTimes(2);
 
 			info.mockClear();
-			mocks.apnsConfig.mockReturnValue({ bundleId: 'com.example.app' });
+			const apns = { bundleId: 'com.example.app' };
+			mocks.apnsConfig.mockReturnValue(apns);
 			await init();
 			expect(info).not.toHaveBeenCalled();
+			expect(mocks.checkApnsKey).toHaveBeenCalledWith(apns);
 		});
 	});
 });

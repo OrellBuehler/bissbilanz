@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { and, eq, isNotNull, isNull, lt, ne, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or } from 'drizzle-orm';
 import { getDB } from '$lib/server/db';
 import { widgetInstallations } from '$lib/server/schema';
 import {
@@ -27,12 +27,46 @@ export type WidgetPushTarget = {
 
 /** An installation the app has not refreshed for this long is gone (deleted app, lost phone). */
 export const WIDGET_INSTALLATION_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
+/**
+ * Installations one account keeps; registering another drops the one the app
+ * refreshed longest ago. Every write burst costs one APNs request per
+ * installation, so an account cannot register them without bound.
+ */
+export const MAX_WIDGET_INSTALLATIONS = 10;
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDB>['transaction']>[0]>[0];
 
 const byInstallation = (userId: string, installationId: string) =>
 	and(
 		eq(widgetInstallations.userId, userId),
 		eq(widgetInstallations.installationId, installationId)
 	);
+
+async function removeRows(tx: Tx, rows: { accessFamilyId: string | null }[]) {
+	for (const row of rows) {
+		if (row.accessFamilyId) await revokeTokenFamilyById(row.accessFamilyId, tx);
+	}
+}
+
+async function keepNewest(tx: Tx, userId: string) {
+	const extra = await tx
+		.select({ id: widgetInstallations.id })
+		.from(widgetInstallations)
+		.where(eq(widgetInstallations.userId, userId))
+		.orderBy(desc(widgetInstallations.updatedAt), desc(widgetInstallations.id))
+		.offset(MAX_WIDGET_INSTALLATIONS);
+	if (extra.length === 0) return;
+	const removed = await tx
+		.delete(widgetInstallations)
+		.where(
+			inArray(
+				widgetInstallations.id,
+				extra.map((row) => row.id)
+			)
+		)
+		.returning({ accessFamilyId: widgetInstallations.accessFamilyId });
+	await removeRows(tx, removed);
+}
 
 /**
  * Registers or refreshes an installation. A device token names one app on one
@@ -67,9 +101,7 @@ export async function saveWidgetInstallation(
 					)
 				)
 				.returning({ accessFamilyId: widgetInstallations.accessFamilyId });
-			for (const row of replaced) {
-				if (row.accessFamilyId) await revokeTokenFamilyById(row.accessFamilyId, tx);
-			}
+			await removeRows(tx, replaced);
 		}
 		const [row] = await tx
 			.insert(widgetInstallations)
@@ -79,23 +111,32 @@ export async function saveWidgetInstallation(
 				set: values
 			})
 			.returning();
+		await keepNewest(tx, userId);
 		return row;
 	});
 }
 
-/** Removes an installation and revokes the widget extension's tokens. */
+/**
+ * Removes an installation and revokes the widget extension's tokens. With
+ * `accessFamilyId` (a widget token deleting its own installation) only the
+ * installation minted that family matches.
+ */
 export async function deleteWidgetInstallation(
 	userId: string,
-	installationId: string
+	installationId: string,
+	accessFamilyId?: string
 ): Promise<boolean> {
 	return getDB().transaction(async (tx) => {
 		const rows = await tx
 			.delete(widgetInstallations)
-			.where(byInstallation(userId, installationId))
+			.where(
+				and(
+					byInstallation(userId, installationId),
+					accessFamilyId ? eq(widgetInstallations.accessFamilyId, accessFamilyId) : undefined
+				)
+			)
 			.returning({ accessFamilyId: widgetInstallations.accessFamilyId });
-		for (const row of rows) {
-			if (row.accessFamilyId) await revokeTokenFamilyById(row.accessFamilyId, tx);
-		}
+		await removeRows(tx, rows);
 		return rows.length > 0;
 	});
 }
@@ -134,6 +175,7 @@ export async function mintWidgetAccess(
 			.update(widgetInstallations)
 			.set({ accessFamilyId: familyId, updatedAt: new Date() })
 			.where(eq(widgetInstallations.id, row.id));
+		await keepNewest(tx, userId);
 		return tokens;
 	});
 }
@@ -191,8 +233,6 @@ export async function cleanupStaleWidgetInstallations(now = new Date()): Promise
 				)
 			)
 			.returning({ accessFamilyId: widgetInstallations.accessFamilyId });
-		for (const row of rows) {
-			if (row.accessFamilyId) await revokeTokenFamilyById(row.accessFamilyId, tx);
-		}
+		await removeRows(tx, rows);
 	});
 }

@@ -132,6 +132,23 @@ describe('api/widgets', () => {
 			expect(response.status).toBe(401);
 		});
 
+		test('is rate limited per account', async () => {
+			mocks.rateLimit.mockImplementationOnce(() => {
+				throw new RateLimitError(60, 'Too many requests');
+			});
+			const response = await installationModule.PUT(
+				event({ method: 'PUT', body: { environment: 'production' } })
+			);
+			await expectResponseContract('PUT', '/api/widgets/installations/{id}', response);
+			expect(response.status).toBe(429);
+			expect(mocks.rateLimit).toHaveBeenCalledWith(
+				`widgets:installation:${TEST_USER.id}`,
+				30,
+				3_600_000
+			);
+			expect(mocks.saveWidgetInstallation).not.toHaveBeenCalled();
+		});
+
 		test('refuses third-party and widget tokens', async () => {
 			for (const scopes of [['mcp:access'], ['widgets:read']]) {
 				const response = await installationModule.PUT(
@@ -165,6 +182,28 @@ describe('api/widgets', () => {
 			);
 			await expectResponseContract('DELETE', '/api/widgets/installations/{id}', response);
 			expect(response.status).toBe(403);
+		});
+
+		test('lets a widget token remove only the installation it was minted for', async () => {
+			const response = await installationModule.DELETE(
+				event({ method: 'DELETE', scopes: ['widgets:read'], familyId: 'widget-family' })
+			);
+			await expectResponseContract('DELETE', '/api/widgets/installations/{id}', response);
+			expect(response.status).toBe(204);
+			expect(mocks.deleteWidgetInstallation).toHaveBeenCalledWith(
+				TEST_USER.id,
+				INSTALLATION_ID,
+				'widget-family'
+			);
+		});
+
+		test('refuses a widget token without a token family', async () => {
+			const response = await installationModule.DELETE(
+				event({ method: 'DELETE', scopes: ['widgets:read'] })
+			);
+			await expectResponseContract('DELETE', '/api/widgets/installations/{id}', response);
+			expect(response.status).toBe(403);
+			expect(mocks.deleteWidgetInstallation).not.toHaveBeenCalled();
 		});
 	});
 

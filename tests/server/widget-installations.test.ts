@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { createMockDB } from '../helpers/mock-db';
 
 const { db, setResult, queueResults, reset, getCalls } = createMockDB();
@@ -24,6 +25,7 @@ const {
 	markWidgetPushed,
 	dropWidgetPushToken,
 	cleanupStaleWidgetInstallations,
+	MAX_WIDGET_INSTALLATIONS,
 	WIDGET_INSTALLATION_RETENTION_MS
 } = await import('../../src/lib/server/widgets/installations');
 
@@ -38,8 +40,11 @@ describe('widget installations', () => {
 	});
 
 	test('saving with a token first removes other holders of that token and their access', async () => {
-		queueResults([[{ accessFamilyId: 'old-family' }, { accessFamilyId: null }]]);
-		setResult([{ installationId: 'inst-1', pushToken: 'abcd' }]);
+		queueResults([
+			[{ accessFamilyId: 'old-family' }, { accessFamilyId: null }],
+			[{ installationId: 'inst-1', pushToken: 'abcd' }],
+			[]
+		]);
 
 		const row = await saveWidgetInstallation(
 			'user-1',
@@ -66,10 +71,23 @@ describe('widget installations', () => {
 	});
 
 	test('saving without a token touches no other installation', async () => {
-		setResult([{ installationId: 'inst-1', pushToken: null }]);
+		queueResults([[{ installationId: 'inst-1', pushToken: null }], []]);
 		await saveWidgetInstallation('user-1', 'inst-1', { environment: 'sandbox' }, null);
 		expect(methods()).not.toContain('delete');
 		expect(callsTo('values')[0].args[0]).toMatchObject({ pushToken: null, bundleId: null });
+	});
+
+	test(`an account keeps its ${MAX_WIDGET_INSTALLATIONS} most recently refreshed installations`, async () => {
+		queueResults([
+			[{ installationId: 'inst-11', pushToken: null }],
+			[{ id: 'oldest' }],
+			[{ accessFamilyId: 'oldest-family' }]
+		]);
+		await saveWidgetInstallation('user-1', 'inst-11', { environment: 'production' }, null);
+		expect(callsTo('offset')[0].args).toEqual([MAX_WIDGET_INSTALLATIONS]);
+		expect(callsTo('orderBy')).toHaveLength(1);
+		expect(methods()).toContain('delete');
+		expect(oauth.revokeTokenFamilyById).toHaveBeenCalledWith('oldest-family', expect.anything());
 	});
 
 	test('deleting revokes the extension tokens', async () => {
@@ -80,6 +98,20 @@ describe('widget installations', () => {
 		reset();
 		setResult([]);
 		await expect(deleteWidgetInstallation('user-1', 'inst-1')).resolves.toBe(false);
+	});
+
+	test('a widget token deletes only the installation that minted its family', async () => {
+		setResult([]);
+		const dialect = new PgDialect();
+		await deleteWidgetInstallation('user-1', 'inst-1', 'widget-family');
+		const where = dialect.sqlToQuery(callsTo('where')[0].args[0]);
+		expect(where.sql).toContain('"access_family_id" = $');
+		expect(where.params).toContain('widget-family');
+
+		reset();
+		setResult([]);
+		await deleteWidgetInstallation('user-1', 'inst-1');
+		expect(dialect.sqlToQuery(callsTo('where')[0].args[0]).sql).not.toContain('access_family_id');
 	});
 
 	test('minting replaces the previous widget family with a narrow one of its own', async () => {

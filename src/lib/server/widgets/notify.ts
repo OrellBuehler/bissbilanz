@@ -6,6 +6,7 @@ import {
 	createHttp2Transport,
 	createProviderTokens,
 	type ApnsConfig,
+	type ApnsResponse,
 	type ApnsTransport
 } from './apns';
 import {
@@ -23,6 +24,19 @@ export const WIDGET_PUSH_BURST_MS = 15_000;
  * the interval is still delivered, as one push at its end.
  */
 export const WIDGET_PUSH_INTERVAL_MS = 15 * 60_000;
+/**
+ * After a refusal that every push would get (wrong key, team, topic or App ID)
+ * nothing is sent for this long; the pushes owed meanwhile go out after it.
+ */
+export const WIDGET_PUSH_CONFIG_PAUSE_MS = 60 * 60_000;
+/**
+ * A push APNs asked to retry (429, 5xx, an expired provider token, a dropped
+ * connection) is owed again after the interval, doubling per attempt up to
+ * this; the device gets nothing sooner, however many writes come in between.
+ */
+export const WIDGET_PUSH_RETRY_MAX_MS = 4 * 60 * 60_000;
+/** Retries of one push before it is given up until the next write. */
+export const WIDGET_PUSH_MAX_RETRIES = 5;
 
 export type WidgetPushStore = {
 	targets: (userId: string, bundleId: string) => Promise<WidgetPushTarget[]>;
@@ -42,6 +56,16 @@ type UserState = {
 
 type ProviderTokens = { get(): Promise<string>; invalidate(): void };
 
+/** What a delivery attempt leaves for the installation. */
+type Delivery = 'done' | 'retry' | 'paused';
+
+function errorCode(err: unknown): string {
+	if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+		return err.code;
+	}
+	return err instanceof Error ? err.name : typeof err;
+}
+
 export function createWidgetNotifier(deps: {
 	config: () => ApnsConfig | null;
 	transport: () => ApnsTransport;
@@ -52,6 +76,9 @@ export function createWidgetNotifier(deps: {
 	const now = deps.now ?? Date.now;
 	const users = new Map<string, UserState>();
 	const reported = new Set<string>();
+	/** Installations APNs asked to retry: how often, and not before when. */
+	const retries = new Map<string, { attempts: number; notBefore: number }>();
+	let pausedUntil = 0;
 	let tokens: { key: string; source: ProviderTokens } | null = null;
 
 	// Apple refuses a provider token refreshed more often than every 20 minutes,
@@ -64,8 +91,8 @@ export function createWidgetNotifier(deps: {
 			return tokens.source;
 		});
 
-	// One report per problem and process: a misconfigured key would otherwise
-	// raise an event for every push.
+	// One report per problem and process, keyed by error code or APNs reason (a
+	// bounded set): a misconfigured key would otherwise raise an event per push.
 	const reportOnce = (key: string, report: () => void) => {
 		if (reported.has(key)) return;
 		reported.add(key);
@@ -103,47 +130,112 @@ export function createWidgetNotifier(deps: {
 		}
 	};
 
-	const deliver = async (config: ApnsConfig, target: WidgetPushTarget) => {
+	const warnOnce = (key: string, message: string) =>
+		reportOnce(key, () =>
+			Sentry.captureMessage(message, { level: 'warning', tags: { job: 'widget-push' } })
+		);
+
+	/** Stops all sending for a while: the configuration, not the device, is wrong. */
+	const pause = (): Delivery => {
+		pausedUntil = now() + WIDGET_PUSH_CONFIG_PAUSE_MS;
+		return 'paused';
+	};
+
+	const deliver = async (config: ApnsConfig, target: WidgetPushTarget): Promise<Delivery> => {
 		const source = providerTokens(config);
+		let providerToken: string;
+		try {
+			providerToken = await source.get();
+		} catch (err) {
+			console.error('[widget-push] Signing the provider token failed:', err);
+			reportOnce(`sign:${errorCode(err)}`, () =>
+				Sentry.captureException(err, { level: 'warning', tags: { job: 'widget-push' } })
+			);
+			return pause();
+		}
 		const at = now();
 		const request = buildWidgetPush(
 			config,
 			target.environment,
 			target.pushToken,
-			await source.get(),
+			providerToken,
 			at
 		);
-		const response = await deps.transport()(request);
+		let response: ApnsResponse;
+		try {
+			response = await deps.transport()(request);
+		} catch (err) {
+			console.error('[widget-push] Delivery failed:', err);
+			reportOnce(`transport:${errorCode(err)}`, () =>
+				Sentry.captureException(err, { level: 'warning', tags: { job: 'widget-push' } })
+			);
+			return 'retry';
+		}
+		const reason = response.reason ?? '';
 		switch (classifyApnsResponse(response)) {
 			case 'delivered':
 				await deps.store.markPushed(target.id, new Date(at));
-				return;
-			case 'invalid-device':
+				return 'done';
+			case 'unregistered':
 				await deps.store.dropToken(target.id, target.pushToken);
-				return;
-			case 'provider-token':
-				source.invalidate();
-				reportOnce(`provider:${response.reason}`, () =>
-					Sentry.captureMessage(`APNs rejected the provider token: ${response.reason}`, {
-						level: 'warning',
-						tags: { job: 'widget-push' }
-					})
+				return 'done';
+			case 'bad-device-token':
+				// The token is not one of this environment's: a Release build run from Xcode
+				// registers a sandbox token as production. The app registers it again daily.
+				warnOnce(
+					'apns:BadDeviceToken',
+					'APNs refused a widget push token as BadDeviceToken (wrong environment?)'
 				);
-				return;
+				await deps.store.dropToken(target.id, target.pushToken);
+				return 'done';
+			case 'expired-provider-token':
+				source.invalidate();
+				Sentry.addBreadcrumb({
+					category: 'widget-push',
+					message: 'APNs called the provider token expired',
+					data: { status: response.status, reason }
+				});
+				return 'retry';
+			case 'misconfigured':
+				warnOnce(
+					`apns:${response.status}:${reason}`,
+					`APNs refuses every widget push: ${response.status} ${reason}. Check APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID and Push Notifications on the App IDs.`
+				);
+				return pause();
 			case 'later':
 				Sentry.addBreadcrumb({
 					category: 'widget-push',
 					message: 'APNs deferred a widget push',
-					data: { status: response.status, reason: response.reason }
+					data: { status: response.status, reason }
 				});
-				return;
+				return 'retry';
 			case 'failed':
-				reportOnce(`failed:${response.status}:${response.reason}`, () =>
-					Sentry.captureMessage(
-						`APNs refused a widget push: ${response.status} ${response.reason ?? ''}`.trim(),
-						{ level: 'warning', tags: { job: 'widget-push' } }
-					)
+				warnOnce(
+					`apns:${response.status}:${reason}`,
+					`APNs refused a widget push: ${response.status} ${reason}`.trim()
 				);
+				return 'done';
+		}
+	};
+
+	/** When the installation may be tried again, or null once its retries are spent. */
+	const backOff = (id: string): number | null => {
+		const attempts = (retries.get(id)?.attempts ?? 0) + 1;
+		const notBefore =
+			now() + Math.min(WIDGET_PUSH_INTERVAL_MS * 2 ** (attempts - 1), WIDGET_PUSH_RETRY_MAX_MS);
+		retries.set(id, { attempts, notBefore });
+		if (attempts <= WIDGET_PUSH_MAX_RETRIES) return notBefore;
+		Sentry.addBreadcrumb({
+			category: 'widget-push',
+			message: 'Gave up a widget push until the next change',
+			data: { attempts }
+		});
+		return null;
+	};
+
+	const forgetOldRetries = () => {
+		for (const [id, retry] of retries) {
+			if (retry.notBefore + WIDGET_PUSH_RETRY_MAX_MS < now()) retries.delete(id);
 		}
 	};
 
@@ -154,30 +246,47 @@ export function createWidgetNotifier(deps: {
 		state.owed = new Set();
 		const config = deps.config();
 		if (!config) return;
+		forgetOldRetries();
 
 		const targets = await deps.store.targets(userId, config.bundleId);
 		let nextDue: number | null = null;
+		const owe = (id: string, at: number) => {
+			state.owed.add(id);
+			nextDue = Math.min(nextDue ?? at, at);
+		};
 		for (const target of targets) {
 			const wanted =
 				owed.has(target.id) ||
 				[...origins].some((origin) => origin === null || origin !== target.originFamilyId);
 			if (!wanted) continue;
 
-			const dueAt = target.lastPushedAt
-				? target.lastPushedAt.getTime() + WIDGET_PUSH_INTERVAL_MS
-				: 0;
+			const dueAt = Math.max(
+				pausedUntil,
+				target.lastPushedAt ? target.lastPushedAt.getTime() + WIDGET_PUSH_INTERVAL_MS : 0,
+				retries.get(target.id)?.notBefore ?? 0
+			);
 			if (dueAt > now()) {
-				state.owed.add(target.id);
-				nextDue = Math.min(nextDue ?? dueAt, dueAt);
+				owe(target.id, dueAt);
 				continue;
 			}
+			let delivery: Delivery;
 			try {
-				await deliver(config, target);
+				delivery = await deliver(config, target);
 			} catch (err) {
-				console.error('[widget-push] Delivery failed:', err);
-				reportOnce(`error:${err instanceof Error ? err.message : String(err)}`, () =>
+				// Recording the outcome failed; the push itself was sent or refused.
+				console.error('[widget-push] Recording a push failed:', err);
+				reportOnce(`store:${errorCode(err)}`, () =>
 					Sentry.captureException(err, { level: 'warning', tags: { job: 'widget-push' } })
 				);
+				delivery = 'done';
+			}
+			if (delivery === 'done') {
+				retries.delete(target.id);
+			} else if (delivery === 'paused') {
+				owe(target.id, pausedUntil);
+			} else {
+				const retryAt = backOff(target.id);
+				if (retryAt !== null) owe(target.id, retryAt);
 			}
 		}
 		if (nextDue !== null) schedule(userId, state, nextDue - now());

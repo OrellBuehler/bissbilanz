@@ -183,6 +183,60 @@ describe('widget installations', () => {
 		expect(await validateAccessToken(freshWidget.accessToken)).toBeTruthy();
 	});
 
+	it('a widget token removes only the installation it was minted for', async () => {
+		const { mintWidgetAccess, deleteWidgetInstallation, validateAccessToken } = await load();
+		const installation = randomUUID();
+		const other = randomUUID();
+		const widget = await mintWidgetAccess(userA, installation, null);
+		const otherWidget = await mintWidgetAccess(userA, other, null);
+		const familyId = (await validateAccessToken(widget.accessToken))!.familyId;
+
+		expect(await deleteWidgetInstallation(userA, other, familyId)).toBe(false);
+		expect(await deleteWidgetInstallation(userB, installation, familyId)).toBe(false);
+		expect(await validateAccessToken(otherWidget.accessToken)).toBeTruthy();
+
+		expect(await deleteWidgetInstallation(userA, installation, familyId)).toBe(true);
+		expect(await validateAccessToken(widget.accessToken)).toBeUndefined();
+		const rows = await getTestDB(dbUrl).select().from(widgetInstallations);
+		expect(rows.map((row) => row.installationId)).toEqual([other]);
+	});
+
+	it('keeps the most recently refreshed installations of an account', async () => {
+		const {
+			saveWidgetInstallation,
+			mintWidgetAccess,
+			validateAccessToken,
+			MAX_WIDGET_INSTALLATIONS
+		} = await load();
+		const db = getTestDB(dbUrl);
+		const oldest = randomUUID();
+		const oldestWidget = await mintWidgetAccess(userA, oldest, null);
+		await db
+			.update(widgetInstallations)
+			.set({ updatedAt: new Date(Date.now() - 60_000) })
+			.where(eq(widgetInstallations.installationId, oldest));
+		for (let i = 1; i < MAX_WIDGET_INSTALLATIONS; i++) {
+			await saveWidgetInstallation(userA, randomUUID(), { environment: 'production' }, null);
+		}
+		await saveWidgetInstallation(userB, randomUUID(), { environment: 'production' }, null);
+		expect(await db.select().from(widgetInstallations)).toHaveLength(MAX_WIDGET_INSTALLATIONS + 1);
+
+		const newest = randomUUID();
+		await saveWidgetInstallation(userA, newest, { environment: 'production' }, null);
+
+		const mine = await db
+			.select()
+			.from(widgetInstallations)
+			.where(eq(widgetInstallations.userId, userA));
+		expect(mine).toHaveLength(MAX_WIDGET_INSTALLATIONS);
+		expect(mine.map((row) => row.installationId)).toContain(newest);
+		expect(mine.map((row) => row.installationId)).not.toContain(oldest);
+		expect(await validateAccessToken(oldestWidget.accessToken)).toBeUndefined();
+		expect(
+			await db.select().from(widgetInstallations).where(eq(widgetInstallations.userId, userB))
+		).toHaveLength(1);
+	});
+
 	it('goes with the account', async () => {
 		const { saveWidgetInstallation } = await load();
 		await saveWidgetInstallation(userA, randomUUID(), { environment: 'production' }, null);

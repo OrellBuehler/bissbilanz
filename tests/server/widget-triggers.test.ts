@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const notifyWidgetChange = vi.hoisted(() => vi.fn());
 vi.mock('../../src/lib/server/widgets/notify', () => ({ notifyWidgetChange }));
 
-const { affectsWidgets, notifyWidgetsAfterTools, WIDGET_TOOLS } =
-	await import('../../src/lib/server/widgets/triggers');
+const {
+	affectsWidgets,
+	changesWidgetGoals,
+	notifyWidgetsAfterTools,
+	NON_WIDGET_WRITE_TOOLS,
+	WIDGET_TOOLS
+} = await import('../../src/lib/server/widgets/triggers');
 const { createMcpServer } = await import('../../src/lib/server/mcp/server');
 
 const ID = '10000000-0000-4000-8000-000000000001';
@@ -16,7 +21,6 @@ describe('affectsWidgets', () => {
 		['DELETE', `/api/entries/${ID}`],
 		['POST', '/api/entries/copy'],
 		['PUT', '/api/goals'],
-		['PATCH', '/api/preferences'],
 		['PUT', '/api/day-properties'],
 		['DELETE', '/api/day-properties/2026-12-06'],
 		['POST', '/api/weight'],
@@ -45,9 +49,19 @@ describe('affectsWidgets', () => {
 		['POST', '/api/reminders'],
 		['POST', '/api/favorites'],
 		['PUT', `/api/widgets/installations/${ID}`],
-		['POST', '/api/ai-tasks']
+		['POST', '/api/ai-tasks'],
+		['PATCH', '/api/preferences']
 	])('%s %s leaves the widgets alone', (method, path) => {
 		expect(affectsWidgets(method, path, 200)).toBe(false);
+	});
+
+	test('of the preferences only the activity adjustment of the goals counts', () => {
+		expect(changesWidgetGoals({ activityGoalAdjustment: true })).toBe(true);
+		expect(changesWidgetGoals({ activityCreditPercent: 50, locale: 'de' })).toBe(true);
+		expect(changesWidgetGoals({ locale: 'de', mealOrder: [] })).toBe(false);
+		expect(changesWidgetGoals({ activityCreditPercent: undefined })).toBe(false);
+		expect(changesWidgetGoals(null)).toBe(false);
+		expect(changesWidgetGoals('x')).toBe(false);
 	});
 
 	test('a failed write changes nothing', () => {
@@ -92,11 +106,28 @@ describe('notifyWidgetsAfterTools', () => {
 		expect(registered.get('log_sleep')).toBe(callback);
 	});
 
-	test('every widget tool exists on the MCP server', () => {
-		const tools = Object.keys(
-			(createMcpServer('user-1') as unknown as { _registeredTools: Record<string, unknown> })
-				._registeredTools
+	test('preferences push only when they adjust the goals', async () => {
+		server.registerTool('update_preferences', {}, async () => ({}));
+		await registered.get('update_preferences')!({ locale: 'de' });
+		expect(notifyWidgetChange).not.toHaveBeenCalled();
+		await registered.get('update_preferences')!({ activityGoalAdjustment: true });
+		expect(notifyWidgetChange).toHaveBeenCalledWith('user-1');
+	});
+
+	test('every writing MCP tool is classified, and every widget tool exists', () => {
+		const tools = (
+			createMcpServer('user-1') as unknown as {
+				_registeredTools: Record<string, { annotations?: { readOnlyHint?: boolean } }>;
+			}
+		)._registeredTools;
+		const writing = Object.keys(tools).filter(
+			(name) => tools[name].annotations?.readOnlyHint !== true
 		);
-		expect([...WIDGET_TOOLS].filter((name) => !tools.includes(name))).toEqual([]);
+		expect(
+			writing.filter((name) => !WIDGET_TOOLS.has(name) && !NON_WIDGET_WRITE_TOOLS.has(name))
+		).toEqual([]);
+		expect(
+			[...WIDGET_TOOLS, ...NON_WIDGET_WRITE_TOOLS].filter((name) => !writing.includes(name))
+		).toEqual([]);
 	});
 });

@@ -21,7 +21,8 @@ const h = vi.hoisted(() => ({
 	transitionCorrection: vi.fn(),
 	addOff: vi.fn(),
 	handleSearchFoods: vi.fn(),
-	execute: vi.fn()
+	execute: vi.fn(),
+	notifyWidgetChange: vi.fn()
 }));
 
 const { db: tx, queueResults, reset, getCalls } = createMockDB();
@@ -51,6 +52,7 @@ vi.mock('$lib/server/claude/tasks/corrections', () => ({
 	transitionCorrection: h.transitionCorrection
 }));
 vi.mock('$lib/server/claude/tasks/off-detail', () => ({ addOpenFoodFactsDetail: h.addOff }));
+vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange: h.notifyWidgetChange }));
 vi.mock('$lib/server/claude/tasks/runs', () => ({
 	withFence: async (_fence: unknown, fn: (db: unknown) => unknown) => fn(tx),
 	ledgerGetOrCreate: vi.fn(),
@@ -641,6 +643,7 @@ describe('reply_to_user', () => {
 		expect(h.updateEntry).not.toHaveBeenCalled();
 		expect(getCalls().some((call) => call.method === 'update')).toBe(false);
 		expect(h.addOff).toHaveBeenCalledWith(USER, []);
+		expect(h.notifyWidgetChange).not.toHaveBeenCalled();
 	});
 
 	test('saves every staged change with the reply time as the edit time', async () => {
@@ -707,6 +710,7 @@ describe('reply_to_user', () => {
 		expect(update!.args[0]).toEqual({ createdEntryIds: [E_SKYR, E_RECIPE, added.body.entryId] });
 		expect(h.addAssistantMessage.mock.calls[0]![1]).toMatchObject({ outcome: 'changed' });
 		expect(h.addOff).toHaveBeenCalledWith(USER, [{ id: savedId, barcode: '7610000000024' }]);
+		expect(h.notifyWidgetChange).toHaveBeenCalledWith(USER);
 	});
 
 	test('logs an existing food with the same barcode instead of creating a duplicate', async () => {

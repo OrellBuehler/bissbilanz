@@ -22,10 +22,13 @@ const env = vi.hoisted(() => ({
 	}
 }));
 vi.mock('$lib/server/env', () => ({ config: env }));
+vi.mock('@sentry/sveltekit', () => ({ captureMessage: vi.fn() }));
+const Sentry = await import('@sentry/sveltekit');
 
 const {
 	apnsConfig,
 	buildWidgetPush,
+	checkApnsKey,
 	classifyApnsResponse,
 	createHttp2Transport,
 	createProviderTokens,
@@ -90,6 +93,28 @@ describe('createProviderTokens', () => {
 	});
 });
 
+describe('checkApnsKey', () => {
+	test('accepts a .p8 key', async () => {
+		await expect(checkApnsKey(apns)).resolves.toBe(true);
+		expect(Sentry.captureMessage).not.toHaveBeenCalled();
+	});
+
+	test('reports a key that is not one, without logging it', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			await expect(checkApnsKey({ ...apns, privateKey: 'secret-but-broken' })).resolves.toBe(false);
+			expect(error).toHaveBeenCalledTimes(1);
+			expect(String(error.mock.calls[0])).not.toContain('secret-but-broken');
+			expect(Sentry.captureMessage).toHaveBeenCalledWith(
+				'APNS_PRIVATE_KEY is not a usable .p8 key',
+				expect.objectContaining({ level: 'error' })
+			);
+		} finally {
+			error.mockRestore();
+		}
+	});
+});
+
 describe('buildWidgetPush', () => {
 	test('addresses a widgets push to the device in the right environment', () => {
 		const request = buildWidgetPush(apns, 'sandbox', 'abc123', 'jwt', 1_800_000_000_500);
@@ -115,16 +140,20 @@ describe('buildWidgetPush', () => {
 describe('classifyApnsResponse', () => {
 	test.each([
 		[{ status: 200 }, 'delivered'],
-		[{ status: 410, reason: 'Unregistered' }, 'invalid-device'],
-		[{ status: 410, reason: 'ExpiredToken' }, 'invalid-device'],
-		[{ status: 400, reason: 'BadDeviceToken' }, 'invalid-device'],
-		[{ status: 400, reason: 'DeviceTokenNotForTopic' }, 'invalid-device'],
-		[{ status: 403, reason: 'ExpiredProviderToken' }, 'provider-token'],
-		[{ status: 403, reason: 'InvalidProviderToken' }, 'provider-token'],
+		[{ status: 410, reason: 'Unregistered' }, 'unregistered'],
+		[{ status: 410, reason: 'ExpiredToken' }, 'unregistered'],
+		[{ status: 400, reason: 'BadDeviceToken' }, 'bad-device-token'],
+		[{ status: 403, reason: 'ExpiredProviderToken' }, 'expired-provider-token'],
+		[{ status: 400, reason: 'DeviceTokenNotForTopic' }, 'misconfigured'],
+		[{ status: 400, reason: 'TopicDisallowed' }, 'misconfigured'],
+		[{ status: 403, reason: 'InvalidProviderToken' }, 'misconfigured'],
+		[{ status: 403, reason: 'MissingProviderToken' }, 'misconfigured'],
 		[{ status: 429, reason: 'TooManyRequests' }, 'later'],
+		[{ status: 429, reason: 'TooManyProviderTokenUpdates' }, 'later'],
 		[{ status: 503, reason: 'ServiceUnavailable' }, 'later'],
-		[{ status: 400, reason: 'TopicDisallowed' }, 'failed'],
-		[{ status: 403, reason: 'BadEnvironmentKeyIdInToken' }, 'failed']
+		[{ status: 413, reason: 'PayloadTooLarge' }, 'failed'],
+		[{ status: 403, reason: 'BadEnvironmentKeyIdInToken' }, 'failed'],
+		[{ status: 400 }, 'failed']
 	] as const)('%o is %s', (response, outcome) => {
 		expect(classifyApnsResponse(response)).toBe(outcome);
 	});
@@ -187,12 +216,48 @@ describe('createHttp2Transport', () => {
 		).rejects.toThrow();
 	});
 
-	test('gives up on a request that gets no answer', async () => {
-		handler = () => {};
-		const transport = createHttp2Transport(50);
-		await expect(
-			transport({ origin, path: '/3/device/abc', headers: {}, body: '{}' })
-		).rejects.toThrow('APNs request timed out');
+	test('gives up on a request that gets no answer and never reuses that connection', async () => {
+		const sessions = new Set<unknown>();
+		const track = (session: unknown) => sessions.add(session);
+		server.on('session', track);
+		try {
+			let calls = 0;
+			handler = (stream) => {
+				calls += 1;
+				if (calls === 1) return;
+				stream.respond({ ':status': 200 });
+				stream.end();
+			};
+			const transport = createHttp2Transport(50);
+			const request = { origin, path: '/3/device/abc', headers: {}, body: '{}' };
+			await expect(transport(request)).rejects.toThrow('APNs request timed out');
+			await expect(transport(request)).resolves.toEqual({ status: 200, reason: undefined });
+			expect(sessions.size).toBe(2);
+		} finally {
+			server.off('session', track);
+		}
+	});
+
+	test('opens a new connection after the server sends GOAWAY', async () => {
+		const sessions = new Set<unknown>();
+		const track = (session: unknown) => sessions.add(session);
+		server.on('session', track);
+		try {
+			handler = (stream) => {
+				stream.respond({ ':status': 200 });
+				stream.end();
+				stream.session?.goaway();
+			};
+			const transport = createHttp2Transport();
+			const request = { origin, path: '/3/device/abc', headers: {}, body: '{}' };
+			await expect(transport(request)).resolves.toEqual({ status: 200, reason: undefined });
+			await vi.waitFor(() => expect(sessions.size).toBe(1));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await expect(transport(request)).resolves.toEqual({ status: 200, reason: undefined });
+			expect(sessions.size).toBe(2);
+		} finally {
+			server.off('session', track);
+		}
 	});
 
 	test('rejects when the host refuses the connection', async () => {
