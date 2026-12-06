@@ -63,6 +63,7 @@ class StatsRepository(
                     date = date,
                     calories = raw.calories,
                     hasEntries = raw.hasEntries,
+                    activityCalories = raw.activityCalories,
                 )
             }
         return days.sortedBy { it.date }
@@ -80,8 +81,16 @@ class StatsRepository(
                     date = date,
                     calories = entries.totalMacros().calories,
                     hasEntries = entries.isNotEmpty(),
+                    activityCalories = cachedActivityCalories(date),
                 )
             }.sortedBy { it.date }
+
+    private fun cachedActivityCalories(date: String): Int? =
+        db.userDataDatabaseQueries
+            .selectDayProperties(date)
+            .executeAsOneOrNull()
+            ?.activityCalories
+            ?.toInt()
 
     private fun computeDailyStatsFromCache(
         startDate: String,
@@ -94,12 +103,7 @@ class StatsRepository(
             if (rows.isNotEmpty()) {
                 val entries = rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
                 val totals = entries.totalMacros()
-                val activityCalories =
-                    db.userDataDatabaseQueries
-                        .selectDayProperties(current)
-                        .executeAsOneOrNull()
-                        ?.activityCalories
-                        ?.toInt()
+                val activityCalories = cachedActivityCalories(current)
                 data.add(
                     DailyStatsEntry(
                         date = current,

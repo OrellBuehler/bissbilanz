@@ -1,10 +1,16 @@
 import type { PageServerLoad } from './$types';
 import { listEntriesByDateRange } from '$lib/server/entries';
-import { getFastingDays, getNotedDays } from '$lib/server/day-properties';
+import { getDayPropertiesRange, getFastingDays, getNotedDays } from '$lib/server/day-properties';
 import { getGoals } from '$lib/server/goals';
-import { computeAverages, computeDailyBreakdown, computeCalendarDays } from '$lib/server/stats';
+import {
+	attachActivityCalories,
+	computeAverages,
+	computeDailyBreakdown,
+	computeCalendarDays
+} from '$lib/server/stats';
 import { todayInTimeZone, shiftDate } from '$lib/utils/dates';
-import { getUserTimeZone } from '$lib/server/preferences';
+import { getPreferences, getUserTimeZone } from '$lib/server/preferences';
+import { activityAdjustmentOptions } from '$lib/utils/activity-goals';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const userId = locals.user!.id;
@@ -22,11 +28,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const rangeStart = calendarStart < start30 ? calendarStart : start30;
 	const rangeEnd = calendarEnd > endDate ? calendarEnd : endDate;
 
-	const [allEntries, fastingDays, goals, notedDates] = await Promise.all([
+	const [allEntries, fastingDays, goals, notedDates, dayProps, preferences] = await Promise.all([
 		listEntriesByDateRange(userId, rangeStart, rangeEnd),
 		getFastingDays(userId, start30, endDate),
 		getGoals(userId),
-		getNotedDays(userId, calendarStart, calendarEnd)
+		getNotedDays(userId, calendarStart, calendarEnd),
+		getDayPropertiesRange(userId, calendarStart, calendarEnd),
+		getPreferences(userId)
 	]);
 
 	const entries30 = allEntries.filter((e) => e.date >= start30 && e.date <= endDate);
@@ -40,8 +48,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		weeklyStats: computeAverages(entries7, fastingDays7),
 		monthlyStats: computeAverages(entries30, fastingDays),
 		chartData: computeDailyBreakdown(entries7, start7, endDate),
-		calendarDays: computeCalendarDays(calendarEntries),
+		calendarDays: attachActivityCalories(computeCalendarDays(calendarEntries), dayProps),
 		notedDates,
-		calorieGoal: goals?.calorieGoal ?? null
+		calorieGoal: goals?.calorieGoal ?? null,
+		activity: activityAdjustmentOptions(preferences)
 	};
 };

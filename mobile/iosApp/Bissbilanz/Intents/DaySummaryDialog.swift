@@ -27,6 +27,9 @@ enum DaySummaryDialog {
         } else {
             text = L10n.intentDayStatus(day: day, calories: calories, protein: protein, carbs: carbs, fat: fat)
         }
+        if summary.activityBonus > 0 {
+            text += " " + L10n.intentActivityBonus(DaySummaryFormat.number(Double(summary.activityBonus), locale: locale))
+        }
         if let remaining = summary.remainingCalories {
             let value = DaySummaryFormat.number(abs(remaining), locale: locale)
             text += " " + (remaining >= 0 ? L10n.intentCaloriesLeft(value) : L10n.intentCaloriesOver(value))

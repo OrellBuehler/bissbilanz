@@ -356,8 +356,15 @@ private struct SettingsActivityGoalFields: View {
     @Binding var isOn: Bool
     @Binding var creditPercent: Int
 
+    /// The explanation, and while it is on what the credit adds for 400 kcal burned.
+    private var footer: String {
+        guard isOn else { return L10n.goalsActivityAdjustmentFooter }
+        let added = Int((400 * Double(creditPercent) / 100).rounded())
+        return "\(L10n.goalsActivityAdjustmentFooter) \(L10n.goalsActivityCreditExample(added))"
+    }
+
     var body: some View {
-        LedgerFormSection(L10n.dayActivityTitle, footer: L10n.goalsActivityAdjustmentFooter, endsOnRow: true) {
+        LedgerFormSection(L10n.dayActivityTitle, footer: footer, endsOnRow: true) {
             LedgerToggleRow(L10n.goalsActivityAdjustmentToggle, isOn: $isOn)
             if isOn {
                 LedgerRowFrame {

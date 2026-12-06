@@ -13,6 +13,8 @@ struct InsightsOverview: View {
     let streaks: StreaksResponse?
     let dailyStats: [DailyStatsEntry]
     let goals: Goals?
+    /// The activity goal adjustment: each day is judged against its raised goals.
+    var preferences: Preferences = .defaults
     let mealBreakdown: [MealBreakdownEntry]
     let calendarMonth: Date
     let calendarDays: [CalendarDay]
@@ -58,7 +60,7 @@ struct InsightsOverview: View {
                     OverviewMealSection(meals: meals)
                 }
                 if let goals, !dailyStats.isEmpty {
-                    OverviewGoalSection(dailyStats: dailyStats, goals: goals)
+                    OverviewGoalSection(dailyStats: dailyStats, goals: goals, preferences: preferences)
                 }
                 OverviewCalendarSection(
                     month: calendarMonth,
@@ -408,10 +410,12 @@ private struct OverviewMealRow: View {
 // MARK: - Goal achievement
 
 /// The share of daily goal checks met as the figure on a 0–100% scale, then
-/// each target's days within goal as a bar in its colour.
+/// each target's days within goal as a bar in its colour. Each day is held to
+/// its own goals, raised by its activity when that adjustment is on.
 private struct OverviewGoalSection: View {
     let dailyStats: [DailyStatsEntry]
     let goals: Goals
+    let preferences: Preferences
 
     private struct Check: Identifiable {
         let id: String
@@ -420,27 +424,60 @@ private struct OverviewGoalSection: View {
         let tint: Color
     }
 
+    private struct Day {
+        let stat: DailyStatsEntry
+        let goals: Goals
+    }
+
+    private var days: [Day] {
+        dailyStats.map { stat in
+            let adjusted = adjustGoalsForActivity(
+                goals: goals,
+                activityCalories: stat.activityCalories,
+                enabled: preferences.activityGoalAdjustment,
+                creditPercent: preferences.activityCreditPercent
+            )
+            return Day(stat: stat, goals: adjusted.goals)
+        }
+    }
+
+    private static func hits(_ days: [Day], _ isMet: (DailyStatsEntry, Goals) -> Bool) -> Int {
+        days.count(where: { isMet($0.stat, $0.goals) })
+    }
+
     private var checks: [Check] {
-        let stats = dailyStats
+        let days = days
         return [
             Check(
                 id: "calories",
                 label: L10n.calories,
-                hit: stats.filter { $0.calories <= goals.calorieGoal * 1.05 && $0.calories >= goals.calorieGoal * 0.9 }.count,
+                hit: Self.hits(days) { stat, goals in
+                    stat.calories <= goals.calorieGoal * 1.05 && stat.calories >= goals.calorieGoal * 0.9
+                },
                 tint: Ledger.accent
             ),
             Check(
                 id: "protein",
                 label: L10n.protein,
-                hit: stats.filter { $0.protein >= goals.proteinGoal * 0.9 }.count,
+                hit: Self.hits(days) { stat, goals in stat.protein >= goals.proteinGoal * 0.9 },
                 tint: Ledger.protein
             ),
-            Check(id: "carbs", label: L10n.carbs, hit: stats.filter { $0.carbs <= goals.carbGoal * 1.1 }.count, tint: Ledger.carbs),
-            Check(id: "fat", label: L10n.fat, hit: stats.filter { $0.fat <= goals.fatGoal * 1.1 }.count, tint: Ledger.fat),
+            Check(
+                id: "carbs",
+                label: L10n.carbs,
+                hit: Self.hits(days) { stat, goals in stat.carbs <= goals.carbGoal * 1.1 },
+                tint: Ledger.carbs
+            ),
+            Check(
+                id: "fat",
+                label: L10n.fat,
+                hit: Self.hits(days) { stat, goals in stat.fat <= goals.fatGoal * 1.1 },
+                tint: Ledger.fat
+            ),
             Check(
                 id: "fiber",
                 label: L10n.fiber,
-                hit: stats.filter { $0.fiber >= goals.fiberGoal * 0.9 }.count,
+                hit: Self.hits(days) { stat, goals in stat.fiber >= goals.fiberGoal * 0.9 },
                 tint: Ledger.fiber
             ),
         ]
@@ -482,6 +519,11 @@ private struct OverviewGoalSection: View {
                 }
                 .ledgerHidingLastDivider()
                 .padding(.top, 4)
+                if preferences.activityGoalAdjustment {
+                    Text(L10n.insightsGoalActivityNote)
+                        .ledgerType(.label)
+                        .foregroundStyle(Ledger.secondary)
+                }
             }
         }
     }
@@ -590,8 +632,9 @@ private struct OverviewHeatmapCell: View {
 
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
+    /// Against the day's own goal, which its activity may have raised.
     private var step: Int? {
-        OverviewHeatStep.of(calendarDay, goal: calorieGoal)
+        OverviewHeatStep.of(calendarDay, goal: calendarDay?.goal ?? calorieGoal)
     }
 
     private var numberColor: Color {

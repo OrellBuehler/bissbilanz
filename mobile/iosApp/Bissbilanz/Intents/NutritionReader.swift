@@ -23,7 +23,8 @@ struct WeeklyNutritionStats: Sendable {
 
 /// Read-only counterpart to `EntryWriter`: the day and week totals the Siri
 /// data-query intents answer with, and the values `IntentDonations` pushes into
-/// the Spotlight day index.
+/// the Spotlight day index. Each day is measured against its own goals, raised
+/// by its activity like the dashboard's when that adjustment is on.
 ///
 /// Registered in `AppDependencyManager` (see `BissbilanzApp.init`) because App
 /// Intents run in a separate launch of the app, outside the SwiftUI environment
@@ -38,10 +39,16 @@ final class NutritionReader {
 
     private let entryRepository: EntryRepository
     private let goalsRepository: GoalsRepository
+    private let preferencesRepository: PreferencesRepository
 
-    init(entryRepository: EntryRepository, goalsRepository: GoalsRepository) {
+    init(
+        entryRepository: EntryRepository,
+        goalsRepository: GoalsRepository,
+        preferencesRepository: PreferencesRepository
+    ) {
         self.entryRepository = entryRepository
         self.goalsRepository = goalsRepository
+        self.preferencesRepository = preferencesRepository
     }
 
     // MARK: - Days
@@ -49,11 +56,13 @@ final class NutritionReader {
     /// Always returns a summary: a day with nothing logged is a zeroed one, not
     /// a missing value, so "what did I eat on Sunday" gets an answer either way.
     func daySummary(date: String) -> DaySummaryEntity {
-        DaySummaryEntity(
-            dateString: date,
+        summary(
+            date: date,
             entries: entryRepository.entries(date: date),
             isFastingDay: entryRepository.isFastingDay(date: date),
-            goals: goalsRepository.goals()
+            activityCalories: entryRepository.dayProperties(date: date)?.activityCalories,
+            goals: goalsRepository.goals(),
+            preferences: preferencesRepository.preferences() ?? .defaults
         )
     }
 
@@ -68,13 +77,17 @@ final class NutritionReader {
     func daySummaries(from startDate: String, to endDate: String) -> [DaySummaryEntity] {
         let entriesByDate = entryRepository.entriesByDate(from: startDate, to: endDate)
         let fastingDays = entryRepository.fastingDays(from: startDate, to: endDate)
+        let activity = entryRepository.activityCaloriesByDate(from: startDate, to: endDate)
         let goals = goalsRepository.goals()
+        let preferences = preferencesRepository.preferences() ?? .defaults
         return Set(entriesByDate.keys).union(fastingDays).sorted().map { date in
-            DaySummaryEntity(
-                dateString: date,
+            summary(
+                date: date,
                 entries: entriesByDate[date] ?? [],
                 isFastingDay: fastingDays.contains(date),
-                goals: goals
+                activityCalories: activity[date],
+                goals: goals,
+                preferences: preferences
             )
         }
     }
@@ -145,17 +158,46 @@ final class NutritionReader {
         guard let startDate = valid.first, let endDate = valid.last else { return [] }
         let entriesByDate = entryRepository.entriesByDate(from: startDate, to: endDate)
         let fastingDays = entryRepository.fastingDays(from: startDate, to: endDate)
+        let activity = entryRepository.activityCaloriesByDate(from: startDate, to: endDate)
         let goals = goalsRepository.goals()
+        let preferences = preferencesRepository.preferences() ?? .defaults
         return valid.compactMap { date in
             let dayEntries = entriesByDate[date] ?? []
             let isFastingDay = fastingDays.contains(date)
             guard includingEmpty || !dayEntries.isEmpty || isFastingDay else { return nil }
-            return DaySummaryEntity(
-                dateString: date,
+            return summary(
+                date: date,
                 entries: dayEntries,
                 isFastingDay: isFastingDay,
-                goals: goals
+                activityCalories: activity[date],
+                goals: goals,
+                preferences: preferences
             )
         }
+    }
+
+    private func summary(
+        date: String,
+        entries: [Entry],
+        isFastingDay: Bool,
+        activityCalories: Int?,
+        goals: Goals?,
+        preferences: Preferences
+    ) -> DaySummaryEntity {
+        let adjusted = goals.map {
+            adjustGoalsForActivity(
+                goals: $0,
+                activityCalories: activityCalories,
+                enabled: preferences.activityGoalAdjustment,
+                creditPercent: preferences.activityCreditPercent
+            )
+        }
+        return DaySummaryEntity(
+            dateString: date,
+            entries: entries,
+            isFastingDay: isFastingDay,
+            goals: adjusted?.goals,
+            activityBonus: adjusted?.activityBonus ?? 0
+        )
     }
 }

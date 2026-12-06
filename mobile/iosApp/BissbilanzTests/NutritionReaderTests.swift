@@ -7,7 +7,11 @@ import Testing
 @MainActor
 struct NutritionReaderTests {
     private func makeReader(_ harness: RepositoryHarness) -> NutritionReader {
-        NutritionReader(entryRepository: harness.entryRepository, goalsRepository: harness.goalsRepository)
+        NutritionReader(
+            entryRepository: harness.entryRepository,
+            goalsRepository: harness.goalsRepository,
+            preferencesRepository: harness.preferencesRepository
+        )
     }
 
     private func seedEntry(
@@ -77,6 +81,23 @@ struct NutritionReaderTests {
         try harness.context.save()
     }
 
+    private func seedActivity(_ harness: RepositoryHarness, date: String, calories: Int) throws {
+        harness.context.insert(LocalDayProperties(properties: DayProperties(
+            date: date,
+            isFastingDay: false,
+            activityCalories: calories
+        )))
+        try harness.context.save()
+    }
+
+    private func enableActivityAdjustment(_ harness: RepositoryHarness, creditPercent: Int) throws {
+        var preferences = Preferences.defaults
+        preferences.activityGoalAdjustment = true
+        preferences.activityCreditPercent = creditPercent
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+    }
+
     // MARK: - Day summaries
 
     @Test("daySummary totals every entry on the day, quick entries included")
@@ -137,6 +158,44 @@ struct NutritionReaderTests {
         let empty = reader.daySummary(date: "2026-09-14")
         #expect(empty.remainingCalories == 2000)
         #expect(!empty.metCalorieGoal)
+    }
+
+    @Test("Each day's goal is raised by its own activity when the adjustment is on")
+    func daySummaryActivityAdjustedGoals() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        try seedGoals(harness, calories: 2000)
+        try enableActivityAdjustment(harness, creditPercent: 50)
+        try seedActivity(harness, date: "2026-09-16", calories: 600)
+        try seedEntry(harness, id: "e1", date: "2026-09-16", calories: 2200, protein: 100)
+        try seedEntry(harness, id: "e2", date: "2026-09-15", calories: 2200, protein: 100)
+        let reader = makeReader(harness)
+
+        // 600 kcal at 50% adds 300: 2200 of 2300 is within the day's goal.
+        let active = reader.daySummary(date: "2026-09-16")
+        #expect(active.calorieGoal == 2300)
+        #expect(active.activityBonus == 300)
+        #expect(active.proteinGoal == 173)
+        #expect(active.remainingCalories == 100)
+        #expect(active.metCalorieGoal)
+
+        // The day without activity keeps the base goal, in the range reads too.
+        let range = reader.daySummaries(from: "2026-09-15", to: "2026-09-16")
+        #expect(range.map(\.calorieGoal) == [2000, 2300])
+        #expect(range.map(\.activityBonus) == [0, 300])
+        #expect(reader.daySummaries(dates: ["2026-09-16"]).first?.calorieGoal == 2300)
+        #expect(reader.weeklyStats(endingOn: "2026-09-16").goalsMet == 1)
+    }
+
+    @Test("Activity leaves the goal alone while the adjustment is off")
+    func daySummaryActivityWithAdjustmentOff() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        try seedGoals(harness, calories: 2000)
+        try seedActivity(harness, date: "2026-09-16", calories: 600)
+
+        let summary = makeReader(harness).daySummary(date: "2026-09-16")
+
+        #expect(summary.calorieGoal == 2000)
+        #expect(summary.activityBonus == 0)
     }
 
     @Test("A fasting day is reported even with no entries")

@@ -10,19 +10,31 @@
 	import { shortDayLabel } from '$lib/utils/ledger-dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { heatmapStatus, type HeatmapStatus } from '$lib/utils/insights';
+	import {
+		adjustCalorieGoalForActivity,
+		type ActivityAdjustmentOptions
+	} from '$lib/utils/activity-goals';
 	import { inkShade } from '$lib/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
 
-	type CalendarDay = { calories: number; hasEntries: boolean; hasFast?: boolean };
+	type CalendarDay = {
+		calories: number;
+		hasEntries: boolean;
+		hasFast?: boolean;
+		activityCalories?: number;
+	};
 
 	let {
 		initialDays,
-		fallbackGoal = null
+		fallbackGoal = null,
+		activity = { enabled: false, creditPercent: 100 }
 	}: {
 		initialDays?: Record<string, CalendarDay>;
 		/** The page's calorie goal, used until the cached goals have loaded. */
 		fallbackGoal?: number | null;
+		/** The user's activity goal adjustment: each day is judged against its raised goal. */
+		activity?: ActivityAdjustmentOptions;
 	} = $props();
 
 	let currentYear = $state(new Date().getFullYear());
@@ -119,10 +131,14 @@
 				? 'color-mix(in oklab, var(--ink) 82%, transparent)'
 				: inkShade(step);
 
+	// The day's goal raised by its activity, the budget Today showed that day.
+	const dayGoal = (date: string) =>
+		adjustCalorieGoalForActivity(calorieGoal, days[date]?.activityCalories, activity) ?? 0;
+
 	const statusOf = (date: string): HeatmapStatus => {
 		const entry = days[date];
 		if (!entry) return 'none';
-		return heatmapStatus(entry.calories, entry.hasEntries, calorieGoal);
+		return heatmapStatus(entry.calories, entry.hasEntries, dayGoal(date));
 	};
 	const isDark = (status: HeatmapStatus) =>
 		status === 'on-target' || status === 'over' || status === 'over-high';
@@ -142,6 +158,8 @@
 		const parts = [shortDayLabel(date)];
 		if (day?.hasEntries) {
 			parts.push(`${Math.round(day.calories)} kcal`, statusLabel[statusOf(date)]());
+			const bonus = calorieGoal > 0 ? dayGoal(date) - calorieGoal : 0;
+			if (bonus > 0) parts.push(m.ledger_activity({ value: bonus }));
 		} else {
 			parts.push(m.insights_no_entries());
 		}

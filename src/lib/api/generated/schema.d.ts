@@ -3431,6 +3431,7 @@ export interface components {
 			calories: number;
 			hasEntries: boolean;
 			hasFast?: boolean;
+			activityCalories?: number;
 		};
 		DayPropertiesResponse: {
 			properties: components['schemas']['DayProperties'] | null;

@@ -145,4 +145,7 @@ data class CalendarDay(
     val date: String,
     val calories: Double,
     val hasEntries: Boolean,
+    // The day's activity calories, when recorded: the calendars judge the day against its
+    // activity-adjusted goal (see analytics/ActivityGoals.kt).
+    val activityCalories: Int? = null,
 )

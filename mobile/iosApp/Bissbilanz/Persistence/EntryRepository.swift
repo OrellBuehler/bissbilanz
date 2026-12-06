@@ -70,25 +70,30 @@ final class EntryRepository {
     }
 
     /// Local month aggregation for the calendar (used in Local mode, where
-    /// the local store holds every entry).
-    func calendarDays(year: Int, month: Int, calorieGoal: Double?) -> [CalendarDay] {
+    /// the local store holds every entry). Each day is judged against its
+    /// goal raised by its activity, as `CalendarDay.days(from:)` does for the
+    /// server's month.
+    func calendarDays(
+        year: Int,
+        month: Int,
+        calorieGoal: Double?,
+        preferences: Preferences = .defaults
+    ) -> [CalendarDay] {
         let monthPrefix = String(format: "%04d-%02d-", year, month)
         let start = monthPrefix + "01"
         let end = monthPrefix + "31"
         let descriptor = FetchDescriptor<LocalEntry>(predicate: #Predicate { $0.date >= start && $0.date <= end })
         let rows = (try? context.fetch(descriptor)) ?? []
-        return Dictionary(grouping: rows, by: \.date)
-            .map { date, dayRows in
-                let calories = dayRows.reduce(0.0) { $0 + $1.calories * $1.servings }
-                let hasGoal = calorieGoal != nil
-                return CalendarDay(
-                    date: date,
-                    calories: calories,
-                    hasGoal: hasGoal,
-                    metGoal: hasGoal && calories > 0 && calories <= (calorieGoal ?? 0)
-                )
-            }
-            .sorted { $0.date < $1.date }
+        let activity = activityCaloriesByDate(from: start, to: end)
+        var wire: [String: CalendarDayData] = [:]
+        for (date, dayRows) in Dictionary(grouping: rows, by: \.date) {
+            wire[date] = CalendarDayData(
+                calories: dayRows.reduce(0.0) { $0 + $1.calories * $1.servings },
+                hasEntries: true,
+                activityCalories: activity[date]
+            )
+        }
+        return CalendarDay.days(from: wire, calorieGoal: calorieGoal, preferences: preferences)
     }
 
     // MARK: - Refresh (API → store)
@@ -466,6 +471,22 @@ final class EntryRepository {
             predicate: #Predicate { $0.date >= startDate && $0.date <= endDate && $0.isFastingDay == true }
         )
         return Set(((try? context.fetch(descriptor)) ?? []).map(\.date))
+    }
+
+    /// The activity calories stored for each day of a span, in one fetch, for
+    /// the per-day activity-adjusted goals of the Siri summaries and calendars.
+    /// Days without activity are left out.
+    func activityCaloriesByDate(from startDate: String, to endDate: String) -> [String: Int] {
+        let descriptor = FetchDescriptor<LocalDayProperties>(
+            predicate: #Predicate { $0.date >= startDate && $0.date <= endDate }
+        )
+        var result: [String: Int] = [:]
+        for row in (try? context.fetch(descriptor)) ?? [] {
+            if let calories = row.toDayProperties()?.activityCalories {
+                result[row.date] = calories
+            }
+        }
+        return result
     }
 
     /// The full stored row for a date (water/activity/notes/fasting), or nil

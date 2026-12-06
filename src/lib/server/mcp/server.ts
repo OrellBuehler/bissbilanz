@@ -439,7 +439,7 @@ export function createMcpServer(userId: string): McpServer {
 			title: 'Get Goals',
 			outputSchema: TOOL_OUTPUT.get_goals,
 			description:
-				"Get the user's daily nutrition goals for calories, protein, carbs, fat, and fiber, plus the optional body weight target and target date.",
+				"Get the user's daily nutrition goals for calories, protein, carbs, fat, and fiber, plus the optional body weight target and target date. These are the base goals: when the user has enabled activity goal adjustment (get_preferences activityGoalAdjustment/activityCreditPercent), a day with activity calories has raised goals, so for what is left on a given day use get_daily_status, which reports that day's adjusted goals.",
 			inputSchema: {},
 			annotations: READ_ONLY
 		},
@@ -1501,7 +1501,7 @@ export function createMcpServer(userId: string): McpServer {
 		{
 			title: 'Get Calendar Stats',
 			description:
-				'Get per-day entry presence for a month. Shows which days have food entries logged, useful for adherence tracking.',
+				"Get per-day entry presence for a month. Shows which days have food entries logged, useful for adherence tracking. A day also carries its activityCalories when recorded; with the user's activity goal adjustment on, judge that day against its raised goal (base calorie goal plus round(activityCalories × activityCreditPercent / 100)).",
 			inputSchema: {
 				month: z
 					.string()

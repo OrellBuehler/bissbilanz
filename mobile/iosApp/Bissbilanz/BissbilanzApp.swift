@@ -346,7 +346,11 @@ struct BissbilanzApp: App {
         // The read half: day/week totals for the data-query intents
         // (GetDailyStatusIntent, GetWeeklyStatsIntent) and for rebuilding a
         // day's Spotlight entry after a write.
-        let reader = NutritionReader(entryRepository: entryRepo, goalsRepository: goalsRepo)
+        let reader = NutritionReader(
+            entryRepository: entryRepo,
+            goalsRepository: goalsRepo,
+            preferencesRepository: preferencesRepo
+        )
         nutritionReader = reader
         AppDependencyManager.shared.add(dependency: reader)
         IntentDonations.onDayChanged = { dates in

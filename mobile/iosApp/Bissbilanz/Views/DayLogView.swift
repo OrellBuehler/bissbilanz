@@ -26,6 +26,8 @@ struct DayLogView: View {
     @State private var entryImageUrls: [String: String] = [:]
     /// The day's goals, adjusted for its activity like the dashboard's.
     @State private var goals: Goals = .defaults
+    /// The kcal the day's activity added to its calorie goal (0 without).
+    @State private var activityBonus = 0
     @State private var isLoading = true
     @State private var error: Error?
     @State private var showFoodSearch = false
@@ -176,7 +178,7 @@ struct DayLogView: View {
     private var emptyView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                DayLogTotals(totals: totals, goals: goals)
+                DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus)
                 LedgerEmptyState(title: L10n.noEntries, message: L10n.noEntriesYet) {
                     HStack(spacing: 10) {
                         Button {
@@ -224,7 +226,7 @@ struct DayLogView: View {
 
     private var entryListContent: some View {
         List {
-            DayLogTotals(totals: totals, goals: goals)
+            DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
                 .ledgerListRow()
@@ -352,12 +354,14 @@ struct DayLogView: View {
     private func loadGoals() {
         let base = goalsRepository.goals() ?? .defaults
         let preferences = preferencesRepository.preferences() ?? .defaults
-        goals = adjustGoalsForActivity(
+        let adjusted = adjustGoalsForActivity(
             goals: base,
             activityCalories: entryRepository.dayProperties(date: date)?.activityCalories,
             enabled: preferences.activityGoalAdjustment,
             creditPercent: preferences.activityCreditPercent
-        ).goals
+        )
+        goals = adjusted.goals
+        activityBonus = adjusted.activityBonus
     }
 
     private func loadEntries(showSpinner: Bool = false) async {
@@ -437,11 +441,13 @@ private struct DayLogToolbarActions: View {
 }
 
 /// The day's calories as a figure in accent with the goal bar under it ("355
-/// kcal left" / "2200 goal"), then the macro columns against their goals —
-/// the Today headline at the size of a section.
+/// kcal left" / "2200 goal"), what the day's activity added to that goal
+/// ("+160 kcal from workouts", as on Today), then the macro columns against
+/// their goals — the Today headline at the size of a section.
 private struct DayLogTotals: View {
     let totals: DashboardTotals
     let goals: Goals
+    let activityBonus: Int
 
     private var left: Double {
         goals.calorieGoal - totals.calories
@@ -460,6 +466,12 @@ private struct DayLogTotals: View {
                     : L10n.ledgerKcalLeftAmount(MacroFormat.kcal(left)),
                 trailingCaption: L10n.ledgerGoal(MacroFormat.kcal(goals.calorieGoal))
             )
+            if activityBonus > 0 {
+                Text(L10n.daySummaryActivityBonus(activityBonus))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .padding(.top, -10)
+            }
             LedgerMacroColumns(columns: DashboardMacroColumns.columns(totals: totals, goals: goals))
         }
         .frame(maxWidth: .infinity, alignment: .leading)

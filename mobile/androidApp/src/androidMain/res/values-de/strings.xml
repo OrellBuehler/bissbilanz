@@ -1247,6 +1247,7 @@
     <string name="insights_goal_days_met">%1$d/%2$d Tage</string>
     <string name="insights_goal_days_below">%1$d darunter</string>
     <string name="insights_goal_days_above">%1$d darüber</string>
+    <string name="insights_goal_activity_note">Ziele inkl. Aktivitätsgutschrift</string>
     <string name="insights_sleep_date_label">Datum</string>
     <string name="insights_sleep_pick_date">Datum wählen</string>
     <string name="insights_sleep_duration_label">Dauer</string>
@@ -1493,7 +1494,7 @@
     <!-- Settings: workout goal adjustment -->
     <string name="settings_activity_goal_adjustment_title">Workout-Kalorien</string>
     <string name="settings_activity_goal_adjustment">Ziele durch Workout-Kalorien erhöhen</string>
-    <string name="settings_activity_goal_adjustment_desc">Erhöht das heutige Kalorien- und Makroziel um einen Anteil der für den Tag erfassten Aktivitätskalorien.</string>
+    <string name="settings_activity_goal_adjustment_desc">Erhöht das Kalorienbudget eines Tages, und die Makroziele im gleichen Verhältnis, um einen Anteil der an diesem Tag verbrannten Kalorien: aus Health Connect übernommen oder am Tag erfasst.</string>
     <string name="settings_activity_credit_percent">Anrechnung: %1$d%%</string>
     <string name="settings_ai_task_processor_title">KI-Aufgabenverarbeitung</string>
     <string name="settings_ai_task_processor_desc">Wähle, wer die von dir erfassten Mahlzeiten-Aufgaben verarbeitet.</string>

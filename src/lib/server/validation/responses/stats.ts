@@ -63,7 +63,11 @@ const calendarDaySchema = z
 	.object({
 		calories: z.number(),
 		hasEntries: z.boolean(),
-		hasFast: z.boolean().optional()
+		hasFast: z.boolean().optional(),
+		// The day's activity calories (day properties), present when recorded.
+		// With the user's activityGoalAdjustment preference on, clients judge the
+		// day against its activity-adjusted goal (see $lib/utils/activity-goals.ts).
+		activityCalories: z.number().int().optional()
 	})
 	.meta({ id: 'CalendarDay' });
 

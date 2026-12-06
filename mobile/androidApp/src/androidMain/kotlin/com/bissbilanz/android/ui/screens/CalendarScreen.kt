@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
@@ -64,6 +65,7 @@ import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.ReviewSheetRequest
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.StrongRule
+import com.bissbilanz.android.ui.components.calendarDayGoal
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.displayName
@@ -72,6 +74,7 @@ import com.bissbilanz.android.util.formatShortDate
 import com.bissbilanz.model.CalendarDay
 import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.StatsRepository
 import kotlinx.datetime.*
 import org.koin.compose.koinInject
@@ -95,6 +98,9 @@ fun CalendarScreen(
 ) {
     val statsRepo: StatsRepository = koinInject()
     val goalsRepo: GoalsRepository = koinInject()
+    val prefsRepo: PreferencesRepository = koinInject()
+    val prefsFlow = remember(prefsRepo) { prefsRepo.preferences() }
+    val prefs by prefsFlow.collectAsStateWithLifecycle(initialValue = null)
     val refreshManager: RefreshManager = koinInject()
     val errorReporter: ErrorReporter = koinInject()
     var isLoading by remember { mutableStateOf(true) }
@@ -212,7 +218,10 @@ fun CalendarScreen(
                                 DayCell(
                                     day = day,
                                     calDay = calDay,
-                                    status = calDay?.takeIf { it.hasEntries }?.let { dayStatus(it.calories, goalCalories) },
+                                    status =
+                                        calDay?.takeIf { it.hasEntries }?.let {
+                                            dayStatus(it.calories, calendarDayGoal(it, goalCalories, prefs))
+                                        },
                                     isToday = day?.dateStr == todayStr,
                                     divider = index < week.lastIndex,
                                     onClick = { day?.let { navController.navigate("daylog/${it.dateStr}") } },
@@ -228,7 +237,8 @@ fun CalendarScreen(
 
                     // Summary stats
                     val daysWithEntries = monthDays.count { it.hasEntries }
-                    val daysGoalMet = monthDays.count { it.hasEntries && isOnTarget(it.calories, goalCalories) }
+                    val daysGoalMet =
+                        monthDays.count { it.hasEntries && isOnTarget(it.calories, calendarDayGoal(it, goalCalories, prefs)) }
                     val avgCalories =
                         if (daysWithEntries > 0) {
                             monthDays.filter { it.hasEntries }.map { it.calories }.average()

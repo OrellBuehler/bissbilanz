@@ -6,7 +6,8 @@ import {
 	getStreaks,
 	computeCalendarDays,
 	markFastDays,
-	listFastsTouchingRange
+	listFastsTouchingRange,
+	attachActivityCalories
 } from '$lib/server/stats';
 import { listEntriesByDateRange } from '$lib/server/entries';
 import { getGoals } from '$lib/server/goals';
@@ -55,14 +56,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		listEntriesByDateRange(userId, calendarRangeStart, calendarRangeEnd),
 		listFastsTouchingRange(userId, calendarRangeStart, calendarRangeEnd),
 		getUserTimeZone(userId),
-		getDayPropertiesRange(userId, start90, endDate),
+		getDayPropertiesRange(userId, start90, calendarRangeEnd),
 		getPreferences(userId)
 	]);
 
-	const allCalendarDays = markFastDays(
-		computeCalendarDays(calendarRangeEntries),
-		calendarRangeFasts,
-		timeZone
+	const allCalendarDays = attachActivityCalories(
+		markFastDays(computeCalendarDays(calendarRangeEntries), calendarRangeFasts, timeZone),
+		dayProps
 	);
 	const calendarDays: typeof allCalendarDays = {};
 	const streakDays: typeof allCalendarDays = {};

@@ -127,6 +127,10 @@ scripts/api/verify.sh           # Full API stability gate, same as CI (needs Doc
 
 Routes under `src/routes/api/`, `src/lib/server/validation/` and the MCP tools are a public contract: additive changes only, never remove/rename/tighten, semantic changes are breaking, and migrations are expand/contract (no `DROP`/`RENAME`/type change in the release that stops using the column). Validate inputs with Zod, regenerate with `bun run api:generate`, and run `scripts/api/verify.sh` before a PR that touches routes, schemas, MCP tools or migrations. Full rules (route conventions, response contracts, deprecation flow, deploy order, forced updates): `src/routes/api/CLAUDE.md`, `src/lib/server/CLAUDE.md` and `docs/api-stability.md`.
 
+### Activity-adjusted budget
+
+With the `activityGoalAdjustment` preference on, a day's goals are raised by `activityCreditPercent` of its `activityCalories` (day properties, manual or imported from Apple Health / Health Connect). One rule on every platform: `adjustGoalsForActivity` in `$lib/utils/activity-goals.ts`, `analytics/ActivityGoals.kt` and `PhoneShared/Models/Goals.swift`, pinned by `tests/fixtures/shared/goal-rules.json`. Every screen that measures a day against its goals uses that day's adjusted goals (calendars with `adjustCalorieGoalForActivity` and the calendar's `activityCalories`), and a screen showing a raised budget says by how much ("+N kcal from workouts"). The stats endpoints and `get_goals` return base goals plus the day's `activityCalories` and the clients adjust; the MCP `get_daily_status` reports the adjusted day (`baseGoals`, `activityBonus`); maintenance calories ignore activity.
+
 ### Styling
 
 - Use Tailwind utility classes

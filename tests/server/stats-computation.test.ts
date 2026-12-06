@@ -3,7 +3,8 @@ import {
 	computeAverages,
 	computeDailyBreakdown,
 	computeCalendarDays,
-	markFastDays
+	markFastDays,
+	attachActivityCalories
 } from '$lib/server/stats';
 
 const entry = (
@@ -273,5 +274,31 @@ describe('markFastDays', () => {
 			'Europe/Zurich'
 		);
 		expect(Object.keys(days)).toEqual(['2026-01-02']);
+	});
+});
+
+describe('attachActivityCalories', () => {
+	test('adds a listed day its recorded activity calories', () => {
+		const days = attachActivityCalories(
+			{
+				'2026-01-01': { calories: 2300, hasEntries: true },
+				'2026-01-02': { calories: 1800, hasEntries: true }
+			},
+			[
+				{ date: '2026-01-01', activityCalories: 400 },
+				{ date: '2026-01-02', activityCalories: null }
+			]
+		);
+		expect(days['2026-01-01']).toEqual({ calories: 2300, hasEntries: true, activityCalories: 400 });
+		expect(days['2026-01-02']).toEqual({ calories: 1800, hasEntries: true });
+	});
+
+	test('keeps a zero and never lists a day the calendar does not have', () => {
+		const days = attachActivityCalories({ '2026-01-01': { calories: 900, hasEntries: true } }, [
+			{ date: '2026-01-01', activityCalories: 0 },
+			{ date: '2026-01-03', activityCalories: 500 }
+		]);
+		expect(days['2026-01-01'].activityCalories).toBe(0);
+		expect(Object.keys(days)).toEqual(['2026-01-01']);
 	});
 });

@@ -1,6 +1,12 @@
 export type MacroKey = 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber';
 
-export type CalendarDay = { calories: number; hasEntries: boolean; hasFast?: boolean };
+export type CalendarDay = {
+	calories: number;
+	hasEntries: boolean;
+	hasFast?: boolean;
+	/** The day's activity calories (day properties), when recorded. */
+	activityCalories?: number;
+};
 
 export type DayRow = {
 	date: string;

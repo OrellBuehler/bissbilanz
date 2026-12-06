@@ -75,6 +75,31 @@ struct DialogTests {
         #expect(text.hasSuffix(L10n.intentCaloriesOver(DaySummaryFormat.number(500, locale: locale))))
     }
 
+    @Test("A goal raised by the day's activity says so before what is left")
+    func statusWithActivityBonus() throws {
+        let summary = DaySummaryEntity(
+            dateString: "2026-01-15", entries: [try entry(calories: 500, protein: 30, carbs: 40, fat: 10)],
+            isFastingDay: false, goals: Goals.defaults, activityBonus: 300
+        )
+        let locale = DaySummaryFormat.locale
+        let text = DaySummaryDialog.status(for: summary)
+        let bonus = L10n.intentActivityBonus(DaySummaryFormat.number(300, locale: locale))
+        let left = L10n.intentCaloriesLeft(DaySummaryFormat.number(1500, locale: locale))
+        #expect(text.hasSuffix(bonus + " " + left))
+    }
+
+    @Test("Without a goal there is no activity clause")
+    func statusActivityBonusNeedsGoal() throws {
+        let summary = DaySummaryEntity(
+            dateString: "2026-01-15", entries: [try entry(calories: 500, protein: 30, carbs: 40, fat: 10)],
+            isFastingDay: false, goals: nil, activityBonus: 300
+        )
+        #expect(summary.activityBonus == 0)
+        #expect(!DaySummaryDialog.status(for: summary).contains(
+            L10n.intentActivityBonus(DaySummaryFormat.number(300, locale: DaySummaryFormat.locale))
+        ))
+    }
+
     // MARK: - Week
 
     @Test("An empty week reads as nothing logged")

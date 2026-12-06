@@ -19,6 +19,7 @@
 	import { formatGrams, formatKcal } from '$lib/utils/number';
 	import { today as todayIso, daysAgo } from '$lib/utils/dates';
 	import { appLocale } from '$lib/utils/ledger-dates';
+	import { adjustCalorieGoalForActivity } from '$lib/utils/activity-goals';
 	import { goto } from '$lib/i18n';
 	import { api } from '$lib/api/client';
 	import * as m from '$lib/paraglide/messages';
@@ -48,9 +49,10 @@
 	let calorieGoal: number | undefined = $state(data.calorieGoal ?? undefined);
 	let chartLoading = $state(false);
 	// svelte-ignore state_referenced_locally
-	let calendarDays: Record<string, { calories: number; hasEntries: boolean }> = $state(
-		data.calendarDays
-	);
+	let calendarDays: Record<
+		string,
+		{ calories: number; hasEntries: boolean; activityCalories?: number }
+	> = $state(data.calendarDays);
 	// svelte-ignore state_referenced_locally
 	let goalsCalorieGoal: number | null = $state(data.calorieGoal);
 	// svelte-ignore state_referenced_locally
@@ -79,7 +81,11 @@
 		const status: Record<string, DayStatus> = {};
 		for (const [date, day] of Object.entries(calendarDays)) {
 			if (!day.hasEntries) continue;
-			status[date] = dayStatusFor(day.calories, goalsCalorieGoal);
+			// Judged against the day's activity-adjusted goal, as Today showed it.
+			status[date] = dayStatusFor(
+				day.calories,
+				adjustCalorieGoalForActivity(goalsCalorieGoal, day.activityCalories, data.activity)
+			);
 		}
 		return status;
 	});

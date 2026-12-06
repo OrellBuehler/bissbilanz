@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { adjustGoalsForActivity } from './activity-goals';
+import {
+	activityAdjustmentOptions,
+	adjustCalorieGoalForActivity,
+	adjustGoalsForActivity
+} from './activity-goals';
 
 const GOALS = {
 	calorieGoal: 2000,
@@ -64,11 +68,65 @@ describe('adjustGoalsForActivity', () => {
 		expect(result?.calorieGoal).toBe(2233);
 	});
 
+	it('returns fractional goals unrounded when the credited share rounds to zero', () => {
+		const goals = { ...GOALS, proteinGoal: 152.5, fatGoal: 71.6 };
+		expect(adjustGoalsForActivity(goals, 400, { enabled: true, creditPercent: 0 })).toEqual({
+			...goals,
+			activityBonus: 0
+		});
+		expect(adjustGoalsForActivity(goals, 1, { enabled: true, creditPercent: 33 })).toEqual({
+			...goals,
+			activityBonus: 0
+		});
+	});
+
+	it('has no cap on very high activity', () => {
+		const result = adjustGoalsForActivity(GOALS, 5000, { enabled: true, creditPercent: 100 });
+		expect(result?.activityBonus).toBe(5000);
+		expect(result?.calorieGoal).toBe(7000);
+		expect(result?.fatGoal).toBe(228);
+	});
+
 	it('leaves sodium, sugar, and target weight fields untouched', () => {
 		const goals = { ...GOALS, sodiumGoal: 2300, sugarGoal: 50, targetWeightKg: 75 };
 		const result = adjustGoalsForActivity(goals, 400, { enabled: true, creditPercent: 100 });
 		expect(result?.sodiumGoal).toBe(2300);
 		expect(result?.sugarGoal).toBe(50);
 		expect(result?.targetWeightKg).toBe(75);
+	});
+});
+
+describe('activityAdjustmentOptions', () => {
+	it('reads the two preferences', () => {
+		expect(
+			activityAdjustmentOptions({ activityGoalAdjustment: true, activityCreditPercent: 40 })
+		).toEqual({ enabled: true, creditPercent: 40 });
+	});
+
+	it('is off with full credit until preferences load', () => {
+		expect(activityAdjustmentOptions(null)).toEqual({ enabled: false, creditPercent: 100 });
+		expect(activityAdjustmentOptions({})).toEqual({ enabled: false, creditPercent: 100 });
+	});
+});
+
+describe('adjustCalorieGoalForActivity', () => {
+	it('raises the calorie goal like adjustGoalsForActivity', () => {
+		const options = { enabled: true, creditPercent: 50 };
+		expect(adjustCalorieGoalForActivity(2000, 333, options)).toBe(
+			adjustGoalsForActivity(GOALS, 333, options)?.calorieGoal
+		);
+		expect(adjustCalorieGoalForActivity(2000, 333, options)).toBe(2167);
+	});
+
+	it('keeps the goal without activity or with the adjustment off', () => {
+		const on = { enabled: true, creditPercent: 100 };
+		expect(adjustCalorieGoalForActivity(2000, null, on)).toBe(2000);
+		expect(adjustCalorieGoalForActivity(2000, 400, { ...on, enabled: false })).toBe(2000);
+	});
+
+	it('is null without a goal', () => {
+		const on = { enabled: true, creditPercent: 100 };
+		expect(adjustCalorieGoalForActivity(null, 400, on)).toBeNull();
+		expect(adjustCalorieGoalForActivity(undefined, 400, on)).toBeNull();
 	});
 });

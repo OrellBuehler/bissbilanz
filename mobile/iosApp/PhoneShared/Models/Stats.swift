@@ -17,6 +17,9 @@ struct DailyStatsEntry: Codable {
     let carbs: Double
     let fat: Double
     let fiber: Double
+    /// The day's activity calories, for its activity-adjusted goals; nil
+    /// when none were recorded.
+    var activityCalories: Int?
 }
 
 struct DailyStatsResponse: Codable {
@@ -71,13 +74,18 @@ struct CalendarDay: Codable {
     let calories: Double
     let hasGoal: Bool
     let metGoal: Bool
+    /// The calorie goal the day was judged against (raised by its activity
+    /// when that adjustment is on), nil without a goal.
+    var goal: Double?
 }
 
 /// Wire format of GET /api/stats/calendar: a map keyed by yyyy-MM-dd holding
-/// only calories and hasEntries — goal state is computed client-side.
+/// calories, hasEntries and the day's activity calories when recorded (absent
+/// from servers before it) — goal state is computed client-side.
 struct CalendarDayData: Codable {
     let calories: Double
     let hasEntries: Bool
+    var activityCalories: Int?
 }
 
 struct CalendarResponse: Codable {
@@ -85,13 +93,26 @@ struct CalendarResponse: Codable {
 }
 
 extension CalendarDay {
-    static func days(from wire: [String: CalendarDayData], calorieGoal: Double?) -> [CalendarDay] {
+    /// Each day is judged against its own goal: `calorieGoal` raised by the
+    /// day's activity when `preferences` switch that adjustment on.
+    static func days(
+        from wire: [String: CalendarDayData],
+        calorieGoal: Double?,
+        preferences: Preferences = .defaults
+    ) -> [CalendarDay] {
         wire.map { date, day in
-            CalendarDay(
+            let goal = adjustCalorieGoalForActivity(
+                calorieGoal,
+                activityCalories: day.activityCalories,
+                enabled: preferences.activityGoalAdjustment,
+                creditPercent: preferences.activityCreditPercent
+            )
+            return CalendarDay(
                 date: date,
                 calories: day.calories,
-                hasGoal: calorieGoal != nil,
-                metGoal: calorieGoal.map { day.calories > 0 && day.calories <= $0 } ?? false
+                hasGoal: goal != nil,
+                metGoal: goal.map { day.calories > 0 && day.calories <= $0 } ?? false,
+                goal: goal
             )
         }
         .sorted { $0.date < $1.date }

@@ -155,10 +155,15 @@ class BissbilanzApplication :
             // The widgets only draw today; a refresh of another day leaves them as they are.
             if (date == today()) refreshDayWidgets()
         }
-        // Activity calories saved on the day move its goal when activity goal
-        // adjustment is on.
+        // Activity calories saved on the day, here or by another device, move its goal
+        // when activity goal adjustment is on: the day widgets and the watch draw that goal.
         koin.get<EntryRepository>().onDayPropertiesChanged = { date ->
-            if (date == today()) refreshGoalWidgets()
+            if (date == today()) {
+                inBackground {
+                    refreshGoalWidgets()
+                    wearPublisher.publish()
+                }()
+            }
         }
         // Images live on the file system, so a deleted row leaves its copy behind
         // unless something removes it — and for a Local-mode `file://` image that
@@ -237,8 +242,9 @@ class BissbilanzApplication :
                     refreshGoalWidgets()
                 }
         }
-        // Preferences decide the activity goal adjustment the day widgets apply and
-        // whether a quick-log tile logs straight away or opens the app to ask for a meal.
+        // Preferences decide the activity goal adjustment the day widgets and the watch
+        // apply, and whether a quick-log tile logs straight away or opens the app to ask
+        // for a meal.
         wearScope.launch {
             koin
                 .get<PreferencesRepository>()
@@ -249,6 +255,7 @@ class BissbilanzApplication :
                     refreshGoalWidgets()
                     FavoritesWidget.updateAllWidgets(this@BissbilanzApplication)
                     QuickAddWidget.updateAllWidgets(this@BissbilanzApplication)
+                    wearPublisher.publish()
                 }
         }
         // Signing out, signing in and picking Local mode all change whether the widgets

@@ -25,10 +25,12 @@ import kotlinx.serialization.encoding.*
  * @param calories
  * @param hasEntries
  * @param hasFast
+ * @param activityCalories
  */
 @Serializable
 data class CalendarDay(
     @SerialName(value = "calories") @Required val calories: kotlin.Double,
     @SerialName(value = "hasEntries") @Required val hasEntries: kotlin.Boolean,
     @SerialName(value = "hasFast") val hasFast: kotlin.Boolean? = null,
+    @SerialName(value = "activityCalories") val activityCalories: kotlin.Int? = null,
 )

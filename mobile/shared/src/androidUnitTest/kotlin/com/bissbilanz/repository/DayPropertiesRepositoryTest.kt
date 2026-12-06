@@ -99,6 +99,32 @@ class DayPropertiesRepositoryTest {
         }
 
     @Test
+    fun activityFromAnotherDeviceIsAnnouncedWhenFetched() =
+        runTest {
+            val repo = repository(AppMode.SYNCED, SyncQueue(cacheDb, json, appModeManager(AppMode.SYNCED)))
+            val changed = mutableListOf<String>()
+            repo.onDayPropertiesChanged = { changed += it }
+            val day =
+                DayProperties(
+                    date = "2024-01-15",
+                    isFastingDay = false,
+                    notes = null,
+                    waterMl = 750,
+                    activityCalories = 400,
+                    activityNote = null,
+                    activityCaloriesSource = DayProperties.ActivityCaloriesSource.apple_health,
+                )
+            coEvery { api.getDayProperties("2024-01-15") } returnsMany
+                listOf(day, day, day.copy(waterMl = 1000), day.copy(activityCalories = 520), null)
+
+            repeat(5) { repo.getDayProperties("2024-01-15") }
+
+            // The first fetch, the new value and the removal move the goal; a fetch that
+            // brings the same activity (or only new water) does not.
+            assertEquals(listOf("2024-01-15", "2024-01-15", "2024-01-15"), changed)
+        }
+
+    @Test
     fun aFailingListenerDoesNotFailTheSave() =
         runTest {
             val localMode = appModeManager(AppMode.LOCAL)

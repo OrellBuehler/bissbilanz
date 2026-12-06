@@ -33,10 +33,15 @@
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
+	import { dayPropertiesService } from '$lib/services/day-properties-service.svelte';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { filterRecipes } from '$lib/components/foods/foodFilters';
 	import { api } from '$lib/api/client';
 	import { sumEntries } from '$lib/utils/nutrition';
+	import {
+		activityAdjustmentOptions,
+		adjustCalorieGoalForActivity
+	} from '$lib/utils/activity-goals';
 	import { DEFAULT_MEAL_TYPES, getCurrentMealByTime, orderMealTypes } from '$lib/utils/meals';
 	import { today, currentTime24h, timeToIsoString } from '$lib/utils/dates';
 	import { headerDayLabel } from '$lib/utils/ledger-dates';
@@ -95,6 +100,7 @@
 		void loadRecent();
 		void goalsService.refresh();
 		void entryService.refresh(date);
+		void dayPropertiesService.refresh(date);
 		mealTypeService.refresh();
 	}
 
@@ -166,8 +172,16 @@
 	const prefsQuery = useLiveQuery(() => preferencesService.preferences(), undefined);
 	const customMealsQuery = useLiveQuery(() => mealTypeService.mealTypes(), []);
 
+	const dayPropsQuery = useLiveQuery(() => dayPropertiesService.watch(date), undefined);
+
+	// The day's goal raised by its activity when that is switched on, so "leaves
+	// 120" agrees with the budget Today shows.
 	const remainingKcal = $derived.by(() => {
-		const goal = goalsQuery.value?.calorieGoal;
+		const goal = adjustCalorieGoalForActivity(
+			goalsQuery.value?.calorieGoal,
+			dayPropsQuery.value?.activityCalories,
+			activityAdjustmentOptions(prefsQuery.value)
+		);
 		if (!goal) return null;
 		return goal - sumEntries(entriesQuery.value).calories;
 	});

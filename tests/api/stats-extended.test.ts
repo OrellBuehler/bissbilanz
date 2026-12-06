@@ -85,6 +85,26 @@ describe('api/stats - extended endpoints', () => {
 			expect(response.status).toBe(200);
 		});
 
+		test("returns a day's activity calories for the adjusted goal", async () => {
+			mockCalendarResult = {
+				days: {
+					'2026-02-01': { calories: 2350, hasEntries: true, activityCalories: 400 },
+					'2026-02-02': { calories: 1900, hasEntries: true }
+				},
+				notedDates: []
+			};
+			const event = createMockEvent({
+				user: TEST_USER,
+				searchParams: { month: '2026-02' }
+			});
+			const response = await calendarModule.GET(event);
+			await expectResponseContract('GET', '/api/stats/calendar', response);
+			const data = await response.json();
+			expect(response.status).toBe(200);
+			expect(data.days['2026-02-01'].activityCalories).toBe(400);
+			expect(data.days['2026-02-02'].activityCalories).toBeUndefined();
+		});
+
 		test('returns 400 when month parameter missing', async () => {
 			const event = createMockEvent({ user: TEST_USER });
 			const response = await calendarModule.GET(event);

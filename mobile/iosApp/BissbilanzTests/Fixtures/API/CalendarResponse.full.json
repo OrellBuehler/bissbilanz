@@ -1,6 +1,7 @@
 {
 	"days": {
 		"sample": {
+			"activityCalories": 250,
 			"calories": 450,
 			"hasEntries": true,
 			"hasFast": true
