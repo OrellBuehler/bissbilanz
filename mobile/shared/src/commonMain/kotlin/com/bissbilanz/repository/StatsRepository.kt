@@ -8,6 +8,9 @@ import com.bissbilanz.userdata.UserDataDatabase
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.decodePreferencesOrNull
 import com.bissbilanz.util.totalMacros
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -70,40 +73,47 @@ class StatsRepository(
     }
 
     /** [month] is "YYYY-MM"; dates are zero-padded so string range comparison works. */
-    private fun computeCalendarStatsFromCache(month: String): List<CalendarDay> =
-        db.userDataDatabaseQueries
-            .selectEntriesByDateRange("$month-01", "$month-31")
-            .executeAsList()
-            .groupBy { it.date }
-            .map { (date, rows) ->
-                val entries = rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
-                CalendarDay(
-                    date = date,
-                    calories = entries.totalMacros().calories,
-                    hasEntries = entries.isNotEmpty(),
-                    activityCalories = cachedActivityCalories(date),
-                )
-            }.sortedBy { it.date }
+    private suspend fun computeCalendarStatsFromCache(month: String): List<CalendarDay> =
+        withContext(Dispatchers.IO) {
+            val activity = cachedActivityCalories("$month-01", "$month-31")
+            db.userDataDatabaseQueries
+                .selectEntriesByDateRange("$month-01", "$month-31")
+                .executeAsList()
+                .groupBy { it.date }
+                .map { (date, rows) ->
+                    val entries = rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
+                    CalendarDay(
+                        date = date,
+                        calories = entries.totalMacros().calories,
+                        hasEntries = entries.isNotEmpty(),
+                        activityCalories = activity[date],
+                    )
+                }.sortedBy { it.date }
+        }
 
-    private fun cachedActivityCalories(date: String): Int? =
+    private fun cachedActivityCalories(
+        startDate: String,
+        endDate: String,
+    ): Map<String, Int> =
         db.userDataDatabaseQueries
-            .selectDayProperties(date)
-            .executeAsOneOrNull()
-            ?.activityCalories
-            ?.toInt()
+            .selectDayPropertiesByDateRange(startDate, endDate)
+            .executeAsList()
+            .mapNotNull { row -> row.activityCalories?.let { row.date to it.toInt() } }
+            .toMap()
 
     private fun computeDailyStatsFromCache(
         startDate: String,
         endDate: String,
     ): DailyStatsResponse {
         val data = mutableListOf<DailyStatsEntry>()
+        val activity = cachedActivityCalories(startDate, endDate)
         var current = startDate
         while (current <= endDate) {
             val rows = db.userDataDatabaseQueries.selectEntriesByDate(current).executeAsList()
             if (rows.isNotEmpty()) {
                 val entries = rows.mapNotNull { json.decodeOrNull<Entry>(it.jsonData) }
                 val totals = entries.totalMacros()
-                val activityCalories = cachedActivityCalories(current)
+                val activityCalories = activity[current]
                 data.add(
                     DailyStatsEntry(
                         date = current,
