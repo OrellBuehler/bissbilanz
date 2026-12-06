@@ -208,3 +208,25 @@ describe('entryService.create — denormalized thumbnail', () => {
 		expect(created.imageUrl).toBeNull();
 	});
 });
+
+describe('entryService.entriesBetween — the diary the Log food suggestions read', () => {
+	test('returns the cached entries of every day in the range, both ends included', async () => {
+		await db.foodEntries.bulkPut([
+			entry({ id: 'before', date: '2025-12-31' }),
+			entry({ id: 'last', date: '2026-01-10' }),
+			entry({ id: 'after', date: '2026-01-11' })
+		]);
+
+		const rows = await new Promise<DexieFoodEntry[]>((resolve, reject) => {
+			const subscription = entryService.entriesBetween('2026-01-01', '2026-01-10').subscribe({
+				next: (value) => {
+					subscription.unsubscribe();
+					resolve(value);
+				},
+				error: reject
+			});
+		});
+
+		expect(rows.map((row) => row.id).sort()).toEqual(['e1', 'last']);
+	});
+});

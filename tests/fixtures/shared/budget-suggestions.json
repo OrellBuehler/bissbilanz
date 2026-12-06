@@ -1,0 +1,2724 @@
+{
+	"$comment": "Suggestions from the remaining budget: which of the user's own foods and recipes fit what is left of today, at which amount. See tests/fixtures/shared/README.md for the schema.",
+	"tolerance": 1e-9,
+	"implementations": {
+		"suggestForRemainingBudget": ["web", "kotlin", "swift"],
+		"usualServings": ["web", "kotlin", "swift"],
+		"budgetCandidates": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "protein_behind_ranks_protein_first_at_fitting_portions",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "recipe:chili",
+					"servings": 1,
+					"calories": 450,
+					"protein": 35,
+					"carbs": 40,
+					"fat": 14,
+					"fiber": 9,
+					"helps": "protein"
+				},
+				{
+					"key": "food:steak",
+					"servings": 0.75,
+					"calories": 450,
+					"protein": 37.5,
+					"carbs": 0,
+					"fat": 33,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "carb_gap_leads_when_protein_is_on_track",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1200,
+					"protein": 130,
+					"carbs": 60,
+					"fat": 40,
+					"fiber": 20
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "food:chicken",
+						"perServing": {
+							"calories": 165,
+							"protein": 31,
+							"carbs": 0,
+							"fat": 3.6,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 4
+					}
+				],
+				"limit": 2
+			},
+			"expected": [
+				{
+					"key": "food:pasta",
+					"servings": 1,
+					"calories": 360,
+					"protein": 12,
+					"carbs": 72,
+					"fat": 1.5,
+					"fiber": 3,
+					"helps": "carbs"
+				},
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "carbs"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "never_exceeds_the_calories_left",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1850,
+					"protein": 100,
+					"carbs": 200,
+					"fat": 60,
+					"fiber": 20
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:big",
+						"perServing": {
+							"calories": 400,
+							"protein": 30,
+							"carbs": 30,
+							"fat": 15,
+							"fiber": 2
+						},
+						"usualServings": 1,
+						"logCount": 9
+					},
+					{
+						"key": "food:bar",
+						"perServing": {
+							"calories": 200,
+							"protein": 20,
+							"carbs": 20,
+							"fat": 7,
+							"fiber": 1
+						},
+						"usualServings": 1,
+						"logCount": 2
+					},
+					{
+						"key": "food:apple",
+						"perServing": {
+							"calories": 52,
+							"protein": 0.3,
+							"carbs": 14,
+							"fat": 0.2,
+							"fiber": 2.4
+						},
+						"usualServings": 2,
+						"logCount": 6
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:bar",
+					"servings": 0.75,
+					"calories": 150,
+					"protein": 15,
+					"carbs": 15,
+					"fat": 5.25,
+					"fiber": 0.75,
+					"helps": "protein"
+				},
+				{
+					"key": "food:apple",
+					"servings": 2,
+					"calories": 104,
+					"protein": 0.6,
+					"carbs": 28,
+					"fat": 0.4,
+					"fiber": 4.8,
+					"helps": "fiber"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "remaining_exactly_at_the_threshold",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1900,
+					"protein": 140,
+					"carbs": 240,
+					"fat": 60,
+					"fiber": 25
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:yogurt",
+						"perServing": {
+							"calories": 100,
+							"protein": 10,
+							"carbs": 4,
+							"fat": 5,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:yogurt",
+					"servings": 1,
+					"calories": 100,
+					"protein": 10,
+					"carbs": 4,
+					"fat": 5,
+					"fiber": 0,
+					"helps": "fat"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "remaining_just_below_the_threshold",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1901,
+					"protein": 140,
+					"carbs": 240,
+					"fat": 60,
+					"fiber": 25
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "over_budget",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 2300,
+					"protein": 140,
+					"carbs": 240,
+					"fat": 60,
+					"fiber": 25
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "no_goals",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": null,
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "zero_calorie_goal",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 0,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "not_today",
+			"input": {
+				"date": "2026-06-09",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "activity_raises_the_budget",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": 400,
+				"activity": {
+					"enabled": true,
+					"creditPercent": 50
+				},
+				"eaten": {
+					"calories": 1950,
+					"protein": 100,
+					"carbs": 200,
+					"fat": 60,
+					"fiber": 20
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:pasta",
+					"servings": 0.5,
+					"calories": 180,
+					"protein": 6,
+					"carbs": 36,
+					"fat": 0.75,
+					"fiber": 1.5,
+					"helps": "carbs"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "activity_off_keeps_the_base_budget",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": 400,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1950,
+					"protein": 100,
+					"carbs": 200,
+					"fat": 60,
+					"fiber": 20
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					}
+				]
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "skips_what_this_meal_already_has_when_alternatives_exist",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [
+					{
+						"key": "recipe:chili",
+						"mealType": "lunch"
+					},
+					{
+						"key": "food:steak",
+						"mealType": "Dinner"
+					}
+				],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:steak",
+					"servings": 0.75,
+					"calories": 450,
+					"protein": 37.5,
+					"carbs": 0,
+					"fat": 33,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:pasta",
+					"servings": 1,
+					"calories": 360,
+					"protein": 12,
+					"carbs": 72,
+					"fat": 1.5,
+					"fiber": 3,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "keeps_a_repeat_when_nothing_else_fits",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Snacks",
+				"loggedToday": [
+					{
+						"key": "food:skyr",
+						"mealType": "snack"
+					}
+				],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:big",
+						"perServing": {
+							"calories": 2400,
+							"protein": 30,
+							"carbs": 30,
+							"fat": 15,
+							"fiber": 2
+						},
+						"usualServings": 1,
+						"logCount": 9
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "ties_go_to_the_more_logged_then_the_key",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:b",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 2
+					},
+					{
+						"key": "food:a",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 2
+					},
+					{
+						"key": "food:c",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:c",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:a",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:b",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "every_macro_met_ranks_what_is_logged_most",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 160,
+					"carbs": 260,
+					"fat": 75,
+					"fiber": 35
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:chocolate",
+					"servings": 0.5,
+					"calories": 275,
+					"protein": 3.5,
+					"carbs": 25,
+					"fat": 17.5,
+					"fiber": 3.5,
+					"helps": null
+				},
+				{
+					"key": "food:pasta",
+					"servings": 1,
+					"calories": 360,
+					"protein": 12,
+					"carbs": 72,
+					"fat": 1.5,
+					"fiber": 3,
+					"helps": null
+				},
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": null
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "skips_zero_calorie_and_repeated_candidates",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:water",
+						"perServing": {
+							"calories": 0,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 20
+					},
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 3,
+						"logCount": 5
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"servings": 1.5,
+					"calories": 147,
+					"protein": 24,
+					"carbs": 9,
+					"fat": 0.3,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "a_usual_amount_of_zero_counts_as_one_serving",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 0,
+						"logCount": 0
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"servings": 1,
+					"calories": 98,
+					"protein": 16,
+					"carbs": 6,
+					"fat": 0.2,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "limit_zero",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 30
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"usualServings": 1.5,
+						"logCount": 5
+					},
+					{
+						"key": "food:pasta",
+						"perServing": {
+							"calories": 360,
+							"protein": 12,
+							"carbs": 72,
+							"fat": 1.5,
+							"fiber": 3
+						},
+						"usualServings": 1,
+						"logCount": 8
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"usualServings": 2,
+						"logCount": 3
+					},
+					{
+						"key": "food:chocolate",
+						"perServing": {
+							"calories": 550,
+							"protein": 7,
+							"carbs": 50,
+							"fat": 35,
+							"fiber": 7
+						},
+						"usualServings": 0.5,
+						"logCount": 10
+					},
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 600,
+							"protein": 50,
+							"carbs": 0,
+							"fat": 44,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				],
+				"limit": 0
+			},
+			"expected": []
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "a_zero_macro_goal_is_ignored",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 150,
+					"carbGoal": 250,
+					"fatGoal": 70,
+					"fiberGoal": 0
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1500,
+					"protein": 60,
+					"carbs": 200,
+					"fat": 50,
+					"fiber": 15
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:apple",
+						"perServing": {
+							"calories": 52,
+							"protein": 0.3,
+							"carbs": 14,
+							"fat": 0.2,
+							"fiber": 2.4
+						},
+						"usualServings": 2,
+						"logCount": 6
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:apple",
+					"servings": 2,
+					"calories": 104,
+					"protein": 0.6,
+					"carbs": 28,
+					"fat": 0.4,
+					"fiber": 4.8,
+					"helps": "carbs"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "protein_on_pace_is_not_doubled",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 100,
+					"carbGoal": 200,
+					"fatGoal": 0,
+					"fiberGoal": 0
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1000,
+					"protein": 50,
+					"carbs": 100,
+					"fat": 0,
+					"fiber": 0
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 200,
+							"protein": 30,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					},
+					{
+						"key": "food:rice",
+						"perServing": {
+							"calories": 200,
+							"protein": 0,
+							"carbs": 70,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:rice",
+					"servings": 1,
+					"calories": 200,
+					"protein": 0,
+					"carbs": 70,
+					"fat": 0,
+					"fiber": 0,
+					"helps": "carbs"
+				},
+				{
+					"key": "food:steak",
+					"servings": 1,
+					"calories": 200,
+					"protein": 30,
+					"carbs": 0,
+					"fat": 0,
+					"fiber": 0,
+					"helps": "protein"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "protein_just_behind_pace_is_doubled",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 100,
+					"carbGoal": 200,
+					"fatGoal": 0,
+					"fiberGoal": 0
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 1000,
+					"protein": 49.9,
+					"carbs": 100,
+					"fat": 0,
+					"fiber": 0
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:steak",
+						"perServing": {
+							"calories": 200,
+							"protein": 30,
+							"carbs": 0,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					},
+					{
+						"key": "food:rice",
+						"perServing": {
+							"calories": 200,
+							"protein": 0,
+							"carbs": 70,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:steak",
+					"servings": 1,
+					"calories": 200,
+					"protein": 30,
+					"carbs": 0,
+					"fat": 0,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:rice",
+					"servings": 1,
+					"calories": 200,
+					"protein": 0,
+					"carbs": 70,
+					"fat": 0,
+					"fiber": 0,
+					"helps": "carbs"
+				}
+			]
+		},
+		{
+			"fn": "suggestForRemainingBudget",
+			"name": "helps_ties_go_to_the_first_macro",
+			"input": {
+				"date": "2026-06-10",
+				"today": "2026-06-10",
+				"goals": {
+					"calorieGoal": 2000,
+					"proteinGoal": 100,
+					"carbGoal": 100,
+					"fatGoal": 100,
+					"fiberGoal": 100
+				},
+				"activityCalories": null,
+				"activity": {
+					"enabled": false,
+					"creditPercent": 100
+				},
+				"eaten": {
+					"calories": 0,
+					"protein": 0,
+					"carbs": 0,
+					"fat": 0,
+					"fiber": 0
+				},
+				"mealType": "Lunch",
+				"loggedToday": [],
+				"candidates": [
+					{
+						"key": "food:a",
+						"perServing": {
+							"calories": 150,
+							"protein": 20,
+							"carbs": 20,
+							"fat": 0,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					},
+					{
+						"key": "food:b",
+						"perServing": {
+							"calories": 150,
+							"protein": 0,
+							"carbs": 10,
+							"fat": 10,
+							"fiber": 0
+						},
+						"usualServings": 1,
+						"logCount": 1
+					},
+					{
+						"key": "food:c",
+						"perServing": {
+							"calories": 150,
+							"protein": 0,
+							"carbs": 0,
+							"fat": 5,
+							"fiber": 5
+						},
+						"usualServings": 1,
+						"logCount": 1
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:a",
+					"servings": 1,
+					"calories": 150,
+					"protein": 20,
+					"carbs": 20,
+					"fat": 0,
+					"fiber": 0,
+					"helps": "protein"
+				},
+				{
+					"key": "food:b",
+					"servings": 1,
+					"calories": 150,
+					"protein": 0,
+					"carbs": 10,
+					"fat": 10,
+					"fiber": 0,
+					"helps": "carbs"
+				},
+				{
+					"key": "food:c",
+					"servings": 1,
+					"calories": 150,
+					"protein": 0,
+					"carbs": 0,
+					"fat": 5,
+					"fiber": 5,
+					"helps": "fat"
+				}
+			]
+		},
+		{
+			"fn": "usualServings",
+			"name": "nothing_logged",
+			"input": {
+				"newestFirst": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "usualServings",
+			"name": "logged_once",
+			"input": {
+				"newestFirst": [1.5]
+			},
+			"expected": 1.5
+		},
+		{
+			"fn": "usualServings",
+			"name": "most_often_wins",
+			"input": {
+				"newestFirst": [1, 2, 2, 1.5, 2]
+			},
+			"expected": 2
+		},
+		{
+			"fn": "usualServings",
+			"name": "a_tie_goes_to_the_latest",
+			"input": {
+				"newestFirst": [1, 2, 2, 1]
+			},
+			"expected": 1
+		},
+		{
+			"fn": "usualServings",
+			"name": "ignores_non_positive_amounts",
+			"input": {
+				"newestFirst": [0, -1, 0.5]
+			},
+			"expected": 0.5
+		},
+		{
+			"fn": "usualServings",
+			"name": "only_non_positive_amounts",
+			"input": {
+				"newestFirst": [0, 0]
+			},
+			"expected": null
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "the_amount_logged_most_often_and_the_count",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					},
+					{
+						"key": "recipe:chili",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-01",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 1.5,
+						"date": "2026-06-03",
+						"loggedAt": 1780000000001
+					},
+					{
+						"id": "e3",
+						"key": "food:skyr",
+						"servings": 1.5,
+						"date": "2026-06-05",
+						"loggedAt": 1780000000002
+					},
+					{
+						"id": "e4",
+						"key": "recipe:chili",
+						"servings": 2,
+						"date": "2026-06-04",
+						"loggedAt": 1780000000003
+					},
+					{
+						"id": "e5",
+						"key": "food:other",
+						"servings": 3,
+						"date": "2026-06-04",
+						"loggedAt": 1780000000004
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1.5,
+					"logCount": 3
+				},
+				{
+					"key": "recipe:chili",
+					"perServing": {
+						"calories": 450,
+						"protein": 35,
+						"carbs": 40,
+						"fat": 14,
+						"fiber": 9
+					},
+					"usualServings": 2,
+					"logCount": 1
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "without_history_the_last_amount_stands_in_else_one_serving",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:a",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": 2.5
+					},
+					{
+						"key": "food:b",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					},
+					{
+						"key": "food:c",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": 0
+					},
+					{
+						"key": "food:d",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": -1
+					}
+				],
+				"history": []
+			},
+			"expected": [
+				{
+					"key": "food:a",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2.5,
+					"logCount": 0
+				},
+				{
+					"key": "food:b",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 0
+				},
+				{
+					"key": "food:c",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 0
+				},
+				{
+					"key": "food:d",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 0
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "history_outranks_the_last_amount",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": 3
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 1
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "a_tie_goes_to_the_later_day",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-08",
+						"loggedAt": 1780000000009
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-07",
+						"loggedAt": 1780000000008
+					},
+					{
+						"id": "e3",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e4",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-06",
+						"loggedAt": 1780000000007
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 4
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "the_same_day_goes_to_the_later_log",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000005
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000006
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2,
+					"logCount": 2
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "the_same_time_goes_to_the_greater_id",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "b",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "a",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2,
+					"logCount": 2
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "an_unknown_time_counts_as_the_earliest_of_its_day",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "z",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-09",
+						"loggedAt": null
+					},
+					{
+						"id": "a",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 2
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "unknown_times_on_the_same_day_go_to_the_greater_id",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "a",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": null
+					},
+					{
+						"id": "b",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-09",
+						"loggedAt": null
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2,
+					"logCount": 2
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "the_window_is_90_days_with_today",
+			"input": {
+				"today": "2026-03-01",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2025-12-02",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2025-12-01",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e3",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2025-11-30",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e4",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-03-02",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e5",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-03-01",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 2
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "the_window_across_a_leap_day",
+			"input": {
+				"today": "2024-03-01",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2023-12-03",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2023-12-02",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e3",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2023-12-01",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1,
+					"logCount": 1
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "each_item_once_the_first_listing_wins",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": 2
+					},
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 450,
+							"protein": 35,
+							"carbs": 40,
+							"fat": 14,
+							"fiber": 9
+						},
+						"lastServings": 3
+					}
+				],
+				"history": []
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2,
+					"logCount": 0
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "non_positive_amounts_count_but_never_become_usual",
+			"input": {
+				"today": "2026-06-10",
+				"items": [
+					{
+						"key": "food:skyr",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": null
+					},
+					{
+						"key": "food:zero",
+						"perServing": {
+							"calories": 98,
+							"protein": 16,
+							"carbs": 6,
+							"fat": 0.2,
+							"fiber": 0
+						},
+						"lastServings": 1.5
+					}
+				],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 0,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e2",
+						"key": "food:skyr",
+						"servings": 0,
+						"date": "2026-06-08",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e3",
+						"key": "food:skyr",
+						"servings": 2,
+						"date": "2026-06-07",
+						"loggedAt": 1780000000000
+					},
+					{
+						"id": "e4",
+						"key": "food:zero",
+						"servings": 0,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": [
+				{
+					"key": "food:skyr",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 2,
+					"logCount": 3
+				},
+				{
+					"key": "food:zero",
+					"perServing": {
+						"calories": 98,
+						"protein": 16,
+						"carbs": 6,
+						"fat": 0.2,
+						"fiber": 0
+					},
+					"usualServings": 1.5,
+					"logCount": 1
+				}
+			]
+		},
+		{
+			"fn": "budgetCandidates",
+			"name": "nothing_listed",
+			"input": {
+				"today": "2026-06-10",
+				"items": [],
+				"history": [
+					{
+						"id": "e1",
+						"key": "food:skyr",
+						"servings": 1,
+						"date": "2026-06-09",
+						"loggedAt": 1780000000000
+					}
+				]
+			},
+			"expected": []
+		}
+	]
+}

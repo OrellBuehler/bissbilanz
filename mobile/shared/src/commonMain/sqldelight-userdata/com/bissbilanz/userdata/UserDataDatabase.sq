@@ -199,6 +199,10 @@ SELECT * FROM CachedEntry WHERE id = ? LIMIT 1;
 selectEntriesByDateRange:
 SELECT * FROM CachedEntry WHERE date >= ? AND date <= ? ORDER BY date;
 
+selectLoggedAmountsBetween:
+SELECT id, foodId, recipeId, servings, date, loggedAt FROM CachedEntry
+WHERE date >= ? AND date <= ? AND (foodId IS NOT NULL OR recipeId IS NOT NULL);
+
 selectMealTypesSince:
 SELECT DISTINCT mealType FROM CachedEntry WHERE date >= ?;
 

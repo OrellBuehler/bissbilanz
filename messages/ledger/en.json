@@ -84,5 +84,12 @@
 	"ledger_nutrients": "Nutrients",
 	"foods_delete_confirm_title": "Delete {name}?",
 	"foods_delete_failed": "Could not delete the food",
-	"error_page_not_found_message": "This page does not exist. It may have moved, or the link is out of date."
+	"error_page_not_found_message": "This page does not exist. It may have moved, or the link is out of date.",
+	"ledger_fits_title": "Fits what's left",
+	"ledger_fits_left": "{value} kcal left",
+	"ledger_fits_protein": "+{value} g protein",
+	"ledger_fits_carbs": "+{value} g carbs",
+	"ledger_fits_fat": "+{value} g fat",
+	"ledger_fits_fiber": "+{value} g fiber",
+	"ledger_fits_add": "Add {name} ({amount})"
 }

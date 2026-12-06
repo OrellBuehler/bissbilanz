@@ -1,32 +1,44 @@
 package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.BudgetMacro
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.model.Entry
+import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.GoalsRepository
+import com.bissbilanz.repository.LoggedAmount
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.repository.RecipeRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddFoodViewModelTest {
@@ -67,7 +79,7 @@ class AddFoodViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo)
+    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo, testDispatcher)
 
     private fun testFood(id: String = "food-1") =
         Food(
@@ -433,6 +445,74 @@ class AddFoodViewModelTest {
                     recipe = isNull(),
                 )
             }
+        }
+
+    @Test
+    fun fitsSuggestWhatTheDiaryHoldsForTodayOnly() =
+        runTest {
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+            val skyr = testFood("skyr").copy(name = "Skyr", calories = 98.0, protein = 16.0, carbs = 6.0, fat = 0.2, fiber = 0.0)
+            val eaten =
+                Entry(
+                    id = "breakfast",
+                    date = today.toString(),
+                    mealType = "Breakfast",
+                    servings = 1.0,
+                    quickCalories = 1500.0,
+                    quickProtein = 60.0,
+                    quickCarbs = 200.0,
+                    quickFat = 50.0,
+                    quickFiber = 15.0,
+                )
+            val yesterday = today.minus(1, DateTimeUnit.DAY).toString()
+            val history =
+                listOf(LoggedAmount(id = "h1", foodId = "skyr", recipeId = null, servings = 1.5, date = yesterday, loggedAt = null))
+            every { goalsRepo.goals() } returns
+                flowOf(Goals(calorieGoal = 2000.0, proteinGoal = 150.0, carbGoal = 250.0, fatGoal = 70.0, fiberGoal = 30.0))
+            every { entryRepo.entriesByDate(today.toString()) } returns flowOf(listOf(eaten))
+            every { entryRepo.entriesByDate(yesterday) } returns flowOf(emptyList())
+            every { entryRepo.loggedAmountsBetween(any(), any()) } returns flowOf(history)
+            coEvery { entryRepo.localDayProperties(any()) } returns null
+            coEvery { foodRepo.cachedFoods(listOf("skyr")) } returns listOf(skyr)
+            val vm = viewModel()
+            backgroundScope.launch { vm.fits.collect {} }
+
+            vm.showMeal("Lunch")
+            vm.showDay(today.toString())
+            advanceUntilIdle()
+
+            val fit = vm.fits.value.single()
+            assertEquals(skyr, fit.food)
+            assertEquals(1.5, fit.suggestion.servings)
+            assertEquals(BudgetMacro.PROTEIN, fit.suggestion.helps)
+            verify { entryRepo.loggedAmountsBetween(today.minus(89, DateTimeUnit.DAY).toString(), today.toString()) }
+
+            vm.showDay(yesterday)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), vm.fits.value)
+        }
+
+    @Test
+    fun aFailedHistoryReadIsReportedAndLeavesNoSuggestions() =
+        runTest {
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+            val failure = IllegalStateException("database closed")
+            every { goalsRepo.goals() } returns
+                flowOf(Goals(calorieGoal = 2000.0, proteinGoal = 150.0, carbGoal = 250.0, fatGoal = 70.0, fiberGoal = 30.0))
+            every { entryRepo.entriesByDate(today) } returns flowOf(emptyList())
+            every { entryRepo.loggedAmountsBetween(any(), any()) } returns flow { throw failure }
+            coEvery { entryRepo.localDayProperties(any()) } returns null
+            val vm = viewModel()
+            backgroundScope.launch { vm.fits.collect {} }
+
+            vm.showMeal("Lunch")
+            vm.showDay(today)
+            advanceUntilIdle()
+
+            // Coroutines may hand the exception on as a copy with the stack recovered, so match it by message.
+            verify { errorReporter.captureException(match { it.message == failure.message }) }
+            assertEquals(emptyList(), vm.fits.value)
         }
 
     @Test

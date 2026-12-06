@@ -1,0 +1,12 @@
+/*
+ * Applied while every screenshot assertion is taken (playwright.config.ts).
+ * The drawer keeps its own compositing layer (vaul sets will-change), and on a
+ * busy runner Chromium could leave part of it painted from an earlier frame:
+ * the search field then lost the browser's own clear mark and the text below
+ * came out a shade different, so the Log food screenshots failed now and then
+ * (reproduced with the CPU throttled). Dropping the layer for the screenshot
+ * repaints the drawer as it is.
+ */
+[data-vaul-drawer] {
+	will-change: auto !important;
+}

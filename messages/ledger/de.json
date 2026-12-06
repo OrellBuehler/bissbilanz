@@ -84,5 +84,12 @@
 	"ledger_nutrients": "Nährwerte",
 	"foods_delete_confirm_title": "{name} löschen?",
 	"foods_delete_failed": "Lebensmittel konnte nicht gelöscht werden",
-	"error_page_not_found_message": "Diese Seite gibt es nicht. Vielleicht wurde sie verschoben, oder der Link ist veraltet."
+	"error_page_not_found_message": "Diese Seite gibt es nicht. Vielleicht wurde sie verschoben, oder der Link ist veraltet.",
+	"ledger_fits_title": "Was noch passt",
+	"ledger_fits_left": "{value} kcal übrig",
+	"ledger_fits_protein": "+{value} g Protein",
+	"ledger_fits_carbs": "+{value} g Kohlenhydrate",
+	"ledger_fits_fat": "+{value} g Fett",
+	"ledger_fits_fiber": "+{value} g Ballaststoffe",
+	"ledger_fits_add": "{name} hinzufügen ({amount})"
 }
