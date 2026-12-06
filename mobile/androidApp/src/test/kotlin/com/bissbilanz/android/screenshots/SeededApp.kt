@@ -8,6 +8,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.StoreScreenshots
 import com.bissbilanz.android.appModule
+import com.bissbilanz.android.fasting.FastingNotifier
 import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.auth.SecureStorage
@@ -113,6 +114,7 @@ class SeededApp : TestRule {
             stopKoin()
         } finally {
             Failures.reporter = null
+            FastingNotifier.suppressed = false
             resetOneShots()
             drivers.forEach(SqlDriver::close)
             drivers.clear()

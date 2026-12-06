@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.bissbilanz.android.R
+import com.bissbilanz.android.appfunctions.AppFunctionsAccess
 import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.navigation.tabScreen
@@ -30,11 +31,13 @@ import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.SettingCaption
 import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingSubheader
+import com.bissbilanz.android.ui.components.SettingToggleRow
 import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.components.horizontalBleed
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
+import com.bissbilanz.android.ui.util.rememberPreference
 import sh.calvin.reorderable.ReorderableColumn
 
 /**
@@ -48,6 +51,7 @@ internal fun SettingsDestinationSections(
     barRoutes: List<String>,
     isLocalMode: Boolean,
     healthAvailable: Boolean,
+    appFunctions: AppFunctionsAccess? = null,
 ) {
     fun open(route: String) = navController.openDestination(route, barRoutes)
 
@@ -76,10 +80,14 @@ internal fun SettingsDestinationSections(
         }
     }
 
-    if (healthAvailable || !isLocalMode) {
+    if (healthAvailable || !isLocalMode || appFunctions != null) {
         SettingsSection(stringResource(R.string.settings_section_integrations)) {
             if (healthAvailable) {
-                SettingNavRow(stringResource(R.string.health_connect_title), { push("health") }, divider = !isLocalMode)
+                SettingNavRow(
+                    stringResource(R.string.health_connect_title),
+                    { push("health") },
+                    divider = !isLocalMode || appFunctions != null,
+                )
             }
             // The queue, the chat and the assistant connection only exist server-side, so
             // they have no meaning in Local mode.
@@ -87,10 +95,24 @@ internal fun SettingsDestinationSections(
                 SettingNavRow(stringResource(R.string.connect_assistant_title), { push("connect-claude") })
                 SettingNavRow(stringResource(R.string.ai_tasks_title), { open("ai-tasks") })
                 SettingNavRow(stringResource(R.string.chat_title), { open("chat") })
-                SettingNavRow(stringResource(R.string.enhance_foods_title), { push("enhance-foods") }, divider = false)
+                SettingNavRow(stringResource(R.string.enhance_foods_title), { push("enhance-foods") }, divider = appFunctions != null)
             }
+            // Android 16+ only, and in both modes: the functions read and write the local diary.
+            appFunctions?.let { AppFunctionsRow(it) }
         }
     }
+}
+
+@Composable
+internal fun AppFunctionsRow(access: AppFunctionsAccess) {
+    val enabled by rememberPreference(access.preferences.prefs) { access.preferences.enabled }
+    SettingToggleRow(
+        label = stringResource(R.string.app_functions_toggle),
+        supportingText = stringResource(R.string.app_functions_toggle_desc),
+        checked = enabled,
+        onCheckedChange = access::setEnabled,
+        divider = false,
+    )
 }
 
 /**

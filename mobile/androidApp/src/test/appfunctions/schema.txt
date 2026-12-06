@@ -1,0 +1,101 @@
+fun getDailyStatus(): DailyStatus
+fun searchFoods(query: String? = omitted, limit: Int? = omitted): FoodSearchResult
+fun logFood(query: String? = omitted, itemId: String? = omitted, servings: Double? = omitted, mealType: String? = omitted): LogFoodResult
+fun quickLogFood(name: String, calories: Double, protein: Double? = omitted, carbs: Double? = omitted, fat: Double? = omitted, fiber: Double? = omitted, mealType: String? = omitted): QuickLogResult
+fun logWater(amountMl: Int): WaterResult
+fun logWeight(weightKg: Double): WeightResult
+fun startFast(targetHours: Int? = omitted, startedAt: LocalTime? = omitted): FastStatus
+fun endFast(): FastStatus
+class DailyStatus {
+    date: LocalDate
+    caloriesEaten: Int
+    calorieGoal: Int?
+    caloriesRemaining: Int?
+    activityBonusCalories: Int
+    protein: MacroStatus
+    carbs: MacroStatus
+    fat: MacroStatus
+    fiber: MacroStatus
+    waterMl: Int
+    waterGoalMl: Int
+    entries: List<DiaryEntry>
+    runningFast: FastStatus?
+    mealTypes: List<String>
+    upToDate: Boolean
+}
+class DiaryEntry {
+    id: String
+    mealType: String
+    name: String
+    servings: Double
+    calories: Int
+    proteinGrams: Double
+    carbsGrams: Double
+    fatGrams: Double
+    fiberGrams: Double
+}
+class FastStatus {
+    id: String
+    startedAt: Instant
+    targetHours: Int
+    targetReachedAt: Instant
+    elapsedMinutes: Int
+    endedAt: Instant?
+    reachedTarget: Boolean
+}
+class FoodItem {
+    itemId: String
+    type: String
+    name: String
+    brand: String?
+    serving: String
+    calories: Int
+    proteinGrams: Double
+    carbsGrams: Double
+    fatGrams: Double
+    fiberGrams: Double
+    isFavorite: Boolean
+}
+class FoodSearchResult {
+    items: List<FoodItem>
+}
+class Instant {
+    epochSecond: Long
+    nanoAdjustment: Int
+}
+class LocalDate {
+    year: Int
+    month: Int
+    dayOfMonth: Int
+}
+class LocalTime {
+    hour: Int
+    minute: Int
+    second: Int
+    nanoOfSecond: Int
+}
+class LogFoodResult {
+    logged: Boolean
+    entry: DiaryEntry?
+    candidates: List<FoodItem>
+    dailyStatus: DailyStatus?
+}
+class MacroStatus {
+    eatenGrams: Double
+    goalGrams: Double?
+}
+class QuickLogResult {
+    entry: DiaryEntry
+    dailyStatus: DailyStatus
+}
+class WaterResult {
+    date: LocalDate
+    changeMl: Int
+    waterMl: Int
+    waterGoalMl: Int
+}
+class WeightResult {
+    id: String
+    date: LocalDate
+    weightKg: Double
+}

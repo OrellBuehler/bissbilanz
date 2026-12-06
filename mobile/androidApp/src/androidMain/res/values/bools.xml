@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The App Functions service extends a platform class that exists from API 36 on. -->
+    <bool name="app_functions_service_enabled">false</bool>
+</resources>
