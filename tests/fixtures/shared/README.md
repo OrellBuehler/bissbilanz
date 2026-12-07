@@ -10,7 +10,9 @@ Behaviour implemented on more than one platform (web TS, Kotlin shared module, S
 | `budget-suggestions.json`  | same                                                | same                                                | `SharedFixtureTests.budgetSuggestions`  |
 | `conflict-resolution.json` | `tests/shared-fixtures/conflict-resolution.test.ts` | `SharedSyncFixturesTest` (real `SyncManager` drain) | `SharedFixtureTests.conflictResolution` |
 
-`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed; the `budgetCandidates` cases of `budget-suggestions` were worked out by hand and then checked against all three). Edit a file, then run all three suites.
+`chat-steps.json` pins how the assistant chat lays out an answer (mobile only, `implementations: kotlin, swift`): which parts become items, which tool steps fold into one row and under which key, the row's state, headline, count and failure, and the lines it opens into. `input` is a message (`status`, `reason`, `parts` as the API sends them) plus `working`, whether its run is working right now; `expected.items` lists each item's `kind` (`steps`, `text`, `action`, `image`, `notice`) and `key` (iOS prefixes the message id). Kotlin: `SharedChatFixturesTest` against `ChatTurn.items`; iOS: `ChatMessageLayout.items`.
+
+`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions`, `chat-steps` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed; the `budgetCandidates` cases of `budget-suggestions` were worked out by hand and then checked against all three). Edit a file, then run all three suites.
 
 ### Sync scenarios
 

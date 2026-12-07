@@ -1,0 +1,366 @@
+package com.bissbilanz.android.ui.components
+
+import android.app.Application
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.test.core.app.ApplicationProvider
+import com.bissbilanz.android.ui.theme.BissbilanzTheme
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
+import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
+import com.bissbilanz.api.generated.model.ChatMessage
+import com.bissbilanz.api.generated.model.ChatMessagePart
+import com.bissbilanz.api.generated.model.ChatRun
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+
+/**
+ * The answer's tool steps fold into one row that unfolds on a tap, and messages copy their
+ * text: an answer through its button, any message through its long-press menu.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [31], application = ChatMessageListTest.TestApp::class)
+class ChatMessageListTest {
+    class TestApp : Application()
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val foods = "Searching your foods"
+    private val usda = "Searching the USDA nutrient database"
+    private var copiedFromMenu = 0
+
+    private fun tool(
+        label: String,
+        status: String = "ok",
+        summary: String? = null,
+    ) = ChatMessagePart(type = "tool", name = label.lowercase().replace(' ', '_'), label = label, status = status, summary = summary)
+
+    private fun answer(
+        vararg parts: ChatMessagePart,
+        status: String = "completed",
+    ) = message("a1", "c1", "assistant", parts.toList(), status)
+
+    private val lookups = List(3) { tool(foods) } + List(8) { tool(usda) }
+
+    private var shown by mutableStateOf(emptyList<ChatMessage>())
+    private var shownRun by mutableStateOf<ChatRun?>(null)
+
+    private fun show(
+        vararg messages: ChatMessage,
+        activeRun: ChatRun? = null,
+        restoration: StateRestorationTester? = null,
+    ) {
+        shown = messages.toList()
+        shownRun = activeRun
+        val content: @Composable () -> Unit = {
+            BissbilanzTheme {
+                ChatMessageList(
+                    rows = chatRows(shown, emptyList(), shownRun),
+                    listState = rememberLazyListState(),
+                    activeRun = shownRun,
+                    deciding = emptySet(),
+                    onApprove = {},
+                    onReject = {},
+                    onRetry = {},
+                    onDiscard = {},
+                    onNewChatFromRun = {},
+                    onNewChatWith = {},
+                    onOpenPhoto = { _, _ -> },
+                    onSuggestion = {},
+                    onCopiedFromMenu = { copiedFromMenu++ },
+                )
+            }
+        }
+        if (restoration != null) restoration.setContent(content) else compose.setContent(content)
+        compose.waitForIdle()
+    }
+
+    private fun clipboardText(): String? =
+        ApplicationProvider
+            .getApplicationContext<Context>()
+            .getSystemService(ClipboardManager::class.java)
+            .primaryClip
+            ?.getItemAt(0)
+            ?.text
+            ?.toString()
+
+    private fun stepRow(count: String) = compose.onNode(hasText(count) and hasClickAction())
+
+    private fun hasState(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+
+    @Test
+    fun theStepsOfATurnAreOneRowThatUnfolds() {
+        show(answer(*lookups.toTypedArray(), text("Oats have **389 kcal**.")))
+
+        stepRow("11 steps").assert(hasText(usda)).assert(hasState("Collapsed, Done"))
+        compose.onNodeWithText("×8").assertDoesNotExist()
+
+        stepRow("11 steps").performClick()
+        compose.waitForIdle()
+
+        stepRow("11 steps").assert(hasState("Expanded, Done"))
+        compose.onNodeWithText("×3").assertExists()
+        compose.onNodeWithText("×8").assertExists()
+
+        stepRow("11 steps").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("×8").assertDoesNotExist()
+    }
+
+    @Test
+    fun aStepRowKeepsItsHeightAsStepsArrive() {
+        val running = run("running", "c1")
+        show(answer(tool(foods, status = "running"), status = "in_progress"), activeRun = running)
+        val single = compose.onNodeWithText(foods).getUnclippedBoundsInRoot().height
+
+        shown = listOf(answer(tool(foods), tool(usda, status = "running"), status = "in_progress"))
+        compose.waitForIdle()
+
+        assertEquals(48.dp, single)
+        assertEquals(single, stepRow("2 steps").assert(hasText(usda)).getUnclippedBoundsInRoot().height)
+    }
+
+    @Test
+    fun aDoneStepAtTheEndKeepsRunningWhileTheRunWorks() {
+        show(answer(status = "in_progress"), activeRun = run("running", "c1"))
+        assertEquals(48.dp, compose.onNodeWithText("Thinking…").getUnclippedBoundsInRoot().height)
+
+        shown = listOf(answer(tool(foods), status = "in_progress"))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Thinking…").assertDoesNotExist()
+        val row = compose.onNode(hasText(foods) and hasState("In progress"))
+        assertEquals(48.dp, row.getUnclippedBoundsInRoot().height)
+
+        shown = listOf(answer(tool(foods), tool(usda), status = "in_progress"))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Thinking…").assertDoesNotExist()
+        assertEquals(
+            48.dp,
+            stepRow("2 steps")
+                .assert(hasText(usda))
+                .assert(hasState("Collapsed, In progress"))
+                .getUnclippedBoundsInRoot()
+                .height,
+        )
+
+        shownRun = run("awaiting_confirmation", "c1")
+        compose.waitForIdle()
+
+        stepRow("2 steps").assert(hasState("Collapsed, Done"))
+    }
+
+    @Test
+    fun anUnfoldedRunningGroupStaysUnfoldedAsItFinishes() {
+        show(answer(tool(foods), tool(usda, status = "running"), status = "in_progress"), activeRun = run("running", "c1"))
+        stepRow("2 steps").performClick()
+        compose.waitForIdle()
+        stepRow("2 steps").assert(hasState("Expanded, In progress"))
+
+        shown = listOf(answer(tool(foods), tool(usda), tool(usda, status = "running"), status = "in_progress"))
+        compose.waitForIdle()
+        stepRow("3 steps").assert(hasState("Expanded, In progress"))
+        compose.onNodeWithText("×2").assertExists()
+
+        shown = listOf(answer(tool(foods), tool(usda), tool(usda), text("Done.")))
+        shownRun = null
+        compose.waitForIdle()
+
+        stepRow("3 steps").assert(hasState("Expanded, Done"))
+        compose.onNodeWithText("×2").assertExists()
+    }
+
+    @Test
+    fun anUnfoldedGroupStaysUnfoldedWhenTheScreenIsRecreated() {
+        val restoration = StateRestorationTester(compose)
+        show(answer(*lookups.toTypedArray(), text("Done.")), restoration = restoration)
+        stepRow("11 steps").performClick()
+        compose.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("×8").assertExists()
+    }
+
+    @Test
+    fun aSingleStepIsAPlainRow() {
+        show(answer(tool(foods), text("Found it.")))
+
+        compose.onNodeWithText(foods).assertExists()
+        compose.onNode(hasText(foods) and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("1 step").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRunningGroupNamesItsCurrentStepAndCountsSoFar() {
+        show(
+            message("u1", "c1", "user", listOf(text("What has more protein?"))),
+            answer(tool(foods), tool(foods), tool(usda, status = "running"), status = "in_progress"),
+            activeRun = run("running", "c1"),
+        )
+
+        stepRow("3 steps").assert(hasText(usda)).assert(hasState("Collapsed, In progress"))
+        compose.onNodeWithText("Thinking…").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Copy message").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedStepShowsOnTheFoldedRow() {
+        show(answer(tool(foods), tool("Logging food", status = "error", summary = "Food not found."), tool(foods), text("Sorry.")))
+
+        stepRow("3 steps").assert(hasText("Logging food")).assert(hasState("Collapsed, 1 failed"))
+        compose.onNodeWithText("Food not found.").assertExists()
+
+        stepRow("3 steps").performClick()
+        compose.waitForIdle()
+
+        compose.onNode(hasText("Logging food") and hasState("Failed")).assertExists()
+        compose.onNodeWithText("Food not found.").assertExists()
+    }
+
+    @Test
+    fun theCopyButtonCopiesTheAnswerAsPlainText() {
+        show(answer(tool(foods), text("**Oats** have 389 kcal:\n- 13 g protein")))
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Copy message").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+
+        assertEquals("Oats have 389 kcal:\n\n• 13 g protein", clipboardText())
+        compose.onNodeWithContentDescription("Copy message").assert(hasState("Copied"))
+        assertEquals(0, copiedFromMenu)
+
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Copy message").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun aSecondTapStartsTheCheckAgain() {
+        show(answer(text("Oats.")))
+        val button = compose.onNodeWithContentDescription("Copy message")
+
+        compose.mainClock.autoAdvance = false
+        button.performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        button.performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        button.assert(hasState("Copied"))
+
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        button.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun anAnswerWaitingForAConfirmationCanBeCopied() {
+        val card = ChatMessagePart(type = "action", actionId = "a1", label = "Deleting an entry", status = "pending")
+        show(answer(text("I will delete the oats."), card, status = "in_progress"), activeRun = run("awaiting_confirmation", "c1"))
+
+        compose.onNodeWithContentDescription("Copy message").performClick()
+        compose.waitForIdle()
+
+        assertEquals("I will delete the oats.", clipboardText())
+
+        shownRun = run("running", "c1")
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Copy message").assertDoesNotExist()
+    }
+
+    @Test
+    fun anAnswerWithoutTextHasNoCopyButton() {
+        show(answer(tool(foods), tool("Logging food", status = "error"), status = "failed"))
+
+        compose.onNodeWithContentDescription("Copy message").assertDoesNotExist()
+        compose.onNodeWithText("Something went wrong. Try again.").assertExists()
+    }
+
+    @Test
+    fun aLongPressOnAQuestionCopiesIt() {
+        show(message("u1", "c1", "user", listOf(text("Two **eggs**"))))
+
+        compose.onNodeWithText("Two **eggs**").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Copy").performClick()
+        compose.waitForIdle()
+
+        assertEquals("Two **eggs**", clipboardText())
+        assertEquals(1, copiedFromMenu)
+    }
+
+    @Test
+    fun aLongPressOnAnAnswerCopiesAllOfItsText() {
+        show(answer(text("Oats: *389* kcal."), tool(foods), text("Logged.")))
+
+        compose.onNodeWithText("Logged.").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Copy").performClick()
+        compose.waitForIdle()
+
+        assertEquals("Oats: 389 kcal.\n\nLogged.", clipboardText())
+    }
+
+    @Test
+    fun selectTextLeavesOnlyCopyInTheMenu() {
+        show(message("u1", "c1", "user", listOf(text("Two eggs"))))
+
+        compose.onNodeWithText("Two eggs").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Select text").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Two eggs").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Copy").assertExists()
+        compose.onNodeWithText("Select text").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMessageStillStreamingHasNoMenu() {
+        show(answer(text("Let me check"), status = "in_progress"), activeRun = run("running", "c1"))
+
+        compose.onNodeWithText("Let me check").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Copy").assertDoesNotExist()
+    }
+}

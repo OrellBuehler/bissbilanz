@@ -19,11 +19,15 @@ sealed interface MdBlock {
         val spans: List<MdSpan>,
     ) : MdBlock
 
-    /** One list item; [number] is set for an ordered list, [depth] counts nesting from 0. */
+    /**
+     * One list item; [number] is set for an ordered list, [depth] counts nesting from 0, and
+     * [afterBlankLine] says a blank line came before it (a new list, or a loose one).
+     */
     data class ListItem(
         val number: Int?,
         val depth: Int,
         val spans: List<MdSpan>,
+        val afterBlankLine: Boolean = false,
     ) : MdBlock
 
     data class Quote(
@@ -39,7 +43,8 @@ sealed interface MdBlock {
 
 /**
  * The Markdown subset assistant answers use: paragraphs, headings, bullet and numbered lists,
- * quotes, fenced code, rules, and inline bold, italic, code and links. Anything it does not
+ * quotes, fenced code, rules, and inline bold, italic, code and links (an image, `![alt](url)`,
+ * reads as a link to it). Anything it does not
  * recognise stays literal text, so a half-streamed `**bold` shows as typed until its closing
  * marker arrives. Single line breaks are kept, the way chat text is meant.
  */
@@ -62,11 +67,12 @@ object Markdown {
         fun flush() {
             if (paragraph.isNotEmpty()) blocks += MdBlock.Paragraph(inline(paragraph.joinToString("\n")))
             paragraph.clear()
-            item?.let { blocks += MdBlock.ListItem(it.number, it.depth, inline(it.lines.joinToString("\n"))) }
+            item?.let { blocks += MdBlock.ListItem(it.number, it.depth, inline(it.lines.joinToString("\n")), it.afterBlankLine) }
             item = null
         }
 
         var index = 0
+        var blank = false
         while (index < lines.size) {
             val line = lines[index]
             index++
@@ -76,12 +82,16 @@ object Markdown {
                 while (index < lines.size && !fence.matches(lines[index])) code += lines[index++]
                 index++
                 blocks += MdBlock.Code(code.joinToString("\n"))
+                blank = false
                 continue
             }
             if (line.isBlank()) {
                 flush()
+                blank = true
                 continue
             }
+            val afterBlankLine = blank
+            blank = false
             val headingMatch = heading.matchEntire(line)
             if (headingMatch != null) {
                 flush()
@@ -103,6 +113,7 @@ object Markdown {
                         number = orderedMatch?.groupValues?.get(2)?.toIntOrNull(),
                         depth = (indent / 2).coerceAtMost(MAX_DEPTH),
                         lines = mutableListOf(bulletMatch?.groupValues?.get(2) ?: orderedMatch!!.groupValues[3]),
+                        afterBlankLine = afterBlankLine,
                     )
                 continue
             }
@@ -129,6 +140,7 @@ object Markdown {
         val number: Int?,
         val depth: Int,
         val lines: MutableList<String>,
+        val afterBlankLine: Boolean,
     )
 
     fun inline(text: String): List<MdSpan> = merge(InlineParser(text).parse(MdSpan("")))
@@ -206,6 +218,7 @@ object Markdown {
                             i = close + 1
                         }
                     }
+                    c == '!' && i + 1 < end && text[i + 1] == '[' && link(i + 1, end) != null -> i++
                     c == '[' -> {
                         val link = link(i, end)
                         if (link == null) {

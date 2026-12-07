@@ -153,6 +153,26 @@ class MarkdownTest {
     }
 
     @Test
+    fun anImageReadsAsALinkToIt() {
+        val chart = "https://example.com/chart.png"
+
+        assertEquals(listOf(plain("See "), MdSpan("chart", url = chart)), Markdown.inline("See ![chart]($chart)"))
+        assertEquals(listOf(plain("Wow![sic] and ![](x)")), Markdown.inline("Wow![sic] and ![](x)"))
+    }
+
+    @Test
+    fun aListItemAfterABlankLineSaysSo() {
+        assertEquals(
+            listOf(
+                MdBlock.ListItem(null, 0, listOf(plain("Oats"))),
+                MdBlock.ListItem(null, 0, listOf(plain("Milk"))),
+                MdBlock.ListItem(1, 0, listOf(plain("Rice")), afterBlankLine = true),
+            ),
+            Markdown.parse("- Oats\n- Milk\n\n1. Rice"),
+        )
+    }
+
+    @Test
     fun emptyTextHasNoBlocks() {
         assertEquals(emptyList(), Markdown.parse(""))
         assertEquals(emptyList(), Markdown.parse("\n\n"))
