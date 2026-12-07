@@ -84,6 +84,19 @@
 				server.
 			</p>
 
+			<h2 class="mb-3 mt-8 text-xl font-semibold">Microphone and voice input (iOS)</h2>
+			<p class="mb-6">
+				On iOS you can speak a meal description or a chat message instead of typing it. The app then
+				uses the microphone and Apple's speech recognition, which in Bissbilanz always runs on your
+				device: the audio is not recorded, stored or sent anywhere. On iOS 26 and later, the first
+				time you use voice input in a language, your iPhone may download Apple's speech model for it
+				from Apple; that download contains none of your data. On earlier iOS versions the app only
+				uses speech recognition your device can do offline; where it cannot, voice input is not
+				available. Only the resulting text, which you can edit, is used, exactly like text you type
+				(see AI meal estimation and Assistant chat below). The dictation key on the keyboard and
+				dictation on the Apple Watch are Apple's own features and follow Apple's privacy policy.
+			</p>
+
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Local-only mode on mobile</h2>
 			<p class="mb-6">
 				The Android and iOS apps can be used without an account. In that mode your data stays in the

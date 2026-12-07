@@ -90,6 +90,12 @@ targets:
         NSCameraUsageDescription: 'Bissbilanz needs camera access to scan barcodes and nutrition labels, and to photograph your foods'
         NSHealthShareUsageDescription: 'Bissbilanz reads your weight, sleep and workout data to track trends'
         NSHealthUpdateUsageDescription: 'Bissbilanz saves nutrition, weight and sleep data to Health'
+        # Voice input (Services/VoiceInput): the microphone for every engine;
+        # speech recognition only for SFSpeechRecognizer (iOS 18 to 25, and the
+        # fallback on 26), as SpeechAnalyzer does not ask for it. Both engines
+        # transcribe on the device.
+        NSMicrophoneUsageDescription: 'Bissbilanz uses the microphone when you speak a meal or a chat message instead of typing it. Speech is turned into text on your iPhone and the audio is not stored or sent'
+        NSSpeechRecognitionUsageDescription: 'Bissbilanz turns what you say into text for meal descriptions and chat messages. Recognition runs on your iPhone and the audio is not sent anywhere'
         SentryDSN: $(SENTRY_DSN)
         # Geist and Geist Mono (SIL OFL 1.1, licence in Shared/Fonts/OFL.txt),
         # the Ledger design's typefaces. The files are bundle resources of every

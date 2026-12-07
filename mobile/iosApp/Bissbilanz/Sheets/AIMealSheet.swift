@@ -49,6 +49,7 @@ struct AIMealSheet: View {
     @State private var pendingTaskCount: Int?
     @State private var showConnectAssistant = false
     @State private var detent: PresentationDetent = .medium
+    @State private var voice = VoiceInputController()
     /// Floor for both action labels, so a one-line title still fills the same
     /// box as a title that wraps. Scales with Dynamic Type because the wrapped
     /// title does too. Only applied when the row actually holds both buttons.
@@ -85,17 +86,13 @@ struct AIMealSheet: View {
                         showsTime: !appMode.isLocal,
                         dayLabel: dayLabel
                     )
-                    LedgerTextAreaSection(
-                        L10n.aiMealWhatDidYouEat,
-                        text: $description,
-                        prompt: L10n.aiMealDescriptionPlaceholder,
-                        lines: 4 ... 8
-                    )
-                    .onChange(of: description) { _, newValue in
-                        if newValue.count > maxAiTaskDescriptionLength {
-                            description = String(newValue.prefix(maxAiTaskDescriptionLength))
+                    AIMealDescriptionSection(description: $description, voice: voice)
+                        .onChange(of: description) { _, newValue in
+                            voice.dismissFailure()
+                            if newValue.count > maxAiTaskDescriptionLength {
+                                description = String(newValue.prefix(maxAiTaskDescriptionLength))
+                            }
                         }
-                    }
                     // Shown in Synced mode regardless (for "send to assistant"), and in
                     // Local mode only when photo estimation can use them —
                     // Local mode has no server to queue a task on.
@@ -172,7 +169,15 @@ struct AIMealSheet: View {
                 loadPhotos(items)
             }
             .onAppear { mealEstimator.prewarm() }
+            .onDisappear { voice.cancel() }
+            // The voice block sits under the field, below the fold at medium height.
+            .onChange(of: voice.phase.isActive) { _, active in
+                if active {
+                    detent = .large
+                }
+            }
             .task { await loadPendingCount() }
+            .task { await voice.refreshAvailability() }
             // Best-effort refresh, never awaited by anything the user is
             // looking at — the disabled state and hint above already render
             // from the cached value.
@@ -307,7 +312,7 @@ struct AIMealSheet: View {
             )
         }
         .disabled(
-            !canSendToAssistant || isSendingToAssistant || isEstimating
+            !canSendToAssistant || isSendingToAssistant || isEstimating || voice.phase.isActive
                 || !(isDeviceProcessor || isClaudeProcessor || mcpConnectionStatus.isConnected)
         )
 
@@ -333,6 +338,7 @@ struct AIMealSheet: View {
     private var canEstimate: Bool {
         let hasUsablePhotos = mealEstimator.supportsPhotoInput && !attachedImages.isEmpty
         return (!trimmedDescription.isEmpty || hasUsablePhotos) && !isEstimating && !isSendingToAssistant
+            && !voice.phase.isActive
     }
 
     /// Shown next to a disabled "Send to Assistant": the button exists (the
@@ -448,6 +454,35 @@ struct AIMealSheet: View {
 
     private static func mealForCurrentTime() -> String {
         MealTiming.mealForCurrentTime()
+    }
+}
+
+/// What was eaten, typed or spoken: "Speak" in the header where voice input
+/// is offered, and its block under the field while it runs. The heard text is
+/// appended to what is already there.
+private struct AIMealDescriptionSection: View {
+    @Binding var description: String
+    let voice: VoiceInputController
+
+    var body: some View {
+        LedgerFormSection(L10n.aiMealWhatDidYouEat) {
+            VoiceInputAction(voice: voice) { heard in
+                description = VoiceTranscript.join(description, heard)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 12) {
+                LedgerTextArea(
+                    title: L10n.aiMealWhatDidYouEat,
+                    text: $description,
+                    prompt: L10n.aiMealDescriptionPlaceholder,
+                    lines: 4 ... 8
+                )
+                if voice.phase != .idle {
+                    VoiceInputPanel(voice: voice)
+                }
+            }
+            .padding(.top, 12)
+        }
     }
 }
 
