@@ -5,9 +5,9 @@ import SwiftUI
 /// bottom with its tool steps folded into rows.
 struct ChatMessageView: View {
     let message: ChatMessage
-    /// The answer that is still streaming: its text is parsed on every delta,
-    /// the others come from the cache.
-    var isStreaming = false
+    /// Where its run stands. The answer streaming in has its text parsed on
+    /// every delta (the others come from the cache) and no copy button yet.
+    var activity: ChatMessageActivity = .settled
     /// The step groups open on this screen, by `ChatStepGroup.id`.
     var expandedSteps: Binding<Set<String>> = .constant([])
     var onNewChat: () -> Void
@@ -18,7 +18,7 @@ struct ChatMessageView: View {
         } else {
             ChatAssistantMessage(
                 message: message,
-                isStreaming: isStreaming,
+                activity: activity,
                 expandedSteps: expandedSteps,
                 onNewChat: onNewChat
             )
@@ -72,7 +72,7 @@ private struct ChatUserMessage: View {
 }
 
 /// The user's words as the one raised block of the transcript: raised fill,
-/// radius 12, ink text. A long press offers Copy.
+/// radius 12, ink text. A long press offers Copy and Select text.
 struct ChatUserBubble: View {
     let text: String
 
@@ -87,26 +87,11 @@ struct ChatUserBubble: View {
                 .contextMenuPreview,
                 RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
             )
-            .contextMenu {
-                ChatCopyMenuItem { text }
-            }
+            .chatCopyMenu { text }
             .accessibilityLabel(L10n.chatYou + ": " + text)
             .accessibilityAction(named: L10n.chatCopy) {
                 UIPasteboard.general.string = text
             }
-    }
-}
-
-/// "Copy" in a message's long-press menu. The text is built on the tap.
-struct ChatCopyMenuItem: View {
-    let text: () -> String
-
-    var body: some View {
-        Button {
-            UIPasteboard.general.string = text()
-        } label: {
-            Label(L10n.chatCopy, systemImage: "doc.on.doc")
-        }
     }
 }
 
@@ -129,17 +114,21 @@ struct ChatPhotoStrip<Item: View>: View {
     }
 }
 
-/// An answer: its blocks from `ChatMessageLayout`, then, once it has finished
-/// with some text, the copy button. A long press offers Copy too.
+/// An answer: its blocks from `ChatMessageLayout`, then, once its text has
+/// stopped streaming in, the copy button. A long press offers Copy and Select
+/// text, lifting the answer on the ground with a margin around it.
 private struct ChatAssistantMessage: View {
     let message: ChatMessage
-    let isStreaming: Bool
+    let activity: ChatMessageActivity
     let expandedSteps: Binding<Set<String>>
     var onNewChat: () -> Void
 
+    private static let previewMargin: CGFloat = 12
+
     var body: some View {
-        let items = ChatMessageLayout.items(for: message, isStreaming: isStreaming)
-        let canCopy = ChatCopyText.canCopy(message)
+        let items = ChatMessageLayout.items(for: message, activity: activity)
+        let isStreaming = activity == .streaming
+        let canCopy = ChatCopyText.canCopy(message, isStreaming: isStreaming)
         VStack(alignment: .leading, spacing: 10) {
             ForEach(items) { item in
                 ChatMessageItemView(
@@ -154,11 +143,11 @@ private struct ChatAssistantMessage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contextMenu {
-            if canCopy {
-                ChatCopyMenuItem { ChatCopyText.text(for: message) }
-            }
-        }
+        .padding(Self.previewMargin)
+        .background(Ledger.ground)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+        .chatCopyMenu(isEnabled: canCopy) { ChatCopyText.text(for: message) }
+        .padding(-Self.previewMargin)
     }
 
     private func expansion(of id: String) -> Binding<Bool> {
@@ -326,8 +315,9 @@ private struct ChatPendingFailure: View {
     }
 }
 
-/// "Thinking…" while the run works on something the transcript does not show
-/// yet: before the first part, and between a finished tool call and the next.
+/// "Thinking…" (or queued, reconnecting) while the run works on something the
+/// transcript does not show yet: before the first part, or after a decided
+/// confirmation. Between two tool calls the step row keeps its own spinner.
 struct ChatThinkingRow: View {
     let text: String
 

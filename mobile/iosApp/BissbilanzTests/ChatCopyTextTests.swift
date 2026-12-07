@@ -32,6 +32,16 @@ struct ChatCopyTextTests {
             == "You averaged 2040 kcal, 160 under your 2200 goal: 1'250 g, 12.5 %.")
     }
 
+    @Test("Umlauts, emoji, escaped markers and nested emphasis come out as they read")
+    func characters() {
+        #expect(ChatCopyText.plain(markdown: "Müsli **für** dich 🍓 – 1½ Portionen, Grüße 👋🏽")
+            == "Müsli für dich 🍓 – 1½ Portionen, Grüße 👋🏽")
+        #expect(ChatCopyText.plain(markdown: #"5 \* 3 = 15, \_not italic\_ and \# no heading"#)
+            == "5 * 3 = 15, _not italic_ and # no heading")
+        #expect(ChatCopyText.plain(markdown: "***Both*** and **bold _italic_ inside** and *a **b** c*")
+            == "Both and bold italic inside and a b c")
+    }
+
     @Test("Headings and paragraphs are blocks, line breaks stay")
     func blocks() {
         #expect(ChatCopyText.plain(markdown: "## This week\nFirst line\nsecond line\n\nNext paragraph")
@@ -79,6 +89,8 @@ struct ChatCopyTextTests {
         #expect(ChatCopyText.plain(markdown: markdown) == expected)
         #expect(ChatCopyText.inline("[https://example.com](https://example.com) and [mail](mailto:a@example.com)")
             == "https://example.com and mail")
+        let slashes = "[https://example.com](https://example.com/) or [Example.com/a/](http://example.com/a)"
+        #expect(ChatCopyText.inline(slashes) == "https://example.com or Example.com/a/")
     }
 
     @Test("An answer copies its text parts only; the user's words go as typed")
@@ -95,13 +107,14 @@ struct ChatCopyTextTests {
         #expect(ChatCopyText.text(for: question) == "Log **2** eggs\nand toast")
     }
 
-    @Test("Only a finished message with text can be copied")
+    @Test("A message with text can be copied once it no longer streams in")
     func canCopy() {
-        #expect(ChatCopyText.canCopy(Self.message([Self.text("Hello")])))
-        #expect(ChatCopyText.canCopy(Self.message(role: "user", [Self.text("Hi")])))
-        #expect(!ChatCopyText.canCopy(Self.message(status: "in_progress", [Self.text("Hello")])))
-        #expect(!ChatCopyText.canCopy(Self.message(status: "cancelled", [Self.tool])))
-        #expect(!ChatCopyText.canCopy(Self.message([Self.text(" \n ")])))
-        #expect(!ChatCopyText.canCopy(Self.message([])))
+        #expect(ChatCopyText.canCopy(Self.message([Self.text("Hello")]), isStreaming: false))
+        #expect(ChatCopyText.canCopy(Self.message(role: "user", [Self.text("Hi")]), isStreaming: false))
+        #expect(ChatCopyText.canCopy(Self.message(status: "in_progress", [Self.text("Hello")]), isStreaming: false))
+        #expect(!ChatCopyText.canCopy(Self.message(status: "in_progress", [Self.text("Hello")]), isStreaming: true))
+        #expect(!ChatCopyText.canCopy(Self.message(status: "cancelled", [Self.tool]), isStreaming: false))
+        #expect(!ChatCopyText.canCopy(Self.message([Self.text(" \n\t ")]), isStreaming: false))
+        #expect(!ChatCopyText.canCopy(Self.message([]), isStreaming: false))
     }
 }

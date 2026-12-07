@@ -7,6 +7,23 @@ enum ChatStepPhase: Equatable, Sendable {
     case failed
 }
 
+/// Where the run writing a message stands, as the transcript knows it.
+enum ChatMessageActivity: Equatable, Sendable {
+    /// No active run writes the message: a step still marked running was cut
+    /// off (a stop whose last events never came, a run that died).
+    case settled
+    /// The run waits for a confirmation; the answer so far is finished.
+    case waiting
+    /// The run is writing the message now.
+    case streaming
+
+    /// The last message, in progress, of a run that is still active.
+    static func of(_ message: ChatMessage, isLast: Bool, run: ChatRun?) -> ChatMessageActivity {
+        guard isLast, message.isInProgress, let run, run.isActive else { return .settled }
+        return run.status == ChatRunStatus.awaitingConfirmation ? .waiting : .streaming
+    }
+}
+
 /// Consecutive steps with the same label and outcome as one line
 /// ("Searching the USDA nutrient database ×8"). `failure` is the server's
 /// message for a failed step, the only detail a step carries.
@@ -26,9 +43,10 @@ struct ChatStepGroup: Equatable, Sendable, Identifiable {
     let id: String
     var lines: [ChatStepLine]
     var stepCount: Int
+    /// Failed steps that no later step of the same tool made good.
     var failedCount: Int
     var isRunning: Bool
-    /// The step under way while the group runs, else the last one.
+    /// The step under way, else the last failed one, else the last one.
     var label: String
     /// Every step is a web search or a page fetch.
     var isWeb: Bool
@@ -82,12 +100,12 @@ enum ChatMessageItem: Equatable, Sendable, Identifiable {
 enum ChatMessageLayout {
     static let webToolNames: Set<String> = ["web_search", "web_fetch"]
 
-    static func items(for message: ChatMessage, isStreaming: Bool = false) -> [ChatMessageItem] {
+    static func items(for message: ChatMessage, activity: ChatMessageActivity = .settled) -> [ChatMessageItem] {
         items(
             messageId: message.id,
             parts: message.parts,
             notice: ChatNotice.forMessage(status: message.status, reason: message.reason),
-            isStreaming: isStreaming
+            activity: activity
         )
     }
 
@@ -95,7 +113,7 @@ enum ChatMessageLayout {
         messageId: String,
         parts: [ChatMessagePart],
         notice: ChatNotice?,
-        isStreaming: Bool
+        activity: ChatMessageActivity
     ) -> [ChatMessageItem] {
         var items: [ChatMessageItem] = []
         var steps: [(index: Int, part: ChatMessagePart)] = []
@@ -117,13 +135,13 @@ enum ChatMessageLayout {
                 continue
             }
             if !steps.isEmpty {
-                items.append(.steps(group(messageId: messageId, steps: steps, isTrailing: false)))
+                items.append(.steps(group(messageId: messageId, steps: steps, activity: activity, isTrailing: false)))
                 steps = []
             }
             items.append(item)
         }
         if !steps.isEmpty {
-            items.append(.steps(group(messageId: messageId, steps: steps, isTrailing: isStreaming)))
+            items.append(.steps(group(messageId: messageId, steps: steps, activity: activity, isTrailing: true)))
         }
         if let notice {
             items.append(.notice(notice))
@@ -131,9 +149,10 @@ enum ChatMessageLayout {
         return items
     }
 
-    static func phase(of part: ChatMessagePart) -> ChatStepPhase {
+    /// A step still marked running only runs while its run is active.
+    static func phase(of part: ChatMessagePart, activity: ChatMessageActivity) -> ChatStepPhase {
         switch part.status {
-        case "running"?: .running
+        case "running"?: activity == .settled ? .failed : .running
         case "error"?: .failed
         default: .done
         }
@@ -142,25 +161,27 @@ enum ChatMessageLayout {
     private static func group(
         messageId: String,
         steps: [(index: Int, part: ChatMessagePart)],
+        activity: ChatMessageActivity,
         isTrailing: Bool
     ) -> ChatStepGroup {
         var lines: [ChatStepLine] = []
-        var failedCount = 0
-        var failure: String?
+        var failures: [(tool: String, label: String, message: String?)] = []
         var runningLabel: String?
         var isWeb = true
         for step in steps {
-            let stepPhase = Self.phase(of: step.part)
+            let stepPhase = Self.phase(of: step.part, activity: activity)
             let label = step.part.label ?? step.part.name ?? ""
+            let tool = step.part.name ?? label
             let message = stepPhase == .failed ? nonBlank(step.part.summary) : nil
             let stepIsWeb = webToolNames.contains(step.part.name ?? "")
             isWeb = isWeb && stepIsWeb
-            if stepPhase == .failed {
-                failedCount += 1
-                failure = message ?? failure
-            }
-            if stepPhase == .running {
+            switch stepPhase {
+            case .running:
                 runningLabel = label
+            case .done:
+                failures.removeAll { $0.tool == tool }
+            case .failed:
+                failures.append((tool: tool, label: label, message: message))
             }
             if var last = lines.last, last.label == label, (last.phase == .failed) == (stepPhase == .failed),
                last.failure == message
@@ -185,16 +206,16 @@ enum ChatMessageLayout {
             id: "\(messageId)/steps-\(steps.first?.index ?? 0)",
             lines: lines,
             stepCount: steps.count,
-            failedCount: failedCount,
-            isRunning: isTrailing || runningLabel != nil,
-            label: runningLabel ?? lastLabel,
+            failedCount: failures.count,
+            isRunning: (isTrailing && activity == .streaming) || runningLabel != nil,
+            label: runningLabel ?? failures.last?.label ?? lastLabel,
             isWeb: isWeb,
-            failure: failure
+            failure: failures.last?.message
         )
     }
 
     private static func isBlank(_ text: String) -> Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        text.allSatisfy(\.isWhitespace)
     }
 
     private static func nonBlank(_ text: String?) -> String? {

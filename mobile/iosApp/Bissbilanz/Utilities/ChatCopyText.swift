@@ -15,12 +15,12 @@ enum ChatCopyText {
         return texts.map { plain(markdown: $0) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
-    /// A finished message with text that is not blank.
-    static func canCopy(_ message: ChatMessage) -> Bool {
-        guard !message.isInProgress else { return false }
+    /// A message with text that is not blank and no longer streams in. An
+    /// answer waiting for a confirmation has finished its text so far.
+    static func canCopy(_ message: ChatMessage, isStreaming: Bool) -> Bool {
+        guard !isStreaming else { return false }
         return message.parts.contains { part in
-            part.type == ChatMessagePart.textType
-                && !(part.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            part.type == ChatMessagePart.textType && part.text?.contains { !$0.isWhitespace } == true
         }
     }
 
@@ -91,16 +91,22 @@ enum ChatCopyText {
     }
 
     private static func address(of link: URL?, after text: String) -> String {
-        guard let link, ChatMarkdown.isWebLink(link), withoutScheme(text) != withoutScheme(link.absoluteString) else {
+        guard let link, ChatMarkdown.isWebLink(link), bare(text) != bare(link.absoluteString) else {
             return ""
         }
         return " (" + link.absoluteString + ")"
     }
 
-    private static func withoutScheme(_ address: String) -> String {
-        for scheme in ["https://", "http://"] where address.lowercased().hasPrefix(scheme) {
-            return String(address.dropFirst(scheme.count))
+    /// An address as a reader compares it: without scheme, case or a slash
+    /// at the end.
+    private static func bare(_ address: String) -> String {
+        var bare = address.lowercased()
+        for scheme in ["https://", "http://"] where bare.hasPrefix(scheme) {
+            bare.removeFirst(scheme.count)
         }
-        return address
+        while bare.hasSuffix("/") {
+            bare.removeLast()
+        }
+        return bare
     }
 }

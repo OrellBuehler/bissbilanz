@@ -4,9 +4,13 @@ import Testing
 
 @Suite("Chat message layout")
 struct ChatMessageLayoutTests {
+    private typealias Fixture = ChatEventFixtures
+
     private static let diary = "Reading the diary"
     private static let foods = "Searching your foods"
     private static let usda = "Searching the USDA nutrient database"
+    private static let stopped = "Stopped before it finished. Check the result."
+    private static let answerId = ChatEventFixtures.assistantMessageId
 
     private static func tool(
         _ name: String,
@@ -31,9 +35,9 @@ struct ChatMessageLayoutTests {
     private static func items(
         _ parts: [ChatMessagePart],
         notice: ChatNotice? = nil,
-        isStreaming: Bool = false
+        activity: ChatMessageActivity = .settled
     ) -> [ChatMessageItem] {
-        ChatMessageLayout.items(messageId: "m", parts: parts, notice: notice, isStreaming: isStreaming)
+        ChatMessageLayout.items(messageId: "m", parts: parts, notice: notice, activity: activity)
     }
 
     private static func groups(_ items: [ChatMessageItem]) -> [ChatStepGroup] {
@@ -53,6 +57,13 @@ struct ChatMessageLayoutTests {
         isWeb: Bool = false
     ) -> ChatStepLine {
         ChatStepLine(label: label, phase: phase, failure: failure, isWeb: isWeb, count: count)
+    }
+
+    /// The answer of `transcript` as the conversation screen lays it out.
+    private static func layout(_ transcript: ChatTranscript) -> [ChatMessageItem] {
+        guard let message = transcript.messages.last else { return [] }
+        let activity = ChatMessageActivity.of(message, isLast: true, run: transcript.activeRun)
+        return ChatMessageLayout.items(for: message, activity: activity)
     }
 
     @Test("A single step is one row with nothing to open")
@@ -159,7 +170,7 @@ struct ChatMessageLayoutTests {
             Self.tool("search_foods", Self.foods),
             Self.tool("search_nutrient_database", Self.usda),
             Self.tool("search_nutrient_database", Self.usda, status: "running")
-        ])).first)
+        ], activity: .streaming)).first)
         #expect(running.isRunning)
         #expect(running.phase == .running)
         #expect(running.label == Self.usda)
@@ -169,33 +180,81 @@ struct ChatMessageLayoutTests {
         let parallel = try #require(Self.groups(Self.items([
             Self.tool("search_foods", Self.foods, status: "running"),
             Self.tool("search_nutrient_database", Self.usda)
-        ])).first)
+        ], activity: .streaming)).first)
         #expect(parallel.label == Self.foods)
     }
 
     @Test("Steps at the end of a streaming answer keep running between two calls")
     func trailingGroupWhileStreaming() {
         let finished = [Self.tool("search_foods", Self.foods), Self.tool("search_nutrient_database", Self.usda)]
-        #expect(Self.groups(Self.items(finished, isStreaming: true)).first?.isRunning == true)
-        #expect(Self.groups(Self.items(finished, isStreaming: false)).first?.isRunning == false)
-        #expect(Self.groups(Self.items(finished + [Self.text("Done.")], isStreaming: true)).first?.isRunning == false)
+        #expect(Self.groups(Self.items(finished, activity: .streaming)).first?.isRunning == true)
+        #expect(Self.groups(Self.items(finished, activity: .waiting)).first?.isRunning == false)
+        #expect(Self.groups(Self.items(finished, activity: .settled)).first?.isRunning == false)
+        let answered = finished + [Self.text("Done.")]
+        #expect(Self.groups(Self.items(answered, activity: .streaming)).first?.isRunning == false)
     }
 
-    @Test("A failed step keeps its message and marks the group")
+    @Test("A step still marked running only runs while its run is active")
+    func runningStepWithoutRun() throws {
+        let parts = [
+            Self.tool("search_foods", Self.foods),
+            Self.tool("search_nutrient_database", Self.usda, status: "running")
+        ]
+        let cutOff = try #require(Self.groups(Self.items(parts, activity: .settled)).first)
+        #expect(!cutOff.isRunning)
+        #expect(cutOff.phase == .failed)
+        #expect(cutOff.failedCount == 1)
+        #expect(cutOff.failure == nil)
+        #expect(cutOff.label == Self.usda)
+        #expect(cutOff.lines == [Self.line(Self.foods), Self.line(Self.usda, phase: .failed)])
+
+        let waiting = try #require(Self.groups(Self.items(parts, activity: .waiting)).first)
+        #expect(waiting.isRunning)
+        #expect(waiting.lines == [Self.line(Self.foods), Self.line(Self.usda, phase: .running)])
+    }
+
+    @Test("Only the last message, in progress, of an active run streams; a confirmation makes it wait")
+    func activityOfMessage() {
+        let answer = ChatMessage(id: "m", role: "assistant", status: "in_progress", parts: [])
+        let running = ChatRun(id: "r", status: ChatRunStatus.running)
+        let queued = ChatRun(id: "r", status: ChatRunStatus.queued)
+        let waiting = ChatRun(id: "r", status: ChatRunStatus.awaitingConfirmation)
+        let cancelled = ChatRun(id: "r", status: "cancelled")
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: running) == .streaming)
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: queued) == .streaming)
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: waiting) == .waiting)
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: cancelled) == .settled)
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: nil) == .settled)
+        #expect(ChatMessageActivity.of(answer, isLast: false, run: running) == .settled)
+        var finished = answer
+        finished.status = "completed"
+        #expect(ChatMessageActivity.of(finished, isLast: true, run: running) == .settled)
+    }
+
+    @Test("A failed step marks the group until a later step of the same tool succeeds; its line stays")
     func failedStep() throws {
-        let group = try #require(Self.groups(Self.items([
+        let recovered = try #require(Self.groups(Self.items([
             Self.tool("search_nutrient_database", Self.usda),
             Self.tool("search_nutrient_database", Self.usda, status: "error", summary: "No match for skyr."),
             Self.tool("search_nutrient_database", Self.usda)
         ])).first)
-        #expect(group.failedCount == 1)
-        #expect(group.failure == "No match for skyr.")
-        #expect(group.phase == .failed)
-        #expect(group.lines == [
+        #expect(recovered.failedCount == 0)
+        #expect(recovered.failure == nil)
+        #expect(recovered.phase == .done)
+        #expect(recovered.lines == [
             Self.line(Self.usda),
             Self.line(Self.usda, phase: .failed, failure: "No match for skyr."),
             Self.line(Self.usda)
         ])
+
+        let failed = try #require(Self.groups(Self.items([
+            Self.tool("search_nutrient_database", Self.usda, status: "error", summary: "No match for skyr."),
+            Self.tool("search_foods", Self.foods)
+        ])).first)
+        #expect(failed.failedCount == 1)
+        #expect(failed.failure == "No match for skyr.")
+        #expect(failed.phase == .failed)
+        #expect(failed.label == Self.usda)
 
         let repeated = try #require(Self.groups(Self.items([
             Self.tool("web_fetch", "Reading a web page", status: "error", summary: "Blocked."),
@@ -203,7 +262,7 @@ struct ChatMessageLayoutTests {
             Self.tool("web_fetch", "Reading a web page", status: "error", summary: " ")
         ])).first)
         #expect(repeated.failedCount == 3)
-        #expect(repeated.failure == "Blocked.")
+        #expect(repeated.failure == nil)
         #expect(repeated.isWeb)
         #expect(repeated.lines == [
             Self.line("Reading a web page", 2, phase: .failed, failure: "Blocked.", isWeb: true),
@@ -236,63 +295,172 @@ struct ChatMessageLayoutTests {
         #expect(items.last == ChatMessageItem.notice(.stopped))
     }
 
-    @Test("The live stream and the conversation read back give the same rows")
+    @Test("Groups keep their ids through every event, and the stream matches the conversation read back")
     func liveMatchesHistory() throws {
-        typealias Fixture = ChatEventFixtures
-        var transcript = ChatTranscript()
-        let events: [ChatEvent] = [
-            Fixture.toolStarted(1, part: 0, toolUseId: "t0", name: "search_foods", label: Self.foods),
-            Fixture.toolFinished(2, part: 0, toolUseId: "t0", name: "search_foods"),
-            Fixture.toolStarted(3, part: 1, toolUseId: "t1", name: "search_nutrient_database", label: Self.usda),
-            Fixture.toolFinished(4, part: 1, toolUseId: "t1", name: "search_nutrient_database"),
-            Fixture.toolStarted(5, part: 2, toolUseId: "t2", name: "search_nutrient_database", label: Self.usda),
-            Fixture.toolFinished(6, part: 2, toolUseId: "t2", name: "search_nutrient_database"),
-            Fixture.textDelta(7, part: 3, "Logged **150 g**"),
-            Fixture.textDelta(8, part: 3, " skyr."),
-            Fixture.toolStarted(9, part: 4, toolUseId: "t4", name: "log_food", label: "Logging food"),
-            Fixture.toolFinished(10, part: 4, toolUseId: "t4", name: "log_food")
-        ]
-        for event in events.prefix(5) {
-            _ = transcript.apply(event)
-        }
-        let midRun = try #require(transcript.messages.first)
-        let midRunRead = try Self.history(status: "in_progress", parts: [
-            Self.storedTool("t0", "search_foods", Self.foods, status: "ok"),
-            Self.storedTool("t1", "search_nutrient_database", Self.usda, status: "ok"),
-            Self.storedTool("t2", "search_nutrient_database", Self.usda, status: "running")
-        ])
-        #expect(ChatMessageLayout.items(for: midRun, isStreaming: true)
-            == ChatMessageLayout.items(for: midRunRead, isStreaming: true))
-
-        for event in events.dropFirst(5) {
-            _ = transcript.apply(event)
-        }
-        let live = try #require(transcript.messages.first)
         let read = try Self.history(status: "completed", parts: [
             Self.storedTool("t0", "search_foods", Self.foods, status: "ok"),
             Self.storedTool("t1", "search_nutrient_database", Self.usda, status: "ok"),
-            Self.storedTool("t2", "search_nutrient_database", Self.usda, status: "ok"),
-            #"{"type":"text","text":"Logged **150 g** skyr."}"#,
-            Self.storedTool("t4", "log_food", "Logging food", status: "ok")
+            #"{"type":"text","text":"\n\nLogged **150 g** skyr."}"#,
+            Self.storedTool("t3", "log_food", "Logging food", status: "ok"),
+            #"{"type":"text","text":"Done."}"#
         ])
-        let liveItems = ChatMessageLayout.items(for: live)
-        #expect(liveItems == ChatMessageLayout.items(for: read))
-        let messageId = Fixture.assistantMessageId
-        #expect(liveItems.map(\.id) == ["\(messageId)/steps-0", "text-3", "\(messageId)/steps-4"])
-        #expect(Self.groups(liveItems).first?.lines == [Self.line(Self.foods), Self.line(Self.usda, 2)])
+        var completed = Fixture.event(12, ChatEventType.messageCompleted)
+        completed.message = read
+        var finished = Fixture.event(13, ChatEventType.runFinished)
+        finished.status = "completed"
+        let steps = "\(Self.answerId)/steps-0"
+        let logSteps = "\(Self.answerId)/steps-3"
+        let stream: [(event: ChatEvent, ids: [String])] = [
+            (Self.runStarted, []),
+            (Fixture.toolStarted(2, part: 0, toolUseId: "t0", name: "search_foods", label: Self.foods), [steps]),
+            (Fixture.toolFinished(3, part: 0, toolUseId: "t0", name: "search_foods"), [steps]),
+            (Self.lookupStarted, [steps]),
+            (Fixture.toolFinished(5, part: 1, toolUseId: "t1", name: "search_nutrient_database"), [steps]),
+            (Fixture.textDelta(6, part: 2, "\n\n"), [steps]),
+            (Fixture.textDelta(7, part: 2, "Logged **150 g**"), [steps, "text-2"]),
+            (Fixture.textDelta(8, part: 2, " skyr."), [steps, "text-2"]),
+            (Fixture.toolStarted(9, part: 3, toolUseId: "t3", name: "log_food", label: "Logging food"),
+             [steps, "text-2", logSteps]),
+            (Fixture.toolFinished(10, part: 3, toolUseId: "t3", name: "log_food"), [steps, "text-2", logSteps]),
+            (Fixture.textDelta(11, part: 4, "Done."), [steps, "text-2", logSteps, "text-4"]),
+            (completed, [steps, "text-2", logSteps, "text-4"]),
+            (finished, [steps, "text-2", logSteps, "text-4"])
+        ]
+        var transcript = ChatTranscript()
+        for (event, ids) in stream {
+            _ = transcript.apply(event)
+            let items = Self.layout(transcript)
+            #expect(items.map(\.id) == ids, "after event \(event.seq)")
+            let first = Self.groups(items).first
+            switch event.seq {
+            case 2 ... 6:
+                #expect(first?.isRunning == true, "between calls after event \(event.seq)")
+            case 7...:
+                #expect(first?.isRunning == false, "after event \(event.seq)")
+            default:
+                break
+            }
+            if event.seq == 4 {
+                let midRun = try Self.history(status: "in_progress", parts: [
+                    Self.storedTool("t0", "search_foods", Self.foods, status: "ok"),
+                    Self.storedTool("t1", "search_nutrient_database", Self.usda, status: "running")
+                ])
+                #expect(items == ChatMessageLayout.items(for: midRun, activity: .streaming))
+            }
+            if event.seq == 11 {
+                var stillRunning = read
+                stillRunning.status = "in_progress"
+                #expect(items == ChatMessageLayout.items(for: stillRunning, activity: .streaming))
+            }
+        }
+        let live = Self.layout(transcript)
+        #expect(transcript.activeRun == nil)
+        #expect(live == ChatMessageLayout.items(for: read))
+        #expect(Self.groups(live).first?.lines == [Self.line(Self.foods), Self.line(Self.usda)])
+    }
+
+    @Test("A stop reads the same live, with or without its message_completed, as read back")
+    func stopMatchesHistory() throws {
+        let read = try Self.history(status: "cancelled", reason: "user_cancelled", parts: [
+            Self.storedTool("t0", "search_foods", Self.foods, status: "ok"),
+            Self.storedTool("t1", "search_nutrient_database", Self.usda, status: "error", summary: Self.stopped)
+        ])
+        var stoppedTool = Fixture.toolFinished(5, part: 1, toolUseId: "t1", name: "search_nutrient_database")
+        stoppedTool.status = "error"
+        stoppedTool.summary = Self.stopped
+        var completed = Fixture.event(6, ChatEventType.messageCompleted)
+        completed.message = read
+        var finished = Fixture.event(7, ChatEventType.runFinished)
+        finished.status = "cancelled"
+        finished.reason = "user_cancelled"
+        let steps = "\(Self.answerId)/steps-0"
+        let stream: [(event: ChatEvent, ids: [String])] = [
+            (Self.runStarted, []),
+            (Fixture.toolStarted(2, part: 0, toolUseId: "t0", name: "search_foods", label: Self.foods), [steps]),
+            (Fixture.toolFinished(3, part: 0, toolUseId: "t0", name: "search_foods"), [steps]),
+            (Self.lookupStarted, [steps]),
+            (stoppedTool, [steps]),
+            (completed, [steps, "notice"]),
+            (finished, [steps, "notice"])
+        ]
+        for keepsCompletion in [true, false] {
+            var transcript = ChatTranscript()
+            for (event, ids) in stream where keepsCompletion || event.type != ChatEventType.messageCompleted {
+                _ = transcript.apply(event)
+                let items = Self.layout(transcript)
+                #expect(items.map(\.id) == ids, "after event \(event.seq), message_completed \(keepsCompletion)")
+                if event.seq == 5 {
+                    #expect(Self.groups(items).first?.isRunning == true)
+                }
+            }
+            let live = Self.layout(transcript)
+            #expect(live == ChatMessageLayout.items(for: read))
+            let group = try #require(Self.groups(live).first)
+            #expect(group.phase == .failed)
+            #expect(group.label == Self.usda)
+            #expect(group.failure == Self.stopped)
+            #expect(group.lines == [Self.line(Self.foods), Self.line(Self.usda, phase: .failed, failure: Self.stopped)])
+            #expect(live.last == .notice(.stopped))
+        }
+    }
+
+    @Test("A step left running in a cancelled message reads as failed, live and read back")
+    func runningStepInCancelledMessage() throws {
+        var finished = Fixture.event(4, ChatEventType.runFinished)
+        finished.status = "cancelled"
+        finished.reason = "user_cancelled"
+        var transcript = ChatTranscript()
+        for event in [
+            Self.runStarted,
+            Fixture.toolStarted(2, part: 0, toolUseId: "t0", name: "search_foods", label: Self.foods),
+            Fixture.toolStarted(3, part: 1, toolUseId: "t1", name: "search_nutrient_database", label: Self.usda),
+            finished
+        ] {
+            _ = transcript.apply(event)
+        }
+        let read = try Self.history(status: "cancelled", reason: "user_cancelled", parts: [
+            Self.storedTool("t0", "search_foods", Self.foods, status: "running"),
+            Self.storedTool("t1", "search_nutrient_database", Self.usda, status: "running")
+        ])
+        let live = Self.layout(transcript)
+        #expect(live == ChatMessageLayout.items(for: read))
+        let group = try #require(Self.groups(live).first)
+        #expect(!group.isRunning)
+        #expect(group.phase == .failed)
+        #expect(group.failedCount == 2)
+        #expect(group.lines == [Self.line(Self.foods, phase: .failed), Self.line(Self.usda, phase: .failed)])
+    }
+
+    private static var runStarted: ChatEvent {
+        var started = Fixture.event(1, ChatEventType.runStarted)
+        started.run = Fixture.run(status: ChatRunStatus.running)
+        return started
+    }
+
+    /// Seq 4: the nutrient database lookup of part 1 starts.
+    private static var lookupStarted: ChatEvent {
+        Fixture.toolStarted(4, part: 1, toolUseId: "t1", name: "search_nutrient_database", label: usda)
     }
 
     /// A tool part as the server stores it in a message.
-    private static func storedTool(_ id: String, _ name: String, _ label: String, status: String) -> String {
+    private static func storedTool(
+        _ id: String,
+        _ name: String,
+        _ label: String,
+        status: String,
+        summary: String? = nil
+    ) -> String {
         let fields = #""toolUseId":"\#(id)","name":"\#(name)","label":"\#(label)","status":"\#(status)""#
-        return #"{"type":"tool",\#(fields),"summary":null,"changed":[],"changes":[]}"#
+        let stored = summary.map { #""\#($0)""# } ?? "null"
+        return #"{"type":"tool",\#(fields),"summary":\#(stored),"changed":[],"changes":[]}"#
     }
 
-    private static func history(status: String, parts: [String]) throws -> ChatMessage {
+    private static func history(status: String, reason: String? = nil, parts: [String]) throws -> ChatMessage {
         let id = ChatEventFixtures.assistantMessageId
         let runId = ChatEventFixtures.runId
-        let json = #"{"id":"\#(id)","role":"assistant","status":"\#(status)","reason":null,"runId":"\#(runId)","#
-            + #""parts":[\#(parts.joined(separator: ","))]}"#
+        let storedReason = reason.map { #""\#($0)""# } ?? "null"
+        let json = #"{"id":"\#(id)","role":"assistant","status":"\#(status)","reason":\#(storedReason),"#
+            + #""runId":"\#(runId)","parts":[\#(parts.joined(separator: ","))]}"#
         return try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
     }
 }

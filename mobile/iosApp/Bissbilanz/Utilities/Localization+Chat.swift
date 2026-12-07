@@ -175,6 +175,10 @@ extension L10n {
         localized("chat_copied", en: "Copied", de: "Kopiert")
     }
 
+    static var chatSelectText: String {
+        localized("chat_select_text", en: "Select text", de: "Text auswählen")
+    }
+
     static func chatSteps(_ count: Int) -> String {
         localized(
             "chat_steps",

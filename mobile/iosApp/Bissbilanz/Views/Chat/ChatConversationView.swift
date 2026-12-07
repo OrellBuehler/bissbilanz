@@ -177,7 +177,7 @@ struct ChatConversationView: View {
         ForEach(messages) { message in
             ChatMessageView(
                 message: message,
-                isStreaming: message.isInProgress && message.id == messages.last?.id,
+                activity: ChatMessageActivity.of(message, isLast: message.id == messages.last?.id, run: activeRun),
                 expandedSteps: $expandedSteps,
                 onNewChat: { startNewChat(after: message) }
             )

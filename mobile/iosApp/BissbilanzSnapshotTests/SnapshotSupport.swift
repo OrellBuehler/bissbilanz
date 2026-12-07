@@ -121,20 +121,15 @@ enum SnapshotRenderer {
     }
 
     /// A block of views at the screen's width, as tall as it needs, without
-    /// safe areas. `fromLayers` draws the layers' resting state, which holds
-    /// a spinner still: drawn from the screen it never comes to rest.
-    static func block(
-        _ view: some View,
-        style: UIUserInterfaceStyle,
-        fromLayers: Bool = false
-    ) async throws -> UIImage {
+    /// safe areas.
+    static func block(_ view: some View, style: UIUserInterfaceStyle) async throws -> UIImage {
         let scene = try windowScene()
         let controller = UIHostingController(rootView: view)
         controller.safeAreaRegions = []
         controller.overrideUserInterfaceStyle = style
         let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         let size = CGSize(width: width, height: fitted.height.rounded(.up))
-        return try await draw(controller, in: scene, size: size, style: style, whole: false, fromLayers: fromLayers)
+        return try await draw(controller, in: scene, size: size, style: style, whole: false)
     }
 
     private static func windowScene() throws -> UIWindowScene {
@@ -149,8 +144,7 @@ enum SnapshotRenderer {
         in scene: UIWindowScene,
         size: CGSize,
         style: UIUserInterfaceStyle,
-        whole: Bool,
-        fromLayers: Bool = false
+        whole: Bool
     ) async throws -> UIImage {
         let animationsWereEnabled = UIView.areAnimationsEnabled
         UIView.setAnimationsEnabled(false)
@@ -168,7 +162,7 @@ enum SnapshotRenderer {
             window.isHidden = true
             window.rootViewController = nil
         }
-        var image = try await settledImage(of: window, fromLayers: whole || fromLayers)
+        var image = try await settledImage(of: window, fromLayers: whole)
         guard whole else { return image }
         for _ in 0 ..< growLimit {
             let hidden = hiddenHeight(in: window)

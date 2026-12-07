@@ -4,8 +4,10 @@ import SwiftUI
 /// under way (or the last one) with its status mark, and for more than one
 /// step their count in mono and a chevron. A tap opens the steps in order,
 /// identical neighbours merged ("×8"); a failed step keeps its warning mark
-/// and message. The row keeps its height while steps arrive, and its touch
-/// target reaches into the gaps around it.
+/// and message. One view from the first step on, so the spinner runs on when
+/// a second step makes the row openable; the closed row keeps its height
+/// while steps arrive (a failure's message joins it once the steps are done),
+/// and its touch target reaches into the gaps around it.
 struct ChatStepGroupView: View {
     let group: ChatStepGroup
     @Binding var isExpanded: Bool
@@ -14,25 +16,20 @@ struct ChatStepGroupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if group.canExpand {
-                Button {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { isExpanded.toggle() }
-                } label: {
-                    ChatStepGroupHeader(group: group, isExpanded: isExpanded)
-                }
-                .buttonStyle(.ledgerPress)
-                .padding(.vertical, -ChatStepGroupHeader.reach)
-                .accessibilityLabel(spokenLabel)
-                .accessibilityValue(isExpanded ? L10n.chatStepsExpanded : L10n.chatStepsCollapsed)
-                .accessibilityHint(isExpanded ? L10n.collapse : L10n.expand)
-            } else {
-                ChatStepGroupHeader(group: group, isExpanded: false)
-                    .padding(.vertical, -ChatStepGroupHeader.reach)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(group.label + ", " + ChatStepText.phase(group.phase))
-                    .accessibilityValue(group.failure ?? "")
+            Button {
+                guard group.canExpand else { return }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { isExpanded.toggle() }
+            } label: {
+                ChatStepGroupHeader(group: group, isExpanded: isOpen)
             }
-            if isExpanded, group.canExpand {
+            .buttonStyle(.ledgerPress)
+            .allowsHitTesting(group.canExpand)
+            .padding(.vertical, -ChatStepGroupHeader.reach)
+            .accessibilityLabel(spokenLabel)
+            .accessibilityValue(spokenValue)
+            .accessibilityHint(group.canExpand ? (isExpanded ? L10n.collapse : L10n.expand) : "")
+            .accessibilityRemoveTraits(group.canExpand ? [] : .isButton)
+            if isOpen {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(group.lines.enumerated()), id: \.offset) { _, line in
                         ChatStepLineView(line: line)
@@ -40,7 +37,7 @@ struct ChatStepGroupView: View {
                 }
                 .padding(.leading, ChatStepGroupHeader.labelInset)
                 .transition(.opacity)
-            } else if let failure = group.failure {
+            } else if !group.isRunning, let failure = group.failure {
                 ChatStepFailure(text: failure)
                     .accessibilityHidden(!group.canExpand)
             }
@@ -48,7 +45,17 @@ struct ChatStepGroupView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var isOpen: Bool {
+        isExpanded && group.canExpand
+    }
+
+    private var spokenValue: String {
+        guard group.canExpand else { return group.failure ?? "" }
+        return isExpanded ? L10n.chatStepsExpanded : L10n.chatStepsCollapsed
+    }
+
     private var spokenLabel: String {
+        guard group.canExpand else { return group.label + ", " + ChatStepText.phase(group.phase) }
         var parts = [group.label, L10n.chatSteps(group.stepCount)]
         switch group.phase {
         case .running:
@@ -159,12 +166,20 @@ private struct ChatStepMark: View {
     let phase: ChatStepPhase
     let isWeb: Bool
 
+    @Environment(\.chatStepSpinnerIsStill) private var spinnerIsStill
+
     var body: some View {
         Group {
             switch phase {
             case .running:
-                ProgressView()
-                    .controlSize(.mini)
+                if spinnerIsStill {
+                    Image(systemName: "progress.indicator")
+                        .font(.ledger(.footnote, weight: .medium))
+                        .foregroundStyle(Ledger.secondary)
+                } else {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
             case .done:
                 Image(systemName: isWeb ? "globe" : "checkmark.circle")
                     .font(.ledger(.footnote, weight: .medium))
@@ -187,5 +202,18 @@ enum ChatStepText {
         case .done: L10n.chatToolDone
         case .failed: L10n.chatToolFailed
         }
+    }
+}
+
+private struct ChatStepSpinnerIsStillKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Draws a running step's spinner as the still symbol of one, for the
+    /// snapshot tests: the spinner itself never comes to rest.
+    var chatStepSpinnerIsStill: Bool {
+        get { self[ChatStepSpinnerIsStillKey.self] }
+        set { self[ChatStepSpinnerIsStillKey.self] = newValue }
     }
 }

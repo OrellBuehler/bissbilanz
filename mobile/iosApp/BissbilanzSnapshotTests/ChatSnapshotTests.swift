@@ -7,7 +7,8 @@ extension SnapshotTests {
     /// The assistant chat's transcript, light and dark: an answer after eleven
     /// lookups with its steps folded into one row (closed and opened) and the
     /// copy button under it, a one-step answer, an answer still looking things
-    /// up, and one stopped during a step.
+    /// up, one stopped during a step, and the closed row in German, where a
+    /// long step label gives way to "11 Schritte".
     @MainActor
     @Suite
     struct Chat {
@@ -20,17 +21,16 @@ extension SnapshotTests {
             try await snapshotTranscript(Self.finishedTurns, expanded: [group])
         }
 
-        /// Drawn from the layers, which hold the spinner still.
         @Test func stepsRunning() async throws {
-            try await snapshotTranscript(
-                [Self.question, Self.runningAnswer],
-                streaming: Self.runningAnswer.id,
-                fromLayers: true
-            )
+            try await snapshotTranscript([Self.question, Self.runningAnswer], streaming: Self.runningAnswer.id)
         }
 
         @Test func stepsStopped() async throws {
             try await snapshotTranscript([Self.question, Self.stoppedAnswer])
+        }
+
+        @Test func stepsGerman() async throws {
+            try await snapshotTranscript(Self.germanTurns, locale: .de, styles: [.light])
         }
 
         private static var finishedTurns: [ChatMessage] {
@@ -110,6 +110,25 @@ extension SnapshotTests {
             )
         }
 
+        private static var germanTurns: [ChatMessage] {
+            var parts = [
+                step("list_entries", "Lese das Tagebuch"),
+                step("search_foods", "Durchsuche deine Lebensmittel"),
+                step("search_foods", "Durchsuche deine Lebensmittel")
+            ]
+            let lookup = step("search_nutrient_database", "Durchsuche die USDA-Nährwertdatenbank")
+            parts += Array(repeating: lookup, count: 7)
+            parts.append(step("get_food_usage", "Prüfe, wo ein Lebensmittel verwendet wird"))
+            parts.append(ChatMessagePart(
+                type: ChatMessagePart.textType,
+                text: "Du hattest im Schnitt **128 g** Protein am Tag, 22 g unter deinem Ziel von 150 g."
+            ))
+            return [
+                user("chat-question-de", "Wie viel Protein hatte ich diese Woche, und woher?"),
+                ChatMessage(id: "chat-answer-de", role: "assistant", status: "completed", parts: parts)
+            ]
+        }
+
         private static func user(_ id: String, _ text: String) -> ChatMessage {
             ChatMessage(
                 id: id,
@@ -137,11 +156,14 @@ extension SnapshotTests {
             return nil
         }
 
+        /// The spinner of a running step is drawn as its still symbol: the
+        /// real one never comes to rest.
         private func snapshotTranscript(
             _ messages: [ChatMessage],
             expanded: Set<String> = [],
             streaming: String? = nil,
-            fromLayers: Bool = false,
+            locale: AppLocale = .en,
+            styles: [UIUserInterfaceStyle] = [.light, .dark],
             fileID: StaticString = #fileID,
             filePath: StaticString = #filePath,
             testName: String = #function,
@@ -149,13 +171,14 @@ extension SnapshotTests {
             column: UInt = #column
         ) async throws {
             try SnapshotEnvironment.require()
-            L10n.currentLocale = .en
-            for style in [UIUserInterfaceStyle.light, .dark] {
+            L10n.currentLocale = locale
+            defer { L10n.currentLocale = .en }
+            for style in styles {
                 let block = VStack(alignment: .leading, spacing: 22) {
                     ForEach(messages) { message in
                         ChatMessageView(
                             message: message,
-                            isStreaming: message.id == streaming,
+                            activity: message.id == streaming ? .streaming : .settled,
                             expandedSteps: .constant(expanded),
                             onNewChat: {}
                         )
@@ -165,8 +188,9 @@ extension SnapshotTests {
                 .padding(.vertical, 20)
                 .frame(width: SnapshotRenderer.width, alignment: .leading)
                 .background(Ledger.ground)
+                .environment(\.chatStepSpinnerIsStill, true)
                 .ledgerTheme()
-                let image = try await SnapshotRenderer.block(block, style: style, fromLayers: fromLayers)
+                let image = try await SnapshotRenderer.block(block, style: style)
                 assertImageSnapshot(
                     image,
                     named: style.snapshotName,
