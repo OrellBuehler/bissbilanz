@@ -30,6 +30,7 @@ import {
 	toolUse,
 	type PoolDB
 } from './claude-helpers';
+import { messagesApiViolations } from '../helpers/messages-api';
 
 vi.mock('@sentry/sveltekit', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@sentry/sveltekit')>()),
@@ -1513,6 +1514,331 @@ describe('stop reasons', () => {
 		expect(usage).toMatchObject({ status: 'failed', costUsd: 0 });
 		const failure = (await eventsOf(conversation.id)).find((event) => event.type === 'error');
 		expect(failure).toMatchObject({ code: 'api_error' });
+	});
+});
+
+describe('a history the API would reject', () => {
+	const rejection = (text: string) =>
+		new Anthropic.BadRequestError(
+			400,
+			{ type: 'error', error: { type: 'invalid_request_error', message: text } },
+			undefined,
+			new Headers()
+		);
+	// Answers like the API: a request that breaks one of its documented rules is a 400.
+	const strict =
+		(
+			response: Anthropic.Message | ((options: StreamOptions) => Promise<Anthropic.Message>)
+		): Step =>
+		(params, options) => {
+			const [violation] = messagesApiViolations(params.messages, params.tools);
+			if (violation) throw rejection(violation);
+			return typeof response === 'function' ? response(options) : response;
+		};
+	const withoutCacheMarks = (params: Anthropic.MessageCreateParamsNonStreaming) =>
+		JSON.parse(
+			JSON.stringify(params.messages, (key, value) => (key === 'cache_control' ? undefined : value))
+		) as Anthropic.MessageParam[];
+	const mixedTurn = (client: ReturnType<typeof toolUse>, name = 'web_search') =>
+		message(
+			[
+				thinkingBlock(),
+				{
+					type: 'server_tool_use',
+					id: 'srvtoolu_1',
+					name,
+					input: name === 'web_fetch' ? { url: 'https://example.test/skyr' } : { query: 'skyr b12' }
+				},
+				client
+			],
+			'tool_use'
+		);
+	const serverSearch = (id: string) => ({
+		type: 'server_tool_use',
+		id,
+		name: 'web_search',
+		input: { query: 'skyr vitamin b12' }
+	});
+	const searchResult = (id: string) => ({
+		type: 'web_search_tool_result',
+		tool_use_id: id,
+		content: []
+	});
+	const promptFromPosition = async (conversationId: string) => {
+		const [row] = await db
+			.select({ fromPosition: chatConversations.promptFromPosition })
+			.from(chatConversations)
+			.where(eq(chatConversations.id, conversationId));
+		return row!.fromPosition;
+	};
+	const toolNames = (params: Anthropic.MessageCreateParamsNonStreaming) =>
+		(params.tools ?? []).map((tool) => ('name' in tool ? tool.name : ''));
+	const sentBlocks = (params: Anthropic.MessageCreateParamsNonStreaming) =>
+		params.messages.flatMap((turn) =>
+			typeof turn.content === 'string' ? [] : turn.content.map((block) => block.type)
+		);
+
+	it('keeps a conversation going whose stored history breaks the rules, without touching it', async () => {
+		const { appendRaw, MISSING_TOOL_RESULT } = await import('$lib/server/claude/chat/transcript');
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const broken = [
+			{ role: 'user' as const, content: [textBlock('How much B12 is in skyr?')] },
+			{
+				role: 'assistant' as const,
+				content: [
+					thinkingBlock(),
+					serverSearch('srvtoolu_1'),
+					toolUse('search_foods', { query: 'skyr' }, 'toolu_1')
+				]
+			},
+			{
+				role: 'assistant' as const,
+				content: [searchResult('srvtoolu_1'), textBlock('About 1 µg per 100 g.')]
+			}
+		] as unknown as Parameters<typeof appendRaw>[3];
+		await appendRaw(db, conversation.id, null, broken);
+		const stored = await rawOf(conversation.id);
+
+		const fake = fakeClaude([
+			strict(message([textBlock('Here is the rest.')], 'end_turn')),
+			strict(message([textBlock('Sure.')], 'end_turn'))
+		]);
+		const first = await send(user.id, conversation.id, 'and?');
+		expect(await runOf(first.run.id)).toMatchObject({ status: 'completed', reason: null });
+		const second = await send(user.id, conversation.id, 'Thanks');
+		expect(await runOf(second.run.id)).toMatchObject({ status: 'completed', reason: null });
+
+		expect(fake.calls).toHaveLength(2);
+		expect(withoutCacheMarks(fake.calls[1]!).slice(0, 4)).toEqual(
+			withoutCacheMarks(fake.calls[0]!)
+		);
+		const answered = fake.calls[0]!.messages[3]!.content as Anthropic.ContentBlockParam[];
+		expect(answered[0]).toMatchObject({
+			type: 'tool_result',
+			tool_use_id: 'toolu_1',
+			content: MISSING_TOOL_RESULT,
+			is_error: true
+		});
+		const raw = await rawOf(conversation.id);
+		expect(raw.slice(0, 3)).toEqual(stored);
+		expect(raw.map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'assistant',
+			'user',
+			'assistant',
+			'user',
+			'assistant'
+		]);
+	});
+
+	it('answers a client tool called beside a server tool and lets the API run the server tool', async () => {
+		const user = await seedUser(db);
+		await seedFood(user.id, { name: 'Skyr' });
+		const conversation = await newConversation(user.id);
+		const search = toolUse('search_foods', { query: 'skyr' });
+		const fake = fakeClaude([
+			strict(message([thinkingBlock(), serverSearch('srvtoolu_1'), search], 'tool_use')),
+			strict(
+				message([searchResult('srvtoolu_1'), textBlock('Skyr has 11 g protein.')], 'end_turn')
+			),
+			strict(message([textBlock('You are welcome.')], 'end_turn'))
+		]);
+		const accepted = await send(user.id, conversation.id, 'Protein and B12 in skyr?');
+		expect(await runOf(accepted.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(2);
+		expect(toolResultsOf(fake.calls[1]!).map((block) => block.tool_use_id)).toEqual([
+			search.id as string
+		]);
+		expect(fake.calls[1]!.messages.at(-1)!.role).toBe('user');
+
+		const [assistant] = await db
+			.select()
+			.from(chatMessages)
+			.where(
+				and(eq(chatMessages.conversationId, conversation.id), eq(chatMessages.role, 'assistant'))
+			);
+		const parts = assistant!.parts as Array<Record<string, unknown>>;
+		expect(parts.map((part) => [part.type, part.name ?? null, part.status ?? null])).toEqual([
+			['tool', 'web_search', 'ok'],
+			['tool', 'search_foods', 'ok'],
+			['text', null, null]
+		]);
+		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'user',
+			'assistant'
+		]);
+
+		const next = await send(user.id, conversation.id, 'Thanks');
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+	});
+
+	it('drops a server tool that never ran when a run failed before it, so the next message works', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			strict(
+				message(
+					[thinkingBlock(), serverSearch('srvtoolu_1'), toolUse('search_foods', { query: 'skyr' })],
+					'tool_use'
+				)
+			),
+			rejection('invalid request'),
+			strict(message([textBlock('Continuing.')], 'end_turn'))
+		]);
+		const failed = await send(user.id, conversation.id, 'Protein and B12 in skyr?');
+		expect(await runOf(failed.run.id)).toMatchObject({ status: 'failed', reason: 'api_error' });
+		expect(await promptFromPosition(conversation.id)).toBe(0);
+		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'user'
+		]);
+
+		const next = await send(user.id, conversation.id, 'continue please');
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(3);
+		expect(sentBlocks(fake.calls[2]!)).not.toContain('server_tool_use');
+		expect(sentBlocks(fake.calls[2]!)).toContain('thinking');
+	});
+
+	it('drops the server call of a mixed turn stopped before it ran, so the next message works', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		let waiting!: () => void;
+		const started = new Promise<void>((resolve) => (waiting = resolve));
+		const fake = fakeClaude([
+			strict(mixedTurn(toolUse('search_foods', { query: 'skyr' }))),
+			strict(async (options) => {
+				waiting();
+				return abortable(options.signal, () => new Anthropic.APIUserAbortError());
+			}),
+			strict(message([textBlock('Continuing.')], 'end_turn'))
+		]);
+		const accepted = await service.postMessage(user.id, conversation.id, {
+			id: randomUUID(),
+			text: 'Protein and B12 in skyr?'
+		});
+		await started;
+		await service.cancelRun(user.id, accepted.run.id);
+		await executor.settleChatRunsForTests();
+		expect(await runOf(accepted.run.id)).toMatchObject({
+			status: 'cancelled',
+			reason: 'user_cancelled'
+		});
+		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'user'
+		]);
+
+		const next = await send(user.id, conversation.id, 'and?');
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(3);
+		expect(sentBlocks(fake.calls[2]!)).not.toContain('server_tool_use');
+	});
+
+	it('drops the server call of a mixed turn whose confirmation a new message superseded', async () => {
+		const user = await seedUser(db);
+		const food = await seedFood(user.id);
+		const entry = await seedEntry(user.id, food.id);
+		const conversation = await newConversation(user.id);
+		const remove = toolUse('delete_entry', { entryId: entry.id });
+		const fake = fakeClaude([
+			strict(mixedTurn(remove)),
+			strict(message([textBlock('Okay, kept.')], 'end_turn'))
+		]);
+		const paused = await send(user.id, conversation.id, 'Delete my yogurt and check its B12');
+		expect((await runOf(paused.run.id)).status).toBe('awaiting_confirmation');
+
+		const next = await send(user.id, conversation.id, 'Actually keep it');
+		expect(await runOf(paused.run.id)).toMatchObject({ status: 'cancelled', reason: 'superseded' });
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(2);
+		expect(sentBlocks(fake.calls[1]!)).not.toContain('server_tool_use');
+		expect(toolResultsOf(fake.calls[1]!).map((block) => block.tool_use_id)).toEqual([remove.id]);
+		expect(await db.select().from(foodEntries).where(eq(foodEntries.id, entry.id))).toHaveLength(1);
+	});
+
+	it('drops the waiting web fetch of a mixed turn once the resumed run had to go without web fetch', async () => {
+		const models = await import('$lib/server/claude/models');
+		models.resetWebFetchForTests();
+		try {
+			const user = await seedUser(db);
+			const food = await seedFood(user.id);
+			const entry = await seedEntry(user.id, food.id);
+			const conversation = await newConversation(user.id);
+			const remove = toolUse('delete_entry', { entryId: entry.id });
+			const fake = fakeClaude([strict(mixedTurn(remove, 'web_fetch'))]);
+			const paused = await send(user.id, conversation.id, 'Delete my yogurt, then read this page');
+			const [action] = await db
+				.select()
+				.from(chatToolCalls)
+				.where(eq(chatToolCalls.toolUseId, remove.id as string));
+
+			models.resetWebFetchForTests();
+			fake.queue.push(
+				rejection("tools.1: 'web_fetch_20260209' is not supported"),
+				strict(message([textBlock('Deleted.')], 'end_turn'))
+			);
+			await service.decideAction(user.id, action!.id, 'approve');
+			await executor.settleChatRunsForTests();
+			expect(await runOf(paused.run.id)).toMatchObject({ status: 'completed', reason: null });
+			expect(fake.calls).toHaveLength(3);
+			const [, withFetch, withoutFetch] = fake.calls;
+			expect(sentBlocks(withFetch!)).toContain('server_tool_use');
+			expect(toolNames(withoutFetch!)).not.toContain('web_fetch');
+			expect(sentBlocks(withoutFetch!)).not.toContain('server_tool_use');
+			expect(models.isWebFetchRejected()).toBe(true);
+		} finally {
+			models.resetWebFetchForTests();
+		}
+	});
+
+	it('goes on without the earlier thinking once the API rejects the rebuilt history, and stays so', async () => {
+		const Sentry = await import('@sentry/sveltekit');
+		vi.mocked(Sentry.captureException).mockClear();
+		vi.mocked(Sentry.captureMessage).mockClear();
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			message([thinkingBlock(), textBlock('First answer')], 'end_turn'),
+			rejection('messages.1.content.0: Invalid `signature` in `thinking` block'),
+			message([thinkingBlock(), textBlock('Second answer')], 'end_turn'),
+			message([textBlock('Third answer')], 'end_turn')
+		]);
+		await send(user.id, conversation.id, 'First');
+		const second = await send(user.id, conversation.id, 'Second');
+		expect(await runOf(second.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(sentBlocks(fake.calls[1]!)).toContain('thinking');
+		expect(sentBlocks(fake.calls[2]!)).not.toContain('thinking');
+		expect(await promptFromPosition(conversation.id)).toBe(3);
+
+		const third = await send(user.id, conversation.id, 'Third');
+		expect(await runOf(third.run.id)).toMatchObject({ status: 'completed', reason: null });
+		const replayed = fake.calls[3]!.messages;
+		expect(sentBlocks({ ...fake.calls[3]!, messages: replayed.slice(0, 3) })).not.toContain(
+			'thinking'
+		);
+		expect(replayed[3]).toMatchObject({
+			role: 'assistant',
+			content: [thinkingBlock(), textBlock('Second answer')]
+		});
+
+		expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
+		expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith(
+			expect.stringContaining('rebuilt chat history'),
+			expect.objectContaining({
+				extra: {
+					apiErrorType: 'invalid_request_error',
+					apiErrorMessage: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+					repairs: {}
+				}
+			})
+		);
 	});
 });
 

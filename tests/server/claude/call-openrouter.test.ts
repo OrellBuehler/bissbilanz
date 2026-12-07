@@ -399,7 +399,13 @@ describe('callClaude with an OpenRouter model', () => {
 		});
 		expect(sentry.captureException).toHaveBeenCalledWith(
 			expect.objectContaining({ kind: 'no_provider' }),
-			{ tags: { model: MODEL, provider: 'openrouter' } }
+			{
+				tags: { model: MODEL, provider: 'openrouter' },
+				extra: {
+					apiErrorType: 'api_error',
+					apiErrorMessage: 'No endpoints found matching your data policy and max price'
+				}
+			}
 		);
 		expect(budget.settleCall.mock.calls[0]![1]).toMatchObject({
 			costUsd: 0,
@@ -495,8 +501,10 @@ describe('callClaude with an OpenRouter model', () => {
 			requestId: 'gen-402'
 		});
 		expect(sentry.captureException).toHaveBeenCalledWith(expect.anything(), {
-			tags: { model: MODEL, provider: 'openrouter' }
+			tags: { model: MODEL, provider: 'openrouter' },
+			extra: { apiErrorType: 'payment_required', apiErrorMessage: 'sk-… needs credits' }
 		});
+		expect(JSON.stringify(sentry.captureException.mock.calls)).not.toContain(OPENROUTER_KEY);
 	});
 
 	test('a rate limit is retryable with its retry-after, free and only logged', async () => {
