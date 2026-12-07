@@ -1,5 +1,6 @@
 package com.bissbilanz.android.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,6 +154,8 @@ fun ChatScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val copiedMessage = stringResource(R.string.chat_copied)
     val focusRequester = remember { FocusRequester() }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -307,6 +310,12 @@ fun ChatScreen(
                                                 focusRequester.requestFocus()
                                             },
                                             onOpenPhoto = { urls, index -> gallery = urls to index },
+                                            onCopiedFromMenu = {
+                                                // From Android 13 the system shows its own confirmation.
+                                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                                    scope.launch { snackbarHostState.showSnackbar(copiedMessage) }
+                                                }
+                                            },
                                         )
                                     }
                                 }
@@ -407,6 +416,7 @@ private fun ConversationView(
     activeRun: ChatRun?,
     onSuggestion: (String) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
+    onCopiedFromMenu: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -435,6 +445,7 @@ private fun ConversationView(
             onNewChatWith = viewModel::startNewWith,
             onOpenPhoto = onOpenPhoto,
             onSuggestion = onSuggestion,
+            onCopiedFromMenu = onCopiedFromMenu,
         )
         if (!stickToNewest) {
             LedgerFab(

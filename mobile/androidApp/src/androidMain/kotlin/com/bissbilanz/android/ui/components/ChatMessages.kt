@@ -1,8 +1,20 @@
 package com.bissbilanz.android.ui.components
 
+import android.content.ClipData
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,31 +40,57 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bissbilanz.android.R
@@ -58,6 +98,9 @@ import com.bissbilanz.android.chat.ChatPhoto
 import com.bissbilanz.android.chat.OutgoingChatMessage
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.android.ui.theme.Motion
+import com.bissbilanz.android.ui.theme.rememberHaptic
+import com.bissbilanz.android.ui.theme.rememberReduceMotion
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
@@ -70,7 +113,13 @@ import com.bissbilanz.chat.ChatRunEnd
 import com.bissbilanz.chat.ChatRunOutcome
 import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.chat.ChatStatus
+import com.bissbilanz.chat.ChatStepLine
+import com.bissbilanz.chat.ChatStepState
+import com.bissbilanz.chat.ChatTurn
+import com.bissbilanz.chat.ChatTurnItem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -124,8 +173,11 @@ fun chatRows(
 
 /**
  * The conversation as a typographic transcript: the user's messages as raised blocks on the
- * right, the assistant's answers as plain text on the ground, its confirmation requests as
- * ledger groups with a primary and a secondary button.
+ * right, the assistant's answers as plain text on the ground, its tool calls folded into one
+ * row per run of steps, its confirmation requests as ledger groups with a primary and a
+ * secondary button. A finished answer has a copy button; a long-press on a message opens
+ * "Copy" and "Select text". [onCopiedFromMenu] confirms a copy from that menu where the
+ * system does not (before Android 13).
  */
 @Composable
 fun ChatMessageList(
@@ -142,6 +194,7 @@ fun ChatMessageList(
     onOpenPhoto: (List<String>, Int) -> Unit,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onCopiedFromMenu: () -> Unit = {},
 ) {
     // Ticks so a confirmation card turns to "expired" while it is on screen.
     val now by produceState(Clock.System.now()) {
@@ -150,6 +203,18 @@ fun ChatMessageList(
             value = Clock.System.now()
         }
     }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val currentOnCopiedFromMenu by rememberUpdatedState(onCopiedFromMenu)
+    val copy: (String, Boolean) -> Unit =
+        remember(clipboard, scope) {
+            { text, fromMenu ->
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", text)))
+                    if (fromMenu) currentOnCopiedFromMenu()
+                }
+            }
+        }
     LazyColumn(
         state = listState,
         reverseLayout = true,
@@ -161,19 +226,20 @@ fun ChatMessageList(
             when (row) {
                 is ChatRow.Message ->
                     if (row.message.role == ChatRole.USER) {
-                        UserMessage(row.message, row.unanswered, onOpenPhoto) { onNewChatFromRun(row.message.runId) }
+                        UserMessage(row.message, row.unanswered, copy, onOpenPhoto) { onNewChatFromRun(row.message.runId) }
                     } else {
                         AssistantMessage(
                             message = row.message,
                             activeRun = activeRun,
                             deciding = deciding,
                             now = now,
+                            copy = copy,
                             onApprove = onApprove,
                             onReject = onReject,
                             onNewChat = { onNewChatFromRun(row.message.runId) },
                         )
                     }
-                is ChatRow.Outgoing -> OutgoingMessage(row.message, onRetry, onDiscard) { onNewChatWith(row.message.id) }
+                is ChatRow.Outgoing -> OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
                 ChatRow.Waiting -> AssistantBlock { ThinkingRow() }
                 ChatRow.Intro -> ChatIntro(onSuggestion)
             }
@@ -189,18 +255,29 @@ private fun AssistantBlock(content: @Composable () -> Unit) {
     }
 }
 
-/** A message the user wrote: a raised block (radius 12) on the right, at most most of the width. */
+/**
+ * A message the user wrote: a raised block (radius 12) on the right, at most most of the width.
+ * A long-press on it opens its [MessageMenu].
+ */
 @Composable
-private fun UserBlock(content: @Composable () -> Unit) {
+private fun UserBlock(
+    copyText: String,
+    copy: (String, Boolean) -> Unit,
+    selectable: Boolean = false,
+    onSelectText: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Box(modifier = Modifier.fillMaxWidth().padding(start = 48.dp), contentAlignment = Alignment.CenterEnd) {
-        Column(
-            modifier =
-                Modifier
-                    .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CompositionLocalProvider(LocalContentColor provides Ledger.colors.ink) { content() }
+        MessageMenu(copyText, copy, selectable = selectable, onSelectText = onSelectText) {
+            Column(
+                modifier =
+                    Modifier
+                        .background(Ledger.colors.raised, RoundedCornerShape(Dimens.LargeRadius))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CompositionLocalProvider(LocalContentColor provides Ledger.colors.ink) { content() }
+            }
         }
     }
 }
@@ -209,13 +286,14 @@ private fun UserBlock(content: @Composable () -> Unit) {
 private fun UserMessage(
     message: ChatMessage,
     unanswered: ChatRunEnd?,
+    copy: (String, Boolean) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
     onNewChat: () -> Unit,
 ) {
     val photos = message.parts.filter { it.type == ChatPartType.IMAGE }.mapNotNull { it.url }
     val outcome = unanswered?.let { ChatProblems.runOutcome(it.status, it.reason) }
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        UserMessageBlock(message, photos, onOpenPhoto)
+        UserMessageBlock(message, photos, copy, onOpenPhoto)
         if (outcome != null) {
             Box(modifier = Modifier.padding(start = 48.dp, top = 6.dp)) { OutcomeHint(outcome, onNewChat) }
         }
@@ -227,9 +305,11 @@ private fun UserMessage(
 private fun UserMessageBlock(
     message: ChatMessage,
     photos: List<String>,
+    copy: (String, Boolean) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
 ) {
-    UserBlock {
+    var selectable by rememberSaveable { mutableStateOf(false) }
+    UserBlock(remember(message) { ChatCopyText.of(message) }, copy, selectable, onSelectText = { selectable = true }) {
         if (photos.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 photos.forEachIndexed { index, url ->
@@ -252,7 +332,85 @@ private fun UserMessageBlock(
                 .mapNotNull { it.text }
                 .joinToString("\n\n")
         if (text.isNotBlank()) {
-            SelectionContainer { Text(text, style = Ledger.type.bodyDense, color = Ledger.colors.ink) }
+            Selectable(selectable) { Text(text, style = Ledger.type.bodyDense, color = Ledger.colors.ink) }
+        }
+    }
+}
+
+/** Text that can be selected once the user chose "Select text"; until then a long-press opens the message's menu. */
+@Composable
+private fun Selectable(
+    selectable: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (selectable) SelectionContainer { content() } else content()
+}
+
+/**
+ * A long-press on [content] opens a menu at the finger: "Copy" puts [copyText] on the clipboard,
+ * "Select text" (with [onSelectText]) makes the text [selectable], after which a long-press
+ * selects a word instead. Nothing to copy, no menu.
+ */
+@Composable
+private fun MessageMenu(
+    copyText: String,
+    copy: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    selectable: Boolean = false,
+    onSelectText: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    if (copyText.isBlank()) {
+        Box(modifier) { content() }
+        return
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuAt by remember { mutableStateOf(Offset.Zero) }
+    val haptic = rememberHaptic()
+    val actionsLabel = stringResource(R.string.chat_more_actions)
+    Box(
+        modifier =
+            modifier
+                .pointerInput(selectable) {
+                    if (!selectable) {
+                        detectTapGestures(onLongPress = {
+                            haptic(HapticFeedbackType.LongPress)
+                            menuAt = it
+                            menuOpen = true
+                        })
+                    }
+                }.semantics(mergeDescendants = true) {
+                    onLongClick(actionsLabel) {
+                        menuAt = Offset.Zero
+                        menuOpen = true
+                        true
+                    }
+                },
+    ) {
+        content()
+        Box(modifier = Modifier.offset { IntOffset(menuAt.x.roundToInt(), menuAt.y.roundToInt()) }) {
+            LedgerDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_copy)) },
+                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                    onClick = {
+                        menuOpen = false
+                        copy(copyText, true)
+                    },
+                    colors = ledgerMenuItemColors(),
+                )
+                if (onSelectText != null && !selectable) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_select_text)) },
+                        leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
+                        onClick = {
+                            menuOpen = false
+                            onSelectText()
+                        },
+                        colors = ledgerMenuItemColors(),
+                    )
+                }
+            }
         }
     }
 }
@@ -263,41 +421,91 @@ private fun AssistantMessage(
     activeRun: ChatRun?,
     deciding: Set<String>,
     now: Instant,
+    copy: (String, Boolean) -> Unit,
     onApprove: (String) -> Unit,
     onReject: (String) -> Unit,
     onNewChat: () -> Unit,
 ) {
     val runActive = activeRun != null && activeRun.id == message.runId
     val inProgress = message.status == ChatStatus.IN_PROGRESS
+    val items = remember(message) { ChatTurn.items(message) }
+    // Copied once it is finished: a streaming answer is not what it will say.
+    val copyText = remember(message) { if (inProgress) "" else ChatCopyText.of(message) }
+    var selectable by rememberSaveable { mutableStateOf(false) }
     AssistantBlock {
-        message.parts.forEach { part ->
-            when (part.type) {
-                ChatPartType.TEXT -> part.text?.takeIf { it.isNotBlank() }?.let { SelectionContainer { MarkdownText(it) } }
-                ChatPartType.TOOL -> ToolActivityRow(part, inProgress)
-                ChatPartType.ACTION ->
-                    ActionCard(
-                        part = part,
-                        awaitingThisRun = runActive && activeRun.status == ChatStatus.AWAITING_CONFIRMATION,
-                        messageFinal = !inProgress,
-                        busy = part.actionId in deciding,
-                        now = now,
-                        onApprove = onApprove,
-                        onReject = onReject,
-                    )
-                ChatPartType.IMAGE ->
-                    part.url?.let { FoodImage(it, null, Modifier.size(72.dp).clip(RoundedCornerShape(Dimens.ControlRadius))) }
+        items.forEach { item ->
+            key(item.key) {
+                when (item) {
+                    is ChatTurnItem.Text ->
+                        MessageMenu(copyText, copy, selectable = selectable, onSelectText = { selectable = true }) {
+                            Selectable(selectable) { MarkdownText(item.text) }
+                        }
+                    is ChatTurnItem.Steps -> StepGroup(item)
+                    is ChatTurnItem.Action ->
+                        ActionCard(
+                            part = item.part,
+                            awaitingThisRun = runActive && activeRun.status == ChatStatus.AWAITING_CONFIRMATION,
+                            messageFinal = !inProgress,
+                            busy = item.part.actionId in deciding,
+                            now = now,
+                            onApprove = onApprove,
+                            onReject = onReject,
+                        )
+                    is ChatTurnItem.Image -> FoodImage(item.url, null, Modifier.size(72.dp).clip(RoundedCornerShape(Dimens.ControlRadius)))
+                    is ChatTurnItem.Notice -> OutcomeHint(item.outcome, onNewChat)
+                }
             }
         }
         val lastIsRunningTool =
             message.parts.lastOrNull()?.let { it.type == ChatPartType.TOOL && it.status == ChatStatus.TOOL_RUNNING } == true
         if (inProgress && runActive && ChatStatus.isWorking(activeRun.status) && !lastIsRunningTool) ThinkingRow()
-        if (!inProgress) {
-            ChatProblems.runOutcome(message.status, message.reason)?.let { outcome ->
-                OutcomeHint(outcome, onNewChat)
-            }
-        }
+        if (copyText.isNotBlank()) CopyMessageButton { copy(copyText, false) }
     }
 }
+
+/**
+ * The quiet copy button under a finished answer (48dp, the icon on the text's edge). After a
+ * tap it shows a check for a moment, which TalkBack reads as "Copied"; from Android 13 the
+ * system confirms the copy itself, so there is no snackbar.
+ */
+@Composable
+private fun CopyMessageButton(onCopy: () -> Unit) {
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(COPIED_MILLIS)
+            copied = false
+        }
+    }
+    val haptic = rememberHaptic()
+    val copiedLabel = stringResource(R.string.chat_copied)
+    IconButton(
+        onClick = {
+            haptic(HapticFeedbackType.LongPress)
+            onCopy()
+            copied = true
+        },
+        modifier =
+            Modifier
+                .offset(x = -((CopyButtonSize - CopyIconSize) / 2))
+                .size(CopyButtonSize)
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (copied) stateDescription = copiedLabel
+                },
+        colors = IconButtonDefaults.iconButtonColors(contentColor = Ledger.colors.secondary),
+    ) {
+        Icon(
+            if (copied) Icons.Default.Check else Icons.Outlined.ContentCopy,
+            contentDescription = stringResource(R.string.chat_copy_message),
+            modifier = Modifier.size(CopyIconSize),
+        )
+    }
+}
+
+private const val COPIED_MILLIS = 1_500L
+private val CopyButtonSize = 48.dp
+private val CopyIconSize = 18.dp
 
 /** A small working indicator: a 12dp spinner in the secondary tone. */
 @Composable
@@ -317,55 +525,162 @@ private fun ThinkingRow() {
     }
 }
 
+/**
+ * The tool calls between two pieces of an answer as one 48dp row: the state, the label of the
+ * step it is about ([ChatTurnItem.Steps.headline]) and, for more than one step, the mono count
+ * and a chevron. A tap folds out the steps, identical neighbours as one line with "×8". The row
+ * keeps its height while steps arrive; a failure's message shows under it while it is folded.
+ */
 @Composable
-private fun ToolActivityRow(
-    part: ChatMessagePart,
-    messageInProgress: Boolean,
-) {
-    // A call the run stopped during can still read "running" in a finished message.
-    val running = part.status == ChatStatus.TOOL_RUNNING && messageInProgress
-    val failed = part.status == ChatStatus.TOOL_ERROR || (part.status == ChatStatus.TOOL_RUNNING && !messageInProgress)
-    val stateLabel =
-        stringResource(
-            when {
-                running -> R.string.chat_tool_running
-                failed -> R.string.chat_tool_failed
-                else -> R.string.chat_tool_done
-            },
-        )
-    Column(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = stateLabel },
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) {
-                when {
-                    running -> SmallSpinner()
-                    failed -> Icon(Icons.Default.Warning, null, tint = Ledger.colors.destructive, modifier = Modifier.size(14.dp))
-                    else -> Icon(Icons.Default.CheckCircle, null, tint = Ledger.colors.positive, modifier = Modifier.size(14.dp))
-                }
-            }
-            Text(
-                part.label ?: stringResource(R.string.chat_tool_working),
-                style = Ledger.type.label,
-                color = Ledger.colors.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (failed) {
-            part.summary?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    style = Ledger.type.label,
-                    color = Ledger.colors.destructive,
-                    modifier = Modifier.padding(start = 22.dp),
+private fun StepGroup(group: ChatTurnItem.Steps) {
+    val expandable = group.steps.size > 1
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val open = expandable && expanded
+    val reduceMotion = rememberReduceMotion()
+    val chevron by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(DAMPING, STIFFNESS),
+        label = "steps-chevron",
+    )
+    val count = pluralStringResource(R.plurals.chat_steps, group.steps.size, group.steps.size)
+    val state =
+        listOfNotNull(
+            if (expandable) stringResource(if (open) R.string.ledger_expanded else R.string.ledger_collapsed) else null,
+            stepStateLabel(group.state, if (expandable) group.failed else 0),
+        ).joinToString(", ")
+    val toggleLabel = stringResource(if (open) R.string.chat_steps_hide else R.string.chat_steps_show)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = StepRowHeight)
+                    .then(
+                        if (expandable) {
+                            Modifier.clickable(role = Role.Button, onClickLabel = toggleLabel) { expanded = !expanded }
+                        } else {
+                            Modifier
+                        },
+                    ).semantics(mergeDescendants = true) { stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StepIcon(group.state)
+            StepLabel(group.headline.label, Modifier.weight(1f))
+            if (expandable) {
+                Text(count, style = Ledger.type.meta, color = Ledger.colors.secondary, maxLines = 1)
+                Icon(
+                    Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = Ledger.colors.secondary,
+                    modifier = Modifier.size(18.dp).rotate(chevron),
                 )
+            }
+        }
+        group.failure?.let { failure ->
+            AnimatedVisibility(visible = !open, enter = foldOut(reduceMotion), exit = foldIn(reduceMotion)) {
+                StepFailure(failure, Modifier.padding(bottom = 6.dp))
+            }
+        }
+        if (expandable) {
+            AnimatedVisibility(visible = open, enter = foldOut(reduceMotion), exit = foldIn(reduceMotion)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = StepIndent, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    group.lines.forEach { StepLine(it) }
+                }
             }
         }
     }
 }
+
+/** One line of an unfolded group: a step, or identical steps in a row with how often they ran. */
+@Composable
+private fun StepLine(line: ChatStepLine) {
+    val step = line.step
+    val state = stepStateLabel(step.state, 0)
+    val repeats = pluralStringResource(R.plurals.chat_step_repeats, line.count, line.count)
+    Column(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state },
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StepIcon(step.state)
+            StepLabel(step.label, Modifier.weight(1f))
+            if (line.count > 1) {
+                Text(
+                    "×${line.count}",
+                    style = Ledger.type.meta,
+                    color = Ledger.colors.secondary,
+                    modifier = Modifier.semantics { contentDescription = repeats },
+                )
+            }
+        }
+        step.summary?.let { StepFailure(it) }
+    }
+}
+
+@Composable
+private fun StepIcon(state: ChatStepState) {
+    Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+        when (state) {
+            ChatStepState.RUNNING -> SmallSpinner()
+            ChatStepState.FAILED -> Icon(Icons.Default.Warning, null, tint = Ledger.colors.destructive, modifier = Modifier.size(14.dp))
+            ChatStepState.DONE -> Icon(Icons.Default.CheckCircle, null, tint = Ledger.colors.positive, modifier = Modifier.size(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun StepLabel(
+    label: String?,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        label ?: stringResource(R.string.chat_tool_working),
+        style = Ledger.type.label,
+        color = Ledger.colors.secondary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun StepFailure(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(message, style = Ledger.type.label, color = Ledger.colors.destructive, modifier = modifier.padding(start = StepIndent))
+}
+
+/** How a step or group stands for TalkBack; a group of several says how many of them [failed]. */
+@Composable
+private fun stepStateLabel(
+    state: ChatStepState,
+    failed: Int,
+): String =
+    listOfNotNull(
+        when (state) {
+            ChatStepState.RUNNING -> stringResource(R.string.chat_tool_running)
+            ChatStepState.FAILED -> if (failed > 0) null else stringResource(R.string.chat_tool_failed)
+            ChatStepState.DONE -> stringResource(R.string.chat_tool_done)
+        },
+        if (failed > 0) pluralStringResource(R.plurals.chat_steps_failed, failed, failed) else null,
+    ).joinToString(", ")
+
+private fun foldOut(reduceMotion: Boolean): EnterTransition =
+    if (reduceMotion) EnterTransition.None else expandVertically(spring(DAMPING, STIFFNESS)) + fadeIn(spring(DAMPING, STIFFNESS))
+
+private fun foldIn(reduceMotion: Boolean): ExitTransition =
+    if (reduceMotion) ExitTransition.None else shrinkVertically(spring(DAMPING, STIFFNESS)) + fadeOut(spring(DAMPING, STIFFNESS))
+
+private const val DAMPING = Motion.DEFAULT_DAMPING
+private const val STIFFNESS = Motion.DEFAULT_STIFFNESS
+
+private val StepRowHeight = 48.dp
+private val StepIndent = 22.dp
 
 /** Whether [expiresAt] has passed; an unreadable time never expires a card on its own. */
 fun isExpired(
@@ -501,12 +816,13 @@ private fun NewChatButton(onNewChat: () -> Unit) {
 @Composable
 private fun OutgoingMessage(
     message: OutgoingChatMessage,
+    copy: (String, Boolean) -> Unit,
     onRetry: (String) -> Unit,
     onDiscard: (String) -> Unit,
     onNewChat: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        UserBlock {
+        UserBlock(message.text, copy) {
             if (message.photos.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     message.photos.forEach { LocalPhotoThumb(it, size = 72) }

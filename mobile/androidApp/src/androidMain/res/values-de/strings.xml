@@ -1731,6 +1731,24 @@
     <string name="chat_tool_running">Läuft</string>
     <string name="chat_tool_done">Erledigt</string>
     <string name="chat_tool_failed">Fehlgeschlagen</string>
+    <plurals name="chat_steps">
+        <item quantity="one">%1$d Schritt</item>
+        <item quantity="other">%1$d Schritte</item>
+    </plurals>
+    <plurals name="chat_steps_failed">
+        <item quantity="one">%1$d fehlgeschlagen</item>
+        <item quantity="other">%1$d fehlgeschlagen</item>
+    </plurals>
+    <plurals name="chat_step_repeats">
+        <item quantity="one">%1$d-mal</item>
+        <item quantity="other">%1$d-mal</item>
+    </plurals>
+    <string name="chat_steps_show">Schritte anzeigen</string>
+    <string name="chat_steps_hide">Schritte ausblenden</string>
+    <string name="chat_copy">Kopieren</string>
+    <string name="chat_copy_message">Nachricht kopieren</string>
+    <string name="chat_copied">Kopiert</string>
+    <string name="chat_select_text">Text auswählen</string>
     <string name="chat_empty_title">Wobei kann ich helfen?</string>
     <string name="chat_empty_text">Der Assistent schaut in dein Tagebuch und kann für dich erfassen, ändern und löschen. Vor dem Löschen fragt er nach.</string>
     <string name="chat_suggestion_today">Wie stehe ich heute da?</string>
