@@ -8,7 +8,11 @@
 			"name": "update",
 			"variant": "server",
 			"request": {
-				"body": { "showWaterWidget": false, "mealOrder": ["Breakfast", "Lunch", "Dinner"] }
+				"body": {
+					"showWaterWidget": false,
+					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
+					"todayHeroFigure": "eaten"
+				}
 			},
 			"status": 200,
 			"count": 1,
@@ -73,6 +77,7 @@
 					"aiWebResearch": false,
 					"aiRealServings": true,
 					"aiTaskCreateFoods": true,
+					"todayHeroFigure": "eaten",
 					"updatedAt": "2026-03-02T18:00:00.000Z",
 					"aiTaskProcessorKind": "claude",
 					"locale": "de",
@@ -105,7 +110,11 @@
 			"name": "update_future",
 			"variant": "future",
 			"request": {
-				"body": { "showWaterWidget": false, "mealOrder": ["Breakfast", "Lunch", "Dinner"] }
+				"body": {
+					"showWaterWidget": false,
+					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
+					"todayHeroFigure": "eaten"
+				}
 			},
 			"status": 200,
 			"count": 1,
@@ -170,6 +179,7 @@
 					"aiWebResearch": false,
 					"aiRealServings": true,
 					"aiTaskCreateFoods": true,
+					"todayHeroFigure": "zz_future_value",
 					"updatedAt": "2026-03-02T18:00:00.000Z",
 					"aiTaskProcessorKind": "zz_future_value",
 					"locale": "de",
@@ -206,7 +216,11 @@
 			"name": "update_sparse",
 			"variant": "sparse",
 			"request": {
-				"body": { "showWaterWidget": false, "mealOrder": ["Breakfast", "Lunch", "Dinner"] }
+				"body": {
+					"showWaterWidget": false,
+					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
+					"todayHeroFigure": "eaten"
+				}
 			},
 			"status": 200,
 			"count": 1,

@@ -546,6 +546,8 @@ export const userPreferences = pgTable(
 		aiWebResearch: boolean('ai_web_research').notNull().default(true),
 		aiRealServings: boolean('ai_real_servings').notNull().default(true),
 		aiTaskCreateFoods: boolean('ai_task_create_foods').notNull().default(true),
+		// The big number on Today: 'remaining' | 'eaten' | 'budget' ($lib/utils/today-hero).
+		todayHeroFigure: text('today_hero_figure').notNull().default('remaining'),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow()
 	},
 	(table) => [

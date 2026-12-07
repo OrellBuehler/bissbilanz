@@ -59,6 +59,7 @@ describe('affectsWidgets', () => {
 		expect(changesWidgetGoals({ activityGoalAdjustment: true })).toBe(true);
 		expect(changesWidgetGoals({ activityCreditPercent: 50, locale: 'de' })).toBe(true);
 		expect(changesWidgetGoals({ locale: 'de', mealOrder: [] })).toBe(false);
+		expect(changesWidgetGoals({ todayHeroFigure: 'budget' })).toBe(false);
 		expect(changesWidgetGoals({ activityCreditPercent: undefined })).toBe(false);
 		expect(changesWidgetGoals(null)).toBe(false);
 		expect(changesWidgetGoals('x')).toBe(false);
@@ -109,6 +110,7 @@ describe('notifyWidgetsAfterTools', () => {
 	test('preferences push only when they adjust the goals', async () => {
 		server.registerTool('update_preferences', {}, async () => ({}));
 		await registered.get('update_preferences')!({ locale: 'de' });
+		await registered.get('update_preferences')!({ todayHeroFigure: 'eaten' });
 		expect(notifyWidgetChange).not.toHaveBeenCalled();
 		await registered.get('update_preferences')!({ activityGoalAdjustment: true });
 		expect(notifyWidgetChange).toHaveBeenCalledWith('user-1');

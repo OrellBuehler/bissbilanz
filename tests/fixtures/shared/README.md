@@ -9,10 +9,13 @@ Behaviour implemented on more than one platform (web TS, Kotlin shared module, S
 | `label-parsing.json`       | same                                                | same                                                | same                                    |
 | `budget-suggestions.json`  | same                                                | same                                                | `SharedFixtureTests.budgetSuggestions`  |
 | `conflict-resolution.json` | `tests/shared-fixtures/conflict-resolution.test.ts` | `SharedSyncFixturesTest` (real `SyncManager` drain) | `SharedFixtureTests.conflictResolution` |
+| `today-hero.json`          | `tests/shared-fixtures/pure-functions.test.ts`      | not yet                                             | not yet                                 |
 
 `chat-steps.json` pins how the assistant chat lays out an answer (mobile only, `implementations: kotlin, swift`): which parts become items, which tool steps fold into one row and under which key, the row's state, headline, count and failure, and the lines it opens into. `input` is a message (`status`, `reason`, `parts` as the API sends them) plus `working`, whether its run is working right now; `expected.items` lists each item's `kind` (`steps`, `text`, `action`, `image`, `notice`) and `key` (iOS prefixes the message id). Kotlin: `SharedChatFixturesTest` against `ChatTurn.items`; iOS: `ChatMessageLayout.items`.
 
-`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions`, `chat-steps` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed; the `budgetCandidates` cases of `budget-suggestions` were worked out by hand and then checked against all three). Edit a file, then run all three suites.
+`today-hero.json` pins Today's big number for the `todayHeroFigure` preference (`todayHero` in `$lib/utils/today-hero.ts`, the rule in the root `CLAUDE.md`, "Today's big number"): `input` is `mode`, the day's activity-adjusted calorie `goal`, its `activityBonus` (already in `goal`) and `eaten`; `expected` is the rounded `eaten` and `goal`, the `figure` with its `label` key, the figure's `tone`, `over`, the bar's `progress` (null without a goal), the two captions (`{ kind, value }`) and the `activityNote`. It runs on the web only until the apps adopt the setting and add `kotlin` / `swift` to its `implementations`.
+
+`goal-rules`, `recipe-math`, `label-parsing`, `budget-suggestions`, `today-hero`, `chat-steps` and `conflict-resolution` are hand-maintained (expected values were produced from the web implementation and reviewed; the `budgetCandidates` cases of `budget-suggestions` were worked out by hand and then checked against all three). Edit a file, then run all three suites.
 
 ### Sync scenarios
 

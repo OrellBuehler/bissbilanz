@@ -575,6 +575,13 @@
       "when": 1796556820652,
       "tag": "0081_dizzy_spitfire",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796682340098,
+      "tag": "0082_oval_inhumans",
+      "breakpoints": true
     }
   ]
 }

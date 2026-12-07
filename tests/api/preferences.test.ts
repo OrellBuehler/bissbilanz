@@ -63,6 +63,7 @@ const REAL_DEFAULT_PREFERENCES = {
 	waterGoalMl: 2000,
 	activityGoalAdjustment: false,
 	activityCreditPercent: 100,
+	todayHeroFigure: 'remaining',
 	aiTaskProcessor: 'assistant',
 	aiTaskProcessorKind: 'assistant',
 	aiTaskAutoLog: false,
@@ -195,6 +196,15 @@ describe('api/preferences', () => {
 			expect(response.status).toBe(200);
 			expect(data.preferences).toBeTruthy();
 			expect(data.preferences.showChartWidget).toBe(true);
+			expect(data.preferences.todayHeroFigure).toBe('remaining');
+		});
+
+		test('returns the stored Today figure', async () => {
+			mockGetResult = { ...TEST_PREFERENCES, todayHeroFigure: 'budget' };
+			const response = await GET(createMockEvent({ user: TEST_USER }));
+			await expectResponseContract('GET', '/api/preferences', response);
+			const data = await response.json();
+			expect(data.preferences.todayHeroFigure).toBe('budget');
 		});
 	});
 
@@ -295,6 +305,24 @@ describe('api/preferences', () => {
 				aiRealServings: false,
 				aiTaskCreateFoods: false
 			});
+		});
+
+		test('stores the Today figure without reloading the iOS widgets', async () => {
+			notifyWidgetChange.mockClear();
+			mockUpdateResult = { ...TEST_PREFERENCES, todayHeroFigure: 'eaten' };
+			const event = createMockEvent({
+				user: TEST_USER,
+				body: { todayHeroFigure: 'eaten' },
+				method: 'PATCH'
+			});
+
+			const response = await PATCH(event);
+			await expectResponseContract('PATCH', '/api/preferences', response);
+			const data = await response.json();
+
+			expect(response.status).toBe(200);
+			expect(data.preferences.todayHeroFigure).toBe('eaten');
+			expect(notifyWidgetChange).not.toHaveBeenCalled();
 		});
 
 		test('handles partial update with widget visibility flags', async () => {

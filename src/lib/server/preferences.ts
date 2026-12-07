@@ -18,6 +18,7 @@ import type { Result } from '$lib/server/types';
 import { normalizeSectionOrder } from '$lib/utils/widget-order';
 import { lwwClamp, lwwStamp } from '$lib/server/sync/conflict';
 import { legacyAiTaskProcessor } from '$lib/server/ai-task-kinds';
+import { DEFAULT_TODAY_HERO_FIGURE } from '$lib/utils/today-hero';
 
 type FavoriteMealTimeframePreference = {
 	id: string;
@@ -79,6 +80,7 @@ export const DEFAULT_PREFERENCES = {
 	waterGoalMl: 2000,
 	activityGoalAdjustment: false,
 	activityCreditPercent: 100,
+	todayHeroFigure: DEFAULT_TODAY_HERO_FIGURE,
 	aiTaskProcessor: 'assistant' as const,
 	aiTaskProcessorKind: 'assistant' as const,
 	aiTaskAutoLog: false,

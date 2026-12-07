@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "today_hero_figure" text DEFAULT 'remaining' NOT NULL;

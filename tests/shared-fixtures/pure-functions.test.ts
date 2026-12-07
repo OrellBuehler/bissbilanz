@@ -16,6 +16,7 @@ import {
 } from '$lib/utils/recipe-yield';
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
+import { todayHero } from '$lib/utils/today-hero';
 import {
 	casesFor,
 	diff,
@@ -27,8 +28,8 @@ import {
 import { runRecipeMacros } from './runners';
 
 /**
- * Cross-platform consistency for goal rules, recipe math, label parsing and
- * budget suggestions. The same JSON fixtures (tests/fixtures/shared/) are
+ * Cross-platform consistency for goal rules, recipe math, label parsing,
+ * budget suggestions and Today's big number. The same JSON fixtures (tests/fixtures/shared/) are
  * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
  * (SharedFixtureTests), so the three implementations cannot drift apart
  * unnoticed.
@@ -102,6 +103,13 @@ function run(c: FixtureCase): unknown {
 			return usualServings(i.newestFirst);
 		case 'budgetCandidates':
 			return budgetCandidates(i.today, i.items, i.history);
+		case 'todayHero':
+			return todayHero({
+				mode: i.mode,
+				eaten: i.eaten,
+				goal: i.goal,
+				activityBonus: i.activityBonus
+			});
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
@@ -122,7 +130,8 @@ for (const file of [
 	'goal-rules.json',
 	'recipe-math.json',
 	'label-parsing.json',
-	'budget-suggestions.json'
+	'budget-suggestions.json',
+	'today-hero.json'
 ]) {
 	suite(file, loadFixture(file));
 }

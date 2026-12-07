@@ -312,6 +312,7 @@
 					totals={daylogTotals}
 					goals={effectiveGoals}
 					activityBonus={effectiveGoals?.activityBonus ?? 0}
+					figure={userPrefs?.todayHeroFigure}
 				/>
 				{#each isLg ? mainOrder : order as key (key)}
 					{@render widget(key)}

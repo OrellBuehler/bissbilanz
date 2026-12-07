@@ -462,6 +462,7 @@ export async function seedSyncWorld(db: TestDB) {
 		timeZone: 'Europe/Zurich',
 		activityGoalAdjustment: true,
 		activityCreditPercent: 50,
+		todayHeroFigure: 'budget',
 		aiTaskProcessor: 'claude',
 		aiTaskAutoLog: true,
 		aiWebResearch: false,

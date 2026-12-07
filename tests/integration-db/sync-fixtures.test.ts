@@ -619,7 +619,13 @@ const files: FileSpec[] = [
 		cases: [
 			{
 				name: 'update',
-				request: { body: { showWaterWidget: false, mealOrder: ['Breakfast', 'Lunch', 'Dinner'] } }
+				request: {
+					body: {
+						showWaterWidget: false,
+						mealOrder: ['Breakfast', 'Lunch', 'Dinner'],
+						todayHeroFigure: 'eaten'
+					}
+				}
 			}
 		]
 	},

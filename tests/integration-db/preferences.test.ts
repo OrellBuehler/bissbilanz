@@ -121,3 +121,22 @@ describe('preferences assistant options (integration)', () => {
 		expect((await getPreferences(userId))?.aiRealServings).toBe(true);
 	});
 });
+
+describe('preferences todayHeroFigure (integration)', () => {
+	it('defaults to remaining, stores a choice and keeps it through other updates', async () => {
+		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');
+
+		await updatePreferences(userId, { showChartWidget: true });
+		expect((await getPreferences(userId))?.todayHeroFigure).toBe('remaining');
+
+		const result = await updatePreferences(userId, { todayHeroFigure: 'budget' });
+		expect(result.success).toBe(true);
+		if (result.success) expect(result.data?.todayHeroFigure).toBe('budget');
+
+		await updatePreferences(userId, { showChartWidget: false });
+		expect((await getPreferences(userId))?.todayHeroFigure).toBe('budget');
+
+		expect((await updatePreferences(userId, { todayHeroFigure: 'left' })).success).toBe(false);
+		expect((await getPreferences(userId))?.todayHeroFigure).toBe('budget');
+	});
+});

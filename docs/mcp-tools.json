@@ -4664,6 +4664,11 @@
 										"type": "integer",
 										"minimum": 0,
 										"maximum": 100
+									},
+									"todayHeroFigure": {
+										"description": "Big number on Today: calories left (default), eaten, or the day's budget",
+										"type": "string",
+										"enum": ["remaining", "eaten", "budget"]
 									}
 								}
 							}

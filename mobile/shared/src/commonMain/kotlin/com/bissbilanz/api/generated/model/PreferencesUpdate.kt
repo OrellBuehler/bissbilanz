@@ -50,6 +50,7 @@ import kotlinx.serialization.encoding.*
  * @param biologicalSex
  * @param activityGoalAdjustment
  * @param activityCreditPercent
+ * @param todayHeroFigure The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
  * @param aiTaskProcessor
  * @param aiTaskAutoLog
  * @param aiResearchNutrients
@@ -87,6 +88,8 @@ data class PreferencesUpdate(
     @SerialName(value = "biologicalSex") val biologicalSex: PreferencesUpdate.BiologicalSex? = null,
     @SerialName(value = "activityGoalAdjustment") val activityGoalAdjustment: kotlin.Boolean? = null,
     @SerialName(value = "activityCreditPercent") val activityCreditPercent: kotlin.Int? = null,
+    // The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
+    @SerialName(value = "todayHeroFigure") val todayHeroFigure: PreferencesUpdate.TodayHeroFigure? = null,
     @SerialName(value = "aiTaskProcessor") val aiTaskProcessor: PreferencesUpdate.AiTaskProcessor? = null,
     @SerialName(value = "aiTaskAutoLog") val aiTaskAutoLog: kotlin.Boolean? = null,
     @SerialName(value = "aiResearchNutrients") val aiResearchNutrients: kotlin.Boolean? = null,
@@ -316,6 +319,25 @@ data class PreferencesUpdate(
 
         @SerialName(value = "female")
         female("female"),
+    }
+
+    /**
+     * The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
+     *
+     * Values: remaining,eaten,budget
+     */
+    @Serializable
+    enum class TodayHeroFigure(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "remaining")
+        remaining("remaining"),
+
+        @SerialName(value = "eaten")
+        eaten("eaten"),
+
+        @SerialName(value = "budget")
+        budget("budget"),
     }
 
     /**

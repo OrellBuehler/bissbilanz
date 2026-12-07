@@ -35,6 +35,7 @@
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
 	import AssistantOptions from './AssistantOptions.svelte';
 	import { effectiveProcessor, type AiProcessor } from '$lib/utils/claude-tasks';
+	import { todayHeroFigure } from '$lib/utils/today-hero';
 	import FavoriteMealTimeframeManager, {
 		type AssignmentMode,
 		type TimeframeDraft
@@ -67,6 +68,7 @@
 
 	const prefsLoaded = $derived(cachedPrefs.value != null);
 	const calorieGoal = $derived(goalsQuery.value?.calorieGoal ?? null);
+	const heroFigure = $derived(todayHeroFigure(cachedPrefs.value?.todayHeroFigure));
 
 	const widgetOrderKeys = $derived(
 		cachedPrefs.value?.widgetOrder ?? [
@@ -498,6 +500,17 @@
 					startPage = v;
 					savePreference('startPage', v);
 				}}
+			/>
+			<ChoiceRow
+				label={m.ledger_settings_today_figure()}
+				description={m.ledger_settings_today_figure_desc()}
+				value={heroFigure}
+				options={[
+					{ value: 'remaining', label: m.ledger_settings_today_figure_remaining() },
+					{ value: 'eaten', label: m.ledger_settings_today_figure_eaten() },
+					{ value: 'budget', label: m.ledger_settings_today_figure_budget() }
+				]}
+				onChange={(v) => savePreference('todayHeroFigure', v)}
 			/>
 			{#if prefsLoaded}
 				<WidgetOrderEditor
