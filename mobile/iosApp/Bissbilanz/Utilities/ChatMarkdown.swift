@@ -18,13 +18,19 @@ enum ChatMarkdownBlock: Equatable, Sendable {
 /// inline part. An unclosed fence still renders, as an answer streams in.
 enum ChatMarkdown {
     static func blocks(_ markdown: String) -> [ChatMarkdownBlock] {
+        parse(markdown).blocks
+    }
+
+    /// The blocks, and the indices of the list items that start a new list
+    /// right after another one (a blank line between them).
+    static func parse(_ markdown: String) -> (blocks: [ChatMarkdownBlock], listStarts: Set<Int>) {
         var reader = Reader()
         let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         for line in lines {
             reader.read(line)
         }
         reader.finish()
-        return reader.blocks
+        return (reader.blocks, reader.listStarts)
     }
 
     /// Inline Markdown as attributes. Bare web addresses become links too, with
@@ -32,9 +38,17 @@ enum ChatMarkdown {
     /// address, a closing one after it does not). Only http and https links
     /// survive: a tap must never open anything but the web.
     static func inline(_ text: String) -> AttributedString {
-        let parsed: AttributedString
+        linkingBareAddresses(in: parsedInline(text)).transformingAttributes(\.link) { link in
+            if let url = link.value, !isWebLink(url) {
+                link.value = nil
+            }
+        }
+    }
+
+    /// The inline Markdown alone: styles and written links, no bare addresses.
+    static func parsedInline(_ text: String) -> AttributedString {
         do {
-            parsed = try AttributedString(
+            return try AttributedString(
                 markdown: text,
                 options: AttributedString.MarkdownParsingOptions(
                     interpretedSyntax: .inlineOnlyPreservingWhitespace,
@@ -48,12 +62,7 @@ enum ChatMarkdown {
                 level: .warning,
                 data: ["reason": error.localizedDescription]
             )
-            parsed = AttributedString(text)
-        }
-        return linkingBareAddresses(in: parsed).transformingAttributes(\.link) { link in
-            if let url = link.value, !isWebLink(url) {
-                link.value = nil
-            }
+            return AttributedString(text)
         }
     }
 
@@ -101,9 +110,11 @@ enum ChatMarkdown {
 
     private struct Reader {
         var blocks: [ChatMarkdownBlock] = []
+        var listStarts: Set<Int> = []
         private var paragraph: [String] = []
         private var quote: [String] = []
         private var code: [String]?
+        private var afterBlank = false
 
         mutating func read(_ line: String) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -122,8 +133,10 @@ enum ChatMarkdown {
             }
             if trimmed.isEmpty {
                 flush()
+                afterBlank = true
                 return
             }
+            defer { afterBlank = false }
             if trimmed.hasPrefix(">") {
                 flushParagraph()
                 quote.append(String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces))
@@ -138,6 +151,9 @@ enum ChatMarkdown {
                 blocks.append(.rule)
             } else if let item = ChatMarkdown.listItem(line) {
                 flushParagraph()
+                if afterBlank, case .listItem? = blocks.last {
+                    listStarts.insert(blocks.count)
+                }
                 blocks.append(item)
             } else if paragraph.isEmpty, line.hasPrefix("  "), case let .listItem(marker, depth, text)? = blocks.last {
                 blocks[blocks.count - 1] = .listItem(marker: marker, depth: depth, text: text + " " + trimmed)

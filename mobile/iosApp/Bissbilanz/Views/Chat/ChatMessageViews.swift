@@ -2,19 +2,26 @@ import SwiftUI
 
 /// One message of the transcript: the user's on the right as a raised block,
 /// the assistant's as plain text on the ground, full width, its parts top to
-/// bottom.
+/// bottom with its tool steps folded into rows.
 struct ChatMessageView: View {
     let message: ChatMessage
-    /// The answer that is still streaming: its text is parsed on every delta,
-    /// the others come from the cache.
-    var isStreaming = false
+    /// Where its run stands. The answer streaming in has its text parsed on
+    /// every delta (the others come from the cache) and no copy button yet.
+    var activity: ChatMessageActivity = .settled
+    /// The step groups open on this screen, by `ChatStepGroup.id`.
+    var expandedSteps: Binding<Set<String>> = .constant([])
     var onNewChat: () -> Void
 
     var body: some View {
         if message.isFromUser {
             ChatUserMessage(message: message)
         } else {
-            ChatAssistantMessage(message: message, isStreaming: isStreaming, onNewChat: onNewChat)
+            ChatAssistantMessage(
+                message: message,
+                activity: activity,
+                expandedSteps: expandedSteps,
+                onNewChat: onNewChat
+            )
         }
     }
 }
@@ -47,7 +54,7 @@ private struct ChatUserMessage: View {
                 }
             }
             if !text.isEmpty {
-                ChatUserBubble(text: text)
+                ChatUserBubble(text: text, copyText: ChatCopyText.text(for: message))
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -65,19 +72,28 @@ private struct ChatUserMessage: View {
 }
 
 /// The user's words as the one raised block of the transcript: raised fill,
-/// radius 12, ink text.
+/// radius 12, ink text. A long press offers Copy and Select text, of
+/// `copyText` when the message has its own (`ChatCopyText`).
 struct ChatUserBubble: View {
     let text: String
+    var copyText: String?
 
     var body: some View {
         Text(text)
             .ledgerType(.body)
             .foregroundStyle(Ledger.ink)
-            .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .background(Ledger.raised, in: RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+            .contentShape(
+                .contextMenuPreview,
+                RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
+            )
+            .chatCopyMenu { copyText ?? text }
             .accessibilityLabel(L10n.chatYou + ": " + text)
+            .accessibilityAction(named: L10n.chatCopy) {
+                UIPasteboard.general.string = copyText ?? text
+            }
     }
 }
 
@@ -100,127 +116,118 @@ struct ChatPhotoStrip<Item: View>: View {
     }
 }
 
+/// An answer: its blocks from `ChatMessageLayout`, then, once its text has
+/// stopped streaming in, the copy button. A long press offers Copy and Select
+/// text, lifting the answer on the ground with a margin around it.
 private struct ChatAssistantMessage: View {
     let message: ChatMessage
-    let isStreaming: Bool
+    let activity: ChatMessageActivity
+    let expandedSteps: Binding<Set<String>>
     var onNewChat: () -> Void
 
-    private var notice: ChatNotice? {
-        ChatNotice.forMessage(status: message.status, reason: message.reason)
-    }
+    private static let previewMargin: CGFloat = 12
 
     var body: some View {
+        let items = ChatMessageLayout.items(for: message, activity: activity)
+        let isStreaming = activity == .streaming
+        let canCopy = ChatCopyText.canCopy(message, isStreaming: isStreaming)
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(message.parts.enumerated()), id: \.offset) { index, part in
-                ChatPartView(part: part, isStreaming: isStreaming && index == message.parts.count - 1)
+            ForEach(items) { item in
+                ChatMessageItemView(
+                    item: item,
+                    isStreaming: isStreaming && item.partIndex == message.parts.count - 1,
+                    isExpanded: expansion(of: item.id),
+                    onNewChat: onNewChat
+                )
             }
-            if let notice {
-                ChatNoticeRow(notice: notice, onNewChat: onNewChat)
+            if canCopy {
+                ChatCopyButton(message: message)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Self.previewMargin)
+        .background(Ledger.ground)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+        .chatCopyMenu(isEnabled: canCopy) { ChatCopyText.text(for: message) }
+        .padding(-Self.previewMargin)
+    }
+
+    private func expansion(of id: String) -> Binding<Bool> {
+        Self.membership(of: id, in: expandedSteps)
+    }
+
+    private static func membership(of id: String, in ids: Binding<Set<String>>) -> Binding<Bool> {
+        Binding(
+            get: { ids.wrappedValue.contains(id) },
+            set: { isMember in
+                if isMember {
+                    ids.wrappedValue.insert(id)
+                } else {
+                    ids.wrappedValue.remove(id)
+                }
+            }
+        )
     }
 }
 
-private struct ChatPartView: View {
-    let part: ChatMessagePart
+private struct ChatMessageItemView: View {
+    let item: ChatMessageItem
     let isStreaming: Bool
+    let isExpanded: Binding<Bool>
+    var onNewChat: () -> Void
 
     var body: some View {
-        switch part.type {
-        case ChatMessagePart.textType:
-            ChatMarkdownView(text: part.text ?? "", isStreaming: isStreaming)
-                .textSelection(.enabled)
-        case ChatMessagePart.toolType:
-            ChatToolRow(part: part)
-        case ChatMessagePart.actionType:
+        switch item {
+        case let .text(_, text):
+            ChatMarkdownView(text: text, isStreaming: isStreaming)
+        case let .steps(group):
+            ChatStepGroupView(group: group, isExpanded: isExpanded)
+        case let .action(_, part):
             ChatActionCard(part: part)
-        case ChatMessagePart.imageType:
-            if let url = part.url {
-                FoodImageView(imageUrl: url)
-                    .frame(width: 120, height: 120)
-                    .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
-            }
-        default:
-            EmptyView()
+        case let .image(_, url):
+            FoodImageView(imageUrl: url)
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
+        case let .notice(notice):
+            ChatNoticeRow(notice: notice, onNewChat: onNewChat)
         }
     }
 }
 
-/// A tool call as a quiet status line, with the server's label ("Logging
-/// food") and, for a failed call, its message.
-struct ChatToolRow: View {
-    let part: ChatMessagePart
+/// A quiet copy icon under a finished answer, with a full touch target that
+/// does not push the transcript apart. A tap copies the answer as it reads
+/// (`ChatCopyText`), turns the icon into a check for a moment and says so.
+struct ChatCopyButton: View {
+    let message: ChatMessage
 
-    private enum Phase {
-        case running
-        case done
-        case failed
-    }
-
-    private var phase: Phase {
-        switch part.status {
-        case "running"?: .running
-        case "error"?: .failed
-        default: .done
-        }
-    }
-
-    private var label: String {
-        part.label ?? part.name ?? ""
-    }
-
-    private var phaseLabel: String {
-        switch phase {
-        case .running: L10n.chatToolRunning
-        case .done: L10n.chatToolDone
-        case .failed: L10n.chatToolFailed
-        }
-    }
-
-    private var doneSymbol: String {
-        switch part.name {
-        case "web_search"?, "web_fetch"?: "globe"
-        default: "checkmark.circle"
-        }
-    }
+    @State private var copiedAt: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                icon
-                    .frame(width: 16, height: 16)
-                Text(label)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
-            }
-            if phase == .failed, let summary = part.summary, !summary.isEmpty {
-                Text(summary)
-                    .ledgerType(.label)
-                    .foregroundStyle(Ledger.secondary)
-                    .padding(.leading, 24)
+        Button(action: copy) {
+            Image(systemName: copiedAt == nil ? "doc.on.doc" : "checkmark")
+                .font(.ledger(.subheadline))
+                .foregroundStyle(Ledger.secondary)
+                .frame(width: Ledger.Metric.touchTarget, height: Ledger.Metric.touchTarget, alignment: .leading)
+        }
+        .buttonStyle(.ledgerPress)
+        .padding(.vertical, -10)
+        .accessibilityLabel(copiedAt == nil ? L10n.chatCopyMessage : L10n.chatCopied)
+        .task(id: copiedAt) {
+            guard copiedAt != nil else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(1500))
+                copiedAt = nil
+            } catch {
+                ErrorReporter.capture(error, context: ["operation": "chatCopyConfirmation"])
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label + ", " + phaseLabel)
-        .accessibilityValue(part.summary ?? "")
     }
 
-    @ViewBuilder
-    private var icon: some View {
-        switch phase {
-        case .running:
-            ProgressView()
-                .controlSize(.mini)
-        case .done:
-            Image(systemName: doneSymbol)
-                .font(.ledger(.footnote, weight: .medium))
-                .foregroundStyle(Ledger.tertiary)
-        case .failed:
-            Image(systemName: "exclamationmark.triangle")
-                .font(.ledger(.footnote, weight: .medium))
-                .foregroundStyle(Ledger.warning)
-        }
+    private func copy() {
+        UIPasteboard.general.string = ChatCopyText.text(for: message)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        AccessibilityNotification.Announcement(L10n.chatCopied).post()
+        copiedAt = Date()
     }
 }
 
@@ -310,8 +317,9 @@ private struct ChatPendingFailure: View {
     }
 }
 
-/// "Thinking…" while the run works on something the transcript does not show
-/// yet: before the first part, and between a finished tool call and the next.
+/// "Thinking…" (or queued, reconnecting) while the run works on something the
+/// transcript does not show yet: before the first part, or after a decided
+/// confirmation. Between two tool calls the step row keeps its own spinner.
 struct ChatThinkingRow: View {
     let text: String
 

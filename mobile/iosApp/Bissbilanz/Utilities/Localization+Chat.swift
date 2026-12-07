@@ -167,6 +167,46 @@ extension L10n {
         localized("chat_copy", en: "Copy", de: "Kopieren")
     }
 
+    static var chatCopyMessage: String {
+        localized("chat_copy_message", en: "Copy message", de: "Nachricht kopieren")
+    }
+
+    static var chatCopied: String {
+        localized("chat_copied", en: "Copied", de: "Kopiert")
+    }
+
+    static var chatSelectText: String {
+        localized("chat_select_text", en: "Select text", de: "Text auswählen")
+    }
+
+    static func chatSteps(_ count: Int) -> String {
+        localized(
+            "chat_steps",
+            en: count == 1 ? "1 step" : "\(count) steps",
+            de: count == 1 ? "1 Schritt" : "\(count) Schritte"
+        )
+    }
+
+    static func chatStepsFailed(_ count: Int) -> String {
+        localized("chat_steps_failed", en: "\(count) failed", de: "\(count) fehlgeschlagen")
+    }
+
+    static func chatStepTimes(_ count: Int) -> String {
+        localized(
+            "chat_step_times",
+            en: count == 1 ? "once" : "\(count) times",
+            de: count == 1 ? "einmal" : "\(count)-mal"
+        )
+    }
+
+    static var chatStepsExpanded: String {
+        localized("chat_steps_expanded", en: "Expanded", de: "Ausgeklappt")
+    }
+
+    static var chatStepsCollapsed: String {
+        localized("chat_steps_collapsed", en: "Collapsed", de: "Eingeklappt")
+    }
+
     static var chatToolRunning: String {
         localized("chat_tool_running", en: "In progress", de: "Läuft")
     }
