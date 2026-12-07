@@ -54,7 +54,7 @@ private struct ChatUserMessage: View {
                 }
             }
             if !text.isEmpty {
-                ChatUserBubble(text: text)
+                ChatUserBubble(text: text, copyText: ChatCopyText.text(for: message))
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -72,9 +72,11 @@ private struct ChatUserMessage: View {
 }
 
 /// The user's words as the one raised block of the transcript: raised fill,
-/// radius 12, ink text. A long press offers Copy and Select text.
+/// radius 12, ink text. A long press offers Copy and Select text, of
+/// `copyText` when the message has its own (`ChatCopyText`).
 struct ChatUserBubble: View {
     let text: String
+    var copyText: String?
 
     var body: some View {
         Text(text)
@@ -87,10 +89,10 @@ struct ChatUserBubble: View {
                 .contextMenuPreview,
                 RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous)
             )
-            .chatCopyMenu { text }
+            .chatCopyMenu { copyText ?? text }
             .accessibilityLabel(L10n.chatYou + ": " + text)
             .accessibilityAction(named: L10n.chatCopy) {
-                UIPasteboard.general.string = text
+                UIPasteboard.general.string = copyText ?? text
             }
     }
 }

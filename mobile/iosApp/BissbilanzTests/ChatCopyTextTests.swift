@@ -64,6 +64,18 @@ struct ChatCopyTextTests {
             == "Top foods:\n\n• Greek yogurt: 31 g\n• Lunch\n  ◦ Salad\n1. First\n2. Second\n\nAfter")
     }
 
+    @Test("Two lists keep the blank line between them; a continuation joins its item as on screen")
+    func separateLists() {
+        let markdown = "- Oats\n- Milk\n\n- Rice\n  cooked\n\n1. Weigh\n2. Log"
+        #expect(ChatCopyText.plain(markdown: markdown) == "• Oats\n• Milk\n\n• Rice cooked\n\n1. Weigh\n2. Log")
+    }
+
+    @Test("An image reads as its text with its address")
+    func images() {
+        #expect(ChatCopyText.inline("See ![Oats](https://example.com/oats.png).")
+            == "See Oats (https://example.com/oats.png).")
+    }
+
     @Test("Tables become rows of tab-separated cells")
     func tables() {
         let markdown = "Per day:\n| Day | kcal |\n|-----|-----:|\n| **Mon** | 2105 |\n| Tue | 1'980 |"
@@ -103,8 +115,9 @@ struct ChatCopyTextTests {
         ])
         #expect(ChatCopyText.text(for: answer) == "Let me check.\n\nDone: 2 entries.")
 
-        let question = Self.message(role: "user", [Self.text("Log **2** eggs"), Self.text("and toast")])
-        #expect(ChatCopyText.text(for: question) == "Log **2** eggs\nand toast")
+        let typed = [Self.text("Log **2** eggs"), Self.text(" "), Self.text("and toast\n")]
+        let question = Self.message(role: "user", typed)
+        #expect(ChatCopyText.text(for: question) == "Log **2** eggs\n\nand toast")
     }
 
     @Test("A message with text can be copied once it no longer streams in")

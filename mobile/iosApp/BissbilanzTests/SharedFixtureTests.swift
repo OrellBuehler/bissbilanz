@@ -610,8 +610,10 @@ struct SharedFixtureTests {
 
     // MARK: - Chat steps
 
-    /// `working` is a run writing the answer now (`ChatMessageActivity.streaming`); the fixture
-    /// keys a group without the message id the app puts in front.
+    /// `working` is a run writing the answer now (`ChatMessageActivity.streaming`); an answer in
+    /// progress that is not worked on is read as waiting for a confirmation, where a step still
+    /// marked running runs on (Kotlin's rule; iOS also knows a run that is over, `settled`). The
+    /// fixture keys a group without the message id the app puts in front.
     @Test("Chat step groups match the shared fixtures")
     func chatSteps() throws {
         let failures = try SharedFixtures.check("chat-steps") { fixtureCase in
@@ -626,7 +628,7 @@ struct SharedFixtureTests {
                 reason: input["reason"] as? String,
                 parts: SharedFixtures.decode([ChatMessagePart].self, from: input["parts"] ?? [Any]())
             )
-            let activity: ChatMessageActivity = (input["working"] as? Bool) == true ? .streaming : .settled
+            let activity: ChatMessageActivity = (input["working"] as? Bool) == true ? .streaming : .waiting
             let items = ChatMessageLayout.items(for: message, activity: activity).map(Self.chatStepsItem)
             return ["items": items]
         }

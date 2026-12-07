@@ -17,9 +17,12 @@ enum ChatMessageActivity: Equatable, Sendable {
     /// The run is writing the message now.
     case streaming
 
-    /// The last message, in progress, of a run that is still active.
+    /// The answer, in progress, of a run that is still active: the one the
+    /// run names, or the last message while it names none yet.
     static func of(_ message: ChatMessage, isLast: Bool, run: ChatRun?) -> ChatMessageActivity {
-        guard isLast, message.isInProgress, let run, run.isActive else { return .settled }
+        guard message.isInProgress, let run, run.isActive,
+              run.assistantMessageId.map({ $0 == message.id }) ?? isLast
+        else { return .settled }
         return run.status == ChatRunStatus.awaitingConfirmation ? .waiting : .streaming
     }
 }

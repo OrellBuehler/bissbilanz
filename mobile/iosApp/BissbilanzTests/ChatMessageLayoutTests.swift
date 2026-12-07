@@ -245,6 +245,10 @@ struct ChatMessageLayoutTests {
         var finished = answer
         finished.status = "completed"
         #expect(ChatMessageActivity.of(finished, isLast: true, run: running) == .settled)
+        let named = ChatRun(id: "r", assistantMessageId: "m", status: ChatRunStatus.running)
+        let other = ChatRun(id: "r", assistantMessageId: "other", status: ChatRunStatus.running)
+        #expect(ChatMessageActivity.of(answer, isLast: false, run: named) == .streaming)
+        #expect(ChatMessageActivity.of(answer, isLast: true, run: other) == .settled)
     }
 
     @Test("A failed step marks the group until a later step of the same tool succeeds; its line stays")

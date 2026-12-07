@@ -1,18 +1,21 @@
 import Foundation
 
-/// A chat message as plain text for the pasteboard. The user's words go as
-/// typed. An answer goes as it reads on screen: no Markdown markers, headings,
-/// paragraphs and quotes as blocks with a blank line between them, list items
-/// on their own lines with the markers the screen shows, tables as rows of
-/// tab-separated cells, code as written, a link's address after its text, and
-/// every number as written. Tool steps, cards and notices are not part of it.
+/// A chat message as plain text for the pasteboard, as Android copies it. The
+/// user's words go as typed. An answer goes as it reads on screen: no Markdown
+/// markers, headings, paragraphs and quotes as blocks with a blank line
+/// between them, list items on their own lines with the markers the screen
+/// shows (a blank line between two lists), tables as rows of tab-separated
+/// cells, code as written, a link's or an image's address after its text, and
+/// every number as written. Text parts are joined by a blank line; tool steps,
+/// cards and notices are not part of it.
 enum ChatCopyText {
     static func text(for message: ChatMessage) -> String {
-        let texts = message.parts.filter { $0.type == ChatMessagePart.textType }.compactMap(\.text)
-        if message.isFromUser {
-            return texts.joined(separator: "\n")
-        }
-        return texts.map { plain(markdown: $0) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let texts = message.parts
+            .filter { $0.type == ChatMessagePart.textType }
+            .compactMap(\.text)
+            .filter { text in text.contains { !$0.isWhitespace } }
+        let pieces = message.isFromUser ? texts : texts.map { plain(markdown: $0) }
+        return pieces.filter { !$0.isEmpty }.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// A message with text that is not blank and no longer streams in. An
@@ -27,7 +30,8 @@ enum ChatCopyText {
     static func plain(markdown: String) -> String {
         var output = ""
         var afterListItem = false
-        for block in ChatMarkdown.blocks(markdown) {
+        let (blocks, listStarts) = ChatMarkdown.parse(markdown)
+        for (index, block) in blocks.enumerated() {
             var piece = ""
             var isListItem = false
             switch block {
@@ -47,7 +51,7 @@ enum ChatCopyText {
             }
             if !piece.isEmpty {
                 if !output.isEmpty {
-                    output += isListItem && afterListItem ? "\n" : "\n\n"
+                    output += isListItem && afterListItem && !listStarts.contains(index) ? "\n" : "\n\n"
                 }
                 output += piece
             }
@@ -56,8 +60,8 @@ enum ChatCopyText {
         return output
     }
 
-    /// Inline Markdown as the text it shows. A written link keeps its web
-    /// address in brackets after its text, unless the text is the address.
+    /// Inline Markdown as the text it shows. A written link or image keeps its
+    /// web address in brackets after its text, unless the text is the address.
     static func inline(_ markdown: String) -> String {
         let parsed = ChatMarkdown.parsedInline(markdown)
         var result = ""
@@ -65,9 +69,10 @@ enum ChatCopyText {
         var linkText = ""
         for run in parsed.runs {
             let piece = String(parsed[run.range].characters)
-            if run.link != link {
+            let target = run.link ?? run.imageURL
+            if target != link {
                 result += address(of: link, after: linkText)
-                link = run.link
+                link = target
                 linkText = ""
             }
             result += piece
