@@ -11,6 +11,9 @@ struct ChatMessageView: View {
     /// The step groups open on this screen, by `ChatStepGroup.id`.
     var expandedSteps: Binding<Set<String>> = .constant([])
     var onNewChat: () -> Void
+    /// "Try again" under the notice, for the failed answer the chat ends with
+    /// (`ChatRetry`); nil everywhere else.
+    var onRetry: (() -> Void)?
 
     var body: some View {
         if message.isFromUser {
@@ -20,7 +23,8 @@ struct ChatMessageView: View {
                 message: message,
                 activity: activity,
                 expandedSteps: expandedSteps,
-                onNewChat: onNewChat
+                onNewChat: onNewChat,
+                onRetry: onRetry
             )
         }
     }
@@ -124,6 +128,7 @@ private struct ChatAssistantMessage: View {
     let activity: ChatMessageActivity
     let expandedSteps: Binding<Set<String>>
     var onNewChat: () -> Void
+    var onRetry: (() -> Void)?
 
     private static let previewMargin: CGFloat = 12
 
@@ -137,7 +142,8 @@ private struct ChatAssistantMessage: View {
                     item: item,
                     isStreaming: isStreaming && item.partIndex == message.parts.count - 1,
                     isExpanded: expansion(of: item.id),
-                    onNewChat: onNewChat
+                    onNewChat: onNewChat,
+                    onRetry: onRetry
                 )
             }
             if canCopy {
@@ -175,6 +181,7 @@ private struct ChatMessageItemView: View {
     let isStreaming: Bool
     let isExpanded: Binding<Bool>
     var onNewChat: () -> Void
+    var onRetry: (() -> Void)?
 
     var body: some View {
         switch item {
@@ -189,7 +196,7 @@ private struct ChatMessageItemView: View {
                 .frame(width: 120, height: 120)
                 .clipShape(RoundedRectangle(cornerRadius: Ledger.Radius.large, style: .continuous))
         case let .notice(notice):
-            ChatNoticeRow(notice: notice, onNewChat: onNewChat)
+            ChatNoticeRow(notice: notice, onNewChat: onNewChat, onRetry: onRetry)
         }
     }
 }

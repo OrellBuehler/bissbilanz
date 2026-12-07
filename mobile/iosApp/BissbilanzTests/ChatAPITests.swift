@@ -506,6 +506,36 @@ struct ChatAPITests {
         #expect(store.transcript.messages.map(\.id) == [Fixture.userMessageId])
     }
 
+    @Test("Try again asks in a new message, once, and leaves the composer's draft and photos alone")
+    func retryAnswer() async throws {
+        let harness = try RepositoryHarness()
+        var failed = Fixture.finalMessage
+        failed.status = "failed"
+        failed.reason = "api_error"
+        harness.stub("GET", Self.detailPath, json: try Self.detail(messages: [Fixture.userMessage, failed], lastSeq: 13))
+        harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"), delayMs: 200)
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        store.setDraft("half a thought", for: Self.conversationId)
+        store.setAttachments([UIImage()], for: Self.conversationId)
+
+        store.retryAnswer(in: Self.conversationId, contextDate: "2026-11-18")
+        store.retryAnswer(in: Self.conversationId, contextDate: "2026-11-18")
+        #expect(store.pending.count == 1)
+        await Self.waitUntil { store.pending.isEmpty }
+
+        let bodies = harness.recordedBodies("POST", Self.messagesPath)
+        #expect(bodies.count == 1)
+        let sent = try JSONDecoder().decode(ChatMessageCreate.self, from: try #require(bodies.first))
+        #expect(["Please try again.", "Bitte versuch es noch einmal."].contains(sent.text))
+        #expect(sent.imageFilenames == nil)
+        #expect(sent.context?.date == "2026-11-18")
+        #expect(sent.id != Fixture.userMessageId)
+        #expect(store.draft(for: Self.conversationId) == "half a thought")
+        #expect(store.attachments(for: Self.conversationId).count == 1)
+        #expect(harness.recordedRequests.filter { $0.hasPrefix("POST") } == ["POST \(Self.messagesPath)"])
+    }
+
     @Test("Only one message of a chat is on its way at a time")
     func isSending() async throws {
         let harness = try RepositoryHarness()

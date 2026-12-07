@@ -189,10 +189,13 @@ struct ChatUnavailableBanner: View {
     }
 }
 
-/// A run's end or a request's failure, with "New chat" when the chat is full.
+/// A run's end or a request's failure, with "New chat" when the chat is full
+/// and "Try again" when given `onRetry` (the failed answer the chat ends
+/// with, `ChatRetry`).
 struct ChatNoticeRow: View {
     let notice: ChatNotice
     var onNewChat: (() -> Void)?
+    var onRetry: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -210,6 +213,10 @@ struct ChatNoticeRow: View {
                 Button(L10n.chatNewChat, action: onNewChat)
                     .buttonStyle(.ledgerSecondary)
                     .controlSize(.small)
+            } else if let onRetry {
+                Button(L10n.chatTryAgain, action: onRetry)
+                    .buttonStyle(.ledgerSecondary)
+                    .accessibilityHint(L10n.chatTryAgainHint)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -179,7 +179,8 @@ struct ChatConversationView: View {
                 message: message,
                 activity: ChatMessageActivity.of(message, isLast: message.id == messages.last?.id, run: activeRun),
                 expandedSteps: $expandedSteps,
-                onNewChat: { startNewChat(after: message) }
+                onNewChat: { startNewChat(after: message) },
+                onRetry: retryAction(for: message)
             )
         }
         ForEach(pending) { message in
@@ -312,6 +313,24 @@ struct ChatConversationView: View {
         isNearBottom = true
         scrollToBottom += 1
         store.send(text: text, images: images, in: route.id, contextDate: contextDate())
+    }
+
+    /// "Try again" for the failed answer the chat ends with, once nothing runs
+    /// or is on its way (`ChatRetry`).
+    private func retryAction(for message: ChatMessage) -> (() -> Void)? {
+        let offers = ChatRetry.offersRetry(
+            message,
+            isLast: message.id == messages.last?.id,
+            run: activeRun,
+            hasPending: !pending.isEmpty,
+            canSend: canCompose
+        )
+        guard offers else { return nil }
+        return {
+            isNearBottom = true
+            scrollToBottom += 1
+            store.retryAnswer(in: route.id, contextDate: contextDate())
+        }
     }
 
     private func select(_ suggestion: ChatSuggestion) {

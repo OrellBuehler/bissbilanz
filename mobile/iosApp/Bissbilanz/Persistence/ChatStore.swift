@@ -878,8 +878,26 @@ final class ChatStore {
     /// Shows the message at once and sends it. Online only: a failure stays on
     /// screen with a retry that reuses the same message id.
     func send(text: String, images: [UIImage], in conversationId: String, contextDate: String?) {
+        guard enqueue(text: text, images: images, in: conversationId, contextDate: contextDate) else { return }
+        setDraft("", for: conversationId)
+        attachmentDrafts[conversationId] = nil
+    }
+
+    /// "Try again" on the failed answer the chat ends with (`ChatRetry`): asks
+    /// in a message of its own, sent like any other, so a failed send of it
+    /// has the usual retry. The failed turn stays on the server with its
+    /// photos, so nothing is uploaded again, and the composer keeps its draft.
+    func retryAnswer(in conversationId: String, contextDate: String?) {
+        guard !pending.contains(where: { $0.conversationId == conversationId }) else { return }
+        enqueue(text: L10n.chatRetryPrompt, images: [], in: conversationId, contextDate: contextDate)
+    }
+
+    @discardableResult
+    private func enqueue(text: String, images: [UIImage], in conversationId: String, contextDate: String?) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !appMode.isLocal, !trimmed.isEmpty, ChatLimits.length(trimmed) <= ChatLimits.maxTextLength else { return }
+        guard !appMode.isLocal, !trimmed.isEmpty, ChatLimits.length(trimmed) <= ChatLimits.maxTextLength else {
+            return false
+        }
         let message = ChatPendingMessage(
             id: UUID(),
             messageId: UUID().uuidString.lowercased(),
@@ -896,9 +914,8 @@ final class ChatStore {
         )
         pending.append(message)
         notice = nil
-        setDraft("", for: conversationId)
-        attachmentDrafts[conversationId] = nil
         Task { await deliver(message.id) }
+        return true
     }
 
     func retry(_ localId: UUID) {
