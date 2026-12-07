@@ -227,7 +227,7 @@ final class EntryRepository {
 
     @discardableResult
     func createEntry(_ create: EntryCreate, food: Food? = nil, recipe: Recipe? = nil) async throws -> Entry {
-        var create = create
+        var create = create.stampingEatenAt()
         if let foodId = create.foodId { create.foodId = TempIdMap.resolved(foodId) }
         if let recipeId = create.recipeId { create.recipeId = TempIdMap.resolved(recipeId) }
         let food = food.map { resolvedFood($0) }

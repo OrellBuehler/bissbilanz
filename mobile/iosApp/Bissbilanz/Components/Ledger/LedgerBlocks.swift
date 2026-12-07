@@ -148,6 +148,12 @@ struct LedgerSectionStatus: View {
 /// Label left (with an optional 13 secondary suffix such as "1.2×"), mono value
 /// right in the secondary colour, hairline below. Tappable rows keep this look:
 /// wrap them in a `Button` with `.buttonStyle(.ledgerPress)`.
+///
+/// A group of rows can line up a second figure before the value (`figure`,
+/// the time on Today's meal rows): it and the value then sit in columns as
+/// wide as the group's widest (`LedgerRowFigure.widest`, `valueWidest`), and a
+/// row without one keeps its column. At the accessibility sizes the figure
+/// goes under the label instead, which keeps its room.
 struct LedgerRow: View {
     let label: String
     var suffix: String?
@@ -158,37 +164,110 @@ struct LedgerRow: View {
     var labelType: LedgerType = .bodyDense
     var valueType: LedgerType = .rowValue
     var showsDivider = true
+    var figure: LedgerRowFigure?
+    var valueWidest: String?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
+
+    private var figureUnderLabel: Bool {
+        figure != nil && dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var spokenLabel: String {
+        let name = [label, suffix].compactMap { $0 }.joined(separator: " ")
+        guard let text = figure?.text else { return name }
+        return "\(name), \(text)"
+    }
 
     var body: some View {
         LedgerLabelValueLayout {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(label)
-                    .ledgerType(labelType)
-                    .foregroundStyle(labelColor)
-                    .lineLimit(2)
-                if let suffix, !suffix.isEmpty {
-                    Text(ChatNumberStyle.styled(suffix, type: .label))
-                        .ledgerType(.label)
-                        .foregroundStyle(Ledger.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value)
-                .ledgerType(valueType)
-                .foregroundStyle(valueColor)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(2)
+            labelColumn
+                .frame(maxWidth: .infinity, alignment: .leading)
+            valueColumn
         }
         .padding(.vertical, 8)
         .frame(minHeight: minHeight * scale)
         .ledgerDivider(showsDivider)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([label, suffix].compactMap { $0 }.joined(separator: " "))
+        .accessibilityLabel(spokenLabel)
         .accessibilityValue(value)
+    }
+
+    @ViewBuilder private var labelColumn: some View {
+        if figureUnderLabel, let figure, let text = figure.text {
+            VStack(alignment: .leading, spacing: 2) {
+                labelLine
+                Text(text)
+                    .ledgerType(valueType)
+                    .foregroundStyle(figure.color)
+            }
+        } else {
+            labelLine
+        }
+    }
+
+    private var labelLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label)
+                .ledgerType(labelType)
+                .foregroundStyle(labelColor)
+                .lineLimit(2)
+            if let suffix, !suffix.isEmpty {
+                Text(ChatNumberStyle.styled(suffix, type: .label))
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+
+    @ViewBuilder private var valueColumn: some View {
+        if figure == nil, valueWidest == nil {
+            Text(value)
+                .ledgerType(valueType)
+                .foregroundStyle(valueColor)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+        } else {
+            HStack(spacing: 12) {
+                if let figure, !figureUnderLabel {
+                    LedgerRowColumn(text: figure.text, widest: figure.widest, type: valueType)
+                        .foregroundStyle(figure.color)
+                }
+                LedgerRowColumn(text: value, widest: valueWidest ?? value, type: valueType)
+                    .foregroundStyle(valueColor)
+            }
+        }
+    }
+}
+
+/// The second figure of a `LedgerRow`. `widest` is the longest text any row of
+/// the group can show ("00:00"); `text` nil leaves the column empty.
+struct LedgerRowFigure {
+    let text: String?
+    let widest: String
+    var color: Color = Ledger.secondary
+}
+
+/// A one-line figure right aligned in a column as wide as `widest`.
+private struct LedgerRowColumn: View {
+    let text: String?
+    let widest: String
+    let type: LedgerType
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Text(widest)
+                .hidden()
+            if let text {
+                Text(text)
+            }
+        }
+        .ledgerType(type)
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 

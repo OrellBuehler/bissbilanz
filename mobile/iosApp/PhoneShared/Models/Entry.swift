@@ -81,10 +81,15 @@ struct Entry: Codable, Identifiable {
         return DateFormatting.timeString(from: loggedAt)
     }
 
-    /// The 24-hour time of `loggedAt` ("07:30") for the Today rows, or `nil`
-    /// when unknown.
+    /// The 24-hour time of `loggedAt` ("07:30") for the Today rows, in
+    /// `calendar`'s zone. `nil` when unknown, and when it falls on another day
+    /// than the entry's `date`: that is not when it was eaten but when it
+    /// reached the server (an upload without `eatenAt` takes the upload's
+    /// time) or when a past day was filled in.
     func loggedClockTime(calendar: Calendar = .current) -> String? {
-        loggedAt.map { DateFormatting.clockTime(from: $0, calendar: calendar) }
+        guard let loggedAt else { return nil }
+        if let date, DateFormatting.isoDay(of: loggedAt, calendar: calendar) != date { return nil }
+        return DateFormatting.clockTime(from: loggedAt, calendar: calendar)
     }
 }
 
@@ -103,6 +108,17 @@ struct EntryCreate: Codable {
     var quickFiber: Double?
     var quickNutrients: [String: Double]?
     var eatenAt: String?
+
+    /// An entry logged for today carries the moment it was logged as its
+    /// `eatenAt`: without one the server takes the time the upload arrives,
+    /// which for an entry made offline can be hours later. Another day, and
+    /// an `eatenAt` already set, stay as they are.
+    func stampingEatenAt(at now: Date = AppClock.now, calendar: Calendar = .current) -> EntryCreate {
+        guard eatenAt == nil, date == DateFormatting.isoDay(of: now, calendar: calendar) else { return self }
+        var stamped = self
+        stamped.eatenAt = DateFormatting.isoDateTimeString(from: now)
+        return stamped
+    }
 }
 
 /// Partial PATCH body for `/api/entries/{id}`.

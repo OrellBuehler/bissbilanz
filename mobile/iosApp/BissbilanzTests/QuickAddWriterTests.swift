@@ -32,6 +32,12 @@ struct QuickAddWriterTests {
         #expect(queued.count == 1)
         #expect(queued.first?.type == "create_entry")
         #expect(queued.first?.affectedId == entry.id)
+        guard case let .createEntry(body, _)? = queued.first?.operation() else {
+            Issue.record("expected a createEntry operation")
+            return
+        }
+        #expect(body.eatenAt != nil)
+        #expect(body.eatenAt == entry.eatenAt)
     }
 
     @Test("Writes the entry locally without queueing in Local mode")

@@ -82,6 +82,33 @@ struct RepositoryTests {
         #expect(harness.recordedRequests.isEmpty)
     }
 
+    @Test("An entry logged for today carries its time in the queued upload; another day's does not")
+    func entryCreateStampsEatenAtForToday() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.entryRepository
+        let today = DateFormatting.today
+
+        let now = try await repo.createEntry(EntryCreate(foodId: "f1", mealType: "lunch", servings: 1, date: today))
+        let past = try await repo.createEntry(EntryCreate(foodId: "f1", mealType: "lunch", servings: 1, date: "2026-06-01"))
+        let picked = try await repo.createEntry(EntryCreate(
+            foodId: "f1", mealType: "lunch", servings: 1, date: today, eatenAt: "2026-06-01T06:30:00Z"
+        ))
+
+        let bodies = harness.syncManager.queuedRows().compactMap { row -> EntryCreate? in
+            guard case let .createEntry(body, _)? = row.operation() else { return nil }
+            return body
+        }
+        #expect(bodies.count == 3)
+        let stamped = try #require(now.eatenAt)
+        let instant = try #require(DateFormatting.isoDateTime(from: stamped))
+        #expect(DateFormatting.isoDay(of: instant) == today)
+        #expect(bodies.first?.eatenAt == stamped)
+        #expect(past.eatenAt == nil)
+        #expect(bodies.dropFirst().first?.eatenAt == nil)
+        #expect(picked.eatenAt == "2026-06-01T06:30:00Z")
+        #expect(bodies.last?.eatenAt == "2026-06-01T06:30:00Z")
+    }
+
     @Test("Drained entry create replaces the temp row with the merged server record")
     func entryCreateDrainReplacesTempRow() async throws {
         let harness = try RepositoryHarness()

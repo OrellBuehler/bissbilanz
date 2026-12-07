@@ -58,6 +58,15 @@ enum DateFormatting {
         return String(format: "%02d:%02d", clock.hour ?? 0, clock.minute ?? 0)
     }
 
+    /// The "yyyy-MM-dd" day `date` falls on in `calendar`'s zone, counted in
+    /// the Gregorian calendar whatever the device's own, as entry dates are.
+    static func isoDay(of date: Date, calendar: Calendar = .current) -> String {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let day = gregorian.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
     /// A picked time-of-day placed on a picked day, as the UTC ISO-8601 `eatenAt`
     /// wire value. Seconds are zeroed so a re-save doesn't nudge the timestamp.
     /// `nil` when the two can't be combined — the caller then leaves `eatenAt`
