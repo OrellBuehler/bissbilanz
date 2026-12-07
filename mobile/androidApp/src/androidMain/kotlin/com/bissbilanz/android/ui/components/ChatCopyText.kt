@@ -14,6 +14,9 @@ import com.bissbilanz.chat.ChatRole
  * table as tab-separated rows, as browsers copy one. Tool steps and confirmations are left out.
  */
 object ChatCopyText {
+    /** Whether [message] has any text to copy; cheap enough for every composition, unlike [of]. */
+    fun canCopy(message: ChatMessage): Boolean = message.parts.any { it.type == ChatPartType.TEXT && !it.text.isNullOrBlank() }
+
     fun of(message: ChatMessage): String {
         val texts = message.parts.filter { it.type == ChatPartType.TEXT }.mapNotNull { it.text?.takeIf { text -> text.isNotBlank() } }
         val plain = if (message.role == ChatRole.USER) texts else texts.map(::plain)
@@ -23,7 +26,7 @@ object ChatCopyText {
     fun plain(markdown: String): String =
         MarkdownTables
             .split(markdown)
-            .joinToString("\n\n") { segment ->
+            .map { segment ->
                 when (segment) {
                     is MdSegment.Text -> blocks(Markdown.parse(segment.markdown))
                     is MdSegment.Table ->
@@ -31,14 +34,17 @@ object ChatCopyText {
                             row.joinToString("\t") { inline(Markdown.inline(it)) }
                         }
                 }
-            }.trim()
+            }.filter { it.isNotEmpty() }
+            .joinToString("\n\n")
+            .trim()
 
     private fun blocks(blocks: List<MdBlock>): String =
         buildString {
             var previous: MdBlock? = null
             blocks.forEach { block ->
                 val text = block(block) ?: return@forEach
-                if (previous != null) append(if (previous is MdBlock.ListItem && block is MdBlock.ListItem) "\n" else "\n\n")
+                val sameList = previous is MdBlock.ListItem && block is MdBlock.ListItem && !block.afterBlankLine
+                if (previous != null) append(if (sameList) "\n" else "\n\n")
                 append(text)
                 previous = block
             }
@@ -48,7 +54,10 @@ object ChatCopyText {
         when (block) {
             is MdBlock.Paragraph -> inline(block.spans)
             is MdBlock.Heading -> inline(block.spans)
-            is MdBlock.ListItem -> "  ".repeat(block.depth) + (block.number?.let { "$it. " } ?: "• ") + inline(block.spans)
+            is MdBlock.ListItem -> {
+                val marker = "  ".repeat(block.depth) + (block.number?.let { "$it. " } ?: "• ")
+                marker + inline(block.spans).replace("\n", "\n" + " ".repeat(marker.length))
+            }
             is MdBlock.Quote -> inline(block.spans)
             is MdBlock.Code -> block.text
             MdBlock.Rule -> null

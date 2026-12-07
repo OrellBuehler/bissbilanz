@@ -60,6 +60,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -261,7 +262,7 @@ private fun AssistantBlock(content: @Composable () -> Unit) {
  */
 @Composable
 private fun UserBlock(
-    copyText: String,
+    copyText: (() -> String)?,
     copy: (String, Boolean) -> Unit,
     selectable: Boolean = false,
     onSelectText: (() -> Unit)? = null,
@@ -309,7 +310,8 @@ private fun UserMessageBlock(
     onOpenPhoto: (List<String>, Int) -> Unit,
 ) {
     var selectable by rememberSaveable { mutableStateOf(false) }
-    UserBlock(remember(message) { ChatCopyText.of(message) }, copy, selectable, onSelectText = { selectable = true }) {
+    val copyText = if (remember(message) { ChatCopyText.canCopy(message) }) ({ ChatCopyText.of(message) }) else null
+    UserBlock(copyText, copy, selectable, onSelectText = { selectable = true }) {
         if (photos.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 photos.forEachIndexed { index, url ->
@@ -347,55 +349,60 @@ private fun Selectable(
 }
 
 /**
- * A long-press on [content] opens a menu at the finger: "Copy" puts [copyText] on the clipboard,
- * "Select text" (with [onSelectText]) makes the text [selectable], after which a long-press
- * selects a word instead. Nothing to copy, no menu.
+ * A long-press on [content] opens a menu at the finger: "Copy" puts [copyText] (built on the tap)
+ * on the clipboard, "Select text" (with [onSelectText]) makes the text [selectable], after which
+ * a long-press selects a word instead. Nothing to copy, no menu; [content] stays where it is
+ * either way, so a text that becomes copyable keeps its scroll and focus.
  */
 @Composable
 private fun MessageMenu(
-    copyText: String,
+    copyText: (() -> String)?,
     copy: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     selectable: Boolean = false,
     onSelectText: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if (copyText.isBlank()) {
-        Box(modifier) { content() }
-        return
-    }
     var menuOpen by remember { mutableStateOf(false) }
     var menuAt by remember { mutableStateOf(Offset.Zero) }
     val haptic = rememberHaptic()
     val actionsLabel = stringResource(R.string.chat_more_actions)
+    val canCopy = copyText != null
+    LaunchedEffect(canCopy) { if (!canCopy) menuOpen = false }
     Box(
         modifier =
-            modifier
-                .pointerInput(selectable) {
-                    if (!selectable) {
-                        detectTapGestures(onLongPress = {
-                            haptic(HapticFeedbackType.LongPress)
-                            menuAt = it
-                            menuOpen = true
-                        })
-                    }
-                }.semantics(mergeDescendants = true) {
-                    onLongClick(actionsLabel) {
-                        menuAt = Offset.Zero
-                        menuOpen = true
-                        true
-                    }
+            modifier.then(
+                if (canCopy) {
+                    Modifier
+                        .pointerInput(selectable) {
+                            if (!selectable) {
+                                detectTapGestures(onLongPress = {
+                                    haptic(HapticFeedbackType.LongPress)
+                                    menuAt = it
+                                    menuOpen = true
+                                })
+                            }
+                        }.semantics(mergeDescendants = true) {
+                            onLongClick(actionsLabel) {
+                                menuAt = Offset.Zero
+                                menuOpen = true
+                                true
+                            }
+                        }
+                } else {
+                    Modifier
                 },
+            ),
     ) {
         content()
         Box(modifier = Modifier.offset { IntOffset(menuAt.x.roundToInt(), menuAt.y.roundToInt()) }) {
-            LedgerDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            LedgerDropdownMenu(expanded = menuOpen && copyText != null, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.chat_copy)) },
                     leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                     onClick = {
                         menuOpen = false
-                        copy(copyText, true)
+                        copyText?.let { copy(it(), true) }
                     },
                     colors = ledgerMenuItemColors(),
                 )
@@ -428,9 +435,11 @@ private fun AssistantMessage(
 ) {
     val runActive = activeRun != null && activeRun.id == message.runId
     val inProgress = message.status == ChatStatus.IN_PROGRESS
-    val items = remember(message) { ChatTurn.items(message) }
-    // Copied once it is finished: a streaming answer is not what it will say.
-    val copyText = remember(message) { if (inProgress) "" else ChatCopyText.of(message) }
+    val working = runActive && ChatStatus.isWorking(activeRun.status)
+    val items = remember(message, working) { ChatTurn.items(message, working) }
+    // Not while the run is still writing it; an answer waiting for a confirmation can be copied.
+    val canCopy = remember(message, working) { !(inProgress && working) && ChatCopyText.canCopy(message) }
+    val copyText = if (canCopy) ({ ChatCopyText.of(message) }) else null
     var selectable by rememberSaveable { mutableStateOf(false) }
     AssistantBlock {
         items.forEach { item ->
@@ -456,25 +465,25 @@ private fun AssistantMessage(
                 }
             }
         }
-        val lastIsRunningTool =
-            message.parts.lastOrNull()?.let { it.type == ChatPartType.TOOL && it.status == ChatStatus.TOOL_RUNNING } == true
-        if (inProgress && runActive && ChatStatus.isWorking(activeRun.status) && !lastIsRunningTool) ThinkingRow()
-        if (copyText.isNotBlank()) CopyMessageButton { copy(copyText, false) }
+        // Steps at the end run until the next part arrives (ChatTurn), so they need no second indicator.
+        if (inProgress && working && items.lastOrNull() !is ChatTurnItem.Steps) ThinkingRow()
+        if (copyText != null) CopyMessageButton { copy(copyText(), false) }
     }
 }
 
 /**
- * The quiet copy button under a finished answer (48dp, the icon on the text's edge). After a
- * tap it shows a check for a moment, which TalkBack reads as "Copied"; from Android 13 the
- * system confirms the copy itself, so there is no snackbar.
+ * The quiet copy button under an answer the run is not writing (48dp, the icon on the text's
+ * edge). After a tap it shows a check for a moment (a second tap starts the moment again);
+ * TalkBack reads the focused button's new state, "Copied". From Android 13 the system confirms
+ * the copy itself, so there is no snackbar.
  */
 @Composable
 private fun CopyMessageButton(onCopy: () -> Unit) {
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
+    var copies by remember { mutableIntStateOf(0) }
+    LaunchedEffect(copies) {
+        if (copies > 0) {
             delay(COPIED_MILLIS)
-            copied = false
+            copies = 0
         }
     }
     val haptic = rememberHaptic()
@@ -483,20 +492,17 @@ private fun CopyMessageButton(onCopy: () -> Unit) {
         onClick = {
             haptic(HapticFeedbackType.LongPress)
             onCopy()
-            copied = true
+            copies++
         },
         modifier =
             Modifier
                 .offset(x = -((CopyButtonSize - CopyIconSize) / 2))
                 .size(CopyButtonSize)
-                .semantics {
-                    liveRegion = LiveRegionMode.Polite
-                    if (copied) stateDescription = copiedLabel
-                },
+                .semantics { if (copies > 0) stateDescription = copiedLabel },
         colors = IconButtonDefaults.iconButtonColors(contentColor = Ledger.colors.secondary),
     ) {
         Icon(
-            if (copied) Icons.Default.Check else Icons.Outlined.ContentCopy,
+            if (copies > 0) Icons.Default.Check else Icons.Outlined.ContentCopy,
             contentDescription = stringResource(R.string.chat_copy_message),
             modifier = Modifier.size(CopyIconSize),
         )
@@ -513,14 +519,15 @@ private fun SmallSpinner(color: Color = Ledger.colors.secondary) {
     CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = color)
 }
 
+/** As tall as a step row, the spinner where a step's icon sits, so the first step takes its place without a jump. */
 @Composable
 private fun ThinkingRow() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.heightIn(min = StepRowHeight).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
-        SmallSpinner()
+        StepIcon(ChatStepState.RUNNING)
         Text(stringResource(R.string.chat_thinking), style = Ledger.type.label, color = Ledger.colors.secondary)
     }
 }
@@ -822,7 +829,7 @@ private fun OutgoingMessage(
     onNewChat: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        UserBlock(message.text, copy) {
+        UserBlock(message.text.takeIf { it.isNotBlank() }?.let { text -> { text } }, copy) {
             if (message.photos.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     message.photos.forEach { LocalPhotoThumb(it, size = 72) }

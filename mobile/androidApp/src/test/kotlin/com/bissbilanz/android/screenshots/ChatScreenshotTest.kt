@@ -54,7 +54,7 @@ class ChatScreenshotTest {
         val answer: String,
         val logQuestion: String,
         val failure: String,
-        val logged: String,
+        val reply: String,
     )
 
     private val english =
@@ -66,7 +66,7 @@ class ChatScreenshotTest {
             answer = "**Oats** have almost five times the protein of rice:\n\n- Oats: 13.2 g per 100 g\n- Rice: 2.7 g per 100 g",
             logQuestion = "Log 60 g oats for breakfast",
             failure = "The amount must be more than 0.",
-            logged = "Logged 60 g oats to Breakfast: 233 kcal, 7.9 g protein.",
+            reply = "I could not log it yet. Did you mean 60 g? That is 233 kcal and 7.9 g protein.",
         )
 
     private val german =
@@ -80,7 +80,7 @@ class ChatScreenshotTest {
                     "- Haferflocken: 13,2 g pro 100 g\n- Reis: 2,7 g pro 100 g",
             logQuestion = "Trage 60 g Haferflocken zum Frühstück ein",
             failure = "Die Menge muss grösser als 0 sein.",
-            logged = "60 g Haferflocken zum Frühstück eingetragen: 233 kcal, 7,9 g Protein.",
+            reply = "Ich konnte es noch nicht eintragen. Meintest du 60 g? Das sind 233 kcal und 7,9 g Protein.",
         )
 
     private fun conversation(labels: Labels): List<ChatMessage> =
@@ -94,9 +94,9 @@ class ChatScreenshotTest {
                 "assistant",
                 listOf(
                     tool(labels.foods),
+                    tool(labels.usda),
                     tool(labels.log, status = "error", summary = labels.failure),
-                    tool(labels.log),
-                    text(labels.logged),
+                    text(labels.reply),
                 ),
             ),
         )

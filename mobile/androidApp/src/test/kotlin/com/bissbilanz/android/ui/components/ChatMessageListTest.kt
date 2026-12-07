@@ -60,7 +60,7 @@ class ChatMessageListTest {
         label: String,
         status: String = "ok",
         summary: String? = null,
-    ) = ChatMessagePart(type = "tool", name = "search_foods", label = label, status = status, summary = summary)
+    ) = ChatMessagePart(type = "tool", name = label.lowercase().replace(' ', '_'), label = label, status = status, summary = summary)
 
     private fun answer(
         vararg parts: ChatMessagePart,
@@ -70,6 +70,7 @@ class ChatMessageListTest {
     private val lookups = List(3) { tool(foods) } + List(8) { tool(usda) }
 
     private var shown by mutableStateOf(emptyList<ChatMessage>())
+    private var shownRun by mutableStateOf<ChatRun?>(null)
 
     private fun show(
         vararg messages: ChatMessage,
@@ -77,12 +78,13 @@ class ChatMessageListTest {
         restoration: StateRestorationTester? = null,
     ) {
         shown = messages.toList()
+        shownRun = activeRun
         val content: @Composable () -> Unit = {
             BissbilanzTheme {
                 ChatMessageList(
-                    rows = chatRows(shown, emptyList(), activeRun),
+                    rows = chatRows(shown, emptyList(), shownRun),
                     listState = rememberLazyListState(),
-                    activeRun = activeRun,
+                    activeRun = shownRun,
                     deciding = emptySet(),
                     onApprove = {},
                     onReject = {},
@@ -144,6 +146,57 @@ class ChatMessageListTest {
 
         assertEquals(48.dp, single)
         assertEquals(single, stepRow("2 steps").assert(hasText(usda)).getUnclippedBoundsInRoot().height)
+    }
+
+    @Test
+    fun aDoneStepAtTheEndKeepsRunningWhileTheRunWorks() {
+        show(answer(status = "in_progress"), activeRun = run("running", "c1"))
+        assertEquals(48.dp, compose.onNodeWithText("Thinking…").getUnclippedBoundsInRoot().height)
+
+        shown = listOf(answer(tool(foods), status = "in_progress"))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Thinking…").assertDoesNotExist()
+        val row = compose.onNode(hasText(foods) and hasState("In progress"))
+        assertEquals(48.dp, row.getUnclippedBoundsInRoot().height)
+
+        shown = listOf(answer(tool(foods), tool(usda), status = "in_progress"))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Thinking…").assertDoesNotExist()
+        assertEquals(
+            48.dp,
+            stepRow("2 steps")
+                .assert(hasText(usda))
+                .assert(hasState("Collapsed, In progress"))
+                .getUnclippedBoundsInRoot()
+                .height,
+        )
+
+        shownRun = run("awaiting_confirmation", "c1")
+        compose.waitForIdle()
+
+        stepRow("2 steps").assert(hasState("Collapsed, Done"))
+    }
+
+    @Test
+    fun anUnfoldedRunningGroupStaysUnfoldedAsItFinishes() {
+        show(answer(tool(foods), tool(usda, status = "running"), status = "in_progress"), activeRun = run("running", "c1"))
+        stepRow("2 steps").performClick()
+        compose.waitForIdle()
+        stepRow("2 steps").assert(hasState("Expanded, In progress"))
+
+        shown = listOf(answer(tool(foods), tool(usda), tool(usda, status = "running"), status = "in_progress"))
+        compose.waitForIdle()
+        stepRow("3 steps").assert(hasState("Expanded, In progress"))
+        compose.onNodeWithText("×2").assertExists()
+
+        shown = listOf(answer(tool(foods), tool(usda), tool(usda), text("Done.")))
+        shownRun = null
+        compose.waitForIdle()
+
+        stepRow("3 steps").assert(hasState("Expanded, Done"))
+        compose.onNodeWithText("×2").assertExists()
     }
 
     @Test
@@ -212,6 +265,44 @@ class ChatMessageListTest {
         compose.waitForIdle()
 
         compose.onNodeWithContentDescription("Copy message").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun aSecondTapStartsTheCheckAgain() {
+        show(answer(text("Oats.")))
+        val button = compose.onNodeWithContentDescription("Copy message")
+
+        compose.mainClock.autoAdvance = false
+        button.performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        button.performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        button.assert(hasState("Copied"))
+
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        button.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun anAnswerWaitingForAConfirmationCanBeCopied() {
+        val card = ChatMessagePart(type = "action", actionId = "a1", label = "Deleting an entry", status = "pending")
+        show(answer(text("I will delete the oats."), card, status = "in_progress"), activeRun = run("awaiting_confirmation", "c1"))
+
+        compose.onNodeWithContentDescription("Copy message").performClick()
+        compose.waitForIdle()
+
+        assertEquals("I will delete the oats.", clipboardText())
+
+        shownRun = run("running", "c1")
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Copy message").assertDoesNotExist()
     }
 
     @Test

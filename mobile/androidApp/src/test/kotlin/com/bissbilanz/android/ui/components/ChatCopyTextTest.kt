@@ -5,6 +5,8 @@ import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.api.generated.model.ChatMessagePart
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ChatCopyTextTest {
     @Test
@@ -21,6 +23,31 @@ class ChatCopyTextTest {
             "Breakfast:\nfor today\n\n• Oats 224 kcal\n• Yogurt\n  • Greek\n1. First\n2. Second\n\nThat's it.",
             ChatCopyText.plain(markdown),
         )
+    }
+
+    @Test
+    fun aListAfterABlankLineKeepsItAndContinuationLinesStayUnderTheirItem() {
+        val markdown = "- **Oats** 224 kcal\n  per 100 g\n- Milk\n\n9. Ninth\n10. Tenth\n    and last"
+
+        assertEquals(
+            "• Oats 224 kcal\n  per 100 g\n• Milk\n\n9. Ninth\n10. Tenth\n    and last",
+            ChatCopyText.plain(markdown),
+        )
+    }
+
+    @Test
+    fun textReadsAsTypedWhateverItsAlphabet() {
+        assertEquals("Müesli 🥣 mit Äpfeln – 3½ Stück 👍", ChatCopyText.plain("Müesli 🥣 mit **Äpfeln** – 3½ Stück 👍"))
+        assertEquals("Type **bold** for bold.", ChatCopyText.plain("Type `**bold**` for bold."))
+        assertEquals(
+            "Very bold and italic with bold inside",
+            ChatCopyText.plain("***Very*** **bold *and* italic** *with **bold** inside*"),
+        )
+    }
+
+    @Test
+    fun anImageCopiesAsItsLink() {
+        assertEquals("Chart: protein (https://example.com/p.png)", ChatCopyText.plain("Chart: ![protein](https://example.com/p.png)"))
     }
 
     @Test
@@ -43,6 +70,10 @@ class ChatCopyTextTest {
         val markdown = "Today:\n\n| Food | kcal |\n|---|--:|\n| Oats | 389 |\n| **Rice** | 130 |\n\nAll logged."
 
         assertEquals("Today:\n\nFood\tkcal\nOats\t389\nRice\t130\n\nAll logged.", ChatCopyText.plain(markdown))
+        assertEquals(
+            "a\tb\n1\t2\n\nc\td\n3\t4",
+            ChatCopyText.plain("| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n| c | d |\n|---|---|\n| 3 | 4 |"),
+        )
     }
 
     @Test
@@ -62,7 +93,10 @@ class ChatCopyTextTest {
             )
 
         assertEquals("Oats: 389 kcal\n\n• Logged", ChatCopyText.of(answer))
-        assertEquals("", ChatCopyText.of(message("a2", "c1", "assistant", listOf(ChatMessagePart(type = "tool", label = "x")))))
+        assertTrue(ChatCopyText.canCopy(answer))
+        val toolsOnly = message("a2", "c1", "assistant", listOf(ChatMessagePart(type = "tool", label = "x"), text(" \n")))
+        assertEquals("", ChatCopyText.of(toolsOnly))
+        assertFalse(ChatCopyText.canCopy(toolsOnly))
     }
 
     @Test
