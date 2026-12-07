@@ -553,26 +553,69 @@ describe('callClaude against the SDK boundary', () => {
 		expect(sentry.captureException).not.toHaveBeenCalled();
 	});
 
-	test('reports non-retryable errors without request details', async () => {
+	test('reports non-retryable errors with the scrubbed API message and no request details', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () =>
 				Response.json(
 					{
 						type: 'error',
-						error: { type: 'invalid_request_error', message: `${KEY} private prompt` }
+						error: {
+							type: 'invalid_request_error',
+							message: `${KEY} messages.2.content.0.text: unexpected "private prompt"`
+						}
 					},
 					{ status: 400 }
 				)
 			)
 		);
 		const mod = await load(true);
-		await expect(call(mod)).rejects.toMatchObject({ kind: 'invalid_request', retryable: false });
+		const error = await call(mod).catch((e: unknown) => e);
+		expect(error).toMatchObject({ kind: 'invalid_request', retryable: false });
+		expect(JSON.stringify(error)).not.toContain('messages.2');
 		expect(sentry.captureException).toHaveBeenCalledTimes(1);
-		const reported = sentry.captureException.mock.calls[0]![0] as Error;
-		expect(reported.message).toBe('Claude API error: invalid_request (400)');
+		const [reported, context] = sentry.captureException.mock.calls[0]!;
+		expect((reported as Error).message).toBe('Claude API error: invalid_request (400)');
+		expect(context).toEqual({
+			tags: expect.any(Object),
+			extra: {
+				apiErrorType: 'invalid_request_error',
+				apiErrorMessage: 'sk-… messages.2.content.0.text: unexpected "…"'
+			}
+		});
 		expect(JSON.stringify(sentry.captureException.mock.calls)).not.toContain(KEY);
 		expect(JSON.stringify(sentry.captureException.mock.calls)).not.toContain('private prompt');
+	});
+
+	test('names the scrubbed API message of an expected rejection in its breadcrumb', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json(
+					{
+						type: 'error',
+						error: {
+							type: 'invalid_request_error',
+							message: 'prompt is too long: 5 tokens > 1 maximum'
+						}
+					},
+					{ status: 400 }
+				)
+			)
+		);
+		const mod = await load(true);
+		await expect(call(mod, { expectedRejection: () => true })).rejects.toMatchObject({
+			topic: 'prompt_too_long'
+		});
+		expect(sentry.captureException).not.toHaveBeenCalled();
+		expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
+			expect.objectContaining({
+				data: expect.objectContaining({
+					apiErrorType: 'invalid_request_error',
+					apiErrorMessage: 'prompt is too long: 5 tokens > 1 maximum'
+				})
+			})
+		);
 	});
 
 	test('treats a missing client as never sent and charges nothing', async () => {

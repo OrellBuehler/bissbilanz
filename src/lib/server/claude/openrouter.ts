@@ -5,6 +5,7 @@ import type { CatalogEntry } from './catalog-cache';
 import {
 	ClaudeAbortedError,
 	ClaudeApiError,
+	apiErrorDetail,
 	type ClaudeApiErrorKind,
 	type ClaudeApiErrorTopic
 } from './errors';
@@ -287,7 +288,8 @@ function errorFromBody(
 		requestId: requestId ?? (typeof parsed.request_id === 'string' ? parsed.request_id : undefined),
 		retryable,
 		topic,
-		retryAfterMs: retryable ? retryAfterMs(headers) : undefined
+		retryAfterMs: retryable ? retryAfterMs(headers) : undefined,
+		detail: apiErrorDetail(parsed)
 	});
 }
 

@@ -11,8 +11,10 @@ struct ChatComposerSeed: Equatable {
 
 /// The message box: multi-line text, photos (camera or library, within the
 /// per-message and per-conversation caps), and Send — or Stop while the
-/// assistant is answering. The text and photos are kept per conversation in
-/// the store, so leaving the screen keeps the draft.
+/// assistant is answering, or the microphone while the box is empty and voice
+/// input is offered (the heard text lands in the box, sent with Send). The
+/// text and photos are kept per conversation in the store, so leaving the
+/// screen keeps the draft.
 struct ChatComposer: View {
     let conversationId: String
     let isEnabled: Bool
@@ -33,6 +35,7 @@ struct ChatComposer: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showPhotoPicker = false
     @State private var showCamera = false
+    @State private var voice = VoiceInputController()
     @FocusState private var isFocused: Bool
 
     private var trimmed: String {
@@ -59,10 +62,17 @@ struct ChatComposer: View {
         isAnswering || (isWaiting && trimmed.isEmpty)
     }
 
+    private var showsMicrophone: Bool {
+        voice.isOffered && isEnabled && trimmed.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !images.isEmpty {
                 attachmentStrip
+            }
+            if voice.phase != .idle {
+                VoiceInputPanel(voice: voice, bleeds: false)
             }
             HStack(alignment: .bottom, spacing: 8) {
                 attachButton
@@ -86,6 +96,7 @@ struct ChatComposer: View {
         }
         .onChange(of: text) { _, newValue in
             store.setDraft(newValue, for: conversationId)
+            voice.dismissFailure()
         }
         .onChange(of: images) { _, newValue in
             store.setAttachments(newValue, for: conversationId)
@@ -103,6 +114,8 @@ struct ChatComposer: View {
             guard !items.isEmpty else { return }
             loadPhotos(items)
         }
+        .task { await voice.refreshAvailability() }
+        .onDisappear { voice.cancel() }
         .photosPicker(
             isPresented: $showPhotoPicker,
             selection: $pickerItems,
@@ -178,6 +191,10 @@ struct ChatComposer: View {
             .buttonStyle(.ledgerPress)
             .disabled(isStopping)
             .accessibilityLabel(isStopping ? L10n.chatStopping : L10n.chatStop)
+        } else if showsMicrophone {
+            VoiceInputMicButton(voice: voice) { heard in
+                text = VoiceTranscript.join(text, heard)
+            }
         } else {
             Button(action: send) {
                 ChatComposerActionGlyph(systemImage: "arrow.up")

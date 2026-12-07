@@ -55,7 +55,7 @@ import {
 } from './executor';
 import { finalizeRun, finalizeRunInTx } from './finalize';
 import { toChatLocale } from './labels';
-import { buildUserContent } from './prompt';
+import { buildUserContent, wellFormedText } from './prompt';
 import {
 	deleteConversationRow,
 	getActiveRun,
@@ -343,6 +343,7 @@ export async function postMessage(
 			(await transcriptSize(getDB(), conversationId)).imageBytes > 0;
 		if (photos) throw new ChatRequestError('images_unsupported');
 	}
+	const text = wellFormedText(input.text);
 	const images = await readImages(userId, input.imageFilenames ?? []);
 	const window = await dailyWindow(userId);
 	if (window.count >= MAX_CHAT_MESSAGES_PER_DAY) {
@@ -373,7 +374,7 @@ export async function postMessage(
 	let outcome;
 	try {
 		for (const image of images) copies.push(await writeUploadFile(image.bytes));
-		const content = buildUserContent(input.text, copies, {
+		const content = buildUserContent(text, copies, {
 			now: new Date(),
 			timeZone,
 			viewedDate: context.date,
@@ -383,7 +384,7 @@ export async function postMessage(
 		const imageUrls = copies.map((filename) => `/uploads/${filename}`);
 		const parts: ChatPart[] = [
 			...imageUrls.map((url): ChatPart => ({ type: 'image', url })),
-			{ type: 'text', text: input.text }
+			{ type: 'text', text }
 		];
 		outcome = await getDB().transaction(async (tx) => {
 			const [locked] = await tx
@@ -459,7 +460,7 @@ export async function postMessage(
 				.set({
 					lastMessageAt: sql`now()`,
 					updatedAt: sql`now()`,
-					...(locked.title === null ? { title: autoTitle(input.text) } : {})
+					...(locked.title === null ? { title: autoTitle(text) } : {})
 				})
 				.where(eq(chatConversations.id, conversationId));
 			const view = { ...serializeMessage(message!), runId: run!.id };
