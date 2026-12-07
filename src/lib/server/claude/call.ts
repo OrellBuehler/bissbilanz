@@ -17,6 +17,8 @@ import {
 	ClaudeApiError,
 	ClaudeGateError,
 	ClaudeProcessorChangedError,
+	apiErrorDetail,
+	apiErrorExtra,
 	type ClaudeApiErrorKind,
 	type ClaudeApiErrorTopic
 } from './errors';
@@ -267,7 +269,8 @@ export function mapSdkError(error: unknown): ClaudeApiError | ClaudeAbortedError
 			requestId: e?.requestID ?? undefined,
 			retryable,
 			topic: errorTopic(e),
-			retryAfterMs: retryable ? retryAfterMs(e?.headers) : undefined
+			retryAfterMs: retryable ? retryAfterMs(e?.headers) : undefined,
+			detail: apiErrorDetail(e?.error)
 		});
 	if (error instanceof Anthropic.APIConnectionTimeoutError) return api('timeout', true, error);
 	if (error instanceof Anthropic.APIConnectionError) return api('connection', true, error);
@@ -493,7 +496,13 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 					category: 'claude',
 					level: 'info',
 					message: 'Claude call rejected as expected',
-					data: { kind: mapped.kind, status: mapped.status ?? 0, model, provider }
+					data: {
+						kind: mapped.kind,
+						status: mapped.status ?? 0,
+						model,
+						provider,
+						...apiErrorExtra(mapped)
+					}
 				});
 			} else if (mapped.topic === 'refusal') {
 				Sentry.captureMessage('Claude refused a request', {
@@ -508,7 +517,10 @@ export async function callClaude(options: ClaudeCallOptions): Promise<Anthropic.
 						requestId: mapped.requestId,
 						retryable: false
 					}),
-					{ tags: { model, ...providerTag(provider) } }
+					{
+						tags: { model, ...providerTag(provider) },
+						...(mapped.detail ? { extra: apiErrorExtra(mapped) } : {})
+					}
 				);
 			}
 		}

@@ -155,9 +155,12 @@ export function chatToolDefinitions(tools: McpToolInfo[]): Anthropic.Tool[] {
 		}));
 }
 
+// Never cuts between the two halves of a surrogate pair (an emoji): a lone half is not valid text.
 export function truncate(text: string, max = TOOL_RESULT_MAX_CHARS): string {
 	if (text.length <= max) return text;
-	return `${text.slice(0, max)}\n[truncated: ${text.length - max} more characters. Ask for less, e.g. a narrower date range or a smaller limit.]`;
+	const last = text.charCodeAt(max - 1);
+	const end = last >= 0xd800 && last <= 0xdbff ? max - 1 : max;
+	return `${text.slice(0, end)}\n[truncated: ${text.length - end} more characters. Ask for less, e.g. a narrower date range or a smaller limit.]`;
 }
 
 export type FormattedToolResult = {

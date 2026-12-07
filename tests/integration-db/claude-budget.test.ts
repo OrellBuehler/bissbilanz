@@ -234,7 +234,7 @@ describe('reservation and settlement', () => {
 
 	it('records an API error as failed at zero cost and maps it without request details', async () => {
 		const user = await seedUser(db);
-		const secret = `${TEST_API_KEY} user said: secret lunch`;
+		const secret = `${TEST_API_KEY} messages.0.content.0.text: input_value='secret lunch'`;
 		callModule.setClaudeClientForTests(
 			createFakeClaude([
 				new Anthropic.BadRequestError(
@@ -256,6 +256,12 @@ describe('reservation and settlement', () => {
 		expect(captured).not.toContain(TEST_API_KEY);
 		expect(captured).not.toContain('secret lunch');
 		expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(Sentry.captureException).mock.calls[0]![1]).toMatchObject({
+			extra: {
+				apiErrorType: 'invalid_request_error',
+				apiErrorMessage: 'sk-… messages.0.content.0.text: input_value="…"'
+			}
+		});
 	});
 
 	it('does not report retryable API errors to Sentry as exceptions', async () => {

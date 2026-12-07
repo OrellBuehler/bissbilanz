@@ -21,7 +21,7 @@ import { callClaude } from '../call';
 import { assertClaudeGates } from '../capability';
 import { claudeConfig } from '../config';
 import { CHAT_FEATURE } from '../constants';
-import { ClaudeAbortedError, ClaudeApiError, ClaudeGateError } from '../errors';
+import { ClaudeAbortedError, ClaudeApiError, ClaudeGateError, apiErrorExtra } from '../errors';
 import {
 	acceptWebFetch,
 	isWebFetchAccepted,
@@ -67,11 +67,13 @@ import {
 } from './tools';
 import {
 	appendRaw,
+	currentTurnStart,
 	danglingToolUses,
 	ensurePromptSnapshot,
 	hasReplayableContent,
 	hydrate,
 	loadRaw,
+	repairMessages,
 	storePromptSnapshot,
 	withCacheBreakpoints,
 	withoutWebFetch,
@@ -247,6 +249,7 @@ type RunContext = {
 	container: string | undefined;
 	serverTools: Map<string, { partIndex: number; name: string }>;
 	pendingAction: { callId: string; event: ChatEvent } | null;
+	repaired: boolean;
 	sleep: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 
@@ -741,6 +744,16 @@ const serverToolFailed = (block: { content?: unknown }): boolean => {
 	return typeof content.type === 'string' && content.type.endsWith('_error');
 };
 
+// A server tool called beside client tools runs on a later call, which can be
+// in a run resumed after a confirmation: its part is still running in the message.
+function waitingServerPart(ctx: RunContext, toolUseId: string) {
+	const partIndex = ctx.writer.parts.findIndex(
+		(part) => part.type === 'tool' && part.toolUseId === toolUseId && part.status === 'running'
+	);
+	const part = ctx.writer.parts[partIndex];
+	return part?.type === 'tool' ? { partIndex, name: part.name } : undefined;
+}
+
 /**
  * Web search and fetch run on Anthropic's side within one response; their
  * blocks become tool parts as they stream in, like the diary tools.
@@ -766,7 +779,8 @@ function onServerBlock(ctx: RunContext, block: Anthropic.ContentBlock) {
 		return;
 	}
 	if (!SHOWN_SERVER_RESULTS.has(block.type) || !('tool_use_id' in block)) return;
-	const started = ctx.serverTools.get(block.tool_use_id);
+	const started =
+		ctx.serverTools.get(block.tool_use_id) ?? waitingServerPart(ctx, block.tool_use_id);
 	if (!started) return;
 	ctx.serverTools.delete(block.tool_use_id);
 	ctx.writer.emit({
@@ -796,10 +810,26 @@ const isRetryable = (error: unknown, progress: { streamed: boolean; received: bo
 		(error.kind === 'connection' && !progress.received));
 
 /**
+ * A 400 the API may give a history it cannot take as rebuilt, such as a thinking
+ * block whose prefix changed ("bound to a different conversation"): retrying the
+ * same body fails the same way, so the repair retry sends it without the
+ * earlier thinking.
+ */
+const isHistoryRejection = (error: unknown): error is ClaudeApiError =>
+	error instanceof ClaudeApiError &&
+	error.kind === 'invalid_request' &&
+	error.status === 400 &&
+	(error.topic === undefined || error.topic === 'web_fetch');
+
+/**
  * One model call with up to RETRY_DELAYS_MS.length retries (isRetryable); each
  * try is its own reservation. When the API rejects the web fetch tool, the call
  * is tried once more without it, and only once that succeeds is web fetch
- * dropped (for the conversation and, like the task loop, the process).
+ * dropped (for the conversation and, like the task loop, the process). Once per
+ * run, a 400 about the history gets one more try with the thinking of the turns
+ * before the current one left out (the API requires only the current turn's
+ * thinking while its tool calls are answered), and only once that try succeeds
+ * does the conversation keep replaying it so.
  */
 async function callWithRetries(
 	ctx: RunContext,
@@ -808,16 +838,28 @@ async function callWithRetries(
 ): Promise<Anthropic.Message> {
 	let prompt = ctx.snapshot;
 	let withoutFetch = false;
+	let rejected: ClaudeApiError | null = null;
 	for (let retries = 0; ;) {
 		const progress = { streamed: false, received: false };
 		const declaresFetch = prompt.tools.some(isWebFetchTool);
 		const mayDropFetch = declaresFetch && !continuation && !isWebFetchAccepted();
-		const { messages, imageCount } = await hydrate(
+		const turnStart = currentTurnStart(ctx.raw);
+		const mayRepair = !ctx.repaired && turnStart > prompt.fromPosition;
+		const hydrated = await hydrate(
 			ctx.userId,
 			[...ctx.raw, ...paused],
 			ctx.images,
 			prompt.fromPosition
 		);
+		const { messages, repairs } = repairMessages(hydrated.messages);
+		if (repairs.length > 0) {
+			Sentry.addBreadcrumb({
+				category: 'chat',
+				level: 'info',
+				message: 'Chat history repaired before the call',
+				data: { repairs }
+			});
+		}
 		const request = withCacheBreakpoints(prompt, messages);
 		ctx.writer.endText();
 		let response: Anthropic.Message;
@@ -828,11 +870,13 @@ async function callWithRetries(
 				model: ctx.model,
 				chatConversationId: ctx.conversationId,
 				params: { ...request, ...(ctx.container ? { container: ctx.container } : {}) },
-				imageCount,
+				imageCount: hydrated.imageCount,
 				maxTokens: CHAT_MAX_TOKENS,
 				signal: ctx.signal,
 				expectedRejection: (error) =>
-					isPromptTooLong(error) || (mayDropFetch && isWebFetchRejection(error)),
+					isPromptTooLong(error) ||
+					(mayDropFetch && isWebFetchRejection(error)) ||
+					(mayRepair && isHistoryRejection(error)),
 				stream: {
 					onText: (delta) => {
 						progress.streamed = true;
@@ -853,6 +897,12 @@ async function callWithRetries(
 				withoutFetch = true;
 				continue;
 			}
+			if (mayRepair && !progress.streamed && isHistoryRejection(error)) {
+				ctx.repaired = true;
+				rejected = error;
+				prompt = { ...prompt, fromPosition: turnStart };
+				continue;
+			}
 			const delay = RETRY_DELAYS_MS[retries++];
 			if (!isRetryable(error, progress) || delay === undefined) throw error;
 			const asked = error instanceof ClaudeApiError ? (error.retryAfterMs ?? 0) : 0;
@@ -861,23 +911,33 @@ async function callWithRetries(
 			continue;
 		}
 		if (declaresFetch) acceptWebFetch();
-		if (withoutFetch) await dropWebFetch(ctx, prompt);
+		if (withoutFetch && rejectWebFetch()) {
+			Sentry.captureMessage(
+				'The API rejected a chat request with web fetch; web fetch is off until the next restart',
+				{ level: 'warning', tags: { job: 'chat-run' }, extra: { model: ctx.model } }
+			);
+		}
+		if (rejected) {
+			Sentry.captureMessage(
+				'The API rejected a rebuilt chat history; it went through without the earlier thinking',
+				{
+					level: 'warning',
+					tags: { job: 'chat-run', model: ctx.model },
+					extra: { ...apiErrorExtra(rejected), repairs }
+				}
+			);
+		}
+		if (prompt !== ctx.snapshot) await replayFrom(ctx, prompt);
 		return response;
 	}
 }
 
 /**
- * A call without web fetch succeeded where the same call with it was rejected:
- * the conversation replays the prompt without it from here on (thinking before
- * this point is no longer sent), and the process stops offering it.
+ * A call went through with another prompt than the stored one (without web
+ * fetch, or replayed without the thinking before fromPosition): the
+ * conversation replays that prompt from here on.
  */
-async function dropWebFetch(ctx: RunContext, prompt: RunContext['snapshot']) {
-	if (rejectWebFetch()) {
-		Sentry.captureMessage(
-			'The API rejected a chat request with web fetch; web fetch is off until the next restart',
-			{ level: 'warning', tags: { job: 'chat-run' }, extra: { model: ctx.model } }
-		);
-	}
+async function replayFrom(ctx: RunContext, prompt: RunContext['snapshot']) {
 	await storePromptSnapshot(ctx.conversationId, ctx.model, prompt, prompt.fromPosition);
 	ctx.snapshot = prompt;
 	ctx.conversation = {
@@ -916,15 +976,20 @@ async function loop(ctx: RunContext): Promise<LoopOutcome> {
 		if (response.stop_reason === 'model_context_window_exceeded') {
 			return { paused: false, ending: { status: 'failed', reason: 'conversation_too_long' } };
 		}
+		// A server tool called beside client tools waits for their results (stop
+		// reason tool_use): the turn is kept and the client tools answered, and the
+		// API runs the server tool on the next call. Only a turn without client
+		// calls is continued as it is.
+		const callsTools = response.content.some((block) => block.type === 'tool_use');
 		if (
 			response.stop_reason === 'pause_turn' ||
-			(unanswered && response.stop_reason !== 'max_tokens')
+			(unanswered && !callsTools && response.stop_reason !== 'max_tokens')
 		) {
 			paused.push(turn);
 			continue;
 		}
 		if (response.stop_reason === 'max_tokens') {
-			const complete = !unanswered && !response.content.some((block) => block.type === 'tool_use');
+			const complete = !unanswered && !callsTools;
 			if (complete) await persistTurn(ctx, [...paused, turn]);
 			return { paused: false, ending: { status: 'completed', reason: 'output_limit' } };
 		}
@@ -935,10 +1000,14 @@ async function loop(ctx: RunContext): Promise<LoopOutcome> {
 	}
 }
 
-// A turn of only thinking (cut off by max_tokens) is not kept: once a prompt
-// rebuild strips its thinking it would be an empty turn the API rejects.
+// A last turn of only thinking (cut off by max_tokens) is not kept: once a
+// prompt rebuild strips its thinking it would be an empty turn the API rejects.
+// The turns before the last one that says something stay as they were sent,
+// thinking-only ones included: the thinking after them was made with them.
 async function persistTurn(ctx: RunContext, turns: RawMessage[]) {
-	const kept = turns.filter(hasReplayableContent);
+	let end = turns.length;
+	while (end > 0 && !hasReplayableContent(turns[end - 1]!)) end--;
+	const kept = turns.slice(0, end);
 	if (kept.length === 0) return;
 	await fenced(ctx.fence, (tx) => appendRaw(tx, ctx.conversationId, ctx.run.id, kept));
 	ctx.raw.push(...kept);
@@ -1093,6 +1162,7 @@ export async function executeChatRun(runId: string, options: RunOptions): Promis
 			container: undefined,
 			serverTools: new Map(),
 			pendingAction: null,
+			repaired: false,
 			sleep: options.sleep ?? abortableSleep
 		};
 		const outcome = await loop(ctx);

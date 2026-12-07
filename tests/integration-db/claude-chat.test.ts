@@ -30,6 +30,7 @@ import {
 	toolUse,
 	type PoolDB
 } from './claude-helpers';
+import { messagesApiViolations } from '../helpers/messages-api';
 
 vi.mock('@sentry/sveltekit', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@sentry/sveltekit')>()),
@@ -895,15 +896,17 @@ describe('review fixes, second round', () => {
 			const user = await seedUser(db);
 			const conversation = await newConversation(user.id);
 			vi.mocked(Sentry.captureException).mockClear();
-			const fake = fakeClaude([badRequest('messages.1.content.0: invalid signature in thinking')]);
+			const unrelated = badRequest('messages.1.content.0: invalid signature in thinking');
+			const fake = fakeClaude([unrelated, unrelated]);
 			const accepted = await send(user.id, conversation.id);
 			expect(await runOf(accepted.run.id)).toMatchObject({
 				status: 'failed',
 				reason: 'api_error'
 			});
-			expect(fake.calls).toHaveLength(1);
+			expect(fake.calls).toHaveLength(2);
+			expect(toolNames(fake.calls[1]!)).toContain('web_fetch');
 			expect(models.isWebFetchRejected()).toBe(false);
-			expect(Sentry.captureException).toHaveBeenCalled();
+			expect(Sentry.captureException).toHaveBeenCalledTimes(1);
 		} finally {
 			models.resetWebFetchForTests();
 		}
@@ -1506,13 +1509,225 @@ describe('stop reasons', () => {
 		const user = await seedUser(db);
 		const conversation = await newConversation(user.id);
 		const error = new Anthropic.BadRequestError(400, { type: 'error' }, 'bad', new Headers());
-		fakeClaude([error]);
+		const fake = fakeClaude([error, error]);
 		const accepted = await send(user.id, conversation.id);
 		expect(await runOf(accepted.run.id)).toMatchObject({ status: 'failed', reason: 'api_error' });
-		const [usage] = await db.select().from(claudeUsage);
-		expect(usage).toMatchObject({ status: 'failed', costUsd: 0 });
+		expect(fake.calls).toHaveLength(2);
+		const usage = await db.select().from(claudeUsage);
+		expect(usage).toEqual([
+			expect.objectContaining({ status: 'failed', costUsd: 0 }),
+			expect.objectContaining({ status: 'failed', costUsd: 0 })
+		]);
 		const failure = (await eventsOf(conversation.id)).find((event) => event.type === 'error');
 		expect(failure).toMatchObject({ code: 'api_error' });
+	});
+});
+
+describe('a history the API would reject', () => {
+	const rejection = (text: string) =>
+		new Anthropic.BadRequestError(
+			400,
+			{ type: 'error', error: { type: 'invalid_request_error', message: text } },
+			undefined,
+			new Headers()
+		);
+	// Answers like the API: a request that breaks one of its documented rules is a 400.
+	const strict =
+		(response: Anthropic.Message): Step =>
+		(params) => {
+			const [violation] = messagesApiViolations(params.messages);
+			if (violation) throw rejection(violation);
+			return response;
+		};
+	const serverSearch = (id: string) => ({
+		type: 'server_tool_use',
+		id,
+		name: 'web_search',
+		input: { query: 'skyr vitamin b12' }
+	});
+	const searchResult = (id: string) => ({
+		type: 'web_search_tool_result',
+		tool_use_id: id,
+		content: []
+	});
+	const promptFromPosition = async (conversationId: string) => {
+		const [row] = await db
+			.select({ fromPosition: chatConversations.promptFromPosition })
+			.from(chatConversations)
+			.where(eq(chatConversations.id, conversationId));
+		return row!.fromPosition;
+	};
+	const sentBlocks = (params: Anthropic.MessageCreateParamsNonStreaming) =>
+		params.messages.flatMap((turn) =>
+			typeof turn.content === 'string' ? [] : turn.content.map((block) => block.type)
+		);
+
+	it('keeps a conversation going whose stored history breaks the rules, without touching it', async () => {
+		const { appendRaw, MISSING_TOOL_RESULT } = await import('$lib/server/claude/chat/transcript');
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const broken = [
+			{ role: 'user' as const, content: [textBlock('How much B12 is in skyr?')] },
+			{
+				role: 'assistant' as const,
+				content: [
+					thinkingBlock(),
+					serverSearch('srvtoolu_1'),
+					toolUse('search_foods', { query: 'skyr' }, 'toolu_1')
+				]
+			},
+			{
+				role: 'assistant' as const,
+				content: [searchResult('srvtoolu_1'), textBlock('About 1 µg per 100 g.')]
+			}
+		] as unknown as Parameters<typeof appendRaw>[3];
+		await appendRaw(db, conversation.id, null, broken);
+		const stored = await rawOf(conversation.id);
+
+		const fake = fakeClaude([
+			strict(message([textBlock('Here is the rest.')], 'end_turn')),
+			strict(message([textBlock('Sure.')], 'end_turn'))
+		]);
+		const first = await send(user.id, conversation.id, 'and?');
+		expect(await runOf(first.run.id)).toMatchObject({ status: 'completed', reason: null });
+		const second = await send(user.id, conversation.id, 'Thanks');
+		expect(await runOf(second.run.id)).toMatchObject({ status: 'completed', reason: null });
+
+		expect(fake.calls).toHaveLength(2);
+		const answered = fake.calls[0]!.messages[3]!.content as Anthropic.ContentBlockParam[];
+		expect(answered[0]).toMatchObject({
+			type: 'tool_result',
+			tool_use_id: 'toolu_1',
+			content: MISSING_TOOL_RESULT,
+			is_error: true
+		});
+		const raw = await rawOf(conversation.id);
+		expect(raw.slice(0, 3)).toEqual(stored);
+		expect(raw.map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'assistant',
+			'user',
+			'assistant',
+			'user',
+			'assistant'
+		]);
+	});
+
+	it('answers a client tool called beside a server tool and lets the API run the server tool', async () => {
+		const user = await seedUser(db);
+		await seedFood(user.id, { name: 'Skyr' });
+		const conversation = await newConversation(user.id);
+		const search = toolUse('search_foods', { query: 'skyr' });
+		const fake = fakeClaude([
+			strict(message([thinkingBlock(), serverSearch('srvtoolu_1'), search], 'tool_use')),
+			strict(
+				message([searchResult('srvtoolu_1'), textBlock('Skyr has 11 g protein.')], 'end_turn')
+			),
+			strict(message([textBlock('You are welcome.')], 'end_turn'))
+		]);
+		const accepted = await send(user.id, conversation.id, 'Protein and B12 in skyr?');
+		expect(await runOf(accepted.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(2);
+		expect(toolResultsOf(fake.calls[1]!).map((block) => block.tool_use_id)).toEqual([
+			search.id as string
+		]);
+		expect(fake.calls[1]!.messages.at(-1)!.role).toBe('user');
+
+		const [assistant] = await db
+			.select()
+			.from(chatMessages)
+			.where(
+				and(eq(chatMessages.conversationId, conversation.id), eq(chatMessages.role, 'assistant'))
+			);
+		const parts = assistant!.parts as Array<Record<string, unknown>>;
+		expect(parts.map((part) => [part.type, part.name ?? null, part.status ?? null])).toEqual([
+			['tool', 'web_search', 'ok'],
+			['tool', 'search_foods', 'ok'],
+			['text', null, null]
+		]);
+		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'user',
+			'assistant'
+		]);
+
+		const next = await send(user.id, conversation.id, 'Thanks');
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+	});
+
+	it('drops a server tool that never ran when a run failed before it, so the next message works', async () => {
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			strict(
+				message(
+					[thinkingBlock(), serverSearch('srvtoolu_1'), toolUse('search_foods', { query: 'skyr' })],
+					'tool_use'
+				)
+			),
+			rejection('invalid request'),
+			rejection('invalid request'),
+			strict(message([textBlock('Continuing.')], 'end_turn'))
+		]);
+		const failed = await send(user.id, conversation.id, 'Protein and B12 in skyr?');
+		expect(await runOf(failed.run.id)).toMatchObject({ status: 'failed', reason: 'api_error' });
+		expect(await promptFromPosition(conversation.id)).toBe(0);
+		expect((await rawOf(conversation.id)).map((row) => row.role)).toEqual([
+			'user',
+			'assistant',
+			'user'
+		]);
+
+		const next = await send(user.id, conversation.id, 'continue please');
+		expect(await runOf(next.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(fake.calls).toHaveLength(4);
+		expect(sentBlocks(fake.calls[3]!)).not.toContain('server_tool_use');
+		expect(sentBlocks(fake.calls[3]!)).toContain('thinking');
+	});
+
+	it('goes on without the earlier thinking once the API rejects the rebuilt history, and stays so', async () => {
+		const Sentry = await import('@sentry/sveltekit');
+		vi.mocked(Sentry.captureException).mockClear();
+		vi.mocked(Sentry.captureMessage).mockClear();
+		const user = await seedUser(db);
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			message([thinkingBlock(), textBlock('First answer')], 'end_turn'),
+			rejection('messages.1.content.0: Invalid `signature` in `thinking` block'),
+			message([thinkingBlock(), textBlock('Second answer')], 'end_turn'),
+			message([textBlock('Third answer')], 'end_turn')
+		]);
+		await send(user.id, conversation.id, 'First');
+		const second = await send(user.id, conversation.id, 'Second');
+		expect(await runOf(second.run.id)).toMatchObject({ status: 'completed', reason: null });
+		expect(sentBlocks(fake.calls[1]!)).toContain('thinking');
+		expect(sentBlocks(fake.calls[2]!)).not.toContain('thinking');
+		expect(await promptFromPosition(conversation.id)).toBe(3);
+
+		const third = await send(user.id, conversation.id, 'Third');
+		expect(await runOf(third.run.id)).toMatchObject({ status: 'completed', reason: null });
+		const replayed = fake.calls[3]!.messages;
+		expect(sentBlocks({ ...fake.calls[3]!, messages: replayed.slice(0, 3) })).not.toContain(
+			'thinking'
+		);
+		expect(replayed[3]).toMatchObject({
+			role: 'assistant',
+			content: [thinkingBlock(), textBlock('Second answer')]
+		});
+
+		expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
+		expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith(
+			expect.stringContaining('rebuilt chat history'),
+			expect.objectContaining({
+				extra: {
+					apiErrorType: 'invalid_request_error',
+					apiErrorMessage: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+					repairs: []
+				}
+			})
+		);
 	});
 });
 
