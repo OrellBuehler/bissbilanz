@@ -51,6 +51,13 @@ enum DateFormatting {
         timeFormatter.string(from: date)
     }
 
+    /// "07:30": the 24-hour time of `date` in `calendar`'s zone (the device's),
+    /// whatever the region's own convention, so a column of times has one width.
+    static func clockTime(from date: Date, calendar: Calendar = .current) -> String {
+        let clock = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", clock.hour ?? 0, clock.minute ?? 0)
+    }
+
     /// A picked time-of-day placed on a picked day, as the UTC ISO-8601 `eatenAt`
     /// wire value. Seconds are zeroed so a re-save doesn't nudge the timestamp.
     /// `nil` when the two can't be combined — the caller then leaves `eatenAt`

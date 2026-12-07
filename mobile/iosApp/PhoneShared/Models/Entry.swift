@@ -80,6 +80,12 @@ struct Entry: Codable, Identifiable {
         guard let loggedAt else { return nil }
         return DateFormatting.timeString(from: loggedAt)
     }
+
+    /// The 24-hour time of `loggedAt` ("07:30") for the Today rows, or `nil`
+    /// when unknown.
+    func loggedClockTime(calendar: Calendar = .current) -> String? {
+        loggedAt.map { DateFormatting.clockTime(from: $0, calendar: calendar) }
+    }
 }
 
 struct EntryCreate: Codable {

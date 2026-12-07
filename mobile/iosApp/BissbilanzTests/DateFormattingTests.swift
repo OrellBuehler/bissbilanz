@@ -560,3 +560,41 @@ struct EatenAtStringTests {
         #expect(result == expected)
     }
 }
+
+@Suite("Clock Time Tests")
+struct ClockTimeTests {
+    private var zurich: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Zurich") ?? .gmt
+        return calendar
+    }
+
+    private func entry(eatenAt: String?, createdAt: String?) throws -> Entry {
+        var json: [String: Any] = ["id": "e1", "mealType": "Breakfast", "servings": 1, "foodName": "Oats"]
+        if let eatenAt { json["eatenAt"] = eatenAt }
+        if let createdAt { json["createdAt"] = createdAt }
+        return try JSONPatch.decode(Entry.self, from: json)
+    }
+
+    @Test("The clock time is 24-hour with two-digit hours, in the calendar's zone")
+    func clockTimeIs24Hour() throws {
+        let morning = try #require(DateFormatting.isoDateTime(from: "2026-06-10T05:07:00.000Z"))
+        let evening = try #require(DateFormatting.isoDateTime(from: "2026-06-10T19:45:30Z"))
+        let winter = try #require(DateFormatting.isoDateTime(from: "2026-01-15T22:05:00Z"))
+        #expect(DateFormatting.clockTime(from: morning, calendar: zurich) == "07:07")
+        #expect(DateFormatting.clockTime(from: evening, calendar: zurich) == "21:45")
+        #expect(DateFormatting.clockTime(from: winter, calendar: zurich) == "23:05")
+    }
+
+    @Test("An entry's time is when it was eaten, else when it was logged, else none")
+    func entryClockTime() throws {
+        let eaten = try entry(eatenAt: "2026-06-10T10:30:00.000Z", createdAt: "2026-06-10T15:00:00.000Z")
+        let logged = try entry(eatenAt: nil, createdAt: "2026-06-10T15:00:00.000Z")
+        let unknown = try entry(eatenAt: nil, createdAt: nil)
+        let garbage = try entry(eatenAt: "yesterday", createdAt: nil)
+        #expect(eaten.loggedClockTime(calendar: zurich) == "12:30")
+        #expect(logged.loggedClockTime(calendar: zurich) == "17:00")
+        #expect(unknown.loggedClockTime(calendar: zurich) == nil)
+        #expect(garbage.loggedClockTime(calendar: zurich) == nil)
+    }
+}
