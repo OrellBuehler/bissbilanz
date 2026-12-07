@@ -38,6 +38,8 @@ import {
 	ClaudeGateError,
 	type ClaudeApiErrorTopic
 } from '$lib/server/claude/errors';
+import { MISSING_TOOL_RESULT } from '$lib/server/claude/chat/transcript';
+import { messagesApiViolations } from '../../helpers/messages-api';
 import {
 	CLAUDE_MODELS,
 	isWebFetchAccepted,
@@ -1085,8 +1087,8 @@ describe('the loop and its stop reasons', () => {
 		expect(persisted().map((turn) => turn.role)).toEqual(['assistant', 'user', 'assistant']);
 	});
 
-	test('drops a thinking-only turn buffered by pause_turn and persists the answer', async () => {
-		const answer = [text('Done')];
+	test('keeps a thinking-only turn buffered by pause_turn with the answer made after it', async () => {
+		const answer = [thinking(), text('Done')];
 		script(message([thinking()], 'pause_turn'), message(answer));
 		await go();
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
@@ -1094,9 +1096,26 @@ describe('the loop and its stop reasons', () => {
 			role: 'assistant',
 			content: [thinking()]
 		});
-		expect(persisted()).toEqual([{ role: 'assistant', content: answer }]);
+		expect(persisted()).toEqual([
+			{ role: 'assistant', content: [thinking()] },
+			{ role: 'assistant', content: answer }
+		]);
 		expect(h.appendRaw).toHaveBeenCalledTimes(1);
 		expect(finalized()).toEqual([completed]);
+	});
+
+	test('drops thinking-only turns after the last one that says something', async () => {
+		const found = [serverSearch('srv_1'), searchResult('srv_1')];
+		script(
+			message(found, 'pause_turn'),
+			message([thinking()], 'pause_turn'),
+			message([thinking()], 'max_tokens')
+		);
+		await go();
+		expect(persisted()).toEqual([{ role: 'assistant', content: found }]);
+		expect(finalized()).toEqual([
+			{ status: 'completed', reason: 'output_limit', instanceId: 'inst-1' }
+		]);
 	});
 
 	test('keeps a cut-off tool call out of the transcript and never runs it', async () => {
@@ -2954,7 +2973,8 @@ describe('dropping web fetch', () => {
 			'conv-1',
 			'claude-opus-5-5',
 			expect.objectContaining({ fromPosition: 3 }),
-			3
+			3,
+			db
 		);
 		expect(finalized()).toEqual([completed]);
 	});
@@ -3027,9 +3047,10 @@ describe('dropping web fetch', () => {
 	test('lets the call without web fetch decide when the 400 was about something else', async () => {
 		rejectWebFetch();
 		withFetch();
-		script(badRequest(), badRequest());
+		script(badRequest(), badRequest(), message([text('Never asked')]));
 		await go();
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(hydratedFrom()).toEqual([0, 1]);
 		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
 		expect(h.captureMessage).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([failedWith('api_error')]);
@@ -3043,6 +3064,28 @@ describe('dropping web fetch', () => {
 		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
 		expect(isWebFetchRejected()).toBe(false);
 		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('takes a 400 without a topic for the history, not web fetch, while web fetch is not known to fail', async () => {
+		withFetch();
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{ role: 'assistant', content: [thinking(), text('Earlier')] },
+			structuredClone(userTurn)
+		]);
+		script(badRequest(), message([text('Hi')]));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(toolsOf(1)).toContain('web_fetch');
+		expect(h.storePromptSnapshot).toHaveBeenCalledWith(
+			'conv-1',
+			'claude-opus-5-5',
+			fetchSnapshot('snap-f', 3),
+			3,
+			db
+		);
+		expect(isWebFetchRejected()).toBe(false);
+		expect(finalized()).toEqual([completed]);
 	});
 
 	test.each([
@@ -3066,7 +3109,7 @@ describe('dropping web fetch', () => {
 
 	test.each([
 		['a plain error', () => [authFailure(401)], 'api_error'],
-		['another rejection', () => [rejection()], 'api_error'],
+		['another rejection', () => [rejection(), message([text('Never asked')])], 'api_error'],
 		['a prompt that is too long', () => [tooLong()], 'conversation_too_long'],
 		[
 			'rate limits until the retries run out',
@@ -3168,6 +3211,22 @@ describe('dropping web fetch', () => {
 			expect(seen).toEqual([expected({ fetch: true }), expected(), expected()]);
 		});
 
+		test('a 400 about the history only until the run repaired it once', async () => {
+			h.loadRaw.mockImplementation(async () => [
+				structuredClone(userTurn),
+				{ role: 'assistant', content: [thinking(), text('Earlier')] },
+				structuredClone(userTurn)
+			]);
+			const seen: Array<Record<string, boolean>> = [];
+			script(
+				record(seen, badRequest()),
+				record(seen, message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use')),
+				record(seen, message([text('Done')]))
+			);
+			await go();
+			expect(seen).toEqual([expected({ fetch: true, plain: true }), expected(), expected()]);
+		});
+
 		test('also any other 400 once web fetch is known to be dropped', async () => {
 			rejectWebFetch();
 			withFetch();
@@ -3239,7 +3298,7 @@ describe('the new stop reasons', () => {
 			})
 		]
 	])('fails with api_error for %s', async (_name, failure) => {
-		script(failure);
+		script(failure, failure);
 		await go();
 		expect(sleep).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([failedWith('api_error')]);
@@ -3292,5 +3351,421 @@ describe('a provider that declines as an error', () => {
 		expect(h.callClaude).toHaveBeenCalledTimes(1);
 		expect(sleep).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([failedWith('refusal')]);
+	});
+});
+
+describe('a server tool called beside client tools', () => {
+	const mixed = () => [
+		thinking(),
+		serverSearch('srv_1'),
+		toolUse('search_nutrient_database', { query: 'skyr' }, 'toolu_1')
+	];
+	const answer = {
+		type: 'tool_result',
+		tool_use_id: 'toolu_1',
+		content: JSON.stringify({ ok: true })
+	};
+	const requests = () =>
+		h.callClaude.mock.calls.map(([options]) => options.params.messages as Anthropic.MessageParam[]);
+
+	test('answers the client call with tool results only and lets the next call run the server tool', async () => {
+		const ran = [searchResult('srv_1'), text('Done')];
+		script(message(mixed(), 'tool_use'), message(ran));
+		await go();
+		expect(requests().map((messages) => messagesApiViolations(messages))).toEqual([[], []]);
+		expect(mcp.callTool).toHaveBeenCalledWith('search_nutrient_database', { query: 'skyr' });
+		expect(secondRequestMessages().at(-1)).toEqual({
+			role: 'user',
+			content: [{ ...answer, cache_control: EPHEMERAL }]
+		});
+		expect(persisted()).toEqual([
+			{ role: 'assistant', content: mixed() },
+			{ role: 'user', content: [answer] },
+			{ role: 'assistant', content: ran }
+		]);
+		expect(
+			appended().map((event) => [event.type, event.partIndex, event.toolUseId, event.status])
+		).toEqual([
+			['tool_started', 0, 'srv_1', undefined],
+			['tool_started', 1, 'toolu_1', undefined],
+			['tool_finished', 1, 'toolu_1', 'ok'],
+			['tool_finished', 0, 'srv_1', 'ok'],
+			['text_delta', 2, undefined, undefined]
+		]);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('keeps such a turn cut off by max_tokens out of the transcript and runs nothing', async () => {
+		script(message(mixed(), 'max_tokens'));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(h.appendRaw).not.toHaveBeenCalled();
+		expect(mcp.callTool).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([
+			{ status: 'completed', reason: 'output_limit', instanceId: 'inst-1' }
+		]);
+	});
+
+	test('drops the server call that never ran once a new message follows it', async () => {
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{ role: 'assistant', content: mixed() },
+			{ role: 'user', content: [answer] },
+			{ role: 'user', content: [text('careful, it is a new day now')] }
+		]);
+		script(message([text('Noted.')]));
+		await go();
+		const [sent] = requests();
+		expect(messagesApiViolations(sent!)).toEqual([]);
+		expect(sent![1]).toEqual({
+			role: 'assistant',
+			content: [thinking(), toolUse('search_nutrient_database', { query: 'skyr' }, 'toolu_1')]
+		});
+		expect(sent!.slice(2, 3)).toEqual([{ role: 'user', content: [answer] }]);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	const resumedMixedTurn = () => {
+		state.claimed = runRow({ assistantMessageId: ASSISTANT_ID, iterations: 1 });
+		state.resumedMessage = {
+			parts: [
+				{
+					type: 'tool',
+					toolUseId: 'srv_1',
+					name: 'web_search',
+					label: 'Searching the web',
+					status: 'running',
+					summary: null,
+					changed: [],
+					changes: []
+				},
+				{ type: 'action', actionId: 'call-1', toolUseId: 'toolu_1', status: 'approved' }
+			]
+		};
+		state.lookups = [
+			toolCallRow({ actionStatus: 'approved', toolName: 'delete_entry', input: { entryId: 'e1' } })
+		];
+		h.loadRaw.mockResolvedValue([
+			structuredClone(userTurn),
+			{
+				role: 'assistant',
+				content: [serverSearch('srv_1'), toolUse('delete_entry', { entryId: 'e1' }, 'toolu_1')]
+			}
+		]);
+		mcp.callTool.mockResolvedValue(toolOk({ deleted: true }));
+	};
+	const WEB_SEARCH = { type: 'web_search_20250305', name: 'web_search' };
+	const toolsSent = () =>
+		h.callClaude.mock.calls[0]![0].params.tools as Anthropic.MessageCreateParams['tools'];
+
+	test('finishes the server tool part when a run resumed after a confirmation runs it', async () => {
+		resumedMixedTurn();
+		h.ensurePromptSnapshot.mockResolvedValue({
+			...snapshot,
+			tools: [...snapshot.tools, WEB_SEARCH]
+		});
+		script(message([searchResult('srv_1'), text('Deleted.')]));
+		await go();
+		expect(messagesApiViolations(requests()[0]!, toolsSent())).toEqual([]);
+		expect(JSON.stringify(requests()[0])).toContain('srv_1');
+		expect(appended().map((event) => [event.type, event.partIndex])).toEqual([
+			['tool_started', 2],
+			['tool_finished', 2],
+			['tool_finished', 0],
+			['text_delta', 3]
+		]);
+		expect(appended()[2]).toMatchObject({ toolUseId: 'srv_1', name: 'web_search', status: 'ok' });
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('drops the waiting server call when the resumed run no longer offers its tool', async () => {
+		resumedMixedTurn();
+		script(message([text('Deleted.')]));
+		await go();
+		const [sent] = requests();
+		expect(messagesApiViolations(sent!, toolsSent())).toEqual([]);
+		expect(sent![1]).toEqual({
+			role: 'assistant',
+			content: [toolUse('delete_entry', { entryId: 'e1' }, 'toolu_1')]
+		});
+		expect(h.captureMessage).toHaveBeenCalledWith('A chat history was repaired before the call', {
+			level: 'warning',
+			tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+			extra: { repairs: { undefined_server_tool: 1 } }
+		});
+		expect(finalized()).toEqual([completed]);
+	});
+});
+
+describe('a history the API rejects', () => {
+	const stored = () => [
+		structuredClone(userTurn),
+		{ role: 'assistant', content: [thinking(), text('Earlier answer')] },
+		structuredClone(userTurn)
+	];
+	const signatureError = () =>
+		new ClaudeApiError({
+			kind: 'invalid_request',
+			status: 400,
+			retryable: false,
+			detail: {
+				type: 'invalid_request_error',
+				message: 'messages.1.content.0: Invalid `signature` in `thinking` block'
+			}
+		});
+	const repairWarnings = () =>
+		h.captureMessage.mock.calls.filter(([title]) => String(title).includes('rebuilt chat history'));
+
+	test('is sent once more without the earlier thinking and replays so from then on', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		const storedInTransaction: Array<number | undefined> = [];
+		h.storePromptSnapshot.mockImplementation(async () => {
+			storedInTransaction.push(txStore.getStore());
+		});
+		script(signatureError(), message([text('Hi again')]));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.hydrate.mock.calls.map((call) => call[3])).toEqual([0, 3]);
+		expect(h.storePromptSnapshot).toHaveBeenCalledTimes(1);
+		expect(h.storePromptSnapshot).toHaveBeenCalledWith(
+			'conv-1',
+			'claude-opus-5-5',
+			{ ...snapshot, fromPosition: 3 },
+			3,
+			db
+		);
+		expect(storedInTransaction).toEqual([expect.any(Number)]);
+		expect(h.storePromptSnapshot.mock.invocationCallOrder[0]).toBeGreaterThan(
+			h.callClaude.mock.invocationCallOrder[1]!
+		);
+		expect(repairWarnings()).toEqual([
+			[
+				expect.any(String),
+				{
+					level: 'warning',
+					tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+					extra: {
+						apiErrorType: 'invalid_request_error',
+						apiErrorMessage: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+						repairs: {}
+					}
+				}
+			]
+		]);
+		expect(sleep).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('names the repairs made before the call that went through', async () => {
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{ role: 'assistant', content: [thinking(), text(''), text('Earlier answer')] },
+			structuredClone(userTurn)
+		]);
+		script(badRequest(), message([text('Hi again')]));
+		await go();
+		expect(repairWarnings()[0]![1]).toEqual({
+			level: 'warning',
+			tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+			extra: { repairs: { empty_text: 1 } }
+		});
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('stores nothing when the run lost its lease by the time the try without thinking returned', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		script(signatureError(), async () => {
+			state.lease = false;
+			return message([text('Too late')]);
+		});
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(h.appendRaw).not.toHaveBeenCalled();
+		expect(h.finalizeRun).not.toHaveBeenCalled();
+	});
+
+	test('stores nothing and fails with api_error when the try without thinking fails too', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		script(signatureError(), badRequest(), message([text('Never asked')]));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(repairWarnings()).toEqual([]);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('keeps the thinking of the turn whose tool calls it answers', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		const calls = [thinking(), toolUse('list_meal_types', {}, 'toolu_1')];
+		script(message(calls, 'tool_use'), signatureError(), message([text('Done')]));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(3);
+		expect(h.hydrate.mock.calls.map((call) => call[3])).toEqual([0, 0, 3]);
+		expect(h.hydrate.mock.calls[2]![1].slice(3)).toEqual([
+			{ role: 'assistant', content: calls },
+			{ role: 'user', content: [expect.objectContaining({ tool_use_id: 'toolu_1' })] }
+		]);
+		expect(h.storePromptSnapshot).toHaveBeenCalledWith(
+			'conv-1',
+			'claude-opus-5-5',
+			{ ...snapshot, fromPosition: 3 },
+			3,
+			db
+		);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('is not tried again without thinking to leave out, since the body would be the same', async () => {
+		const expectedRejections: boolean[] = [];
+		script(
+			async (options) => {
+				expectedRejections.push(options.expectedRejection(badRequest()));
+				throw badRequest();
+			},
+			message([text('Never asked')])
+		);
+		await go();
+		expect(expectedRejections).toEqual([false]);
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('is reported and not tried again when the turns before the current one are already sent without thinking', async () => {
+		h.ensurePromptSnapshot.mockResolvedValue({ ...snapshot, fromPosition: 3 });
+		h.loadRaw.mockImplementation(async () => stored());
+		const expectedRejections: boolean[] = [];
+		script(
+			async (options) => {
+				expectedRejections.push(options.expectedRejection(signatureError()));
+				throw signatureError();
+			},
+			message([text('Never asked')])
+		);
+		await go();
+		expect(expectedRejections).toEqual([false]);
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('drops an empty text block of the turn being answered and keeps its thinking, retried or not', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		const call = toolUse('list_meal_types', {}, 'toolu_1');
+		script(
+			message([thinking(), text(''), call], 'tool_use'),
+			badRequest(),
+			message([text('Done')])
+		);
+		await go();
+		const sent = h.callClaude.mock.calls.map(([options]) => options.params.messages);
+		expect(sent).toHaveLength(3);
+		for (const messages of sent.slice(1)) {
+			expect(messagesApiViolations(messages as Anthropic.MessageParam[])).toEqual([]);
+			expect(messages[3]).toEqual({ role: 'assistant', content: [thinking(), call] });
+		}
+		expect(h.hydrate.mock.calls.map((hydrated) => hydrated[3])).toEqual([0, 0, 3]);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('repairs once per run', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		script(
+			badRequest(),
+			message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'),
+			badRequest(),
+			message([text('Never asked')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(3);
+		expect(h.storePromptSnapshot).toHaveBeenCalledTimes(1);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test.each([
+		['text', (options: CallOptions) => options.stream.onText('Half an answer')],
+		['a web search block', (options: CallOptions) => options.stream.onBlock(serverSearch('srv_1'))]
+	])('is not tried again after %s streamed', async (_name, stream) => {
+		h.loadRaw.mockImplementation(async () => stored());
+		script(
+			async (options) => {
+				stream(options);
+				throw badRequest();
+			},
+			message([text('Never asked')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('answers a stored client call nothing answered with an error result before sending it', async () => {
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{
+				role: 'assistant',
+				content: [
+					thinking(),
+					serverSearch('srv_1'),
+					toolUse('search_foods', { query: 'skyr' }, 'toolu_1')
+				]
+			},
+			{ role: 'user', content: [text('continue please')] }
+		]);
+		script(message([text('Continuing')]));
+		await go();
+		const sent = h.callClaude.mock.calls[0]![0].params.messages as Anthropic.MessageParam[];
+		expect(messagesApiViolations(sent)).toEqual([]);
+		expect(sent[1]!.content).toEqual([
+			thinking(),
+			toolUse('search_foods', { query: 'skyr' }, 'toolu_1')
+		]);
+		expect((sent[2]!.content as unknown[])[0]).toEqual({
+			type: 'tool_result',
+			tool_use_id: 'toolu_1',
+			content: MISSING_TOOL_RESULT,
+			is_error: true
+		});
+		expect(mcp.callTool).not.toHaveBeenCalled();
+		expect(persisted()).toEqual([{ role: 'assistant', content: [text('Continuing')] }]);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('reports a repaired history once per run, by kind and count only', async () => {
+		const repaired = () =>
+			h.captureMessage.mock.calls.filter(([title]) => String(title).includes('was repaired'));
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{
+				role: 'assistant',
+				content: [thinking(), text(''), toolUse('search_foods', {}, 'toolu_0')]
+			},
+			{ role: 'user', content: [text('Banana \uD83C please')] }
+		]);
+		script(
+			message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'),
+			message([text('Done')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(repaired()).toEqual([
+			[
+				'A chat history was repaired before the call',
+				{
+					level: 'warning',
+					tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+					extra: { repairs: { empty_text: 1, lone_surrogate: 1, missing_tool_result: 1 } }
+				}
+			]
+		]);
+		expect(JSON.stringify(repaired())).not.toContain('Banana');
+
+		h.captureMessage.mockClear();
+		h.loadRaw.mockImplementation(async () => stored());
+		script(message([text('Fine')]));
+		await go();
+		expect(repaired()).toEqual([]);
 	});
 });

@@ -42,16 +42,50 @@ export type ClaudeApiErrorKind =
 export type ClaudeApiErrorTopic =
 	'prompt_too_long' | 'web_fetch' | 'images_unsupported' | 'refusal';
 
+export type ClaudeApiErrorDetail = { type: string; message: string };
+
+const DETAIL_MAX_CHARS = 300;
+
+// The API's error message names positions, ids and tool names; a value it quotes
+// can echo the request, and so can a URL (web fetch takes them from the user's
+// message) or an opaque token, so those are blanked.
+export function scrubApiErrorMessage(message: string): string {
+	const scrubbed = message
+		.replace(/\bsk-[\w-]+/g, 'sk-…')
+		.replace(/\b[a-z][\w+.-]*:\/\/[^\s`"']*/gi, '…')
+		.replace(/`([^`]*)`/g, (quoted, inner: string) =>
+			/^[\w.-]{1,64}$/.test(inner) ? quoted : '`…`'
+		)
+		.replace(/"[^"]*"|'[^']*'/g, '"…"')
+		.replace(/[A-Za-z0-9+/=]{48,}/g, '…');
+	return scrubbed.length > DETAIL_MAX_CHARS
+		? `${scrubbed.slice(0, DETAIL_MAX_CHARS - 1)}…`
+		: scrubbed;
+}
+
+/** The error type and scrubbed message of an API error body ({ error: { type, message } }). */
+export function apiErrorDetail(body: unknown): ClaudeApiErrorDetail | undefined {
+	const error = body && typeof body === 'object' ? (body as { error?: unknown }).error : null;
+	if (!error || typeof error !== 'object') return undefined;
+	const { type, error_type: errorType, message } = error as Record<string, unknown>;
+	const kind = typeof errorType === 'string' ? errorType : typeof type === 'string' ? type : null;
+	const text = typeof message === 'string' ? scrubApiErrorMessage(message) : '';
+	if (!kind && !text) return undefined;
+	return { type: kind ?? 'unknown', message: text };
+}
+
 export class ClaudeApiError extends Error {
 	readonly kind: ClaudeApiErrorKind;
 	readonly status?: number;
 	readonly requestId?: string;
 	readonly retryable: boolean;
-	// What a 400 was about, read from the API's error message. Only the topic is
-	// kept: the message itself can echo request content.
+	// What a 400 was about, read from the API's error message.
 	readonly topic?: ClaudeApiErrorTopic;
 	// How long the API asked to wait before the next try (retry-after), if it said.
 	readonly retryAfterMs?: number;
+	// The API's error type and scrubbed message, for Sentry's extra only: not in
+	// the error message and not enumerable, so a serialized error never carries it.
+	declare readonly detail?: ClaudeApiErrorDetail;
 	constructor(init: {
 		kind: ClaudeApiErrorKind;
 		status?: number;
@@ -59,6 +93,7 @@ export class ClaudeApiError extends Error {
 		retryable: boolean;
 		topic?: ClaudeApiErrorTopic;
 		retryAfterMs?: number;
+		detail?: ClaudeApiErrorDetail;
 	}) {
 		super(
 			`Claude API error: ${init.kind}` +
@@ -72,8 +107,12 @@ export class ClaudeApiError extends Error {
 		this.retryable = init.retryable;
 		this.topic = init.topic;
 		this.retryAfterMs = init.retryAfterMs;
+		Object.defineProperty(this, 'detail', { value: init.detail, enumerable: false });
 	}
 }
+
+export const apiErrorExtra = (error: ClaudeApiError): Record<string, string> =>
+	error.detail ? { apiErrorType: error.detail.type, apiErrorMessage: error.detail.message } : {};
 
 export class ClaudeAbortedError extends Error {
 	constructor() {
