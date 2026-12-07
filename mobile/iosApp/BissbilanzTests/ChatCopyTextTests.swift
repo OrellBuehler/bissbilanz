@@ -36,7 +36,7 @@ struct ChatCopyTextTests {
     func characters() {
         #expect(ChatCopyText.plain(markdown: "Müsli **für** dich 🍓 – 1½ Portionen, Grüße 👋🏽")
             == "Müsli für dich 🍓 – 1½ Portionen, Grüße 👋🏽")
-        #expect(ChatCopyText.plain(markdown: #"5 \* 3 = 15, \_not italic\_ and \# no heading"#)
+        #expect(ChatCopyText.plain(markdown: "5 \\* 3 = 15, \\_not italic\\_ and \\# no heading")
             == "5 * 3 = 15, _not italic_ and # no heading")
         #expect(ChatCopyText.plain(markdown: "***Both*** and **bold _italic_ inside** and *a **b** c*")
             == "Both and bold italic inside and a b c")
