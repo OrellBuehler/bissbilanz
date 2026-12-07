@@ -23,9 +23,27 @@ struct ChatRetryTests {
         isLast: Bool = true,
         run: ChatRun? = nil,
         hasPending: Bool = false,
-        canSend: Bool = true
+        canSend: Bool = true,
+        userMessages: Int = 1
     ) -> Bool {
-        ChatRetry.offersRetry(message, isLast: isLast, run: run, hasPending: hasPending, canSend: canSend)
+        ChatRetry.offersRetry(
+            message,
+            isLast: isLast,
+            run: run,
+            hasPending: hasPending,
+            canSend: canSend,
+            userMessages: userMessages
+        )
+    }
+
+    private static func user(_ id: String, _ text: String) -> ChatMessage {
+        ChatMessage(
+            id: id,
+            conversationId: Fixture.conversationId,
+            role: "user",
+            status: "completed",
+            parts: [ChatMessagePart(type: "text", text: text)]
+        )
     }
 
     @Test("The failed answer the chat ends with offers Try again")
@@ -34,6 +52,7 @@ struct ChatRetryTests {
         #expect(Self.offers(Self.answer(status: "failed", reason: "internal_error")))
         #expect(Self.offers(Self.answer(status: "failed")))
         #expect(Self.offers(Self.answer(status: "interrupted", reason: "server_restart")))
+        #expect(Self.offers(Self.answer(status: "interrupted")))
     }
 
     @Test("A failure this build does not know can be tried again")
@@ -81,6 +100,32 @@ struct ChatRetryTests {
         let failed = Self.answer(status: "failed", reason: "api_error")
         #expect(!Self.offers(failed, hasPending: true))
         #expect(!Self.offers(failed, canSend: false))
+    }
+
+    @Test("Nothing once the chat holds its 40 messages: the server would refuse the 41st")
+    func fullChat() {
+        let failed = Self.answer(status: "failed", reason: "api_error")
+        #expect(Self.offers(failed, userMessages: ChatLimits.maxUserMessagesPerConversation - 1))
+        #expect(!Self.offers(failed, userMessages: ChatLimits.maxUserMessagesPerConversation))
+        #expect(!Self.offers(failed, userMessages: ChatLimits.maxUserMessagesPerConversation + 1))
+    }
+
+    @Test("The question a Try again stands for skips the Try agains in either language")
+    func question() {
+        let messages = [
+            Self.user("first", "What did I eat yesterday?"),
+            Self.answer(status: "completed"),
+            Self.user("second", "  How much protein is left today?  "),
+            Self.answer(status: "failed", reason: "api_error"),
+            Self.user("retry-en", "Please try again."),
+            Self.answer(status: "failed", reason: "api_error"),
+            Self.user("retry-de", "Bitte versuch es noch einmal."),
+            Self.answer(status: "interrupted"),
+        ]
+        #expect(ChatRetry.question(in: messages) == "How much protein is left today?")
+        #expect(ChatRetry.question(in: Array(messages.prefix(2))) == "What did I eat yesterday?")
+        #expect(ChatRetry.question(in: Array(messages.suffix(4))) == nil)
+        #expect(ChatRetry.question(in: []) == nil)
     }
 
     @Test("The user's own message never offers it")

@@ -268,6 +268,9 @@ enum ChatLimits {
     static let maxTextLength = 4000
     static let maxPhotosPerMessage = 5
     static let maxPhotosPerConversation = 20
+    /// The user's messages a conversation takes (the server's
+    /// `MAX_USER_MESSAGES_PER_CONVERSATION`); its byte caps are not known here.
+    static let maxUserMessagesPerConversation = 40
     static let maxTitleLength = 120
 
     /// Length as the server counts it: UTF-16 code units.

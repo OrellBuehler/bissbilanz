@@ -8,12 +8,12 @@ import Foundation
 /// its photos and the steps that ran, and the assistant picks up from there.
 ///
 /// Only the last message of the conversation offers it, and only while no run
-/// is active, no message of the chat is on its way and the chat can take one.
-/// Only an ending a second attempt can change does: a failure the server
-/// reports as an error of its own (`api_error`, `internal_error`, a reason
-/// this build does not know) and an interruption. A closed gate, a used-up
-/// budget, a refusal, a full chat and a model that cannot read photos end the
-/// same way again.
+/// is active, no message of the chat is on its way, the chat can take one and
+/// has not reached its 40 messages. Only an ending a second attempt can change
+/// does: a failure the server reports as an error of its own (`api_error`,
+/// `internal_error`, a reason this build does not know) and an interruption.
+/// A closed gate, a used-up budget, a refusal, a full chat and a model that
+/// cannot read photos end the same way again.
 enum ChatRetry {
     static let finalReasons: Set<String> = [
         "not_configured",
@@ -31,9 +31,11 @@ enum ChatRetry {
         isLast: Bool,
         run: ChatRun?,
         hasPending: Bool,
-        canSend: Bool
+        canSend: Bool,
+        userMessages: Int
     ) -> Bool {
         guard isLast, canSend, !hasPending, run?.isActive != true, !message.isFromUser else { return false }
+        guard userMessages < ChatLimits.maxUserMessagesPerConversation else { return false }
         return isRetryable(status: message.status, reason: message.reason)
     }
 
@@ -43,5 +45,17 @@ enum ChatRetry {
         case "failed": !finalReasons.contains(reason ?? "")
         default: false
         }
+    }
+
+    /// What a Try again stands for: the text of the user's last message that
+    /// is not itself a Try again (in any of the app's languages), so a full
+    /// chat hands the question, not the prompt, to a new one.
+    static func question(in messages: [ChatMessage]) -> String? {
+        let prompts = Set(AppLocale.allCases.map { L10n.chatRetryPrompt(in: $0) })
+        for message in messages.reversed() where message.isFromUser {
+            let text = ChatCopyText.text(for: message)
+            if !text.isEmpty, !prompts.contains(text) { return text }
+        }
+        return nil
     }
 }

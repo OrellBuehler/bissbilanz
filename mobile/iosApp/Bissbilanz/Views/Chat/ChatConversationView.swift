@@ -323,7 +323,8 @@ struct ChatConversationView: View {
             isLast: message.id == messages.last?.id,
             run: activeRun,
             hasPending: !pending.isEmpty,
-            canSend: canCompose
+            canSend: canCompose,
+            userMessages: store.transcript.userMessageCount
         )
         guard offers else { return nil }
         return {

@@ -197,6 +197,11 @@ struct ChatNoticeRow: View {
     var onNewChat: (() -> Void)?
     var onRetry: (() -> Void)?
 
+    /// Beside Try again, the generic failure does not ask to try again too.
+    private var text: String {
+        onRetry != nil && notice == .failed ? L10n.chatNoticeFailedShort : notice.message
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -204,7 +209,7 @@ struct ChatNoticeRow: View {
                     .font(.ledger(.footnote, weight: .medium))
                     .foregroundStyle(Ledger.tertiary)
                     .accessibilityHidden(true)
-                Text(notice.message)
+                Text(text)
                     .ledgerType(.label)
                     .foregroundStyle(Ledger.secondary)
                     .fixedSize(horizontal: false, vertical: true)

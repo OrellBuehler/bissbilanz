@@ -191,7 +191,8 @@ extension SnapshotTests {
                 isLast: message.id == messages.last?.id,
                 run: nil,
                 hasPending: false,
-                canSend: true
+                canSend: true,
+                userMessages: messages.filter(\.isFromUser).count
             )
             guard offers else { return nil }
             return {}
