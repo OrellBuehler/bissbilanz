@@ -2,12 +2,11 @@ package com.bissbilanz.chat
 
 import com.bissbilanz.api.generated.model.ChatMessage
 
-data class ChatRetryTarget(
-    val messageId: String,
-    val question: String,
-)
-
 object ChatRetry {
+    const val MAX_USER_MESSAGES = 40
+
+    val PROMPTS = setOf("Please try again.", "Bitte versuch es noch einmal.")
+
     fun retryable(
         status: String,
         reason: String?,
@@ -21,42 +20,50 @@ object ChatRetry {
     fun failedTurn(
         messages: List<ChatMessage>,
         unansweredRuns: Map<String, ChatRunEnd>,
-    ): ChatRetryTarget? {
+    ): String? {
         val last = messages.lastOrNull() ?: return null
-        val runId = last.runId ?: return null
-        val question =
+        if (messages.count { it.role == ChatRole.USER } >= MAX_USER_MESSAGES) return null
+        val end =
             if (last.role == ChatRole.USER) {
-                val end = unansweredRuns[runId] ?: return null
-                last.takeIf { retryable(end.status, end.reason) }
+                last.runId?.let { unansweredRuns[it] } ?: return null
             } else {
-                messages.lastOrNull { it.role == ChatRole.USER && it.runId == runId }?.takeIf { retryable(last.status, last.reason) }
-            } ?: return null
-        val text = questionOf(question).takeIf { it.isNotBlank() } ?: return null
-        return ChatRetryTarget(last.id, text)
+                ChatRunEnd(last.status, last.reason)
+            }
+        return last.id.takeIf { retryable(end.status, end.reason) }
     }
 
     fun target(
         thread: ChatThread,
         pending: Boolean,
         blocked: Boolean,
-    ): ChatRetryTarget? = if (thread.activeRun != null || pending || blocked) null else failedTurn(thread.messages, thread.unansweredRuns)
+    ): String? = if (thread.activeRun != null || pending || blocked) null else failedTurn(thread.messages, thread.unansweredRuns)
 
-    fun isRetry(
+    fun isPrompt(text: String): Boolean = text.trim() in PROMPTS
+
+    fun newChatText(
+        messages: List<ChatMessage>,
+        runId: String?,
+    ): String {
+        val index = messages.indexOfLast { it.role == ChatRole.USER && it.runId == runId }
+        if (index < 0) return ""
+        return newChatText(textOf(messages[index]), messages.subList(0, index))
+    }
+
+    fun newChatText(
         text: String,
-        hasPhotos: Boolean,
         before: List<ChatMessage>,
-        unansweredRuns: Map<String, ChatRunEnd>,
-    ): Boolean = !hasPhotos && failedTurn(before, unansweredRuns)?.question?.trim() == text.trim()
+    ): String {
+        if (!isPrompt(text)) return text
+        return before
+            .asReversed()
+            .asSequence()
+            .filter { it.role == ChatRole.USER }
+            .map { textOf(it) }
+            .firstOrNull { it.isNotBlank() && !isPrompt(it) }
+            .orEmpty()
+    }
 
-    fun isRetry(
-        message: ChatMessage,
-        before: List<ChatMessage>,
-        unansweredRuns: Map<String, ChatRunEnd>,
-    ): Boolean =
-        message.role == ChatRole.USER &&
-            isRetry(questionOf(message), message.parts.any { it.type == ChatPartType.IMAGE }, before, unansweredRuns)
-
-    private fun questionOf(message: ChatMessage): String =
+    private fun textOf(message: ChatMessage): String =
         message.parts
             .filter { it.type == ChatPartType.TEXT }
             .mapNotNull { it.text }

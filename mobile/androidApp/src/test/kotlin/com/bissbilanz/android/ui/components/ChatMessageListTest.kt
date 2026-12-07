@@ -19,7 +19,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
+import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.run
@@ -36,6 +36,7 @@ import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.text
 import com.bissbilanz.api.generated.model.ChatMessage
 import com.bissbilanz.api.generated.model.ChatMessagePart
 import com.bissbilanz.api.generated.model.ChatRun
+import com.bissbilanz.chat.ChatRetry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -375,6 +376,7 @@ class ChatMessageListTest {
     }
 
     private val question = "Log 150 g yogurt"
+    private val prompt = "Please try again."
 
     private fun failedAnswer(
         id: String = "a1",
@@ -384,12 +386,18 @@ class ChatMessageListTest {
     private fun tryAgain() = compose.onNode(hasText("Try again") and hasClickAction())
 
     @Test
-    fun theFailedAnswerOffersToSendItsQuestionAgain() {
+    fun theFailedAnswerOffersAnotherTry() {
         show(message("u1", "c1", "user", listOf(text(question))), failedAnswer(), retry = "a1")
 
+        compose.onNodeWithText("Something went wrong.").assertExists()
+        compose.onNodeWithText("Something went wrong. Try again.").assertDoesNotExist()
         tryAgain()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-            .assert(SemanticsMatcher("labelled for TalkBack") { it.config[SemanticsActions.OnClick].label == "Send the question again" })
+            .assert(
+                SemanticsMatcher("labelled for TalkBack") {
+                    it.config[SemanticsActions.OnClick].label == "Send a message asking to try again"
+                },
+            )
         val bounds = tryAgain().getUnclippedBoundsInRoot()
         assertTrue(bounds.height >= 48.dp && bounds.width >= 48.dp)
 
@@ -407,17 +415,33 @@ class ChatMessageListTest {
     }
 
     @Test
-    fun theRetriedQuestionIsShownOnce() {
+    fun aRetryIsTheMessageItSentAndOnlyTheNewestFailureOffersAnother() {
         show(
             message("u1", "c1", "user", listOf(text(question))),
             failedAnswer(),
-            message("u2", "c1", "user", listOf(text(question))).copy(runId = "r2"),
+            message("u2", "c1", "user", listOf(text(prompt))).copy(runId = "r2"),
             failedAnswer("a2", "r2"),
             retry = "a2",
         )
 
-        assertEquals(1, compose.onAllNodesWithText(question).fetchSemanticsNodes().size)
-        assertEquals(2, compose.onAllNodesWithText("Something went wrong. Try again.").fetchSemanticsNodes().size)
+        compose.onNodeWithText(question).assertExists()
+        compose.onNodeWithText(prompt).assertExists()
+        compose.onNodeWithText("Something went wrong. Try again.").assertExists()
+        compose.onNodeWithText("Something went wrong.").assertExists()
         assertEquals(1, compose.onAllNodes(hasText("Try again") and hasClickAction()).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theEnglishPromptIsOneTheChatRecognises() {
+        assertTrue(ChatRetry.isPrompt(ApplicationProvider.getApplicationContext<Context>().getString(R.string.chat_retry_prompt)))
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun theGermanPromptIsOneTheChatRecognises() {
+        val german = ApplicationProvider.getApplicationContext<Context>().getString(R.string.chat_retry_prompt)
+
+        assertEquals("Bitte versuch es noch einmal.", german)
+        assertTrue(ChatRetry.isPrompt(german))
     }
 }

@@ -3,6 +3,7 @@ package com.bissbilanz.repository
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.eatenAtIfToday
 import com.bissbilanz.analytics.eatenAtOnDate
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayProperties
@@ -169,6 +170,7 @@ class EntryRepository(
             entry.copy(
                 foodId = entry.foodId?.let { resolveId(it) },
                 recipeId = entry.recipeId?.let { resolveId(it) },
+                eatenAt = entry.eatenAt ?: eatenAtIfToday(entry.date, Clock.System.now(), TimeZone.currentSystemDefault()),
             )
         val tempEntry = entryCreateToEntry(resolved, food, recipe)
         withContext(Dispatchers.IO) { cacheEntry(tempEntry) }

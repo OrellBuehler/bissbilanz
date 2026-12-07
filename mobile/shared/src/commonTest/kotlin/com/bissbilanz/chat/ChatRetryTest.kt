@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 
 class ChatRetryTest {
     private val question = "Log 150 g yogurt"
+    private val prompt = "Please try again."
     private val logged = ChatMessagePart(type = ChatPartType.TOOL, name = "log_food", label = "Logging food", status = ChatStatus.TOOL_OK)
     private val photo = ChatMessagePart(type = ChatPartType.IMAGE, url = "/uploads/p1.webp")
 
@@ -23,7 +24,8 @@ class ChatRetryTest {
         text: String = question,
         photos: Boolean = false,
     ): ChatMessage {
-        val parts = listOfNotNull(photo.takeIf { photos }, ChatMessagePart(type = ChatPartType.TEXT, text = text))
+        val parts =
+            listOfNotNull(photo.takeIf { photos }, ChatMessagePart(type = ChatPartType.TEXT, text = text).takeIf { text.isNotEmpty() })
         return userMessage(text, id).copy(runId = runId, parts = parts)
     }
 
@@ -47,13 +49,17 @@ class ChatRetryTest {
         unansweredRuns = unanswered,
     )
 
+    private fun chatOf(userMessages: Int): List<ChatMessage> =
+        (1 until userMessages).flatMap { listOf(ask("u$it", "r$it"), answer("a$it", "r$it", ChatStatus.COMPLETED, null)) } +
+            listOf(ask("u$userMessages", "r$userMessages"), answer("a$userMessages", "r$userMessages"))
+
     @Test
-    fun theFailedAnswerThatEndsTheChatOffersItsQuestionAgain() {
-        assertEquals(ChatRetryTarget("a1", question), ChatRetry.target(thread(), pending = false, blocked = false))
+    fun theFailedAnswerThatEndsTheChatOffersARetry() {
+        assertEquals("a1", ChatRetry.target(thread(), pending = false, blocked = false))
     }
 
     @Test
-    fun errorsAndInterruptionsCanBeRetriedButNotWhatAResendCannotFix() {
+    fun errorsAndInterruptionsCanBeRetriedButNotWhatAnotherTryCannotFix() {
         assertTrue(ChatRetry.retryable(ChatStatus.FAILED, "api_error"))
         assertTrue(ChatRetry.retryable(ChatStatus.FAILED, "internal_error"))
         assertTrue(ChatRetry.retryable(ChatStatus.FAILED, null))
@@ -64,7 +70,10 @@ class ChatRetryTest {
         assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "refusal"))
         assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "conversation_too_long"))
         assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "user_budget_exhausted"))
+        assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "global_budget_exhausted"))
         assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "disabled"))
+        assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "not_configured"))
+        assertFalse(ChatRetry.retryable(ChatStatus.FAILED, "no_access"))
         assertFalse(ChatRetry.retryable(ChatStatus.COMPLETED, null))
         assertFalse(ChatRetry.retryable(ChatStatus.COMPLETED, "output_limit"))
         assertFalse(ChatRetry.retryable(ChatStatus.CANCELLED, "user_cancelled"))
@@ -73,11 +82,13 @@ class ChatRetryTest {
     }
 
     @Test
-    fun anAnswerThatCannotBeFixedByAResendOffersNothing() {
+    fun anAnswerThatAnotherTryCannotFixOffersNothing() {
         val refused = listOf(ask("u1", "r1"), answer("a1", "r1", reason = "refusal"))
+        val full = listOf(ask("u1", "r1"), answer("a1", "r1", reason = "conversation_too_long"))
         val done = listOf(ask("u1", "r1"), answer("a1", "r1", ChatStatus.COMPLETED, null))
 
         assertNull(ChatRetry.target(thread(refused), pending = false, blocked = false))
+        assertNull(ChatRetry.target(thread(full), pending = false, blocked = false))
         assertNull(ChatRetry.target(thread(done), pending = false, blocked = false))
     }
 
@@ -86,7 +97,7 @@ class ChatRetryTest {
         val answeredSince = failed + ask("u2", "r2", "Thanks") + answer("a2", "r2", ChatStatus.COMPLETED, null)
 
         assertNull(ChatRetry.target(thread(answeredSince), pending = false, blocked = false))
-        assertEquals("a2", ChatRetry.target(thread(answeredSince.dropLast(1) + answer("a2", "r2")), false, false)?.messageId)
+        assertEquals("a2", ChatRetry.target(thread(answeredSince.dropLast(1) + answer("a2", "r2")), false, false))
     }
 
     @Test
@@ -97,57 +108,66 @@ class ChatRetryTest {
     }
 
     @Test
+    fun aChatAtItsMessageLimitOffersNothing() {
+        assertEquals("a39", ChatRetry.target(thread(chatOf(39)), false, false))
+        assertNull(ChatRetry.target(thread(chatOf(ChatRetry.MAX_USER_MESSAGES)), false, false))
+        assertNull(ChatRetry.target(thread(chatOf(ChatRetry.MAX_USER_MESSAGES + 1)), false, false))
+    }
+
+    @Test
     fun aQuestionWhoseRunFailedBeforeAnyAnswerOffersItself() {
         val asked = listOf(ask("u1", "r1"))
 
-        assertEquals(
-            ChatRetryTarget("u1", question),
-            ChatRetry.target(thread(asked, mapOf("r1" to ChatRunEnd(ChatStatus.FAILED, "internal_error"))), false, false),
-        )
+        assertEquals("u1", ChatRetry.target(thread(asked, mapOf("r1" to ChatRunEnd(ChatStatus.FAILED, "internal_error"))), false, false))
         assertNull(ChatRetry.target(thread(asked, mapOf("r1" to ChatRunEnd(ChatStatus.CANCELLED, "user_cancelled"))), false, false))
         assertNull(ChatRetry.target(thread(asked), pending = false, blocked = false))
     }
 
     @Test
-    fun aQuestionWithPhotosIsRetriedWithItsTextOnly() {
-        val withPhotos = listOf(ask("u1", "r1", photos = true), answer("a1", "r1"))
-
-        assertEquals(ChatRetryTarget("a1", question), ChatRetry.target(thread(withPhotos), false, false))
-        assertTrue(ChatRetry.isRetry(question, hasPhotos = false, before = withPhotos, unansweredRuns = emptyMap()))
+    fun aQuestionWithOnlyPhotosCanBeRetried() {
+        assertEquals("a1", ChatRetry.target(thread(listOf(ask("u1", "r1", text = "", photos = true), answer("a1", "r1"))), false, false))
     }
 
     @Test
-    fun anAnswerWithoutItsQuestionOffersNothing() {
-        assertNull(ChatRetry.target(thread(listOf(answer("a1", "r1"))), false, false))
-        assertNull(ChatRetry.target(thread(emptyList()), false, false))
+    fun aRetryThatFailedAgainOffersAnotherOne() {
+        val again = failed + ask("u2", "r2", prompt) + answer("a2", "r2", ChatStatus.INTERRUPTED, "server_restart")
+
+        assertEquals("a2", ChatRetry.target(thread(again), false, false))
+        assertNull(ChatRetry.target(thread(again.dropLast(1)), false, false))
     }
 
     @Test
-    fun theSameQuestionRightAfterItsFailedTurnIsTheRetry() {
-        assertTrue(ChatRetry.isRetry(ask("u2", "r2"), failed, emptyMap()))
-        assertTrue(ChatRetry.isRetry("  $question\n", hasPhotos = false, before = failed, unansweredRuns = emptyMap()))
-
-        assertFalse(ChatRetry.isRetry(ask("u2", "r2", "Log 200 g yogurt"), failed, emptyMap()))
-        assertFalse(ChatRetry.isRetry(ask("u2", "r2", photos = true), failed, emptyMap()))
-        assertFalse(ChatRetry.isRetry(answer("a2", "r2"), failed, emptyMap()))
-        assertFalse(ChatRetry.isRetry(ask("u1", "r1"), emptyList(), emptyMap()))
-        assertFalse(ChatRetry.isRetry(ask("u2", "r2"), listOf(ask("u1", "r1"), answer("a1", "r1", ChatStatus.COMPLETED, null)), emptyMap()))
+    fun bothLanguagesOfThePromptAreKnown() {
+        assertTrue(ChatRetry.isPrompt("Please try again."))
+        assertTrue(ChatRetry.isPrompt(" Bitte versuch es noch einmal.\n"))
+        assertFalse(ChatRetry.isPrompt("Please try again with 200 g"))
+        assertFalse(ChatRetry.isPrompt(question))
     }
 
     @Test
-    fun aRetryThatFailedAgainOffersTheSameQuestion() {
-        val again = failed + ask("u2", "r2") + answer("a2", "r2", ChatStatus.INTERRUPTED, "server_restart")
-
-        assertEquals(ChatRetryTarget("a2", question), ChatRetry.target(thread(again), false, false))
-        assertTrue(ChatRetry.isRetry(ask("u3", "r3"), again, emptyMap()))
+    fun aNewChatFromARunCarriesItsQuestion() {
+        assertEquals(question, ChatRetry.newChatText(failed, "r1"))
+        assertEquals("", ChatRetry.newChatText(failed, "r9"))
+        assertEquals("", ChatRetry.newChatText(failed, null))
     }
 
     @Test
-    fun aRetryWhoseRunFailedBeforeAnyAnswerIsStillTheRetryAndOffersItself() {
-        val unanswered = mapOf("r2" to ChatRunEnd(ChatStatus.FAILED, "api_error"))
-        val retried = failed + ask("u2", "r2")
+    fun aNewChatFromARetryCarriesTheQuestionItRetriedNotThePrompt() {
+        val retried =
+            failed + ask("u2", "r2", prompt) + answer("a2", "r2") +
+                ask("u3", "r3", "Bitte versuch es noch einmal.") + answer("a3", "r3", reason = "conversation_too_long")
 
-        assertTrue(ChatRetry.isRetry(retried.last(), failed, unanswered))
-        assertEquals(ChatRetryTarget("u2", question), ChatRetry.target(thread(retried, unanswered), false, false))
+        assertEquals(question, ChatRetry.newChatText(retried, "r3"))
+        assertEquals(question, ChatRetry.newChatText(retried, "r2"))
+        assertEquals(question, ChatRetry.newChatText(prompt, retried))
+        assertEquals("Log 200 g yogurt", ChatRetry.newChatText("Log 200 g yogurt", retried))
+    }
+
+    @Test
+    fun aRetryOfAQuestionWithoutTextCarriesNothingRatherThanThePrompt() {
+        val photoOnly = listOf(ask("u1", "r1", text = "", photos = true), answer("a1", "r1"), ask("u2", "r2", prompt))
+
+        assertEquals("", ChatRetry.newChatText(photoOnly, "r2"))
+        assertEquals("", ChatRetry.newChatText(prompt, photoOnly))
     }
 }

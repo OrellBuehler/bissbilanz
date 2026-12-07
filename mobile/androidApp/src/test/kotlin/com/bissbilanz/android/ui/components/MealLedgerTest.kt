@@ -62,6 +62,7 @@ class MealLedgerTest {
         id = id,
         mealType = "breakfast",
         servings = 1.0,
+        date = "2026-11-30",
         quickName = name,
         quickCalories = calories,
         eatenAt = eatenAt,
@@ -72,6 +73,7 @@ class MealLedgerTest {
     private val espresso = entry("e2", "Espresso", 3.0, null)
     private val longName = "A very long food name that has to wrap onto a second line here"
     private val stew = entry("e3", longName, 1250.0, "2026-11-30T11:40:00.000Z")
+    private val feast = entry("e6", "Feast", 12500.0, "2026-11-30T18:00:00Z")
 
     private fun show(
         fontScale: Float = 1f,
@@ -113,6 +115,27 @@ class MealLedgerTest {
     }
 
     @Test
+    fun aFiveDigitCalorieValueDoesNotMoveTheTimeColumn() {
+        show { MealLedger("breakfast", listOf(oats, feast), onEntryClick = {}, onAddClick = {}) }
+
+        assertEquals(bounds("07:10").left, bounds("19:00").left)
+        assertEquals(bounds("224").right, bounds("12500").right)
+        assertTrue(bounds("19:00").right <= bounds("12500").left)
+    }
+
+    @Test
+    fun anEntryEatenOnAnotherDayThanItIsLoggedForShowsNoTime() {
+        val backdated = entry("e7", "Late snack", 120.0, "2026-12-01T09:00:00Z")
+        show { MealLedger("breakfast", listOf(oats, backdated), onEntryClick = {}, onAddClick = {}) }
+
+        compose.onNodeWithText("10:00", useUnmergedTree = true).assertDoesNotExist()
+        compose
+            .onNode(hasClickAction() and hasText("Late snack", substring = true))
+            .assert(hasContentDescription("Eaten at", substring = true).not())
+        assertEquals(bounds("224").right, bounds("120").right)
+    }
+
+    @Test
     fun theDayLogShowsTheTimeToo() {
         show { EntryListItem(oats, onClick = {}) }
 
@@ -139,5 +162,8 @@ class MealLedgerTest {
         assertEquals("07:10", oats.copy(createdAt = "2026-11-30T17:05:00Z").eatenTime(zurich))
         assertNull(espresso.eatenTime(zurich))
         assertNull(entry("e5", "Tea", 2.0, "soon").eatenTime(zurich))
+        assertNull(entry("e8", "Tea", 2.0, null, createdAt = "2026-12-01T07:00:00Z").eatenTime(zurich))
+        assertEquals("00:30", entry("e9", "Tea", 2.0, "2026-11-29T23:30:00Z").eatenTime(zurich))
+        assertNull(entry("e9", "Tea", 2.0, "2026-11-29T23:30:00Z").eatenTime(TimeZone.UTC))
     }
 }

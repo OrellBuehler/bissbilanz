@@ -84,4 +84,13 @@ class DateFormatUtilsTest {
         assertEquals("14:15", formatIsoTime("2026-07-01T12:15:00+00:00", zurich))
         assertNull(formatIsoTime("someday", zurich))
     }
+
+    @Test
+    fun aTimeOnAnotherDayThanTheOneAskedForIsNotShown() {
+        val zurich = TimeZone.of("Europe/Zurich")
+        assertEquals("07:05", formatIsoTime("2026-11-30T06:05:00Z", zurich, onDay = "2026-11-30"))
+        assertEquals("00:30", formatIsoTime("2026-11-29T23:30:00Z", zurich, onDay = "2026-11-30"))
+        assertNull(formatIsoTime("2026-11-29T23:30:00Z", TimeZone.UTC, onDay = "2026-11-30"))
+        assertNull(formatIsoTime("2026-12-01T09:00:00Z", zurich, onDay = "2026-11-30"))
+    }
 }

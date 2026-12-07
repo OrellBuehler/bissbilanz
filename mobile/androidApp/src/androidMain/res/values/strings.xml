@@ -1812,8 +1812,10 @@
     <string name="chat_outcome_stopped">Stopped.</string>
     <string name="chat_outcome_expired">The confirmation expired.</string>
     <string name="chat_outcome_interrupted">The answer was interrupted.</string>
+    <string name="chat_outcome_error_retry">Something went wrong.</string>
     <string name="chat_try_again">Try again</string>
-    <string name="chat_try_again_action">Send the question again</string>
+    <string name="chat_try_again_action">Send a message asking to try again</string>
+    <string name="chat_retry_prompt">Please try again.</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Today</string>
     <string name="ledger_tab_more">More</string>

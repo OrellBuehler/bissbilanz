@@ -110,7 +110,6 @@ import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatBlock
 import com.bissbilanz.chat.ChatPartType
 import com.bissbilanz.chat.ChatProblems
-import com.bissbilanz.chat.ChatRetry
 import com.bissbilanz.chat.ChatRole
 import com.bissbilanz.chat.ChatRunEnd
 import com.bissbilanz.chat.ChatRunOutcome
@@ -134,14 +133,12 @@ sealed interface ChatRow {
     data class Message(
         val message: ChatMessage,
         val unanswered: ChatRunEnd? = null,
-        val retry: Boolean = false,
     ) : ChatRow {
         override val key = "m-${message.id}"
     }
 
     data class Outgoing(
         val message: OutgoingChatMessage,
-        val retry: Boolean = false,
     ) : ChatRow {
         override val key = "o-${message.id}"
     }
@@ -166,14 +163,11 @@ fun chatRows(
     val known = messages.mapTo(mutableSetOf()) { it.id }
     val rows = mutableListOf<ChatRow>()
     if (messages.isEmpty() && outbox.isEmpty()) rows += ChatRow.Intro
-    messages.forEachIndexed { index, message ->
+    messages.forEach { message ->
         val unanswered = if (message.role == ChatRole.USER) message.runId?.let { unansweredRuns[it] } else null
-        val retry = ChatRetry.isRetry(message, messages.subList(0, index), unansweredRuns)
-        if (!retry || unanswered != null) rows += ChatRow.Message(message, unanswered, retry)
+        rows += ChatRow.Message(message, unanswered)
     }
-    outbox.filter { it.id !in known }.forEach {
-        rows += ChatRow.Outgoing(it, ChatRetry.isRetry(it.text, it.photos.isNotEmpty(), messages, unansweredRuns))
-    }
+    outbox.filter { it.id !in known }.forEach { rows += ChatRow.Outgoing(it) }
     val answering = messages.any { it.role != ChatRole.USER && it.status == ChatStatus.IN_PROGRESS }
     if (ChatStatus.isWorking(activeRun?.status) && !answering) rows += ChatRow.Waiting
     return rows.asReversed()
@@ -237,7 +231,7 @@ fun ChatMessageList(
                 is ChatRow.Message -> {
                     val retryTurn = onRetryTurn.takeIf { row.message.id == retryMessageId }
                     if (row.message.role == ChatRole.USER) {
-                        UserMessage(row.message, row.unanswered, row.retry, copy, onOpenPhoto, retryTurn) {
+                        UserMessage(row.message, row.unanswered, copy, onOpenPhoto, retryTurn) {
                             onNewChatFromRun(row.message.runId)
                         }
                     } else {
@@ -254,7 +248,7 @@ fun ChatMessageList(
                         )
                     }
                 }
-                is ChatRow.Outgoing -> OutgoingMessage(row.message, row.retry, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
+                is ChatRow.Outgoing -> OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
                 ChatRow.Waiting -> AssistantBlock { ThinkingRow() }
                 ChatRow.Intro -> ChatIntro(onSuggestion)
             }
@@ -301,7 +295,6 @@ private fun UserBlock(
 private fun UserMessage(
     message: ChatMessage,
     unanswered: ChatRunEnd?,
-    retry: Boolean,
     copy: (String, Boolean) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
     onRetryTurn: (() -> Unit)?,
@@ -310,10 +303,9 @@ private fun UserMessage(
     val photos = message.parts.filter { it.type == ChatPartType.IMAGE }.mapNotNull { it.url }
     val outcome = unanswered?.let { ChatProblems.runOutcome(it.status, it.reason) }
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        if (!retry) UserMessageBlock(message, photos, copy, onOpenPhoto)
+        UserMessageBlock(message, photos, copy, onOpenPhoto)
         if (outcome != null) {
-            val top = if (retry) 0.dp else 6.dp
-            Box(modifier = Modifier.padding(start = 48.dp, top = top)) { OutcomeHint(outcome, onNewChat, onRetryTurn) }
+            Box(modifier = Modifier.padding(start = 48.dp, top = 6.dp)) { OutcomeHint(outcome, onNewChat, onRetryTurn) }
         }
     }
 }
@@ -826,7 +818,15 @@ private fun OutcomeHint(
     Column {
         StatusLine(
             if (calm) Icons.Default.Info else Icons.Default.Warning,
-            stringResource(outcome.message()),
+            stringResource(
+                if (onRetryTurn != null &&
+                    outcome == ChatRunOutcome.ERROR
+                ) {
+                    R.string.chat_outcome_error_retry
+                } else {
+                    outcome.message()
+                },
+            ),
             if (calm) Ledger.colors.secondary else Ledger.colors.destructive,
         )
         if (outcome == ChatRunOutcome.CONVERSATION_TOO_LONG) NewChatButton(onNewChat)
@@ -852,30 +852,26 @@ private fun NewChatButton(onNewChat: () -> Unit) {
 @Composable
 private fun OutgoingMessage(
     message: OutgoingChatMessage,
-    retry: Boolean,
     copy: (String, Boolean) -> Unit,
     onRetry: (String) -> Unit,
     onDiscard: (String) -> Unit,
     onNewChat: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        if (!retry) {
-            UserBlock(message.text.takeIf { it.isNotBlank() }?.let { text -> { text } }, copy) {
-                if (message.photos.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        message.photos.forEach { LocalPhotoThumb(it, size = 72) }
-                    }
+        UserBlock(message.text.takeIf { it.isNotBlank() }?.let { text -> { text } }, copy) {
+            if (message.photos.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    message.photos.forEach { LocalPhotoThumb(it, size = 72) }
                 }
-                Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
             }
+            Text(message.text, style = Ledger.type.bodyDense, color = Ledger.colors.ink)
         }
         val problem = message.problem
-        val gap = if (retry) 0.dp else 6.dp
         if (message.sending || problem == null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(top = gap).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             ) {
                 SmallSpinner()
                 Text(stringResource(R.string.chat_sending), style = Ledger.type.caption, color = Ledger.colors.secondary)
@@ -884,7 +880,7 @@ private fun OutgoingMessage(
             Column(
                 horizontalAlignment = Alignment.End,
                 modifier =
-                    Modifier.padding(start = 48.dp, top = gap).semantics(mergeDescendants = true) {
+                    Modifier.padding(start = 48.dp, top = 6.dp).semantics(mergeDescendants = true) {
                         liveRegion =
                             LiveRegionMode.Polite
                     },

@@ -28,7 +28,6 @@ import com.bissbilanz.chat.ChatPartType
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatRefreshPlan
 import com.bissbilanz.chat.ChatRetry
-import com.bissbilanz.chat.ChatRetryTarget
 import com.bissbilanz.chat.ChatRole
 import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.chat.ChatStatus
@@ -248,20 +247,19 @@ class ChatViewModel(
         val message = outbox.find(messageId) ?: return
         if (message.sending) return
         outbox.remove(listOf(messageId))
-        startNew(message.text, message.photos)
+        startNew(ChatRetry.newChatText(message.text, currentThread(message.conversationId)?.messages.orEmpty()), message.photos)
     }
 
     /** "New chat" under an answer the chat was too long for: the question moves along. */
     fun startNewFromRun(runId: String?) {
-        val question =
-            _state.value.thread
-                ?.messages
-                ?.lastOrNull { it.role == ChatRole.USER && it.runId == runId }
-                ?.parts
-                ?.filter { it.type == ChatPartType.TEXT }
-                ?.mapNotNull { it.text }
-                ?.joinToString("\n\n")
-        startNew(question.orEmpty())
+        startNew(
+            ChatRetry.newChatText(
+                _state.value.thread
+                    ?.messages
+                    .orEmpty(),
+                runId,
+            ),
+        )
     }
 
     fun close() {
@@ -407,19 +405,11 @@ class ChatViewModel(
         outbox.retry(messageId)
     }
 
-    private fun retryTarget(): ChatRetryTarget? {
-        val conversationId = _state.value.openId ?: return null
-        val thread = currentThread(conversationId) ?: return null
-        return ChatRetry.target(
-            thread,
-            pending = outbox.messages.value.any { it.conversationId == conversationId },
-            blocked = ChatProblems.block(capability.value) != null,
-        )
-    }
-
-    fun retryFailedTurn() {
+    fun retryFailedTurn(prompt: String) {
         val conversationId = _state.value.openId ?: return
-        val target = retryTarget() ?: return
+        val thread = currentThread(conversationId) ?: return
+        val pending = outbox.messages.value.any { it.conversationId == conversationId }
+        ChatRetry.target(thread, pending, blocked = ChatProblems.block(capability.value) != null) ?: return
         if (!connectivity.isOnline.value) {
             _messages.tryEmit(R.string.chat_problem_offline)
             return
@@ -428,7 +418,7 @@ class ChatViewModel(
             OutgoingChatMessage(
                 id = Uuid.random().toString(),
                 conversationId = conversationId,
-                text = target.question,
+                text = prompt,
                 photos = emptyList(),
                 context = messageContext(),
                 createsConversation = false,

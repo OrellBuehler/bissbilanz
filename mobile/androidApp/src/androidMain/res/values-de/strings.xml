@@ -1810,8 +1810,10 @@
     <string name="chat_outcome_stopped">Gestoppt.</string>
     <string name="chat_outcome_expired">Die Bestätigung ist abgelaufen.</string>
     <string name="chat_outcome_interrupted">Die Antwort wurde unterbrochen.</string>
-    <string name="chat_try_again">Erneut versuchen</string>
-    <string name="chat_try_again_action">Frage erneut senden</string>
+    <string name="chat_outcome_error_retry">Etwas ist schiefgelaufen.</string>
+    <string name="chat_try_again">Noch einmal versuchen</string>
+    <string name="chat_try_again_action">Eine Nachricht senden, die um einen neuen Versuch bittet</string>
+    <string name="chat_retry_prompt">Bitte versuch es noch einmal.</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Heute</string>
     <string name="ledger_tab_more">Mehr</string>

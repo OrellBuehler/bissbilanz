@@ -25,12 +25,18 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class EntryRepositoryTest {
     private lateinit var api: BissbilanzApi
@@ -115,6 +121,56 @@ class EntryRepositoryTest {
             coVerify {
                 syncQueue.enqueue(
                     match<SyncOperation> { it is SyncOperation.CreateEntry && it.localId == result.id },
+                )
+            }
+        }
+
+    @Test
+    fun anEntryLoggedForTodayIsSentWithTheTimeItWasLogged() =
+        runTest {
+            val zone = TimeZone.currentSystemDefault()
+            val today = Clock.System.todayIn(zone).toString()
+
+            val result = repository.createEntry(EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = today))
+
+            val eatenAt = assertNotNull(result.eatenAt)
+            assertEquals(
+                today,
+                Instant
+                    .parse(eatenAt)
+                    .toLocalDateTime(zone)
+                    .date
+                    .toString(),
+            )
+            coVerify {
+                syncQueue.enqueue(
+                    match<SyncOperation> {
+                        it is SyncOperation.CreateEntry && json.decodeFromString<EntryCreate>(it.body).eatenAt == eatenAt
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun anEntryForAnotherDayOrWithItsOwnTimeIsSentAsItIs() =
+        runTest {
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+
+            val past = repository.createEntry(EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = "2024-01-15"))
+            val chosen =
+                repository.createEntry(
+                    EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = today, eatenAt = "2026-11-30T06:00:00Z"),
+                )
+
+            assertNull(past.eatenAt)
+            assertEquals("2026-11-30T06:00:00Z", chosen.eatenAt)
+            coVerify {
+                syncQueue.enqueue(
+                    match<SyncOperation> {
+                        it is SyncOperation.CreateEntry &&
+                            it.localId == past.id &&
+                            json.decodeFromString<EntryCreate>(it.body).eatenAt == null
+                    },
                 )
             }
         }

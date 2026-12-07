@@ -120,8 +120,10 @@ fun formatIsoDateTime(
 fun formatIsoTime(
     iso: String,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    onDay: String? = null,
 ): String? {
     val local = Instant.parseOrNull(iso)?.toLocalDateTime(timeZone) ?: return null
+    if (onDay != null && local.date.toString() != onDay) return null
     return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
 }
 

@@ -175,7 +175,15 @@ class LedgerComponentsScreenshotTest(
         calories: Double,
         eatenAt: String?,
         servings: Double = 1.0,
-    ) = Entry(id = id, mealType = "breakfast", servings = servings, quickName = name, quickCalories = calories, eatenAt = eatenAt)
+    ) = Entry(
+        id = id,
+        mealType = "breakfast",
+        servings = servings,
+        date = "2026-11-30",
+        quickName = name,
+        quickCalories = calories,
+        eatenAt = eatenAt,
+    )
 
     @Test
     fun entries() {

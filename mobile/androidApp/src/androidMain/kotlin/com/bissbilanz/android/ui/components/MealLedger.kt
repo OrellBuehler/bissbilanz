@@ -81,7 +81,7 @@ fun EntryRow(
     modifier: Modifier = Modifier,
     divider: Boolean = true,
 ) {
-    val time = remember(entry.eatenAt, entry.createdAt) { entry.eatenTime() }
+    val time = remember(entry.eatenAt, entry.createdAt, entry.date) { entry.eatenTime() }
     val timeDescription = time?.let { stringResource(R.string.entry_eaten_at, it) }
     val timeStyle = Ledger.type.meta
     val valueStyle = Ledger.type.rowValue
@@ -118,7 +118,7 @@ fun EntryRow(
 }
 
 internal fun Entry.eatenTime(timeZone: TimeZone = TimeZone.currentSystemDefault()): String? =
-    (eatenAt ?: createdAt)?.let { formatIsoTime(it, timeZone) }
+    (eatenAt ?: createdAt)?.let { formatIsoTime(it, timeZone, onDay = date) }
 
 @Composable
 private fun rememberTextWidth(
@@ -138,7 +138,7 @@ private fun rememberTextWidth(
 }
 
 private const val TIME_SAMPLE = "00:00"
-private const val CALORIES_SAMPLE = "0000"
+private const val CALORIES_SAMPLE = "00000"
 
 /** Servings as a short number ("1.5", "0.25"), in the UI locale. */
 private fun formatServings(servings: Double): String = formatLocalizedNumber(servings, 2)

@@ -299,7 +299,7 @@ fun ChatScreen(
                                         remember(thread, outbox) {
                                             chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns)
                                         }
-                                    val retry =
+                                    val retryMessageId =
                                         remember(thread, pending, block) {
                                             ChatRetry.target(thread, pending.any { it.conversationId == openId }, block != null)
                                         }
@@ -310,7 +310,7 @@ fun ChatScreen(
                                             viewModel = viewModel,
                                             stateDeciding = state.deciding,
                                             activeRun = thread.activeRun,
-                                            retryMessageId = retry?.messageId,
+                                            retryMessageId = retryMessageId,
                                             onSuggestion = { suggestion ->
                                                 viewModel.setDraft(suggestion)
                                                 focusRequester.requestFocus()
@@ -427,6 +427,7 @@ private fun ConversationView(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val retryPrompt = stringResource(R.string.chat_retry_prompt)
     // Follows new content while the user is at the newest message; scrolling up to read
     // earlier messages stops that until they come back down.
     var stickToNewest by remember { mutableStateOf(true) }
@@ -454,7 +455,7 @@ private fun ConversationView(
             onSuggestion = onSuggestion,
             onCopiedFromMenu = onCopiedFromMenu,
             retryMessageId = retryMessageId,
-            onRetryTurn = viewModel::retryFailedTurn,
+            onRetryTurn = { viewModel.retryFailedTurn(retryPrompt) },
         )
         if (!stickToNewest) {
             LedgerFab(
