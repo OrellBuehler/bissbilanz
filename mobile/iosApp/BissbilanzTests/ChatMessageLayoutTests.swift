@@ -132,6 +132,22 @@ struct ChatMessageLayoutTests {
         #expect(items[0].partIndex == nil)
     }
 
+    @Test("A group is keyed by the part after the block before it, so a missed part keeps the key")
+    func keyAfterMissedPart() {
+        let live = Self.items([
+            Self.text("Let me check."),
+            ChatMessagePart(type: ChatMessagePart.placeholderType),
+            Self.tool("search_nutrient_database", Self.usda, status: "running")
+        ], activity: .streaming)
+        let read = Self.items([
+            Self.text("Let me check."),
+            Self.tool("search_foods", Self.foods),
+            Self.tool("search_nutrient_database", Self.usda)
+        ])
+        #expect(live.map(\.id) == ["text-0", "m/steps-1"])
+        #expect(read.map(\.id) == ["text-0", "m/steps-1"])
+    }
+
     @Test("Placeholders, unknown parts and blank text do not split a group; cards and photos do")
     func invisibleAndVisibleParts() {
         let invisible = Self.items([
@@ -247,14 +263,19 @@ struct ChatMessageLayoutTests {
             Self.line(Self.usda)
         ])
 
-        let failed = try #require(Self.groups(Self.items([
+        let parts = [
             Self.tool("search_nutrient_database", Self.usda, status: "error", summary: "No match for skyr."),
             Self.tool("search_foods", Self.foods)
-        ])).first)
+        ]
+        let failed = try #require(Self.groups(Self.items(parts)).first)
         #expect(failed.failedCount == 1)
         #expect(failed.failure == "No match for skyr.")
         #expect(failed.phase == .failed)
         #expect(failed.label == Self.usda)
+        let working = try #require(Self.groups(Self.items(parts, activity: .streaming)).first)
+        #expect(working.phase == .running)
+        #expect(working.label == Self.foods)
+        #expect(working.failedCount == 1)
 
         let repeated = try #require(Self.groups(Self.items([
             Self.tool("web_fetch", "Reading a web page", status: "error", summary: "Blocked."),
@@ -262,7 +283,7 @@ struct ChatMessageLayoutTests {
             Self.tool("web_fetch", "Reading a web page", status: "error", summary: " ")
         ])).first)
         #expect(repeated.failedCount == 3)
-        #expect(repeated.failure == nil)
+        #expect(repeated.failure == "Blocked.")
         #expect(repeated.isWeb)
         #expect(repeated.lines == [
             Self.line("Reading a web page", 2, phase: .failed, failure: "Blocked.", isWeb: true),

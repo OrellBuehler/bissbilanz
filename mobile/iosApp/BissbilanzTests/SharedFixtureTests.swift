@@ -607,4 +607,68 @@ struct SharedFixtureTests {
         #expect(!fixture.cases.isEmpty)
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
+
+    // MARK: - Chat steps
+
+    /// `working` is a run writing the answer now (`ChatMessageActivity.streaming`); the fixture
+    /// keys a group without the message id the app puts in front.
+    @Test("Chat step groups match the shared fixtures")
+    func chatSteps() throws {
+        let failures = try SharedFixtures.check("chat-steps") { fixtureCase in
+            let input = fixtureCase.input
+            guard fixtureCase.fn == "chatTurn" else {
+                throw SharedFixtureError.malformed("unknown fn \(fixtureCase.fn)")
+            }
+            let message = try ChatMessage(
+                id: "m",
+                role: "assistant",
+                status: input["status"] as? String ?? "",
+                reason: input["reason"] as? String,
+                parts: SharedFixtures.decode([ChatMessagePart].self, from: input["parts"] ?? [Any]())
+            )
+            let activity: ChatMessageActivity = (input["working"] as? Bool) == true ? .streaming : .settled
+            let items = ChatMessageLayout.items(for: message, activity: activity).map(Self.chatStepsItem)
+            return ["items": items]
+        }
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    private static func chatStepsItem(_ item: ChatMessageItem) -> [String: Any] {
+        switch item {
+        case .text:
+            return ["kind": "text", "key": item.id]
+        case .action:
+            return ["kind": "action", "key": item.id]
+        case .image:
+            return ["kind": "image", "key": item.id]
+        case .notice:
+            return ["kind": "notice", "key": item.id]
+        case let .steps(group):
+            return [
+                "kind": "steps",
+                "key": String(group.id.dropFirst("m/".count)),
+                "state": chatStepState(group.phase),
+                "headline": group.label,
+                "steps": group.stepCount,
+                "failed": group.failedCount,
+                "failure": (group.failure as Any?) ?? NSNull(),
+                "lines": group.lines.map { line -> [String: Any] in
+                    [
+                        "label": line.label,
+                        "state": chatStepState(line.phase),
+                        "count": line.count,
+                        "failure": (line.failure as Any?) ?? NSNull()
+                    ]
+                }
+            ]
+        }
+    }
+
+    private static func chatStepState(_ phase: ChatStepPhase) -> String {
+        switch phase {
+        case .running: "running"
+        case .done: "done"
+        case .failed: "failed"
+        }
+    }
 }

@@ -1,0 +1,697 @@
+{
+	"implementations": { "chatTurn": ["kotlin", "swift"] },
+	"cases": [
+		{
+			"fn": "chatTurn",
+			"name": "single_step",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "Oats have 389 kcal per 100 g." }
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "done",
+						"headline": "Searching your foods",
+						"steps": 1,
+						"failed": 0,
+						"failure": null,
+						"lines": [
+							{ "label": "Searching your foods", "state": "done", "count": 1, "failure": null }
+						]
+					},
+					{ "kind": "text", "key": "text-1" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "identical_neighbours_merge_into_one_line",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "**Oats** have almost five times the protein of rice." }
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "done",
+						"headline": "Searching the USDA nutrient database",
+						"steps": 11,
+						"failed": 0,
+						"failure": null,
+						"lines": [
+							{ "label": "Searching your foods", "state": "done", "count": 3, "failure": null },
+							{
+								"label": "Searching the USDA nutrient database",
+								"state": "done",
+								"count": 8,
+								"failure": null
+							}
+						]
+					},
+					{ "kind": "text", "key": "text-11" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "mixed_steps_merge_only_neighbours",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "done",
+						"headline": "Searching your foods",
+						"steps": 4,
+						"failed": 0,
+						"lines": [
+							{ "label": "Searching your foods", "state": "done", "count": 1 },
+							{ "label": "Searching the USDA nutrient database", "state": "done", "count": 2 },
+							{ "label": "Searching your foods", "state": "done", "count": 1 }
+						]
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "text_cards_and_photos_split_groups_but_nothing_invisible_does",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "Found it." },
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "  \n" },
+					{ "type": "chart" },
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "action",
+						"actionId": "a1",
+						"name": "delete_entry",
+						"label": "Deleting an entry",
+						"status": "approved"
+					},
+					{ "type": "tool", "name": "log_food", "label": "Logging food", "status": "ok" },
+					{ "type": "image", "url": "/uploads/a.webp" },
+					{ "type": "image" },
+					{ "type": "text", "text": "Logged." }
+				]
+			},
+			"expected": {
+				"items": [
+					{ "kind": "steps", "key": "steps-0", "steps": 1 },
+					{ "kind": "text", "key": "text-1" },
+					{
+						"kind": "steps",
+						"key": "steps-2",
+						"steps": 2,
+						"lines": [
+							{ "label": "Searching the USDA nutrient database", "state": "done", "count": 2 }
+						]
+					},
+					{ "kind": "action", "key": "action-6" },
+					{ "kind": "steps", "key": "steps-7", "steps": 1 },
+					{ "kind": "image", "key": "image-8" },
+					{ "kind": "text", "key": "text-10" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "running_group_names_the_step_under_way_and_a_running_step_joins_its_line",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "running"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "running",
+						"headline": "Searching the USDA nutrient database",
+						"steps": 3,
+						"failed": 0,
+						"lines": [
+							{ "label": "Searching your foods", "state": "done", "count": 1 },
+							{ "label": "Searching the USDA nutrient database", "state": "running", "count": 2 }
+						]
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "parallel_calls_name_the_last_one_running",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "running"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "running",
+						"headline": "Searching your foods",
+						"steps": 2
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "trailing_group_of_a_working_answer_runs_between_two_calls",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "running",
+						"headline": "Searching the USDA nutrient database",
+						"steps": 2,
+						"failed": 0,
+						"lines": [
+							{ "label": "Searching your foods", "state": "done", "count": 1 },
+							{ "label": "Searching the USDA nutrient database", "state": "done", "count": 1 }
+						]
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "trailing_group_of_a_working_answer_keeps_its_failure_while_it_retries",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "log_food",
+						"label": "Logging food",
+						"status": "error",
+						"summary": "The amount must be more than 0."
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "running",
+						"headline": "Logging food",
+						"steps": 1,
+						"failed": 1,
+						"failure": "The amount must be more than 0."
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "group_before_text_is_done_while_the_answer_works",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "Found " }
+				]
+			},
+			"expected": {
+				"items": [
+					{ "kind": "steps", "key": "steps-0", "state": "done" },
+					{ "kind": "text", "key": "text-1" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "trailing_group_of_an_answer_not_working_is_done",
+			"input": {
+				"status": "in_progress",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					}
+				]
+			},
+			"expected": { "items": [{ "kind": "steps", "key": "steps-0", "state": "done" }] }
+		},
+		{
+			"fn": "chatTurn",
+			"name": "failed_step_stays_visible_and_marks_the_group",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "error",
+						"summary": "No match for skyr."
+					},
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{ "type": "text", "text": "I could not find skyr." }
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "failed",
+						"headline": "Searching the USDA nutrient database",
+						"steps": 3,
+						"failed": 1,
+						"failure": "No match for skyr.",
+						"lines": [
+							{
+								"label": "Searching the USDA nutrient database",
+								"state": "done",
+								"count": 1,
+								"failure": null
+							},
+							{
+								"label": "Searching the USDA nutrient database",
+								"state": "failed",
+								"count": 1,
+								"failure": "No match for skyr."
+							},
+							{ "label": "Searching your foods", "state": "done", "count": 1, "failure": null }
+						]
+					},
+					{ "kind": "text", "key": "text-3" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "failure_a_later_call_of_the_same_tool_made_good_no_longer_marks_the_group",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "log_food",
+						"label": "Logging food",
+						"status": "error",
+						"summary": "The amount must be more than 0."
+					},
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{ "type": "tool", "name": "log_food", "label": "Logging food", "status": "ok" },
+					{ "type": "text", "text": "Logged 60 g oats." }
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "done",
+						"headline": "Logging food",
+						"steps": 3,
+						"failed": 0,
+						"failure": null,
+						"lines": [
+							{
+								"label": "Logging food",
+								"state": "failed",
+								"count": 1,
+								"failure": "The amount must be more than 0."
+							},
+							{ "label": "Searching your foods", "state": "done", "count": 1, "failure": null },
+							{ "label": "Logging food", "state": "done", "count": 1, "failure": null }
+						]
+					},
+					{ "kind": "text", "key": "text-3" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "repeated_failures_merge_by_message_and_the_last_message_is_shown",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "web_fetch",
+						"label": "Reading a web page",
+						"status": "error",
+						"summary": "Blocked."
+					},
+					{
+						"type": "tool",
+						"name": "web_fetch",
+						"label": "Reading a web page",
+						"status": "error",
+						"summary": "Blocked."
+					},
+					{
+						"type": "tool",
+						"name": "web_fetch",
+						"label": "Reading a web page",
+						"status": "error",
+						"summary": " "
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "failed",
+						"headline": "Reading a web page",
+						"steps": 3,
+						"failed": 3,
+						"failure": "Blocked.",
+						"lines": [
+							{
+								"label": "Reading a web page",
+								"state": "failed",
+								"count": 2,
+								"failure": "Blocked."
+							},
+							{ "label": "Reading a web page", "state": "failed", "count": 1, "failure": null }
+						]
+					}
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "call_still_running_in_a_stopped_answer_failed_and_the_notice_comes_last",
+			"input": {
+				"status": "cancelled",
+				"reason": "user_cancelled",
+				"working": false,
+				"parts": [
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "running"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{
+						"kind": "steps",
+						"key": "steps-0",
+						"state": "failed",
+						"headline": "Searching the USDA nutrient database",
+						"failed": 1,
+						"failure": null
+					},
+					{ "kind": "notice", "key": "notice" }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "unlabelled_step_shows_its_tool_name_and_an_unknown_status_counts_as_done",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [{ "type": "tool", "name": "new_tool", "status": "skipped" }]
+			},
+			"expected": {
+				"items": [{ "kind": "steps", "key": "steps-0", "state": "done", "headline": "new_tool" }]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "live_stream_with_a_missed_part",
+			"input": {
+				"status": "in_progress",
+				"working": true,
+				"parts": [
+					{ "type": "text", "text": "Let me check." },
+					{ "type": "gap" },
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "running"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{ "kind": "text", "key": "text-0" },
+					{ "kind": "steps", "key": "steps-1", "state": "running", "steps": 1 }
+				]
+			}
+		},
+		{
+			"fn": "chatTurn",
+			"name": "the_same_answer_read_back_keeps_the_key",
+			"input": {
+				"status": "completed",
+				"working": false,
+				"parts": [
+					{ "type": "text", "text": "Let me check." },
+					{
+						"type": "tool",
+						"name": "search_foods",
+						"label": "Searching your foods",
+						"status": "ok"
+					},
+					{
+						"type": "tool",
+						"name": "search_nutrient_database",
+						"label": "Searching the USDA nutrient database",
+						"status": "ok"
+					}
+				]
+			},
+			"expected": {
+				"items": [
+					{ "kind": "text", "key": "text-0" },
+					{ "kind": "steps", "key": "steps-1", "state": "done", "steps": 2 }
+				]
+			}
+		}
+	]
+}

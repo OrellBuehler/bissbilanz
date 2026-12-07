@@ -46,11 +46,11 @@ struct ChatStepGroup: Equatable, Sendable, Identifiable {
     /// Failed steps that no later step of the same tool made good.
     var failedCount: Int
     var isRunning: Bool
-    /// The step under way, else the last failed one, else the last one.
+    /// What the closed row names (see `ChatMessageLayout.group`).
     var label: String
     /// Every step is a web search or a page fetch.
     var isWeb: Bool
-    /// The message of the last failed step.
+    /// The message of the last failure no later step made good that has one.
     var failure: String?
 
     /// A single step has nothing to open.
@@ -95,17 +95,21 @@ enum ChatMessageItem: Equatable, Sendable, Identifiable {
 /// of tool steps between two other blocks (text, a confirmation card, a photo)
 /// folds into one step group, the run's notice comes last. Placeholders, parts
 /// of unknown types and blank text draw nothing, so they do not split a group.
-/// A group at the end of an answer that is still streaming counts as running
-/// between two calls too, so its row neither flickers nor changes height.
+/// A group is keyed by the first part after the block before it, so a part
+/// the stream missed (a placeholder where the stored answer has a step) keeps
+/// the key. A group at the end of an answer that is still streaming counts as
+/// running between two calls too, so its row neither flickers nor changes
+/// height. The rule is shared with Android: `tests/fixtures/shared/chat-steps.json`.
 enum ChatMessageLayout {
     static let webToolNames: Set<String> = ["web_search", "web_fetch"]
 
+    /// A message no longer in progress is settled, whatever its run.
     static func items(for message: ChatMessage, activity: ChatMessageActivity = .settled) -> [ChatMessageItem] {
         items(
             messageId: message.id,
             parts: message.parts,
             notice: ChatNotice.forMessage(status: message.status, reason: message.reason),
-            activity: activity
+            activity: message.isInProgress ? activity : .settled
         )
     }
 
@@ -116,12 +120,13 @@ enum ChatMessageLayout {
         activity: ChatMessageActivity
     ) -> [ChatMessageItem] {
         var items: [ChatMessageItem] = []
-        var steps: [(index: Int, part: ChatMessagePart)] = []
+        var steps: [ChatMessagePart] = []
+        var start = 0
         for (index, part) in parts.enumerated() {
             let item: ChatMessageItem
             switch part.type {
             case ChatMessagePart.toolType:
-                steps.append((index: index, part: part))
+                steps.append(part)
                 continue
             case ChatMessagePart.textType:
                 guard let text = part.text, !isBlank(text) else { continue }
@@ -135,13 +140,16 @@ enum ChatMessageLayout {
                 continue
             }
             if !steps.isEmpty {
-                items.append(.steps(group(messageId: messageId, steps: steps, activity: activity, isTrailing: false)))
+                let id = "\(messageId)/steps-\(start)"
+                items.append(.steps(group(id: id, steps: steps, activity: activity, isTrailing: false)))
                 steps = []
             }
             items.append(item)
+            start = index + 1
         }
         if !steps.isEmpty {
-            items.append(.steps(group(messageId: messageId, steps: steps, activity: activity, isTrailing: true)))
+            let id = "\(messageId)/steps-\(start)"
+            items.append(.steps(group(id: id, steps: steps, activity: activity, isTrailing: true)))
         }
         if let notice {
             items.append(.notice(notice))
@@ -158,9 +166,11 @@ enum ChatMessageLayout {
         }
     }
 
+    /// The row names the step under way, else, while the answer streams, the
+    /// last one, else the last failure no later step made good, else the last.
     private static func group(
-        messageId: String,
-        steps: [(index: Int, part: ChatMessagePart)],
+        id: String,
+        steps: [ChatMessagePart],
         activity: ChatMessageActivity,
         isTrailing: Bool
     ) -> ChatStepGroup {
@@ -169,11 +179,11 @@ enum ChatMessageLayout {
         var runningLabel: String?
         var isWeb = true
         for step in steps {
-            let stepPhase = Self.phase(of: step.part, activity: activity)
-            let label = step.part.label ?? step.part.name ?? ""
-            let tool = step.part.name ?? label
-            let message = stepPhase == .failed ? nonBlank(step.part.summary) : nil
-            let stepIsWeb = webToolNames.contains(step.part.name ?? "")
+            let stepPhase = Self.phase(of: step, activity: activity)
+            let label = step.label ?? step.name ?? ""
+            let tool = step.name ?? label
+            let message = stepPhase == .failed ? nonBlank(step.summary) : nil
+            let stepIsWeb = webToolNames.contains(step.name ?? "")
             isWeb = isWeb && stepIsWeb
             switch stepPhase {
             case .running:
@@ -201,16 +211,17 @@ enum ChatMessageLayout {
                 ))
             }
         }
-        let lastLabel = steps.last.map { $0.part.label ?? $0.part.name ?? "" } ?? ""
+        let lastLabel = steps.last.map { $0.label ?? $0.name ?? "" } ?? ""
+        let isWorking = isTrailing && activity == .streaming
         return ChatStepGroup(
-            id: "\(messageId)/steps-\(steps.first?.index ?? 0)",
+            id: id,
             lines: lines,
             stepCount: steps.count,
             failedCount: failures.count,
-            isRunning: (isTrailing && activity == .streaming) || runningLabel != nil,
-            label: runningLabel ?? failures.last?.label ?? lastLabel,
+            isRunning: isWorking || runningLabel != nil,
+            label: runningLabel ?? (isWorking ? lastLabel : failures.last?.label ?? lastLabel),
             isWeb: isWeb,
-            failure: failures.last?.message
+            failure: failures.last { $0.message != nil }?.message
         )
     }
 
