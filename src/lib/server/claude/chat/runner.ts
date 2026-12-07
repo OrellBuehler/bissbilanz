@@ -71,6 +71,7 @@ import {
 	danglingToolUses,
 	ensurePromptSnapshot,
 	hasReplayableContent,
+	holdsThinking,
 	hydrate,
 	loadRaw,
 	repairMessages,
@@ -250,6 +251,7 @@ type RunContext = {
 	serverTools: Map<string, { partIndex: number; name: string }>;
 	pendingAction: { callId: string; event: ChatEvent } | null;
 	repaired: boolean;
+	repairsReported: boolean;
 	sleep: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 
@@ -829,7 +831,9 @@ const isHistoryRejection = (error: unknown): error is ClaudeApiError =>
  * run, a 400 about the history gets one more try with the thinking of the turns
  * before the current one left out (the API requires only the current turn's
  * thinking while its tool calls are answered), and only once that try succeeds
- * does the conversation keep replaying it so.
+ * does the conversation keep replaying it so. Without such thinking the try
+ * would send the same body, so there is none. A history repaired before a call
+ * (repairMessages) is reported once per run, by kind and count only.
  */
 async function callWithRetries(
 	ctx: RunContext,
@@ -844,20 +848,23 @@ async function callWithRetries(
 		const declaresFetch = prompt.tools.some(isWebFetchTool);
 		const mayDropFetch = declaresFetch && !continuation && !isWebFetchAccepted();
 		const turnStart = currentTurnStart(ctx.raw);
-		const mayRepair = !ctx.repaired && turnStart > prompt.fromPosition;
+		const mayRepair = !ctx.repaired && holdsThinking(ctx.raw, prompt.fromPosition, turnStart);
 		const hydrated = await hydrate(
 			ctx.userId,
 			[...ctx.raw, ...paused],
 			ctx.images,
 			prompt.fromPosition
 		);
-		const { messages, repairs } = repairMessages(hydrated.messages);
-		if (repairs.length > 0) {
-			Sentry.addBreadcrumb({
-				category: 'chat',
-				level: 'info',
-				message: 'Chat history repaired before the call',
-				data: { repairs }
+		const { messages, repairs } = repairMessages(
+			hydrated.messages,
+			new Set(prompt.tools.flatMap((tool) => ('name' in tool ? [tool.name] : [])))
+		);
+		if (Object.keys(repairs).length > 0 && !ctx.repairsReported) {
+			ctx.repairsReported = true;
+			Sentry.captureMessage('A chat history was repaired before the call', {
+				level: 'warning',
+				tags: { job: 'chat-run', model: ctx.model },
+				extra: { repairs }
 			});
 		}
 		const request = withCacheBreakpoints(prompt, messages);
@@ -938,7 +945,9 @@ async function callWithRetries(
  * conversation replays that prompt from here on.
  */
 async function replayFrom(ctx: RunContext, prompt: RunContext['snapshot']) {
-	await storePromptSnapshot(ctx.conversationId, ctx.model, prompt, prompt.fromPosition);
+	await fenced(ctx.fence, (tx) =>
+		storePromptSnapshot(ctx.conversationId, ctx.model, prompt, prompt.fromPosition, tx)
+	);
 	ctx.snapshot = prompt;
 	ctx.conversation = {
 		...ctx.conversation,
@@ -1163,6 +1172,7 @@ export async function executeChatRun(runId: string, options: RunOptions): Promis
 			serverTools: new Map(),
 			pendingAction: null,
 			repaired: false,
+			repairsReported: false,
 			sleep: options.sleep ?? abortableSleep
 		};
 		const outcome = await loop(ctx);

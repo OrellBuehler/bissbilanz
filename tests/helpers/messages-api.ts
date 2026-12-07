@@ -8,7 +8,9 @@
  *   and the tool_result blocks come before anything else in it.
  * - A tool_result answers a tool_use of the turn right before it.
  * - A server tool call still waiting for the API to run it (no result block in
- *   its turn) may only be followed by tool_result blocks.
+ *   its turn) may only be followed by tool_result blocks, and its tool has to
+ *   be in the request ("… but no `web_fetch` tool was provided"), when tools
+ *   are given.
  * - The history ends with a user turn: Claude 4.6 and later reject a prefilled
  *   assistant turn. A paused turn (a waiting server tool, no client call
  *   waiting) is the one assistant turn a request may end with.
@@ -23,7 +25,11 @@ const blocksOf = (message: Anthropic.MessageParam): Block[] =>
 const answeredId = (block: Block): string | null =>
 	'tool_use_id' in block && typeof block.tool_use_id === 'string' ? block.tool_use_id : null;
 
-export function messagesApiViolations(messages: Anthropic.MessageParam[]): string[] {
+export function messagesApiViolations(
+	messages: Anthropic.MessageParam[],
+	tools?: Anthropic.MessageCreateParams['tools']
+): string[] {
+	const provided = tools && new Set(tools.flatMap((tool) => ('name' in tool ? [tool.name] : [])));
 	const turns: { role: string; blocks: Block[] }[] = [];
 	for (const message of messages) {
 		const last = turns[turns.length - 1];
@@ -53,6 +59,15 @@ export function messagesApiViolations(messages: Anthropic.MessageParam[]): strin
 		const waiting = turn.blocks.flatMap((block) =>
 			block.type === 'server_tool_use' && !answered.has(block.id) ? [block.id] : []
 		);
+		for (const block of turn.blocks) {
+			if (block.type === 'server_tool_use' && waiting.includes(block.id) && provided) {
+				if (!provided.has(block.name)) {
+					violations.push(
+						`server tool ${block.id} is waiting but no ${block.name} tool was provided`
+					);
+				}
+			}
+		}
 		const next = turns[index + 1];
 		if (!next) {
 			for (const id of calls) violations.push(`tool_use ${id} has no tool_result`);

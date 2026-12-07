@@ -47,12 +47,14 @@ export type ClaudeApiErrorDetail = { type: string; message: string };
 const DETAIL_MAX_CHARS = 300;
 
 // The API's error message names positions, ids and tool names; a value it quotes
-// can echo the request, and so can an opaque token, so those are blanked.
+// can echo the request, and so can a URL (web fetch takes them from the user's
+// message) or an opaque token, so those are blanked.
 export function scrubApiErrorMessage(message: string): string {
 	const scrubbed = message
 		.replace(/\bsk-[\w-]+/g, 'sk-…')
+		.replace(/\b[a-z][\w+.-]*:\/\/[^\s`"']*/gi, '…')
 		.replace(/`([^`]*)`/g, (quoted, inner: string) =>
-			/^[\w.:/-]{1,64}$/.test(inner) ? quoted : '`…`'
+			/^[\w.-]{1,64}$/.test(inner) ? quoted : '`…`'
 		)
 		.replace(/"[^"]*"|'[^']*'/g, '"…"')
 		.replace(/[A-Za-z0-9+/=]{48,}/g, '…');

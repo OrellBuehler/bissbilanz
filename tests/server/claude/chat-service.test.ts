@@ -1255,6 +1255,14 @@ describe('postMessage: storing the message', () => {
 		expect(setCalls()[1]!.title).toBe(title);
 	});
 
+	test('stores half an emoji in the text as a replacement character, never as a lone surrogate', async () => {
+		script();
+		await service.postMessage(UID, CID, input({ text: 'Banana \uD83C' }));
+		expect(rawTurn().content.at(-1)).toEqual({ type: 'text', text: 'Banana �' });
+		expect(storedMessage().parts).toEqual([{ type: 'text', text: 'Banana �' }]);
+		expect(setCalls()[1]!.title).toBe('Banana �');
+	});
+
 	test('stores no image urls for an empty image list', async () => {
 		script();
 		await service.postMessage(UID, CID, input({ imageFilenames: [] }));

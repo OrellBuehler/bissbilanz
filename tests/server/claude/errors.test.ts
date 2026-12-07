@@ -23,6 +23,16 @@ describe('scrubApiErrorMessage', () => {
 			'unexpected value `my lunch today` in `messages.1`',
 			'unexpected value `…` in `messages.1`'
 		],
+		[
+			'blanks URLs, bare or backticked',
+			'could not fetch `https://shop.example/skyr` or http://x.example/a?b=c (blocked)',
+			'could not fetch `…` or … (blocked)'
+		],
+		[
+			'keeps tool names and ids in backticks',
+			'but no `web_fetch` tool was provided for `srvtoolu_01Ab`',
+			'but no `web_fetch` tool was provided for `srvtoolu_01Ab`'
+		],
 		['blanks API keys', 'sk-ant-api03-abc_def-123 is not valid', 'sk-… is not valid'],
 		[
 			'blanks long opaque tokens such as signatures or base64',

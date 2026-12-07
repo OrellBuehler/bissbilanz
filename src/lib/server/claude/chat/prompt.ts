@@ -155,6 +155,11 @@ export function buildContextText(context: ChatTurnContext): string {
 export type StoredImageBlock = { type: 'image'; upload: string };
 export type StoredContentBlock = Anthropic.ContentBlockParam | StoredImageBlock;
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Text with every lone surrogate half (half an emoji, not valid text) as U+FFFD. */
+export const wellFormedText = (text: string): string => text.replace(LONE_SURROGATE, '\uFFFD');
+
 export function buildUserContent(
 	text: string,
 	imageFilenames: string[],

@@ -35,6 +35,11 @@ const serverCall = (id: string, name: 'web_search' | 'web_fetch' = 'web_search')
 });
 const serverResult = (id: string): Block =>
 	({ type: 'web_search_tool_result', tool_use_id: id, content: [] }) as unknown as Block;
+const tools = (names: string[]) =>
+	names.map((name) => ({
+		type: 'web_search_20250305',
+		name
+	})) as Anthropic.MessageCreateParams['tools'];
 const question = user(text('<context>Today is 2026-11-18</context>'), text('Log my lunch'));
 
 const valid: Array<[string, Message[]]> = [
@@ -83,8 +88,8 @@ const valid: Array<[string, Message[]]> = [
 describe('repairMessages', () => {
 	test.each(valid)('passes %s through unchanged', (_name, messages) => {
 		expect(messagesApiViolations(messages)).toEqual([]);
-		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual([]);
+		const repaired = repairMessages(messages, new Set(['web_search', 'web_fetch']));
+		expect(repaired.repairs).toEqual({});
 		expect(repaired.messages).toHaveLength(messages.length);
 		repaired.messages.forEach((message, index) => expect(message).toBe(messages[index]));
 	});
@@ -93,7 +98,7 @@ describe('repairMessages', () => {
 		const messages = [question, assistant(thinking(), call('toolu_1')), user(text('and?'))];
 		expect(messagesApiViolations(messages)).toEqual(['tool_use toolu_1 has no tool_result']);
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['missing_tool_result']);
+		expect(repaired.repairs).toEqual({ missing_tool_result: 1 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages[1]).toBe(messages[1]);
 		expect(repaired.messages[2]!.content).toEqual([
@@ -108,6 +113,7 @@ describe('repairMessages', () => {
 		const messages = [question, paused, continued, user(result('toolu_2')), user(text('and?'))];
 		expect(messagesApiViolations(messages)).toEqual(['tool_use toolu_1 has no tool_result']);
 		const repaired = repairMessages(messages);
+		expect(repaired.repairs).toEqual({ missing_tool_result: 1 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages.slice(0, 3)).toEqual([question, paused, continued]);
 		expect(repaired.messages[1]).toBe(paused);
@@ -128,7 +134,7 @@ describe('repairMessages', () => {
 			'turn 2: server tool srv_1 is waiting but more than tool results follow'
 		]);
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['waiting_server_tool']);
+		expect(repaired.repairs).toEqual({ waiting_server_tool: 1 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages[1]!.content).toEqual([thinking(), text('Checking'), call('toolu_1')]);
 		expect(repaired.messages.slice(2)).toEqual(messages.slice(2));
@@ -143,7 +149,7 @@ describe('repairMessages', () => {
 		];
 		expect(messagesApiViolations(messages)).toHaveLength(3);
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['orphan_tool_result']);
+		expect(repaired.repairs).toEqual({ orphan_tool_result: 3 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages.map((message) => message.content)).toEqual([
 			[text('Hi')],
@@ -164,7 +170,7 @@ describe('repairMessages', () => {
 			'turn 2: tool_result toolu_1 after other content'
 		]);
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['tool_result_order']);
+		expect(repaired.repairs).toEqual({ tool_result_order: 1 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages.slice(2).map((message) => message.content)).toEqual([
 			[result('toolu_1'), text('and?')]
@@ -184,7 +190,7 @@ describe('repairMessages', () => {
 			'turn 3: empty text block'
 		]);
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['empty_text']);
+		expect(repaired.repairs).toEqual({ empty_text: 2 });
 		expect(messagesApiViolations(repaired.messages)).toEqual([]);
 		expect(repaired.messages.map((message) => message.content)).toEqual([
 			question.content,
@@ -207,14 +213,69 @@ describe('repairMessages', () => {
 			})
 		];
 		const repaired = repairMessages(messages);
-		expect(repaired.repairs).toEqual(['lone_surrogate']);
+		expect(repaired.repairs).toEqual({ lone_surrogate: 2 });
 		expect(repaired.messages[2]!.content).toEqual([
 			result('toolu_1', '{"name":"Banana \uFFFD'),
 			{ type: 'tool_result', tool_use_id: 'toolu_2', content: [text('x\uFFFD'), text('🍌')] }
 		]);
 		expect(
 			repairMessages([question, assistant(call('t')), user(result('t', '🍌'))]).repairs
-		).toEqual([]);
+		).toEqual({});
+	});
+
+	test('turns a lone surrogate half in any text block into a replacement character', () => {
+		const messages = [
+			user(text('<context>Today is 2026-11-18</context>'), text('Log my banana \uD83C')),
+			assistant(thinking(), text('Logged \uDF4C'))
+		];
+		const repaired = repairMessages([...messages, user(text('Thanks'))]);
+		expect(repaired.repairs).toEqual({ lone_surrogate: 2 });
+		expect(repaired.messages.map((message) => message.content)).toEqual([
+			[text('<context>Today is 2026-11-18</context>'), text('Log my banana \uFFFD')],
+			[thinking(), text('Logged \uFFFD')],
+			[text('Thanks')]
+		]);
+	});
+
+	test('drops a waiting server tool the request no longer offers, and only then', () => {
+		const messages = [
+			question,
+			assistant(thinking(), serverCall('srv_1', 'web_fetch'), call('toolu_1')),
+			user(result('toolu_1'))
+		];
+		const withoutFetch = ['web_search'];
+		expect(messagesApiViolations(messages, tools(withoutFetch))).toEqual([
+			'server tool srv_1 is waiting but no web_fetch tool was provided'
+		]);
+		const repaired = repairMessages(messages, new Set(withoutFetch));
+		expect(repaired.repairs).toEqual({ undefined_server_tool: 1 });
+		expect(messagesApiViolations(repaired.messages, tools(withoutFetch))).toEqual([]);
+		expect(repaired.messages[1]!.content).toEqual([thinking(), call('toolu_1')]);
+		expect(repaired.messages[2]).toBe(messages[2]);
+
+		const offered = repairMessages(messages, new Set(['web_search', 'web_fetch']));
+		expect(offered.repairs).toEqual({});
+		expect(offered.messages[1]).toBe(messages[1]);
+		const answered = [
+			question,
+			assistant(serverCall('srv_1', 'web_fetch'), serverResult('srv_1'), call('toolu_1')),
+			user(result('toolu_1'))
+		];
+		expect(repairMessages(answered, new Set(withoutFetch)).repairs).toEqual({});
+	});
+
+	test('repairs the same history the same way, call after call', () => {
+		const stored = () => [
+			question,
+			assistant(thinking(), text(''), serverCall('srv_1'), call('toolu_1')),
+			assistant(serverResult('srv_1'), text('Found \uD83C')),
+			user(text('and?'))
+		];
+		const first = repairMessages(stored());
+		const second = repairMessages(stored());
+		expect(first.repairs).toEqual({ empty_text: 1, lone_surrogate: 1, missing_tool_result: 1 });
+		expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+		expect(repairMessages(first.messages).repairs).toEqual({});
 	});
 });
 

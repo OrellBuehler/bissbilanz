@@ -16,7 +16,7 @@ import {
 	loadAssistantOptions,
 	type AssistantOptions
 } from '../assistant-options';
-import { chatSystem, isStoredImage, type StoredContentBlock } from './prompt';
+import { chatSystem, isStoredImage, wellFormedText, type StoredContentBlock } from './prompt';
 import { chatToolDefinitions, listMcpTools } from './tools';
 
 export type RawMessage = {
@@ -104,6 +104,10 @@ const isThinking = (block: StoredContentBlock) =>
 export const hasReplayableContent = (message: RawMessage): boolean =>
 	message.content.some((block) => message.role !== 'assistant' || !isThinking(block));
 
+/** Whether a turn from position from up to (not including) to holds thinking. */
+export const holdsThinking = (raw: RawMessage[], from: number, to: number): boolean =>
+	raw.slice(from, to).some((message) => message.content.some(isThinking));
+
 /**
  * The transcript as the API takes it: stored image references become base64
  * images, and thinking blocks of turns before stripThinkingBefore (bound to an
@@ -156,7 +160,10 @@ export type HistoryRepair =
 	| 'orphan_tool_result'
 	| 'tool_result_order'
 	| 'missing_tool_result'
-	| 'waiting_server_tool';
+	| 'waiting_server_tool'
+	| 'undefined_server_tool';
+
+export type HistoryRepairs = Partial<Record<HistoryRepair, number>>;
 
 export const MISSING_TOOL_RESULT =
 	'Outcome unknown: no result was recorded for this call. Check the data before retrying.';
@@ -164,7 +171,9 @@ export const MISSING_TOOL_RESULT =
 type Block = Anthropic.ContentBlockParam;
 type Turn = { message: Anthropic.MessageParam; content: Block[] | string };
 
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const count = (repairs: HistoryRepairs, kind: HistoryRepair, times = 1) => {
+	if (times > 0) repairs[kind] = (repairs[kind] ?? 0) + times;
+};
 
 const blocksOf = (turn: Turn): Block[] =>
 	typeof turn.content === 'string'
@@ -176,31 +185,36 @@ const blocksOf = (turn: Turn): Block[] =>
 const answeredId = (block: Block): string | null =>
 	'tool_use_id' in block && typeof block.tool_use_id === 'string' ? block.tool_use_id : null;
 
-function wellFormed(block: Anthropic.ToolResultBlockParam): Anthropic.ToolResultBlockParam {
-	const fix = (text: string) => text.replace(LONE_SURROGATE, '\uFFFD');
+function wellFormedResult(block: Anthropic.ToolResultBlockParam): Anthropic.ToolResultBlockParam {
 	if (typeof block.content === 'string') {
-		const content = fix(block.content);
+		const content = wellFormedText(block.content);
 		return content === block.content ? block : { ...block, content };
 	}
 	if (!block.content) return block;
 	let changed = false;
 	const content = block.content.map((part) => {
-		if (part.type !== 'text' || fix(part.text) === part.text) return part;
+		if (part.type !== 'text' || wellFormedText(part.text) === part.text) return part;
 		changed = true;
-		return { ...part, text: fix(part.text) };
+		return { ...part, text: wellFormedText(part.text) };
 	});
 	return changed ? { ...block, content } : block;
 }
 
-function cleanBlocks(blocks: Block[], repairs: Set<HistoryRepair>): Block[] {
+function cleanBlocks(blocks: Block[], repairs: HistoryRepairs): Block[] {
 	return blocks.flatMap((block): Block[] => {
-		if (block.type === 'text' && block.text === '') {
-			repairs.add('empty_text');
-			return [];
+		if (block.type === 'text') {
+			if (block.text === '') {
+				count(repairs, 'empty_text');
+				return [];
+			}
+			const text = wellFormedText(block.text);
+			if (text === block.text) return [block];
+			count(repairs, 'lone_surrogate');
+			return [{ ...block, text }];
 		}
 		if (block.type !== 'tool_result') return [block];
-		const fixed = wellFormed(block);
-		if (fixed !== block) repairs.add('lone_surrogate');
+		const fixed = wellFormedResult(block);
+		if (fixed !== block) count(repairs, 'lone_surrogate');
 		return [fixed];
 	});
 }
@@ -220,11 +234,11 @@ function groupsOf(turns: Turn[]): Turn[][] {
  * group before it: one tool_result each, ahead of any other content. A call
  * nothing answered gets an error result; a result for no call is dropped.
  */
-function answerCalls(group: Turn[], calls: string[], repairs: Set<HistoryRepair>): boolean {
+function answerCalls(group: Turn[], calls: string[], repairs: HistoryRepairs): boolean {
 	const expected = new Set(calls);
 	const seen = new Set<string>();
 	const results: Block[] = [];
-	let dropped = false;
+	let dropped = 0;
 	let ordered = true;
 	let other = false;
 	for (const block of group.flatMap(blocksOf)) {
@@ -233,7 +247,7 @@ function answerCalls(group: Turn[], calls: string[], repairs: Set<HistoryRepair>
 			continue;
 		}
 		if (!expected.has(block.tool_use_id) || seen.has(block.tool_use_id)) {
-			dropped = true;
+			dropped++;
 			continue;
 		}
 		if (other) ordered = false;
@@ -241,10 +255,10 @@ function answerCalls(group: Turn[], calls: string[], repairs: Set<HistoryRepair>
 		results.push(block);
 	}
 	const missing = calls.filter((id) => !seen.has(id));
-	if (!dropped && ordered && missing.length === 0) return false;
-	if (dropped) repairs.add('orphan_tool_result');
-	if (!ordered) repairs.add('tool_result_order');
-	if (missing.length > 0) repairs.add('missing_tool_result');
+	if (dropped === 0 && ordered && missing.length === 0) return false;
+	count(repairs, 'orphan_tool_result', dropped);
+	if (!ordered) count(repairs, 'tool_result_order');
+	count(repairs, 'missing_tool_result', missing.length);
 	const answers: Block[] = [
 		...results,
 		...missing.map((id): Anthropic.ToolResultBlockParam => ({
@@ -261,7 +275,41 @@ function answerCalls(group: Turn[], calls: string[], repairs: Set<HistoryRepair>
 	return true;
 }
 
-function pairTurns(turns: Turn[], repairs: Set<HistoryRepair>): boolean {
+/**
+ * A server tool call still waiting for the API to run it can only be resumed by
+ * a user turn of only tool results and with its tool still in the request
+ * (otherwise "… but no `web_fetch` tool was provided"); else the call is dropped.
+ */
+function dropStuckServerCalls(
+	group: Turn[],
+	next: Turn[],
+	tools: ReadonlySet<string> | undefined,
+	repairs: HistoryRepairs
+): boolean {
+	const blocks = group.flatMap(blocksOf);
+	const answered = new Set(blocks.map(answeredId));
+	const followed = next.flatMap(blocksOf).some((block) => block.type !== 'tool_result');
+	const stuck = new Map<string, HistoryRepair>();
+	for (const block of blocks) {
+		if (block.type !== 'server_tool_use' || answered.has(block.id)) continue;
+		if (followed) stuck.set(block.id, 'waiting_server_tool');
+		else if (tools && !tools.has(block.name)) stuck.set(block.id, 'undefined_server_tool');
+	}
+	if (stuck.size === 0) return false;
+	for (const turn of group) {
+		turn.content = blocksOf(turn).filter(
+			(block) => block.type !== 'server_tool_use' || !stuck.has(block.id)
+		);
+	}
+	for (const kind of stuck.values()) count(repairs, kind);
+	return true;
+}
+
+function pairTurns(
+	turns: Turn[],
+	tools: ReadonlySet<string> | undefined,
+	repairs: HistoryRepairs
+): boolean {
 	const groups = groupsOf(turns);
 	let changed = false;
 	groups.forEach((group, index) => {
@@ -271,23 +319,10 @@ function pairTurns(turns: Turn[], repairs: Set<HistoryRepair>): boolean {
 		}
 		const next = groups[index + 1];
 		if (!next) return;
-		const blocks = group.flatMap(blocksOf);
-		const answered = new Set(blocks.map(answeredId));
-		const waiting = new Set(
-			blocks.flatMap((block) =>
-				block.type === 'server_tool_use' && !answered.has(block.id) ? [block.id] : []
-			)
-		);
-		if (waiting.size > 0 && next.flatMap(blocksOf).some((block) => block.type !== 'tool_result')) {
-			for (const turn of group) {
-				turn.content = blocksOf(turn).filter(
-					(block) => block.type !== 'server_tool_use' || !waiting.has(block.id)
-				);
-			}
-			repairs.add('waiting_server_tool');
-			changed = true;
-		}
-		const calls = blocks.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []));
+		changed = dropStuckServerCalls(group, next, tools, repairs) || changed;
+		const calls = group
+			.flatMap(blocksOf)
+			.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []));
 		changed = answerCalls(next, calls, repairs) || changed;
 	});
 	return changed;
@@ -303,19 +338,26 @@ const sameContent = (content: Block[] | string, original: Anthropic.MessageParam
 /**
  * The rebuilt history as the Messages API accepts it. Each fix touches only
  * what the API rejects, so a valid history passes unchanged (its thinking
- * blocks keep the prefix they were made with): empty text blocks go, lone
- * surrogate halves in tool results become U+FFFD, every client tool call of an
- * assistant turn gets exactly one tool_result at the start of the next user
- * turn (consecutive turns of one role count as one, as the API joins them), and
- * a server tool call still waiting for the API to run it is dropped once
- * anything but tool results follows it. The calls of a last assistant turn are
- * left as they are: a paused turn ends a continuation on purpose.
+ * blocks keep the prefix they were made with), and the same history is always
+ * repaired the same way: empty text blocks go, lone surrogate halves in text
+ * and tool results become U+FFFD, every client tool call of an assistant turn
+ * gets exactly one tool_result at the start of the next user turn (consecutive
+ * turns of one role count as one, as the API joins them), and a server tool
+ * call still waiting for the API to run it is dropped once anything but tool
+ * results follows it or its tool (by name, from tools) is no longer in the
+ * request. The calls of a last assistant turn are left as they are: a paused
+ * turn ends a continuation on purpose.
+ *
+ * Thinking blocks are never changed. An empty text block dropped from the turn
+ * being answered changes what its later thinking followed; the API rejects the
+ * empty block itself, and the thinking of that turn has to be sent back while
+ * its tool calls are answered, so there is nothing better to send.
  */
-export function repairMessages(messages: Anthropic.MessageParam[]): {
-	messages: Anthropic.MessageParam[];
-	repairs: HistoryRepair[];
-} {
-	const repairs = new Set<HistoryRepair>();
+export function repairMessages(
+	messages: Anthropic.MessageParam[],
+	tools?: ReadonlySet<string>
+): { messages: Anthropic.MessageParam[]; repairs: HistoryRepairs } {
+	const repairs: HistoryRepairs = {};
 	let turns: Turn[] = messages.map((message) => ({
 		message,
 		content:
@@ -323,7 +365,7 @@ export function repairMessages(messages: Anthropic.MessageParam[]): {
 	}));
 	for (let pass = 0; pass < 4; pass++) {
 		turns = turns.filter((turn) => blocksOf(turn).length > 0);
-		if (!pairTurns(turns, repairs)) break;
+		if (!pairTurns(turns, tools, repairs)) break;
 	}
 	turns = turns.filter((turn) => blocksOf(turn).length > 0);
 	return {
@@ -332,7 +374,7 @@ export function repairMessages(messages: Anthropic.MessageParam[]): {
 				? message
 				: ({ ...message, content } as Anthropic.MessageParam)
 		),
-		repairs: [...repairs]
+		repairs
 	};
 }
 
@@ -377,9 +419,9 @@ export async function storePromptSnapshot(
 	conversationId: string,
 	model: string,
 	snapshot: PromptSnapshot,
-	fromPosition: number
+	fromPosition: number,
+	db: TxOrDb = getDB()
 ): Promise<void> {
-	const db = getDB();
 	await db
 		.insert(chatPrompts)
 		.values({

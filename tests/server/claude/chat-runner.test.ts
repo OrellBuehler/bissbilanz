@@ -2973,7 +2973,8 @@ describe('dropping web fetch', () => {
 			'conv-1',
 			'claude-opus-5-5',
 			expect.objectContaining({ fromPosition: 3 }),
-			3
+			3,
+			db
 		);
 		expect(finalized()).toEqual([completed]);
 	});
@@ -3055,8 +3056,23 @@ describe('dropping web fetch', () => {
 		expect(finalized()).toEqual([failedWith('api_error')]);
 	});
 
+	test('does not take a 400 without a topic for a rejection while web fetch is not known to fail', async () => {
+		withFetch();
+		script(badRequest(), message([text('Never asked')]));
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(isWebFetchRejected()).toBe(false);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
 	test('takes a 400 without a topic for the history, not web fetch, while web fetch is not known to fail', async () => {
 		withFetch();
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{ role: 'assistant', content: [thinking(), text('Earlier')] },
+			structuredClone(userTurn)
+		]);
 		script(badRequest(), message([text('Hi')]));
 		await go();
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
@@ -3064,8 +3080,9 @@ describe('dropping web fetch', () => {
 		expect(h.storePromptSnapshot).toHaveBeenCalledWith(
 			'conv-1',
 			'claude-opus-5-5',
-			fetchSnapshot('snap-f', 1),
-			1
+			fetchSnapshot('snap-f', 3),
+			3,
+			db
 		);
 		expect(isWebFetchRejected()).toBe(false);
 		expect(finalized()).toEqual([completed]);
@@ -3126,21 +3143,16 @@ describe('dropping web fetch', () => {
 		});
 		await go();
 		expect(isWebFetchAccepted()).toBe(true);
-		expect(seen).toEqual([expected({ fetch: true, plain: true })]);
+		expect(seen).toEqual([expected()]);
 	});
 
 	test('fails with api_error when a rejection comes after web fetch worked', async () => {
 		withFetch();
-		script(
-			message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'),
-			rejection(),
-			rejection()
-		);
+		script(message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'), rejection());
 		await go();
 		expect(finalized()).toEqual([failedWith('api_error')]);
 		expect(isWebFetchRejected()).toBe(false);
-		expect(h.callClaude).toHaveBeenCalledTimes(3);
-		expect(toolsOf(2)).toContain('web_fetch');
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
 		expect(h.ensurePromptSnapshot).toHaveBeenCalledTimes(1);
 		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
 	});
@@ -3165,14 +3177,13 @@ describe('dropping web fetch', () => {
 
 	test('treats a rejection as a plain error for a prompt without web fetch', async () => {
 		const seen: Array<Record<string, boolean>> = [];
-		const probe: Step = async (options) => {
+		script(async (options) => {
 			seen.push(verdicts(options));
 			throw rejection();
-		};
-		script(probe, probe);
+		});
 		await go();
-		expect(seen).toEqual([expected({ fetch: true, plain: true }), expected()]);
-		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(seen).toEqual([expected()]);
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
 		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([failedWith('api_error')]);
 		expect(isWebFetchRejected()).toBe(false);
@@ -3197,10 +3208,15 @@ describe('dropping web fetch', () => {
 				record(seen, message([text('Done')]))
 			);
 			await go();
-			expect(seen).toEqual([expected({ fetch: true, plain: true }), expected(), expected()]);
+			expect(seen).toEqual([expected({ fetch: true }), expected(), expected()]);
 		});
 
 		test('a 400 about the history only until the run repaired it once', async () => {
+			h.loadRaw.mockImplementation(async () => [
+				structuredClone(userTurn),
+				{ role: 'assistant', content: [thinking(), text('Earlier')] },
+				structuredClone(userTurn)
+			]);
 			const seen: Array<Record<string, boolean>> = [];
 			script(
 				record(seen, badRequest()),
@@ -3409,7 +3425,7 @@ describe('a server tool called beside client tools', () => {
 		expect(finalized()).toEqual([completed]);
 	});
 
-	test('finishes the server tool part when a run resumed after a confirmation runs it', async () => {
+	const resumedMixedTurn = () => {
 		state.claimed = runRow({ assistantMessageId: ASSISTANT_ID, iterations: 1 });
 		state.resumedMessage = {
 			parts: [
@@ -3437,9 +3453,21 @@ describe('a server tool called beside client tools', () => {
 			}
 		]);
 		mcp.callTool.mockResolvedValue(toolOk({ deleted: true }));
+	};
+	const WEB_SEARCH = { type: 'web_search_20250305', name: 'web_search' };
+	const toolsSent = () =>
+		h.callClaude.mock.calls[0]![0].params.tools as Anthropic.MessageCreateParams['tools'];
+
+	test('finishes the server tool part when a run resumed after a confirmation runs it', async () => {
+		resumedMixedTurn();
+		h.ensurePromptSnapshot.mockResolvedValue({
+			...snapshot,
+			tools: [...snapshot.tools, WEB_SEARCH]
+		});
 		script(message([searchResult('srv_1'), text('Deleted.')]));
 		await go();
-		expect(messagesApiViolations(requests()[0]!)).toEqual([]);
+		expect(messagesApiViolations(requests()[0]!, toolsSent())).toEqual([]);
+		expect(JSON.stringify(requests()[0])).toContain('srv_1');
 		expect(appended().map((event) => [event.type, event.partIndex])).toEqual([
 			['tool_started', 2],
 			['tool_finished', 2],
@@ -3447,6 +3475,24 @@ describe('a server tool called beside client tools', () => {
 			['text_delta', 3]
 		]);
 		expect(appended()[2]).toMatchObject({ toolUseId: 'srv_1', name: 'web_search', status: 'ok' });
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('drops the waiting server call when the resumed run no longer offers its tool', async () => {
+		resumedMixedTurn();
+		script(message([text('Deleted.')]));
+		await go();
+		const [sent] = requests();
+		expect(messagesApiViolations(sent!, toolsSent())).toEqual([]);
+		expect(sent![1]).toEqual({
+			role: 'assistant',
+			content: [toolUse('delete_entry', { entryId: 'e1' }, 'toolu_1')]
+		});
+		expect(h.captureMessage).toHaveBeenCalledWith('A chat history was repaired before the call', {
+			level: 'warning',
+			tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+			extra: { repairs: { undefined_server_tool: 1 } }
+		});
 		expect(finalized()).toEqual([completed]);
 	});
 });
@@ -3472,6 +3518,10 @@ describe('a history the API rejects', () => {
 
 	test('is sent once more without the earlier thinking and replays so from then on', async () => {
 		h.loadRaw.mockImplementation(async () => stored());
+		const storedInTransaction: Array<number | undefined> = [];
+		h.storePromptSnapshot.mockImplementation(async () => {
+			storedInTransaction.push(txStore.getStore());
+		});
 		script(signatureError(), message([text('Hi again')]));
 		await go();
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
@@ -3481,8 +3531,10 @@ describe('a history the API rejects', () => {
 			'conv-1',
 			'claude-opus-5-5',
 			{ ...snapshot, fromPosition: 3 },
-			3
+			3,
+			db
 		);
+		expect(storedInTransaction).toEqual([expect.any(Number)]);
 		expect(h.storePromptSnapshot.mock.invocationCallOrder[0]).toBeGreaterThan(
 			h.callClaude.mock.invocationCallOrder[1]!
 		);
@@ -3495,7 +3547,7 @@ describe('a history the API rejects', () => {
 					extra: {
 						apiErrorType: 'invalid_request_error',
 						apiErrorMessage: 'messages.1.content.0: Invalid `signature` in `thinking` block',
-						repairs: []
+						repairs: {}
 					}
 				}
 			]
@@ -3516,9 +3568,22 @@ describe('a history the API rejects', () => {
 		expect(repairWarnings()[0]![1]).toEqual({
 			level: 'warning',
 			tags: { job: 'chat-run', model: 'claude-opus-5-5' },
-			extra: { repairs: ['empty_text'] }
+			extra: { repairs: { empty_text: 1 } }
 		});
 		expect(finalized()).toEqual([completed]);
+	});
+
+	test('stores nothing when the run lost its lease by the time the try without thinking returned', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		script(signatureError(), async () => {
+			state.lease = false;
+			return message([text('Too late')]);
+		});
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(h.appendRaw).not.toHaveBeenCalled();
+		expect(h.finalizeRun).not.toHaveBeenCalled();
 	});
 
 	test('stores nothing and fails with api_error when the try without thinking fails too', async () => {
@@ -3546,9 +3611,25 @@ describe('a history the API rejects', () => {
 			'conv-1',
 			'claude-opus-5-5',
 			{ ...snapshot, fromPosition: 3 },
-			3
+			3,
+			db
 		);
 		expect(finalized()).toEqual([completed]);
+	});
+
+	test('is not tried again without thinking to leave out, since the body would be the same', async () => {
+		const expectedRejections: boolean[] = [];
+		script(
+			async (options) => {
+				expectedRejections.push(options.expectedRejection(badRequest()));
+				throw badRequest();
+			},
+			message([text('Never asked')])
+		);
+		await go();
+		expect(expectedRejections).toEqual([false]);
+		expect(h.callClaude).toHaveBeenCalledTimes(1);
+		expect(finalized()).toEqual([failedWith('api_error')]);
 	});
 
 	test('is reported and not tried again when the turns before the current one are already sent without thinking', async () => {
@@ -3569,7 +3650,27 @@ describe('a history the API rejects', () => {
 		expect(finalized()).toEqual([failedWith('api_error')]);
 	});
 
+	test('drops an empty text block of the turn being answered and keeps its thinking, retried or not', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
+		const call = toolUse('list_meal_types', {}, 'toolu_1');
+		script(
+			message([thinking(), text(''), call], 'tool_use'),
+			badRequest(),
+			message([text('Done')])
+		);
+		await go();
+		const sent = h.callClaude.mock.calls.map(([options]) => options.params.messages);
+		expect(sent).toHaveLength(3);
+		for (const messages of sent.slice(1)) {
+			expect(messagesApiViolations(messages as Anthropic.MessageParam[])).toEqual([]);
+			expect(messages[3]).toEqual({ role: 'assistant', content: [thinking(), call] });
+		}
+		expect(h.hydrate.mock.calls.map((hydrated) => hydrated[3])).toEqual([0, 0, 3]);
+		expect(finalized()).toEqual([completed]);
+	});
+
 	test('repairs once per run', async () => {
+		h.loadRaw.mockImplementation(async () => stored());
 		script(
 			badRequest(),
 			message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'),
@@ -3586,6 +3687,7 @@ describe('a history the API rejects', () => {
 		['text', (options: CallOptions) => options.stream.onText('Half an answer')],
 		['a web search block', (options: CallOptions) => options.stream.onBlock(serverSearch('srv_1'))]
 	])('is not tried again after %s streamed', async (_name, stream) => {
+		h.loadRaw.mockImplementation(async () => stored());
 		script(
 			async (options) => {
 				stream(options);
@@ -3629,5 +3731,41 @@ describe('a history the API rejects', () => {
 		expect(mcp.callTool).not.toHaveBeenCalled();
 		expect(persisted()).toEqual([{ role: 'assistant', content: [text('Continuing')] }]);
 		expect(finalized()).toEqual([completed]);
+	});
+
+	test('reports a repaired history once per run, by kind and count only', async () => {
+		const repaired = () =>
+			h.captureMessage.mock.calls.filter(([title]) => String(title).includes('was repaired'));
+		h.loadRaw.mockImplementation(async () => [
+			structuredClone(userTurn),
+			{
+				role: 'assistant',
+				content: [thinking(), text(''), toolUse('search_foods', {}, 'toolu_0')]
+			},
+			{ role: 'user', content: [text('Banana \uD83C please')] }
+		]);
+		script(
+			message([toolUse('list_meal_types', {}, 'toolu_1')], 'tool_use'),
+			message([text('Done')])
+		);
+		await go();
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(repaired()).toEqual([
+			[
+				'A chat history was repaired before the call',
+				{
+					level: 'warning',
+					tags: { job: 'chat-run', model: 'claude-opus-5-5' },
+					extra: { repairs: { empty_text: 1, lone_surrogate: 1, missing_tool_result: 1 } }
+				}
+			]
+		]);
+		expect(JSON.stringify(repaired())).not.toContain('Banana');
+
+		h.captureMessage.mockClear();
+		h.loadRaw.mockImplementation(async () => stored());
+		script(message([text('Fine')]));
+		await go();
+		expect(repaired()).toEqual([]);
 	});
 });
