@@ -25,6 +25,8 @@ struct ChatConversationView: View {
     @State private var renameText = ""
     @State private var showDelete = false
     @State private var errorMessage: String?
+    /// The step groups the user opened, kept while the screen lives.
+    @State private var expandedSteps: Set<String> = []
 
     private static let bottomId = "chat-bottom"
 
@@ -176,6 +178,7 @@ struct ChatConversationView: View {
             ChatMessageView(
                 message: message,
                 isStreaming: message.isInProgress && message.id == messages.last?.id,
+                expandedSteps: $expandedSteps,
                 onNewChat: { startNewChat(after: message) }
             )
         }
@@ -204,8 +207,9 @@ struct ChatConversationView: View {
     }
 
     /// The run works on something not on screen yet: before its first part,
-    /// or after a finished tool call. A running tool shows its own spinner and
-    /// streaming text speaks for itself.
+    /// or after a decided confirmation. Steps at the end of the answer show
+    /// their own spinner until the next block arrives (`ChatMessageLayout`),
+    /// and streaming text speaks for itself.
     private var thinkingText: String? {
         guard let run = activeRun, run.isActive, run.status != ChatRunStatus.awaitingConfirmation else { return nil }
         if store.connection == .reconnecting {
@@ -221,7 +225,7 @@ struct ChatConversationView: View {
         if part.type == ChatMessagePart.textType {
             return nil
         }
-        if part.type == ChatMessagePart.toolType, part.status == "running" {
+        if part.type == ChatMessagePart.toolType, last.isInProgress {
             return nil
         }
         return L10n.chatThinking

@@ -32,9 +32,17 @@ enum ChatMarkdown {
     /// address, a closing one after it does not). Only http and https links
     /// survive: a tap must never open anything but the web.
     static func inline(_ text: String) -> AttributedString {
-        let parsed: AttributedString
+        linkingBareAddresses(in: parsedInline(text)).transformingAttributes(\.link) { link in
+            if let url = link.value, !isWebLink(url) {
+                link.value = nil
+            }
+        }
+    }
+
+    /// The inline Markdown alone: styles and written links, no bare addresses.
+    static func parsedInline(_ text: String) -> AttributedString {
         do {
-            parsed = try AttributedString(
+            return try AttributedString(
                 markdown: text,
                 options: AttributedString.MarkdownParsingOptions(
                     interpretedSyntax: .inlineOnlyPreservingWhitespace,
@@ -48,12 +56,7 @@ enum ChatMarkdown {
                 level: .warning,
                 data: ["reason": error.localizedDescription]
             )
-            parsed = AttributedString(text)
-        }
-        return linkingBareAddresses(in: parsed).transformingAttributes(\.link) { link in
-            if let url = link.value, !isWebLink(url) {
-                link.value = nil
-            }
+            return AttributedString(text)
         }
     }
 
