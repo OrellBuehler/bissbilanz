@@ -102,6 +102,7 @@ import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatRun
 import com.bissbilanz.chat.ChatConnection
 import com.bissbilanz.chat.ChatProblems
+import com.bissbilanz.chat.ChatRetry
 import com.bissbilanz.chat.ChatStatus
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
@@ -298,6 +299,10 @@ fun ChatScreen(
                                         remember(thread, outbox) {
                                             chatRows(thread.messages, outbox, thread.activeRun, thread.unansweredRuns)
                                         }
+                                    val retry =
+                                        remember(thread, pending, block) {
+                                            ChatRetry.target(thread, pending.any { it.conversationId == openId }, block != null)
+                                        }
                                     // Keyed so another conversation starts with its own scroll position.
                                     key(openId) {
                                         ConversationView(
@@ -305,6 +310,7 @@ fun ChatScreen(
                                             viewModel = viewModel,
                                             stateDeciding = state.deciding,
                                             activeRun = thread.activeRun,
+                                            retryMessageId = retry?.messageId,
                                             onSuggestion = { suggestion ->
                                                 viewModel.setDraft(suggestion)
                                                 focusRequester.requestFocus()
@@ -414,6 +420,7 @@ private fun ConversationView(
     viewModel: ChatViewModel,
     stateDeciding: Set<String>,
     activeRun: ChatRun?,
+    retryMessageId: String?,
     onSuggestion: (String) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
     onCopiedFromMenu: () -> Unit,
@@ -446,6 +453,8 @@ private fun ConversationView(
             onOpenPhoto = onOpenPhoto,
             onSuggestion = onSuggestion,
             onCopiedFromMenu = onCopiedFromMenu,
+            retryMessageId = retryMessageId,
+            onRetryTurn = viewModel::retryFailedTurn,
         )
         if (!stickToNewest) {
             LedgerFab(

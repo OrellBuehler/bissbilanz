@@ -68,9 +68,9 @@ import com.bissbilanz.android.ui.components.DayTotals
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EntryEditSheet
+import com.bissbilanz.android.ui.components.EntryRow
 import com.bissbilanz.android.ui.components.HeaderIconAction
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
-import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.LedgerSearchField
 import com.bissbilanz.android.ui.components.MacroChipRow
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
@@ -607,8 +607,8 @@ fun SwipeToDismissEntry(
 
 /**
  * An entry as a ledger line: its name with the servings ("1.2×") and brand as the suffix,
- * the calories right. A highlighted entry (opened from a "where it's logged" list) sits on
- * the raised fill for a moment.
+ * the time it was eaten and the calories right. A highlighted entry (opened from a "where
+ * it's logged" list) sits on the raised fill for a moment.
  */
 @Composable
 fun EntryListItem(
@@ -623,10 +623,9 @@ fun EntryListItem(
             entry.food?.brand?.takeIf { it.isNotBlank() },
         ).joinToString(" · ").ifEmpty { null }
     val background = if (highlighted) Ledger.colors.raised else Ledger.colors.ground
-    LedgerRow(
-        label = entry.resolvedName(),
+    EntryRow(
+        entry = entry,
         suffix = suffix,
-        value = entry.resolvedCalories().formatAsInt(),
         onClick = onClick,
         divider = divider,
         modifier =

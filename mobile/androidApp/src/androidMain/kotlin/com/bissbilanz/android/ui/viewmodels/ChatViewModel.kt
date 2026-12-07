@@ -27,6 +27,8 @@ import com.bissbilanz.chat.ChatFolder
 import com.bissbilanz.chat.ChatPartType
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatRefreshPlan
+import com.bissbilanz.chat.ChatRetry
+import com.bissbilanz.chat.ChatRetryTarget
 import com.bissbilanz.chat.ChatRole
 import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.chat.ChatStatus
@@ -403,6 +405,35 @@ class ChatViewModel(
             return
         }
         outbox.retry(messageId)
+    }
+
+    private fun retryTarget(): ChatRetryTarget? {
+        val conversationId = _state.value.openId ?: return null
+        val thread = currentThread(conversationId) ?: return null
+        return ChatRetry.target(
+            thread,
+            pending = outbox.messages.value.any { it.conversationId == conversationId },
+            blocked = ChatProblems.block(capability.value) != null,
+        )
+    }
+
+    fun retryFailedTurn() {
+        val conversationId = _state.value.openId ?: return
+        val target = retryTarget() ?: return
+        if (!connectivity.isOnline.value) {
+            _messages.tryEmit(R.string.chat_problem_offline)
+            return
+        }
+        outbox.send(
+            OutgoingChatMessage(
+                id = Uuid.random().toString(),
+                conversationId = conversationId,
+                text = target.question,
+                photos = emptyList(),
+                context = messageContext(),
+                createsConversation = false,
+            ),
+        )
     }
 
     /**

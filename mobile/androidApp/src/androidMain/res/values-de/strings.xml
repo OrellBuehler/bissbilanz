@@ -1557,6 +1557,7 @@
     <string name="dashboard_recipe_suggestions_empty">F\u00fcge ein Rezept hinzu, um Vorschl\u00e4ge zu erhalten</string>
     <string name="unit_kcal">kcal</string>
     <string name="entry_edit_moved">Nach %1$s verschoben</string>
+    <string name="entry_eaten_at">Gegessen um %1$s</string>
     <string name="ai_task_time_day_label">%1$s · %2$s</string>
 
     <!-- Contextual tips and help center -->
@@ -1809,6 +1810,8 @@
     <string name="chat_outcome_stopped">Gestoppt.</string>
     <string name="chat_outcome_expired">Die Bestätigung ist abgelaufen.</string>
     <string name="chat_outcome_interrupted">Die Antwort wurde unterbrochen.</string>
+    <string name="chat_try_again">Erneut versuchen</string>
+    <string name="chat_try_again_action">Frage erneut senden</string>
     <!-- Ledger redesign -->
     <string name="ledger_tab_today">Heute</string>
     <string name="ledger_tab_more">Mehr</string>

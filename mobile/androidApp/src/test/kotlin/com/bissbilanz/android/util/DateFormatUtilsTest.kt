@@ -6,6 +6,7 @@ import kotlinx.datetime.TimeZone
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class DateFormatUtilsTest {
     private val date = LocalDate(2026, 9, 3)
@@ -72,5 +73,15 @@ class DateFormatUtilsTest {
         assertEquals("12.11.2026 14:03", formatIsoDateTime("2026-11-12T13:03:00.000Z", zurich, Locale.GERMANY))
         assertEquals("13.11.2026 00:30", formatIsoDateTime("2026-11-12T23:30:00Z", zurich, Locale.GERMANY))
         assertEquals("11/12/2026", formatIsoDateTime("2026-11-12T13:03:00Z", zurich, Locale.US).substringBefore(' '))
+    }
+
+    @Test
+    fun timesAre24HourInTheGivenZone() {
+        val zurich = TimeZone.of("Europe/Zurich")
+        assertEquals("07:05", formatIsoTime("2026-11-30T06:05:00.000Z", zurich))
+        assertEquals("19:30", formatIsoTime("2026-11-30T18:30:00Z", zurich))
+        assertEquals("00:00", formatIsoTime("2026-11-30T23:00:00Z", zurich))
+        assertEquals("14:15", formatIsoTime("2026-07-01T12:15:00+00:00", zurich))
+        assertNull(formatIsoTime("someday", zurich))
     }
 }

@@ -43,6 +43,7 @@ import com.bissbilanz.android.ui.components.LedgerTextField
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
 import com.bissbilanz.android.ui.components.MacroSplitBar
+import com.bissbilanz.android.ui.components.MealLedger
 import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.NumberFieldRow
 import com.bissbilanz.android.ui.components.PickerRow
@@ -70,12 +71,14 @@ import com.bissbilanz.android.ui.components.macroLine
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
+import com.bissbilanz.model.Entry
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone as JavaTimeZone
 
 /**
  * The Ledger building blocks (the Compose twins of the web's `$lib/components/ledger/`), one
@@ -165,6 +168,38 @@ class LedgerComponentsScreenshotTest(
                 NumberFieldRow("Calories", "2200", {}, suffix = "kcal")
             }
         }
+
+    private fun entry(
+        id: String,
+        name: String,
+        calories: Double,
+        eatenAt: String?,
+        servings: Double = 1.0,
+    ) = Entry(id = id, mealType = "breakfast", servings = servings, quickName = name, quickCalories = calories, eatenAt = eatenAt)
+
+    @Test
+    fun entries() {
+        val zone = JavaTimeZone.getDefault()
+        JavaTimeZone.setDefault(JavaTimeZone.getTimeZone("Europe/Zurich"))
+        try {
+            gallery("entries") {
+                MealLedger(
+                    mealType = "breakfast",
+                    entries =
+                        listOf(
+                            entry("e1", "Rolled oats", 186.67, "2026-11-30T06:10:00Z", servings = 1.2),
+                            entry("e2", "Greek yogurt", 146.0, "2026-11-30T06:12:00Z"),
+                            entry("e3", "Espresso", 3.0, null),
+                            entry("e4", "A very long food name that has to wrap onto a second line here", 1250.0, "2026-11-30T11:40:00Z"),
+                        ),
+                    onEntryClick = {},
+                    onAddClick = {},
+                )
+            }
+        } finally {
+            JavaTimeZone.setDefault(zone)
+        }
+    }
 
     @Test
     fun figures() =

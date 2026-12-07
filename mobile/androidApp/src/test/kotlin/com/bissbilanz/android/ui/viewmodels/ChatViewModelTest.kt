@@ -991,4 +991,132 @@ class ChatViewModelTest {
 
             coVerify(exactly = 0) { chatRepo.send(any(), any()) }
         }
+
+    private val question = "What is in this bowl?"
+
+    private fun TestScope.openFailed(
+        status: String = "failed",
+        reason: String? = "api_error",
+    ): String {
+        val id = "c1"
+        conversations.value = listOf(listItem(id))
+        val photo = ChatMessagePart(type = "image", url = "/uploads/bowl.webp")
+        coEvery { chatRepo.conversation(id) } returns
+            detail(
+                id,
+                listOf(
+                    message("u1", id, "user", listOf(photo, text(question))),
+                    message(
+                        ChatTestFixtures.ASSISTANT,
+                        id,
+                        "assistant",
+                        listOf(text("Let me look")),
+                        status = status,
+                    ).copy(reason = reason),
+                ),
+                lastSeq = 5,
+            )
+        acceptSends { conversation, request ->
+            val response = accepted(conversation, request)
+            response.copy(
+                message = response.message.copy(runId = "r2"),
+                run = run("queued", conversation, id = "r2"),
+                seq = 6,
+            )
+        }
+        visible()
+        viewModel.open(id)
+        runCurrent()
+        return id
+    }
+
+    @Test
+    fun tryAgainSendsTheFailedQuestionAsANewMessageWithoutItsPhotosOrTheDraft() =
+        runTest {
+            val id = openFailed()
+            viewModel.updateDraft("Something else")
+
+            viewModel.retryFailedTurn()
+
+            val request = sent.single()
+            assertEquals(question, request.text)
+            assertNotEquals("u1", request.id)
+            assertNull(request.imageFilenames)
+            assertEquals("Something else", viewModel.draftFor(id))
+            assertEquals(
+                listOf("u1", ChatTestFixtures.ASSISTANT, request.id),
+                viewModel.state.value.thread
+                    ?.messages
+                    ?.map { it.id },
+            )
+            assertEquals(
+                "r2",
+                viewModel.state.value.thread
+                    ?.activeRun
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun anInterruptedAnswerCanBeTriedAgain() =
+        runTest {
+            openFailed(status = "interrupted", reason = "server_restart")
+            viewModel.retryFailedTurn()
+            assertEquals(listOf(question), sent.map { it.text })
+        }
+
+    @Test
+    fun aRefusedAnswerIsNotSentAgain() =
+        runTest {
+            openFailed(reason = "refusal")
+
+            viewModel.retryFailedTurn()
+
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun offlineTryAgainSendsNothingAndSaysSo() =
+        runTest {
+            val messages = collectMessages()
+            openFailed()
+            online.value = false
+
+            viewModel.retryFailedTurn()
+
+            assertEquals(listOf(R.string.chat_problem_offline), messages)
+            assertEquals(emptyList(), outbox.messages.value)
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aSecondTapWhileTheRetryIsOnItsWaySendsNothingMore() =
+        runTest {
+            openFailed()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { chatRepo.send(any(), any()) } coAnswers {
+                gate.await()
+                val request = secondArg<ChatMessageCreate>()
+                sent += request
+                accepted(firstArg(), request).let { it.copy(run = run("queued", it.run.conversationId, id = "r2")) }
+            }
+
+            viewModel.retryFailedTurn()
+            viewModel.retryFailedTurn()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(1, sent.size)
+        }
+
+    @Test
+    fun nothingIsTriedAgainWhileChatIsClosed() =
+        runTest {
+            openFailed()
+            capability.value = ChatCapability(false, "no_access")
+
+            viewModel.retryFailedTurn()
+
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
 }

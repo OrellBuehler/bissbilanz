@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.message
@@ -39,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The answer's tool steps fold into one row that unfolds on a tap, and messages copy their
@@ -55,6 +59,7 @@ class ChatMessageListTest {
     private val foods = "Searching your foods"
     private val usda = "Searching the USDA nutrient database"
     private var copiedFromMenu = 0
+    private var retried = 0
 
     private fun tool(
         label: String,
@@ -71,14 +76,17 @@ class ChatMessageListTest {
 
     private var shown by mutableStateOf(emptyList<ChatMessage>())
     private var shownRun by mutableStateOf<ChatRun?>(null)
+    private var shownRetry by mutableStateOf<String?>(null)
 
     private fun show(
         vararg messages: ChatMessage,
         activeRun: ChatRun? = null,
         restoration: StateRestorationTester? = null,
+        retry: String? = null,
     ) {
         shown = messages.toList()
         shownRun = activeRun
+        shownRetry = retry
         val content: @Composable () -> Unit = {
             BissbilanzTheme {
                 ChatMessageList(
@@ -95,6 +103,8 @@ class ChatMessageListTest {
                     onOpenPhoto = { _, _ -> },
                     onSuggestion = {},
                     onCopiedFromMenu = { copiedFromMenu++ },
+                    retryMessageId = shownRetry,
+                    onRetryTurn = { retried++ },
                 )
             }
         }
@@ -362,5 +372,52 @@ class ChatMessageListTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    private val question = "Log 150 g yogurt"
+
+    private fun failedAnswer(
+        id: String = "a1",
+        runId: String = "r1",
+    ) = answer(tool("Logging food"), status = "failed").copy(id = id, runId = runId, reason = "api_error")
+
+    private fun tryAgain() = compose.onNode(hasText("Try again") and hasClickAction())
+
+    @Test
+    fun theFailedAnswerOffersToSendItsQuestionAgain() {
+        show(message("u1", "c1", "user", listOf(text(question))), failedAnswer(), retry = "a1")
+
+        tryAgain()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher("labelled for TalkBack") { it.config[SemanticsActions.OnClick].label == "Send the question again" })
+        val bounds = tryAgain().getUnclippedBoundsInRoot()
+        assertTrue(bounds.height >= 48.dp && bounds.width >= 48.dp)
+
+        tryAgain().performClick()
+
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun onlyTheTurnTheScreenNamesOffersARetry() {
+        show(message("u1", "c1", "user", listOf(text(question))), failedAnswer())
+
+        compose.onNodeWithText("Something went wrong. Try again.").assertExists()
+        tryAgain().assertDoesNotExist()
+    }
+
+    @Test
+    fun theRetriedQuestionIsShownOnce() {
+        show(
+            message("u1", "c1", "user", listOf(text(question))),
+            failedAnswer(),
+            message("u2", "c1", "user", listOf(text(question))).copy(runId = "r2"),
+            failedAnswer("a2", "r2"),
+            retry = "a2",
+        )
+
+        assertEquals(1, compose.onAllNodesWithText(question).fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodesWithText("Something went wrong. Try again.").fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("Try again") and hasClickAction()).fetchSemanticsNodes().size)
     }
 }

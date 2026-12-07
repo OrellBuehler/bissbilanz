@@ -29,9 +29,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The chat's conversation on fixed messages: tool steps folded into one row per run of steps
- * (folded, unfolded and while the answer is still working) and the copy button under each
- * finished answer, also right after a tap. The running shot stops the clock so its spinner holds
- * still.
+ * (folded, unfolded and while the answer is still working), the copy button under each
+ * finished answer, also right after a tap, and "Try again" under an answer that failed. The
+ * running shot stops the clock so its spinner holds still.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -110,6 +110,7 @@ class ChatScreenshotTest {
         opened: List<String> = emptyList(),
         stoppedAt: Long? = null,
         copy: Boolean = false,
+        retry: String? = null,
     ) {
         if (stoppedAt != null) compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -128,6 +129,7 @@ class ChatScreenshotTest {
                         onNewChatWith = {},
                         onOpenPhoto = { _, _ -> },
                         onSuggestion = {},
+                        retryMessageId = retry,
                     )
                 }
             }
@@ -181,4 +183,18 @@ class ChatScreenshotTest {
             activeRun = run("running", "c1"),
             stoppedAt = 400,
         )
+
+    private fun failed(labels: Labels): List<ChatMessage> =
+        listOf(
+            message("u1", "c1", "user", listOf(text(labels.logQuestion))),
+            message("a1", "c1", "assistant", List(2) { tool(labels.foods) } + tool(labels.log), status = "failed")
+                .copy(reason = "api_error"),
+        )
+
+    @Test
+    fun retry() = shot("chat_retry_light", failed(english), "3 steps", "Try again", retry = "a1")
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun retryGerman() = shot("chat_retry_de_light", failed(german), "3 Schritte", "Erneut versuchen", retry = "a1")
 }

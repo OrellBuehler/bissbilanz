@@ -84,4 +84,49 @@ class ChatMessagesTest {
         assertFalse(ChatSendProblem.CONVERSATION_TOO_LONG.retryable())
         assertFalse(ChatSendProblem.INVALID_IMAGE.retryable())
     }
+
+    private val question = "Log 150 g yogurt"
+
+    private fun ask(
+        id: String,
+        runId: String,
+    ) = message(id, "c1", "user", listOf(text(question))).copy(runId = runId)
+
+    private fun failedAnswer(
+        id: String,
+        runId: String,
+    ) = message(id, "c1", "assistant", listOf(text("Logging…")), status = "failed").copy(runId = runId, reason = "api_error")
+
+    @Test
+    fun theQuestionSentAgainAfterAFailureShowsNoSecondBubble() {
+        val messages =
+            listOf(
+                ask("u1", "r1"),
+                failedAnswer("a1", "r1"),
+                ask("u2", "r2"),
+                message("a2", "c1", "assistant", listOf(text("Logged."))).copy(runId = "r2"),
+            )
+
+        assertEquals(listOf("m-a2", "m-a1", "m-u1"), chatRows(messages, emptyList(), null).map { it.key })
+    }
+
+    @Test
+    fun aRetryWhoseRunEndedWithoutAnAnswerStillShowsHowItEnded() {
+        val end = ChatRunEnd("failed", "api_error")
+        val retry = ask("u2", "r2")
+
+        val rows = chatRows(listOf(ask("u1", "r1"), failedAnswer("a1", "r1"), retry), emptyList(), null, mapOf("r2" to end))
+
+        assertEquals(ChatRow.Message(retry, end, retry = true), rows.first())
+    }
+
+    @Test
+    fun aRetryOnItsWayShowsNoSecondBubbleButAnotherQuestionDoes() {
+        val failed = listOf(ask("u1", "r1"), failedAnswer("a1", "r1"))
+        val retry = outgoing("o1").copy(text = question)
+        val other = outgoing("o2").copy(text = "Log 200 g yogurt")
+
+        assertEquals(ChatRow.Outgoing(retry, retry = true), chatRows(failed, listOf(retry), null).first())
+        assertEquals(ChatRow.Outgoing(other), chatRows(failed, listOf(other), null).first())
+    }
 }
