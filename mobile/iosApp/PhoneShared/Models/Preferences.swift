@@ -134,6 +134,18 @@ struct Preferences: Codable, Equatable {
     )
 }
 
+/// Which number leads Today, from the account's `todayHeroFigure`. Matched
+/// exactly: anything else (absent, unknown, other casing, empty) is `remaining`.
+enum TodayHeroFigure: String, CaseIterable, Sendable {
+    case remaining
+    case eaten
+    case budget
+
+    init(stored: String?) {
+        self = stored.flatMap(Self.init(rawValue:)) ?? .remaining
+    }
+}
+
 /// Declared in an extension so the memberwise initializer survives (see
 /// `PreferencesUpdate` below for the same trick). Needed only so
 /// `showFastingWidget`/`showDayPropertiesWidget` can default to `true` when a

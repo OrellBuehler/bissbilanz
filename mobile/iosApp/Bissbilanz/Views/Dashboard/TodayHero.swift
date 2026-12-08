@@ -1,20 +1,9 @@
 import Foundation
 
-/// Which number leads Today, from the account's `todayHeroFigure`. Matched
-/// exactly: anything else (absent, unknown, other casing, empty) is `remaining`.
-enum TodayHeroFigure: String, CaseIterable, Sendable {
-    case remaining
-    case eaten
-    case budget
-
-    init(stored: String?) {
-        self = stored.flatMap(Self.init(rawValue:)) ?? .remaining
-    }
-}
-
 /// Today's big number ("Today's big number" in the root CLAUDE.md), pinned by
 /// `tests/fixtures/shared/today-hero.json` with the web's `todayHero`. Eaten and
-/// goal are rounded half up first; every figure and caption comes from them.
+/// goal are rounded half up first (`CaloriesLeft`, which the widgets and the
+/// watch share); every figure and caption comes from them.
 struct TodayHero: Equatable, Sendable {
     enum Label: String, Sendable {
         case left, over, eaten, budget, kcal
@@ -45,9 +34,10 @@ struct TodayHero: Equatable, Sendable {
     let activityNote: Int?
 
     static func resolve(mode: String?, eaten rawEaten: Double, goal rawGoal: Double?, activityBonus: Int) -> TodayHero {
-        let eaten = wholeKcal(rawEaten)
-        let goal = wholeKcal(rawGoal ?? 0)
-        guard goal > 0 else {
+        let calories = CaloriesLeft(eaten: rawEaten, goal: rawGoal ?? 0)
+        let eaten = calories.eaten
+        let goal = calories.goal
+        guard calories.hasGoal else {
             return TodayHero(
                 eaten: eaten,
                 goal: nil,
@@ -62,8 +52,8 @@ struct TodayHero: Equatable, Sendable {
             )
         }
 
-        let left = goal - eaten
-        let over = left < 0
+        let left = calories.left
+        let over = calories.isOver
         let balance = Caption(kind: over ? .over : .left, value: abs(left))
         let eatenCaption = Caption(kind: .eaten, value: eaten)
         let goalCaption = Caption(kind: .goal, value: goal)
@@ -107,11 +97,5 @@ struct TodayHero: Equatable, Sendable {
             rightCaption: rightCaption,
             activityNote: activityBonus > 0 ? activityBonus : nil
         )
-    }
-
-    /// Half up, as the web's `Math.round`: 1234.5 is 1235 and -0.5 is 0.
-    static func wholeKcal(_ value: Double) -> Int {
-        let down = value.rounded(.down)
-        return Int(value - down >= 0.5 ? down + 1 : down)
     }
 }

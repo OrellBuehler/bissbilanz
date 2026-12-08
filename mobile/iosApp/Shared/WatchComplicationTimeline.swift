@@ -126,7 +126,8 @@ extension WidgetSnapshot {
     /// The figures the calorie, protein and macro complications draw, printed
     /// by the faces' own `WatchFigureFormat.integer` (so a value crossing a .5
     /// tie moves the signature exactly when it moves the face), the
-    /// calories-left figure and whether it reads "over", plus the day and
+    /// calories-left figure and whether it reads "over" (`CaloriesLeft`, as
+    /// the face takes them), plus the day and
     /// language. The goals are the phone's activity-adjusted ones, so a workout
     /// that raises the budget changes the signature too. The day is in it so a
     /// new day always gets one transfer, which also keeps the face from marking
@@ -134,11 +135,11 @@ extension WidgetSnapshot {
     /// Favorites, meals and the build time are left out: they change on syncs
     /// the face cannot show.
     var complicationSignature: String {
-        let isOver = calorieGoal > 0 && calories > calorieGoal
-        let left = WatchFigureFormat.integer(abs(calorieGoal - calories))
+        let kcal = caloriesLeft
+        let left = WatchFigureFormat.integer(Double(abs(kcal.left)))
         let figures = [calories, calorieGoal, protein, proteinGoal, carbs, carbGoal, fat, fatGoal, fiber, fiberGoal]
             .map(WatchFigureFormat.integer)
-        return ([date, localeCode, left, isOver ? "over" : "left"] + figures).joined(separator: "|")
+        return ([date, localeCode, left, kcal.isOver ? "over" : "left"] + figures).joined(separator: "|")
     }
 }
 

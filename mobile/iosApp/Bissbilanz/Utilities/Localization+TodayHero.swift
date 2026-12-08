@@ -23,10 +23,6 @@ extension L10n {
         localized("ledger_kcal_no_goal", en: "No calorie goal set", de: "Kein Kalorienziel festgelegt")
     }
 
-    static var ledgerSetGoal: String {
-        localized("ledger_set_goal", en: "Set a goal", de: "Ziel festlegen")
-    }
-
     static var ledgerCaloriesProgress: String {
         localized(
             "ledger_calories_progress",

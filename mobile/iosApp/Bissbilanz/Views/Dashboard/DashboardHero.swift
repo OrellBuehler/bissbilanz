@@ -27,7 +27,8 @@ struct DashboardHeroCard: View {
 
 /// A `TodayHero` drawn as the hero number: over the goal the bar turns
 /// destructive, and so does the figure unless it is the budget. Without a goal
-/// it shows what was eaten and no bar.
+/// it shows what was eaten and no bar. The web's "Set a goal" link is left out:
+/// the goals editor is a sheet of Settings, with no route to it from here.
 struct TodayHeroNumber: View {
     let hero: TodayHero
     var type: LedgerType = .hero
@@ -51,8 +52,7 @@ struct TodayHeroNumber: View {
                 value: "\(hero.figure)",
                 unit: Self.unit(hero.label),
                 type: type,
-                leadingCaption: L10n.ledgerKcalNoGoal,
-                trailingCaption: L10n.ledgerSetGoal
+                leadingCaption: L10n.ledgerKcalNoGoal
             )
         }
     }

@@ -127,23 +127,30 @@ struct WidgetHairline: View {
 }
 
 /// Today's headline in the app's terms: calories left of the (activity-adjusted)
-/// goal the snapshot carries, or by how much it is exceeded.
+/// goal the snapshot carries, or by how much it is exceeded, from whole kcal
+/// as Today takes them (`CaloriesLeft`).
 struct WidgetCaloriesLeft {
-    let eaten: Double
-    let goal: Double
+    let calories: CaloriesLeft
 
     init(_ snapshot: WidgetSnapshot) {
-        eaten = snapshot.calories
-        goal = snapshot.calorieGoal
+        calories = snapshot.caloriesLeft
+    }
+
+    var eaten: Double {
+        Double(calories.eaten)
+    }
+
+    var goal: Double {
+        Double(calories.goal)
     }
 
     /// No goal only before the app has written its first snapshot.
     var hasGoal: Bool {
-        goal > 0
+        calories.hasGoal
     }
 
     var isOver: Bool {
-        hasGoal && eaten > goal
+        calories.isOver
     }
 
     var progress: Double {
@@ -151,7 +158,7 @@ struct WidgetCaloriesLeft {
     }
 
     func figure(_ strings: WidgetStrings) -> String {
-        hasGoal ? strings.integer(abs(goal - eaten)) : "–"
+        hasGoal ? strings.integer(Double(abs(calories.left))) : "–"
     }
 
     func unit(_ strings: WidgetStrings) -> String {

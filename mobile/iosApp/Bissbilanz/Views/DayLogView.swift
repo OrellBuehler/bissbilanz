@@ -136,6 +136,10 @@ struct DayLogView: View {
             .ledgerSheet()
         }
         .task { await loadEntries(showSpinner: true) }
+        // Coming back from another tab (Settings changed the goals or the big
+        // number): repaint the headline from the store, as Today does. Local
+        // reads only, no fetch.
+        .onAppear { loadGoals() }
         // `.task` doesn't re-run on foreground (same view identity), so
         // entries logged server-side (MCP agents, other devices) while the
         // app was backgrounded wouldn't appear without a manual

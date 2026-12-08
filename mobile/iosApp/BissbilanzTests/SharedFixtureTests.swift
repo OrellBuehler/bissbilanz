@@ -411,6 +411,8 @@ struct SharedFixtureTests {
                 throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
             }
         }
+        let fixture = try SharedFixtures.load("today-hero")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 

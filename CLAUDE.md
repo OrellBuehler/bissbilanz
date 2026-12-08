@@ -146,7 +146,7 @@ Order of operations: first round the day's calories and its activity-adjusted ca
 
 - Over the goal the bar turns destructive in every mode, and so does the big number in `remaining` and `eaten`; in `budget` the big number is always the accent. The captions, "N over" included, stay in secondary ink on every platform.
 - The activity note keeps the place each platform shows it today, in every mode: on the web "+N activity" after the left caption, on iOS and Android their own activity line under the hero. The fixture's `activityNote` is the bonus amount only, not a position.
-- No goal: the apps keep their fallback to default goals (iOS `Goals.defaults`, Android `DefaultGoals.CALORIES`). The no-goal state applies only where a platform really has no goal (the web) or G rounds to 0: every mode then shows E "kcal" with "No calorie goal set" and "Set a goal", without a bar.
+- No goal: the apps keep their fallback to default goals (iOS `Goals.defaults`, Android `DefaultGoals.CALORIES`). The no-goal state applies only where a platform really has no goal (the web) or G rounds to 0: every mode then shows E "kcal" with "No calorie goal set" and "Set a goal", without a bar (iOS leaves "Set a goal" out: its goals editor is a Settings sheet with no route from Today).
 - The figure and its label are read together by assistive tech; the bar is "Calories eaten against the goal", "E of G kcal".
 - For the app ports: the local-data migrators (iOS `LocalDataMigrator`, Kotlin `LocalDataMigrator`) send the field only when it was set locally, like `biologicalSex`, or signing in resets the account's choice; Android `PreferencesRepository.applyUpdate` must copy it into the cached preferences.
 
