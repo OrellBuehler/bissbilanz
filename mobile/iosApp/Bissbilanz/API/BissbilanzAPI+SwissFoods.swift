@@ -1,14 +1,28 @@
 import Foundation
 
 extension BissbilanzAPI {
-    /// The server caps a query at 200 characters (`swissFoodSearchQuerySchema`).
+    /// The server caps a query at 200 characters (`swissFoodSearchQuerySchema`),
+    /// counted as JavaScript does: UTF-16 code units.
     nonisolated static let swissQueryLimit = 200
+
+    /// The longest start of `query` the server takes: whole Unicode scalars,
+    /// so a character outside the Basic Multilingual Plane is never split.
+    nonisolated static func swissQuery(_ query: String) -> String {
+        var kept = String.UnicodeScalarView()
+        var units = 0
+        for scalar in query.unicodeScalars {
+            units += scalar.utf16.count
+            guard units <= swissQueryLimit else { break }
+            kept.append(scalar)
+        }
+        return String(kept)
+    }
 
     /// `GET /api/swiss-foods/search`: generic foods of the Swiss Food
     /// Composition Database, in the server's order, names in `language`.
     func searchSwissFoods(query: String, language: String) async throws -> SwissFoodSearchResponse {
         let request = try swissFoodRequest("GET", "/api/swiss-foods/search", query: [
-            URLQueryItem(name: "q", value: String(query.prefix(Self.swissQueryLimit))),
+            URLQueryItem(name: "q", value: Self.swissQuery(query)),
             URLQueryItem(name: "lang", value: language),
         ])
         return try await performSwissFoodRequest(request)
@@ -51,7 +65,10 @@ extension BissbilanzAPI {
         ErrorReporter.addBreadcrumb("\(method) \(path)", category: "http")
         let (data, response) = try await executeRequestData(request)
         guard (200 ..< 300).contains(response.statusCode) else {
-            let failure = SwissFoodFailure(status: response.statusCode)
+            let failure = SwissFoodFailure(
+                status: response.statusCode,
+                retryAfter: response.value(forHTTPHeaderField: "Retry-After")
+            )
             if failure.isExpected {
                 ErrorReporter.addBreadcrumb(
                     "Swiss food request refused",

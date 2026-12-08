@@ -49,6 +49,16 @@ extension L10n {
         )
     }
 
+    /// The user deleted their copy of this food, and the delete has not
+    /// reached the server yet.
+    static var swissFoodsDeletePending: String {
+        localized(
+            "swiss_foods_delete_pending",
+            en: "You just deleted this food. Try again once the change has synced.",
+            de: "Du hast dieses Lebensmittel gerade gelöscht. Versuche es erneut, sobald die Änderung synchronisiert ist."
+        )
+    }
+
     private static func localized(_ key: String, en: String, de: String) -> String {
         switch currentLocale {
         case .en: en

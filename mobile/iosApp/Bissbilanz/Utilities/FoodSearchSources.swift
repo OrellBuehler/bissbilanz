@@ -32,6 +32,8 @@ enum FoodSearchMerge {
 @Observable
 final class SwissFoodResults {
     private(set) var outcome: SwissFoodSearchOutcome = .absent
+    /// The query `outcome` answers; nil once cleared.
+    private(set) var query: String?
     private(set) var isLoading = false
     @ObservationIgnored private var latest = 0
 
@@ -39,19 +41,29 @@ final class SwissFoodResults {
         outcome.products
     }
 
-    func load(_ search: @MainActor () async -> SwissFoodSearchOutcome) async {
+    func load(for query: String, _ search: @MainActor () async -> SwissFoodSearchOutcome) async {
         latest += 1
         let request = latest
         isLoading = true
         let next = await search()
-        guard request == latest, !Task.isCancelled else { return }
-        outcome = next
+        guard request == latest else { return }
         isLoading = false
+        guard !Task.isCancelled else { return }
+        outcome = next
+        self.query = query
     }
 
     func clear() {
         latest += 1
         outcome = .absent
+        query = nil
         isLoading = false
+    }
+
+    /// Whether the group is worth asking for again for `query`: nothing loads,
+    /// and it holds no answer for it (another query's, or none at all, as after
+    /// a search the device could not send).
+    func needsSearch(for query: String) -> Bool {
+        !isLoading && (self.query != query || outcome == .absent)
     }
 }

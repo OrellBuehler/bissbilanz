@@ -105,6 +105,8 @@ struct FoodSearchView: View {
     @State private var swissDetail: SwissFoodProduct?
     @State private var swissTemplate: SwissFoodProduct?
     @State private var adoptingSwissIds: Set<String> = []
+    /// The query the own-food results belong to, once its search has read them.
+    @State private var searchedQuery: String?
 
     private var isLogMode: Bool {
         date != nil
@@ -207,7 +209,7 @@ struct FoodSearchView: View {
             mealName: isLogMode ? L10n.mealName(mealType) : nil,
             detail: $swissDetail,
             template: $swissTemplate,
-            onLog: { await logSwiss($0, servings: $1) },
+            onLog: { await logSwissFromDetail($0, servings: $1) },
             onCreated: { swissFoodCreated($0) },
             onSheetDismissed: { resignSearchKeyboard() }
         ))
@@ -232,6 +234,7 @@ struct FoodSearchView: View {
                 pickedTab = .all
             }
             expandedFoodId = nil
+            searchedQuery = nil
             searchTask?.cancel()
             swissTask?.cancel()
             searchTask = Task {
@@ -264,6 +267,16 @@ struct FoodSearchView: View {
         }
         .onChange(of: mealType) {
             refreshFits()
+        }
+        .onChange(of: currentTab) { _, tab in
+            if tab == .all {
+                refreshSwiss()
+            }
+        }
+        .onChange(of: connectivity.isOnline) { _, isOnline in
+            if isOnline {
+                refreshSwiss()
+            }
         }
     }
 
@@ -732,7 +745,7 @@ struct FoodSearchView: View {
                         isLogMode: isLogMode,
                         isAdding: adoptingSwissIds.contains(product.id),
                         onOpen: { openSwiss(product) },
-                        onAdd: { Task { await quickLogSwiss(product) } },
+                        onAdd: { quickLogSwiss(product) },
                         onDetails: { swissDetail = product }
                     )
                 }
@@ -1133,9 +1146,11 @@ struct FoodSearchView: View {
     /// "No results" flash mid-typing). Only the search for the query still in
     /// the field writes back.
     ///
-    /// The user's own foods come from the store at once and never wait for
-    /// the network; the server's answer only adds foods the store does not
-    /// hold yet, below them. The Swiss database is asked beside it.
+    /// The user's own foods come from the store (read off the main actor) and
+    /// never wait for the network; the server's answer only adds foods the
+    /// store does not hold yet, below them, so the Swiss group, asked beside
+    /// it, never lands above an own food still on its way. The store's count
+    /// also decides whether the Foods tab asks the Swiss database at all.
     private func search(_ query: String) async {
         guard query.count >= 2 else {
             searchResults = []
@@ -1147,16 +1162,20 @@ struct FoodSearchView: View {
             swiss.clear()
             return
         }
-        let local = foodRepository.searchLocal(query)
+        isSearching = true
+        let local = await foodRepository.searchStore(query)
+        guard !Task.isCancelled, query == self.query else { return }
         searchResults = local
+        searchedQuery = query
         searchSwiss(query, ownCount: local.count)
         var results = local
         if !appMode.isLocal {
-            isSearching = true
-            let server = await foodRepository.searchFoods(query: query)
+            let server = await foodRepository.searchServerFoods(query: query)
             guard !Task.isCancelled, query == self.query else { return }
-            results = FoodSearchMerge.own(local: local, server: server)
-            searchResults = results
+            if let server {
+                results = FoodSearchMerge.own(local: local, server: server)
+                searchResults = results
+            }
         }
         isSearching = false
         // Mirrors the web FoodPicker: only fall back to Open Food Facts when
@@ -1176,14 +1195,17 @@ struct FoodSearchView: View {
 
     private static let offFallbackThreshold = 5
 
-    /// Log food always asks the Swiss database, the Foods tab only when the
-    /// user's own foods leave the same gap Open Food Facts fills (as on the
-    /// web). Server-only: never in Local mode or offline.
+    /// Asks the Swiss database for the query in the field (`SwissFoodSource.shouldSearch`).
     private func searchSwiss(_ query: String, ownCount: Int) {
         swissTask?.cancel()
-        guard !appMode.isLocal, connectivity.isOnline, SwissFoodSource.isSearchable(query),
-              isLogMode || ownCount < Self.offFallbackThreshold
-        else {
+        guard SwissFoodSource.shouldSearch(
+            query: query,
+            isLocalMode: appMode.isLocal,
+            isOnline: connectivity.isOnline,
+            isLogMode: isLogMode,
+            showsGroup: currentTab == .all,
+            ownMatches: ownCount
+        ) else {
             swiss.clear()
             return
         }
@@ -1191,8 +1213,16 @@ struct FoodSearchView: View {
         let repository = foodRepository
         let results = swiss
         swissTask = Task {
-            await results.load { await repository.searchSwissFoods(query: query, language: language) }
+            await results.load(for: query) { await repository.searchSwissFoods(query: query, language: language) }
         }
+    }
+
+    /// Asks again when the group has no answer for the query in the field:
+    /// on switching to All (another tab does not ask), and when the device is
+    /// back online. A query still waiting for its search is left to it.
+    private func refreshSwiss() {
+        guard query == searchedQuery, swiss.needsSearch(for: query) else { return }
+        searchSwiss(query, ownCount: searchResults.count)
     }
 
     private func openSwiss(_ product: SwissFoodProduct) {
@@ -1203,35 +1233,52 @@ struct FoodSearchView: View {
         }
     }
 
-    private func quickLogSwiss(_ product: SwissFoodProduct) async {
-        if let failure = await logSwiss(product, servings: 1) {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-            toastMessage = failure
+    /// The row's "+": marked as adding before anything else runs, so a second
+    /// tap in the same frame finds it busy instead of adding it twice.
+    private func quickLogSwiss(_ product: SwissFoodProduct) {
+        guard adoptingSwissIds.insert(product.id).inserted else { return }
+        Task {
+            defer { adoptingSwissIds.remove(product.id) }
+            if let failure = await logSwiss(product, servings: 1) {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                toastMessage = failure
+            }
         }
     }
 
-    /// Makes the Swiss food the user's own (one request), then logs it like
+    /// The page's log button: its row shows it busy too, unless the row's
+    /// "+" already does.
+    private func logSwissFromDetail(_ product: SwissFoodProduct, servings: Double) async -> String? {
+        let marked = adoptingSwissIds.insert(product.id).inserted
+        defer {
+            if marked { adoptingSwissIds.remove(product.id) }
+        }
+        return await logSwiss(product, servings: servings)
+    }
+
+    /// Makes the Swiss food the user's own (one request, shared with any
+    /// adoption of it still running), then logs the amount picked on it like
     /// any own food. Nil when both worked, else what to tell the user.
     private func logSwiss(_ product: SwissFoodProduct, servings: Double) async -> String? {
         guard let date else { return L10n.failedToLog }
-        adoptingSwissIds.insert(product.id)
-        defer { adoptingSwissIds.remove(product.id) }
         let food: Food
         do {
             food = try await foodRepository.adoptSwissFood(product)
         } catch {
-            // The API layer reports what the server or session does not
-            // explain; the trail keeps why this tap did nothing.
-            ErrorReporter.addBreadcrumb(
-                "Swiss food adoption failed",
-                category: "swiss-foods",
-                data: ["reason": ErrorReporter.reason(for: error)]
-            )
+            let reason = ErrorReporter.reason(for: error)
+            ErrorReporter.addBreadcrumb("Swiss food adoption failed", category: "swiss-foods", data: ["reason": reason])
+            if SwissFoodFailure.needsReport(error) {
+                ErrorReporter.captureWarning("Swiss food adoption failed", context: ["reason": reason])
+            }
+            if let failure = error as? SwissFoodFailure, failure == .deletePending {
+                return L10n.swissFoodsDeletePending
+            }
             return L10n.swissFoodsAddFailed
         }
         swissFoodAdopted(food)
         do {
-            let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: servings, date: date)
+            let amount = SwissFoodSource.servings(servings, of: product.food, as: food)
+            let entry = EntryCreate(foodId: food.id, mealType: mealType, servings: amount, date: date)
             try await entryRepository.createEntry(entry, food: food)
         } catch {
             ErrorReporter.capture(error, context: ["operation": "FoodSearchView.logSwiss"])

@@ -452,7 +452,8 @@ struct FoodDetailLogBar: View {
 
 /// The scrolling page: eyebrow (brand and amount) over the name, the calorie
 /// figure, the macro split and columns, then the nutrient ledgers. Values of
-/// the Swiss Food Composition Database name it under the figures.
+/// the Swiss Food Composition Database name it under the figures, not in the
+/// eyebrow.
 struct FoodDetailContent<Header: View>: View {
     let food: Food
     let servings: Double
@@ -490,9 +491,12 @@ private struct FoodDetailHeadline: View {
 
     @ScaledMetric(relativeTo: .title) private var imageSize: CGFloat = 64
 
+    /// A brand that names the Swiss Food Composition Database is left out:
+    /// the attribution under the figures names it, with its link.
     private var eyebrow: String {
         let amount = "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
-        return [food.brand, L10n.ledgerPerAmount(amount)]
+        let brand = SwissFoodSource.source(of: food) == nil ? food.brand : nil
+        return [brand, L10n.ledgerPerAmount(amount)]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " \u{00B7} ")

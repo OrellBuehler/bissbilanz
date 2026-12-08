@@ -40,6 +40,37 @@ enum SwissFoodSource {
     static func isSearchable(_ query: String) -> Bool {
         query.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count >= 2
     }
+
+    /// The Foods tab asks below this many own matches, as on the web (the gap
+    /// Open Food Facts fills too).
+    static let catalogThreshold = 5
+
+    /// Whether a food search asks the database: never in Local mode or
+    /// offline, only for a query the server searches and only on the tab that
+    /// shows the group (All); then Log food always, the Foods tab only below
+    /// `catalogThreshold` own matches.
+    static func shouldSearch(
+        query: String,
+        isLocalMode: Bool,
+        isOnline: Bool,
+        isLogMode: Bool,
+        showsGroup: Bool,
+        ownMatches: Int
+    ) -> Bool {
+        guard !isLocalMode, isOnline, showsGroup, isSearchable(query) else { return false }
+        return isLogMode || ownMatches < catalogThreshold
+    }
+
+    /// The servings of the user's copy that hold the amount picked on the
+    /// database's food: the same when the copy kept its serving, else scaled
+    /// to it when both measure in the same unit (a copy the user already had
+    /// and changed since).
+    static func servings(_ servings: Double, of product: Food, as copy: Food) -> Double {
+        guard copy.servingUnit == product.servingUnit, copy.servingSize > 0, copy.servingSize != product.servingSize else {
+            return servings
+        }
+        return servings * product.servingSize / copy.servingSize
+    }
 }
 
 /// One food of `GET /api/swiss-foods/search`, per 100 g: every extended
@@ -137,20 +168,23 @@ enum SwissFoodSearchOutcome: Equatable {
     }
 }
 
-/// A refused `/api/swiss-foods` request.
+/// A refused `/api/swiss-foods` request, or an adoption the store refuses.
 enum SwissFoodFailure: Error, Equatable {
     /// 404: no such food, or a server that predates the routes.
     case notFound
-    /// 429 `rate_limited`.
-    case rateLimited
+    /// 429 `rate_limited`, with the seconds its `Retry-After` asks to wait.
+    case rateLimited(retryAfter: TimeInterval)
     /// 503 `swiss_unavailable`: the database could not be reached.
     case unavailable
     case failed(status: Int)
+    /// The server answered with the user's copy, whose delete is still
+    /// waiting to upload: storing it again would bring the food back.
+    case deletePending
 
-    init(status: Int) {
+    init(status: Int, retryAfter: String? = nil) {
         switch status {
         case 404: self = .notFound
-        case 429: self = .rateLimited
+        case 429: self = .rateLimited(retryAfter: AiTaskRequestInProgress.retryDelay(header: retryAfter))
         case 503: self = .unavailable
         default: self = .failed(status: status)
         }
@@ -159,5 +193,14 @@ enum SwissFoodFailure: Error, Equatable {
     var isExpected: Bool {
         if case .failed = self { return false }
         return true
+    }
+
+    /// Whether a failed Swiss request is still worth a warning: not a refusal
+    /// the server explains, not a status or an answer the API layer already
+    /// reported, not a failure the device or session explains.
+    static func needsReport(_ error: Error) -> Bool {
+        if error is SwissFoodFailure { return false }
+        if let apiError = error as? APIError, case .decodingError = apiError { return false }
+        return !ErrorReporter.isExpectedFailureReason(ErrorReporter.reason(for: error))
     }
 }

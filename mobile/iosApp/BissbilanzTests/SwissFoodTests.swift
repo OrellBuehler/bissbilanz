@@ -100,11 +100,75 @@ struct SwissFoodTests {
     @Test("Refusals the server explains are expected, any other status is not")
     func failureOfStatus() {
         #expect(SwissFoodFailure(status: 404) == .notFound)
-        #expect(SwissFoodFailure(status: 429) == .rateLimited)
+        #expect(SwissFoodFailure(status: 429, retryAfter: "30") == .rateLimited(retryAfter: 30))
+        #expect(SwissFoodFailure(status: 429) == .rateLimited(retryAfter: 60))
         #expect(SwissFoodFailure(status: 503) == .unavailable)
         #expect(SwissFoodFailure(status: 500) == .failed(status: 500))
-        #expect(SwissFoodFailure.rateLimited.isExpected)
+        #expect(SwissFoodFailure.rateLimited(retryAfter: 30).isExpected)
+        #expect(SwissFoodFailure.deletePending.isExpected)
         #expect(!SwissFoodFailure.failed(status: 500).isExpected)
+    }
+
+    @Test("Only a failure nothing explains and nothing reported yet is worth a warning")
+    func failureReporting() {
+        #expect(!SwissFoodFailure.needsReport(SwissFoodFailure.unavailable))
+        #expect(!SwissFoodFailure.needsReport(SwissFoodFailure.failed(status: 500)))
+        #expect(!SwissFoodFailure.needsReport(SwissFoodFailure.deletePending))
+        #expect(!SwissFoodFailure.needsReport(
+            APIError.decodingError(CocoaError(.coderReadCorrupt), statusCode: 200, body: nil)
+        ))
+        #expect(!SwissFoodFailure.needsReport(URLError(.notConnectedToInternet)))
+        #expect(!SwissFoodFailure.needsReport(URLError(.timedOut)))
+        #expect(!SwissFoodFailure.needsReport(APIError.unauthorized))
+        #expect(!SwissFoodFailure.needsReport(CancellationError()))
+        #expect(SwissFoodFailure.needsReport(URLError(.secureConnectionFailed)))
+        #expect(SwissFoodFailure.needsReport(APIError.badRequest("Invalid URL")))
+        #expect(SwissFoodFailure.needsReport(APIError.updateRequired(minVersion: "3.0.0")))
+    }
+
+    // MARK: - When to ask
+
+    @Test("Asked online and signed in, on All, for a real query; the Foods tab below five own matches")
+    func searchRule() {
+        func asks(
+            query: String = "apple",
+            local: Bool = false,
+            online: Bool = true,
+            logMode: Bool = true,
+            onAll: Bool = true,
+            own: Int = 0
+        ) -> Bool {
+            SwissFoodSource.shouldSearch(
+                query: query,
+                isLocalMode: local,
+                isOnline: online,
+                isLogMode: logMode,
+                showsGroup: onAll,
+                ownMatches: own
+            )
+        }
+
+        #expect(asks())
+        #expect(asks(own: 40))
+        #expect(!asks(local: true))
+        #expect(!asks(online: false))
+        #expect(!asks(onAll: false))
+        #expect(!asks(query: "a!"))
+        #expect(asks(logMode: false, own: 4))
+        #expect(!asks(logMode: false, own: 5))
+        #expect(!asks(logMode: false, onAll: false))
+    }
+
+    @Test("An amount picked on the database's food is logged in servings of the user's copy")
+    func servingsOfCopy() throws {
+        let product = try #require(try Self.products().first).food
+        let kept = try JSONPatch.merged(Food.self, base: product, patch: ["id": "f9"])
+        let larger = try JSONPatch.merged(Food.self, base: product, patch: ["servingSize": 150])
+        let otherUnit = try JSONPatch.merged(Food.self, base: product, patch: ["servingSize": 1, "servingUnit": "ml"])
+
+        #expect(SwissFoodSource.servings(1.5, of: product, as: kept) == 1.5)
+        #expect(abs(SwissFoodSource.servings(1.5, of: product, as: larger) - 1) < 1e-9)
+        #expect(SwissFoodSource.servings(2, of: product, as: otherUnit) == 2)
     }
 
     // MARK: - Source
@@ -191,7 +255,7 @@ struct SwissFoodTests {
         let gate = SwissSearchGate()
         let products = try Self.products()
         let first = Task {
-            await results.load {
+            await results.load(for: "apple") {
                 await gate.wait()
                 return .found([products[0]])
             }
@@ -201,25 +265,27 @@ struct SwissFoodTests {
         }
         #expect(results.isLoading)
 
-        await results.load { .found([products[1]]) }
+        await results.load(for: "apple j") { .found([products[1]]) }
         #expect(results.products.map(\.id) == ["512"])
+        #expect(results.query == "apple j")
         #expect(!results.isLoading)
 
         gate.open()
         await first.value
         #expect(results.products.map(\.id) == ["512"])
+        #expect(results.query == "apple j")
         #expect(!results.isLoading)
     }
 
-    @Test("A cancelled search writes nothing, and the previous answer stays while the next loads")
+    @Test("A cancelled search writes nothing, stops loading, and the previous answer stays")
     func cancelledSearchDropped() async throws {
         let results = SwissFoodResults()
         let gate = SwissSearchGate()
         let products = try Self.products()
-        await results.load { .found([products[1]]) }
+        await results.load(for: "apple j") { .found([products[1]]) }
 
         let cancelled = Task {
-            await results.load {
+            await results.load(for: "apple") {
                 await gate.wait()
                 return .found([products[0]])
             }
@@ -228,11 +294,14 @@ struct SwissFoodTests {
             await Task.yield()
         }
         #expect(results.products.map(\.id) == ["512"])
+        #expect(!results.needsSearch(for: "apple"))
         cancelled.cancel()
         gate.open()
         await cancelled.value
 
         #expect(results.products.map(\.id) == ["512"])
+        #expect(!results.isLoading)
+        #expect(results.needsSearch(for: "apple"))
     }
 
     @Test("Clearing drops the group and the answer still on its way")
@@ -241,7 +310,7 @@ struct SwissFoodTests {
         let gate = SwissSearchGate()
         let products = try Self.products()
         let inFlight = Task {
-            await results.load {
+            await results.load(for: "apple") {
                 await gate.wait()
                 return .found(products)
             }
@@ -256,7 +325,28 @@ struct SwissFoodTests {
         await inFlight.value
 
         #expect(results.outcome == .absent)
+        #expect(results.query == nil)
         #expect(!results.isLoading)
+    }
+
+    @Test("The group is asked for again only when it holds no answer for the query in the field")
+    func needsSearchForQuery() async throws {
+        let results = SwissFoodResults()
+        #expect(results.needsSearch(for: "apple"))
+
+        await results.load(for: "apple") { .found([]) }
+        #expect(!results.needsSearch(for: "apple"))
+        #expect(results.needsSearch(for: "pear"))
+
+        await results.load(for: "apple") { .unavailable }
+        #expect(!results.needsSearch(for: "apple"))
+
+        await results.load(for: "apple") { .absent }
+        #expect(results.needsSearch(for: "apple"))
+
+        await results.load(for: "apple") { .found([]) }
+        results.clear()
+        #expect(results.needsSearch(for: "apple"))
     }
 
     // MARK: - Repository search
@@ -281,6 +371,17 @@ struct SwissFoodTests {
 
         let sent = harness.recordedQueries("GET", "/api/swiss-foods/search")
         #expect(sent == ["q=\(String(repeating: "a", count: 200))&lang=en"])
+    }
+
+    @Test("The cut counts UTF-16 units, as the server does, and never splits a character")
+    func searchQueryCappedInUTF16() {
+        let apples = String(repeating: "🍎", count: 150)
+        let almostFull = String(repeating: "a", count: 199) + "🍎"
+
+        #expect(BissbilanzAPI.swissQuery(apples) == String(repeating: "🍎", count: 100))
+        #expect(BissbilanzAPI.swissQuery(almostFull) == String(repeating: "a", count: 199))
+        #expect(BissbilanzAPI.swissQuery("Äpfel 🍎") == "Äpfel 🍎")
+        #expect(BissbilanzAPI.swissQuery(apples).utf16.count == 200)
     }
 
     @Test("A food already stored under the same name is not offered again")
@@ -325,6 +426,68 @@ struct SwissFoodTests {
         )
 
         #expect(await harness.foodRepository.searchSwissFoods(query: "apple", language: "en") == .unavailable)
+    }
+
+    @Test("After the rate limit no search is sent until its Retry-After has passed")
+    func searchPausedAfterRateLimit() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.foodRepository
+        harness.stub(
+            "GET",
+            "/api/swiss-foods/search",
+            status: 429,
+            json: #"{"error": "Too many requests", "code": "rate_limited"}"#,
+            headers: ["Retry-After": "30"]
+        )
+
+        #expect(await repo.searchSwissFoods(query: "apple", language: "en") == .unavailable)
+        let pausedUntil = try #require(repo.swissSearchPausedUntil)
+        #expect(pausedUntil.timeIntervalSinceNow > 20)
+        #expect(await repo.searchSwissFoods(query: "pear", language: "en") == .unavailable)
+        #expect(harness.recordedRequests == ["GET /api/swiss-foods/search"])
+
+        repo.swissSearchPausedUntil = Date().addingTimeInterval(-1)
+        harness.stub("GET", "/api/swiss-foods/search", json: Self.appleJSON)
+        #expect(await repo.searchSwissFoods(query: "pear", language: "en").products.count == 2)
+        #expect(harness.recordedRequests.count == 2)
+    }
+
+    @Test("A failure nothing explains is a quiet note too")
+    func searchUnavailableOnUnexplainedFailure() async throws {
+        let harness = try RepositoryHarness()
+        harness.stubError("GET", "/api/swiss-foods/search", code: .secureConnectionFailed)
+
+        #expect(await harness.foodRepository.searchSwissFoods(query: "apple", language: "en") == .unavailable)
+    }
+
+    @Test("The search field reads the store off the main actor and finds what the store search finds")
+    func storeSearchInBackground() async throws {
+        let harness = try RepositoryHarness()
+        try harness.context.insert(LocalFood(food: harness.food(id: "f1", name: "Apple, raw")))
+        try harness.context.insert(LocalFood(food: harness.food(id: "f2", name: "Apple pie")))
+        try harness.context.insert(LocalFood(food: harness.food(id: "f3", name: "Pear")))
+        try harness.context.save()
+        let repo = harness.foodRepository
+
+        let found = await repo.searchStore("apple")
+
+        #expect(found.map(\.id) == repo.searchLocal("apple").map(\.id))
+        #expect(Set(found.map(\.id)) == ["f1", "f2"])
+    }
+
+    @Test("Signed in, a failed server search answers nil, so the store is not searched twice")
+    func serverSearchWithoutFallback() async throws {
+        let harness = try RepositoryHarness()
+        try harness.context.insert(LocalFood(food: harness.food(id: "f1", name: "Apple, raw")))
+        try harness.context.save()
+        harness.stubError("GET", "/api/foods", code: .notConnectedToInternet)
+        let repo = harness.foodRepository
+
+        #expect(await repo.searchServerFoods(query: "apple") == nil)
+        #expect(await repo.searchFoods(query: "apple").map(\.id) == ["f1"])
+        let local = try RepositoryHarness(mode: .local)
+        #expect(await local.foodRepository.searchServerFoods(query: "apple") == nil)
+        #expect(local.recordedRequests.isEmpty)
     }
 
     @Test("An answer the database could not give is a quiet note")
@@ -376,6 +539,48 @@ struct SwissFoodTests {
 
         #expect(food.isFavorite)
         #expect(repo.food(id: "f9")?.isFavorite == true)
+    }
+
+    @Test("Two adoptions of one food at once send one request and get the same copy")
+    func adoptSingleFlight() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub(
+            "POST",
+            "/api/swiss-foods/343/save",
+            status: 201,
+            json: Self.savedJSON(id: "f9", name: "Apple, raw"),
+            delayMs: 200
+        )
+        let product = try #require(try Self.products().first)
+        let repo = harness.foodRepository
+
+        async let first = repo.adoptSwissFood(product)
+        async let second = repo.adoptSwissFood(product)
+        let firstFood = try await first
+        let secondFood = try await second
+
+        #expect(firstFood.id == "f9")
+        #expect(secondFood.id == "f9")
+        #expect(harness.recordedRequests == ["POST /api/swiss-foods/343/save"])
+
+        _ = try await repo.adoptSwissFood(product)
+        #expect(harness.recordedRequests.count == 2)
+    }
+
+    @Test("A copy whose delete still waits to upload is not brought back")
+    func adoptRefusesPendingDelete() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.foodRepository
+        try harness.context.insert(LocalFood(food: harness.food(id: "f9", name: "Apple, raw")))
+        try harness.context.save()
+        try await repo.deleteFood(id: "f9")
+        harness.stub("POST", "/api/swiss-foods/343/save", json: Self.savedJSON(id: "f9", name: "Apple, raw"))
+        let product = try #require(try Self.products().first)
+
+        await #expect(throws: SwissFoodFailure.deletePending) {
+            try await repo.adoptSwissFood(product)
+        }
+        #expect(repo.food(id: "f9") == nil)
     }
 
     @Test("A refused adoption throws and stores nothing", arguments: [404, 429, 503])
