@@ -1,0 +1,38 @@
+[
+	{
+		"id": 351529,
+		"foodName": "Hühnerei, ganz, festgekocht",
+		"generic": true,
+		"categoryNames": "Eier",
+		"amount": 0.0,
+		"foodid": 1070,
+		"valueTypeCode": ""
+	},
+	{
+		"id": 351760,
+		"foodName": "Hühnerei, ganz, roh",
+		"generic": true,
+		"categoryNames": "Eier",
+		"amount": 0.0,
+		"foodid": 290,
+		"valueTypeCode": ""
+	},
+	{
+		"id": 351180,
+		"foodName": "Hühnereigelb, roh (Eidotter)",
+		"generic": true,
+		"categoryNames": "Eier",
+		"amount": 0.0,
+		"foodid": 410,
+		"valueTypeCode": ""
+	},
+	{
+		"id": 351432,
+		"foodName": "Hühnereiweiss, roh (Eiklar)",
+		"generic": true,
+		"categoryNames": "Eier",
+		"amount": 0.0,
+		"foodid": 411,
+		"valueTypeCode": ""
+	}
+]

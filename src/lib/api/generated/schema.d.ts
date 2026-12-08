@@ -200,10 +200,10 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Status of the server-side Open Food Facts enrichment for the user's barcode foods. `candidates` counts regular foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days. `job` is the latest run (null if there never was one); poll while its state is queued or running. */
+		/** @description Status of the server-side enrichment of the user's foods. `candidates` counts every regular food a run would check, the sum of `barcodeCandidates` (foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days) and `swissCandidates` (generic foods: no barcode, no brand or the Swiss Food Composition Database as brand, served by weight, lacking an extended nutrient, and not compared with the Swiss Food Composition Database in the last 30 days; a food that took values from a Swiss record, or carries the database as its brand, is compared once). Since 2026-12-08 `candidates` includes the Swiss ones, so it is no longer the number of barcode foods: show `barcodeCandidates` where only those are meant. `job` is the latest run (null if there never was one); poll while its state is queued or running. */
 		get: operations['getFoodEnrichment'];
 		put?: never;
-		/** @description Start a background run that looks up every candidate in Open Food Facts (about one request per second). Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute. */
+		/** @description Start a background run over every candidate (about one lookup per second). A generic food (no barcode) is matched with the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): only a confident match (same name, a generic record whose energy and macros agree with the food's) fills in extended nutrients the food has none of, scaled to its serving; while that database cannot be reached or refuses more lookups, the run goes on without it and those foods stay candidates. A food with a barcode is looked up in Open Food Facts only. Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute. */
 		post: operations['startFoodEnrichment'];
 		/** @description Cancel a queued or running enrichment run; the food being looked up when the cancel arrives may still be finished. A no-op when no run is active. Shares the start rate limit (10 per minute). */
 		delete: operations['cancelFoodEnrichment'];
@@ -1536,6 +1536,57 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/swiss-foods/search': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Text search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): generic foods with full per-100 g nutrient profiles, best matches first. Answered from a shared server cache (renewed when the database publishes a new version, at the latest after 30 days); a query shorter than 2 characters returns no results. When the database cannot be reached the response is still a 200, with what the cache holds and `unavailable: true`. `lang` defaults to the user's app language. */
+		get: operations['searchSwissFoods'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/swiss-foods/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description One food of the Swiss Food Composition Database by its food id, per 100 g, from the shared cache or (on a miss) the database. `lang` defaults to the user's app language. */
+		get: operations['getSwissFood'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/swiss-foods/{id}/save': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Copy a food of the Swiss Food Composition Database into the user's foods (copy-on-use): per 100 g, with the extended nutrients the database has, and the source attribution as its brand. Idempotent: returns the food already copied (same name and source) with 200. */
+		post: operations['saveSwissFood'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/chat/conversations': {
 		parameters: {
 			query?: never;
@@ -2714,7 +2765,12 @@ export interface components {
 			count: number;
 		};
 		FoodEnrichmentStatusResponse: {
+			/** @description Every food a run would check: `barcodeCandidates` plus `swissCandidates`. Since 2026-12-08 this includes generic foods due for the Swiss Food Composition Database, not only foods with a barcode. */
 			candidates: number;
+			/** @description Foods with a barcode due for Open Food Facts. Absent from servers before 2026-12-08. */
+			barcodeCandidates?: number;
+			/** @description Generic foods without a barcode due for the Swiss Food Composition Database. Absent from servers before 2026-12-08. */
+			swissCandidates?: number;
 			job: components['schemas']['FoodEnrichmentJob'] | null;
 		};
 		FoodEnrichmentJob: {
@@ -4176,6 +4232,89 @@ export interface components {
 		};
 		OpenFoodFactsResponse: {
 			product: components['schemas']['OpenFoodFactsProduct'];
+		};
+		SwissFoodSearchResponse: {
+			results: components['schemas']['SwissFoodProduct'][];
+			/** @description True when the database could not be reached and the results may be incomplete (or empty). Show what there is, like an empty result; never an error. */
+			unavailable: boolean;
+		};
+		/** @description A food of the Swiss Food Composition Database (naehrwertdaten.ch, FSVO), per 100 g. Extended nutrients the database has no value for are null; traces and values below the detection limit are 0. */
+		SwissFoodProduct: {
+			/** @description Swiss food id: the database's stable food id ("foodid"), e.g. "290". Pass it to GET /api/swiss-foods/{id} and POST /api/swiss-foods/{id}/save. */
+			id: string;
+			/** @description Name in `language`. */
+			name: string;
+			/** @description The source attribution the licence requires ("Swiss Food Composition Database, FSVO" / "Schweizer Nährwertdatenbank, BLV"). Keep it as the brand of a food adopted from this product, which is how the food keeps its source. */
+			brand: string;
+			/** @description Category names in `language`, separated by "; ". */
+			category: string | null;
+			generic: boolean;
+			/** @description Language of name and category: de or en. */
+			language: string;
+			/** @description Always 100: every value is per 100 g. */
+			servingSize: number;
+			/** @description Always g. */
+			servingUnit: string;
+			calories: number;
+			protein: number;
+			carbs: number;
+			fat: number;
+			fiber: number;
+			saturatedFat?: number | null;
+			monounsaturatedFat?: number | null;
+			polyunsaturatedFat?: number | null;
+			transFat?: number | null;
+			cholesterol?: number | null;
+			omega3?: number | null;
+			omega6?: number | null;
+			sugar?: number | null;
+			addedSugars?: number | null;
+			sugarAlcohols?: number | null;
+			starch?: number | null;
+			sodium?: number | null;
+			potassium?: number | null;
+			calcium?: number | null;
+			iron?: number | null;
+			magnesium?: number | null;
+			phosphorus?: number | null;
+			zinc?: number | null;
+			copper?: number | null;
+			manganese?: number | null;
+			selenium?: number | null;
+			iodine?: number | null;
+			fluoride?: number | null;
+			chromium?: number | null;
+			molybdenum?: number | null;
+			chloride?: number | null;
+			vitaminA?: number | null;
+			vitaminC?: number | null;
+			vitaminD?: number | null;
+			vitaminE?: number | null;
+			vitaminK?: number | null;
+			vitaminB1?: number | null;
+			vitaminB2?: number | null;
+			vitaminB3?: number | null;
+			vitaminB5?: number | null;
+			vitaminB6?: number | null;
+			vitaminB7?: number | null;
+			vitaminB9?: number | null;
+			vitaminB12?: number | null;
+			caffeine?: number | null;
+			alcohol?: number | null;
+			water?: number | null;
+			salt?: number | null;
+			/** @description Attribution to show wherever these values are shown, in `language`: "Swiss Food Composition Database, FSVO" or "Schweizer Nährwertdatenbank, BLV". */
+			sourceName: string;
+			/** @description Link for the attribution: https://naehrwertdaten.ch */
+			sourceUrl: string;
+		};
+		SwissFoodResponse: {
+			product: components['schemas']['SwissFoodProduct'];
+		};
+		SwissFoodErrorResponse: {
+			error: string;
+			/** @description `swiss_unavailable` (503: the database could not be reached and the food is not cached) or `rate_limited` (429: too many lookups the cache could not answer). */
+			code: string;
 		};
 		ChatConversationsResponse: {
 			conversations: components['schemas']['ChatConversationListItem'][];
@@ -7846,6 +7985,123 @@ export interface operations {
 			400: components['responses']['ValidationErrorResponse'];
 			401: components['responses']['UnauthorizedResponse'];
 			404: components['responses']['NotFoundResponse'];
+		};
+	};
+	searchSwissFoods: {
+		parameters: {
+			query: {
+				q: string;
+				/** @description Language of names and categories; defaults to the user's app language. */
+				lang?: 'de' | 'en';
+				limit?: number;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SwissFoodSearchResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			429: components['responses']['RateLimitedResponse'];
+		};
+	};
+	getSwissFood: {
+		parameters: {
+			query?: {
+				/** @description Language of names and categories; defaults to the user's app language. */
+				lang?: 'de' | 'en';
+			};
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Success */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SwissFoodResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			429: components['responses']['RateLimitedResponse'];
+			/** @description The Swiss Food Composition Database could not be reached and the food is not cached (`swiss_unavailable`) */
+			503: {
+				headers: {
+					/** @description Seconds to wait before asking again. */
+					'Retry-After'?: number;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SwissFoodErrorResponse'];
+				};
+			};
+		};
+	};
+	saveSwissFood: {
+		parameters: {
+			query?: {
+				/** @description Language of names and categories; defaults to the user's app language. */
+				lang?: 'de' | 'en';
+			};
+			header?: never;
+			path: {
+				id: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Existing food returned */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FoodResponse'];
+				};
+			};
+			/** @description Created */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FoodResponse'];
+				};
+			};
+			400: components['responses']['ValidationErrorResponse'];
+			401: components['responses']['UnauthorizedResponse'];
+			404: components['responses']['NotFoundResponse'];
+			429: components['responses']['RateLimitedResponse'];
+			/** @description The Swiss Food Composition Database could not be reached and the food is not cached (`swiss_unavailable`) */
+			503: {
+				headers: {
+					/** @description Seconds to wait before asking again. */
+					'Retry-After'?: number;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SwissFoodErrorResponse'];
+				};
+			};
 		};
 	};
 	listChatConversations: {

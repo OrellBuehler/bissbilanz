@@ -129,6 +129,14 @@ import type {
 } from '$lib/server/reminders';
 import type { getFoodUsage, getRecipeUsage } from '$lib/server/usage';
 import { NutrientDatabaseError, type searchFdcFoods } from '$lib/server/fooddata-central';
+import {
+	SWISS_SOURCE_NAMES,
+	SWISS_SOURCE_URL,
+	swissLang,
+	toSwissFoodProduct,
+	type SwissFoodService,
+	type SwissLang
+} from '$lib/server/swiss-foods';
 import { DEFAULT_MEAL_TYPES, normalizeMealType } from '$lib/utils/meals';
 import {
 	canonicalMeal,
@@ -282,6 +290,7 @@ export type HandlerDeps = {
 	getRecipeUsage: typeof getRecipeUsage;
 	listFoodBrands: typeof listFoodBrands;
 	searchFdcFoods: typeof searchFdcFoods;
+	searchSwissFoods: SwissFoodService['search'];
 	// Day properties
 	getDayProperties: typeof getDayProperties;
 	getDayPropertiesRange: typeof getDayPropertiesRange;
@@ -2604,6 +2613,40 @@ export function createHandlers(d: HandlerDeps) {
 		}
 	};
 
+	const handleSearchSwissFoodDatabase = async (
+		userId: string,
+		args: { query: string; limit?: number; language?: SwissLang }
+	) => {
+		try {
+			const lang = args.language ?? swissLang(await d.getUserLocale(userId));
+			const { foods, unavailable } = await d.searchSwissFoods(args.query, lang, {
+				userId,
+				limit: Math.min(args.limit ?? 5, 10),
+				budgetMs: 10_000
+			});
+			// Nutrients the database has no value for are left out rather than sent as null.
+			const products = foods.map((food) =>
+				Object.fromEntries(
+					Object.entries(toSwissFoodProduct(food)).filter(([, value]) => value !== null)
+				)
+			);
+			return {
+				products,
+				count: products.length,
+				source: SWISS_SOURCE_NAMES[lang],
+				sourceUrl: SWISS_SOURCE_URL,
+				...(unavailable
+					? {
+							unavailable: true,
+							hint: 'The Swiss Food Composition Database did not answer in full, so products may be missing. This is not an empty result: search again later or use another source.'
+						}
+					: {})
+			};
+		} catch (e) {
+			wrapError('search the Swiss Food Composition Database', e);
+		}
+	};
+
 	return {
 		handleGetDailyStatus,
 		handleSearchFoods,
@@ -2694,6 +2737,7 @@ export function createHandlers(d: HandlerDeps) {
 		handleGetFoodUsage,
 		handleGetRecipeUsage,
 		handleListFoodBrands,
-		handleSearchNutrientDatabase
+		handleSearchNutrientDatabase,
+		handleSearchSwissFoodDatabase
 	};
 }

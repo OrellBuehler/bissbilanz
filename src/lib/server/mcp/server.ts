@@ -68,6 +68,7 @@ import {
 	handleCopyEntries,
 	handleFindFoodByBarcode,
 	handleSearchOpenFoodFacts,
+	handleSearchSwissFoodDatabase,
 	handleLogSleep,
 	handleGetSleep,
 	handleUpdateSleep,
@@ -142,7 +143,7 @@ export const MCP_INSTRUCTIONS = `Bissbilanz is the user's personal diary for foo
 Conventions that apply to every tool:
 - Dates are "YYYY-MM-DD" in the user's own timezone. "Today" is resolved server-side from the user's timezone preference, so omit the date to mean today instead of computing it yourself. Timestamps (eatenAt, bedtime, wakeTime, a fast's startedAt and endedAt) are ISO 8601 with an explicit UTC offset.
 - Meal types are capitalized: "Breakfast", "Lunch", "Dinner", "Snacks". Lowercase aliases are normalized, but custom meal types are matched verbatim; call list_meal_types when unsure.
-- Search before you create. Check search_foods (and find_food_by_barcode or search_openfoodfacts for packaged products) before create_food, and prefer logging an existing foodId or recipeId over a quick log. Create a food only when you have a nutrition-label photo, a specific product description with nutrition facts, or a web link carrying them — always pass barcode when one is visible, and try find_food_by_barcode first. For a plain meal description, log a matched existing foodId or a quick entry; use quickName/quickCalories only for one-off estimates such as restaurant meals, never to justify creating a food.
+- Search before you create. Check search_foods (then search_swiss_food_database for a generic food, and find_food_by_barcode or search_openfoodfacts for packaged products) before create_food, and prefer logging an existing foodId or recipeId over a quick log. Create a food only when you have a nutrition-label photo, a specific product description with nutrition facts, or a web link carrying them — always pass barcode when one is visible, and try find_food_by_barcode first. For a plain meal description, log a matched existing foodId or a quick entry; use quickName/quickCalories only for one-off estimates such as restaurant meals, never to justify creating a food.
 - Amounts are in servings of the food's own serving size (servingSize + servingUnit), not raw grams. Weight is kilograms; sleep duration is minutes. A recipe with a cookedWeight (grams of the finished dish) can be logged by weight: call get_recipe first, then servings = grams / (cookedWeight / totalServings).
 - Supplements: timeOfDay ("morning", "noon", "evening", or omitted for anytime) and reminderTimes (local "HH:MM") are scheduling preferences only. log_supplement marks a supplement taken for the whole day and creates the matching food entries; there are no per-slot logs. Check get_supplement_status before logging to avoid duplicates.
 - log_food and delete_entry return the updated daily status, so a follow-up get_daily_status is unnecessary after logging.
@@ -2144,6 +2145,38 @@ export function createMcpServer(userId: string): McpServer {
 			annotations: READ_ONLY
 		},
 		safe((args) => handleSearchNutrientDatabase(userId, args))
+	);
+
+	server.registerTool(
+		'search_swiss_food_database',
+		{
+			title: 'Search Swiss Food Composition Database',
+			description:
+				"Search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO) for generic foods as eaten in Switzerland: fruit, vegetables, meat, fish, eggs, milk and cheese, bread, cereals and common dishes, raw or prepared. The first choice for a generic food; almost every record is generic (use search_openfoodfacts for packaged and branded products). Returns products per 100 g (servingSize 100, servingUnit g) with energy, macros and every other nutrient the database has, keyed like the create_food fields; a nutrient it has no value for is left out, and 0 includes traces. To create a food from a product, scale the values to its serving, pass them to create_food and keep the product's brand (the source attribution the licence asks for). When the database cannot be reached the result carries unavailable: true and a hint: use another source then.",
+			inputSchema: {
+				query: z
+					.string()
+					.trim()
+					.min(1)
+					.max(200)
+					.describe('Food name, e.g. "Apfel" or "Hühnerei" in German, "apple" or "egg" in English'),
+				language: z
+					.enum(['de', 'en'])
+					.optional()
+					.describe(
+						"Language of the query and of the names returned. Defaults to the user's app language."
+					),
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(10)
+					.optional()
+					.describe('Max results to return, at most 10. Defaults to 5.')
+			},
+			annotations: READ_ONLY
+		},
+		safe((args) => handleSearchSwissFoodDatabase(userId, args))
 	);
 
 	registerPrompts(server);

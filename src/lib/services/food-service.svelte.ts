@@ -9,7 +9,7 @@ import { refreshFoodsDelta } from './food-delta';
 import { favoriteFoods, getFoodsByIds, regularFoodsPage, searchFoods } from './food-search';
 import { normalizeLabels } from '$lib/labels';
 import { NO_QUEUE_HEADER } from '$lib/utils/api';
-import type { paths } from '$lib/api/generated/schema';
+import type { components, paths } from '$lib/api/generated/schema';
 
 type FoodCreate = paths['/api/foods']['post']['requestBody']['content']['application/json'];
 type FoodBatchBody =
@@ -341,6 +341,17 @@ async function saveFromOFF(barcode: string): Promise<DexieFood | null> {
 	return food;
 }
 
+/** Copies a Swiss Food Composition Database food into the user's foods (or returns the copy they have). */
+async function saveFromSwiss(id: string, lang: SwissLang): Promise<DexieFood | null> {
+	const { data } = await api.POST('/api/swiss-foods/{id}/save', {
+		params: { path: { id }, query: { lang } }
+	});
+	if (!data?.food) return null;
+	const food = data.food as unknown as DexieFood;
+	await db.foods.put(food);
+	return food;
+}
+
 /**
  * Online-only calls for the foods page. They hand back the raw API result so the
  * caller can react to specific error codes (duplicate barcode, in-use conflict)
@@ -374,6 +385,14 @@ function fetchOffProduct(barcode: string) {
 
 function searchOff(q: string) {
 	return api.GET('/api/openfoodfacts/search', { params: { query: { q } } });
+}
+
+export type SwissLang = 'de' | 'en';
+export type SwissFoodProduct = components['schemas']['SwissFoodProduct'];
+
+/** Generic foods of the Swiss Food Composition Database, per 100 g. */
+function searchSwiss(q: string, lang: SwissLang) {
+	return api.GET('/api/swiss-foods/search', { params: { query: { q, lang } } });
 }
 
 const noQueue = { [NO_QUEUE_HEADER]: '1' };
@@ -458,6 +477,7 @@ export const foodService = {
 	findByBarcode,
 	saveFromCatalog,
 	saveFromOFF,
+	saveFromSwiss,
 	duplicates,
 	fetchById,
 	createOnline,
@@ -465,6 +485,7 @@ export const foodService = {
 	deleteOnline,
 	fetchOffProduct,
 	searchOff,
+	searchSwiss,
 	enrichFromOff,
 	enrichmentStatus,
 	startEnrichment,

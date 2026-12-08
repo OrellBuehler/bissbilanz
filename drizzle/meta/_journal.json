@@ -589,6 +589,13 @@
       "when": 1796733832506,
       "tag": "0083_chemical_silver_surfer",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796745838461,
+      "tag": "0084_tricky_serpent_society",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,64 @@ test('create a food and find it in the list', async ({ page }) => {
 	await expect(page.getByText('Apple')).toHaveCount(0);
 });
 
+test('a Swiss food prefills the new-food form and is saved only with it', async ({ page }) => {
+	await page.route(
+		(url) => url.pathname === '/api/swiss-foods/search',
+		(route) =>
+			route.fulfill({
+				json: {
+					results: [
+						{
+							id: '290',
+							name: 'Egg, whole, raw',
+							brand: 'Swiss Food Composition Database, FSVO',
+							category: 'Eggs',
+							generic: true,
+							language: 'en',
+							servingSize: 100,
+							servingUnit: 'g',
+							calories: 140,
+							protein: 12.6,
+							carbs: 0.3,
+							fat: 9.8,
+							fiber: 0,
+							vitaminB12: 1.31,
+							sourceName: 'Swiss Food Composition Database, FSVO',
+							sourceUrl: 'https://naehrwertdaten.ch'
+						}
+					],
+					unavailable: false
+				}
+			})
+	);
+	await page.route(
+		(url) => url.pathname === '/api/openfoodfacts/search',
+		(route) => route.fulfill({ json: { results: [] } })
+	);
+	const saves: string[] = [];
+	page.on('request', (request) => {
+		const path = new URL(request.url()).pathname;
+		if (path.startsWith('/api/swiss-foods/') && path !== '/api/swiss-foods/search') {
+			saves.push(path);
+		}
+	});
+	await gotoReady(page, '/foods');
+	await page.getByPlaceholder('Search foods').fill('egg');
+	await page.getByRole('button', { name: 'Add: Egg, whole, raw' }).click();
+
+	await expect(page.locator('#name')).toHaveValue('Egg, whole, raw');
+	await expect(page.locator('#brand')).toHaveValue('Swiss Food Composition Database, FSVO');
+	await expect(page.locator('#servingSize')).toHaveValue('100');
+	await expect(page.locator('#calories')).toHaveValue('140');
+	await expect(page.locator('#barcode')).toHaveValue('');
+	expect(saves).toEqual([]);
+
+	await page.getByRole('button', { name: 'Save' }).dispatchEvent('click');
+	await page.getByPlaceholder('Search foods').fill('egg, whole');
+	await expect(page.getByRole('link', { name: /^Egg, whole, raw/ })).toBeVisible();
+	expect(saves).toEqual([]);
+});
+
 test('a food row opens the food and its "+" opens Log food for it', async ({ page }) => {
 	await gotoReady(page, '/foods');
 	await page.getByRole('button', { name: 'Log Apple' }).click();

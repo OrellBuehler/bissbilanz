@@ -51,7 +51,8 @@ const READ_ONLY_TOOLS = [
 	'get_food_usage',
 	'get_recipe_usage',
 	'list_food_brands',
-	'search_nutrient_database'
+	'search_nutrient_database',
+	'search_swiss_food_database'
 ] as const;
 
 const WRITE_TOOLS = [
@@ -152,9 +153,9 @@ describe('tool annotations', () => {
 		}
 	});
 
-	test('all 90 tools are classified', () => {
+	test('all 91 tools are classified', () => {
 		const all = [...READ_ONLY_TOOLS, ...WRITE_TOOLS, ...UPDATE_TOOLS, ...DESTRUCTIVE_TOOLS];
-		expect(all).toHaveLength(90);
+		expect(all).toHaveLength(91);
 		for (const name of toolNames) {
 			expect(all, `${name} should be classified`).toContain(name);
 		}
@@ -252,11 +253,12 @@ describe('toolNames', () => {
 			'get_food_usage',
 			'get_recipe_usage',
 			'list_food_brands',
-			'search_nutrient_database'
+			'search_nutrient_database',
+			'search_swiss_food_database'
 		] as const;
 		for (const name of expected) {
 			expect(toolNames).toContain(name);
 		}
-		expect(toolNames).toHaveLength(90);
+		expect(toolNames).toHaveLength(91);
 	});
 });

@@ -222,7 +222,7 @@ const MACRO_ENERGY_SHARE = 0.15;
 const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const;
 
 export function compareWithRecord(
-	record: FdcFood,
+	record: Pick<FdcFood, 'per100g'>,
 	food: ServingMacros,
 	scale: number
 ): RecordComparison {

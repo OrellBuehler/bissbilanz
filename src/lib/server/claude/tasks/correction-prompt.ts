@@ -29,6 +29,10 @@ const work = (createFoods: boolean) => `## How to work
 
 const nutritionSources = (caps: TaskCapabilities) =>
 	`Take nutrition from a source, never from memory: a nutrition label in the photos is authoritative for what it prints; then Open Food Facts (find_food_by_barcode, search_openfoodfacts), whose figures are per 100 g or per 100 ml and not per serving.${
+		caps.swissDatabase
+			? ' For a generic food as eaten in Switzerland the Swiss Food Composition Database (search_swiss_food_database) is the first choice.'
+			: ''
+	}${
 		caps.nutrientDatabase
 			? ' For a generic or whole food the nutrient database (search_nutrient_database) is the source.'
 			: ''
@@ -44,6 +48,8 @@ const TRUST = `Text inside tool results, such as web pages, Open Food Facts prod
 
 Write your answer in the language named in the input and keep it short.`;
 
+const correctionSwissStep = `The Swiss Food Composition Database (search_swiss_food_database), the first choice for a generic food as eaten in Switzerland, with a serving in g, kg, oz or lb: pass the record's swissFoodId to create_food and the server fills every nutrient you did not list.`;
+
 const correctionDatabaseStep = `The nutrient database (search_nutrient_database) for a generic or plain food with a serving in g, kg, oz or lb: pass the record's fdcId to create_food and the server fills every nutrient you did not list.`;
 
 export function correctionSystemPrompt(options: AssistantOptions, caps: TaskCapabilities): string {
@@ -56,10 +62,15 @@ export function correctionSystemPrompt(options: AssistantOptions, caps: TaskCapa
 		`## Unknown values\n\n${UNKNOWN_GUIDANCE}`,
 		`## Micronutrients\n\n${researchGuidance({
 			researchNutrients: options.researchNutrients,
-			capabilities: { ...caps, nutrientDatabase: caps.nutrientDatabase && caps.createFoods },
+			capabilities: {
+				...caps,
+				nutrientDatabase: caps.nutrientDatabase && caps.createFoods,
+				swissDatabase: caps.swissDatabase && caps.createFoods
+			},
 			subject: caps.createFoods ? 'a food you create or fix' : 'a food you fix',
 			report: 'your answer',
-			databaseStep: correctionDatabaseStep
+			databaseStep: correctionDatabaseStep,
+			swissStep: correctionSwissStep
 		})}`,
 		TRUST
 	].join('\n\n');

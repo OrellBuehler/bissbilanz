@@ -1,8 +1,10 @@
 import * as Sentry from '@sentry/sveltekit';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { OFFLookup } from '$lib/server/openfoodfacts';
+import type { SwissLang } from '$lib/server/swiss-foods';
 import { nextEnrichmentCandidates, type EnrichmentCandidate } from './candidates';
 import { applyLookup, lookupBarcode } from './enrich';
+import { enrichFromSwiss, userSwissLang, type SwissEnrichOutcome } from './swiss';
 import {
 	claimEnrichmentJob,
 	finishEnrichmentJob,
@@ -84,7 +86,26 @@ type FailureCause = Record<string, unknown> & { reason: string };
 
 type ProcessedFood = { outcome: ItemOutcome; cause?: FailureCause };
 
-async function processFood(
+async function swissStep(
+	userId: string,
+	food: EnrichmentCandidate,
+	lang: SwissLang,
+	signal: AbortSignal
+): Promise<SwissEnrichOutcome | ProcessedFood | null> {
+	if (!(await waitForSlot(signal))) return null;
+	if (!(await renewEnrichmentLease(userId, instanceId))) return null;
+	try {
+		return await enrichFromSwiss(userId, food.id, lang);
+	} catch (error) {
+		Sentry.captureException(error, {
+			tags: { job: 'food-enrichment', source: 'swiss-foods' },
+			extra: { foodId: food.id }
+		});
+		return { outcome: 'failed', cause: { reason: 'error', error: describeError(error) } };
+	}
+}
+
+async function offStep(
 	userId: string,
 	food: EnrichmentCandidate,
 	signal: AbortSignal
@@ -119,11 +140,43 @@ async function processFood(
 	}
 }
 
+type RunState = { lang: SwissLang; swissPaused: boolean };
+
+/**
+ * A generic food is matched with the Swiss Food Composition Database, a
+ * barcode food looked up in Open Food Facts. Once the Swiss database cannot
+ * be reached or refuses more lookups, the rest of the run leaves it out: its
+ * foods count as skipped, not failed, and stay candidates for the next run.
+ */
+async function processFood(
+	userId: string,
+	food: EnrichmentCandidate,
+	run: RunState,
+	signal: AbortSignal
+): Promise<ProcessedFood | null> {
+	if (food.off) return offStep(userId, food, signal);
+	if (!food.swiss || run.swissPaused) return { outcome: 'skipped' };
+	const result = await swissStep(userId, food, run.lang, signal);
+	if (!result || 'outcome' in result) return result;
+	if (result.status === 'unavailable') {
+		run.swissPaused = true;
+		Sentry.addBreadcrumb({
+			category: 'food-enrichment',
+			level: 'warning',
+			message: 'Swiss Food Composition Database unavailable: the run goes on without it',
+			data: { foodId: food.id }
+		});
+		return { outcome: 'skipped' };
+	}
+	return { outcome: result.status === 'gone' ? 'skipped' : result.status };
+}
+
 export async function runEnrichmentJob(userId: string, signal: AbortSignal): Promise<void> {
 	const job = await claimEnrichmentJob(userId, instanceId);
 	if (!job) return;
 	let cursor = job.cursor;
 	let consecutiveFailures = 0;
+	const run: RunState = { lang: await userSwissLang(userId), swissPaused: false };
 	for (;;) {
 		const batch = await nextEnrichmentCandidates(userId, cursor, BATCH_SIZE);
 		if (batch.length === 0) {
@@ -131,7 +184,7 @@ export async function runEnrichmentJob(userId: string, signal: AbortSignal): Pro
 			return;
 		}
 		for (const food of batch) {
-			const processed = await processFood(userId, food, signal);
+			const processed = await processFood(userId, food, run, signal);
 			if (!processed) {
 				await releaseEnrichmentLease(userId, instanceId);
 				return;
