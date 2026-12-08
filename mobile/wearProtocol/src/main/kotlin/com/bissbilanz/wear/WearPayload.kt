@@ -109,6 +109,7 @@ data class WearLogRequest(
     /** ISO day. */
     val date: String,
     val requestId: String? = null,
+    val loggedAt: String? = null,
 )
 
 /** Watch → phone "log my weight". */

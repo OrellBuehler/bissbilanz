@@ -1201,4 +1201,36 @@ class ChatViewModelTest {
             assertEquals(emptyList(), viewModel.attachments.value)
             assertEquals(emptyList(), outbox.messages.value)
         }
+
+    @Test
+    fun discardingARefusedRetryLeavesTheComposerEmpty() =
+        runTest {
+            val id = openFailed()
+            failSends { ApiException("invalid", 400, responseBody = """{"error":"x","code":"invalid_image"}""") }
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            val refused = outbox.messages.value.single()
+
+            viewModel.discard(refused.id)
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(id))
+        }
+
+    @Test
+    fun discardingARetryTheServerLacksLeavesTheComposerEmpty() =
+        runTest {
+            val id = openFailed()
+            failSends { RuntimeException("timeout") }
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            val lost = outbox.messages.value.single()
+            coEvery { chatRepo.conversation(id) } returns detail(id, emptyList(), lastSeq = 0)
+
+            viewModel.discard(lost.id)
+            runCurrent()
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(id))
+        }
 }

@@ -164,8 +164,16 @@ class ChatRetryTest {
     }
 
     @Test
-    fun aRetryOfAQuestionWithoutTextCarriesNothingRatherThanThePrompt() {
-        val photoOnly = listOf(ask("u1", "r1", text = "", photos = true), answer("a1", "r1"), ask("u2", "r2", prompt))
+    fun aRetryOfAQuestionWithoutTextCarriesNothingRatherThanThePromptOrAnEarlierQuestion() {
+        val photoOnly =
+            listOf(
+                ask("u0", "r0", "Log 2 eggs"),
+                answer("a0", "r0", ChatStatus.COMPLETED, null),
+                ask("u1", "r1", text = "", photos = true),
+                answer("a1", "r1"),
+                ask("u2", "r2", prompt),
+                answer("a2", "r2", reason = "conversation_too_long"),
+            )
 
         assertEquals("", ChatRetry.newChatText(photoOnly, "r2"))
         assertEquals("", ChatRetry.newChatText(prompt, photoOnly))

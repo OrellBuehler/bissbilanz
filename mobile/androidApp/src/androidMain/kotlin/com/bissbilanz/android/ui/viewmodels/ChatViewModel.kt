@@ -458,6 +458,7 @@ class ChatViewModel(
 
     private fun putBack(message: OutgoingChatMessage) {
         if (_state.value.openId != message.conversationId || draftFor(message.conversationId).isNotBlank()) return
+        if (ChatRetry.isPrompt(message.text) && message.photos.isEmpty()) return
         setDraft(message.text)
         if (_attachments.value.isEmpty()) _attachments.value = message.photos
     }

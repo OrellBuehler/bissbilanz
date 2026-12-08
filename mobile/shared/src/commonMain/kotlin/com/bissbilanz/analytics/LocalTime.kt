@@ -70,11 +70,11 @@ fun eatenAtOnDate(
     return LocalDateTime(date, time).toInstant(timeZone).toString()
 }
 
-fun eatenAtIfToday(
+fun eatenAtIfOn(
     date: String,
-    now: Instant,
+    instant: Instant,
     timeZone: TimeZone,
-): String? = now.toString().takeIf { now.toLocalDateTime(timeZone).date.toString() == date }
+): String? = instant.toString().takeIf { instant.toLocalDateTime(timeZone).date.toString() == date }
 
 /** An instant placed on its eating day; mirrors the web `EatingDayPoint`. */
 data class EatingDayPoint(

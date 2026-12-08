@@ -48,6 +48,7 @@ import com.bissbilanz.wear.wearString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -103,6 +104,7 @@ fun LogScreen(
                                         servings = servings,
                                         date = LocalDate.now().toString(),
                                         requestId = UUID.randomUUID().toString(),
+                                        loggedAt = Instant.now().toString(),
                                     ),
                                 )
                         } finally {

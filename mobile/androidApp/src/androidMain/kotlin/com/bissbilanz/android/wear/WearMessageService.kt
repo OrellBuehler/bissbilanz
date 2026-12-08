@@ -1,6 +1,7 @@
 package com.bissbilanz.android.wear
 
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.eatenAtIfOn
 import com.bissbilanz.android.widget.widgetsSignedIn
 import com.bissbilanz.api.generated.model.SleepCreate
 import com.bissbilanz.model.EntryCreate
@@ -21,8 +22,10 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import org.koin.java.KoinJavaComponent
+import kotlin.time.Instant
 
 /**
  * What a watch request did here — the two answers the watch has to tell apart.
@@ -39,6 +42,16 @@ private sealed interface WearRequestOutcome {
     /** The write did not happen; the watch keeps it queued. */
     data object Failed : WearRequestOutcome
 }
+
+internal fun WearLogRequest.toEntryCreate(timeZone: TimeZone = TimeZone.currentSystemDefault()): EntryCreate =
+    EntryCreate(
+        foodId = foodId,
+        recipeId = recipeId,
+        mealType = mealType,
+        servings = servings,
+        date = date,
+        eatenAt = loggedAt?.let { Instant.parseOrNull(it) }?.let { eatenAtIfOn(date, it, timeZone) },
+    )
 
 /**
  * Turns the watch's short commands into real writes.
@@ -119,13 +132,7 @@ class WearMessageService : WearableListenerService() {
                         // The cached food/recipe gives the new entry its macros right away;
                         // without it the day counted the log as 0 kcal until a server refresh.
                         koin.get<EntryRepository>().createEntry(
-                            EntryCreate(
-                                foodId = request.foodId,
-                                recipeId = request.recipeId,
-                                mealType = request.mealType,
-                                servings = request.servings,
-                                date = request.date,
-                            ),
+                            request.toEntryCreate(),
                             food = request.foodId?.let { koin.get<FoodRepository>().getFoodCached(it) },
                             recipe = request.recipeId?.let { koin.get<RecipeRepository>().getRecipeCached(it) },
                         )

@@ -81,12 +81,12 @@ fun EntryRow(
     modifier: Modifier = Modifier,
     divider: Boolean = true,
 ) {
-    val time = remember(entry.eatenAt, entry.createdAt, entry.date) { entry.eatenTime() }
+    val timeZone = TimeZone.currentSystemDefault()
+    val time = remember(entry.eatenAt, entry.createdAt, entry.date, timeZone) { entry.eatenTime(timeZone) }
     val timeDescription = time?.let { stringResource(R.string.entry_eaten_at, it) }
-    val timeStyle = Ledger.type.meta
-    val valueStyle = Ledger.type.rowValue
-    val timeWidth = rememberTextWidth(TIME_SAMPLE, timeStyle)
-    val caloriesWidth = rememberTextWidth(CALORIES_SAMPLE, valueStyle)
+    val style = Ledger.type.rowValue
+    val timeWidth = rememberTextWidth(TIME_SAMPLE, style)
+    val caloriesWidth = rememberTextWidth(CALORIES_SAMPLE, style)
     LedgerRow(
         label = entry.resolvedName(),
         suffix = suffix,
@@ -98,7 +98,7 @@ fun EntryRow(
                 if (time != null && timeDescription != null) {
                     Text(
                         time,
-                        style = timeStyle,
+                        style = style,
                         color = Ledger.colors.secondary,
                         maxLines = 1,
                         modifier = Modifier.semantics { contentDescription = timeDescription },
@@ -107,7 +107,7 @@ fun EntryRow(
             }
             Text(
                 entry.resolvedCalories().formatAsInt(),
-                style = valueStyle,
+                style = style,
                 color = Ledger.colors.secondary,
                 maxLines = 1,
                 textAlign = TextAlign.End,

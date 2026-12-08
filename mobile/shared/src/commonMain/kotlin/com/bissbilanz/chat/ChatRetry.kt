@@ -59,7 +59,7 @@ object ChatRetry {
             .asSequence()
             .filter { it.role == ChatRole.USER }
             .map { textOf(it) }
-            .firstOrNull { it.isNotBlank() && !isPrompt(it) }
+            .firstOrNull { !isPrompt(it) }
             .orEmpty()
     }
 
