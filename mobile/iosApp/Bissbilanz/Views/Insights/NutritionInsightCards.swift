@@ -174,8 +174,7 @@ private struct OmegaRatioBody: View {
 
     /// Only while the biological sex is unset do the two references differ.
     private var sexUnknown: Bool {
-        guard let omega3 = result.omega3Adequacy else { return false }
-        return omega3.targetLow != omega3.targetHigh
+        NutrientAdequacyText.dependsOnSex(result.omega3Adequacy, result.omega6Adequacy)
     }
 
     var body: some View {

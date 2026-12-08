@@ -137,4 +137,34 @@ struct NutrientReferenceBridgeTests {
         let (other, _) = try vitaminC("x")
         #expect(other.biologicalSex == nil)
     }
+
+    @Test("The set-your-sex note shows while either omega row depends on the sex")
+    func omegaSexNote() throws {
+        func omega(_ sex: String?, _ custom: [String: Double]?) throws -> (AdequacyAssessment, AdequacyAssessment) {
+            let table = NutrientReferenceValues.table(set: "custom", custom: custom)
+            func assess(_ key: String, _ intake: Double) throws -> AdequacyAssessment {
+                let entry = try #require(table.first { $0.nutrientKey == key })
+                return NutrientReferenceKt.assessAdequacy(
+                    entry: entry,
+                    intake: intake,
+                    sex: sex,
+                    avgCalories: KotlinDouble(double: 2000)
+                )
+            }
+            return try (assess("omega3", 1.5), assess("omega6", 14))
+        }
+
+        let us = try omega(nil, nil)
+        #expect(NutrientAdequacyText.dependsOnSex(us.0, us.1))
+
+        let customOmega3 = try omega(nil, ["omega3": 2])
+        #expect(!NutrientAdequacyText.dependsOnSex(customOmega3.0))
+        #expect(NutrientAdequacyText.dependsOnSex(customOmega3.0, customOmega3.1))
+
+        let female = try omega("female", ["omega3": 2])
+        #expect(!NutrientAdequacyText.dependsOnSex(female.0, female.1))
+        let bothCustom = try omega(nil, ["omega3": 2, "omega6": 14])
+        #expect(!NutrientAdequacyText.dependsOnSex(bothCustom.0, bothCustom.1))
+        #expect(!NutrientAdequacyText.dependsOnSex(nil, nil))
+    }
 }

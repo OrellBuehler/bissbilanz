@@ -1,6 +1,14 @@
 import Foundation
+import shared
 
 enum NutrientAdequacyText {
+    static func dependsOnSex(_ assessments: AdequacyAssessment?...) -> Bool {
+        assessments.contains { assessment in
+            guard let assessment else { return false }
+            return assessment.targetLow != assessment.targetHigh
+        }
+    }
+
     static func label(
         verdict: String,
         type: String,
