@@ -2353,6 +2353,11 @@ export interface components {
 			biologicalSex?: ('male' | 'female') | null;
 			activityGoalAdjustment?: boolean;
 			activityCreditPercent?: number;
+			/**
+			 * @description The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
+			 * @enum {string}
+			 */
+			todayHeroFigure?: 'remaining' | 'eaten' | 'budget';
 			/** @enum {string} */
 			aiTaskProcessor?: 'assistant' | 'device' | 'claude';
 			aiTaskAutoLog?: boolean;
@@ -3536,6 +3541,8 @@ export interface components {
 			biologicalSex?: ('male' | 'female') | null;
 			activityGoalAdjustment: boolean;
 			activityCreditPercent: number;
+			/** @description The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'. */
+			todayHeroFigure?: string;
 			/** @enum {string} */
 			aiTaskProcessor: 'assistant' | 'device';
 			/** @description The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor. */

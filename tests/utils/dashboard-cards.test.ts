@@ -13,12 +13,37 @@ describe('Today (Ledger) structure', () => {
 		expect(source).toContain('dashboardStyle={true}');
 	});
 
-	test('the headline shows calories left, or the overage in the destructive colour', () => {
+	test('the headline follows the todayHeroFigure rule, with the overage in the destructive colour', () => {
 		const source = read('src/lib/components/dashboard/TodayHeadline.svelte');
 
-		expect(source).toContain('m.ledger_kcal_left()');
-		expect(source).toContain('m.ledger_kcal_over()');
-		expect(source).toContain("tone={over ? 'destructive' : 'accent'}");
+		expect(source).toContain('todayHero({');
+		expect(source).toContain('tone={hero.tone}');
+		expect(source).toContain("barClass={hero.over ? 'bg-destructive' : 'bg-ledger-accent'}");
+		for (const key of [
+			'ledger_kcal_left',
+			'ledger_kcal_over',
+			'ledger_kcal_eaten_unit',
+			'ledger_kcal_budget',
+			'ledger_kcal_left_caption',
+			'ledger_kcal_over_caption',
+			'ledger_kcal_eaten',
+			'ledger_kcal_goal'
+		]) {
+			expect(source).toContain(`m.${key}(`);
+		}
+	});
+
+	test('Today and past days pass the preference to the headline once goals and preferences loaded', () => {
+		const home = read('src/routes/(app)/home/+page.svelte');
+		const history = read('src/routes/(app)/history/[date]/+page.svelte');
+
+		expect(home).toContain('figure={userPrefs?.todayHeroFigure}');
+		expect(history).toContain('figure={prefsQuery.value?.todayHeroFigure}');
+		for (const source of [home, history]) {
+			expect(source).toMatch(
+				/\{#if !goalsQuery\.loading && !prefsQuery\.loading\}\s*<TodayHeadline/
+			);
+		}
 	});
 
 	test('dashboard widgets render as Ledger groups through DashboardCard', () => {

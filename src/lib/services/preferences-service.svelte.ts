@@ -51,6 +51,7 @@ async function refresh() {
 				waterGoalMl: p.waterGoalMl ?? null,
 				activityGoalAdjustment: p.activityGoalAdjustment,
 				activityCreditPercent: p.activityCreditPercent,
+				todayHeroFigure: p.todayHeroFigure,
 				aiTaskProcessor: p.aiTaskProcessor,
 				aiTaskProcessorKind: p.aiTaskProcessorKind ?? p.aiTaskProcessor,
 				claude: data.claude ?? { available: false },

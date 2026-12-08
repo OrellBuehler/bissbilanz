@@ -35,6 +35,11 @@
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
 	import AssistantOptions from './AssistantOptions.svelte';
 	import { effectiveProcessor, type AiProcessor } from '$lib/utils/claude-tasks';
+	import {
+		DEFAULT_TODAY_HERO_FIGURE,
+		todayHeroFigure,
+		type TodayHeroFigure
+	} from '$lib/utils/today-hero';
 	import FavoriteMealTimeframeManager, {
 		type AssignmentMode,
 		type TimeframeDraft
@@ -56,6 +61,7 @@
 	let mealOrder = $state<Array<{ id: string; name: string; isDefault: boolean }>>([]);
 	let startPage = $state('dashboard');
 	let biologicalSex = $state('unset');
+	let heroFigure = $state<TodayHeroFigure>(DEFAULT_TODAY_HERO_FIGURE);
 	let waterGoalMl = $state('2000');
 	let favoriteMealAssignmentMode = $state<AssignmentMode>('time_based');
 	let favoriteMealTimeframes = $state<TimeframeDraft[]>([]);
@@ -111,6 +117,7 @@
 		if (p) {
 			startPage = p.startPage ?? 'dashboard';
 			biologicalSex = p.biologicalSex ?? 'unset';
+			heroFigure = todayHeroFigure(p.todayHeroFigure);
 			waterGoalMl = String(p.waterGoalMl ?? 2000);
 			favoriteMealAssignmentMode = (p.favoriteMealAssignmentMode ?? 'time_based') as AssignmentMode;
 			favoriteMealTimeframes = (p.favoriteMealTimeframes ?? []).map((row) => {
@@ -497,6 +504,20 @@
 				onChange={(v) => {
 					startPage = v;
 					savePreference('startPage', v);
+				}}
+			/>
+			<ChoiceRow
+				label={m.ledger_settings_today_figure()}
+				description={m.ledger_settings_today_figure_desc()}
+				value={heroFigure}
+				options={[
+					{ value: 'remaining', label: m.ledger_settings_today_figure_remaining() },
+					{ value: 'eaten', label: m.ledger_settings_today_figure_eaten() },
+					{ value: 'budget', label: m.ledger_settings_today_figure_budget() }
+				]}
+				onChange={(v) => {
+					heroFigure = todayHeroFigure(v);
+					void savePreference('todayHeroFigure', heroFigure);
 				}}
 			/>
 			{#if prefsLoaded}

@@ -308,11 +308,14 @@
 
 		<div class="grid gap-x-14 gap-y-[22px] xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
 			<div class="flex min-w-0 flex-col gap-[22px]">
-				<TodayHeadline
-					totals={daylogTotals}
-					goals={effectiveGoals}
-					activityBonus={effectiveGoals?.activityBonus ?? 0}
-				/>
+				{#if !goalsQuery.loading && !prefsQuery.loading}
+					<TodayHeadline
+						totals={daylogTotals}
+						goals={effectiveGoals}
+						activityBonus={effectiveGoals?.activityBonus ?? 0}
+						figure={userPrefs?.todayHeroFigure}
+					/>
+				{/if}
 				{#each isLg ? mainOrder : order as key (key)}
 					{@render widget(key)}
 				{/each}

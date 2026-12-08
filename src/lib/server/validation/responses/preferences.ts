@@ -2,6 +2,7 @@ import 'zod-openapi';
 import { z } from 'zod';
 import { chatCapabilitySchema } from './chat';
 import { aiTaskProcessorKindValues, aiTaskProcessorValues } from '$lib/server/schema';
+import { TODAY_HERO_FIGURES } from '$lib/utils/today-hero';
 
 const favoriteMealTimeframeSchema = z
 	.object({
@@ -43,6 +44,14 @@ const preferencesSchema = z
 		biologicalSex: z.enum(['male', 'female']).nullable().optional(),
 		activityGoalAdjustment: z.boolean(),
 		activityCreditPercent: z.number().int(),
+		todayHeroFigure: z
+			.string()
+			.meta({
+				description:
+					"The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'.",
+				'x-extensible-enum': [...TODAY_HERO_FIGURES]
+			})
+			.optional(),
 		// Never 'claude': a stored claude choice reads as 'assistant' here so
 		// shipped clients keep decoding. Read aiTaskProcessorKind for the real value.
 		aiTaskProcessor: z.enum(aiTaskProcessorValues),

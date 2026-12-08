@@ -1987,7 +1987,8 @@ export function createMcpServer(userId: string): McpServer {
 				activityGoalAdjustment:
 					"When true, a day's activity calories (set_day_properties activityCalories) raise that day's goals",
 				activityCreditPercent:
-					'Share of the activity calories added to the goals when activityGoalAdjustment is on, 0-100'
+					'Share of the activity calories added to the goals when activityGoalAdjustment is on, 0-100',
+				todayHeroFigure: "Big number on Today: calories left (default), eaten, or the day's budget"
 			}),
 			annotations: UPDATE
 		},

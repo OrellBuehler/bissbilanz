@@ -336,7 +336,8 @@ export const ASSISTANT_PREFERENCE_FIELDS = [
 	'visibleNutrients',
 	'waterGoalMl',
 	'activityGoalAdjustment',
-	'activityCreditPercent'
+	'activityCreditPercent',
+	'todayHeroFigure'
 ] as const satisfies readonly (keyof (typeof preferencesUpdateSchema)['shape'])[];
 
 // Checks a partial update can trip although each field it sends is valid.

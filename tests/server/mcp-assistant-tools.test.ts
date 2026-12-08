@@ -453,6 +453,15 @@ describe('preference tools', () => {
 		expect(deps.listMealTypes).not.toHaveBeenCalled();
 	});
 
+	test('update_preferences changes the big number on Today', async () => {
+		deps.updatePreferences.mockResolvedValue(ok({ todayHeroFigure: 'budget', locale: 'en' }));
+		expect(await h.handleUpdatePreferences(USER, { todayHeroFigure: 'budget' })).toEqual({
+			success: true,
+			preferences: { todayHeroFigure: 'budget' }
+		});
+		expect(deps.updatePreferences).toHaveBeenCalledWith(USER, { todayHeroFigure: 'budget' });
+	});
+
 	test('update_preferences drops repeats and stores meals under the names the user has', async () => {
 		deps.listMealTypes.mockResolvedValue([mealTypeRow]);
 		deps.updatePreferences.mockResolvedValue(ok({}));

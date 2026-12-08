@@ -54,6 +54,7 @@
 		"showWeightWidget": true,
 		"startPage": "sample-startPage",
 		"timeZone": "sample-timeZone",
+		"todayHeroFigure": "sample-todayHeroFigure",
 		"updatedAt": "sample-updatedAt",
 		"userId": "a8128564-c3df-43cd-88fa-f48237e5e793",
 		"visibleNutrients": ["sample-visibleNutrients"],

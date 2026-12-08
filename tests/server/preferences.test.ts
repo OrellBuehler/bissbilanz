@@ -97,6 +97,23 @@ describe('preferences', () => {
 		expect(result?.locale).toBe('de');
 	});
 
+	test('stores the Today figure and refuses one it does not know', async () => {
+		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], todayHeroFigure: 'budget' }]);
+
+		const result = await updatePreferences(TEST_USER.id, { todayHeroFigure: 'budget' });
+
+		expect(result.success).toBe(true);
+		const upsert = getCalls().find((c) => c.method === 'onConflictDoUpdate')?.args[0];
+		expect(upsert?.set).toMatchObject({ todayHeroFigure: 'budget' });
+		expect(result.success && result.data?.todayHeroFigure).toBe('budget');
+
+		reset();
+		expect((await updatePreferences(TEST_USER.id, { todayHeroFigure: 'left' })).success).toBe(
+			false
+		);
+		expect(getCalls().some((c) => c.method === 'onConflictDoUpdate')).toBe(false);
+	});
+
 	test('getUserLocale reads the account language, English when unset', async () => {
 		setResult([{ locale: 'de' }]);
 		expect(await getUserLocale(TEST_USER.id)).toBe('de');

@@ -208,6 +208,7 @@ export type DexieUserPreferences = {
 	waterGoalMl?: number | null;
 	activityGoalAdjustment?: boolean;
 	activityCreditPercent?: number;
+	todayHeroFigure?: string;
 	aiTaskProcessor?: string;
 	aiTaskProcessorKind?: string;
 	claude?: { available: boolean; remainingBudgetUsd?: number };

@@ -147,7 +147,14 @@
 
 	<div class="grid gap-x-14 gap-y-[22px] xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
 		<div class="flex min-w-0 flex-col gap-[22px]">
-			<TodayHeadline {totals} {goals} activityBonus={goals?.activityBonus ?? 0} />
+			{#if !goalsQuery.loading && !prefsQuery.loading}
+				<TodayHeadline
+					{totals}
+					{goals}
+					activityBonus={goals?.activityBonus ?? 0}
+					figure={prefsQuery.value?.todayHeroFigure}
+				/>
+			{/if}
 			<DayLog
 				{date}
 				bind:scanModalOpen

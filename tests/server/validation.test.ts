@@ -148,6 +148,20 @@ describe('validation schemas', () => {
 		expect(result.success).toBe(true);
 	});
 
+	test.each(['remaining', 'eaten', 'budget'])(
+		'preferencesUpdateSchema accepts todayHeroFigure %s',
+		(v) => {
+			const result = preferencesUpdateSchema.safeParse({ todayHeroFigure: v });
+			expect(result.success).toBe(true);
+			if (result.success) expect(result.data.todayHeroFigure).toBe(v);
+		}
+	);
+
+	test('preferencesUpdateSchema rejects an unknown todayHeroFigure', () => {
+		expect(preferencesUpdateSchema.safeParse({ todayHeroFigure: 'left' }).success).toBe(false);
+		expect(preferencesUpdateSchema.safeParse({ todayHeroFigure: null }).success).toBe(false);
+	});
+
 	test('preferencesUpdateSchema rejects an invalid aiTaskProcessor', () => {
 		const result = preferencesUpdateSchema.safeParse({ aiTaskProcessor: 'gemini' });
 		expect(result.success).toBe(false);

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { INSIGHT_CARD_IDS, MAX_PINNED_INSIGHTS } from '$lib/insights/card-ids';
 import { aiTaskProcessorKindValues } from '$lib/server/schema';
+import { TODAY_HERO_FIGURES } from '$lib/utils/today-hero';
 
 const timeStringSchema = z.string().regex(/^\d{2}:\d{2}$/);
 
@@ -71,6 +72,10 @@ export const preferencesUpdateSchema = z
 		// day_properties. See $lib/utils/activity-goals.ts for the formula.
 		activityGoalAdjustment: z.boolean().optional(),
 		activityCreditPercent: z.number().int().min(0).max(100).optional(),
+		todayHeroFigure: z.enum(TODAY_HERO_FIGURES).optional().meta({
+			description:
+				"The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget')."
+		}),
 		// Who resolves queued AI tasks — the MCP assistant, the user's iPhone, or
 		// server-side Claude. 'claude' is accepted whether or not it is available.
 		aiTaskProcessor: z.enum(aiTaskProcessorKindValues).optional(),
