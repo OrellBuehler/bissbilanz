@@ -82,15 +82,17 @@ data class InsightsInput(
 )
 
 /**
- * One nutrient's average intake against its reference. [ratio] is 1.0 at target;
- * for sodium the target is the CDRR ceiling, so a ratio above 1.0 means over it.
- * [coveredDays] is how many logged days actually carried a value for the
- * nutrient — an unmeasured day is not a zero-intake day.
+ * One nutrient's average intake against its reference. [ratio] is 1.0 at target
+ * ([assessment]'s pct); for sodium the target is the CDRR ceiling, so a ratio above
+ * 1.0 means over it. [coveredDays] is how many logged days actually carried a value
+ * for the nutrient — an unmeasured day is not a zero-intake day.
  */
 data class NutrientAdequacyItem(
     val rda: RdaEntry,
     val ratio: Double,
     val coveredDays: Int = 0,
+    val avgIntake: Double = 0.0,
+    val assessment: AdequacyAssessment = assessAdequacy(rda, avgIntake, null),
 )
 
 /** Every result the insights screen renders, grouped the way the UI groups them. */
@@ -122,6 +124,9 @@ data class InsightsBundle(
     val caffeineSleep: CaffeineSleepResult,
     /** Days in the range with food logged: the sample the nutrient adequacy card counts. */
     val nutrientAdequacyDays: Int = 0,
+    val nutrientReferenceSet: String = DEFAULT_NUTRIENT_REFERENCE_SET,
+    val nutrientReferences: List<RdaEntry> = RDA_VALUES,
+    val biologicalSex: String? = null,
 )
 
 /**
@@ -307,7 +312,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 weightDeltasOf(weightFood(InsightKind.MACRO_IMPACT)),
             ),
         mealTiming = mealTiming,
-        nutrientAdequacy = computeNutrientAdequacy(dailyData, references),
+        nutrientAdequacy = computeNutrientAdequacy(dailyData, references, input.biologicalSex),
         foodSleep =
             detectFoodSleepPatterns(
                 lateMealFoods(extAll.since(windows.of(InsightKind.FOOD_SLEEP)) { it.date }, tz, input.lateMealCutoffHour),
@@ -330,6 +335,9 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 tz,
             ),
         nutrientAdequacyDays = dailyData.size,
+        nutrientReferenceSet = nutrientReferenceSet(input.nutrientReferenceSet),
+        nutrientReferences = references,
+        biologicalSex = input.biologicalSex?.takeIf { it == "male" || it == "female" },
     )
 }
 
@@ -362,13 +370,14 @@ private inline fun <T> List<T>.since(
  *
  * Only days whose food actually carried a value for the nutrient (at or above
  * the coverage floor) enter the mean — an unmeasured day is unknown, not zero.
- * Sex is not available in the user model, so the more conservative (higher) of
- * the male/female values is used; fiber follows the 14 g / 1000 kcal AI scaled
- * to the mean logged intake. Sodium's reference is a ceiling (US 2300 mg CDRR).
+ * Each mean is judged by [assessAdequacy] for [biologicalSex] (both sexes while it
+ * is null); fiber follows the 14 g / 1000 kcal AI scaled to the mean logged intake.
+ * Sodium's reference is a ceiling (US 2300 mg CDRR).
  */
 fun computeNutrientAdequacy(
     days: List<DailyNutrientTotals>,
     references: List<RdaEntry> = RDA_VALUES,
+    biologicalSex: String? = null,
 ): List<NutrientAdequacyItem> {
     val avgCalories = days.map { it.calories }.takeIf { it.isNotEmpty() }?.average()
 
@@ -392,14 +401,8 @@ fun computeNutrientAdequacy(
         .map { rda ->
             val values = valuesByKey[rda.nutrientKey] ?: emptyList()
             val avg = if (values.isNotEmpty()) values.sum() / values.size else 0.0
-            val per1000 = rda.per1000Kcal
-            val target =
-                if (per1000 != null && avgCalories != null && avgCalories > 0) {
-                    per1000 * avgCalories / 1000.0
-                } else {
-                    maxOf(rda.rdaMale, rda.rdaFemale)
-                }
-            NutrientAdequacyItem(rda, if (target > 0) avg / target else 0.0, values.size)
+            val assessment = assessAdequacy(rda, avg, biologicalSex, avgCalories)
+            NutrientAdequacyItem(rda, assessment.pct / 100.0, values.size, avg, assessment)
         }
 }
 

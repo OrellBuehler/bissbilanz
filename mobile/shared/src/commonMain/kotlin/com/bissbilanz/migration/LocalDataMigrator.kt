@@ -1,6 +1,7 @@
 package com.bissbilanz.migration
 
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.customReferenceValue
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayPropertiesSet
@@ -1147,6 +1148,11 @@ class LocalDataMigrator(
             activityGoalAdjustment = activityGoalAdjustment,
             activityCreditPercent = activityCreditPercent,
             todayHeroFigure = PreferencesUpdate.TodayHeroFigure.entries.firstOrNull { it.value == todayHeroFigure },
+            nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.entries.firstOrNull { it.value == nutrientReferenceSet },
+            customNutrientReferences =
+                customNutrientReferences
+                    ?.filter { (key, value) -> customReferenceValue(key, value) != null }
+                    ?.takeIf { it.isNotEmpty() },
             pinnedInsights =
                 pinnedInsights
                     ?.mapNotNull { value -> PreferencesUpdate.PinnedInsights.entries.firstOrNull { it.value == value } }

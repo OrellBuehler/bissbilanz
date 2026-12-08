@@ -49,6 +49,7 @@ enum class PreferencesField(
     override val jsonKey: String,
 ) : ClearableField {
     BIOLOGICAL_SEX("biologicalSex"),
+    CUSTOM_NUTRIENT_REFERENCES("customNutrientReferences"),
 }
 
 /** Clearable fields of `WeightUpdate`; only `notes` is nullable in `weightUpdateSchema`. */

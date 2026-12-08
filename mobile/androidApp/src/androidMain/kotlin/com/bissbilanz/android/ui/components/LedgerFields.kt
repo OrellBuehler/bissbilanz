@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -505,7 +506,9 @@ fun NumberFieldRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                description?.let { Text(it, style = Ledger.type.label, color = Ledger.colors.secondary) }
+                description?.let {
+                    Text(buildAnnotatedString { appendWithMonoNumbers(it) }, style = Ledger.type.label, color = Ledger.colors.secondary)
+                }
             }
             LedgerNumberField(
                 value = value,

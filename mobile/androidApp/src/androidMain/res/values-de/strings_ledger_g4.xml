@@ -27,7 +27,7 @@
     </plurals>
     <string name="insights_eating_window_figure_label">h Ø Essfenster</string>
     <string name="insights_meal_hours_description">Mahlzeiten nach Tageszeit, die meisten um %1$d Uhr</string>
-    <string name="insights_adequacy_figure_label" formatted="false">Nährstoffe bei 80% oder mehr</string>
+    <string name="insights_adequacy_figure_label">Nährstoffe wahrscheinlich ausreichend</string>
     <string name="insights_of_days">Anteil der Tage</string>
 
     <!-- Sleep -->

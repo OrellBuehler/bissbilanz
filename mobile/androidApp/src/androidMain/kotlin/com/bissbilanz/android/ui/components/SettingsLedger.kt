@@ -108,6 +108,7 @@ fun SettingNavRow(
     value: String? = null,
     supportingText: String? = null,
     trailingIcon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+    busy: Boolean = false,
     divider: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -116,14 +117,18 @@ fun SettingNavRow(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = SettingRowMinHeight)
-                    .clickable(role = Role.Button, onClick = onClick)
+                    .clickable(enabled = !busy, role = Role.Button, onClick = onClick)
                     .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingLabel(label, supportingText, Modifier.weight(1f))
             value?.let { Text(it, style = Ledger.type.rowValueLarge, color = Ledger.colors.secondary, maxLines = 1) }
-            Icon(trailingIcon, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(18.dp))
+            if (busy) {
+                InlineSpinner(color = Ledger.colors.secondary)
+            } else {
+                Icon(trailingIcon, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(18.dp))
+            }
         }
         if (divider) HairlineRule()
     }

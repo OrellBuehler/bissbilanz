@@ -333,6 +333,8 @@ class LocalAnalytics(
         endDate: String,
         timeZoneId: String,
         biologicalSex: String? = null,
+        nutrientReferenceSet: String? = null,
+        customNutrientReferences: Map<String, Double>? = null,
     ): InsightsBundle {
         val rangeDays = LocalDate.parse(startDate).daysUntil(LocalDate.parse(endDate)) + 1
         val loadStart = minOf(startDate, shiftDate(endDate, 1 - insightsLoadDays(rangeDays)))
@@ -364,6 +366,8 @@ class LocalAnalytics(
                 endDate = endDate,
                 rangeDays = rangeDays,
                 biologicalSex = biologicalSex,
+                nutrientReferenceSet = nutrientReferenceSet,
+                customNutrientReferences = customNutrientReferences,
             ),
         )
     }

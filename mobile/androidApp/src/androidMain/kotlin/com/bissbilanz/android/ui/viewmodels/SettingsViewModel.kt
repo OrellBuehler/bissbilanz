@@ -21,6 +21,8 @@ import com.bissbilanz.repository.GoalsRepository
 import com.bissbilanz.repository.PreferencesRepository
 import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.util.PreferencesField
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,15 +68,17 @@ class SettingsViewModel(
     private val _snackbarMessage = MutableStateFlow<UiMessage?>(null)
     val snackbarMessage: StateFlow<UiMessage?> = _snackbarMessage.asStateFlow()
 
+    private var preferencesRefresh: Job? = null
+
     init {
         loadData()
     }
 
     fun loadData() {
+        // Offline or a dead session: keep showing the cached goals and preferences.
+        preferencesRefresh = viewModelScope.launch { refreshCatching { prefsRepo.refresh() } }
         viewModelScope.launch {
-            // Offline or a dead session: keep showing the cached goals and preferences.
             refreshCatching { goalsRepo.refresh() }
-            refreshCatching { prefsRepo.refresh() }
             // Custom meal types are server-only; the management UI is hidden in Local mode.
             if (!appModeManager.isLocal) {
                 try {
@@ -160,6 +164,29 @@ class SettingsViewModel(
     }
 
     fun updateTodayHeroFigure(value: GenPreferencesUpdate.TodayHeroFigure) = updatePreference(PreferencesUpdate(todayHeroFigure = value))
+
+    fun updateNutrientReferenceSet(value: GenPreferencesUpdate.NutrientReferenceSet) =
+        updatePreference(PreferencesUpdate(nutrientReferenceSet = value))
+
+    suspend fun awaitPreferencesRefresh() {
+        preferencesRefresh?.join()
+    }
+
+    suspend fun saveCustomNutrientReferences(values: Map<String, Double>?): Boolean =
+        viewModelScope
+            .async {
+                try {
+                    prefsRepo.updatePreferences(
+                        PreferencesUpdate(customNutrientReferences = values),
+                        cleared = if (values == null) setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES) else emptySet(),
+                    )
+                    true
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    errorReporter.captureException(e)
+                    false
+                }
+            }.await()
 
     fun updateWaterGoal(ml: Int) {
         viewModelScope.launch {
