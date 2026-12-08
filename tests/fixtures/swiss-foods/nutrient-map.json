@@ -1,0 +1,56 @@
+{
+	"description": "How the Swiss Food Composition Database maps onto the app's nutrient keys, in both of its forms: the component codes of the live API (src/lib/server/swiss-foods/mapping.ts) and the column headers of the published xlsx (crawler/adapters/blv/normalize-blv.ts). Both are tested against this file; change it together with both mappings.",
+	"macros": {
+		"calories": { "code": "ENERCC", "header": "Energie, Kilokalorien (kcal)" },
+		"protein": { "code": "PROT625", "header": "Protein (g)" },
+		"carbs": { "code": "CHO", "header": "Kohlenhydrate, verfügbar (g)" },
+		"fat": { "code": "FAT", "header": "Fett, total (g)" },
+		"fiber": { "code": "FIBT", "header": "Nahrungsfasern (g)" }
+	},
+	"kilojoules": { "code": "ENERCJ", "header": "Energie, Kilojoule (kJ)" },
+	"nutrients": {
+		"saturatedFat": { "code": "FASAT", "header": "Fettsäuren, gesättigt (g)" },
+		"monounsaturatedFat": { "code": "FAMS", "header": "Fettsäuren, einfach ungesättigt (g)" },
+		"polyunsaturatedFat": { "code": "FAPU", "header": "Fettsäuren, mehrfach ungesättigt (g)" },
+		"cholesterol": { "code": "CHORL", "header": "Cholesterin (mg)" },
+		"sugar": { "code": "SUGAR", "header": "Zucker (g)" },
+		"starch": { "code": "STARCH", "header": "Stärke (g)" },
+		"salt": { "code": "NACL", "header": "Salz (NaCl) (g)" },
+		"alcohol": { "code": "ALC", "header": "Alkohol (g)" },
+		"water": { "code": "WATER", "header": "Wasser (g)" },
+		"vitaminA": { "code": "VITARAE", "header": "Vitamin A-Aktivität, RAE (µg)" },
+		"vitaminB1": { "code": "THIA", "header": "Vitamin B1 (Thiamin) (mg)" },
+		"vitaminB2": { "code": "RIBF", "header": "Vitamin B2 (Riboflavin) (mg)" },
+		"vitaminB6": { "code": "VITB6", "header": "Vitamin B6 (Pyridoxin) (mg)" },
+		"vitaminB12": { "code": "VITB12", "header": "Vitamin B12 (Cobalamin) (µg)" },
+		"vitaminB3": { "code": "NIA", "header": "Niacin (mg)" },
+		"vitaminB9": { "code": "FOL", "header": "Folat (µg)" },
+		"vitaminB5": { "code": "PANTAC", "header": "Pantothensäure (mg)" },
+		"vitaminC": { "code": "VITC", "header": "Vitamin C (Ascorbinsäure) (mg)" },
+		"vitaminD": { "code": "VITD", "header": "Vitamin D (Calciferol) (µg)" },
+		"vitaminE": { "code": "VITE", "header": "Vitamin E (α-Tocopherol) (mg)" },
+		"potassium": { "code": "K", "header": "Kalium (K) (mg)" },
+		"sodium": { "code": "NA", "header": "Natrium (Na) (mg)" },
+		"chloride": { "code": "CLD", "header": "Chlorid (Cl) (mg)" },
+		"calcium": { "code": "CA", "header": "Calcium (Ca) (mg)" },
+		"magnesium": { "code": "MG", "header": "Magnesium (Mg) (mg)" },
+		"phosphorus": { "code": "P", "header": "Phosphor (P) (mg)" },
+		"iron": { "code": "FE", "header": "Eisen (Fe) (mg)" },
+		"iodine": { "code": "ID", "header": "Jod (I) (µg)" },
+		"zinc": { "code": "ZN", "header": "Zink (Zn) (mg)" },
+		"selenium": { "code": "SE", "header": "Selen (Se) (µg)" }
+	},
+	"omega3": {
+		"codes": ["F18:3CN3", "F20:5CN3", "F22:6CN3"],
+		"headers": [
+			"Alpha-Linolensäure (g)",
+			"Eicosapentaensäure (EPA) (g)",
+			"Docosahexaensäure (DHA) (g)"
+		]
+	},
+	"omega6": { "code": "F18:2CN6", "header": "Linolsäure (g)" },
+	"zeroValues": {
+		"valueTypeCodes": ["LT", "BL", "BLX", "TR", "BQ"],
+		"cells": ["Sp.", "<0.5"]
+	}
+}

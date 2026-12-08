@@ -117,6 +117,16 @@ import {
 	openfoodfactsResponseSchema,
 	openfoodfactsSearchResponseSchema
 } from './validation/responses/openfoodfacts';
+import {
+	swissFoodErrorResponseSchema,
+	swissFoodResponseSchema,
+	swissFoodSearchResponseSchema
+} from './validation/responses/swiss-foods';
+import {
+	swissFoodIdParamsSchema,
+	swissFoodLangQuerySchema,
+	swissFoodSearchQuerySchema
+} from './validation/swiss-foods';
 import { goalsResponseSchema, goalsSetResponseSchema } from './validation/responses/goals';
 import {
 	dayPropertiesResponseSchema,
@@ -258,6 +268,18 @@ const res404: ZodOpenApiResponseObject = {
 const res502Upstream: ZodOpenApiResponseObject = {
 	description: 'An upstream provider could not be reached or answered with an error',
 	content: { 'application/json': { schema: errorResponseSchema } }
+};
+
+const res503Swiss: ZodOpenApiResponseObject = {
+	description:
+		'The Swiss Food Composition Database could not be reached and the food is not cached (`swiss_unavailable`)',
+	headers: {
+		'Retry-After': {
+			description: 'Seconds to wait before asking again.',
+			schema: { type: 'integer' as const, minimum: 1 }
+		}
+	},
+	content: { 'application/json': { schema: swissFoodErrorResponseSchema } }
 };
 
 const chatError = (description: string): ZodOpenApiResponseObject => ({
@@ -577,7 +599,7 @@ export const apiPaths = {
 			operationId: 'getFoodEnrichment',
 			tags: ['Foods'],
 			description:
-				"Status of the server-side Open Food Facts enrichment for the user's barcode foods. `candidates` counts regular foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days. `job` is the latest run (null if there never was one); poll while its state is queued or running.",
+				"Status of the server-side enrichment of the user's foods. `candidates` counts every regular food a run would check, the sum of `barcodeCandidates` (foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days) and `swissCandidates` (generic foods: no barcode, no brand or the Swiss Food Composition Database as brand, served by weight, lacking an extended nutrient, and not compared with the Swiss Food Composition Database in the last 30 days; a food that took values from a Swiss record, or carries the database as its brand, is compared once). Since 2026-12-08 `candidates` includes the Swiss ones, so it is no longer the number of barcode foods: show `barcodeCandidates` where only those are meant. `job` is the latest run (null if there never was one); poll while its state is queued or running.",
 			responses: {
 				'200': {
 					description: 'Success',
@@ -590,7 +612,7 @@ export const apiPaths = {
 			operationId: 'startFoodEnrichment',
 			tags: ['Foods'],
 			description:
-				"Start a background run that looks up every candidate in Open Food Facts (about one request per second). Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute.",
+				"Start a background run over every candidate (about one lookup per second). A generic food (no barcode) is matched with the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): only a confident match (same name, a generic record whose energy and macros agree with the food's) fills in extended nutrients the food has none of, scaled to its serving; while that database cannot be reached or refuses more lookups, the run goes on without it and those foods stay candidates. A food with a barcode is looked up in Open Food Facts only. Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute.",
 			responses: {
 				'202': {
 					description: 'Accepted',
@@ -2729,6 +2751,74 @@ export const apiPaths = {
 				'400': res400,
 				'401': res401,
 				'404': res404
+			}
+		}
+	},
+
+	// ── Swiss Food Composition Database ───────────────────
+	// naehrwertdaten.ch (FSVO). Served from a shared server cache that asks the
+	// database only on a miss; show `sourceName` linked to `sourceUrl` wherever
+	// these values are shown. Search order in the pickers: own foods, this, then
+	// Open Food Facts. Barcode scans stay with Open Food Facts.
+	'/api/swiss-foods/search': {
+		get: {
+			operationId: 'searchSwissFoods',
+			tags: ['SwissFoods'],
+			description:
+				"Text search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): generic foods with full per-100 g nutrient profiles, best matches first. Answered from a shared server cache (renewed when the database publishes a new version, at the latest after 30 days); a query shorter than 2 characters returns no results. When the database cannot be reached the response is still a 200, with what the cache holds and `unavailable: true`. `lang` defaults to the user's app language.",
+			requestParams: { query: swissFoodSearchQuerySchema },
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: swissFoodSearchResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'429': res429
+			}
+		}
+	},
+	'/api/swiss-foods/{id}': {
+		get: {
+			operationId: 'getSwissFood',
+			tags: ['SwissFoods'],
+			description:
+				"One food of the Swiss Food Composition Database by its food id, per 100 g, from the shared cache or (on a miss) the database. `lang` defaults to the user's app language.",
+			requestParams: { path: swissFoodIdParamsSchema, query: swissFoodLangQuerySchema },
+			responses: {
+				'200': {
+					description: 'Success',
+					content: { 'application/json': { schema: swissFoodResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'429': res429,
+				'503': res503Swiss
+			}
+		}
+	},
+	'/api/swiss-foods/{id}/save': {
+		post: {
+			operationId: 'saveSwissFood',
+			tags: ['SwissFoods'],
+			description:
+				"Copy a food of the Swiss Food Composition Database into the user's foods (copy-on-use): per 100 g, with the extended nutrients the database has, and the source attribution as its brand. Idempotent: returns the food already copied (same name and source) with 200.",
+			requestParams: { path: swissFoodIdParamsSchema, query: swissFoodLangQuerySchema },
+			responses: {
+				'200': {
+					description: 'Existing food returned',
+					content: { 'application/json': { schema: foodResponseSchema } }
+				},
+				'201': {
+					description: 'Created',
+					content: { 'application/json': { schema: foodResponseSchema } }
+				},
+				'400': res400,
+				'401': res401,
+				'404': res404,
+				'429': res429,
+				'503': res503Swiss
 			}
 		}
 	},

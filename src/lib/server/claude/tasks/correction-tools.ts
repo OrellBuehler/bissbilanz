@@ -56,6 +56,7 @@ const SHARED_TOOLS = [
 	'get_recipe',
 	'find_food_by_barcode',
 	'search_openfoodfacts',
+	'search_swiss_food_database',
 	'search_nutrient_database',
 	'create_food'
 ];
@@ -89,7 +90,7 @@ const looseTool = (
 };
 
 const createFoodDescription = (nutrientDatabase: boolean) =>
-	`Create a new food in the user's food database, with every nutrition value per serving (servingSize plus servingUnit: scale per-100 figures to it, ml for liquids, g for solids), when an entry of this meal needs a food the user does not have, for example a different product or a corrected copy of a food you may not change. You need real nutrition data: a label photo, Open Food Facts${nutrientDatabase ? ', a nutrient database record' : ''} or a web page. Pass barcode whenever one is visible. Returns a foodId for update_entry and log_food; the food is saved only when reply_to_user saves your changes.${nutrientDatabase ? ' With fdcId from search_nutrient_database and a serving by weight, the server compares your calories and macros with that record, refuses a large difference, and fills every nutrient you did not list.' : ''}`;
+	`Create a new food in the user's food database, with every nutrition value per serving (servingSize plus servingUnit: scale per-100 figures to it, ml for liquids, g for solids), when an entry of this meal needs a food the user does not have, for example a different product or a corrected copy of a food you may not change. You need real nutrition data: a label photo, Open Food Facts, a Swiss Food Composition Database record${nutrientDatabase ? ', a nutrient database record' : ''} or a web page. Pass barcode whenever one is visible. Returns a foodId for update_entry and log_food; the food is saved only when reply_to_user saves your changes. With swissFoodId from search_swiss_food_database${nutrientDatabase ? ' or fdcId from search_nutrient_database' : ''} and a serving by weight, the server compares your calories and macros with that record, refuses a large difference, and fills every nutrient you did not list.`;
 
 const correctionToolDefinitions = (
 	nutrientDatabase: boolean,

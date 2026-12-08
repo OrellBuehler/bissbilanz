@@ -330,14 +330,23 @@ describe('prompt', () => {
 		expect(off!.text).toContain('turned micronutrient research off');
 		expect(off!.text).toContain('servingSize 100, with the figures as printed');
 		expect(off!.text).toContain('No web tool is listed');
-		expect(off!.text).not.toContain('Swiss Food Composition Database');
+		expect(off!.text).not.toContain('Swiss Food Composition Database (naehrwertdaten.ch)');
+		expect(off!.text).not.toContain('(search_swiss_food_database), the first choice');
 		const [on] = prompt.chatSystem({ ...options, researchNutrients: true, realServings: true }, [
 			{ name: 'web_search', type: 'web_search_20260209' },
-			{ name: 'search_nutrient_database' }
+			{ name: 'search_nutrient_database' },
+			{ name: 'search_swiss_food_database' }
 		] as never);
 		expect(on!.text).toContain('A single-serve container is one serving');
-		expect(on!.text).toContain('Swiss Food Composition Database');
+		expect(on!.text).toContain('Swiss Food Composition Database (naehrwertdaten.ch)');
 		expect(on!.text).toContain('The nutrient database (search_nutrient_database)');
+		expect(on!.text).toContain(
+			'The Swiss Food Composition Database (search_swiss_food_database), the first choice'
+		);
+		expect(on!.text).toContain('give the food its sourceName as the brand');
+		expect(prompt.CHAT_SYSTEM_PROMPT).toContain(
+			'then search_swiss_food_database for a generic food'
+		);
 	});
 });
 

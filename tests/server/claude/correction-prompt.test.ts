@@ -12,6 +12,7 @@ import {
 
 const caps = {
 	nutrientDatabase: true,
+	swissDatabase: true,
 	webSearch: true,
 	webFetch: true,
 	createFoods: true
@@ -46,6 +47,7 @@ const textOf = (content: Anthropic.ContentBlockParam[]) =>
 describe('correction prompt', () => {
 	test('is one cached system block without per-request values, built once per combination', () => {
 		const tools = [
+			{ name: 'search_swiss_food_database' },
 			{ name: 'search_nutrient_database' },
 			{ name: 'create_food' },
 			{ name: 'web_search', type: 'web_search_20260209' },
@@ -91,8 +93,21 @@ describe('correction prompt', () => {
 	test.each(combinations)('%j', (options) => {
 		for (const database of booleans) {
 			for (const web of booleans) {
+				for (const swiss of booleans) {
+					const prompt = correctionSystemPrompt(options, {
+						nutrientDatabase: database,
+						swissDatabase: swiss,
+						webSearch: web,
+						webFetch: web,
+						createFoods: options.createFoods
+					});
+					expect(prompt.includes('search_swiss_food_database')).toBe(swiss);
+					expect(prompt.includes('swissFoodId')).toBe(swiss && options.createFoods);
+					expect(prompt.includes('Swiss Food Composition Database (naehrwertdaten.ch)')).toBe(web);
+				}
 				const prompt = correctionSystemPrompt(options, {
 					nutrientDatabase: database,
+					swissDatabase: false,
 					webSearch: web,
 					webFetch: web,
 					createFoods: options.createFoods

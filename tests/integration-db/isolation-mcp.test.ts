@@ -874,7 +874,10 @@ describe('every MCP tool that takes an id or reads user data is covered', () => 
 		const { toolNames } = await import('$lib/server/mcp/tools');
 		const covered = new Set(resources.flatMap((r) => r.probes.map((p) => p.tool)));
 		const userScoped = toolNames.filter(
-			(name) => name !== 'search_openfoodfacts' && name !== 'search_nutrient_database'
+			(name) =>
+				name !== 'search_openfoodfacts' &&
+				name !== 'search_nutrient_database' &&
+				name !== 'search_swiss_food_database'
 		);
 		const missing = userScoped.filter((name) => !covered.has(name));
 		expect(missing).toEqual([]);

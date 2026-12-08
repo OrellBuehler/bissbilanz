@@ -8,12 +8,17 @@ let putResponse: () => Promise<{ data?: unknown; response: Response }> = async (
 	response: new Response(null, { status: 200 })
 });
 
+const apiGet = vi.fn();
+const apiPost = vi.fn();
+
 vi.mock('$lib/api/client', () => ({
 	api: {
 		PUT: async (path: string, opts: { params: { path: { id: string } }; body: unknown }) => {
 			putCalls.push({ id: opts.params.path.id, body: opts.body });
 			return putResponse();
-		}
+		},
+		GET: (...args: unknown[]) => apiGet(...args),
+		POST: (...args: unknown[]) => apiPost(...args)
 	}
 }));
 
@@ -149,5 +154,32 @@ describe('bounded mirror reads', () => {
 	test('search honours the limit option', async () => {
 		const rows = await firstValue<DexieFood[]>(foodService.search('', { limit: 2 }));
 		expect(rows).toHaveLength(2);
+	});
+});
+
+describe('the Swiss Food Composition Database', () => {
+	test('searches in the given language', async () => {
+		apiGet.mockResolvedValue({ data: { results: [], unavailable: false } });
+		await foodService.searchSwiss('Apfel', 'de');
+		expect(apiGet).toHaveBeenCalledWith('/api/swiss-foods/search', {
+			params: { query: { q: 'Apfel', lang: 'de' } }
+		});
+	});
+
+	test('a saved food lands in the mirror; a refused one returns null', async () => {
+		const saved = food({
+			id: 'sw1',
+			name: 'Apfel, roh',
+			brand: 'Schweizer Nährwertdatenbank, BLV'
+		});
+		apiPost.mockResolvedValueOnce({ data: { food: saved } });
+		expect(await foodService.saveFromSwiss('42', 'de')).toEqual(saved);
+		expect(apiPost).toHaveBeenCalledWith('/api/swiss-foods/{id}/save', {
+			params: { path: { id: '42' }, query: { lang: 'de' } }
+		});
+		expect(await db.foods.get('sw1')).toMatchObject({ name: 'Apfel, roh' });
+
+		apiPost.mockResolvedValueOnce({ data: undefined, error: { error: 'Not found' } });
+		expect(await foodService.saveFromSwiss('43', 'de')).toBeNull();
 	});
 });

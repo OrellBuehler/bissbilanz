@@ -142,22 +142,22 @@ describe('strict tool schemas stay inside the API complexity limits', () => {
 			return { strictTools, optional, unions };
 		};
 		expect(counts(firstRunTools('claude-opus-5-5', false))).toEqual({
-			strictTools: 9,
+			strictTools: 10,
 			optional: 0,
 			unions: 15
 		});
 		expect(counts(firstRunTools('claude-opus-5-5', true))).toEqual({
-			strictTools: 10,
+			strictTools: 11,
 			optional: 0,
 			unions: 15
 		});
 		expect(counts(correctionRunTools('claude-opus-5-5', false))).toEqual({
-			strictTools: 9,
+			strictTools: 10,
 			optional: 0,
 			unions: 4
 		});
 		expect(counts(correctionRunTools('claude-opus-5-5', true))).toEqual({
-			strictTools: 10,
+			strictTools: 11,
 			optional: 0,
 			unions: 4
 		});

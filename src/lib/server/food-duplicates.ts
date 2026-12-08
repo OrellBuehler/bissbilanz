@@ -145,7 +145,7 @@ function splitByBarcode(
 // (per gram for mass servings, per ml for volume) so a 100 g entry and a
 // 30 g single-serve entry of the same product still match.
 
-const SIMILAR_NAME_THRESHOLD = 0.82;
+export const SIMILAR_NAME_THRESHOLD = 0.82;
 const MACRO_RELATIVE_TOLERANCE = 0.1;
 // Absolute floor for the relative check, so near-zero values (e.g. fat = 0
 // for both) don't flip on floating-point noise.

@@ -18,6 +18,12 @@ export async function prepare(page: Page, options: { fixedClock?: boolean } = {}
 		(url) => url.protocol.startsWith('http') && url.origin !== appOrigin,
 		(route) => route.abort()
 	);
+	// The server would ask the Swiss Food Composition Database live; tests that
+	// need its hits stub them themselves.
+	await page.route(
+		(url) => url.pathname === '/api/swiss-foods/search',
+		(route) => route.fulfill({ json: { results: [], unavailable: false } })
+	);
 	await page.addInitScript((ids) => {
 		localStorage.setItem('bissbilanz_hints_v1', JSON.stringify(ids));
 	}, HINT_IDS);

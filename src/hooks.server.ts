@@ -31,6 +31,7 @@ import { startFoodEnrichmentWorker } from '$lib/server/food-enrichment/worker';
 import { apnsConfig, checkApnsKey } from '$lib/server/widgets/apns';
 import { widgetTokenAllows } from '$lib/server/widgets/scope';
 import { cleanupStaleWidgetInstallations } from '$lib/server/widgets/installations';
+import { cleanupSwissFoodSearches } from '$lib/server/swiss-foods';
 import { notifyWidgetChange } from '$lib/server/widgets/notify';
 import { affectsWidgets } from '$lib/server/widgets/triggers';
 import { acceptsBearerAuth } from '$lib/server/auth-paths';
@@ -81,7 +82,8 @@ async function startServer() {
 			'ai-tasks-cleanup': cleanupAiTasks,
 			'image-cleanup': cleanupOrphanedImages,
 			'oauth-cleanup': cleanupExpiredOAuthData,
-			'widget-installations-cleanup': cleanupStaleWidgetInstallations
+			'widget-installations-cleanup': cleanupStaleWidgetInstallations,
+			'swiss-food-searches-cleanup': () => cleanupSwissFoodSearches()
 		};
 		for (const [job, run] of Object.entries(jobs)) {
 			run().catch((err) => {

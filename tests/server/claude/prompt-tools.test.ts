@@ -44,6 +44,7 @@ describe('task tools', () => {
 			'get_recipe',
 			'find_food_by_barcode',
 			'search_openfoodfacts',
+			'search_swiss_food_database',
 			'create_food',
 			'log_food',
 			'complete_ai_task',
@@ -51,9 +52,9 @@ describe('task tools', () => {
 		];
 		expect(taskTools(false).map((tool) => tool.name)).toEqual(names);
 		expect(taskTools(true).map((tool) => tool.name)).toEqual([
-			...names.slice(0, 5),
+			...names.slice(0, 6),
 			'search_nutrient_database',
-			...names.slice(5)
+			...names.slice(6)
 		]);
 	});
 
@@ -144,6 +145,9 @@ describe('prompt and tools are byte-stable', () => {
 			'servings',
 			'search_nutrient_database',
 			'fdcId',
+			'search_swiss_food_database',
+			'swissFoodId',
+			'first choice',
 			'never from memory',
 			'Open Food Facts',
 			'where its nutrition came from'
@@ -162,7 +166,7 @@ describe('prompt and tools are byte-stable', () => {
 
 	test('stay identical to the reviewed text', () => {
 		expect(createHash('sha256').update(serialized).digest('hex')).toMatchInlineSnapshot(
-			`"d784885af065799cb5c8480db1ab962b72324f60260bddff5fa9ed57aafa9ded"`
+			`"1c07797e124521246ea983f729014281327d4c6eef3e01892bc41bb34788320a"`
 		);
 	});
 });
@@ -182,10 +186,11 @@ const toolSets = booleans.flatMap((database) =>
 describe('the system prompt follows the options and the tools', () => {
 	const promptFor = (
 		options: AssistantOptions,
-		caps: { database: boolean; web: boolean; createFoods: boolean }
+		caps: { database: boolean; web: boolean; createFoods: boolean; swiss?: boolean }
 	) =>
 		taskSystemPrompt(options, {
 			nutrientDatabase: caps.database,
+			swissDatabase: caps.swiss ?? true,
 			webSearch: caps.web,
 			webFetch: caps.web,
 			createFoods: caps.createFoods
@@ -208,7 +213,8 @@ describe('the system prompt follows the options and the tools', () => {
 					continue;
 				}
 				expect(prompt.includes('fdcId')).toBe(database);
-				expect(prompt.includes('Swiss Food Composition Database')).toBe(web);
+				expect(prompt).toContain('swissFoodId');
+				expect(prompt.includes('Swiss Food Composition Database (naehrwertdaten.ch)')).toBe(web);
 				expect(prompt.includes('No web tool is listed')).toBe(!web);
 				expect(prompt.includes('The user wants the vitamins and minerals')).toBe(
 					options.researchNutrients
@@ -245,6 +251,9 @@ describe('the system prompt follows the options and the tools', () => {
 			'a proxy never passes as a measurement',
 			'Never fill a gap from memory',
 			'Swiss Food Composition Database (naehrwertdaten.ch)',
+			'search_swiss_food_database is the first choice',
+			'The Swiss Food Composition Database (search_swiss_food_database), the first choice',
+			'the Swiss Food Composition Database, USDA FoodData Central',
 			'Report what create_food says was stored'
 		]) {
 			expect(prompt, needle).toContain(needle);
@@ -264,6 +273,7 @@ describe('the system prompt follows the options and the tools', () => {
 	test('reads the capabilities off the tools a request declares', () => {
 		expect(capabilitiesOf(taskTools(true))).toEqual({
 			nutrientDatabase: true,
+			swissDatabase: true,
 			webSearch: false,
 			webFetch: false,
 			createFoods: true

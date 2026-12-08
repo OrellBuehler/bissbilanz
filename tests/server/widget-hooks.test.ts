@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 	getUserById: vi.fn(),
 	notifyWidgetChange: vi.fn(),
 	cleanupStaleWidgetInstallations: vi.fn(async () => {}),
+	cleanupSwissFoodSearches: vi.fn(async () => 0),
 	apnsConfig: vi.fn((): unknown => null),
 	checkApnsKey: vi.fn(async () => true)
 }));
@@ -70,6 +71,10 @@ vi.mock('$lib/server/widgets/apns', () => ({
 }));
 vi.mock('$lib/server/widgets/installations', () => ({
 	cleanupStaleWidgetInstallations: mocks.cleanupStaleWidgetInstallations
+}));
+vi.mock('$lib/server/swiss-foods', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../src/lib/server/swiss-foods')>()),
+	cleanupSwissFoodSearches: mocks.cleanupSwissFoodSearches
 }));
 vi.mock('$lib/server/sync/idempotency', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../src/lib/server/sync/idempotency')>()),
@@ -211,6 +216,7 @@ describe('widget hooks', () => {
 			expect(mocks.cleanupStaleWidgetInstallations).toHaveBeenCalledTimes(1);
 			await vi.advanceTimersByTimeAsync(3_600_000);
 			expect(mocks.cleanupStaleWidgetInstallations).toHaveBeenCalledTimes(2);
+			expect(mocks.cleanupSwissFoodSearches).toHaveBeenCalledTimes(2);
 
 			info.mockClear();
 			const apns = { bundleId: 'com.example.app' };

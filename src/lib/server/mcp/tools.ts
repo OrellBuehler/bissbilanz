@@ -101,5 +101,6 @@ export const toolNames = [
 	'get_food_usage',
 	'get_recipe_usage',
 	'list_food_brands',
-	'search_nutrient_database'
+	'search_nutrient_database',
+	'search_swiss_food_database'
 ] as const;

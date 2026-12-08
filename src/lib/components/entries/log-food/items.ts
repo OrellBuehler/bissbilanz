@@ -1,11 +1,12 @@
 import { formatGrams, formatNumber } from '$lib/utils/number';
 import type { DexieFood, DexieRecipe } from '$lib/db/types';
+import type { SwissFoodProduct } from '$lib/services/food-service.svelte';
 import { cookedWeightServingSize } from '$lib/utils/recipe-yield';
 
 /** A row in the Log food sheet: a food, a recipe or an online hit not saved yet. */
 export type LogFoodItem = {
 	key: string;
-	kind: 'food' | 'recipe' | 'catalog' | 'off';
+	kind: 'food' | 'recipe' | 'catalog' | 'off' | 'swiss';
 	id: string;
 	name: string;
 	brand: string | null;
@@ -21,6 +22,38 @@ export type LogFoodItem = {
 	lastServings?: number;
 	/** Online hits: where the product comes from ("OFF", catalog name). */
 	source?: string;
+};
+
+/** A Swiss Food Composition Database hit: per 100 g, its source as the brand. */
+export const swissItem = (product: SwissFoodProduct): LogFoodItem => ({
+	key: `swiss:${product.id}`,
+	kind: 'swiss',
+	id: product.id,
+	name: product.name,
+	brand: product.sourceName,
+	calories: product.calories,
+	protein: product.protein,
+	carbs: product.carbs,
+	fat: product.fat,
+	fiber: product.fiber,
+	servingSize: product.servingSize,
+	servingUnit: product.servingUnit,
+	source: product.sourceName
+});
+
+/**
+ * The online hits worth a row, in the order the sheet shows them after the
+ * user's own foods: the Swiss Food Composition Database, then the catalog and
+ * Open Food Facts. A hit named like one of the user's listed foods is left out.
+ */
+export const externalGroups = (
+	listed: Pick<LogFoodItem, 'name'>[],
+	swiss: LogFoodItem[],
+	online: LogFoodItem[]
+): { swiss: LogFoodItem[]; online: LogFoodItem[] } => {
+	const own = new Set(listed.map((item) => item.name.toLowerCase()));
+	const fresh = (item: LogFoodItem) => !own.has(item.name.toLowerCase());
+	return { swiss: swiss.filter(fresh), online: online.filter(fresh) };
 };
 
 export const foodItem = (food: DexieFood, lastServings?: number): LogFoodItem => ({
