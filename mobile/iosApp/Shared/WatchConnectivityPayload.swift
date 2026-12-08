@@ -173,6 +173,16 @@ struct WatchLogRequest: Codable {
     /// same log arrives twice; the phone drops a repeat rather than writing it
     /// again. Optional so payloads from an older watch build still decode.
     var requestId: String?
+    /// When the watch logged it (UTC ISO-8601), so a log the watch queued while
+    /// the phone was away keeps its own time instead of its delivery's.
+    /// Optional so payloads from an older watch build still decode; the phone
+    /// then stamps the time it arrives.
+    var eatenAt: String?
+
+    /// The ISO-8601 instant `eatenAt` carries.
+    static func timestamp(_ date: Date) -> String {
+        date.formatted(.iso8601)
+    }
 }
 
 /// The watch → phone "log my weight" command. Mirrors `WeightCreate`; the phone

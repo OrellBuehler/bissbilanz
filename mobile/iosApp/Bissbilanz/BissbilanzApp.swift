@@ -427,20 +427,7 @@ struct BissbilanzApp: App {
         PhoneWatchConnectivity.shared.onLogRequest = { request in
             let food = request.foodId.flatMap { foodRepo.food(id: $0) }
             let recipe = request.recipeId.flatMap { recipeRepo.recipe(id: $0) }
-            let create = EntryCreate(
-                foodId: request.foodId,
-                recipeId: request.recipeId,
-                mealType: request.mealType,
-                servings: request.servings,
-                date: request.date,
-                quickName: request.quickName,
-                quickCalories: request.quickCalories,
-                quickProtein: request.quickProtein,
-                quickCarbs: request.quickCarbs,
-                quickFat: request.quickFat,
-                quickFiber: request.quickFiber
-            )
-            _ = try await entryRepo.createEntry(create, food: food, recipe: recipe)
+            _ = try await entryRepo.createEntry(request.entryCreate, food: food, recipe: recipe)
             return await WidgetSnapshotWriter.build(container: container).snapshot
         }
         // Weight/sleep logs from the watch run through the same offline-first

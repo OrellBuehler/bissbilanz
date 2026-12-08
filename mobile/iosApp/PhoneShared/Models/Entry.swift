@@ -75,13 +75,7 @@ struct Entry: Codable, Identifiable {
         return nil
     }
 
-    /// Short local time-of-day ("1:30 PM") for display, or `nil` when unknown.
-    var loggedTimeString: String? {
-        guard let loggedAt else { return nil }
-        return DateFormatting.timeString(from: loggedAt)
-    }
-
-    /// The 24-hour time of `loggedAt` ("07:30") for the Today rows, in
+    /// The 24-hour time of `loggedAt` ("07:30") for Today and the day log, in
     /// `calendar`'s zone. `nil` when unknown, and when it falls on another day
     /// than the entry's `date`: that is not when it was eaten but when it
     /// reached the server (an upload without `eatenAt` takes the upload's

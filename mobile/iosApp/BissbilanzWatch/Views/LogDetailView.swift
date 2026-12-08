@@ -95,13 +95,15 @@ struct LogDetailView: View {
     private func log() {
         isLogging = true
         didFail = false
+        let now = Date()
         let request = WatchLogRequest(
             foodId: food.isRecipe ? nil : food.id,
             recipeId: food.isRecipe ? food.id : nil,
             mealType: mealType,
             servings: servings,
-            date: WidgetSnapshotStore.isoDateString(from: Date()),
-            requestId: UUID().uuidString
+            date: WidgetSnapshotStore.isoDateString(from: now),
+            requestId: UUID().uuidString,
+            eatenAt: WatchLogRequest.timestamp(now)
         )
         Task {
             let outcome = await connectivity.log(request)

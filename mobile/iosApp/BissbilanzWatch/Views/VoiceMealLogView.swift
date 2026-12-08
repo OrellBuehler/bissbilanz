@@ -174,17 +174,19 @@ struct VoiceMealConfirmView: View {
 
     private func log() {
         isLogging = true
+        let now = Date()
         let request = WatchLogRequest(
             mealType: mealType,
             servings: 1,
-            date: WidgetSnapshotStore.isoDateString(from: Date()),
+            date: WidgetSnapshotStore.isoDateString(from: now),
             quickName: estimate.name,
             quickCalories: estimate.calories,
             quickProtein: estimate.protein,
             quickCarbs: estimate.carbs,
             quickFat: estimate.fat,
             quickFiber: estimate.fiber,
-            requestId: UUID().uuidString
+            requestId: UUID().uuidString,
+            eatenAt: WatchLogRequest.timestamp(now)
         )
         Task {
             let outcome = await connectivity.log(request)

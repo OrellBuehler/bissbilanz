@@ -460,6 +460,37 @@ struct WatchStatePayloadTests {
         #expect(WatchPayloadCodec.decode(WatchLogRequest.self, from: payload, key: WatchPayloadKey.logRequest) == nil)
     }
 
+    @Test("A food log from the watch keeps the time it was logged; an older watch's carries none")
+    func watchLogKeepsItsTime() throws {
+        let logged = try #require(DateFormatting.isoDateTime(from: "2026-06-10T05:10:00Z"))
+        let request = WatchLogRequest(
+            foodId: "f1",
+            mealType: "Breakfast",
+            servings: 1.5,
+            date: "2026-06-10",
+            requestId: "r1",
+            eatenAt: WatchLogRequest.timestamp(logged)
+        )
+        #expect(request.eatenAt == "2026-06-10T05:10:00Z")
+        let payload = try #require(WatchPayloadCodec.encode(request, key: WatchPayloadKey.logRequest))
+        let decoded = try #require(
+            WatchPayloadCodec.decode(WatchLogRequest.self, from: payload, key: WatchPayloadKey.logRequest)
+        )
+        let create = decoded.entryCreate
+        #expect(create.eatenAt == "2026-06-10T05:10:00Z")
+        #expect(create.foodId == "f1")
+        #expect(create.servings == 1.5)
+        #expect(create.date == "2026-06-10")
+
+        let legacy = #"{"foodId":"f1","mealType":"Breakfast","servings":1,"date":"2026-06-10","requestId":"r2"}"#
+        let older = try #require(WatchPayloadCodec.decode(
+            WatchLogRequest.self,
+            from: [WatchPayloadKey.logRequest: Data(legacy.utf8)],
+            key: WatchPayloadKey.logRequest
+        ))
+        #expect(older.entryCreate.eatenAt == nil)
+    }
+
     @Test("A pushed state replaces an older one but not a newer one")
     func pushedStateOrdering() {
         let earlier = state(snapshot(generatedAt: Date(timeIntervalSinceReferenceDate: 780_000_000)))
