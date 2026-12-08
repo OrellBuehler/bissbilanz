@@ -463,6 +463,8 @@ export async function seedSyncWorld(db: TestDB) {
 		activityGoalAdjustment: true,
 		activityCreditPercent: 50,
 		todayHeroFigure: 'budget',
+		nutrientReferenceSet: 'custom',
+		customNutrientReferences: { vitaminD: 20, iron: 15 },
 		aiTaskProcessor: 'claude',
 		aiTaskAutoLog: true,
 		aiWebResearch: false,

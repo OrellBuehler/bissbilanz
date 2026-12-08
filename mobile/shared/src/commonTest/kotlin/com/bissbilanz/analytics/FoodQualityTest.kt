@@ -81,6 +81,31 @@ class FoodQualityTest {
     }
 
     @Test
+    fun swissOmegaReferencesScaleWithTheDaysCalories() {
+        val swiss = nutrientReferenceTable("ch")
+        val scaled = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.1, 9.0, calories = 1800.0)), "female", references = swiss)
+        assertEquals(0.5556 * 1.8, scaled.omega3Adequacy!!.target, 1e-9)
+        assertEquals("likely_adequate", scaled.omega3Adequacy.verdict)
+        assertEquals(4.4444 * 1.8, scaled.omega6Adequacy!!.target, 1e-9)
+
+        val fixed = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 1.1, 9.0)), "female", references = swiss)
+        assertEquals(1.03, fixed.omega3Adequacy!!.target, 1e-9)
+        assertEquals(8.27, fixed.omega6Adequacy!!.target, 1e-9)
+    }
+
+    @Test
+    fun omegaCaloriesCountOnlyWhenEveryDayHasThem() {
+        val swiss = nutrientReferenceTable("ch")
+        val mixed =
+            computeOmegaRatio(
+                listOf(OmegaDay("2024-01-01", 1.1, 9.0, calories = 1800.0), OmegaDay("2024-01-02", 1.1, 9.0)),
+                "female",
+                references = swiss,
+            )
+        assertEquals(1.03, mixed.omega3Adequacy!!.target, 1e-9)
+    }
+
+    @Test
     fun omega6HasNoUpperVerdict() {
         val result = computeOmegaRatio(listOf(OmegaDay("2024-01-01", 2.0, 80.0)), "female")
         assertEquals("likely_adequate", result.omega6Adequacy?.verdict)

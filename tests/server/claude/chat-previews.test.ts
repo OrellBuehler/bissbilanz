@@ -386,6 +386,28 @@ describe('confirmation previews', () => {
 		);
 	});
 
+	test('update_preferences names the custom reference values a replaced map removes', async () => {
+		const row = { userId: 'u', customNutrientReferences: { iron: 18, zinc: 12 } };
+		queueResults([[row], [], []]);
+		expect(
+			await preview('update_preferences', { customNutrientReferences: { iron: 20 } })
+		).toMatchObject({
+			preview: {
+				details: ['customNutrientReferences: iron 20', 'customNutrientReferences: removes zinc']
+			}
+		});
+		queueResults([[row], [], []]);
+		expect(await preview('update_preferences', { customNutrientReferences: null })).toMatchObject({
+			preview: { details: [expect.stringContaining('iron 18 zinc 12')] }
+		});
+		queueResults([[row], [], []]);
+		expect(
+			await preview('update_preferences', { customNutrientReferences: { iron: 18, zinc: 9 } })
+		).toMatchObject({
+			preview: { details: ['customNutrientReferences: iron 18 zinc 9'] }
+		});
+	});
+
 	test('update_preferences refuses meals the card cannot place, before asking', async () => {
 		queueResults([[], [], [{ id: ID, name: 'Gym' }]]);
 		expect(await preview('update_preferences', { mealOrder: ['Elevenses'] })).toEqual({
@@ -405,14 +427,25 @@ describe('confirmation previews', () => {
 
 	test('reads the lists an update_preferences call replaces, defaults without a row', async () => {
 		const { loadPreferenceLists } = await import('$lib/server/claude/chat/previews');
-		queueResults([[{ visibleNutrients: ['iron'], pinnedInsights: ['tef'] }], []]);
+		queueResults([
+			[
+				{
+					visibleNutrients: ['iron'],
+					pinnedInsights: ['tef'],
+					customNutrientReferences: { iron: 18, zinc: 12 }
+				}
+			],
+			[]
+		]);
 		expect(await loadPreferenceLists('u')).toEqual({
 			visibleNutrients: ['iron'],
-			pinnedInsights: ['tef']
+			pinnedInsights: ['tef'],
+			customNutrientReferences: ['iron', 'zinc']
 		});
 		expect(await loadPreferenceLists('u')).toMatchObject({
 			visibleNutrients: expect.arrayContaining(['sodium', 'vitaminC']),
-			pinnedInsights: []
+			pinnedInsights: [],
+			customNutrientReferences: []
 		});
 	});
 

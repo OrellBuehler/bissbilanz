@@ -2,7 +2,7 @@ export const CHAT_MAX_TOKENS = 16000;
 // The reservation estimate (bytes / 2) of the first call of a run: system
 // prompt, the MCP tool set and a short first message; a test keeps
 // it above the real value (chat-policy.test.ts).
-export const CHAT_FIRST_CALL_INPUT_TOKENS = 60_000;
+export const CHAT_FIRST_CALL_INPUT_TOKENS = 62_000;
 
 export const MAX_CONCURRENT_CHAT_RUNS = 3;
 export const MAX_CONCURRENT_CHAT_RUNS_PER_USER = 2;

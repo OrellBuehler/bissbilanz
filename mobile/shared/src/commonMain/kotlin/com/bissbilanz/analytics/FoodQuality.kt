@@ -20,6 +20,7 @@ data class OmegaDay(
     val omega3: Double,
     val omega6: Double,
     val coverage: Double = 1.0,
+    val calories: Double? = null,
 )
 
 /**
@@ -27,8 +28,8 @@ data class OmegaDay(
  * Nutrition Recommendations (2023) set no target ratio, and the AHA (2009)
  * concluded that reducing omega-6 intake would more likely raise than lower
  * heart-disease risk, so each fatty acid is judged on its own: its average intake
- * against the US adequate intake (IOM 2005), read with the AI rule of
- * [assessAdequacy]. At or above the AI is likely adequate, below it says nothing,
+ * against the adequate intake of the active reference set (`references`, by
+ * default the US AIs of IOM 2005), read with the AI rule of [assessAdequacy]. At or above the AI is likely adequate, below it says nothing,
  * and there is no upper verdict for omega-6.
  */
 data class OmegaResult(
@@ -134,6 +135,7 @@ fun computeOmegaRatio(
     dailyNutrients: List<OmegaDay>,
     biologicalSex: String? = null,
     minCoverage: Double = MIN_NUTRIENT_COVERAGE,
+    references: List<RdaEntry> = RDA_VALUES,
 ): OmegaResult {
     val filtered = dailyNutrients.filter { it.omega3 > 0 && it.omega6 > 0 && it.coverage >= minCoverage }
     val sampleSize = filtered.size
@@ -150,18 +152,22 @@ fun computeOmegaRatio(
     }
     val avgOmega3 = filtered.sumOf { it.omega3 } / sampleSize
     val avgOmega6 = filtered.sumOf { it.omega6 } / sampleSize
+    val avgCalories = if (filtered.all { it.calories != null }) filtered.sumOf { it.calories ?: 0.0 } / sampleSize else null
     return OmegaResult(
         ratio = if (avgOmega3 > 0) avgOmega6 / avgOmega3 else null,
         avgOmega3 = avgOmega3,
         avgOmega6 = avgOmega6,
-        omega3Adequacy = assessAdequacy(rdaEntry("omega3"), avgOmega3, biologicalSex),
-        omega6Adequacy = assessAdequacy(rdaEntry("omega6"), avgOmega6, biologicalSex),
+        omega3Adequacy = assessAdequacy(rdaEntry(references, "omega3"), avgOmega3, biologicalSex, avgCalories),
+        omega6Adequacy = assessAdequacy(rdaEntry(references, "omega6"), avgOmega6, biologicalSex, avgCalories),
         confidence = getConfidenceLevel(sampleSize),
         sampleSize = sampleSize,
     )
 }
 
-private fun rdaEntry(key: String): RdaEntry = RDA_VALUES.firstOrNull { it.nutrientKey == key } ?: error("No reference intake for $key")
+private fun rdaEntry(
+    references: List<RdaEntry>,
+    key: String,
+): RdaEntry = references.firstOrNull { it.nutrientKey == key } ?: error("No reference intake for $key")
 
 /**
  * Dietary Inflammatory Index over the parameters this app tracks, following

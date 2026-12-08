@@ -17,6 +17,14 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import { assessAdequacy } from '$lib/analytics/nutrient-reference';
+import {
+	customReferencesPayload,
+	nutrientReferenceSet,
+	nutrientReferenceTable,
+	referenceValues,
+	sodiumCeilingMg
+} from '$lib/analytics/nutrient-reference-sets';
 import {
 	casesFor,
 	diff,
@@ -29,7 +37,7 @@ import { runRecipeMacros } from './runners';
 
 /**
  * Cross-platform consistency for goal rules, recipe math, label parsing,
- * budget suggestions and Today's big number. The same JSON fixtures (tests/fixtures/shared/) are
+ * budget suggestions, Today's big number and the nutrient reference sets. The same JSON fixtures (tests/fixtures/shared/) are
  * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
  * (SharedFixtureTests), so the three implementations cannot drift apart
  * unnoticed.
@@ -110,6 +118,20 @@ function run(c: FixtureCase): unknown {
 				goal: i.goal,
 				activityBonus: i.activityBonus
 			});
+		case 'nutrientReference': {
+			const entry = nutrientReferenceTable(i.set, i.custom).find(
+				(e) => e.nutrientKey === i.nutrientKey
+			)!;
+			return { source: entry.source, ...assessAdequacy(entry, i.intake, i.sex, i.avgCalories) };
+		}
+		case 'nutrientReferenceSet':
+			return nutrientReferenceSet(i.value);
+		case 'referenceValues':
+			return referenceValues(i.set, i.sex);
+		case 'customReferencesPayload':
+			return customReferencesPayload(i.values, i.sex);
+		case 'sodiumCeilingMg':
+			return sodiumCeilingMg(i.set, i.custom);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
@@ -131,7 +153,8 @@ for (const file of [
 	'recipe-math.json',
 	'label-parsing.json',
 	'budget-suggestions.json',
-	'today-hero.json'
+	'today-hero.json',
+	'nutrient-references.json'
 ]) {
 	suite(file, loadFixture(file));
 }

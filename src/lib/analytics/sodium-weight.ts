@@ -16,6 +16,7 @@ export type SodiumWeightResult = {
 	/** Mean sodium over the days that had a next-day weight pair — the same days the correlation used. */
 	avgSodium: number;
 	highSodiumDays: number;
+	ceilingMg: number;
 	avgWeightDeltaAfterHighSodium: number | null;
 	confidence: ConfidenceLevel;
 	sampleSize: number;
@@ -24,7 +25,8 @@ export type SodiumWeightResult = {
 export function computeSodiumWeightCorrelation(
 	dailyNutrients: { date: string; sodium: number; coverage?: number }[],
 	weightSeries: { date: string; weightKg: number | null }[],
-	minCoverage = MIN_NUTRIENT_COVERAGE
+	minCoverage = MIN_NUTRIENT_COVERAGE,
+	ceilingMg = SODIUM_CDRR_MG
 ): SodiumWeightResult {
 	const weightMap = new Map<string, number>();
 	for (const e of weightSeries) {
@@ -49,7 +51,7 @@ export function computeSodiumWeightCorrelation(
 		sodiumValues.push(entry.sodium);
 		weightDeltas.push(delta);
 
-		if (entry.sodium > SODIUM_CDRR_MG) {
+		if (entry.sodium > ceilingMg) {
 			highSodiumDays++;
 			highSodiumDeltas.push(delta);
 		}
@@ -64,6 +66,7 @@ export function computeSodiumWeightCorrelation(
 			correlation: { r: 0, pValue: null, ciLow: null, ciHigh: null, sampleSize },
 			avgSodium,
 			highSodiumDays,
+			ceilingMg,
 			avgWeightDeltaAfterHighSodium: null,
 			confidence: 'insufficient',
 			sampleSize
@@ -87,6 +90,7 @@ export function computeSodiumWeightCorrelation(
 		},
 		avgSodium,
 		highSodiumDays,
+		ceilingMg,
 		avgWeightDeltaAfterHighSodium,
 		confidence,
 		sampleSize

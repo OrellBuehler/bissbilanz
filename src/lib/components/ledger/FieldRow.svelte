@@ -13,12 +13,15 @@
 		hint?: string;
 		/** The number, when the row holds the standard mono number field. */
 		value?: number | null;
+		placeholder?: string;
 		/** Replaces the number field with another control (text input, select). */
 		control?: Snippet;
 		/** Content after the field, e.g. a unit picker. */
 		after?: Snippet;
 		divider?: boolean;
 		disabled?: boolean;
+		invalid?: boolean;
+		describedBy?: string;
 		class?: string;
 		inputClass?: string;
 	};
@@ -29,10 +32,13 @@
 		unit,
 		hint,
 		value = $bindable(null),
+		placeholder,
 		control,
 		after,
 		divider = true,
 		disabled = false,
+		invalid = false,
+		describedBy,
 		class: className,
 		inputClass
 	}: Props = $props();
@@ -66,7 +72,10 @@
 			<NumberInput
 				{id}
 				bind:value
+				{placeholder}
 				{disabled}
+				aria-invalid={invalid || undefined}
+				aria-describedby={describedBy}
 				class={cn('h-10 w-28 px-3 text-right text-[0.9375rem]', inputClass)}
 			/>
 		{/if}

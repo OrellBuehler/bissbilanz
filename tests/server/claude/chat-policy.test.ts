@@ -261,9 +261,14 @@ describe('confirmations', () => {
 		photo: string | null = null,
 		day: Record<string, unknown> | null = null,
 		labels: string[] = [],
-		lists: { visibleNutrients: string[]; pinnedInsights: string[] } = {
+		lists: {
+			visibleNutrients: string[];
+			pinnedInsights: string[];
+			customNutrientReferences: string[];
+		} = {
 			visibleNutrients: ['sodium', 'sugar'],
-			pinnedInsights: ['tef']
+			pinnedInsights: ['tef'],
+			customNutrientReferences: []
 		}
 	) => ({
 		foodInUse: async () => entries,
@@ -331,6 +336,10 @@ describe('confirmations', () => {
 			false
 		);
 		expect(await confirms('update_preferences', { pinnedInsights: ['dii-score'] })).toBe(true);
+		expect(await confirms('update_preferences', { customNutrientReferences: { iron: 18 } })).toBe(
+			false
+		);
+		expect(await confirms('update_preferences', { customNutrientReferences: null })).toBe(false);
 		expect(await confirms('delete_fast', { fastId: 'f' })).toBe(true);
 		expect(await confirms('delete_reminder', { reminderId: 'r' })).toBe(true);
 		expect(await confirms('delete_meal_type', { mealTypeId: 'm' })).toBe(true);
@@ -367,7 +376,7 @@ describe('confirmations', () => {
 			),
 			preferenceLists: async () => (
 				seen.push(['preferences']),
-				{ visibleNutrients: [], pinnedInsights: [] }
+				{ visibleNutrients: [], pinnedInsights: [], customNutrientReferences: [] }
 			)
 		};
 		await needsConfirmation(
@@ -404,6 +413,31 @@ describe('confirmations', () => {
 			['labels', 'foods', 'f'],
 			['labels', 'recipes', 'r']
 		]);
+	});
+
+	test('asks before a call drops custom reference values the user set', async () => {
+		const stored = {
+			visibleNutrients: [],
+			pinnedInsights: [],
+			customNutrientReferences: ['iron', 'zinc']
+		};
+		const asks = (customNutrientReferences: unknown) =>
+			needsConfirmation(
+				chatToolPolicy('update_preferences')!,
+				{ customNutrientReferences },
+				lookup(false, null, null, [], stored)
+			);
+		expect(await asks({ iron: 20, zinc: 12, calcium: 950 })).toBe(false);
+		expect(await asks({ iron: 20 })).toBe(true);
+		expect(await asks({})).toBe(true);
+		expect(await asks(null)).toBe(true);
+		expect(
+			await needsConfirmation(
+				chatToolPolicy('update_preferences')!,
+				{ nutrientReferenceSet: 'us' },
+				lookup(false, null, null, [], stored)
+			)
+		).toBe(false);
 	});
 
 	test('asks before a call clears day details or labels that hold a value', async () => {

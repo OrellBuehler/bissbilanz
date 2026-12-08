@@ -309,6 +309,56 @@ class InsightsComputerTest {
     }
 
     @Test
+    fun nutrientAdequacyComparesWithTheActiveReferenceSet() {
+        val daily = aggregateDailyNutrientTotals(entries, foods, emptyList())
+        val swiss = computeNutrientAdequacy(daily, nutrientReferenceTable("ch"))
+        val sodium = swiss.first { it.rda.nutrientKey == "sodium" }
+        assertEquals("ch", sodium.rda.source)
+        assertClose(1908.0 / 2000.0, sodium.ratio)
+        assertClose(10.0 / 30.0, swiss.first { it.rda.nutrientKey == "fiber" }.ratio)
+    }
+
+    @Test
+    fun computeInsightsUsesTheInputsReferenceSet() {
+        val custom = computeInsights(input().copy(nutrientReferenceSet = "custom", customNutrientReferences = mapOf("sodium" to 1500.0)))
+        val sodium = custom.nutrientAdequacy.first { it.rda.nutrientKey == "sodium" }
+        assertEquals("custom", sodium.rda.source)
+        assertEquals(1500.0, sodium.rda.rdaMale)
+        assertEquals(1500.0, custom.sodiumWeight.ceilingMg)
+        assertEquals(2000.0, computeInsights(input().copy(nutrientReferenceSet = "ch")).sodiumWeight.ceilingMg)
+
+        val us = computeInsights(input().copy(nutrientReferenceSet = "unknown"))
+        assertEquals(
+            "us",
+            us.nutrientAdequacy
+                .first { it.rda.nutrientKey == "sodium" }
+                .rda.source,
+        )
+        assertEquals(computeInsights(input()).omega, us.omega)
+        assertEquals(SODIUM_CDRR_MG, us.sodiumWeight.ceilingMg)
+    }
+
+    @Test
+    fun defaultInsightsInputWithReferencesCarriesTheSet() {
+        val withReferences =
+            defaultInsightsInputWithReferences(
+                entries,
+                foods,
+                emptyList(),
+                weights,
+                sleep,
+                "UTC",
+                "2024-03-01",
+                30,
+                "female",
+                "custom",
+                mapOf("iron" to 18.0),
+            )
+        val plain = defaultInsightsInput(entries, foods, emptyList(), weights, sleep, "UTC", "2024-03-01", 30, "female")
+        assertEquals(plain.copy(nutrientReferenceSet = "custom", customNutrientReferences = mapOf("iron" to 18.0)), withReferences)
+    }
+
+    @Test
     fun nutrientAdequacyDoesNotDivideByZeroOnAnEmptyRange() {
         val items = computeNutrientAdequacy(emptyList())
         assertEquals(7, items.size)

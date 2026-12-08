@@ -9,7 +9,8 @@ import {
 	DII_CAFFEINE_MG_PER_TABLE_UNIT,
 	ZERO_VALID_NUTRIENTS,
 	MIN_NUTRIENT_COVERAGE,
-	RDA_VALUES
+	RDA_VALUES,
+	type RDAEntry
 } from './constants.generated';
 import { assessAdequacy, type AdequacyAssessment, type BiologicalSex } from './nutrient-reference';
 
@@ -71,6 +72,8 @@ export type OmegaDay = {
 	omega6: number;
 	/** Calorie-weighted share of the day's food that carried omega values (default 1). */
 	coverage?: number;
+	/** The day's calories, for energy-scaled references (the Swiss % of energy AIs). */
+	calories?: number;
 };
 
 /**
@@ -78,8 +81,8 @@ export type OmegaDay = {
  * Nutrition Recommendations (2023) set no target ratio, and the AHA (2009)
  * concluded that reducing omega-6 intake would more likely raise than lower
  * heart-disease risk, so each fatty acid is judged on its own: its average
- * intake against the US adequate intake (IOM 2005), read with the AI rule of
- * `assessAdequacy`. At or above the AI is likely adequate, below it says
+ * intake against the adequate intake of the active reference set (`references`,
+ * by default the US AIs of IOM 2005), read with the AI rule of `assessAdequacy`. At or above the AI is likely adequate, below it says
  * nothing, and there is no upper verdict for omega-6.
  */
 export type OmegaResult = {
@@ -94,8 +97,8 @@ export type OmegaResult = {
 	sampleSize: number;
 };
 
-function rdaEntry(key: 'omega3' | 'omega6') {
-	const entry = RDA_VALUES.find((r) => r.nutrientKey === key);
+function rdaEntry(references: RDAEntry[], key: 'omega3' | 'omega6') {
+	const entry = references.find((r) => r.nutrientKey === key);
 	if (!entry) throw new Error(`No reference intake for ${key}`);
 	return entry;
 }
@@ -103,7 +106,8 @@ function rdaEntry(key: 'omega3' | 'omega6') {
 export function computeOmegaRatio(
 	dailyNutrients: OmegaDay[],
 	sex: BiologicalSex | null = null,
-	minCoverage = MIN_NUTRIENT_COVERAGE
+	minCoverage = MIN_NUTRIENT_COVERAGE,
+	references: RDAEntry[] = RDA_VALUES
 ): OmegaResult {
 	const validDays = dailyNutrients.filter(
 		(d) => d.omega3 > 0 && d.omega6 > 0 && (d.coverage ?? 1) >= minCoverage
@@ -124,13 +128,16 @@ export function computeOmegaRatio(
 
 	const avgOmega3 = validDays.reduce((sum, d) => sum + d.omega3, 0) / sampleSize;
 	const avgOmega6 = validDays.reduce((sum, d) => sum + d.omega6, 0) / sampleSize;
+	const avgCalories = validDays.every((d) => d.calories !== undefined)
+		? validDays.reduce((sum, d) => sum + (d.calories ?? 0), 0) / sampleSize
+		: null;
 
 	return {
 		ratio: avgOmega3 > 0 ? avgOmega6 / avgOmega3 : null,
 		avgOmega3,
 		avgOmega6,
-		omega3Adequacy: assessAdequacy(rdaEntry('omega3'), avgOmega3, sex),
-		omega6Adequacy: assessAdequacy(rdaEntry('omega6'), avgOmega6, sex),
+		omega3Adequacy: assessAdequacy(rdaEntry(references, 'omega3'), avgOmega3, sex, avgCalories),
+		omega6Adequacy: assessAdequacy(rdaEntry(references, 'omega6'), avgOmega6, sex, avgCalories),
 		confidence: getConfidenceLevel(sampleSize),
 		sampleSize
 	};

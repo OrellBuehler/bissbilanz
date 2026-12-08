@@ -19,6 +19,7 @@ data class SodiumWeightResult(
     val avgWeightDeltaAfterHighSodium: Double?,
     val confidence: ConfidenceLevel,
     val sampleSize: Int,
+    val ceilingMg: Double = SODIUM_CDRR_MG,
 )
 
 /** One day's sodium with the calorie-weighted share of food that carried a sodium value. */
@@ -32,6 +33,7 @@ fun computeSodiumWeightCorrelation(
     dailyNutrients: List<SodiumDay>,
     weightSeries: List<Pair<String, Double?>>,
     minCoverage: Double = MIN_NUTRIENT_COVERAGE,
+    ceilingMg: Double = SODIUM_CDRR_MG,
 ): SodiumWeightResult {
     val weightMap = mutableMapOf<String, Double>()
     for ((date, weightKg) in weightSeries) {
@@ -49,7 +51,7 @@ fun computeSodiumWeightCorrelation(
         val delta = w1 - w0
         sodiumValues.add(entry.sodium)
         weightDeltas.add(delta)
-        if (entry.sodium > SODIUM_CDRR_MG) {
+        if (entry.sodium > ceilingMg) {
             highSodiumDays++
             highSodiumDeltas.add(delta)
         }
@@ -65,6 +67,7 @@ fun computeSodiumWeightCorrelation(
             avgWeightDeltaAfterHighSodium = null,
             confidence = ConfidenceLevel.INSUFFICIENT,
             sampleSize = sampleSize,
+            ceilingMg = ceilingMg,
         )
     }
     val result = pearsonCorrelation(sodiumValues.toDoubleArray(), weightDeltas.toDoubleArray())
@@ -83,5 +86,6 @@ fun computeSodiumWeightCorrelation(
         avgWeightDeltaAfterHighSodium = avgWeightDeltaAfterHighSodium,
         confidence = confidence,
         sampleSize = sampleSize,
+        ceilingMg = ceilingMg,
     )
 }

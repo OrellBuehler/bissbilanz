@@ -33,13 +33,14 @@ import kotlinx.serialization.encoding.*
  * @param targetLow
  * @param targetHigh
  * @param referenceType
- * @param referenceSource
+ * @param referenceSource 'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal.
  * @param pct
  * @param pctLow
  * @param pctHigh
  * @param verdict
  * @param deficitPerDay
  * @param topContributors
+ * @param referenceSet The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
  */
 @Serializable
 data class NutrientGap(
@@ -53,6 +54,7 @@ data class NutrientGap(
     @SerialName(value = "targetLow") @Required val targetLow: kotlin.Double,
     @SerialName(value = "targetHigh") @Required val targetHigh: kotlin.Double,
     @SerialName(value = "referenceType") @Required val referenceType: NutrientGap.ReferenceType,
+    // 'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal.
     @SerialName(value = "referenceSource") @Required val referenceSource: NutrientGap.ReferenceSource,
     @SerialName(value = "pct") @Required val pct: kotlin.Double,
     @SerialName(value = "pctLow") @Required val pctLow: kotlin.Double,
@@ -60,6 +62,8 @@ data class NutrientGap(
     @SerialName(value = "verdict") @Required val verdict: NutrientGap.Verdict,
     @SerialName(value = "deficitPerDay") @Required val deficitPerDay: kotlin.Double,
     @SerialName(value = "topContributors") @Required val topContributors: kotlin.collections.List<NutrientContributor>,
+    // The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
+    @SerialName(value = "referenceSet") val referenceSet: kotlin.String? = null,
 ) {
     /**
      *
@@ -81,7 +85,7 @@ data class NutrientGap(
     }
 
     /**
-     *
+     * 'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal.
      *
      * Values: iom,user_goal
      */

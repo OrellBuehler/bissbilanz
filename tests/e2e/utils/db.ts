@@ -171,3 +171,30 @@ export async function listEntryNames(date: string) {
 		await client.end();
 	}
 }
+
+const FOOD_CALCIUM = '00000000-0000-4000-8000-000000000106';
+
+// Two servings a day of a food carrying calcium, eaten at 08:00 UTC on each date.
+export async function seedCalciumDays(dates: string[], calciumPerServing: number) {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		const db = drizzle(client);
+		await db.insert(foods).values({
+			...food(FOOD_CALCIUM, 'Fortified Skyr', 63, 11, 4, 0.2, 0),
+			calcium: calciumPerServing
+		});
+		await db.insert(foodEntries).values(
+			dates.map((date) => ({
+				userId: TEST_USER_ID,
+				foodId: FOOD_CALCIUM,
+				date,
+				mealType: 'Breakfast',
+				servings: 2,
+				eatenAt: new Date(`${date}T08:00:00Z`),
+				createdAt: new Date(`${date}T08:00:00Z`)
+			}))
+		);
+	} finally {
+		await client.end();
+	}
+}

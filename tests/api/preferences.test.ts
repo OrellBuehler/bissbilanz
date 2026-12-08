@@ -64,6 +64,8 @@ const REAL_DEFAULT_PREFERENCES = {
 	activityGoalAdjustment: false,
 	activityCreditPercent: 100,
 	todayHeroFigure: 'remaining',
+	nutrientReferenceSet: 'us',
+	customNutrientReferences: null,
 	aiTaskProcessor: 'assistant',
 	aiTaskProcessorKind: 'assistant',
 	aiTaskAutoLog: false,
@@ -206,6 +208,24 @@ describe('api/preferences', () => {
 			const data = await response.json();
 			expect(data.preferences.todayHeroFigure).toBe('budget');
 		});
+
+		test('returns the US reference values by default and the stored set and values', async () => {
+			mockGetResult = null;
+			const defaults = await (await GET(createMockEvent({ user: TEST_USER }))).json();
+			expect(defaults.preferences.nutrientReferenceSet).toBe('us');
+			expect(defaults.preferences.customNutrientReferences).toBeNull();
+
+			mockGetResult = {
+				...TEST_PREFERENCES,
+				nutrientReferenceSet: 'ch',
+				customNutrientReferences: { iron: 15 }
+			};
+			const response = await GET(createMockEvent({ user: TEST_USER }));
+			await expectResponseContract('GET', '/api/preferences', response);
+			const data = await response.json();
+			expect(data.preferences.nutrientReferenceSet).toBe('ch');
+			expect(data.preferences.customNutrientReferences).toEqual({ iron: 15 });
+		});
 	});
 
 	describe('PATCH /api/preferences', () => {
@@ -322,6 +342,22 @@ describe('api/preferences', () => {
 
 			expect(response.status).toBe(200);
 			expect(data.preferences.todayHeroFigure).toBe('eaten');
+			expect(notifyWidgetChange).not.toHaveBeenCalled();
+		});
+
+		test('stores the reference values without reloading the iOS widgets', async () => {
+			notifyWidgetChange.mockClear();
+			const body = {
+				nutrientReferenceSet: 'custom',
+				customNutrientReferences: { iron: 15, vitaminD: 20 }
+			};
+			mockUpdateResult = { ...TEST_PREFERENCES, ...body };
+			const response = await PATCH(createMockEvent({ user: TEST_USER, body, method: 'PATCH' }));
+			await expectResponseContract('PATCH', '/api/preferences', response);
+			const data = await response.json();
+
+			expect(response.status).toBe(200);
+			expect(data.preferences).toMatchObject(body);
 			expect(notifyWidgetChange).not.toHaveBeenCalled();
 		});
 

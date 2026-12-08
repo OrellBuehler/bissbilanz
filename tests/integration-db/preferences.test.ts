@@ -140,3 +140,37 @@ describe('preferences todayHeroFigure (integration)', () => {
 		expect((await getPreferences(userId))?.todayHeroFigure).toBe('budget');
 	});
 });
+
+describe('preferences nutrient reference values (integration)', () => {
+	it('defaults to US, stores the set and the values and keeps the values across sets', async () => {
+		const { updatePreferences, getPreferences } = await import('$lib/server/preferences');
+
+		await updatePreferences(userId, { showChartWidget: true });
+		expect(await getPreferences(userId)).toMatchObject({
+			nutrientReferenceSet: 'us',
+			customNutrientReferences: null
+		});
+
+		const result = await updatePreferences(userId, {
+			nutrientReferenceSet: 'custom',
+			customNutrientReferences: { iron: 15, vitaminD: 20.5 }
+		});
+		expect(result.success).toBe(true);
+		expect(await getPreferences(userId)).toMatchObject({
+			nutrientReferenceSet: 'custom',
+			customNutrientReferences: { iron: 15, vitaminD: 20.5 }
+		});
+
+		await updatePreferences(userId, { nutrientReferenceSet: 'ch' });
+		expect(await getPreferences(userId)).toMatchObject({
+			nutrientReferenceSet: 'ch',
+			customNutrientReferences: { iron: 15, vitaminD: 20.5 }
+		});
+
+		expect(
+			(await updatePreferences(userId, { customNutrientReferences: { iron: -1 } })).success
+		).toBe(false);
+		await updatePreferences(userId, { customNutrientReferences: null });
+		expect((await getPreferences(userId))?.customNutrientReferences).toBeNull();
+	});
+});

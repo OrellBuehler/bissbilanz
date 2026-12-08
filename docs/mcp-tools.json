@@ -1332,6 +1332,7 @@
 											}
 										},
 										"avgCalories": { "type": "number" },
+										"referenceSet": { "type": "string" },
 										"candidates": {
 											"type": "array",
 											"items": {
@@ -1342,7 +1343,7 @@
 										},
 										"notes": { "type": "array", "items": { "type": "string" } }
 									},
-									"required": ["nutrients", "avgCalories", "candidates", "notes"],
+									"required": ["nutrients", "avgCalories", "referenceSet", "candidates", "notes"],
 									"additionalProperties": false
 								}
 							}
@@ -2304,7 +2305,7 @@
 		"/tools/get_nutrient_gaps": {
 			"post": {
 				"operationId": "get_nutrient_gaps",
-				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
+				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2372,6 +2373,7 @@
 										"minCoverage": { "type": "number" },
 										"biologicalSex": { "type": ["string", "null"] },
 										"biologicalSexSource": { "type": "string" },
+										"referenceSet": { "type": "string" },
 										"nutrients": {
 											"type": "array",
 											"items": {
@@ -2403,6 +2405,7 @@
 										"minCoverage",
 										"biologicalSex",
 										"biologicalSexSource",
+										"referenceSet",
 										"nutrients",
 										"unmeasured",
 										"summary"
@@ -2418,7 +2421,7 @@
 		"/tools/get_preferences": {
 			"post": {
 				"operationId": "get_preferences",
-				"description": "Get the user's app preferences: which dashboard widgets are shown and in which order (widgetOrder), the meal order, the extra nutrients shown in the food form, what tapping a favourite does and the favourite meal time windows, the water goal, the start page, pinned insights, and whether activity calories raise the day's goals. Also includes settings update_preferences cannot change: the app language (locale), the time zone, the biological sex used for nutrient references and how queued AI tasks are processed.",
+				"description": "Get the user's app preferences: which dashboard widgets are shown and in which order (widgetOrder), the meal order, the extra nutrients shown in the food form, what tapping a favourite does and the favourite meal time windows, the water goal, the start page, pinned insights, whether activity calories raise the day's goals, and the nutrient reference values. Also includes settings update_preferences cannot change: the app language (locale), the time zone, the biological sex used for nutrient references and how queued AI tasks are processed.",
 				"requestBody": {
 					"required": true,
 					"content": { "application/json": { "schema": { "type": "object", "properties": {} } } }
@@ -4669,6 +4672,22 @@
 										"description": "Big number on Today: calories left (default), eaten, or the day's budget",
 										"type": "string",
 										"enum": ["remaining", "eaten", "budget"]
+									},
+									"nutrientReferenceSet": {
+										"description": "Nutrient reference values: \"us\" (default), \"ch\" (Swiss FSVO) or \"custom\" (customNutrientReferences)",
+										"type": "string",
+										"enum": ["us", "ch", "custom"]
+									},
+									"customNutrientReferences": {
+										"description": "Own values for \"custom\": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the whole map (send every value to keep); null clears it",
+										"anyOf": [
+											{
+												"type": "object",
+												"propertyNames": { "type": "string" },
+												"additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+											},
+											{ "type": "null" }
+										]
 									}
 								}
 							}
