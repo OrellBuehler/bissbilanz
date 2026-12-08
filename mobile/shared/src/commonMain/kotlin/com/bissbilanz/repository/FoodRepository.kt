@@ -18,6 +18,7 @@ import com.bissbilanz.api.generated.model.FoodsListResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.Supplement
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
@@ -913,6 +914,64 @@ class FoodRepository(
             emptyList()
         }
 
+    /**
+     * Generic foods of the Swiss Food Composition Database matching [query], per 100 g, once each
+     * and without the ones the user already has a food named like. Only the server reaches the
+     * database, so Local mode and offline answer with nothing; so do an outage, a rate limit and a
+     * server from before the route (404). Anything else is reported and answers with nothing too.
+     */
+    suspend fun searchSwissFoods(
+        query: String,
+        lang: String,
+    ): List<SwissFoodProduct> {
+        if (appModeManager.isLocal || !connectivityProvider.isOnline.value) return emptyList()
+        val hits =
+            try {
+                api.searchSwissFoods(query, lang).results
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!e.isQuietSwissFailure()) errorReporter.captureException(e)
+                return emptyList()
+            }
+        return try {
+            hits.distinctBy { it.id }.filter { foodsNamedCached(it.name).isEmpty() }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            errorReporter.captureException(e)
+            emptyList()
+        }
+    }
+
+    /**
+     * Copies a Swiss Food Composition Database food into the user's foods with one request (or
+     * gets the copy they already have) and caches it like any server food. Null when the database
+     * cannot hand it over now (offline, rate limited, down, gone, or a server from before the
+     * route); any other failure is thrown.
+     */
+    suspend fun adoptSwissFood(
+        id: String,
+        lang: String,
+    ): Food? {
+        check(!appModeManager.isLocal) { "The Swiss Food Composition Database needs the server" }
+        val saved =
+            try {
+                api.saveSwissFood(id, lang)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e.isQuietSwissFailure()) return null
+                throw e
+            }
+        val food = storeServerFood(saved)
+        errorReporter.runHook { onFoodChanged?.invoke() }
+        return food
+    }
+
+    private fun Throwable.isQuietSwissFailure(): Boolean {
+        if (isConnectivityFailure()) return true
+        val status = (this as? ApiException)?.statusCode
+        return status == HTTP_NOT_FOUND || status == HTTP_TOO_MANY_REQUESTS
+    }
+
     /** The local mirror's matches for [query], the same tiers as the server; no network, so it answers offline at once. */
     fun searchFoodsCached(query: String): List<Food> {
         val trimmed = query.trim()
@@ -1326,6 +1385,7 @@ class FoodRepository(
         /** A proxy's "server unreachable" answers (a deploy restart, an upstream outage). */
         private val UNREACHABLE_STATUSES = setOf(502, 503, 504)
 
+        private const val HTTP_NOT_FOUND = 404
         private const val HTTP_TOO_MANY_REQUESTS = 429
 
         // SQLite caps the parameters of one statement.

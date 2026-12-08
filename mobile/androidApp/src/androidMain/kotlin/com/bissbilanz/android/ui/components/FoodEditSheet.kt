@@ -57,11 +57,13 @@ import com.bissbilanz.android.util.NAMED_NUTRIENT_KEYS
 import com.bissbilanz.android.util.toEditableString
 import com.bissbilanz.android.util.toFoodCreate
 import com.bissbilanz.android.util.toFoodForm
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.label.ParsedNutrition
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.ServingUnit
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.util.MAX_LABELS_PER_FOOD
+import com.bissbilanz.util.asFood
 import com.bissbilanz.util.normalizeLabel
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
@@ -75,6 +77,7 @@ fun FoodEditSheet(
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     initialBarcode: String? = null,
+    swissPrefill: SwissFoodProduct? = null,
 ) {
     val foodRepo: FoodRepository = koinInject()
     val errorReporter: ErrorReporter = koinInject()
@@ -101,18 +104,19 @@ fun FoodEditSheet(
     // error, so leaving it still has to report the save the caller's list must reflect.
     var bodySaved by rememberSaveable { mutableStateOf(false) }
     val isEditing = foodId != null
+    val initial = remember { swissPrefill?.asFood()?.toFoodForm(json) ?: FoodForm(barcode = initialBarcode.orEmpty()) }
 
     // Form state
-    var name by rememberSaveable { mutableStateOf("") }
-    var brand by rememberSaveable { mutableStateOf("") }
-    var servingSize by rememberSaveable { mutableStateOf("100") }
-    var servingUnit by rememberSaveable { mutableStateOf(ServingUnit.g) }
-    var calories by rememberSaveable { mutableStateOf("") }
-    var protein by rememberSaveable { mutableStateOf("") }
-    var carbs by rememberSaveable { mutableStateOf("") }
-    var fat by rememberSaveable { mutableStateOf("") }
-    var fiber by rememberSaveable { mutableStateOf("") }
-    var barcode by rememberSaveable { mutableStateOf(initialBarcode ?: "") }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var brand by rememberSaveable { mutableStateOf(initial.brand) }
+    var servingSize by rememberSaveable { mutableStateOf(initial.servingSize) }
+    var servingUnit by rememberSaveable { mutableStateOf(initial.servingUnit) }
+    var calories by rememberSaveable { mutableStateOf(initial.calories) }
+    var protein by rememberSaveable { mutableStateOf(initial.protein) }
+    var carbs by rememberSaveable { mutableStateOf(initial.carbs) }
+    var fat by rememberSaveable { mutableStateOf(initial.fat) }
+    var fiber by rememberSaveable { mutableStateOf(initial.fiber) }
+    var barcode by rememberSaveable { mutableStateOf(initial.barcode) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var isFavorite by rememberSaveable { mutableStateOf(false) }
     var imageUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -122,25 +126,25 @@ fun FoodEditSheet(
     var labelInput by rememberSaveable { mutableStateOf("") }
 
     // Extended nutrients
-    var saturatedFat by rememberSaveable { mutableStateOf("") }
-    var sugar by rememberSaveable { mutableStateOf("") }
-    var sodium by rememberSaveable { mutableStateOf("") }
-    var salt by rememberSaveable { mutableStateOf("") }
-    var potassium by rememberSaveable { mutableStateOf("") }
-    var calcium by rememberSaveable { mutableStateOf("") }
-    var iron by rememberSaveable { mutableStateOf("") }
-    var vitaminC by rememberSaveable { mutableStateOf("") }
-    var vitaminD by rememberSaveable { mutableStateOf("") }
+    var saturatedFat by rememberSaveable { mutableStateOf(initial.nutrients["saturatedFat"].orEmpty()) }
+    var sugar by rememberSaveable { mutableStateOf(initial.nutrients["sugar"].orEmpty()) }
+    var sodium by rememberSaveable { mutableStateOf(initial.nutrients["sodium"].orEmpty()) }
+    var salt by rememberSaveable { mutableStateOf(initial.nutrients["salt"].orEmpty()) }
+    var potassium by rememberSaveable { mutableStateOf(initial.nutrients["potassium"].orEmpty()) }
+    var calcium by rememberSaveable { mutableStateOf(initial.nutrients["calcium"].orEmpty()) }
+    var iron by rememberSaveable { mutableStateOf(initial.nutrients["iron"].orEmpty()) }
+    var vitaminC by rememberSaveable { mutableStateOf(initial.nutrients["vitaminC"].orEmpty()) }
+    var vitaminD by rememberSaveable { mutableStateOf(initial.nutrients["vitaminD"].orEmpty()) }
 
     // Whether the typed macros describe 100 g/ml (packaging labels) or one serving
     // (what the record stores). Per-100 input is scaled on save, so the user never
     // does the arithmetic — same toggle and same maths as the iOS sheet.
     var perHundredBasis by rememberSaveable { mutableStateOf(false) }
 
-    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var showAdvanced by rememberSaveable { mutableStateOf(initial.nutrients.isNotEmpty()) }
     // Open-ended rather than a fixed field list: any nutrient the API model
     // declares can be recorded, matching the iOS add-nutrient catalog.
-    var extraNutrients by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var extraNutrients by rememberSaveable { mutableStateOf(initial.nutrients - NAMED_NUTRIENT_KEYS) }
     var showNutrientPicker by remember { mutableStateOf(false) }
     var showLabelScanner by remember { mutableStateOf(false) }
 
@@ -363,6 +367,9 @@ fun FoodEditSheet(
                     }
                 },
             ) {
+                swissPrefill?.let { product ->
+                    SwissFoodAttribution(stringResource(R.string.food_search_swiss_source, product.sourceName), product.sourceUrl)
+                }
                 FoodImageField(
                     imageUrl = imageUrl,
                     onImageUrlChange = { imageUrl = it },

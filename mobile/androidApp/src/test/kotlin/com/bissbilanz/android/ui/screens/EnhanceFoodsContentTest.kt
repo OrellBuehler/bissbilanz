@@ -56,8 +56,9 @@ class EnhanceFoodsContentTest {
         loadFailures: Int = 0,
         rateLimited: Boolean = false,
         hasBarcodeFoods: Boolean = true,
+        split: Pair<Int, Int>? = null,
     ) = EnhanceFoodsViewModel.UiState(
-        status = FoodEnrichmentStatusResponse(candidates = candidates, job = job),
+        status = FoodEnrichmentStatusResponse(candidates, job, split?.first, split?.second),
         loadFailures = loadFailures,
         rateLimited = rateLimited,
         hasBarcodeFoods = hasBarcodeFoods,
@@ -74,7 +75,33 @@ class EnhanceFoodsContentTest {
     }
 
     @Test
-    fun withNothingLeftToCheckStartIsDisabled() {
+    fun aServerThatAlsoChecksGenericFoodsIsDescribedWithTheSwissDatabase() {
+        show(state(split = 3 to 2))
+
+        composeTestRule.onNodeWithText("Schweizer Nährwertdatenbank (BLV)", substring = true).assertExists()
+        composeTestRule.onNodeWithText("Sucht deine Lebensmittel mit Barcode", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Zu prüfende Lebensmittel: 5").assertExists()
+    }
+
+    @Test
+    fun withNothingLeftToCheckOnAServerThatAlsoChecksGenericFoodsAllFoodsAreChecked() {
+        show(state(candidates = 0, hasBarcodeFoods = false, split = 0 to 0))
+
+        composeTestRule.onNodeWithText("Alle Lebensmittel wurden geprüft.").assertExists()
+        composeTestRule.onNodeWithText("Noch keines deiner Lebensmittel hat einen Barcode", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Starten").assertIsNotEnabled()
+    }
+
+    @Test
+    fun anOlderServerIsDescribedAsBeforeWithBarcodeFoodsOnly() {
+        show(state())
+
+        composeTestRule.onNodeWithText("Sucht deine Lebensmittel mit Barcode", substring = true).assertExists()
+        composeTestRule.onNodeWithText("Schweizer Nährwertdatenbank", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun withNothingLeftToCheckOnAnOlderServerStartIsDisabled() {
         show(state(candidates = 0))
 
         composeTestRule.onNodeWithText("Alle Lebensmittel mit Barcode wurden geprüft.").assertExists()
@@ -82,7 +109,7 @@ class EnhanceFoodsContentTest {
     }
 
     @Test
-    fun withoutAnyBarcodeFoodItSaysSoInsteadOfAllChecked() {
+    fun withoutAnyBarcodeFoodOnAnOlderServerItSaysSoInsteadOfAllChecked() {
         show(state(candidates = 0, hasBarcodeFoods = false))
 
         composeTestRule.onNodeWithText("Noch keines deiner Lebensmittel hat einen Barcode", substring = true).assertExists()

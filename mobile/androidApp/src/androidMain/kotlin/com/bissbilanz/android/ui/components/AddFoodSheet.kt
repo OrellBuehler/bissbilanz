@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -77,8 +78,10 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
+import com.bissbilanz.util.asFood
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.toLocalizedDoubleOrNull
@@ -237,7 +240,7 @@ fun AddFoodSheet(
                 Spacer(Modifier.height(Dimens.HeaderGap))
                 SearchRow(
                     query = query,
-                    onQuery = viewModel::updateQuery,
+                    onQuery = { viewModel.updateQuery(it, swiss = selectedTab != TAB_RECIPES) },
                     onScanBarcode = onScanBarcode,
                     placeholder =
                         stringResource(
@@ -663,18 +666,23 @@ private fun SearchResults(
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
+    val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
+    val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
+    val resolvingSwissId by viewModel.resolvingSwissId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    // A query typed on the Recipes tab did not ask the Swiss Food Composition Database.
+    LaunchedEffect(query) { viewModel.showSwissGroup() }
     // A fresh result set starts at its top.
     LaunchedEffect(isSearching) {
         if (!isSearching) listState.scrollToItem(0)
     }
-    val hasResults = searchResults.isNotEmpty() || recipeResults.isNotEmpty() || offResults.isNotEmpty()
+    val hasResults = searchResults.isNotEmpty() || recipeResults.isNotEmpty() || swissResults.isNotEmpty() || offResults.isNotEmpty()
     when {
         isSearching && !hasResults -> {
             LedgerLoadingRow()
         }
 
-        !isSearching && !hasResults && !isSearchingOff -> {
+        !isSearching && !hasResults && !isSearchingOff && !isSearchingSwiss -> {
             EmptyState(stringResource(R.string.food_search_no_results, query))
         }
 
@@ -690,6 +698,12 @@ private fun SearchResults(
                             SectionHeader(stringResource(R.string.recipe_list_title), modifier = Modifier.padding(top = 18.dp))
                         }
                         recipeRows(recipeResults, picker, keyPrefix = "search")
+                    }
+                    // A Swiss hit becomes one of the user's foods only when it is added.
+                    swissFoodsSection(swissResults, isSearchingSwiss) { product ->
+                        SwissPick(product, picker, resolvingId = resolvingSwissId) { servings ->
+                            viewModel.selectSwissProduct(product) { food -> picker.log.food(food, servings) }
+                        }
                     }
                     openFoodFactsSection(
                         products = offResults,
@@ -793,6 +807,45 @@ private fun LazyListScope.recipeRows(
     }
 }
 
+/**
+ * A Swiss Food Composition Database hit, per 100 g: "+" adds 100 g, a tap opens it like a food
+ * row with its whole nutrient profile; the group's attribution stays right below it. [onAdd]
+ * gets the servings of 100 g.
+ */
+@Composable
+private fun SwissPick(
+    product: SwissFoodProduct,
+    picker: PickerState,
+    resolvingId: String?,
+    onAdd: (Double) -> Unit,
+) {
+    val key = "swiss:${product.id}"
+    val amountFor = { servings: Double -> servingLabel(product.servingSize * servings, unitLabel(product.servingUnit)) }
+    if (picker.expandedKey == key) {
+        val food = remember(product) { product.asFood() }
+        ExpandedPick(
+            name = product.name,
+            detail = "${amountFor(1.0)} · ${product.sourceName}",
+            perServing = PickMacros(product.calories, product.protein, product.carbs, product.fat),
+            amountFor = amountFor,
+            picker = picker,
+            onAdd = onAdd,
+            nutrients = { servings -> ExtendedNutrientSections(food = food, visibleNutrients = null, servings = servings) },
+            enabled = resolvingId == null,
+            busy = resolvingId == product.id,
+        )
+    } else {
+        SwissFoodListItem(
+            product = product,
+            onClick = { picker.onExpand(key) },
+            enabled = resolvingId == null,
+            busy = resolvingId == product.id,
+            onAdd = { onAdd(1.0) },
+            addDescription = stringResource(R.string.log_food_fits_add, amountFor(1.0), product.name),
+        )
+    }
+}
+
 /** Per-serving calories and macros of a pickable food or recipe. */
 private data class PickMacros(
     val calories: Double,
@@ -844,6 +897,8 @@ private fun ExpandedPick(
     onAdd: (Double) -> Unit,
     nutrients: (@Composable (Double) -> Unit)?,
     initialServings: Double = 1.0,
+    enabled: Boolean = true,
+    busy: Boolean = false,
 ) {
     val initialText = formatLocalizedNumber(initialServings, 2)
     var servingsText by rememberSaveable(name, initialServings) { mutableStateOf(initialText) }
@@ -887,11 +942,20 @@ private fun ExpandedPick(
                     valueMinWidth = 70.dp,
                 )
                 PrimaryButton(
-                    text = stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0)),
                     onClick = { servings?.let(onAdd) },
-                    enabled = servings != null,
+                    enabled = servings != null && enabled,
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    if (busy) {
+                        InlineSpinner()
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Text(
+                        stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val left = picker.caloriesLeft?.let { (it - total.calories).signedKcal() }
             Text(

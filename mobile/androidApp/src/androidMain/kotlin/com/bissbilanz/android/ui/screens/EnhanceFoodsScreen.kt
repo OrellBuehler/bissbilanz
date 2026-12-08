@@ -119,8 +119,9 @@ internal fun EnhanceFoodsContent(
                 .padding(top = 8.dp, bottom = Dimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
     ) {
+        val checksSwiss = status.barcodeCandidates != null || status.swissCandidates != null
         Text(
-            stringResource(R.string.enhance_foods_description),
+            stringResource(if (checksSwiss) R.string.enhance_foods_description_swiss else R.string.enhance_foods_description),
             style = Ledger.type.bodyDense,
             color = Ledger.colors.secondary,
         )
@@ -156,6 +157,7 @@ internal fun EnhanceFoodsContent(
                 Text(
                     when {
                         status.candidates > 0 -> stringResource(R.string.enhance_foods_candidates, formatCount(status.candidates))
+                        checksSwiss -> stringResource(R.string.enhance_foods_all_checked)
                         state.hasBarcodeFoods -> stringResource(R.string.enhance_foods_none)
                         else -> stringResource(R.string.enhance_foods_no_barcodes)
                     },

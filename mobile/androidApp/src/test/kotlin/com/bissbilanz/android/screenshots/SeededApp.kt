@@ -32,6 +32,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.CopyOnWriteArrayList
@@ -43,10 +44,13 @@ import java.util.TimeZone as JavaTimeZone
  * The real app graph ([appModule] + [sharedModule]) in Local mode on the store screenshot demo
  * diary ([StoreScreenshots]), with the clock stopped at [NOW] in [ZONE], so every run draws the
  * same days, totals and timers. Local mode never calls the server; the Open Food Facts search
- * (Log food's fallback below five matches) answers with nothing. Anything the app reports through
- * [ErrorReporter] or [Failures] fails the test.
+ * (Log food's fallback below five matches) answers with nothing. [overrides] replaces parts of the
+ * graph for one test class. Anything the app reports through [ErrorReporter] or [Failures] fails
+ * the test.
  */
-class SeededApp : TestRule {
+class SeededApp(
+    private val overrides: Module? = null,
+) : TestRule {
     private val reported = CopyOnWriteArrayList<Throwable>()
     private val reporter =
         object : ErrorReporter {
@@ -103,6 +107,7 @@ class SeededApp : TestRule {
                     single { UserDataDatabase(get<DatabaseDriverFactory>().createUserDataDriver().also(drivers::add)) }
                 },
             )
+            overrides?.let { modules(it) }
         }
         GlobalContext.get().get<AppModeManager>().initialize()
         StoreScreenshots.prepare(app)
