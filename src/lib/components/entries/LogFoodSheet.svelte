@@ -246,9 +246,9 @@
 			onlineLoading = false;
 			return;
 		}
-		swissLoading = true;
 		onlineLoading = true;
 		searchTimer = setTimeout(() => {
+			swissLoading = true;
 			void untrack(() => runSwissSearch(term));
 			void untrack(() => runOnlineSearch(term));
 		}, 300);
