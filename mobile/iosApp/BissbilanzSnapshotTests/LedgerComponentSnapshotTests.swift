@@ -5,7 +5,8 @@ import UIKit
 
 extension SnapshotTests {
     /// The Ledger building blocks (Components/Ledger), grouped the way the
-    /// screens use them, light and dark at the pinned iPhone's width.
+    /// screens use them, and Today's meal rows, light and dark at the pinned
+    /// iPhone's width.
     @MainActor
     @Suite
     struct LedgerComponents {
@@ -45,6 +46,49 @@ extension SnapshotTests {
                 }
                 LedgerFormNote("Entries made offline upload when you are back online.", systemImage: "info.circle")
             }
+        }
+
+        /// Today's meal rows: the time each entry was eaten in its own column
+        /// before the calories, an entry without a time keeping the column, a
+        /// long name, and the time under the name at an accessibility size.
+        @Test func mealRows() async throws {
+            let entries = try [
+                mealEntry("Rolled oats", servings: 1.2, calories: 187, eatenAt: "2026-06-10T05:10:00.000Z"),
+                mealEntry("Greek yogurt", calories: 146, eatenAt: "2026-06-10T05:11:00.000Z"),
+                mealEntry("Blueberries", calories: 57, eatenAt: nil),
+                mealEntry(
+                    "Wholegrain sourdough toast with almond butter and sliced banana",
+                    servings: 2,
+                    calories: 312,
+                    eatenAt: "2026-06-10T09:45:00.000Z"
+                ),
+                mealEntry("Pizza margherita", calories: 1114, eatenAt: "2026-06-10T16:05:00.000Z"),
+            ]
+            try await snapshotBlock {
+                VStack(alignment: .leading, spacing: 0) {
+                    MealLedgerHeader(mealType: "breakfast", entries: entries)
+                    MealLedgerRows(entries: entries)
+                }
+                MealLedgerRows(entries: Array(entries.prefix(3)))
+                    .environment(\.dynamicTypeSize, .accessibility2)
+            }
+        }
+
+        private func mealEntry(
+            _ name: String,
+            servings: Double = 1,
+            calories: Double,
+            eatenAt: String?
+        ) throws -> Entry {
+            var json: [String: Any] = [:]
+            json["id"] = "snapshot-\(name)"
+            json["mealType"] = "Breakfast"
+            json["servings"] = servings
+            json["foodName"] = name
+            json["calories"] = calories / servings
+            json["date"] = "2026-06-10"
+            if let eatenAt { json["eatenAt"] = eatenAt }
+            return try JSONPatch.decode(Entry.self, from: json)
         }
 
         @Test func pickRows() async throws {

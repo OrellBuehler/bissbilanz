@@ -560,3 +560,84 @@ struct EatenAtStringTests {
         #expect(result == expected)
     }
 }
+
+@Suite("Clock Time Tests")
+struct ClockTimeTests {
+    private var zurich: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Zurich") ?? .gmt
+        return calendar
+    }
+
+    private func entry(eatenAt: String?, createdAt: String?, date: String? = "2026-06-10") throws -> Entry {
+        var json: [String: Any] = ["id": "e1", "mealType": "Breakfast", "servings": 1, "foodName": "Oats"]
+        if let date { json["date"] = date }
+        if let eatenAt { json["eatenAt"] = eatenAt }
+        if let createdAt { json["createdAt"] = createdAt }
+        return try JSONPatch.decode(Entry.self, from: json)
+    }
+
+    @Test("The clock time is 24-hour with two-digit hours, in the calendar's zone")
+    func clockTimeIs24Hour() throws {
+        let morning = try #require(DateFormatting.isoDateTime(from: "2026-06-10T05:07:00.000Z"))
+        let evening = try #require(DateFormatting.isoDateTime(from: "2026-06-10T19:45:30Z"))
+        let winter = try #require(DateFormatting.isoDateTime(from: "2026-01-15T22:05:00Z"))
+        #expect(DateFormatting.clockTime(from: morning, calendar: zurich) == "07:07")
+        #expect(DateFormatting.clockTime(from: evening, calendar: zurich) == "21:45")
+        #expect(DateFormatting.clockTime(from: winter, calendar: zurich) == "23:05")
+    }
+
+    @Test("An entry's time is when it was eaten, else when it was logged, else none")
+    func entryClockTime() throws {
+        let eaten = try entry(eatenAt: "2026-06-10T10:30:00.000Z", createdAt: "2026-06-10T15:00:00.000Z")
+        let logged = try entry(eatenAt: nil, createdAt: "2026-06-10T15:00:00.000Z")
+        let unknown = try entry(eatenAt: nil, createdAt: nil)
+        let garbage = try entry(eatenAt: "yesterday", createdAt: nil)
+        #expect(eaten.loggedClockTime(calendar: zurich) == "12:30")
+        #expect(logged.loggedClockTime(calendar: zurich) == "17:00")
+        #expect(unknown.loggedClockTime(calendar: zurich) == nil)
+        #expect(garbage.loggedClockTime(calendar: zurich) == nil)
+    }
+
+    @Test("A time on another day than the entry's, in the calendar's zone, is not shown")
+    func entryClockTimeOtherDay() throws {
+        let synced = try entry(eatenAt: "2026-06-11T06:00:00.000Z", createdAt: nil)
+        let lateNight = try entry(eatenAt: "2026-06-09T21:59:00Z", createdAt: nil)
+        let afterMidnight = try entry(eatenAt: "2026-06-09T22:30:00Z", createdAt: nil)
+        let filledInLater = try entry(eatenAt: nil, createdAt: "2026-06-12T19:00:00.000Z")
+        let undated = try entry(eatenAt: "2026-06-11T06:00:00.000Z", createdAt: nil, date: nil)
+        #expect(synced.loggedClockTime(calendar: zurich) == nil)
+        #expect(lateNight.loggedClockTime(calendar: zurich) == nil)
+        #expect(afterMidnight.loggedClockTime(calendar: zurich) == "00:30")
+        #expect(filledInLater.loggedClockTime(calendar: zurich) == nil)
+        #expect(undated.loggedClockTime(calendar: zurich) == "08:00")
+    }
+
+    @Test("The day of an instant is the calendar zone's, counted in the Gregorian calendar")
+    func isoDay() throws {
+        let instant = try #require(DateFormatting.isoDateTime(from: "2026-06-09T22:30:00Z"))
+        var japanese = Calendar(identifier: .japanese)
+        japanese.timeZone = zurich.timeZone
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        #expect(DateFormatting.isoDay(of: instant, calendar: zurich) == "2026-06-10")
+        #expect(DateFormatting.isoDay(of: instant, calendar: japanese) == "2026-06-10")
+        #expect(DateFormatting.isoDay(of: instant, calendar: utc) == "2026-06-09")
+    }
+
+    @Test("A create for today is stamped with the moment it was logged; other days and set times are kept")
+    func stampingEatenAt() throws {
+        let evening = try #require(DateFormatting.isoDateTime(from: "2026-06-10T21:30:00Z"))
+        let afterMidnight = try #require(DateFormatting.isoDateTime(from: "2026-06-10T22:30:00Z"))
+        let today = EntryCreate(foodId: "f1", mealType: "Dinner", servings: 1, date: "2026-06-10")
+        let tomorrow = EntryCreate(foodId: "f1", mealType: "Dinner", servings: 1, date: "2026-06-11")
+        let picked = EntryCreate(
+            foodId: "f1", mealType: "Dinner", servings: 1, date: "2026-06-10", eatenAt: "2026-06-10T17:00:00Z"
+        )
+        #expect(today.stampingEatenAt(at: evening, calendar: zurich).eatenAt == "2026-06-10T21:30:00Z")
+        #expect(tomorrow.stampingEatenAt(at: evening, calendar: zurich).eatenAt == nil)
+        #expect(today.stampingEatenAt(at: afterMidnight, calendar: zurich).eatenAt == nil)
+        #expect(tomorrow.stampingEatenAt(at: afterMidnight, calendar: zurich).eatenAt == "2026-06-10T22:30:00Z")
+        #expect(picked.stampingEatenAt(at: evening, calendar: zurich).eatenAt == "2026-06-10T17:00:00Z")
+    }
+}

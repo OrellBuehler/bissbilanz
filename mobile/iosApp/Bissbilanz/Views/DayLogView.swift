@@ -311,7 +311,7 @@ struct DayLogView: View {
 
     private func entryAccessibilityLabel(_ entry: Entry) -> String {
         var parts = [entry.displayName]
-        if let time = entry.loggedTimeString { parts.append(time) }
+        if let time = entry.loggedClockTime() { parts.append(time) }
         parts.append(MacroSpokenSummary.macros(
             calories: entry.totalCalories,
             protein: entry.totalProtein,
@@ -530,7 +530,7 @@ private struct DayLogEntryRow: View {
             carbs: entry.totalCarbs,
             fat: entry.totalFat
         )
-        guard let time = entry.loggedTimeString else { return macros }
+        guard let time = entry.loggedClockTime() else { return macros }
         return "\(time) \u{00B7} \(macros)"
     }
 

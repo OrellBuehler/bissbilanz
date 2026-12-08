@@ -35,6 +35,8 @@ struct ChatPendingMessage: Identifiable, Equatable {
     /// The last attempt failed after the request went out without an answer
     /// to read: the message may be on the server already.
     var mayHaveLanded = false
+    /// Sent by "Try again" (`ChatStore.retryAnswer`) rather than typed.
+    var isRetry = false
 }
 
 enum ChatDetailState: Equatable {
@@ -878,8 +880,43 @@ final class ChatStore {
     /// Shows the message at once and sends it. Online only: a failure stays on
     /// screen with a retry that reuses the same message id.
     func send(text: String, images: [UIImage], in conversationId: String, contextDate: String?) {
+        guard enqueue(text: text, images: images, in: conversationId, contextDate: contextDate) else { return }
+        setDraft("", for: conversationId)
+        attachmentDrafts[conversationId] = nil
+    }
+
+    /// "Try again" on the failed answer the chat ends with (`ChatRetry`): asks
+    /// in a message of its own, sent like any other, so a failed send of it
+    /// has the usual retry. The failed turn stays on the server with its
+    /// photos, so nothing is uploaded again, and the composer keeps its draft.
+    /// Checks the rule itself against the open conversation, so a tap that
+    /// arrives after a run started or a message went out does nothing.
+    func retryAnswer(in conversationId: String, contextDate: String?) {
+        guard openId == conversationId, let last = transcript.messages.last else { return }
+        let offers = ChatRetry.offersRetry(
+            last,
+            isLast: true,
+            run: transcript.activeRun,
+            hasPending: pending.contains { $0.conversationId == conversationId },
+            canSend: unavailableNotice == nil && detailState == .loaded,
+            userMessages: transcript.userMessageCount
+        )
+        guard offers else { return }
+        enqueue(text: L10n.chatRetryPrompt, images: [], in: conversationId, contextDate: contextDate, isRetry: true)
+    }
+
+    @discardableResult
+    private func enqueue(
+        text: String,
+        images: [UIImage],
+        in conversationId: String,
+        contextDate: String?,
+        isRetry: Bool = false
+    ) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !appMode.isLocal, !trimmed.isEmpty, ChatLimits.length(trimmed) <= ChatLimits.maxTextLength else { return }
+        guard !appMode.isLocal, !trimmed.isEmpty, ChatLimits.length(trimmed) <= ChatLimits.maxTextLength else {
+            return false
+        }
         let message = ChatPendingMessage(
             id: UUID(),
             messageId: UUID().uuidString.lowercased(),
@@ -892,13 +929,13 @@ final class ChatStore {
                 timezone: TimeZone.current.identifier,
                 locale: L10n.currentLocale.rawValue
             ),
-            state: .sending
+            state: .sending,
+            isRetry: isRetry
         )
         pending.append(message)
         notice = nil
-        setDraft("", for: conversationId)
-        attachmentDrafts[conversationId] = nil
         Task { await deliver(message.id) }
+        return true
     }
 
     func retry(_ localId: UUID) {
@@ -925,12 +962,18 @@ final class ChatStore {
     }
 
     /// A new chat that takes over a message a full chat refused, photos included.
+    /// A refused Try again hands over the question it stood for instead of
+    /// itself (its photos stay with the old chat).
     func moveToNewChat(_ localId: UUID) -> ChatRoute {
         guard let index = pending.firstIndex(where: { $0.id == localId }) else { return startNewChat() }
         let message = pending.remove(at: index)
-        let route = startNewChat(carrying: message.text)
-        setAttachments(message.images, for: route.id)
-        return route
+        guard message.isRetry else {
+            let route = startNewChat(carrying: message.text)
+            setAttachments(message.images, for: route.id)
+            return route
+        }
+        let question = openId == message.conversationId ? ChatRetry.question(in: transcript.messages) : nil
+        return startNewChat(carrying: question)
     }
 
     private func updatePending(_ localId: UUID, _ change: (inout ChatPendingMessage) -> Void) {

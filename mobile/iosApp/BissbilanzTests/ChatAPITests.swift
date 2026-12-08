@@ -506,6 +506,134 @@ struct ChatAPITests {
         #expect(store.transcript.messages.map(\.id) == [Fixture.userMessageId])
     }
 
+    @Test("Try again asks in a new message, once, and leaves the composer's draft and photos alone")
+    func retryAnswer() async throws {
+        let harness = try RepositoryHarness()
+        var failed = Fixture.finalMessage
+        failed.status = "failed"
+        failed.reason = "api_error"
+        harness.stub("GET", Self.detailPath, json: try Self.detail(messages: [Fixture.userMessage, failed], lastSeq: 13))
+        harness.stub("POST", Self.messagesPath, status: 202, json: try Self.accepted(runStatus: "completed"), delayMs: 200)
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        store.setDraft("half a thought", for: Self.conversationId)
+        store.setAttachments([UIImage()], for: Self.conversationId)
+
+        store.retryAnswer(in: Self.conversationId, contextDate: "2026-11-18")
+        store.retryAnswer(in: Self.conversationId, contextDate: "2026-11-18")
+        #expect(store.pending.count == 1)
+        await Self.waitUntil { store.pending.isEmpty }
+
+        let bodies = harness.recordedBodies("POST", Self.messagesPath)
+        #expect(bodies.count == 1)
+        let sent = try JSONDecoder().decode(ChatMessageCreate.self, from: try #require(bodies.first))
+        #expect(["Please try again.", "Bitte versuch es noch einmal."].contains(sent.text))
+        #expect(sent.imageFilenames == nil)
+        #expect(sent.context?.date == "2026-11-18")
+        #expect(sent.id != Fixture.userMessageId)
+        #expect(store.draft(for: Self.conversationId) == "half a thought")
+        #expect(store.attachments(for: Self.conversationId).count == 1)
+        #expect(harness.recordedRequests.filter { $0.hasPrefix("POST") } == ["POST \(Self.messagesPath)"])
+    }
+
+    private static var failedAnswer: ChatMessage {
+        var failed = Fixture.finalMessage
+        failed.status = "failed"
+        failed.reason = "api_error"
+        return failed
+    }
+
+    @Test("Try again does nothing while the chat's run is still active")
+    func retryAnswerWaitsForRun() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(
+            messages: [Fixture.userMessage, Self.failedAnswer],
+            lastSeq: 13,
+            activeRun: Fixture.run(status: "awaiting_confirmation")
+        ))
+        harness.stub("GET", Self.eventsPath, json: try Self.json(ChatEventsResponse(
+            events: [], nextAfter: 13, lastSeq: 13, hasMore: false, activeRun: Fixture.run(status: "awaiting_confirmation")
+        )))
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        #expect(store.transcript.isRunActive)
+
+        store.retryAnswer(in: Self.conversationId, contextDate: nil)
+        #expect(store.pending.isEmpty)
+        #expect(!harness.recordedRequests.contains("POST \(Self.messagesPath)"))
+    }
+
+    @Test("Try again does nothing while a message of the chat failed to send")
+    func retryAnswerWaitsForUnsent() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(
+            messages: [Fixture.userMessage, Self.failedAnswer], lastSeq: 13
+        ))
+        harness.stubError("POST", Self.messagesPath, code: .notConnectedToInternet)
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        store.send(text: "Hello", images: [], in: Self.conversationId, contextDate: nil)
+        await Self.waitUntil { store.pending.first?.state != .sending }
+        #expect(store.pending.first?.state == .failed(.offline))
+        let attempts = harness.recordedRequests.filter { $0 == "POST \(Self.messagesPath)" }.count
+
+        store.retryAnswer(in: Self.conversationId, contextDate: nil)
+        #expect(store.pending.count == 1)
+        #expect(store.pending.first?.text == "Hello")
+        #expect(harness.recordedRequests.filter { $0 == "POST \(Self.messagesPath)" }.count == attempts)
+    }
+
+    @Test("A chat that holds its 40 messages offers no Try again")
+    func retryAnswerFullChat() async throws {
+        let harness = try RepositoryHarness()
+        var messages: [ChatMessage] = []
+        for index in 0 ..< ChatLimits.maxUserMessagesPerConversation - 1 {
+            messages.append(ChatMessage(
+                id: "user-\(index)", conversationId: Self.conversationId, role: "user", status: "completed",
+                parts: [ChatMessagePart(type: "text", text: "Question \(index)")]
+            ))
+            messages.append(ChatMessage(
+                id: "answer-\(index)", conversationId: Self.conversationId, role: "assistant", status: "completed",
+                parts: [ChatMessagePart(type: "text", text: "Answer \(index)")]
+            ))
+        }
+        messages.append(Fixture.userMessage)
+        messages.append(Self.failedAnswer)
+        harness.stub("GET", Self.detailPath, json: try Self.detail(messages: messages, lastSeq: 13))
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        #expect(store.transcript.userMessageCount == ChatLimits.maxUserMessagesPerConversation)
+
+        store.retryAnswer(in: Self.conversationId, contextDate: nil)
+        #expect(store.pending.isEmpty)
+        #expect(!harness.recordedRequests.contains("POST \(Self.messagesPath)"))
+    }
+
+    @Test("A Try again a full chat refused hands the question, not itself, to a new chat")
+    func retryAnswerMovesQuestion() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(
+            messages: [Fixture.userMessage, Self.failedAnswer], lastSeq: 13
+        ))
+        harness.stub(
+            "POST", Self.messagesPath, status: 409,
+            json: #"{"error":"Too long","code":"conversation_too_long"}"#
+        )
+        let store = Self.store(harness)
+        await store.open(ChatRoute(id: Self.conversationId, isNew: false))
+        store.retryAnswer(in: Self.conversationId, contextDate: nil)
+        await Self.waitUntil { store.pending.first?.state != .sending }
+        let refused = try #require(store.pending.first)
+        #expect(refused.isRetry)
+        #expect(refused.state == .failed(.conversationTooLong))
+
+        let route = store.moveToNewChat(refused.id)
+        #expect(route.isNew)
+        #expect(store.draft(for: route.id) == "Log 150 g yogurt, delete the old one")
+        #expect(store.attachments(for: route.id).isEmpty)
+        #expect(store.pending.isEmpty)
+    }
+
     @Test("Only one message of a chat is on its way at a time")
     func isSending() async throws {
         let harness = try RepositoryHarness()

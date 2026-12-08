@@ -7,8 +7,9 @@ extension SnapshotTests {
     /// The assistant chat's transcript, light and dark: an answer after eleven
     /// lookups with its steps folded into one row (closed and opened) and the
     /// copy button under it, a one-step answer, an answer still looking things
-    /// up, one stopped during a step, and the closed row in German, where a
-    /// long step label gives way to "11 Schritte".
+    /// up, one stopped during a step, two failed answers of which only the last
+    /// offers Try again, and the closed row in German, where a long step label
+    /// gives way to "11 Schritte".
     @MainActor
     @Suite
     struct Chat {
@@ -31,6 +32,16 @@ extension SnapshotTests {
 
         @Test func stepsGerman() async throws {
             try await snapshotTranscript(Self.germanTurns, locale: .de, styles: [.light])
+        }
+
+        /// Two failed answers: only the one the chat ends with offers Try again.
+        @Test func failedRetry() async throws {
+            try await snapshotTranscript([
+                Self.question,
+                Self.failedAnswer("chat-failed-first"),
+                Self.user("chat-try-again", "Please try again."),
+                Self.failedAnswer("chat-failed-last"),
+            ])
         }
 
         private static var finishedTurns: [ChatMessage] {
@@ -110,6 +121,22 @@ extension SnapshotTests {
             )
         }
 
+        /// Steps, then a failure of the assistant service ("Something went
+        /// wrong. Try again."), as in the TestFlight report.
+        private static func failedAnswer(_ id: String) -> ChatMessage {
+            ChatMessage(
+                id: id,
+                role: "assistant",
+                status: "failed",
+                reason: "api_error",
+                parts: [
+                    step("list_entries", "Reading the diary"),
+                    step("search_foods", "Searching your foods"),
+                    step("search_foods", "Searching your foods"),
+                ]
+            )
+        }
+
         private static var germanTurns: [ChatMessage] {
             var parts = [
                 step("list_entries", "Lese das Tagebuch"),
@@ -156,6 +183,21 @@ extension SnapshotTests {
             return nil
         }
 
+        /// Try again as the conversation screen offers it, nothing running or
+        /// on its way.
+        private static func retry(_ message: ChatMessage, in messages: [ChatMessage]) -> (() -> Void)? {
+            let offers = ChatRetry.offersRetry(
+                message,
+                isLast: message.id == messages.last?.id,
+                run: nil,
+                hasPending: false,
+                canSend: true,
+                userMessages: messages.filter(\.isFromUser).count
+            )
+            guard offers else { return nil }
+            return {}
+        }
+
         /// The spinner of a running step is drawn as its still symbol: the
         /// real one never comes to rest.
         private func snapshotTranscript(
@@ -180,7 +222,8 @@ extension SnapshotTests {
                             message: message,
                             activity: message.id == streaming ? .streaming : .settled,
                             expandedSteps: .constant(expanded),
-                            onNewChat: {}
+                            onNewChat: {},
+                            onRetry: Self.retry(message, in: messages)
                         )
                     }
                 }

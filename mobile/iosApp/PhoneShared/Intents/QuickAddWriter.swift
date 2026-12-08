@@ -35,7 +35,7 @@ enum QuickAddWriter {
             mealType: meal.serverValue,
             servings: max(servings, 0.0001),
             date: DateFormatting.today
-        )
+        ).stampingEatenAt()
         let entry = EntryFactory.makeEntry(from: create, id: LocalStore.makeTempId(), food: food, recipe: nil)
         context.insert(LocalEntry(entry: entry, date: create.date))
 

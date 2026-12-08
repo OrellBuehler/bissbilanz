@@ -163,6 +163,37 @@ extension L10n {
         localized("chat_not_sent", en: "Not sent", de: "Nicht gesendet")
     }
 
+    static var chatTryAgain: String {
+        localized("chat_try_again", en: "Try again", de: "Noch einmal versuchen")
+    }
+
+    /// The failed answer's notice when its Try again button is beside it.
+    static var chatNoticeFailedShort: String {
+        localized("chat_notice_failed_short", en: "Something went wrong.", de: "Etwas ist schiefgelaufen.")
+    }
+
+    static var chatTryAgainHint: String {
+        localized(
+            "chat_try_again_hint",
+            en: "Sends a message asking the assistant to try again.",
+            de: "Sendet eine Nachricht, die den Assistenten bittet, es noch einmal zu versuchen."
+        )
+    }
+
+    /// The message "Try again" sends: what the assistant reads after the
+    /// failed turn, and what the transcript shows as the user's.
+    static var chatRetryPrompt: String {
+        chatRetryPromptText(in: currentLocale)
+    }
+
+    /// The same in a given language, to tell Try again's messages apart.
+    static func chatRetryPromptText(in locale: AppLocale) -> String {
+        switch locale {
+        case .en: "Please try again."
+        case .de: "Bitte versuch es noch einmal."
+        }
+    }
+
     static var chatCopy: String {
         localized("chat_copy", en: "Copy", de: "Kopieren")
     }

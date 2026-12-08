@@ -77,6 +77,11 @@ struct ChatTranscript: Equatable, Sendable {
         activeRun?.isActive == true
     }
 
+    /// Messages the user sent in this conversation, against its 40-message cap.
+    var userMessageCount: Int {
+        messages.filter(\.isFromUser).count
+    }
+
     /// Photos the user sent in this conversation, against its 20-photo cap.
     var userPhotoCount: Int {
         messages.filter(\.isFromUser).reduce(0) { count, message in
