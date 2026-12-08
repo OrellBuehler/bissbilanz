@@ -13,6 +13,7 @@ import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import com.bissbilanz.wear.screens.caloriesLeft
 import com.bissbilanz.wear.ui.WearLedger
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
@@ -81,6 +82,7 @@ class CalorieComplicationService : SuspendingComplicationDataSourceService() {
         macros: Macros,
     ): ComplicationData? {
         val text = resources.getString(R.string.kcal_value, consumed.roundToInt())
+        val over = goal > 0 && caloriesLeft(consumed, goal) < 0
         val description = PlainComplicationText.Builder(resources.getString(R.string.tab_today)).build()
         val tap = logScreenIntent()
         return when (type) {
@@ -107,7 +109,7 @@ class CalorieComplicationService : SuspendingComplicationDataSourceService() {
                     // source's colours: the accent, or the destructive tone once over the goal.
                     .setColorRamp(
                         ColorRamp(
-                            intArrayOf((if (goal > 0 && consumed > goal) WearLedger.destructive else WearLedger.accent).toArgb()),
+                            intArrayOf((if (over) WearLedger.destructive else WearLedger.accent).toArgb()),
                             false,
                         ),
                     ).setTapAction(tap)

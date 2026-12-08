@@ -31,6 +31,12 @@ data class TodayHero(
     val activityNote: Int?,
 )
 
+/** Calories left of [goal] the way Today counts them: both rounded half up first, negative when over. */
+fun caloriesLeft(
+    eaten: Double,
+    goal: Double,
+): Int = goal.roundToInt() - eaten.roundToInt()
+
 /** Mirrors todayHero in src/lib/utils/today-hero.ts; pinned by tests/fixtures/shared/today-hero.json. */
 fun todayHero(
     mode: String?,

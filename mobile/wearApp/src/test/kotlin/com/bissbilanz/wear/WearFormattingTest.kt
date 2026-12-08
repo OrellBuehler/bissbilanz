@@ -1,5 +1,6 @@
 package com.bissbilanz.wear
 
+import com.bissbilanz.wear.screens.caloriesLeft
 import com.bissbilanz.wear.screens.formatDelta
 import com.bissbilanz.wear.screens.formatHours
 import com.bissbilanz.wear.screens.formatKg
@@ -19,6 +20,13 @@ class WearFormattingTest {
     fun `progress clamps rather than overflowing the ring`() {
         assertEquals(1f, progress(value = 3000.0, goal = 2000.0))
         assertEquals(0.5f, progress(value = 1000.0, goal = 2000.0))
+    }
+
+    @Test
+    fun `calories left round eaten and goal before subtracting, as on the phone`() {
+        assertEquals(765, caloriesLeft(eaten = 1234.5, goal = 2000.0))
+        assertEquals(0, caloriesLeft(eaten = 2000.4, goal = 2000.0))
+        assertEquals(-1, caloriesLeft(eaten = 2000.5, goal = 2000.0))
     }
 
     @Test

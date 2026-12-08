@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -152,6 +154,7 @@ fun DashboardScreen(navController: NavController) {
     val adjustedGoals by viewModel.adjustedGoals.collectAsStateWithLifecycle()
 
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val heroFigure by viewModel.heroFigure.collectAsStateWithLifecycle()
     val appModeManager: AppModeManager = koinInject()
     val appMode by appModeManager.mode.collectAsStateWithLifecycle()
     val isLocalMode = appMode == AppMode.LOCAL
@@ -317,12 +320,13 @@ fun DashboardScreen(navController: NavController) {
                 TodayHeadline(
                     hero =
                         todayHero(
-                            mode = prefs?.todayHeroFigure,
+                            mode = heroFigure?.value,
                             eaten = totalCalories,
                             goal = effectiveGoals?.calorieGoal ?: DefaultGoals.CALORIES,
                             activityBonus = activityBonus,
                         ),
                     onSetGoal = { navController.openDestination(NavTabs.SETTINGS, barRoutes) },
+                    modifier = if (heroFigure == null) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
                 )
                 val activity = activityCalories
                 if (activity != null && activity > 0) {

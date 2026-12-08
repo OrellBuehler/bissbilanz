@@ -16,6 +16,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.Text
 import androidx.glance.unit.ColorProvider
+import com.bissbilanz.analytics.caloriesLeft
 import com.bissbilanz.android.R
 import com.bissbilanz.model.Goals
 import com.bissbilanz.model.MacroTotals
@@ -167,15 +168,16 @@ internal fun progressOf(
 
 /**
  * Today's headline in the app's terms: calories left of the (activity-adjusted) goal, or by
- * how much it is exceeded. The goal falls back to the app's default, as on Today.
+ * how much it is exceeded, counted as Today counts them ([caloriesLeft]). The goal falls back
+ * to the app's default, as on Today.
  */
 internal data class CaloriesLeft(
     val eaten: Double,
     val goal: Double,
 ) {
-    val left: Double get() = goal - eaten
+    val left: Int get() = caloriesLeft(eaten, goal)
     val over: Boolean get() = left < 0
-    val figure: String get() = kotlin.math.abs(left).formatAsInt()
+    val figure: String get() = kotlin.math.abs(left).toString()
     val progress: Float get() = progressOf(eaten, goal)
 
     companion object {

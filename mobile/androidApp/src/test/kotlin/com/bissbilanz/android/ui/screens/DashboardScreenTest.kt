@@ -201,6 +201,27 @@ class DashboardScreenTest {
     }
 
     @Test
+    fun theBigNumberWaitsForTheCachedPreferences() {
+        val cache = MutableSharedFlow<Preferences?>(replay = 1)
+        every { prefsRepo.preferences() } returns cache
+
+        composeTestRule.setContent {
+            BissbilanzTheme {
+                val navController = TestNavHostController(ApplicationProvider.getApplicationContext())
+                DashboardScreen(navController)
+            }
+        }
+
+        composeTestRule.onNodeWithText("kcal left").assertDoesNotExist()
+        composeTestRule.onNodeWithText("2000 goal").assertDoesNotExist()
+
+        cache.tryEmit(preferences(todayHeroFigure = "budget"))
+
+        composeTestRule.onNodeWithText("kcal budget", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("kcal left", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun displaysEmptyStateCopyButton() {
         composeTestRule.setContent {
             BissbilanzTheme {

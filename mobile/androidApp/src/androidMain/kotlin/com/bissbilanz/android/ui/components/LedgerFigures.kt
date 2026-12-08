@@ -79,7 +79,8 @@ fun HeroFigure(
 
 /**
  * Today's headline: the [HeroFigure], a 6dp progress bar (hairline track, accent fill) and a
- * 13sp caption line with [leftCaption] and [rightCaption] ("2001 eaten" / "2200 goal").
+ * 13sp caption line with [leftCaption] and [rightCaption] ("2001 eaten" / "2200 goal"),
+ * their numbers in mono.
  */
 @Composable
 fun HeroNumberBlock(
@@ -108,8 +109,18 @@ fun HeroNumberBlock(
                 },
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(leftCaption, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
-            Text(rightCaption, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
+            Text(
+                buildAnnotatedString { appendWithMonoNumbers(leftCaption) },
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                maxLines = 1,
+            )
+            Text(
+                buildAnnotatedString { appendWithMonoNumbers(rightCaption) },
+                style = Ledger.type.label,
+                color = Ledger.colors.secondary,
+                maxLines = 1,
+            )
         }
     }
 }
