@@ -150,7 +150,7 @@ Order of operations: first round the day's calories and its activity-adjusted ca
 - The figure and its label are read together by assistive tech; the bar is "Calories eaten against the goal", "E of G kcal".
 - For the app ports: the local-data migrators (iOS `LocalDataMigrator`, Kotlin `LocalDataMigrator`) send the field only when it was set locally, like `biologicalSex`, or signing in resets the account's choice; Android `PreferencesRepository.applyUpdate` must copy it into the cached preferences.
 
-One rule: `todayHero` in `$lib/utils/today-hero.ts`, pinned by `tests/fixtures/shared/today-hero.json` (Kotlin and Swift add themselves to its `implementations` when they adopt it).
+One rule: `todayHero` in `$lib/utils/today-hero.ts` and its Swift port `TodayHero.resolve` (`Bissbilanz/Views/Dashboard/TodayHero.swift`), pinned by `tests/fixtures/shared/today-hero.json` (Kotlin adds itself to its `implementations` when it adopts it).
 
 ### Remaining budget suggestions
 

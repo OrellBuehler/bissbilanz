@@ -546,6 +546,9 @@ struct LedgerHeroNumber: View {
     var barTint: Color = Ledger.accent
     var leadingCaption: String?
     var trailingCaption: String?
+    /// Read for the bar, which is otherwise hidden from VoiceOver.
+    var progressLabel: String?
+    var progressValue: String?
 
     @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
@@ -568,7 +571,13 @@ struct LedgerHeroNumber: View {
                     .layoutPriority(1)
             }
             .accessibilityElement(children: .combine)
-            if let progress {
+            if let progress, let progressLabel {
+                LedgerBar(value: progress, tint: barTint, height: 6)
+                    .accessibilityRepresentation {
+                        Text(progressLabel)
+                            .accessibilityValue(progressValue ?? "")
+                    }
+            } else if let progress {
                 LedgerBar(value: progress, tint: barTint, height: 6)
             }
             if leadingCaption != nil || trailingCaption != nil {

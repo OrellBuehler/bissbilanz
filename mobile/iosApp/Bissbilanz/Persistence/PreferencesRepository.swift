@@ -114,9 +114,15 @@ final class PreferencesRepository {
         }
         merged.showDayPropertiesWidget = merged.showWaterWidget || merged.showActivityWidget || merged.showNotesWidget
         upsert(merged)
-        save()
+        save(refreshingWidgets: Self.affectsWidgets(patch))
         syncManager.enqueue(.updatePreferences(body: update))
         return merged
+    }
+
+    /// Today's big number is the app's alone: the widgets and the watch keep
+    /// showing calories left, so a patch of only that key leaves them be.
+    nonisolated static func affectsWidgets(_ patch: [String: Any]) -> Bool {
+        patch.keys.contains { $0 != "todayHeroFigure" }
     }
 
     // MARK: - Store helpers
@@ -136,11 +142,12 @@ final class PreferencesRepository {
         }
     }
 
-    private func save() {
+    private func save(refreshingWidgets: Bool = true) {
         context.saveReportingFailure("PreferencesRepository.save")
         // A preferences change can affect the widget snapshot directly (e.g.
         // `activityGoalAdjustment`/`activityCreditPercent` change the goal a
         // ring is drawn against), so refresh it like the other repositories do.
+        guard refreshingWidgets else { return }
         WidgetSnapshotWriter.scheduleUpdate(context: context)
     }
 }

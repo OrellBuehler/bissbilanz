@@ -349,6 +349,33 @@ struct LocalizationTests {
         #expect(NutrientCatalog.all.first { $0.key == "sodium" }?.label == "Sodium")
         #expect(NutrientCatalog.categories.map(\.title).first == "Fat Breakdown")
     }
+
+    @Test("Today's big number reads as on the web in both languages")
+    func todayHeroWording() {
+        let savedLocale = L10n.currentLocale
+        defer { L10n.currentLocale = savedLocale }
+
+        L10n.currentLocale = .en
+        #expect(TodayHeroNumber.unit(.left) == "kcal left")
+        #expect(TodayHeroNumber.unit(.over) == "kcal over")
+        #expect(TodayHeroNumber.unit(.eaten) == "kcal eaten")
+        #expect(TodayHeroNumber.unit(.budget) == "kcal budget")
+        #expect(TodayHeroNumber.unit(.kcal) == "kcal")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .eaten, value: 1235)) == "1235 eaten")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .left, value: 765)) == "765 left")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .over, value: 350)) == "350 over")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .goal, value: 2000)) == "2000 goal")
+
+        L10n.currentLocale = .de
+        #expect(TodayHeroNumber.unit(.left) == "kcal übrig")
+        #expect(TodayHeroNumber.unit(.over) == "kcal zu viel")
+        #expect(TodayHeroNumber.unit(.eaten) == "kcal gegessen")
+        #expect(TodayHeroNumber.unit(.budget) == "kcal Budget")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .eaten, value: 1235)) == "1235 gegessen")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .left, value: 765)) == "765 übrig")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .over, value: 350)) == "350 zu viel")
+        #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .goal, value: 2000)) == "Ziel 2000")
+    }
 }
 
 @Suite("JSON Encoding Tests")

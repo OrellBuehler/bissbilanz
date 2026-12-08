@@ -28,6 +28,8 @@ struct DayLogView: View {
     @State private var goals: Goals = .defaults
     /// The kcal the day's activity added to its calorie goal (0 without).
     @State private var activityBonus = 0
+    /// The `todayHeroFigure` preference, which picks the headline's figure.
+    @State private var heroFigure: String?
     @State private var isLoading = true
     @State private var error: Error?
     @State private var showFoodSearch = false
@@ -178,7 +180,7 @@ struct DayLogView: View {
     private var emptyView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus)
+                DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus, heroFigure: heroFigure)
                 LedgerEmptyState(title: L10n.noEntries, message: L10n.noEntriesYet) {
                     HStack(spacing: 10) {
                         Button {
@@ -226,7 +228,7 @@ struct DayLogView: View {
 
     private var entryListContent: some View {
         List {
-            DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus)
+            DayLogTotals(totals: totals, goals: goals, activityBonus: activityBonus, heroFigure: heroFigure)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
                 .ledgerListRow()
@@ -362,6 +364,7 @@ struct DayLogView: View {
         )
         goals = adjusted.goals
         activityBonus = adjusted.activityBonus
+        heroFigure = preferences.todayHeroFigure
     }
 
     private func loadEntries(showSpinner: Bool = false) async {
@@ -445,31 +448,26 @@ private struct DayLogToolbarActions: View {
     }
 }
 
-/// The day's calories as a figure in accent with the goal bar under it ("355
-/// kcal left" / "2200 goal"), what the day's activity added to that goal
-/// ("+160 kcal from workouts", as on Today), then the macro columns against
-/// their goals — the Today headline at the size of a section.
+/// The day's figure as Today picks it (`todayHeroFigure`) over the goal bar
+/// with the other two figures under it, what the day's activity added to that
+/// goal ("+160 kcal from workouts", as on Today), then the macro columns
+/// against their goals — the Today headline at the size of a section.
 private struct DayLogTotals: View {
     let totals: DashboardTotals
     let goals: Goals
     let activityBonus: Int
-
-    private var left: Double {
-        goals.calorieGoal - totals.calories
-    }
+    let heroFigure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            LedgerHeroNumber(
-                value: MacroFormat.kcal(totals.calories),
-                unit: "kcal",
-                type: .figure,
-                progress: goals.calorieGoal > 0 ? totals.calories / goals.calorieGoal : 0,
-                barTint: left < 0 ? Ledger.destructive : Ledger.accent,
-                leadingCaption: left < 0
-                    ? L10n.ledgerKcalOverAmount(MacroFormat.kcal(-left))
-                    : L10n.ledgerKcalLeftAmount(MacroFormat.kcal(left)),
-                trailingCaption: L10n.ledgerGoal(MacroFormat.kcal(goals.calorieGoal))
+            TodayHeroNumber(
+                hero: TodayHero.resolve(
+                    mode: heroFigure,
+                    eaten: totals.calories,
+                    goal: goals.calorieGoal,
+                    activityBonus: activityBonus
+                ),
+                type: .figure
             )
             if activityBonus > 0 {
                 Text(L10n.daySummaryActivityBonus(activityBonus))

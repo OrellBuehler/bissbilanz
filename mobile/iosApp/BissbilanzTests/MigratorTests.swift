@@ -177,6 +177,43 @@ struct MigratorTests {
         #expect(harness.supplementRepository.loggedSupplementIds(date: "2026-06-01") == ["s-server"])
     }
 
+    @Test("First sign-in sends today's big number only when it was chosen on the device")
+    func preferencesUploadSendsTodayHeroFigureOnlyWhenSet() throws {
+        var chosen = Preferences.defaults
+        chosen.todayHeroFigure = "eaten"
+        #expect(LocalDataMigrator.preferencesUpdate(from: chosen).todayHeroFigure == "eaten")
+
+        #expect(LocalDataMigrator.preferencesUpdate(from: .defaults).todayHeroFigure == nil)
+        let unset = try #require(
+            JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(LocalDataMigrator.preferencesUpdate(from: .defaults))
+            ) as? [String: Any]
+        )
+        #expect(unset["todayHeroFigure"] == nil)
+
+        var unknown = Preferences.defaults
+        unknown.todayHeroFigure = "zz_future_value"
+        #expect(LocalDataMigrator.preferencesUpdate(from: unknown).todayHeroFigure == nil)
+    }
+
+    @Test("The migration's preferences upload carries the device's big number")
+    func migrateUploadsTodayHeroFigure() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        preferences.todayHeroFigure = "budget"
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["todayHeroFigure"] as? String == "budget")
+    }
+
     @Test("Non-temp leftovers are normalized to temp ids and uploaded")
     func normalizationRekeysServerLeftovers() async throws {
         let harness = try RepositoryHarness(mode: .local)

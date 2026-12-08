@@ -721,6 +721,11 @@ final class LocalDataMigrator {
         update.waterGoalMl = preferences.waterGoalMl
         update.activityGoalAdjustment = preferences.activityGoalAdjustment
         update.activityCreditPercent = preferences.activityCreditPercent
+        // Like biologicalSex: an unset choice leaves the account's own, and the
+        // server takes only the values this build knows.
+        if let figure = preferences.todayHeroFigure.flatMap(TodayHeroFigure.init(rawValue:)) {
+            update.todayHeroFigure = figure.rawValue
+        }
         return update
     }
 

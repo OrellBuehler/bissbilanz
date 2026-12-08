@@ -173,6 +173,7 @@ struct SettingsPersonalizationSection: View {
     var body: some View {
         LedgerFormSection(L10n.settingsSectionPersonalization, endsOnRow: true) {
             SettingsTabsLink()
+            SettingsTodayFigurePicker(preferences: $preferences)
             SettingNavRow(L10n.dashboardLayout) {
                 DashboardLayoutView()
             }
@@ -210,6 +211,53 @@ private struct SettingsTabsLink: View {
     var body: some View {
         SettingNavRow(L10n.navigationTabs, value: selectedTabNames) {
             TabSelectionView()
+        }
+    }
+}
+
+/// The big number on Today (`todayHeroFigure`), synced with the account.
+private struct SettingsTodayFigurePicker: View {
+    @Environment(PreferencesRepository.self) private var preferencesRepository
+    @Binding var preferences: Preferences
+
+    private var figure: TodayHeroFigure {
+        TodayHeroFigure(stored: preferences.todayHeroFigure)
+    }
+
+    var body: some View {
+        LedgerChoiceRow(
+            L10n.ledgerSettingsTodayFigure,
+            supportingText: L10n.ledgerSettingsTodayFigureDesc,
+            selection: Binding(
+                get: { figure },
+                set: { newValue in
+                    Task { await save(newValue) }
+                }
+            ),
+            valueLabel: Self.label(figure)
+        ) {
+            ForEach(TodayHeroFigure.allCases, id: \.self) { option in
+                Text(Self.label(option)).tag(option)
+            }
+        }
+    }
+
+    private func save(_ figure: TodayHeroFigure) async {
+        var update = PreferencesUpdate()
+        update.todayHeroFigure = figure.rawValue
+        do {
+            preferences = try await preferencesRepository.update(update)
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "SettingsTodayFigurePicker.save"])
+            preferences = preferencesRepository.preferences() ?? .defaults
+        }
+    }
+
+    private nonisolated static func label(_ figure: TodayHeroFigure) -> String {
+        switch figure {
+        case .remaining: L10n.ledgerSettingsTodayFigureRemaining
+        case .eaten: L10n.ledgerSettingsTodayFigureEaten
+        case .budget: L10n.ledgerSettingsTodayFigureBudget
         }
     }
 }
