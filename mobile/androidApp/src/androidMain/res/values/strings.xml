@@ -876,6 +876,7 @@
     <string name="food_search_swiss_values_from">Values from the %1$s:</string>
     <string name="food_search_swiss_open_source">Open %1$s</string>
     <string name="food_search_swiss_add_failed">Could not add this food from the Swiss Food Composition Database.</string>
+    <string name="food_search_swiss_adding">Adding %1$s…</string>
     <string name="food_search_tab_recent">Recent</string>
     <string name="food_search_tab_all">All</string>
     <string name="food_search_tab_favorites">Favorites</string>

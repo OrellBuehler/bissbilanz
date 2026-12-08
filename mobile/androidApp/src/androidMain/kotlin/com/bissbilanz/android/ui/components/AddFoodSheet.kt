@@ -839,6 +839,7 @@ private fun SwissPick(
             product = product,
             onClick = { picker.onExpand(key) },
             enabled = resolvingId == null,
+            busy = resolvingId == product.id,
             onAdd = { onAdd(1.0) },
             addDescription = stringResource(R.string.log_food_fits_add, amountFor(1.0), product.name),
         )

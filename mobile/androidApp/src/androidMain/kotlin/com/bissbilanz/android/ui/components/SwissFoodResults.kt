@@ -1,15 +1,18 @@
 package com.bissbilanz.android.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -63,17 +66,22 @@ fun LazyListScope.swissFoodsSection(
     }
 }
 
-/** A Swiss hit as a picker row: name over the macro line per 100 g, mono calories. */
+/**
+ * A Swiss hit as a picker row: name over the macro line per 100 g, mono calories. While [busy]
+ * (the hit is being added) a spinner takes the place of the "+".
+ */
 @Composable
 fun SwissFoodListItem(
     product: SwissFoodProduct,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    busy: Boolean = false,
     onAdd: (() -> Unit)? = null,
     addDescription: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val adding = stringResource(R.string.food_search_swiss_adding, product.name)
     LedgerPickRow(
         name = product.name,
         meta = macroLine(product.protein, product.carbs, product.fat),
@@ -82,7 +90,19 @@ fun SwissFoodListItem(
         enabled = enabled,
         onAdd = onAdd,
         addDescription = addDescription,
-        trailing = trailing,
+        trailing =
+            if (busy) {
+                {
+                    Box(
+                        modifier = Modifier.size(Dimens.TouchTarget).semantics { contentDescription = adding },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        InlineSpinner(color = Ledger.colors.accent, size = 22.dp)
+                    }
+                }
+            } else {
+                trailing
+            },
         modifier = modifier,
     )
 }

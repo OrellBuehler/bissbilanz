@@ -195,6 +195,7 @@ fun FoodPickerSheet(
                                         product = product,
                                         onClick = { viewModel.selectSwissProduct(product, onFoodSelected) },
                                         enabled = resolvingSwissId == null,
+                                        busy = resolvingSwissId == product.id,
                                         trailing = { PickRowAddMark() },
                                     )
                                 }

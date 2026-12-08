@@ -874,6 +874,7 @@
     <string name="food_search_swiss_values_from">Werte aus der %1$s:</string>
     <string name="food_search_swiss_open_source">%1$s öffnen</string>
     <string name="food_search_swiss_add_failed">Lebensmittel konnte nicht aus der Schweizer Nährwertdatenbank hinzugefügt werden.</string>
+    <string name="food_search_swiss_adding">%1$s wird hinzugefügt…</string>
     <string name="food_search_tab_recent">Zuletzt</string>
     <string name="food_search_tab_all">Alle</string>
     <string name="food_search_tab_favorites">Favoriten</string>

@@ -3,7 +3,10 @@ package com.bissbilanz.android.ui.components
 import android.app.Application
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.bissbilanz.ErrorReporter
@@ -17,6 +20,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
@@ -151,6 +155,33 @@ class FoodPickerSheetTest {
         searchSettles()
 
         assertEquals("swiss", picked?.id)
+    }
+
+    @Test
+    fun whileAHitIsAdoptedItShowsSoAndNoHitCanBePicked() {
+        coEvery { foodRepo.searchSwissFoods("apple", any()) } returns
+            listOf(swissProduct(), swissProduct(id = "291", name = "Apple, dried"))
+        val gate = CompletableDeferred<Food?>()
+        coEvery { foodRepo.adoptSwissFood("290", "en") } coAnswers { gate.await() }
+        var picked: Food? = null
+        composeTestRule.setContent {
+            FoodPickerSheet(title = "Pick food", initialQuery = "apple", onDismiss = {}, onFoodSelected = { picked = it })
+        }
+        searchSettles()
+
+        composeTestRule.onNodeWithText("Apple, raw").performClick()
+        searchSettles()
+
+        composeTestRule.onNodeWithContentDescription("Adding Apple, raw…").assertExists()
+        composeTestRule.onNodeWithText("Apple, raw").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Apple, dried").assertIsNotEnabled()
+
+        gate.complete(food("swiss", "Apple, raw"))
+        searchSettles()
+
+        assertEquals("swiss", picked?.id)
+        composeTestRule.onNodeWithContentDescription("Adding Apple, raw…").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Apple, dried").assertIsEnabled()
     }
 
     @Test
