@@ -32,7 +32,7 @@
     </plurals>
     <string name="insights_eating_window_figure_label">h avg eating window</string>
     <string name="insights_meal_hours_description">Meals by hour of the day, most around %1$d:00</string>
-    <string name="insights_adequacy_figure_label" formatted="false">nutrients at 80% or more</string>
+    <string name="insights_adequacy_figure_label">nutrients likely adequate</string>
     <string name="insights_of_days">share of days</string>
 
     <!-- Sleep -->
