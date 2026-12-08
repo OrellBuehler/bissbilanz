@@ -1336,6 +1336,18 @@ describe('create_food checks the serving against the Open Food Facts product it 
 		expect(result.body.error).toContain('multiply them by servingSize');
 	});
 
+	test('a swissFoodId does not turn off the value check: a barcode food takes nothing from it', async () => {
+		const ctx = await withTea(
+			makeCtx({ ...assistant(), swissRecords: new Map([[290, SWISS_EGG]]) })
+		);
+		const result = await parsed(
+			runTaskTool('create_food', tea({ calories: 18, carbs: 4.4, swissFoodId: 290 }), ctx)
+		);
+		expect(result.isError).toBe(true);
+		expect(result.body.error).toContain('calories');
+		expect(h.handleCreateFood).not.toHaveBeenCalled();
+	});
+
 	test('does not check a food whose barcode the model did not look up', async () => {
 		const result = await parsed(
 			runTaskTool('create_food', tea({ servingUnit: 'g', servingSize: 100 }), makeCtx(assistant()))
@@ -1556,9 +1568,45 @@ describe('create_food with a Swiss Food Composition Database record', () => {
 		});
 	});
 
-	test('a brand the model names stays', async () => {
-		await runTaskTool('create_food', eggInput({ brand: 'Hofladen' }), ctxWithEgg());
-		expect(h.handleCreateFood.mock.calls[0]![1].brand).toBe('Hofladen');
+	test('a branded food keeps its own values: nothing is filled or recorded, and the result says so', async () => {
+		const result = await parsed(
+			runTaskTool('create_food', eggInput({ brand: 'Hofladen' }), ctxWithEgg())
+		);
+		const payload = h.handleCreateFood.mock.calls[0]![1];
+		expect(payload.brand).toBe('Hofladen');
+		expect(payload).toMatchObject({ sodium: 80 });
+		expect(payload).not.toHaveProperty('vitaminB12');
+		expect(h.recordSwissMatch).not.toHaveBeenCalled();
+		expect(result.body).not.toHaveProperty('nutrientSource');
+		expect(result.body.swissNotApplied).toBe(
+			'A branded food keeps its label values. Nothing was filled from swissFoodId 290: the food keeps the values you passed.'
+		);
+	});
+
+	test('the source as brand, in either language, is no brand of its own', async () => {
+		await runTaskTool(
+			'create_food',
+			eggInput({ brand: 'Swiss Food Composition Database, FSVO' }),
+			ctxWithEgg()
+		);
+		const payload = h.handleCreateFood.mock.calls[0]![1];
+		expect(payload).toMatchObject({
+			brand: 'Swiss Food Composition Database, FSVO',
+			vitaminB12: 0.786
+		});
+		expect(h.recordSwissMatch).toHaveBeenCalledWith(FOOD_ID, 290);
+	});
+
+	test('a food with a barcode keeps its own values, even with a record this task did not search', async () => {
+		const result = await parsed(
+			runTaskTool('create_food', eggInput({ barcode: '7610000000000' }), makeCtx())
+		);
+		expect(result.isError).toBe(false);
+		const payload = h.handleCreateFood.mock.calls[0]![1];
+		expect(payload).not.toHaveProperty('vitaminB12');
+		expect(payload.brand ?? null).toBeNull();
+		expect(result.body.swissNotApplied).toContain('A food with a barcode is a packaged product');
+		expect(h.recordSwissMatch).not.toHaveBeenCalled();
 	});
 
 	test('review mode stages the filled food and records nothing yet', async () => {

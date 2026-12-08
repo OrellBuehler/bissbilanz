@@ -140,39 +140,35 @@ async function offStep(
 	}
 }
 
-const swissOutcome = (result: SwissEnrichOutcome): ProcessedFood => {
-	if (result.status === 'unavailable') {
-		return { outcome: 'failed', cause: { reason: 'swiss_unavailable' } };
-	}
-	if (result.status === 'gone') return { outcome: 'skipped' };
-	return { outcome: result.status };
-};
+type RunState = { lang: SwissLang; swissPaused: boolean };
 
 /**
- * The Swiss Food Composition Database first, for a generic food, then Open
- * Food Facts for a barcode. A food both are due for counts as updated when
- * either filled something in; a Swiss outage is left for the next run and
- * does not fail a food Open Food Facts answered for.
+ * A generic food is matched with the Swiss Food Composition Database, a
+ * barcode food looked up in Open Food Facts. Once the Swiss database cannot
+ * be reached or refuses more lookups, the rest of the run leaves it out: its
+ * foods count as skipped, not failed, and stay candidates for the next run.
  */
 async function processFood(
 	userId: string,
 	food: EnrichmentCandidate,
-	lang: SwissLang,
+	run: RunState,
 	signal: AbortSignal
 ): Promise<ProcessedFood | null> {
-	let swiss: ProcessedFood | null = null;
-	if (food.swiss) {
-		const result = await swissStep(userId, food, lang, signal);
-		if (!result) return null;
-		if ('outcome' in result) swiss = result;
-		else if (result.status === 'gone') return { outcome: 'skipped' };
-		else swiss = swissOutcome(result);
+	if (food.off) return offStep(userId, food, signal);
+	if (!food.swiss || run.swissPaused) return { outcome: 'skipped' };
+	const result = await swissStep(userId, food, run.lang, signal);
+	if (!result || 'outcome' in result) return result;
+	if (result.status === 'unavailable') {
+		run.swissPaused = true;
+		Sentry.addBreadcrumb({
+			category: 'food-enrichment',
+			level: 'warning',
+			message: 'Swiss Food Composition Database unavailable: the run goes on without it',
+			data: { foodId: food.id }
+		});
+		return { outcome: 'skipped' };
 	}
-	if (!food.off) return swiss ?? { outcome: 'skipped' };
-	const off = await offStep(userId, food, signal);
-	if (!off) return null;
-	if (off.outcome !== 'failed' && swiss?.outcome === 'updated') return { outcome: 'updated' };
-	return off;
+	return { outcome: result.status === 'gone' ? 'skipped' : result.status };
 }
 
 export async function runEnrichmentJob(userId: string, signal: AbortSignal): Promise<void> {
@@ -180,7 +176,7 @@ export async function runEnrichmentJob(userId: string, signal: AbortSignal): Pro
 	if (!job) return;
 	let cursor = job.cursor;
 	let consecutiveFailures = 0;
-	const lang = await userSwissLang(userId);
+	const run: RunState = { lang: await userSwissLang(userId), swissPaused: false };
 	for (;;) {
 		const batch = await nextEnrichmentCandidates(userId, cursor, BATCH_SIZE);
 		if (batch.length === 0) {
@@ -188,7 +184,7 @@ export async function runEnrichmentJob(userId: string, signal: AbortSignal): Pro
 			return;
 		}
 		for (const food of batch) {
-			const processed = await processFood(userId, food, lang, signal);
+			const processed = await processFood(userId, food, run, signal);
 			if (!processed) {
 				await releaseEnrichmentLease(userId, instanceId);
 				return;

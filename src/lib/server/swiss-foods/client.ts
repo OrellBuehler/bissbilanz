@@ -7,6 +7,7 @@ import type { SwissSearchHit } from '$lib/server/schema';
 import {
 	mapSwissDetail,
 	swissDetailSchema,
+	swissListRowSchema,
 	swissListSchema,
 	toSearchHits,
 	type SwissFoodRecord
@@ -44,7 +45,7 @@ export class SwissFoodDatabaseError extends Error {
 export type SwissLang = 'de' | 'en';
 
 export type SwissFoodClient = {
-	/** Every food whose name contains the query, in the API's (alphabetical) order. */
+	/** Every food whose name or a synonym contains the query, in the API's (alphabetical) order. */
 	listFoods(query: string, lang: SwissLang, signal?: AbortSignal): Promise<SwissSearchHit[]>;
 	/** The full record of one food; null when the API has no record with this DBID. */
 	foodDetail(dbid: number, lang: SwissLang, signal?: AbortSignal): Promise<SwissFoodRecord | null>;
@@ -145,12 +146,10 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 		}
 	}
 
-	function parse<T>(schema: z.ZodType<T>, body: unknown, path: string): T {
-		const parsed = schema.safeParse(body);
-		if (parsed.success) return parsed.data;
-		const issues = parsed.error.issues
-			.slice(0, 5)
-			.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.code}`);
+	const describeIssues = (error: z.ZodError) =>
+		error.issues.slice(0, 5).map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.code}`);
+
+	function drift(path: string, issues: string[]): never {
 		reportOnce(`drift:${path.split('?')[0]?.replace(/\d+/g, ':id')}:${issues.join('|')}`, () =>
 			Sentry.captureMessage('Swiss Food Composition Database answered in an unexpected shape', {
 				level: 'warning',
@@ -161,12 +160,45 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 		throw new SwissFoodDatabaseError('unavailable');
 	}
 
+	function parse<T>(schema: z.ZodType<T>, body: unknown, path: string): T {
+		const parsed = schema.safeParse(body);
+		if (parsed.success) return parsed.data;
+		return drift(path, describeIssues(parsed.error));
+	}
+
+	/** The rows that can be read; a few unreadable ones are dropped, a list of only those is drift. */
+	function listRows(body: unknown, path: string) {
+		const rows = parse(swissListSchema, body, path).map((row) => swissListRowSchema.safeParse(row));
+		const valid = rows.flatMap((row) => (row.success ? [row.data] : []));
+		const bad = rows.flatMap((row) => (row.success ? [] : describeIssues(row.error)));
+		if (bad.length === 0) return valid;
+		const issues = [...new Set(bad)].slice(0, 5);
+		if (valid.length === 0) return drift(path, issues);
+		Sentry.addBreadcrumb({
+			category: 'swiss-foods',
+			level: 'warning',
+			message: 'Swiss Food Composition Database list rows dropped',
+			data: { path, dropped: rows.length - valid.length, issues }
+		});
+		return valid;
+	}
+
 	return {
 		async listFoods(query, lang, signal) {
 			const params = new URLSearchParams({ search: query, lang, limit: String(LIST_LIMIT) });
 			const path = `/foods?${params}`;
 			const body = await request(path, signal);
-			return body === null ? [] : toSearchHits(parse(swissListSchema, body, path));
+			// No match is an empty list; a 404 means the search itself is gone.
+			if (body === null) {
+				reportOnce('status:404:/foods', () =>
+					Sentry.captureException(
+						new Error('Swiss Food Composition Database answered 404 to a search'),
+						{ tags: { job: 'swiss-foods' }, extra: { path } }
+					)
+				);
+				throw new SwissFoodDatabaseError('unavailable');
+			}
+			return toSearchHits(listRows(body, path));
 		},
 		async foodDetail(dbid, lang, signal) {
 			const path = `/food/${dbid}?lang=${lang}`;

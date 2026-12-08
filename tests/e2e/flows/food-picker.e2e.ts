@@ -114,3 +114,59 @@ test('a search lists own foods, then the Swiss Food Composition Database, then O
 	expect(at('Apple, raw')).toBeLessThan(at('From catalog'));
 	expect(at('From catalog')).toBeLessThan(at('Apple juice'));
 });
+
+test('the "+" of a Swiss food copies it into the foods and logs it', async ({ page }) => {
+	const egg = {
+		name: 'Egg, whole, raw',
+		brand: 'Swiss Food Composition Database, FSVO',
+		servingSize: 100,
+		servingUnit: 'g',
+		calories: 140,
+		protein: 12.6,
+		carbs: 0.3,
+		fat: 9.8,
+		fiber: 0
+	};
+	await page.route(
+		(url) => url.pathname === '/api/swiss-foods/search',
+		(route) =>
+			route.fulfill({
+				json: {
+					results: [
+						{
+							id: '290',
+							...egg,
+							category: 'Eggs',
+							generic: true,
+							language: 'en',
+							sourceName: egg.brand,
+							sourceUrl: 'https://naehrwertdaten.ch'
+						}
+					],
+					unavailable: false
+				}
+			})
+	);
+	// The server would read the record from the database live; this creates the copy it would.
+	const saves: string[] = [];
+	await page.route(
+		(url) => url.pathname.startsWith('/api/swiss-foods/290/'),
+		async (route) => {
+			const url = new URL(route.request().url());
+			saves.push(`${route.request().method()} ${url.pathname}${url.search}`);
+			const created = await page.evaluate(async (body) => {
+				const response = await fetch('/api/foods', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				});
+				return { status: response.status, json: await response.json() };
+			}, egg);
+			await route.fulfill(created);
+		}
+	);
+	await page.getByPlaceholder('Search foods...').fill('egg');
+	await page.getByRole('button', { name: 'Add one serving of Egg, whole, raw' }).click();
+	await expect(page.getByText('Egg, whole, raw added to Lunch')).toBeVisible();
+	expect(saves).toEqual(['POST /api/swiss-foods/290/save?lang=en']);
+});

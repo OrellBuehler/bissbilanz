@@ -5,7 +5,8 @@ import { rateLimit } from '$lib/server/rate-limit';
 import { swissFoodService, swissLang, toSwissFoodProduct } from '$lib/server/swiss-foods';
 import { swissFoodSearchQuerySchema } from '$lib/server/validation/swiss-foods';
 
-// Below the Bun adapter's 10 s idle timeout: food records still loading then are left out.
+// A search box cannot wait longer (the server's idle timeout, CONNECTION_IDLE_TIMEOUT, is 255 s):
+// whatever is still loading then is left out and cached for the next search.
 const SEARCH_BUDGET_MS = 7000;
 
 export const GET: RequestHandler = async ({ locals, url }) => {

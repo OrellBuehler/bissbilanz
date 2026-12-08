@@ -87,7 +87,39 @@ describe('requests', () => {
 		expect(url(fetch).pathname).toMatch(/\/BLV-api\/food\/351760$/);
 		expect(url(fetch).searchParams.get('lang')).toBe('de');
 		expect(await client.foodDetail(1, 'en')).toBeNull();
-		expect(await setup(json({}, 404)).client.listFoods('x', 'de')).toEqual([]);
+	});
+
+	test('no match is an empty list; a 404 on the search is an outage, reported once', async () => {
+		const { client } = setup(json([]), json({}, 404), json({}, 404));
+		expect(await client.listFoods('zzz', 'de')).toEqual([]);
+		for (let i = 0; i < 2; i++) {
+			await expect(client.listFoods('apfel', 'de')).rejects.toMatchObject({
+				reason: 'unavailable'
+			});
+		}
+		expect(h.captureException).toHaveBeenCalledTimes(1);
+		expect(h.captureException.mock.calls[0]![0].message).toBe(
+			'Swiss Food Composition Database answered 404 to a search'
+		);
+	});
+
+	test('a list row it cannot read is dropped with a breadcrumb, the rest is kept', async () => {
+		const [egg] = fixture('foods-ei-de.json');
+		const { client } = setup(json([egg, { ...egg, id: 'x' }, { ...egg, foodName: '  ' }, 'junk']));
+		expect((await client.listFoods('ei', 'de')).map((hit) => hit.name)).toEqual([
+			'Hühnerei, ganz, festgekocht'
+		]);
+		expect(h.addBreadcrumb).toHaveBeenCalledWith({
+			category: 'swiss-foods',
+			level: 'warning',
+			message: 'Swiss Food Composition Database list rows dropped',
+			data: {
+				path: '/foods?search=ei&lang=de&limit=1000',
+				dropped: 3,
+				issues: ['id: invalid_type', 'foodName: too_small', '(root): invalid_type']
+			}
+		});
+		expect(h.captureMessage).not.toHaveBeenCalled();
 	});
 
 	test('dbVersion reads the version text', async () => {

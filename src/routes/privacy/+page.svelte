@@ -348,8 +348,9 @@
 					sends the food's name or your search terms (for example "Apfel") to the API of the Swiss
 					Food Composition Database of the Federal Food Safety and Veterinary Office (FSVO). The
 					server keeps the answers in a cache shared by all users, so most searches never leave it.
-					No personal data or account identifier is sent. The database is public; its terms and
-					privacy notice are available at
+					The cache stores search terms without any account and deletes them after 30 days. No
+					personal data or account identifier is sent. The database is public; its terms and privacy
+					notice are available at
 					<a href="https://naehrwertdaten.ch" class="underline">naehrwertdaten.ch</a>.
 				</li>
 				<li>

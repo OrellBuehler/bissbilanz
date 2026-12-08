@@ -647,7 +647,7 @@
 	"quality_off_not_found": "Product not found in Open Food Facts",
 	"quality_off_prefilled": "Pre-filled from Open Food Facts",
 	"settings_enrich_foods_title": "Enhance foods",
-	"settings_enrich_foods_desc": "Fills in what your foods are missing. Generic foods without a brand are matched with the Swiss Food Composition Database (FSVO) first, which only adds detailed nutrients they lack; foods with a barcode are then looked up on Open Food Facts. The Nutri-Score and NOVA group are replaced by the Open Food Facts values; ingredients, additives, detailed nutrients and a photo are only filled in where missing. Names, servings, calories and macros stay as they are.",
+	"settings_enrich_foods_desc": "Fills in what your foods are missing. Foods with a barcode are looked up on Open Food Facts: the Nutri-Score and NOVA group are replaced by its values; ingredients, additives, detailed nutrients and a photo are only filled in where missing. Generic foods without a barcode or brand are matched with the Swiss Food Composition Database (FSVO), which only adds detailed nutrients they lack. Names, servings, calories and macros stay as they are.",
 	"settings_enrich_foods_loading": "Loading…",
 	"settings_enrich_foods_load_failed": "Could not load the status.",
 	"settings_enrich_foods_candidates": "Foods to check: {count}",

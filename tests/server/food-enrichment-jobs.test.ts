@@ -40,7 +40,7 @@ const row = (overrides: Partial<FoodEnrichmentJob> = {}): FoodEnrichmentJob => (
 beforeEach(() => {
 	reset();
 	countCandidates.mockReset();
-	countCandidates.mockResolvedValue(6);
+	countCandidates.mockResolvedValue({ candidates: 6, barcodeCandidates: 4, swissCandidates: 2 });
 });
 
 describe('toJobView', () => {
@@ -60,16 +60,21 @@ describe('toJobView', () => {
 });
 
 describe('getEnrichmentStatus', () => {
-	test('combines the candidate count with the latest job', async () => {
+	test('combines the candidate counts with the latest job', async () => {
 		queueResults([[row()]]);
 		const status = await jobs.getEnrichmentStatus('user-1');
-		expect(status.candidates).toBe(6);
+		expect(status).toMatchObject({ candidates: 6, barcodeCandidates: 4, swissCandidates: 2 });
 		expect(status.job?.processed).toBe(4);
 	});
 
 	test('job is null before the first run', async () => {
 		queueResults([[]]);
-		expect(await jobs.getEnrichmentStatus('user-1')).toEqual({ candidates: 6, job: null });
+		expect(await jobs.getEnrichmentStatus('user-1')).toEqual({
+			candidates: 6,
+			barcodeCandidates: 4,
+			swissCandidates: 2,
+			job: null
+		});
 	});
 });
 
@@ -79,6 +84,7 @@ describe('startEnrichmentJob', () => {
 		const { status, queued } = await jobs.startEnrichmentJob('user-1');
 
 		expect(queued).toBe(true);
+		expect(status).toMatchObject({ candidates: 6, barcodeCandidates: 4, swissCandidates: 2 });
 		expect(status.job).toMatchObject({ state: 'queued', total: 6, processed: 0 });
 		const [values] = callsOf('values')[0].args;
 		expect(values).toMatchObject({ userId: 'user-1', state: 'queued', total: 6, cursor: null });

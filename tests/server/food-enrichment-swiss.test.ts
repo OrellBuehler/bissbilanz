@@ -47,6 +47,7 @@ const food = (overrides: Record<string, unknown> = {}) => ({
 	id: 'food-1',
 	name: 'Hühnerei',
 	brand: null,
+	barcode: null,
 	servingSize: 100,
 	servingUnit: 'g',
 	calories: 140,
@@ -124,15 +125,18 @@ describe('enrichFromSwiss', () => {
 		expect(h.recordSwissMatch).toHaveBeenCalledWith('food-1', null);
 	});
 
-	test('a branded food is never matched and never sent to the database', async () => {
-		const swiss = service();
-		h.readVersioned.mockResolvedValue(food({ brand: 'Migros Bio' }));
-		expect(await enrichFromSwiss('user-1', 'food-1', 'de', swiss)).toEqual({
-			status: 'not_found'
-		});
-		expect(swiss.hits).not.toHaveBeenCalled();
-		expect(h.recordSwissMatch).toHaveBeenCalledWith('food-1', null);
-	});
+	test.each([{ brand: 'Migros Bio' }, { barcode: '7610000000000' }])(
+		'a branded or packaged food (%o) is never matched and never sent to the database',
+		async (overrides) => {
+			const swiss = service();
+			h.readVersioned.mockResolvedValue(food(overrides));
+			expect(await enrichFromSwiss('user-1', 'food-1', 'de', swiss)).toEqual({
+				status: 'not_found'
+			});
+			expect(swiss.hits).not.toHaveBeenCalled();
+			expect(h.recordSwissMatch).toHaveBeenCalledWith('food-1', null);
+		}
+	);
 
 	test('an outage records nothing, so the next run asks again', async () => {
 		h.readVersioned.mockResolvedValue(food());

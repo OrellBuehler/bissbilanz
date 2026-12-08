@@ -14,7 +14,9 @@ vi.mock('$lib/server/db', () => ({ getDB: vi.fn() }));
 
 const {
 	SWISS_CACHE_TTL_MS,
+	SWISS_USER_CALLS_PER_HOUR,
 	SwissFoodDatabaseError,
+	cleanupSwissFoodSearches,
 	createSwissFoodService,
 	isSwissSourceName,
 	swissLang,
@@ -66,6 +68,11 @@ function memoryStore() {
 		),
 		putSearch: vi.fn(async (row: Search) => {
 			searches.set(`${row.lang}:${row.query}`, row);
+		}),
+		purgeSearches: vi.fn(async (before: Date) => {
+			const old = [...searches].filter(([, row]) => row.fetchedAt < before);
+			for (const [key] of old) searches.delete(key);
+			return old.length;
 		}),
 		getFoods: vi.fn(async (ids: number[]) =>
 			[...foods.values()].filter((row) => ids.includes(row.foodId))
@@ -149,12 +156,97 @@ describe('the cache rule', () => {
 		expect(client.dbVersion).toHaveBeenCalledTimes(1);
 		expect(client.listFoods).toHaveBeenCalledTimes(1);
 
+		// A due check runs beside the cached search; the next lookup sees its result.
 		clock += 1;
-		const renewed = await service.search('apfel', 'de', { userId });
+		await service.search('apfel', 'de', { userId });
 		expect(client.dbVersion).toHaveBeenCalledTimes(2);
+		expect(client.listFoods).toHaveBeenCalledTimes(1);
+		const renewed = await service.search('apfel', 'de', { userId });
 		expect(client.listFoods).toHaveBeenCalledTimes(2);
-		expect(client.foodDetail).toHaveBeenCalledTimes(4);
-		expect(renewed.foods[0]!.dbVersion).toBe('V 7.2');
+		expect(renewed.foods.map((food) => food.dbVersion)).toEqual(['V 7.2', 'V 7.2']);
+		expect(client.dbVersion).toHaveBeenCalledTimes(2);
+	});
+
+	test('a cache hit never waits for the version check', async () => {
+		let answer: (version: string) => void = () => {};
+		const { client, service, userId } = setup();
+		await service.search('apfel', 'de', { userId });
+		clock += DAY;
+		client.dbVersion.mockImplementation(
+			() =>
+				new Promise<string>((resolve) => {
+					answer = resolve;
+				})
+		);
+		const served = await service.search('apfel', 'de', { userId });
+		expect(served.foods).toHaveLength(2);
+		expect(await service.get(1, 'de', { userId })).toMatchObject({ foodId: 1 });
+		expect(client.dbVersion).toHaveBeenCalledTimes(2);
+		answer('V 7.1');
+	});
+
+	test('a version check that fails in the background with a bug is reported', async () => {
+		const { client, service, userId } = setup();
+		await service.search('apfel', 'de', { userId });
+		clock += DAY;
+		const bug = new Error('bug');
+		client.dbVersion.mockRejectedValue(bug);
+		expect((await service.search('apfel', 'de', { userId })).foods).toHaveLength(2);
+		await vi.waitFor(() =>
+			expect(h.captureException).toHaveBeenCalledWith(bug, { tags: { job: 'swiss-foods' } })
+		);
+	});
+
+	test('the budget covers the version check and the list too; what arrives later is cached', async () => {
+		const { client, service, userId, searches } = setup();
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		client.listFoods.mockImplementation(async () => {
+			await gate;
+			return [hit(1, 'Apfel, roh')];
+		});
+		expect(await service.search('apfel', 'de', { userId, budgetMs: 20 })).toEqual({
+			foods: [],
+			unavailable: true
+		});
+		expect(client.foodDetail).not.toHaveBeenCalled();
+		release();
+		await vi.waitFor(() => expect(searches.has('de:apfel')).toBe(true));
+		expect((await service.search('apfel', 'de', { userId })).foods).toHaveLength(1);
+		expect(client.listFoods).toHaveBeenCalledTimes(1);
+
+		// A version check that does not answer holds a lookup no longer than its budget.
+		const slow = setup(() => new Promise<string>(() => {}));
+		const result = await slow.service.search('apfel', 'de', { userId, budgetMs: 20 });
+		expect(result.foods).toHaveLength(2);
+		expect(slow.searches.get('de:apfel')).toMatchObject({ dbVersion: null });
+		expect(h.captureException).not.toHaveBeenCalled();
+	});
+
+	test('a late list outage after the budget is not reported as a bug', async () => {
+		const { client, service, userId } = setup();
+		let fail: (error: Error) => void = () => {};
+		client.listFoods.mockImplementation(
+			() =>
+				new Promise<never>((_, reject) => {
+					fail = reject;
+				})
+		);
+		await service.search('apfel', 'de', { userId, budgetMs: 20 });
+		fail(new SwissFoodDatabaseError('unavailable'));
+		const bug = new Error('late bug');
+		const other = setup();
+		other.client.listFoods.mockImplementation(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 40));
+			throw bug;
+		});
+		await other.service.search('apfel', 'de', { userId: other.userId, budgetMs: 20 });
+		await vi.waitFor(() =>
+			expect(h.captureException).toHaveBeenCalledWith(bug, { tags: { job: 'swiss-foods' } })
+		);
+		expect(h.captureException).toHaveBeenCalledTimes(1);
 	});
 
 	test('an entry expires after 30 days even without a new version', async () => {
@@ -199,7 +291,7 @@ describe('the cache rule', () => {
 		expect(result.unavailable).toBe(true);
 	});
 
-	test('a record that no longer exists is dropped without flagging an outage', async () => {
+	test('a record that no longer exists is dropped without flagging an outage, and not asked again', async () => {
 		const { client, service, userId } = setup();
 		client.foodDetail.mockImplementation(async (dbid: number) =>
 			dbid === 1002 ? null : record(1, 'Apfel, roh')
@@ -208,6 +300,33 @@ describe('the cache rule', () => {
 			foods: [{ foodId: 1 }],
 			unavailable: false
 		});
+		expect(await service.search('apfel', 'de', { userId })).toMatchObject({
+			foods: [{ foodId: 1 }],
+			unavailable: false
+		});
+		expect(await service.get(2, 'de', { userId })).toBeNull();
+		expect(client.foodDetail).toHaveBeenCalledTimes(2);
+
+		// Until the database version changes, or 30 days later.
+		clock += SWISS_CACHE_TTL_MS;
+		await service.search('apfel', 'de', { userId });
+		expect(client.foodDetail.mock.calls.map((call) => call[0])).toEqual([1001, 1002, 1001, 1002]);
+	});
+
+	test('a new database version asks again for a record that was missing', async () => {
+		const versions = ['V 7.1', 'V 7.2'];
+		const { client, service, userId } = setup(async () => versions[0]!);
+		client.foodDetail.mockImplementation(async (dbid: number) =>
+			dbid === 1002 ? null : record(1, 'Apfel, roh')
+		);
+		await service.search('apfel', 'de', { userId });
+		versions.shift();
+		clock += DAY;
+		await service.search('apfel', 'de', { userId });
+		await vi.waitFor(() => expect(client.dbVersion).toHaveBeenCalledTimes(2));
+		clock += 1;
+		await service.search('apfel', 'de', { userId });
+		expect(client.foodDetail.mock.calls.map((call) => call[0])).toEqual([1001, 1002, 1001, 1002]);
 	});
 
 	test('an unexpected error is not swallowed', async () => {
@@ -266,29 +385,70 @@ describe('the cache rule', () => {
 });
 
 describe('limits', () => {
-	test('one user can cause 60 lookups an hour; the cache still answers after that', async () => {
+	test('one user can cause 300 API calls an hour; the cache still answers after that', async () => {
 		const { client, service, userId } = setup();
 		client.listFoods.mockResolvedValue([]);
-		for (let i = 0; i < 60; i++) {
+		for (let i = 0; i < SWISS_USER_CALLS_PER_HOUR; i++) {
 			expect((await service.hits(`query ${i}`, 'de', { userId })).unavailable).toBe(false);
 		}
 		expect(await service.hits('one more', 'de', { userId })).toEqual({
 			hits: [],
 			unavailable: true
 		});
-		expect(client.listFoods).toHaveBeenCalledTimes(60);
+		expect(client.listFoods).toHaveBeenCalledTimes(SWISS_USER_CALLS_PER_HOUR);
 		expect((await service.hits('query 1', 'de', { userId })).unavailable).toBe(false);
 		expect((await service.hits('one more', 'de', { userId: nextUser() })).unavailable).toBe(false);
 	});
 
-	test('queries shorter than two characters never reach the API', async () => {
+	test('a new query costs one call plus one per record not cached', async () => {
 		const { client, service, userId } = setup();
-		expect(await service.search(' a ', 'de', { userId })).toEqual({
-			foods: [],
-			unavailable: false
-		});
-		expect(client.listFoods).not.toHaveBeenCalled();
-		expect(client.dbVersion).not.toHaveBeenCalled();
+		client.listFoods.mockResolvedValue([]);
+		for (let i = 0; i < SWISS_USER_CALLS_PER_HOUR - 2; i++) {
+			await service.hits(`query ${i}`, 'de', { userId });
+		}
+		client.listFoods.mockResolvedValue([hit(1, 'Apfel, roh'), hit(2, 'Apfelmus')]);
+		const result = await service.search('apfel', 'de', { userId });
+		expect(result).toMatchObject({ foods: [{ foodId: 1 }], unavailable: true });
+		expect(client.foodDetail).toHaveBeenCalledTimes(1);
+
+		// The records another lookup is already loading cost nothing.
+		const shared = setup();
+		const other = nextUser();
+		await Promise.all([
+			shared.service.search('apfel', 'de', { userId: shared.userId }),
+			shared.service.records([hit(1, 'Apfel, roh'), hit(2, 'Apfelmus')], 'de', { userId: other })
+		]);
+		expect(shared.client.foodDetail).toHaveBeenCalledTimes(2);
+	});
+
+	test('a record cached in the other language costs nothing', async () => {
+		const { client, service, userId } = setup();
+		await service.search('apfel', 'de', { userId });
+		client.listFoods.mockResolvedValue([hit(1, 'Apple, raw')]);
+		const user = nextUser();
+		for (let i = 0; i < SWISS_USER_CALLS_PER_HOUR - 1; i++) {
+			await service.hits(`query ${i}`, 'en', { userId: user });
+		}
+		expect((await service.search('apple', 'en', { userId: user })).foods).toHaveLength(1);
+	});
+
+	test.each([' a ', '%%', ' a_ ', '..'])(
+		'the query %o has fewer than two letters or numbers and never reaches the API',
+		async (query) => {
+			const { client, service, userId } = setup();
+			expect(await service.search(query, 'de', { userId })).toEqual({
+				foods: [],
+				unavailable: false
+			});
+			expect(client.listFoods).not.toHaveBeenCalled();
+			expect(client.dbVersion).not.toHaveBeenCalled();
+		}
+	);
+
+	test('LIKE wildcards never reach the API', async () => {
+		const { client, service, userId } = setup();
+		await service.search('Ap%fel_', 'de', { userId });
+		expect(client.listFoods).toHaveBeenCalledWith('apfel', 'de');
 	});
 
 	test('a search loads at most `limit` records, 10 by default and 20 at most', async () => {
@@ -365,6 +525,27 @@ describe('get', () => {
 		expect(client.foodDetail).toHaveBeenLastCalledWith(1001, 'en');
 	});
 
+	test('null for a record without the five core values, cached or loaded', async () => {
+		const { client, service, userId } = setup();
+		client.foodDetail.mockResolvedValue({ ...record(1), nutrients: nutrients(null) });
+		expect(await service.get(1, 'de', { userId })).toBeNull();
+		expect(await service.get(1, 'de', { userId })).toBeNull();
+		expect(client.foodDetail).toHaveBeenCalledTimes(1);
+	});
+
+	test('each call it makes counts against the user', async () => {
+		const { client, service, userId } = setup();
+		client.listFoods.mockResolvedValue([]);
+		for (let i = 0; i < SWISS_USER_CALLS_PER_HOUR - 1; i++) {
+			await service.hits(`query ${i}`, 'de', { userId });
+		}
+		await expect(service.get(1, 'de', { userId })).rejects.toMatchObject({
+			reason: 'rate_limited'
+		});
+		expect(client.dbidForFood).toHaveBeenCalledTimes(1);
+		expect(client.foodDetail).not.toHaveBeenCalled();
+	});
+
 	test('null when the database does not know the food', async () => {
 		const { client, service, userId } = setup();
 		client.dbidForFood.mockResolvedValue(null);
@@ -376,16 +557,36 @@ describe('get', () => {
 		expect(await service.get(5, 'de', { userId })).toBeNull();
 	});
 
-	test('an outage serves a stale or other-language copy, else says unavailable', async () => {
-		const { client, service, userId } = setup();
+	test('an outage serves a stale copy in the language asked for, else the other one as it is', async () => {
+		const { client, service, userId, foods } = setup();
+		await service.get(1, 'en', { userId });
 		await service.get(1, 'de', { userId });
 		clock += SWISS_CACHE_TTL_MS;
 		client.foodDetail.mockRejectedValue(new SwissFoodDatabaseError('unavailable'));
 		expect(await service.get(1, 'de', { userId })).toMatchObject({ foodId: 1, lang: 'de' });
+		expect(await service.get(1, 'en', { userId })).toMatchObject({ foodId: 1, lang: 'en' });
+		foods.delete('en:1');
 		expect(await service.get(1, 'en', { userId })).toMatchObject({ foodId: 1, lang: 'de' });
 		await expect(service.get(2, 'de', { userId })).rejects.toMatchObject({
 			reason: 'unavailable'
 		});
+	});
+});
+
+describe('cleanupSwissFoodSearches', () => {
+	test('deletes the searches older than 30 days', async () => {
+		const { store, searches } = memoryStore();
+		const row = (query: string, age: number): Search => ({
+			query,
+			lang: 'de',
+			results: [],
+			dbVersion: 'V 7.1',
+			fetchedAt: new Date(Date.now() - age)
+		});
+		await store.putSearch(row('old', SWISS_CACHE_TTL_MS + 60_000));
+		await store.putSearch(row('new', DAY));
+		expect(await cleanupSwissFoodSearches(store)).toBe(1);
+		expect([...searches.keys()]).toEqual(['de:new']);
 	});
 });
 

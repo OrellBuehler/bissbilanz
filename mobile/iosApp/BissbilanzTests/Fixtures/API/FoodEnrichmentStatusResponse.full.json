@@ -1,4 +1,5 @@
 {
+	"barcodeCandidates": 3,
 	"candidates": 3,
 	"job": {
 		"failed": 3,
@@ -9,5 +10,6 @@
 		"state": "sample-state",
 		"total": 3,
 		"updated": 3
-	}
+	},
+	"swissCandidates": 3
 }

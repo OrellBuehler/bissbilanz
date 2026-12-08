@@ -23,11 +23,18 @@ import kotlinx.serialization.encoding.*
 /**
  *
  *
- * @param candidates
+ * @param candidates Every food a run would check: `barcodeCandidates` plus `swissCandidates`. Since 2026-12-08 this includes generic foods due for the Swiss Food Composition Database, not only foods with a barcode.
  * @param job
+ * @param barcodeCandidates Foods with a barcode due for Open Food Facts. Absent from servers before 2026-12-08.
+ * @param swissCandidates Generic foods without a barcode due for the Swiss Food Composition Database. Absent from servers before 2026-12-08.
  */
 @Serializable
 data class FoodEnrichmentStatusResponse(
+    // Every food a run would check: `barcodeCandidates` plus `swissCandidates`. Since 2026-12-08 this includes generic foods due for the Swiss Food Composition Database, not only foods with a barcode.
     @SerialName(value = "candidates") @Required val candidates: kotlin.Int,
     @SerialName(value = "job") @Required val job: FoodEnrichmentJob?,
+    // Foods with a barcode due for Open Food Facts. Absent from servers before 2026-12-08.
+    @SerialName(value = "barcodeCandidates") val barcodeCandidates: kotlin.Int? = null,
+    // Generic foods without a barcode due for the Swiss Food Composition Database. Absent from servers before 2026-12-08.
+    @SerialName(value = "swissCandidates") val swissCandidates: kotlin.Int? = null,
 )

@@ -8,6 +8,7 @@ import { isSwissSourceName } from './index';
 export type SwissMatchFood = {
 	name: string;
 	brand: string | null;
+	barcode: string | null;
 	servingSize: number;
 	servingUnit: ServingUnit;
 	calories: number;
@@ -24,11 +25,14 @@ export const swissServingScale = (food: Pick<SwissMatchFood, 'servingSize' | 'se
 
 /**
  * Only a generic food can take values from the Swiss database: one without a
- * brand (or with the database itself as its source) and with a serving by weight.
- * A branded product keeps its own label values.
+ * barcode, without a brand (or with the database itself as its source) and
+ * with a serving by weight. A packaged or branded product keeps its own label
+ * values; Open Food Facts is its source.
  */
 export const isSwissCandidate = (food: SwissMatchFood) =>
-	(!food.brand?.trim() || isSwissSourceName(food.brand)) && swissServingScale(food) !== null;
+	!food.barcode?.trim() &&
+	(!food.brand?.trim() || isSwissSourceName(food.brand)) &&
+	swissServingScale(food) !== null;
 
 const segments = (name: string) =>
 	normalize(name)

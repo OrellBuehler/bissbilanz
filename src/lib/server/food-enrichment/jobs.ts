@@ -5,7 +5,7 @@ import {
 	type FoodEnrichmentJob,
 	type FoodEnrichmentJobState
 } from '$lib/server/schema';
-import { countEnrichmentCandidates } from './candidates';
+import { countEnrichmentCandidates, type EnrichmentCandidateCounts } from './candidates';
 
 const ACTIVE_STATES: FoodEnrichmentJobState[] = ['queued', 'running'];
 const RESUME_LIMIT = 50;
@@ -25,7 +25,7 @@ export type EnrichmentJobView = {
 	finishedAt: string | null;
 };
 
-export type EnrichmentStatus = { candidates: number; job: EnrichmentJobView | null };
+export type EnrichmentStatus = EnrichmentCandidateCounts & { job: EnrichmentJobView | null };
 
 export type ItemOutcome = 'updated' | 'unchanged' | 'not_found' | 'failed' | 'skipped';
 
@@ -46,17 +46,17 @@ async function loadJob(userId: string): Promise<FoodEnrichmentJob | undefined> {
 }
 
 export async function getEnrichmentStatus(userId: string): Promise<EnrichmentStatus> {
-	const [candidates, job] = await Promise.all([countEnrichmentCandidates(userId), loadJob(userId)]);
-	return { candidates, job: job ? toJobView(job) : null };
+	const [counts, job] = await Promise.all([countEnrichmentCandidates(userId), loadJob(userId)]);
+	return { ...counts, job: job ? toJobView(job) : null };
 }
 
 export async function startEnrichmentJob(
 	userId: string
 ): Promise<{ status: EnrichmentStatus; queued: boolean }> {
-	const candidates = await countEnrichmentCandidates(userId);
+	const counts = await countEnrichmentCandidates(userId);
 	const fresh = {
 		state: 'queued' as const,
-		total: candidates,
+		total: counts.candidates,
 		processed: 0,
 		updated: 0,
 		notFound: 0,
@@ -78,7 +78,7 @@ export async function startEnrichmentJob(
 		})
 		.returning();
 	const job = started ?? (await loadJob(userId));
-	return { status: { candidates, job: job ? toJobView(job) : null }, queued: Boolean(started) };
+	return { status: { ...counts, job: job ? toJobView(job) : null }, queued: Boolean(started) };
 }
 
 export async function cancelEnrichmentJob(userId: string): Promise<EnrichmentStatus> {

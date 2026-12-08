@@ -84,6 +84,16 @@ describe('postgresSwissFoodStore', () => {
 		expect(await postgresSwissFoodStore.getFoods([])).toEqual([]);
 		expect(getCalls()).toEqual([]);
 	});
+
+	test('purges the searches fetched before a time and says how many', async () => {
+		const before = new Date('2026-11-08T00:00:00Z');
+		queueResults([[{ query: 'ei' }, { query: 'apfel' }]]);
+		expect(await postgresSwissFoodStore.purgeSearches(before)).toBe(2);
+		expect(call('delete')!.args[0]).toBe(swissFoodSearches);
+		const where = render(call('where')!.args[0]);
+		expect(where.sql).toBe('"swiss_food_searches"."fetched_at" < $1');
+		expect(where.params).toEqual([before.toISOString()]);
+	});
 });
 
 describe('recordSwissMatch', () => {

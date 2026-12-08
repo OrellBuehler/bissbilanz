@@ -25,32 +25,52 @@ const offDue = (): SQL =>
 		)
 	) as SQL;
 
+const swissBrand = () => inArray(sql`btrim(${foods.brand})`, Object.values(SWISS_SOURCE_NAMES));
+
 /**
- * A generic food (no brand, or the Swiss database as its source) served by
- * weight that lacks a nutrient Swiss records carry and was not compared with
- * the Swiss Food Composition Database lately. Mirrors `isSwissCandidate`.
+ * A generic food (no barcode; no brand, or the Swiss database as its source)
+ * served by weight that lacks a nutrient Swiss records carry. Mirrors
+ * `isSwissCandidate`. A food compared without a match is compared again after
+ * 30 days; one that took values from a Swiss record, or carries the database
+ * as its brand (adopted), is compared once.
  */
 const swissDue = (): SQL =>
 	and(
-		or(
-			sql`coalesce(${foods.brand}, '') !~ '\\S'`,
-			inArray(sql`btrim(${foods.brand})`, Object.values(SWISS_SOURCE_NAMES))
-		),
+		sql`coalesce(${foods.barcode}, '') !~ '\\S'`,
+		or(sql`coalesce(${foods.brand}, '') !~ '\\S'`, swissBrand()),
 		inArray(foods.servingUnit, ['g', 'kg', 'oz', 'lb']),
 		gt(foods.servingSize, 0),
 		or(...SWISS_EXTENDED_KEYS.map((key) => isNull(nutrientColumn(foods, key)))),
-		sql`not exists (select 1 from ${swissFoodMatches} where ${swissFoodMatches.foodId} = ${foods.id} and ${swissFoodMatches.checkedAt} > now() - ${olderThan(SWISS_RECHECK_DAYS)})`
+		sql`not exists (select 1 from ${swissFoodMatches} where ${swissFoodMatches.foodId} = ${foods.id} and (${swissFoodMatches.swissFoodId} is not null or ${swissBrand()} or ${swissFoodMatches.checkedAt} > now() - ${olderThan(SWISS_RECHECK_DAYS)}))`
 	) as SQL;
 
 export const enrichmentCandidate = (userId: string): SQL =>
 	and(eq(foods.userId, userId), eq(foods.kind, 'food'), or(offDue(), swissDue())) as SQL;
 
-export async function countEnrichmentCandidates(userId: string): Promise<number> {
+export type EnrichmentCandidateCounts = {
+	candidates: number;
+	/** Due for Open Food Facts: foods with a barcode. */
+	barcodeCandidates: number;
+	/** Due for the Swiss Food Composition Database: generic foods without a barcode. */
+	swissCandidates: number;
+};
+
+export async function countEnrichmentCandidates(
+	userId: string
+): Promise<EnrichmentCandidateCounts> {
 	const [row] = await getDB()
-		.select({ total: count() })
+		.select({
+			total: count(),
+			barcode: sql<number>`count(*) filter (where ${offDue()})`,
+			swiss: sql<number>`count(*) filter (where ${swissDue()})`
+		})
 		.from(foods)
 		.where(enrichmentCandidate(userId));
-	return Number(row?.total ?? 0);
+	return {
+		candidates: Number(row?.total ?? 0),
+		barcodeCandidates: Number(row?.barcode ?? 0),
+		swissCandidates: Number(row?.swiss ?? 0)
+	};
 }
 
 /** `off` and `swiss` say which lookups the food is due for. */

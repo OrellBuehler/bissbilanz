@@ -62,7 +62,8 @@
 	let offSearchLoading = $state(false);
 	let swissResults = $state<SwissFoodProduct[]>([]);
 	let swissSearchLoading = $state(false);
-	let swissBusyId = $state<string | null>(null);
+	// A picked Swiss Food Composition Database food prefills the create form.
+	let swissData = $state<SwissFoodProduct | null>(null);
 	// Below this many local matches, offer the Swiss Food Composition Database
 	// and Open Food Facts results to fill the gap.
 	const OFF_FALLBACK_THRESHOLD = 5;
@@ -261,25 +262,6 @@
 		swissSearchLoading || swissOffered.length > 0 || offSearchLoading || offResults.length > 0
 	);
 
-	// Picking opens the copy in the user's foods; "+" logs it.
-	async function adoptSwiss(product: SwissFoodProduct, log: boolean) {
-		swissBusyId = product.id;
-		try {
-			const food = await foodService.saveFromSwiss(product.id, getLocale());
-			if (!food) {
-				toast.error(m.add_food_swiss_add_failed());
-				return;
-			}
-			if (log) openLogFood({ foodId: food.id });
-			else void goto(`/foods/${food.id}`);
-		} catch (err) {
-			Sentry.captureException(err, { extra: { context: 'foods.swissAdopt' } });
-			toast.error(m.add_food_swiss_add_failed());
-		} finally {
-			swissBusyId = null;
-		}
-	}
-
 	$effect(() => {
 		if (browser) {
 			foodService.refresh();
@@ -421,6 +403,7 @@
 		formImageUrl = null;
 		formImageCleared = false;
 		offData = null;
+		swissData = null;
 		offNotFound = false;
 		activeBarcode = '';
 		qualityOpen = false;
@@ -484,6 +467,13 @@
 		showForm = true;
 	};
 
+	// Saved only when the form is: the source stays its brand, which is how an adopted food keeps it.
+	const prefillFromSwiss = (product: SwissFoodProduct) => {
+		resetFormState();
+		swissData = product;
+		showForm = true;
+	};
+
 	// Load visible nutrients preference (once)
 	$effect(() => {
 		if (browser) {
@@ -538,7 +528,22 @@
 					isFavorite: false,
 					...pickNutrients(offData)
 				}
-			: { barcode: activeBarcode }
+			: swissData
+				? {
+						name: swissData.name,
+						brand: swissData.sourceName,
+						servingSize: 100,
+						servingUnit: 'g' as const,
+						calories: swissData.calories,
+						protein: swissData.protein,
+						carbs: swissData.carbs,
+						fat: swissData.fat,
+						fiber: swissData.fiber,
+						barcode: '',
+						isFavorite: false,
+						...pickNutrients(swissData)
+					}
+				: { barcode: activeBarcode }
 	);
 </script>
 
@@ -680,9 +685,7 @@
 					<SwissSearchResults
 						loading={swissSearchLoading}
 						results={swissOffered}
-						busyId={swissBusyId}
-						onPick={(product) => adoptSwiss(product, false)}
-						onAdd={(product) => adoptSwiss(product, true)}
+						onPick={prefillFromSwiss}
 					/>
 				</div>
 			{/if}

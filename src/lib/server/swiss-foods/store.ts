@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import { getDB } from '$lib/server/db';
 import { swissFoodSearches, swissFoods, type SwissSearchHit } from '$lib/server/schema';
 
@@ -26,6 +26,8 @@ export type StoredSwissFood = {
 export type SwissFoodStore = {
 	getSearch(query: string, lang: string): Promise<StoredSwissSearch | null>;
 	putSearch(row: StoredSwissSearch): Promise<void>;
+	/** Deletes the searches fetched before this time; returns how many. */
+	purgeSearches(before: Date): Promise<number>;
 	/** Every cached language of these foods. */
 	getFoods(foodIds: number[]): Promise<StoredSwissFood[]>;
 	putFood(row: StoredSwissFood): Promise<void>;
@@ -47,6 +49,13 @@ export const postgresSwissFoodStore: SwissFoodStore = {
 				target: [swissFoodSearches.query, swissFoodSearches.lang],
 				set: { results: row.results, dbVersion: row.dbVersion, fetchedAt: row.fetchedAt }
 			});
+	},
+	async purgeSearches(before) {
+		const rows = await getDB()
+			.delete(swissFoodSearches)
+			.where(lt(swissFoodSearches.fetchedAt, before))
+			.returning({ query: swissFoodSearches.query });
+		return rows.length;
 	},
 	async getFoods(foodIds) {
 		if (foodIds.length === 0) return [];

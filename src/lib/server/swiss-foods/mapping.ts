@@ -92,15 +92,15 @@ export const swissDetailSchema = z.object({
 	values: z.array(z.unknown()).nullish()
 });
 
-export const swissListSchema = z.array(
-	z.object({
-		id: z.number().int(),
-		foodid: z.number().int(),
-		foodName: z.string().min(1),
-		generic: z.boolean().nullish(),
-		categoryNames: z.string().nullish().catch(null)
-	})
-);
+export const swissListSchema = z.array(z.unknown());
+
+export const swissListRowSchema = z.object({
+	id: z.number().int(),
+	foodid: z.number().int(),
+	foodName: z.string().trim().min(1),
+	generic: z.boolean().nullish(),
+	categoryNames: z.string().nullish().catch(null)
+});
 
 export type SwissDetail = z.infer<typeof swissDetailSchema>;
 
@@ -200,24 +200,45 @@ const CORE_KEYS = ['calories', 'protein', 'carbs', 'fat', 'fiber'] as const;
 export const hasCoreNutrients = (nutrients: Record<string, number | null>) =>
 	CORE_KEYS.every((key) => typeof nutrients[key] === 'number');
 
+// % and _ are SQL LIKE wildcards, which a search must not hand to the API; no food name needs them.
 export const normalizeSwissQuery = (query: string) =>
-	query.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 100);
+	query
+		.normalize('NFC')
+		.toLowerCase()
+		.replace(/[%_]/g, '')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.slice(0, 100);
+
+/** Whether a normalized query has enough letters or digits to be worth a search. */
+export const isSwissQuery = (normalized: string, minLength: number) =>
+	(normalized.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= minLength;
 
 const words = (value: string) => value.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
- * How well a name answers a query: the name itself, the name before its first
- * comma ("Hühnerei" of "Hühnerei, ganz, roh"), its start, the start of a word,
- * anywhere. The API returns matches alphabetically, so this decides which are kept.
+ * How well a name answers a query. The part before the first comma or
+ * parenthesis names the food ("Hühnerei" of "Hühnerei, ganz, roh", "Milch" of
+ * "Milch (Durchschnitt)"); the rest describes it. Best first: the name itself,
+ * that first part, a word of it, a word of it ending with the query (the head
+ * of a compound: "Vollmilch" is milk, "Hühnerei" an egg), a word of it
+ * starting with the query ("Milchschokolade" is chocolate), a word anywhere
+ * in the name, anywhere in the name, and last a match the name does not show
+ * (the API also searches synonyms: "Pfifferling" finds "Eierschwamm"). The API
+ * returns matches alphabetically, so this decides which are kept.
  */
 export function swissNameRank(query: string, name: string): number {
 	const q = normalizeSwissQuery(query);
 	const n = normalizeSwissQuery(name);
 	if (n === q) return 0;
-	if ((n.split(',')[0] ?? '').trim() === q) return 1;
-	if (n.startsWith(q)) return 2;
-	if (words(n).some((word) => word.startsWith(q))) return 3;
-	return 4;
+	const first = (n.split(/[,(]/)[0] ?? '').trim();
+	if (first === q) return 1;
+	const head = words(first);
+	if (head.includes(q)) return 2;
+	if (head.some((word) => word.endsWith(q))) return 3;
+	if (head.some((word) => word.startsWith(q))) return 4;
+	if (words(n).some((word) => word.startsWith(q) || word.endsWith(q))) return 5;
+	return n.includes(q) ? 6 : 7;
 }
 
 export function rankSwissHits(query: string, hits: SwissSearchHit[]): SwissSearchHit[] {
@@ -233,11 +254,11 @@ export function rankSwissHits(query: string, hits: SwissSearchHit[]): SwissSearc
 		.map(({ hit }) => hit);
 }
 
-export const toSearchHits = (list: z.infer<typeof swissListSchema>): SwissSearchHit[] =>
+export const toSearchHits = (list: z.infer<typeof swissListRowSchema>[]): SwissSearchHit[] =>
 	list.map((item) => ({
 		foodId: item.foodid,
 		dbid: item.id,
-		name: item.foodName.trim(),
+		name: item.foodName,
 		category: item.categoryNames?.trim() || null,
 		generic: item.generic ?? true
 	}));

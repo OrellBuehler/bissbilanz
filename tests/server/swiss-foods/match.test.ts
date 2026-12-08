@@ -26,6 +26,7 @@ const record = (
 const egg = {
 	name: 'Hühnerei',
 	brand: null as string | null,
+	barcode: null as string | null,
 	servingSize: 60,
 	servingUnit: 'g' as const,
 	calories: 84,
@@ -41,6 +42,15 @@ const YOLK = record(410, 'Hühnereigelb, roh (Eidotter)', { calories: 320, fat: 
 describe('isSwissCandidate', () => {
 	test('a generic food by weight, or one that already came from the database', () => {
 		expect(isSwissCandidate(egg)).toBe(true);
+		expect(isSwissCandidate({ ...egg, barcode: ' ' })).toBe(true);
+		expect(isSwissCandidate({ ...egg, barcode: '7610000000000' })).toBe(false);
+		expect(
+			isSwissCandidate({
+				...egg,
+				brand: 'Schweizer Nährwertdatenbank, BLV',
+				barcode: '7610000000000'
+			})
+		).toBe(false);
 		expect(isSwissCandidate({ ...egg, brand: '  ' })).toBe(true);
 		expect(isSwissCandidate({ ...egg, brand: 'Schweizer Nährwertdatenbank, BLV' })).toBe(true);
 		expect(isSwissCandidate({ ...egg, brand: 'Migros Bio' })).toBe(false);
@@ -73,8 +83,9 @@ describe('pickSwissMatch', () => {
 		expect(pickSwissMatch({ ...egg, name: ' , ' }, [RAW])).toBeNull();
 	});
 
-	test('never matches a branded food, and never a record that is not generic', () => {
+	test('never matches a branded or packaged food, and never a record that is not generic', () => {
 		expect(pickSwissMatch({ ...egg, brand: 'Migros' }, [RAW])).toBeNull();
+		expect(pickSwissMatch({ ...egg, barcode: '7610000000000' }, [RAW])).toBeNull();
 		expect(pickSwissMatch(egg, [record(290, 'Hühnerei, ganz, roh', {}, false)])).toBeNull();
 	});
 

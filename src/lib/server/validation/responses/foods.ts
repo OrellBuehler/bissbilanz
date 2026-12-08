@@ -144,7 +144,18 @@ export const foodEnrichmentJobSchema = z
 
 export const foodEnrichmentStatusResponseSchema = z
 	.object({
-		candidates: z.number().int(),
+		candidates: z.number().int().meta({
+			description:
+				'Every food a run would check: `barcodeCandidates` plus `swissCandidates`. Since 2026-12-08 this includes generic foods due for the Swiss Food Composition Database, not only foods with a barcode.'
+		}),
+		barcodeCandidates: z.number().int().optional().meta({
+			description:
+				'Foods with a barcode due for Open Food Facts. Absent from servers before 2026-12-08.'
+		}),
+		swissCandidates: z.number().int().optional().meta({
+			description:
+				'Generic foods without a barcode due for the Swiss Food Composition Database. Absent from servers before 2026-12-08.'
+		}),
 		job: foodEnrichmentJobSchema.nullable()
 	})
 	.meta({ id: 'FoodEnrichmentStatusResponse' });

@@ -165,31 +165,41 @@ describe('candidate rule', () => {
 			.insert(foods)
 			.values({ userId: otherUserId, name: 'Other', ...base, barcode: '4000000000086' });
 
-		expect(await countEnrichmentCandidates(userId)).toBe(4);
+		expect(await countEnrichmentCandidates(userId)).toEqual({
+			candidates: 4,
+			barcodeCandidates: 4,
+			swissCandidates: 0
+		});
 		const ids = (await nextEnrichmentCandidates(userId, null, 10)).map((row) => row.id);
 		expect(ids).toEqual(expected.map((row) => row.id).sort());
 		const afterFirst = await nextEnrichmentCandidates(userId, ids[0], 10);
 		expect(afterFirst.map((row) => row.id)).toEqual(ids.slice(1));
 	});
 
-	it('counts generic foods by weight that lack a Swiss nutrient and were not compared in 30 days', async () => {
+	it('counts generic foods without a barcode, by weight, that lack a Swiss nutrient and were not compared lately', async () => {
 		const { countEnrichmentCandidates, nextEnrichmentCandidates } =
 			await import('$lib/server/food-enrichment/candidates');
 		const generic = { brand: null, servingSize: 60 };
+		const source = 'Swiss Food Composition Database, FSVO';
 		const filled = Object.fromEntries(SWISS_EXTENDED_KEYS.map((key) => [key, 1]));
-		const compared = async (days: number) => {
-			const food = await addFood(generic);
+		const compared = async (
+			days: number,
+			overrides: Record<string, unknown> = {},
+			swissFoodId: number | null = null
+		) => {
+			const food = await addFood({ ...generic, ...overrides });
 			await getTestDB(dbUrl)
 				.insert(swissFoodMatches)
-				.values({ foodId: food.id, swissFoodId: null, checkedAt: daysAgo(days) });
+				.values({ foodId: food.id, swissFoodId, checkedAt: daysAgo(days) });
 			return food;
 		};
-		const both = await addFood({ ...generic, barcode: '4000000000017' });
+		const packaged = await addFood({ ...generic, barcode: '4000000000017' });
 		const swissOnly = [
 			await addFood(generic),
 			await addFood({ ...generic, brand: '  ' }),
+			await addFood({ ...generic, barcode: ' ' }),
 			await addFood({ ...generic, brand: ' Schweizer Nährwertdatenbank, BLV ' }),
-			await addFood({ ...generic, brand: 'Swiss Food Composition Database, FSVO' }),
+			await addFood({ ...generic, brand: source }),
 			await addFood({ ...generic, servingUnit: 'kg', servingSize: 1 }),
 			await compared(31)
 		];
@@ -198,12 +208,19 @@ describe('candidate rule', () => {
 		await addFood({ ...generic, ...filled });
 		await addFood({ ...generic, kind: 'supplement' });
 		await compared(5);
+		// A food that took values from a record, or carries the source as its brand, is compared once.
+		await compared(400, {}, 290);
+		await compared(400, { brand: source });
 
-		expect(await countEnrichmentCandidates(userId)).toBe(7);
-		const rows = await nextEnrichmentCandidates(userId, null, 10);
-		expect(rows.map((row) => row.id)).toEqual([both, ...swissOnly].map((row) => row.id).sort());
-		expect(rows.find((row) => row.id === both.id)).toMatchObject({ off: true, swiss: true });
-		expect(rows.filter((row) => row.swiss && !row.off)).toHaveLength(6);
+		expect(await countEnrichmentCandidates(userId)).toEqual({
+			candidates: 8,
+			barcodeCandidates: 1,
+			swissCandidates: 7
+		});
+		const rows = await nextEnrichmentCandidates(userId, null, 20);
+		expect(rows.map((row) => row.id)).toEqual([packaged, ...swissOnly].map((row) => row.id).sort());
+		expect(rows.find((row) => row.id === packaged.id)).toMatchObject({ off: true, swiss: false });
+		expect(rows.filter((row) => row.swiss && !row.off)).toHaveLength(7);
 	});
 });
 

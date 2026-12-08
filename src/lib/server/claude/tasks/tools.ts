@@ -19,6 +19,7 @@ import { getRecipe } from '../../recipes';
 import {
 	SWISS_SOURCE_NAMES,
 	SWISS_SOURCE_URL,
+	isSwissSourceName,
 	swissFoodService,
 	swissLang,
 	type StoredSwissFood
@@ -79,12 +80,12 @@ const createFoodDescription = (sources: string, extra: string) =>
 
 const CREATE_FOOD_DESCRIPTION = createFoodDescription(
 	'a label photo, Open Food Facts, a Swiss Food Composition Database record or a web page',
-	' With swissFoodId from search_swiss_food_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
+	' With swissFoodId from search_swiss_food_database in this task, a serving by weight and no barcode or brand, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
 );
 
 const CREATE_FOOD_WITH_DATABASE_DESCRIPTION = createFoodDescription(
 	'a label photo, Open Food Facts, a Swiss Food Composition Database record, a nutrient database record or a web page',
-	' With swissFoodId from search_swiss_food_database or fdcId from search_nutrient_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
+	' With swissFoodId from search_swiss_food_database (no barcode or brand) or fdcId from search_nutrient_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
 );
 
 export const NUTRIENT_KEYS = ALL_NUTRIENTS.map((n) => n.key);
@@ -128,7 +129,7 @@ const createFoodTool = (nutrientDatabase: boolean) =>
 			swissFoodId: {
 				type: 'integer',
 				description:
-					'swissFoodId of the search_swiss_food_database result in this task that describes this food, or 0 when no record applies. Only for a servingUnit of g, kg, oz or lb.'
+					'swissFoodId of the search_swiss_food_database result in this task that describes this food, or 0 when no record applies. Only for a servingUnit of g, kg, oz or lb; a food with a barcode or a brand keeps its own values.'
 			},
 			...(nutrientDatabase
 				? {
@@ -147,7 +148,7 @@ const createFoodTool = (nutrientDatabase: boolean) =>
 const swissDatabaseTool = (createFoods: boolean) =>
 	strictTool(
 		'search_swiss_food_database',
-		`Search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO) for generic foods as eaten in Switzerland: fruit, vegetables, meat, fish, eggs, milk and cheese, bread, cereals and common dishes, raw or prepared. It has no branded products. Returns records with swissFoodId, the name, energy and macros per 100 g, and how many nutrients each record covers.${
+		`Search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO) for generic foods as eaten in Switzerland: fruit, vegetables, meat, fish, eggs, milk and cheese, bread, cereals and common dishes, raw or prepared. Almost every record is generic: for a packaged or branded product use Open Food Facts. Returns records with swissFoodId, the name, energy and macros per 100 g, and how many nutrients each record covers.${
 			createFoods
 				? ' Pass the swissFoodId of the record that matches the food and its preparation to create_food.'
 				: ''
@@ -594,7 +595,7 @@ function fillFromSwiss(
 	const filled = Object.fromEntries(
 		Object.entries(mergeSwissNutrients({}, record, scale)).filter(([key]) => !explicit.has(key))
 	);
-	// A generic food keeps the database as its source, the way an adopted one does.
+	// The food keeps the database as its source, the way an adopted one does.
 	const brand = data.brand?.trim() ? data.brand : SWISS_SOURCE_NAMES[swissLang(record.lang)];
 	return {
 		data: foodCreateSchema.parse({ ...data, brand, ...filled }),
@@ -607,6 +608,18 @@ function fillFromSwiss(
 			...(explicit.size > 0 ? { keptYourValues: explicit.size } : {})
 		}
 	};
+}
+
+/** Why a swissFoodId fills nothing for this food, or null when it applies. */
+function swissNotApplied(data: FoodCreateInput, swissFoodId: number): string | null {
+	const kept = `Nothing was filled from swissFoodId ${swissFoodId}: the food keeps the values you passed.`;
+	if (data.barcode?.trim()) {
+		return `A food with a barcode is a packaged product, which keeps its label values. ${kept}`;
+	}
+	if (data.brand?.trim() && !isSwissSourceName(data.brand)) {
+		return `A branded food keeps its label values. ${kept}`;
+	}
+	return null;
 }
 
 function parseCreateFood(input: unknown) {
@@ -689,16 +702,19 @@ async function createFoodForTask(input: unknown, ctx: TaskToolContext): Promise<
 		}
 	}
 
-	checkServingAgainstOff(parsed.data, fdcId || swissFoodId, hash, ctx);
+	const swissSkipped = swissFoodId ? swissNotApplied(parsed.data, swissFoodId) : null;
+	const swissId = swissSkipped ? 0 : swissFoodId;
+	checkServingAgainstOff(parsed.data, fdcId || swissId, hash, ctx);
 
-	const filled = swissFoodId
-		? fillFromSwiss(parsed.data, swissFoodId, new Set(Object.keys(explicit)), ctx)
+	const filled = swissId
+		? fillFromSwiss(parsed.data, swissId, new Set(Object.keys(explicit)), ctx)
 		: fdcId
 			? await fillFromDatabase(parsed.data, fdcId, new Set(Object.keys(explicit)), ctx)
 			: null;
 	const data = filled?.data ?? parsed.data;
 	const nutrientSource = {
 		...(filled ? { nutrientSource: filled.source } : {}),
+		...(swissSkipped ? { swissNotApplied: swissSkipped } : {}),
 		...(droppedZeros.length > 0
 			? {
 					droppedZeros: {
@@ -729,7 +745,7 @@ async function createFoodForTask(input: unknown, ctx: TaskToolContext): Promise<
 			throw new ToolInputError(String(created.error ?? 'Could not create the food'));
 		}
 		await recordTaskFoods(getDB(), ctx.task.id, [String(created.foodId)]);
-		if (swissFoodId) await recordSwissMatch(String(created.foodId), swissFoodId);
+		if (swissId) await recordSwissMatch(String(created.foodId), swissId);
 		await addOpenFoodFactsDetail(ctx.userId, [
 			{ id: String(created.foodId), barcode: asRecord(created.food).barcode as string | null }
 		]);

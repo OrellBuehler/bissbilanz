@@ -166,7 +166,7 @@ describe('prompt and tools are byte-stable', () => {
 
 	test('stay identical to the reviewed text', () => {
 		expect(createHash('sha256').update(serialized).digest('hex')).toMatchInlineSnapshot(
-			`"27b2a5d1c4a79c02a61ba0e60cc7a031a88802d41717432ef55bfa9dcdc51a03"`
+			`"1c07797e124521246ea983f729014281327d4c6eef3e01892bc41bb34788320a"`
 		);
 	});
 });

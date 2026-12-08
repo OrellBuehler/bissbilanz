@@ -647,7 +647,7 @@
 	"quality_off_not_found": "Produkt nicht in Open Food Facts gefunden",
 	"quality_off_prefilled": "Vorausgefüllt aus Open Food Facts",
 	"settings_enrich_foods_title": "Lebensmittel anreichern",
-	"settings_enrich_foods_desc": "Ergänzt, was deinen Lebensmitteln fehlt. Generische Lebensmittel ohne Marke werden zuerst mit der Schweizer Nährwertdatenbank (BLV) abgeglichen, die nur fehlende detaillierte Nährwerte ergänzt; Lebensmittel mit Barcode werden danach bei Open Food Facts gesucht. Nutri-Score und NOVA-Gruppe werden durch die Werte von Open Food Facts ersetzt; Zutaten, Zusatzstoffe, detaillierte Nährwerte und ein Foto werden nur ergänzt, wo sie fehlen. Namen, Portionen, Kalorien und Makros bleiben unverändert.",
+	"settings_enrich_foods_desc": "Ergänzt, was deinen Lebensmitteln fehlt. Lebensmittel mit Barcode werden bei Open Food Facts gesucht: Nutri-Score und NOVA-Gruppe werden durch dessen Werte ersetzt; Zutaten, Zusatzstoffe, detaillierte Nährwerte und ein Foto werden nur ergänzt, wo sie fehlen. Generische Lebensmittel ohne Barcode und Marke werden mit der Schweizer Nährwertdatenbank (BLV) abgeglichen, die nur fehlende detaillierte Nährwerte ergänzt. Namen, Portionen, Kalorien und Makros bleiben unverändert.",
 	"settings_enrich_foods_loading": "Wird geladen…",
 	"settings_enrich_foods_load_failed": "Der Status konnte nicht geladen werden.",
 	"settings_enrich_foods_candidates": "Zu prüfende Lebensmittel: {count}",

@@ -11,11 +11,12 @@ import {
 	SWISS_OMEGA6_CODE,
 	hasCoreNutrients,
 	mapSwissDetail,
+	isSwissQuery,
 	normalizeSwissQuery,
 	parseSwissValue,
 	rankSwissHits,
 	swissDetailSchema,
-	swissListSchema,
+	swissListRowSchema,
 	swissNameRank,
 	toSearchHits
 } from '$lib/server/swiss-foods/mapping';
@@ -188,7 +189,9 @@ describe('mapSwissDetail', () => {
 });
 
 describe('search hits', () => {
-	const list = swissListSchema.parse(fixture('foods-ei-de.json'));
+	const list = (fixture('foods-ei-de.json') as unknown[]).map((row) =>
+		swissListRowSchema.parse(row)
+	);
 
 	test('toSearchHits keeps ids, names and categories', () => {
 		expect(toSearchHits(list)[1]).toEqual({
@@ -200,40 +203,150 @@ describe('search hits', () => {
 		});
 	});
 
-	test('normalizeSwissQuery folds case and whitespace and caps the length', () => {
+	test('normalizeSwissQuery folds case and whitespace, drops LIKE wildcards and caps the length', () => {
 		expect(normalizeSwissQuery('  Hühner\tEI  ')).toBe('hühner ei');
+		expect(normalizeSwissQuery('Milch 1.5%')).toBe('milch 1.5');
+		expect(normalizeSwissQuery('%ei_')).toBe('ei');
+		expect(normalizeSwissQuery(' % _ ')).toBe('');
 		expect(normalizeSwissQuery('x'.repeat(300))).toHaveLength(100);
 	});
 
-	test('swissNameRank orders name, head, start, word start, anywhere', () => {
-		expect(swissNameRank('apfel', 'Apfel')).toBe(0);
-		expect(swissNameRank('apfel', 'Apfel, roh')).toBe(1);
-		expect(swissNameRank('apfel', 'Apfelmus')).toBe(2);
-		expect(swissNameRank('apfel', 'Getrockneter Apfel')).toBe(3);
-		expect(swissNameRank('apfel', 'Bratapfel')).toBe(4);
+	test('isSwissQuery needs two letters or digits', () => {
+		expect(isSwissQuery('ei', 2)).toBe(true);
+		expect(isSwissQuery('é1', 2)).toBe(true);
+		expect(isSwissQuery('a', 2)).toBe(false);
+		expect(isSwissQuery('a.', 2)).toBe(false);
+		expect(isSwissQuery('', 2)).toBe(false);
 	});
 
-	test('rankSwissHits puts the best names, then generic, then short names first', () => {
-		const hit = (name: string, generic = true) => ({
-			foodId: name.length,
-			dbid: name.length,
-			name,
-			category: null,
-			generic
-		});
-		const ranked = rankSwissHits('ei', [
-			hit('Bratapfel mit Ei'),
-			hit('Ei, Spiegelei'),
-			hit('Eierteigwaren', false),
-			hit('Eierteig'),
-			hit('Ei')
+	test('swissNameRank: name, its first part, a word of it, a compound ending, a compound start, elsewhere', () => {
+		expect(swissNameRank('apfel', 'Apfel')).toBe(0);
+		expect(swissNameRank('apfel', 'Apfel, roh')).toBe(1);
+		expect(swissNameRank('milch', 'Milch (Durchschnitt)')).toBe(1);
+		expect(swissNameRank('apfel', 'Getrockneter Apfel')).toBe(2);
+		expect(swissNameRank('apfel', 'Bratapfel')).toBe(3);
+		expect(swissNameRank('apfel', 'Apfelmus')).toBe(4);
+		expect(swissNameRank('apfel', 'Kuchen (mit Apfel)')).toBe(5);
+		expect(swissNameRank('ei', 'Fleischkäse')).toBe(6);
+		expect(swissNameRank('pfifferling', 'Eierschwamm, roh')).toBe(7);
+	});
+
+	const hit = (name: string, generic = true) => ({
+		foodId: name.length,
+		dbid: name.length,
+		name,
+		category: null,
+		generic
+	});
+	// Names from the API's answers, in its alphabetical order.
+	const ranked = (query: string, names: string[]) =>
+		rankSwissHits(
+			query,
+			names.map((name) => hit(name, !name.startsWith('Mineralwasser')))
+		).map((h) => h.name);
+
+	test('"ei" puts the eggs before words that only start with it', () => {
+		expect(
+			ranked('ei', [
+				'Älplermagronen, zubereitet',
+				'Eierschwamm, roh',
+				'Eistee, gezuckert',
+				'Fleischkäse',
+				'Hühnerei, ganz, roh',
+				'Hühnereigelb, roh (Eidotter)',
+				'Mineralwasser Valais (Montis)',
+				'Rührei, zubereitet',
+				'Teigwaren mit Ei, trocken'
+			])
+		).toEqual([
+			'Teigwaren mit Ei, trocken',
+			'Rührei, zubereitet',
+			'Hühnerei, ganz, roh',
+			'Eierschwamm, roh',
+			'Eistee, gezuckert',
+			'Hühnereigelb, roh (Eidotter)',
+			'Fleischkäse',
+			'Älplermagronen, zubereitet',
+			'Mineralwasser Valais (Montis)'
 		]);
-		expect(ranked.map((h) => h.name)).toEqual([
-			'Ei',
-			'Ei, Spiegelei',
-			'Eierteig',
-			'Eierteigwaren',
-			'Bratapfel mit Ei'
+	});
+
+	test('"milch" puts milk before milk chocolate and dishes made with milk', () => {
+		expect(
+			ranked('milch', [
+				'Buttermilch',
+				'Kakaogetränk, gezuckert, zubereitet (mit Milch)',
+				'Käse in Salzlake (Kuhmilch)',
+				'Milch (Durchschnitt)',
+				'Milchreis, zubereitet (mit Vollmilch, ohne Zugabe von Zucker)',
+				'Milchschokolade',
+				'Teilentrahmte Milch, pasteurisiert',
+				'Vollmilch, pasteurisiert'
+			])
+		).toEqual([
+			'Milch (Durchschnitt)',
+			'Teilentrahmte Milch, pasteurisiert',
+			'Buttermilch',
+			'Vollmilch, pasteurisiert',
+			'Milchschokolade',
+			'Milchreis, zubereitet (mit Vollmilch, ohne Zugabe von Zucker)',
+			'Käse in Salzlake (Kuhmilch)',
+			'Kakaogetränk, gezuckert, zubereitet (mit Milch)'
 		]);
+	});
+
+	test('"reis" puts rice first and a name that only contains it last', () => {
+		expect(
+			ranked('reis', [
+				'Getreide-Flakes aus Vollkornweizen und Reis, nature',
+				'Milchreis, zubereitet (mit Vollmilch, ohne Zugabe von Zucker)',
+				'Preiselbeere, roh',
+				'Puffreis, knusprig',
+				'Reis poliert, trocken',
+				'Reisgetränk, nature',
+				'Wassereis'
+			])
+		).toEqual([
+			'Reis poliert, trocken',
+			'Getreide-Flakes aus Vollkornweizen und Reis, nature',
+			'Wassereis',
+			'Puffreis, knusprig',
+			'Milchreis, zubereitet (mit Vollmilch, ohne Zugabe von Zucker)',
+			'Reisgetränk, nature',
+			'Preiselbeere, roh'
+		]);
+	});
+
+	test('"egg" puts the egg before eggplant, and a synonym match is kept last', () => {
+		expect(
+			ranked('egg', [
+				'Balsamic vinegar',
+				'Egg, raw',
+				'Egg yolk, raw',
+				'Eggplant, raw',
+				'Scrambled eggs, prepared'
+			])
+		).toEqual([
+			'Egg, raw',
+			'Egg yolk, raw',
+			'Eggplant, raw',
+			'Scrambled eggs, prepared',
+			'Balsamic vinegar'
+		]);
+		expect(ranked('pfifferling', ['Eierschwamm, gedünstet', 'Eierschwamm, roh'])).toEqual([
+			'Eierschwamm, roh',
+			'Eierschwamm, gedünstet'
+		]);
+	});
+
+	test('within a rank, generic first, then the shorter name, then the API order', () => {
+		expect(
+			rankSwissHits('ei', [
+				hit('Eierteigwaren', false),
+				hit('Eierteig'),
+				hit('Eiweiss'),
+				hit('Eiklar')
+			]).map((h) => h.name)
+		).toEqual(['Eiklar', 'Eiweiss', 'Eierteig', 'Eierteigwaren']);
 	});
 });

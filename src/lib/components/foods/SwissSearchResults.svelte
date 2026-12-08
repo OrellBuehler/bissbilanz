@@ -8,16 +8,13 @@
 	type Props = {
 		loading: boolean;
 		results: SwissFoodProduct[];
-		/** The product being copied into the user's foods. */
-		busyId?: string | null;
 		onPick: (product: SwissFoodProduct) => void;
-		onAdd: (product: SwissFoodProduct) => void;
 	};
 
-	let { loading, results, busyId = null, onPick, onAdd }: Props = $props();
+	let { loading, results, onPick }: Props = $props();
 </script>
 
-<!-- Swiss Food Composition Database hits per 100 g; picking one adds it to the user's foods. -->
+<!-- Swiss Food Composition Database hits per 100 g; picking one opens the new-food form prefilled. -->
 <section class="flex flex-col" aria-labelledby="foods-swiss-heading">
 	<SectionHeader id="foods-swiss-heading" title={m.add_food_swiss_section()} />
 	{#if results.length > 0}
@@ -29,9 +26,8 @@
 						macros={product}
 						calories={product.calories}
 						onclick={() => onPick(product)}
-						onAdd={() => onAdd(product)}
-						addLabel={m.ledger_add_one({ name: product.name })}
-						busy={busyId === product.id}
+						onAdd={() => onPick(product)}
+						addLabel="{m.add_food_add()}: {product.name}"
 					/>
 				</li>
 			{/each}
