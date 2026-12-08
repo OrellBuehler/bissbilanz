@@ -4,6 +4,7 @@
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
+	import { nutrientReferenceSet } from '$lib/analytics/nutrient-reference-sets';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import type { components } from '$lib/api/generated/schema';
@@ -11,6 +12,7 @@
 	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientGapsReport = components['schemas']['NutrientGapsResponse'];
+	type NutrientGap = components['schemas']['NutrientGap'];
 
 	type Props = {
 		report: NutrientGapsReport | null;
@@ -24,6 +26,7 @@
 	const nutrients = $derived(report?.nutrients ?? []);
 	const unmeasured = $derived(report?.unmeasured ?? []);
 	const sex = $derived(report?.biologicalSex ?? null);
+	const referenceSet = $derived(nutrientReferenceSet(report?.referenceSet));
 	const sampleSize = $derived(report?.days ?? 0);
 	const confidence = $derived(getConfidenceLevel(sampleSize));
 	// Below the normal threshold but above the rough floor: a rough estimate.
@@ -57,6 +60,25 @@
 		}
 	};
 
+	const rowLabel = (n: NutrientGap) => {
+		const set = n.referenceSet == null ? null : nutrientReferenceSet(n.referenceSet);
+		if (set === 'custom') {
+			if (n.verdict === 'likely_adequate')
+				return n.referenceType === 'cdrr'
+					? m.ledger_insights_adequacy_within_custom()
+					: m.ledger_insights_adequacy_meets_custom();
+			if (n.verdict === 'no_conclusion') return m.ledger_insights_adequacy_below_custom();
+			if (n.verdict === 'above_limit') return m.ledger_insights_adequacy_above_custom();
+		}
+		const label =
+			set === 'ch' && n.verdict === 'uncertain' && n.referenceType === 'rda'
+				? m.ledger_insights_adequacy_below_recommended()
+				: verdictLabel(n.verdict);
+		return referenceSet !== 'us' && set === 'us'
+			? `${label} · ${m.ledger_insights_reference_from_us()}`
+			: label;
+	};
+
 	const verdictTone = (v: AdequacyVerdict) => {
 		switch (v) {
 			case 'likely_adequate':
@@ -81,6 +103,13 @@
 		if (sex === 'male') return m.analytics_sex_male();
 		if (sex === 'female') return m.analytics_sex_female();
 		return m.analytics_sex_unset();
+	});
+
+	const basis = $derived.by(() => {
+		if (referenceSet === 'ch') return m.ledger_insights_reference_basis_ch({ sex: sexLabel });
+		if (referenceSet === 'custom')
+			return m.ledger_insights_reference_basis_custom({ sex: sexLabel });
+		return m.analytics_rda_basis({ sex: sexLabel });
 	});
 </script>
 
@@ -108,7 +137,7 @@
 							fillClass={nutrient.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
 							barText={text}
 							captionStyle="label"
-							caption="{verdictLabel(nutrient.verdict)} · {round(
+							caption="{rowLabel(nutrient)} · {round(
 								nutrient.avgIntake
 							)} {nutrient.unit} · {m.analytics_adequacy_days({
 								days: nutrient.daysMeasured.toString()
@@ -134,7 +163,7 @@
 				</div>
 			{/if}
 
-			<p class="type-label text-ink-secondary">{m.analytics_rda_basis({ sex: sexLabel })}</p>
+			<p class="type-label text-ink-secondary">{basis}</p>
 			{#if sex === null}
 				<p class="type-label text-ink-secondary">{m.analytics_adequacy_set_sex()}</p>
 			{/if}

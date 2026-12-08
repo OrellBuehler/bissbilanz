@@ -7,7 +7,8 @@ package com.bissbilanz.analytics
  * [referenceType]. [earMale]/[earFemale] are the Estimated Average Requirements
  * where one is defined (null for AI-only nutrients and sodium). [per1000Kcal] is
  * set for energy-scaled references (fiber: 14 g per 1000 kcal) and overrides the
- * fixed values. Generated from analytics-parity/constants.json.
+ * fixed values. [source] names the reference set the values come from ("us", "ch"
+ * or "custom"). Generated from analytics-parity/constants.json.
  */
 data class RdaEntry(
     val nutrientKey: String,
@@ -19,4 +20,5 @@ data class RdaEntry(
     val earFemale: Double? = null,
     val referenceType: String = "rda",
     val per1000Kcal: Double? = null,
+    val source: String = "us",
 )

@@ -81,3 +81,14 @@ This rewrites `src/lib/analytics/constants.generated.ts` and
 `bun run constants:check` and fails when the generated files drift. The tables
 are also locked behaviorally by the golden vectors (`computeDIIScore`,
 `calculateMaintenance`, `computeTEF`, `detectPlateau`).
+
+`rdaCh` is the Swiss table (FSVO/BLV "Dietary Reference Values for
+Switzerland", June 2022), generated as `SWISS_REFERENCE_VALUES` next to
+`RDA_VALUES`. Its rows have the same shape and units as `rda` (the generator
+fails on a key `rda` lacks, a different unit or a duplicate), no EAR, and a
+`note` naming the source of each value; `description` lists the choices (the
+adult band used, ranges, energy-scaled values, the nutrients that fall back to
+the US row). Which table a user is measured against is decided by
+`nutrientReferenceTable` (`src/lib/analytics/nutrient-reference-sets.ts`,
+`analytics/NutrientReferenceSets.kt`), pinned by
+`tests/fixtures/shared/nutrient-references.json`.

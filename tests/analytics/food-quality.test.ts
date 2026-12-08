@@ -5,6 +5,8 @@ import {
 	computeDIIScore,
 	computeTEF
 } from '../../src/lib/analytics/food-quality';
+import { MIN_NUTRIENT_COVERAGE } from '../../src/lib/analytics/constants.generated';
+import { nutrientReferenceTable } from '../../src/lib/analytics/nutrient-reference-sets';
 
 describe('computeNOVAScore', () => {
 	test('all group 4 → ultraProcessedPct = 100', () => {
@@ -178,6 +180,57 @@ describe('computeOmegaRatio', () => {
 		expect(result.sampleSize).toBe(0);
 		expect(result.omega3Adequacy).toBeNull();
 		expect(result.omega6Adequacy).toBeNull();
+	});
+
+	test("the Swiss adequate intakes scale with the days' calories", () => {
+		const swiss = nutrientReferenceTable('ch');
+		const scaled = computeOmegaRatio(
+			[{ date: '2024-01-01', omega3: 1.1, omega6: 9, calories: 1800 }],
+			'female',
+			MIN_NUTRIENT_COVERAGE,
+			swiss
+		);
+		expect(scaled.omega3Adequacy?.target).toBeCloseTo(0.5556 * 1.8, 9);
+		expect(scaled.omega3Adequacy?.verdict).toBe('likely_adequate');
+		expect(scaled.omega6Adequacy?.target).toBeCloseTo(4.4444 * 1.8, 9);
+
+		const fixed = computeOmegaRatio(
+			[{ date: '2024-01-01', omega3: 1.1, omega6: 9 }],
+			'female',
+			MIN_NUTRIENT_COVERAGE,
+			swiss
+		);
+		expect(fixed.omega3Adequacy?.target).toBe(1.03);
+		expect(fixed.omega6Adequacy?.target).toBe(8.27);
+	});
+
+	test('calories count only when every valid day has them', () => {
+		const result = computeOmegaRatio(
+			[
+				{ date: '2024-01-01', omega3: 1.1, omega6: 9, calories: 1800 },
+				{ date: '2024-01-02', omega3: 1.1, omega6: 9 }
+			],
+			'female',
+			MIN_NUTRIENT_COVERAGE,
+			nutrientReferenceTable('ch')
+		);
+		expect(result.omega3Adequacy?.target).toBe(1.03);
+	});
+
+	test('a custom omega-3 value is the same for both sexes', () => {
+		const result = computeOmegaRatio(
+			[{ date: '2024-01-01', omega3: 1.5, omega6: 14, calories: 1800 }],
+			null,
+			MIN_NUTRIENT_COVERAGE,
+			nutrientReferenceTable('custom', { omega3: 2 })
+		);
+		expect(result.omega3Adequacy).toMatchObject({
+			target: 2,
+			targetLow: 2,
+			targetHigh: 2,
+			verdict: 'no_conclusion'
+		});
+		expect(result.omega6Adequacy?.verdict).toBe('depends_on_sex');
 	});
 });
 

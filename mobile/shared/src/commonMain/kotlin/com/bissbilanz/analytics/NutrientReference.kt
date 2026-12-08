@@ -6,7 +6,8 @@ package com.bissbilanz.analytics
  * Poos 2002), locked to the TypeScript by the `assessAdequacy` golden vectors.
  *
  *  - at or above the RDA: "likely_adequate"; between the EAR and the RDA:
- *    "uncertain"; below the EAR: "likely_inadequate";
+ *    "uncertain"; below the EAR: "likely_inadequate"; below an RDA (PRI) whose
+ *    set defines no EAR (the Swiss values): "uncertain";
  *  - AI-only nutrients: at or above the AI is "likely_adequate", below it is
  *    "no_conclusion";
  *  - sodium (CDRR): at or below the ceiling is fine, above it is "above_limit";
@@ -64,7 +65,7 @@ private fun verdictFor(
         else ->
             when {
                 intake >= ref.target -> "likely_adequate"
-                ref.ear != null && intake >= ref.ear -> "uncertain"
+                ref.ear == null || intake >= ref.ear -> "uncertain"
                 else -> "likely_inadequate"
             }
     }

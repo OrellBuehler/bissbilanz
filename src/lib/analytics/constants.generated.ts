@@ -361,6 +361,340 @@ export const RDA_VALUES: RDAEntry[] = [
 	}
 ];
 
+/** FSVO/BLV Swiss reference values (2022), adults 18-65; a nutrient missing here uses its RDA_VALUES entry. */
+export const SWISS_REFERENCE_VALUES: RDAEntry[] = [
+	{
+		nutrientKey: 'vitaminA',
+		unit: 'µg',
+		rdaMale: 750,
+		rdaFemale: 650,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Vitamin A'
+	},
+	{
+		nutrientKey: 'vitaminC',
+		unit: 'mg',
+		rdaMale: 110,
+		rdaFemale: 95,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Vitamin C'
+	},
+	{
+		nutrientKey: 'vitaminD',
+		unit: 'µg',
+		rdaMale: 15,
+		rdaFemale: 15,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Vitamin D'
+	},
+	{
+		nutrientKey: 'vitaminE',
+		unit: 'mg',
+		rdaMale: 13,
+		rdaFemale: 11,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Vitamin E'
+	},
+	{
+		nutrientKey: 'vitaminK',
+		unit: 'µg',
+		rdaMale: 70,
+		rdaFemale: 70,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Vitamin K'
+	},
+	{
+		nutrientKey: 'vitaminB1',
+		unit: 'mg',
+		rdaMale: 0.96,
+		rdaFemale: 0.78,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: 0.4184,
+		label: 'Thiamin (B1)'
+	},
+	{
+		nutrientKey: 'vitaminB2',
+		unit: 'mg',
+		rdaMale: 1.6,
+		rdaFemale: 1.6,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Riboflavin (B2)'
+	},
+	{
+		nutrientKey: 'vitaminB3',
+		unit: 'mg',
+		rdaMale: 15.4,
+		rdaFemale: 12.5,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: 6.6944,
+		label: 'Niacin (B3)'
+	},
+	{
+		nutrientKey: 'vitaminB5',
+		unit: 'mg',
+		rdaMale: 5,
+		rdaFemale: 5,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Pantothenic Acid (B5)'
+	},
+	{
+		nutrientKey: 'vitaminB6',
+		unit: 'mg',
+		rdaMale: 1.7,
+		rdaFemale: 1.6,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Vitamin B6'
+	},
+	{
+		nutrientKey: 'vitaminB7',
+		unit: 'µg',
+		rdaMale: 40,
+		rdaFemale: 40,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Biotin (B7)'
+	},
+	{
+		nutrientKey: 'vitaminB9',
+		unit: 'µg',
+		rdaMale: 330,
+		rdaFemale: 330,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Folate (B9)'
+	},
+	{
+		nutrientKey: 'vitaminB12',
+		unit: 'µg',
+		rdaMale: 4,
+		rdaFemale: 4,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Vitamin B12'
+	},
+	{
+		nutrientKey: 'calcium',
+		unit: 'mg',
+		rdaMale: 950,
+		rdaFemale: 950,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Calcium'
+	},
+	{
+		nutrientKey: 'iron',
+		unit: 'mg',
+		rdaMale: 11,
+		rdaFemale: 16,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Iron'
+	},
+	{
+		nutrientKey: 'magnesium',
+		unit: 'mg',
+		rdaMale: 350,
+		rdaFemale: 300,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Magnesium'
+	},
+	{
+		nutrientKey: 'phosphorus',
+		unit: 'mg',
+		rdaMale: 550,
+		rdaFemale: 550,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Phosphorus'
+	},
+	{
+		nutrientKey: 'potassium',
+		unit: 'mg',
+		rdaMale: 3500,
+		rdaFemale: 3500,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Potassium'
+	},
+	{
+		nutrientKey: 'sodium',
+		unit: 'mg',
+		rdaMale: 2000,
+		rdaFemale: 2000,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'cdrr',
+		per1000Kcal: null,
+		label: 'Sodium'
+	},
+	{
+		nutrientKey: 'zinc',
+		unit: 'mg',
+		rdaMale: 11.7,
+		rdaFemale: 9.3,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Zinc'
+	},
+	{
+		nutrientKey: 'copper',
+		unit: 'mg',
+		rdaMale: 1.6,
+		rdaFemale: 1.3,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Copper'
+	},
+	{
+		nutrientKey: 'manganese',
+		unit: 'mg',
+		rdaMale: 3,
+		rdaFemale: 3,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Manganese'
+	},
+	{
+		nutrientKey: 'selenium',
+		unit: 'µg',
+		rdaMale: 70,
+		rdaFemale: 70,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Selenium'
+	},
+	{
+		nutrientKey: 'iodine',
+		unit: 'µg',
+		rdaMale: 150,
+		rdaFemale: 150,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'rda',
+		per1000Kcal: null,
+		label: 'Iodine'
+	},
+	{
+		nutrientKey: 'molybdenum',
+		unit: 'µg',
+		rdaMale: 65,
+		rdaFemale: 65,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Molybdenum'
+	},
+	{
+		nutrientKey: 'fluoride',
+		unit: 'mg',
+		rdaMale: 3.4,
+		rdaFemale: 2.9,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Fluoride'
+	},
+	{
+		nutrientKey: 'chloride',
+		unit: 'mg',
+		rdaMale: 3100,
+		rdaFemale: 3100,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Chloride'
+	},
+	{
+		nutrientKey: 'omega3',
+		unit: 'g',
+		rdaMale: 1.28,
+		rdaFemale: 1.03,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: 0.5556,
+		label: 'Omega-3'
+	},
+	{
+		nutrientKey: 'omega6',
+		unit: 'g',
+		rdaMale: 10.24,
+		rdaFemale: 8.27,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: 4.4444,
+		label: 'Omega-6'
+	},
+	{
+		nutrientKey: 'fiber',
+		unit: 'g',
+		rdaMale: 30,
+		rdaFemale: 30,
+		earMale: null,
+		earFemale: null,
+		referenceType: 'ai',
+		per1000Kcal: null,
+		label: 'Fiber'
+	}
+];
+
 export const DII_COEFFICIENTS: Record<string, number> = {
 	fiber: -0.663,
 	omega3: -0.436,

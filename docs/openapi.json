@@ -9969,6 +9969,29 @@
 						"type": "string",
 						"enum": ["remaining", "eaten", "budget"]
 					},
+					"nutrientReferenceSet": {
+						"description": "The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).",
+						"type": "string",
+						"enum": ["us", "ch", "custom"]
+					},
+					"customNutrientReferences": {
+						"description": "The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Replaces the whole stored map; null clears it. The map is kept when another set is chosen.",
+						"anyOf": [
+							{
+								"type": "object",
+								"propertyNames": {
+									"type": "string"
+								},
+								"additionalProperties": {
+									"type": "number",
+									"exclusiveMinimum": 0
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"aiTaskProcessor": {
 						"type": "string",
 						"enum": ["assistant", "device", "claude"]
@@ -14687,6 +14710,28 @@
 						"description": "The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'.",
 						"x-extensible-enum": ["remaining", "eaten", "budget"]
 					},
+					"nutrientReferenceSet": {
+						"type": "string",
+						"description": "The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.",
+						"x-extensible-enum": ["us", "ch", "custom"]
+					},
+					"customNutrientReferences": {
+						"description": "The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom'. Kept while another set is chosen. Ignore keys you do not know.",
+						"anyOf": [
+							{
+								"type": "object",
+								"propertyNames": {
+									"type": "string"
+								},
+								"additionalProperties": {
+									"type": "number"
+								}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"aiTaskProcessor": {
 						"type": "string",
 						"enum": ["assistant", "device"]
@@ -16661,6 +16706,11 @@
 						"type": "string",
 						"enum": ["argument", "preference", "unknown"]
 					},
+					"referenceSet": {
+						"description": "The user's micronutrient reference set (nutrientReferenceSet preference): 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values) or 'custom' (the user's own values). Treat an absent or unknown value as 'us'.",
+						"x-extensible-enum": ["us", "ch", "custom"],
+						"type": "string"
+					},
 					"nutrients": {
 						"type": "array",
 						"items": {
@@ -16734,7 +16784,13 @@
 					},
 					"referenceSource": {
 						"type": "string",
-						"enum": ["iom", "user_goal"]
+						"enum": ["iom", "user_goal"],
+						"description": "'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal."
+					},
+					"referenceSet": {
+						"description": "The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.",
+						"x-extensible-enum": ["us", "ch", "custom"],
+						"type": ["string", "null"]
 					},
 					"pct": {
 						"type": "number"

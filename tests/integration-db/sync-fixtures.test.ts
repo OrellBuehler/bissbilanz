@@ -623,7 +623,8 @@ const files: FileSpec[] = [
 					body: {
 						showWaterWidget: false,
 						mealOrder: ['Breakfast', 'Lunch', 'Dinner'],
-						todayHeroFigure: 'eaten'
+						todayHeroFigure: 'eaten',
+						nutrientReferenceSet: 'ch'
 					}
 				}
 			}

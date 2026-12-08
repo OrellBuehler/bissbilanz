@@ -1,5 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { NUTRIENT_REFERENCE_SETS } from '$lib/analytics/nutrient-reference-sets';
 
 const dailyWeightFoodSchema = z
 	.object({
@@ -139,7 +140,19 @@ const nutrientGapSchema = z
 		targetLow: z.number(),
 		targetHigh: z.number(),
 		referenceType: z.enum(['rda', 'ai', 'cdrr']),
-		referenceSource: z.enum(['iom', 'user_goal']),
+		referenceSource: z.enum(['iom', 'user_goal']).meta({
+			description:
+				"'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal."
+		}),
+		referenceSet: z
+			.string()
+			.nullable()
+			.optional()
+			.meta({
+				description:
+					"The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.",
+				'x-extensible-enum': [...NUTRIENT_REFERENCE_SETS]
+			}),
 		pct: z.number(),
 		pctLow: z.number(),
 		pctHigh: z.number(),
@@ -176,6 +189,14 @@ export const nutrientGapsResponseSchema = z
 		minCoverage: z.number(),
 		biologicalSex: z.enum(['male', 'female']).nullable(),
 		biologicalSexSource: z.enum(['argument', 'preference', 'unknown']),
+		referenceSet: z
+			.string()
+			.optional()
+			.meta({
+				description:
+					"The user's micronutrient reference set (nutrientReferenceSet preference): 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values) or 'custom' (the user's own values). Treat an absent or unknown value as 'us'.",
+				'x-extensible-enum': [...NUTRIENT_REFERENCE_SETS]
+			}),
 		nutrients: z.array(nutrientGapSchema),
 		unmeasured: z.array(unmeasuredNutrientSchema),
 		summary: z.record(z.string(), z.number())

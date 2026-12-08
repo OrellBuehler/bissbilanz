@@ -9,6 +9,7 @@
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import { RDA_VALUES } from '$lib/analytics/rda';
 	import { assessAdequacy, type AdequacyVerdict } from '$lib/analytics/nutrient-reference';
+	import { nutrientReferenceTable } from '$lib/analytics/nutrient-reference-sets';
 	import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
 	import { shiftDate } from '$lib/utils/dates';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -27,6 +28,9 @@
 
 	const prefs = useLiveQuery(() => preferencesService.preferences(), undefined);
 	const sex = $derived(prefs.value?.biologicalSex ?? null);
+	const references = $derived(
+		nutrientReferenceTable(prefs.value?.nutrientReferenceSet, prefs.value?.customNutrientReferences)
+	);
 
 	// Outcome is the day-over-day weight *change* ending the next morning: two
 	// trending level series (intake, body weight) correlate spuriously.
@@ -95,7 +99,7 @@
 		return corrs
 			.slice(0, 6)
 			.map((nc) => {
-				const rda = RDA_VALUES.find((r) => r.nutrientKey === nc.nutrientKey);
+				const rda = references.find((r) => r.nutrientKey === nc.nutrientKey);
 				const avg = avgs.get(nc.nutrientKey);
 				if (!rda || avg === undefined) return null;
 				const assessment = assessAdequacy(rda, avg, sex, avgCalories);

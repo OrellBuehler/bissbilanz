@@ -147,4 +147,93 @@ describe('buildNutrientGapReport', () => {
 		expect(report.unmeasured.length).toBeGreaterThan(0);
 		expect(report.daysLogged).toBe(0);
 	});
+
+	describe('reference sets', () => {
+		test('defaults to the US table and names it on the report and every row', () => {
+			const report = build([entry('2026-02-01', { vitaminC: 80 })]);
+			expect(report.referenceSet).toBe('us');
+			expect(rowFor(report, 'vitaminC')).toMatchObject({
+				target: 90,
+				referenceSet: 'us',
+				verdict: 'uncertain'
+			});
+		});
+
+		test('reads an unknown set as US', () => {
+			const report = build([entry('2026-02-01', { vitaminC: 80 })], { referenceSet: 'eu' });
+			expect(report.referenceSet).toBe('us');
+			expect(rowFor(report, 'vitaminC')?.target).toBe(90);
+		});
+
+		test('compares with the Swiss values and falls back to US for chromium', () => {
+			const report = build([entry('2026-02-01', { vitaminC: 80, chromium: 40, calcium: 900 })], {
+				referenceSet: 'ch'
+			});
+			expect(report.referenceSet).toBe('ch');
+			expect(rowFor(report, 'vitaminC')).toMatchObject({
+				target: 110,
+				referenceType: 'rda',
+				referenceSource: 'iom',
+				referenceSet: 'ch',
+				verdict: 'uncertain'
+			});
+			expect(rowFor(report, 'calcium')).toMatchObject({ target: 950, verdict: 'uncertain' });
+			expect(rowFor(report, 'chromium')).toMatchObject({
+				target: 35,
+				referenceSet: 'us',
+				verdict: 'likely_adequate'
+			});
+		});
+
+		test('scales the Swiss energy-dependent values with the mean intake', () => {
+			const report = build([entry('2026-02-01', { vitaminB1: 0.1 }, { calories: 2000 })], {
+				referenceSet: 'ch',
+				sex: null
+			});
+			const thiamin = rowFor(report, 'vitaminB1');
+			expect(thiamin?.target).toBeCloseTo(0.8368, 9);
+			expect(thiamin?.verdict).toBe('uncertain');
+		});
+
+		test('uses custom values where set, the same for both sexes', () => {
+			const report = build([entry('2026-02-01', { iron: 9, zinc: 7.5, sodium: 1600 })], {
+				referenceSet: 'custom',
+				sex: null,
+				customReferences: { iron: 18, sodium: 1500, nonsense: 4 }
+			});
+			expect(report.referenceSet).toBe('custom');
+			expect(rowFor(report, 'iron')).toMatchObject({
+				target: 18,
+				targetLow: 18,
+				targetHigh: 18,
+				referenceType: 'ai',
+				referenceSet: 'custom',
+				verdict: 'no_conclusion'
+			});
+			expect(rowFor(report, 'sodium')).toMatchObject({
+				referenceType: 'cdrr',
+				referenceSet: 'custom',
+				verdict: 'above_limit',
+				deficitPerDay: 100
+			});
+			expect(rowFor(report, 'zinc')).toMatchObject({
+				referenceSet: 'us',
+				verdict: 'depends_on_sex'
+			});
+		});
+
+		test('a goal override keeps precedence and names no set', () => {
+			const report = build([entry('2026-02-01', { sodium: 1800 })], {
+				referenceSet: 'custom',
+				customReferences: { sodium: 1500 },
+				goals: { sodiumGoal: 2000 }
+			});
+			expect(rowFor(report, 'sodium')).toMatchObject({
+				target: 2000,
+				referenceSource: 'user_goal',
+				referenceSet: null,
+				verdict: 'likely_adequate'
+			});
+		});
+	});
 });

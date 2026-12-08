@@ -32,6 +32,12 @@
 	import { formatNumber, inputText } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
 	import NutrientSelector from './NutrientSelector.svelte';
+	import NutrientReferenceEditor from './NutrientReferenceEditor.svelte';
+	import {
+		DEFAULT_NUTRIENT_REFERENCE_SET,
+		nutrientReferenceSet,
+		type NutrientReferenceSet
+	} from '$lib/analytics/nutrient-reference-sets';
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
 	import AssistantOptions from './AssistantOptions.svelte';
 	import { effectiveProcessor, type AiProcessor } from '$lib/utils/claude-tasks';
@@ -62,6 +68,7 @@
 	let startPage = $state('dashboard');
 	let biologicalSex = $state('unset');
 	let heroFigure = $state<TodayHeroFigure>(DEFAULT_TODAY_HERO_FIGURE);
+	let referenceSet = $state<NutrientReferenceSet>(DEFAULT_NUTRIENT_REFERENCE_SET);
 	let waterGoalMl = $state('2000');
 	let favoriteMealAssignmentMode = $state<AssignmentMode>('time_based');
 	let favoriteMealTimeframes = $state<TimeframeDraft[]>([]);
@@ -118,6 +125,7 @@
 			startPage = p.startPage ?? 'dashboard';
 			biologicalSex = p.biologicalSex ?? 'unset';
 			heroFigure = todayHeroFigure(p.todayHeroFigure);
+			referenceSet = nutrientReferenceSet(p.nutrientReferenceSet);
 			waterGoalMl = String(p.waterGoalMl ?? 2000);
 			favoriteMealAssignmentMode = (p.favoriteMealAssignmentMode ?? 'time_based') as AssignmentMode;
 			favoriteMealTimeframes = (p.favoriteMealTimeframes ?? []).map((row) => {
@@ -180,6 +188,10 @@
 
 	const saveVisibleNutrients = async (keys: string[]) => {
 		return preferencesService.update({ visibleNutrients: keys });
+	};
+
+	const saveCustomReferences = async (values: Record<string, number> | null) => {
+		return preferencesService.update({ customNutrientReferences: values });
 	};
 
 	const saveAiTaskProcessor = async (values: {
@@ -463,6 +475,27 @@
 					savePreference('biologicalSex', v === 'unset' ? null : v);
 				}}
 			/>
+			<ChoiceRow
+				label={m.ledger_settings_reference_values()}
+				description={m.ledger_settings_reference_values_desc()}
+				value={referenceSet}
+				options={[
+					{ value: 'us', label: m.ledger_settings_reference_us() },
+					{ value: 'ch', label: m.ledger_settings_reference_ch() },
+					{ value: 'custom', label: m.ledger_settings_reference_custom() }
+				]}
+				onChange={(v) => {
+					referenceSet = nutrientReferenceSet(v);
+					void savePreference('nutrientReferenceSet', referenceSet);
+				}}
+			/>
+			{#if referenceSet === 'custom'}
+				<NutrientReferenceEditor
+					saved={cachedPrefs.value?.customNutrientReferences}
+					sex={cachedPrefs.value?.biologicalSex ?? null}
+					onSave={saveCustomReferences}
+				/>
+			{/if}
 		</LedgerSection>
 
 		<LedgerSection title={m.ledger_settings_group_integrations()} id="settings-integrations">

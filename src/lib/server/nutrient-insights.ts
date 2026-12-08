@@ -15,6 +15,10 @@ import {
 	type RecipeMacrosCte
 } from '$lib/server/recipe-macros';
 import { RDA_VALUES } from '$lib/analytics/rda';
+import {
+	nutrientReferenceSet,
+	type NutrientReferenceSet
+} from '$lib/analytics/nutrient-reference-sets';
 import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 import { getPreferences } from '$lib/server/preferences';
 import { nutrientColumn } from '$lib/server/nutrient-columns';
@@ -191,12 +195,28 @@ export const getRdaNutrientEntries = async (
 	});
 };
 
-/** `user_preferences.biological_sex`, or null when the user has not set it. */
-export const getBiologicalSex = async (userId: string): Promise<'male' | 'female' | null> => {
+export type NutrientReferenceSettings = {
+	biologicalSex: 'male' | 'female' | null;
+	referenceSet: NutrientReferenceSet;
+	customReferences: Record<string, number> | null;
+};
+
+/** What a reference comparison needs from the preferences: sex, reference set and custom values. */
+export const getNutrientReferenceSettings = async (
+	userId: string
+): Promise<NutrientReferenceSettings> => {
 	const prefs = await getPreferences(userId);
 	const sex = prefs?.biologicalSex ?? null;
-	return sex === 'male' || sex === 'female' ? sex : null;
+	return {
+		biologicalSex: sex === 'male' || sex === 'female' ? sex : null,
+		referenceSet: nutrientReferenceSet(prefs?.nutrientReferenceSet),
+		customReferences: prefs?.customNutrientReferences ?? null
+	};
 };
+
+/** `user_preferences.biological_sex`, or null when the user has not set it. */
+export const getBiologicalSex = async (userId: string): Promise<'male' | 'female' | null> =>
+	(await getNutrientReferenceSettings(userId)).biologicalSex;
 
 export type NutrientCandidate = {
 	kind: 'food' | 'recipe' | 'catalog';

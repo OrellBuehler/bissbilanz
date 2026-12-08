@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { chatCapabilitySchema } from './chat';
 import { aiTaskProcessorKindValues, aiTaskProcessorValues } from '$lib/server/schema';
 import { TODAY_HERO_FIGURES } from '$lib/utils/today-hero';
+import { NUTRIENT_REFERENCE_SETS } from '$lib/analytics/nutrient-reference-sets';
 
 const favoriteMealTimeframeSchema = z
 	.object({
@@ -52,6 +53,18 @@ const preferencesSchema = z
 				'x-extensible-enum': [...TODAY_HERO_FIGURES]
 			})
 			.optional(),
+		nutrientReferenceSet: z
+			.string()
+			.meta({
+				description:
+					"The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.",
+				'x-extensible-enum': [...NUTRIENT_REFERENCE_SETS]
+			})
+			.optional(),
+		customNutrientReferences: z.record(z.string(), z.number()).nullable().optional().meta({
+			description:
+				"The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom'. Kept while another set is chosen. Ignore keys you do not know."
+		}),
 		// Never 'claude': a stored claude choice reads as 'assistant' here so
 		// shipped clients keep decoding. Read aiTaskProcessorKind for the real value.
 		aiTaskProcessor: z.enum(aiTaskProcessorValues),

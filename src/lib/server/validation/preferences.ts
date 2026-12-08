@@ -5,8 +5,31 @@ import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { INSIGHT_CARD_IDS, MAX_PINNED_INSIGHTS } from '$lib/insights/card-ids';
 import { aiTaskProcessorKindValues } from '$lib/server/schema';
 import { TODAY_HERO_FIGURES } from '$lib/utils/today-hero';
+import {
+	NUTRIENT_REFERENCE_SETS,
+	REFERENCE_KEYS,
+	customReferenceMax
+} from '$lib/analytics/nutrient-reference-sets';
 
 const timeStringSchema = z.string().regex(/^\d{2}:\d{2}$/);
+
+const customNutrientReferencesSchema = z
+	.record(z.string(), z.number().positive())
+	.superRefine((values, ctx) => {
+		const entries = Object.entries(values);
+		if (entries.length > REFERENCE_KEYS.length) {
+			ctx.addIssue({ code: 'custom', message: `At most ${REFERENCE_KEYS.length} values` });
+			return;
+		}
+		for (const [key, value] of entries) {
+			const max = customReferenceMax(key);
+			if (max === null) {
+				ctx.addIssue({ code: 'custom', path: [key], message: 'Unknown nutrient key' });
+			} else if (value > max) {
+				ctx.addIssue({ code: 'custom', path: [key], message: `At most ${max}` });
+			}
+		}
+	});
 
 export const favoriteMealTimeframeInputSchema = z
 	.object({
@@ -75,6 +98,14 @@ export const preferencesUpdateSchema = z
 		todayHeroFigure: z.enum(TODAY_HERO_FIGURES).optional().meta({
 			description:
 				"The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget')."
+		}),
+		nutrientReferenceSet: z.enum(NUTRIENT_REFERENCE_SETS).optional().meta({
+			description:
+				"The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value)."
+		}),
+		customNutrientReferences: customNutrientReferencesSchema.nullable().optional().meta({
+			description:
+				"The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Replaces the whole stored map; null clears it. The map is kept when another set is chosen."
 		}),
 		// Who resolves queued AI tasks — the MCP assistant, the user's iPhone, or
 		// server-side Claude. 'claude' is accepted whether or not it is available.

@@ -30,5 +30,16 @@
 	"ledger_settings_palette_keys": "↑↓ to move · ↵ to open · esc to close",
 	"ledger_settings_footer_nav": "More information",
 	"ledger_settings_consent_permissions": "Permissions",
-	"ledger_settings_add_photos": "Add photos"
+	"ledger_settings_add_photos": "Add photos",
+	"ledger_settings_reference_values": "Reference values",
+	"ledger_settings_reference_values_desc": "The recommended daily intakes the nutrient insights compare with.",
+	"ledger_settings_reference_us": "US (DRI)",
+	"ledger_settings_reference_ch": "Switzerland (FSVO)",
+	"ledger_settings_reference_custom": "Custom",
+	"ledger_settings_custom_references": "Custom values",
+	"ledger_settings_custom_references_desc": "Your own daily amount per nutrient, the same for women and men. An empty field uses the US value.",
+	"ledger_settings_custom_references_copy_us": "Copy from US",
+	"ledger_settings_custom_references_copy_ch": "Copy from Switzerland",
+	"ledger_settings_custom_references_clear": "Clear all",
+	"ledger_settings_custom_references_invalid": "{name}: enter an amount above 0, up to {max} {unit}."
 }

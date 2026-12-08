@@ -13,6 +13,7 @@
 		hint?: string;
 		/** The number, when the row holds the standard mono number field. */
 		value?: number | null;
+		placeholder?: string;
 		/** Replaces the number field with another control (text input, select). */
 		control?: Snippet;
 		/** Content after the field, e.g. a unit picker. */
@@ -29,6 +30,7 @@
 		unit,
 		hint,
 		value = $bindable(null),
+		placeholder,
 		control,
 		after,
 		divider = true,
@@ -66,6 +68,7 @@
 			<NumberInput
 				{id}
 				bind:value
+				{placeholder}
 				{disabled}
 				class={cn('h-10 w-28 px-3 text-right text-[0.9375rem]', inputClass)}
 			/>

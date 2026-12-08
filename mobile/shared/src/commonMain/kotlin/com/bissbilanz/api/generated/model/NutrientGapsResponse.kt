@@ -35,6 +35,7 @@ import kotlinx.serialization.encoding.*
  * @param nutrients
  * @param unmeasured
  * @param summary
+ * @param referenceSet The user's micronutrient reference set (nutrientReferenceSet preference): 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values) or 'custom' (the user's own values). Treat an absent or unknown value as 'us'.
  */
 @Serializable
 data class NutrientGapsResponse(
@@ -49,6 +50,8 @@ data class NutrientGapsResponse(
     @SerialName(value = "nutrients") @Required val nutrients: kotlin.collections.List<NutrientGap>,
     @SerialName(value = "unmeasured") @Required val unmeasured: kotlin.collections.List<UnmeasuredNutrient>,
     @SerialName(value = "summary") @Required val summary: kotlin.collections.Map<kotlin.String, kotlin.Double>,
+    // The user's micronutrient reference set (nutrientReferenceSet preference): 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values) or 'custom' (the user's own values). Treat an absent or unknown value as 'us'.
+    @SerialName(value = "referenceSet") val referenceSet: kotlin.String? = null,
 ) {
     /**
      *

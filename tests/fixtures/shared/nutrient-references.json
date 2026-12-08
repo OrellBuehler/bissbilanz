@@ -1,0 +1,483 @@
+{
+	"$comment": "The active micronutrient reference table for the nutrientReferenceSet and customNutrientReferences preferences (rule in CLAUDE.md, 'Nutrient reference values'). nutrientReferenceSet matches 'us' | 'ch' | 'custom' exactly; anything else (other casing, the empty string, null, a future value) reads as 'us'. 'ch' takes the Swiss entry (SWISS_REFERENCE_VALUES, generated from analytics-parity/constants.json rdaCh) where there is one and the US entry elsewhere (chromium). 'custom' takes the user's value where it is a finite number above 0 and at most 100 times the larger US value; any other value or key is ignored and the US entry is used. A custom entry is the same for both sexes, has no EAR and no per-1000-kcal scaling, and reads as an AI ('cdrr' for sodium). nutrientReference resolves the table and then runs assessAdequacy on the entry: input.sex is 'male', 'female' or null, input.avgCalories the mean daily calories (or null); expected.source is the set the entry came from. referenceValues is what the settings editor's 'Copy from' fills in: the fixed value for the sex, or with the sex unset the stricter one (the higher; the lower for a ceiling); expected names only the keys a case checks. See tests/fixtures/shared/README.md.",
+	"tolerance": 1e-9,
+	"implementations": {
+		"nutrientReference": ["web", "kotlin"],
+		"nutrientReferenceSet": ["web", "kotlin"],
+		"referenceValues": ["web", "kotlin"]
+	},
+	"cases": [
+		{
+			"fn": "nutrientReference",
+			"name": "us_between_ear_and_rda_is_uncertain",
+			"input": {
+				"set": "us",
+				"custom": null,
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 80,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 90,
+				"targetLow": 90,
+				"targetHigh": 90,
+				"verdict": "uncertain"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "us_below_ear_is_likely_inadequate",
+			"input": {
+				"set": "us",
+				"custom": null,
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 50,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 90,
+				"verdict": "likely_inadequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "us_fiber_scales_with_energy",
+			"input": {
+				"set": "us",
+				"custom": null,
+				"nutrientKey": "fiber",
+				"sex": "male",
+				"intake": 21,
+				"avgCalories": 1500
+			},
+			"expected": {
+				"source": "us",
+				"type": "ai",
+				"target": 21,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_below_a_pri_without_ear_is_uncertain",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 50,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "ch",
+				"type": "rda",
+				"target": 110,
+				"targetLow": 110,
+				"targetHigh": 110,
+				"verdict": "uncertain"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_at_the_pri_is_likely_adequate",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "vitaminC",
+				"sex": "female",
+				"intake": 95,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "ch",
+				"type": "rda",
+				"target": 95,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_iron_depends_on_sex_when_unset",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "iron",
+				"sex": null,
+				"intake": 12,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "ch",
+				"type": "rda",
+				"target": 16,
+				"targetLow": 11,
+				"targetHigh": 16,
+				"verdict": "depends_on_sex"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_sodium_is_a_ceiling",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "sodium",
+				"sex": "male",
+				"intake": 2100,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "ch",
+				"type": "cdrr",
+				"target": 2000,
+				"verdict": "above_limit"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_without_a_swiss_value_uses_the_us_one",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "chromium",
+				"sex": "male",
+				"intake": 20,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "ai",
+				"target": 35,
+				"verdict": "no_conclusion"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_thiamin_per_1000_kcal",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "vitaminB1",
+				"sex": null,
+				"intake": 0.8,
+				"avgCalories": 2000
+			},
+			"expected": {
+				"source": "ch",
+				"type": "rda",
+				"target": 0.8368,
+				"targetLow": 0.8368,
+				"targetHigh": 0.8368,
+				"verdict": "uncertain"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_thiamin_without_calories_uses_the_fixed_value",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "vitaminB1",
+				"sex": "male",
+				"intake": 1,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "ch",
+				"type": "rda",
+				"target": 0.96,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "ch_linoleic_acid_per_1000_kcal",
+			"input": {
+				"set": "ch",
+				"custom": null,
+				"nutrientKey": "omega6",
+				"sex": "female",
+				"intake": 9,
+				"avgCalories": 1800
+			},
+			"expected": {
+				"source": "ch",
+				"type": "ai",
+				"target": 7.99992,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_value_is_an_ai_for_both_sexes",
+			"input": {
+				"set": "custom",
+				"custom": { "iron": 18, "vitaminD": 25 },
+				"nutrientKey": "iron",
+				"sex": null,
+				"intake": 9,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "custom",
+				"type": "ai",
+				"target": 18,
+				"targetLow": 18,
+				"targetHigh": 18,
+				"verdict": "no_conclusion"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_partial_map_uses_us_for_the_rest",
+			"input": {
+				"set": "custom",
+				"custom": { "iron": 18, "vitaminD": 25 },
+				"nutrientKey": "zinc",
+				"sex": "male",
+				"intake": 5,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 11,
+				"verdict": "likely_inadequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_sodium_stays_a_ceiling",
+			"input": {
+				"set": "custom",
+				"custom": { "sodium": 1500 },
+				"nutrientKey": "sodium",
+				"sex": "female",
+				"intake": 1600,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "custom",
+				"type": "cdrr",
+				"target": 1500,
+				"verdict": "above_limit"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_fiber_is_not_energy_scaled",
+			"input": {
+				"set": "custom",
+				"custom": { "fiber": 35 },
+				"nutrientKey": "fiber",
+				"sex": "male",
+				"intake": 30,
+				"avgCalories": 1500
+			},
+			"expected": {
+				"source": "custom",
+				"type": "ai",
+				"target": 35,
+				"verdict": "no_conclusion"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_valid_value_next_to_ignored_ones",
+			"input": {
+				"set": "custom",
+				"custom": {
+					"unobtainium": 5,
+					"iron": -3,
+					"zinc": 0,
+					"calcium": 1000000000,
+					"vitaminC": 120
+				},
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 100,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "custom",
+				"type": "ai",
+				"target": 120,
+				"verdict": "no_conclusion"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_negative_value_is_ignored",
+			"input": {
+				"set": "custom",
+				"custom": { "unobtainium": 5, "iron": -3, "zinc": 0, "calcium": 1000000000 },
+				"nutrientKey": "iron",
+				"sex": "male",
+				"intake": 9,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 8,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_zero_is_ignored",
+			"input": {
+				"set": "custom",
+				"custom": { "unobtainium": 5, "iron": -3, "zinc": 0, "calcium": 1000000000 },
+				"nutrientKey": "zinc",
+				"sex": "female",
+				"intake": 8,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 8,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_value_over_100_times_us_is_ignored",
+			"input": {
+				"set": "custom",
+				"custom": { "unobtainium": 5, "iron": -3, "zinc": 0, "calcium": 1000000000 },
+				"nutrientKey": "calcium",
+				"sex": "female",
+				"intake": 900,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 1000,
+				"verdict": "uncertain"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "custom_without_a_map_is_us",
+			"input": {
+				"set": "custom",
+				"custom": null,
+				"nutrientKey": "vitaminD",
+				"sex": "female",
+				"intake": 15,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 15,
+				"verdict": "likely_adequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "unknown_set_reads_as_us",
+			"input": {
+				"set": "CH",
+				"custom": null,
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 50,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 90,
+				"verdict": "likely_inadequate"
+			}
+		},
+		{
+			"fn": "nutrientReference",
+			"name": "absent_set_reads_as_us",
+			"input": {
+				"set": null,
+				"custom": { "vitaminC": 120 },
+				"nutrientKey": "vitaminC",
+				"sex": "male",
+				"intake": 80,
+				"avgCalories": null
+			},
+			"expected": {
+				"source": "us",
+				"type": "rda",
+				"target": 90,
+				"verdict": "uncertain"
+			}
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "us",
+			"input": { "value": "us" },
+			"expected": "us"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "ch",
+			"input": { "value": "ch" },
+			"expected": "ch"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "custom",
+			"input": { "value": "custom" },
+			"expected": "custom"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "other_casing",
+			"input": { "value": "CH" },
+			"expected": "us"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "empty_string",
+			"input": { "value": "" },
+			"expected": "us"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "absent",
+			"input": { "value": null },
+			"expected": "us"
+		},
+		{
+			"fn": "nutrientReferenceSet",
+			"name": "future_value",
+			"input": { "value": "eu" },
+			"expected": "us"
+		},
+		{
+			"fn": "referenceValues",
+			"name": "ch_female",
+			"input": { "set": "ch", "sex": "female" },
+			"expected": { "iron": 16, "calcium": 950, "vitaminB1": 0.78, "sodium": 2000, "chromium": 25 }
+		},
+		{
+			"fn": "referenceValues",
+			"name": "ch_sex_unset_takes_the_stricter_value",
+			"input": { "set": "ch", "sex": null },
+			"expected": { "iron": 16, "vitaminC": 110, "omega3": 1.28, "sodium": 2000, "chromium": 35 }
+		},
+		{
+			"fn": "referenceValues",
+			"name": "us_male",
+			"input": { "set": "us", "sex": "male" },
+			"expected": { "iron": 8, "vitaminC": 90, "fiber": 38, "sodium": 2300 }
+		}
+	]
+}

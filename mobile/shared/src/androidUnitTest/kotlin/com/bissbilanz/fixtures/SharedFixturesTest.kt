@@ -11,8 +11,12 @@ import com.bissbilanz.analytics.GoalRule
 import com.bissbilanz.analytics.TodayHeroCaption
 import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
+import com.bissbilanz.analytics.assessAdequacy
 import com.bissbilanz.analytics.budgetCandidates
 import com.bissbilanz.analytics.classifyGoalOutcome
+import com.bissbilanz.analytics.nutrientReferenceSet
+import com.bissbilanz.analytics.nutrientReferenceTable
+import com.bissbilanz.analytics.referenceValues
 import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
 import com.bissbilanz.analytics.todayHero
@@ -57,7 +61,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -76,6 +80,9 @@ class SharedFixturesTest {
 
     @Test
     fun todayHeroFixture() = runFixture("today-hero.json", ::runTodayHero)
+
+    @Test
+    fun nutrientReferencesFixture() = runFixture("nutrient-references.json", ::runNutrientReferences)
 
     @Test
     fun generatedGoalRules() = runFixture("generated-goal-rules.json", ::runGoalRules)
@@ -171,6 +178,34 @@ class SharedFixturesTest {
     }
 
     private fun GoalMacro.key(): String = name.lowercase()
+
+    private fun runNutrientReferences(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "nutrientReference" -> {
+                val custom = (i["custom"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.double }
+                val entry = nutrientReferenceTable(i.stringOrNull("set"), custom).first { it.nutrientKey == i.string("nutrientKey") }
+                val a = assessAdequacy(entry, i.double("intake"), i.stringOrNull("sex"), i.doubleOrNull("avgCalories"))
+                buildJsonObject {
+                    put("source", entry.source)
+                    put("type", a.type)
+                    put("target", a.target)
+                    put("targetLow", a.targetLow)
+                    put("targetHigh", a.targetHigh)
+                    put("verdict", a.verdict)
+                }
+            }
+
+            "nutrientReferenceSet" -> JsonPrimitive(nutrientReferenceSet(i.stringOrNull("value")))
+
+            "referenceValues" ->
+                buildJsonObject {
+                    referenceValues(i.string("set"), i.stringOrNull("sex")).forEach { (key, value) -> put(key, value) }
+                }
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
 
     private fun runTodayHero(case: FixtureCase): JsonElement {
         val i = case.input
@@ -508,6 +543,8 @@ class SharedFixturesTest {
         }
 
     private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
+
+    private fun JsonObject.stringOrNull(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.double(key: String): Double = getValue(key).jsonPrimitive.doubleOrNull!!
 

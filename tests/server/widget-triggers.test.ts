@@ -60,6 +60,9 @@ describe('affectsWidgets', () => {
 		expect(changesWidgetGoals({ activityCreditPercent: 50, locale: 'de' })).toBe(true);
 		expect(changesWidgetGoals({ locale: 'de', mealOrder: [] })).toBe(false);
 		expect(changesWidgetGoals({ todayHeroFigure: 'budget' })).toBe(false);
+		expect(
+			changesWidgetGoals({ nutrientReferenceSet: 'ch', customNutrientReferences: { iron: 15 } })
+		).toBe(false);
 		expect(changesWidgetGoals({ activityCreditPercent: undefined })).toBe(false);
 		expect(changesWidgetGoals(null)).toBe(false);
 		expect(changesWidgetGoals('x')).toBe(false);
@@ -111,6 +114,7 @@ describe('notifyWidgetsAfterTools', () => {
 		server.registerTool('update_preferences', {}, async () => ({}));
 		await registered.get('update_preferences')!({ locale: 'de' });
 		await registered.get('update_preferences')!({ todayHeroFigure: 'eaten' });
+		await registered.get('update_preferences')!({ nutrientReferenceSet: 'custom' });
 		expect(notifyWidgetChange).not.toHaveBeenCalled();
 		await registered.get('update_preferences')!({ activityGoalAdjustment: true });
 		expect(notifyWidgetChange).toHaveBeenCalledWith('user-1');

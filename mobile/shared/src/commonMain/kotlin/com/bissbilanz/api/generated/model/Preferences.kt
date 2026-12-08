@@ -54,6 +54,8 @@ import kotlinx.serialization.encoding.*
  * @param caloricLagDaysOverride
  * @param biologicalSex
  * @param todayHeroFigure The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'.
+ * @param nutrientReferenceSet The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.
+ * @param customNutrientReferences
  * @param aiTaskProcessorKind The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor.
  * @param aiResearchNutrients
  * @param aiWebResearch
@@ -97,6 +99,11 @@ data class Preferences(
     @SerialName(value = "biologicalSex") val biologicalSex: Preferences.BiologicalSex? = null,
     // The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'.
     @SerialName(value = "todayHeroFigure") val todayHeroFigure: kotlin.String? = null,
+    // The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'.
+    @SerialName(value = "nutrientReferenceSet") val nutrientReferenceSet: kotlin.String? = null,
+    @SerialName(
+        value = "customNutrientReferences",
+    ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
     // The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor.
     @SerialName(value = "aiTaskProcessorKind") val aiTaskProcessorKind: kotlin.String? = null,
     @SerialName(value = "aiResearchNutrients") val aiResearchNutrients: kotlin.Boolean? = null,
