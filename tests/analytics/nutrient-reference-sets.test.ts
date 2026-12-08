@@ -137,6 +137,13 @@ describe('custom value bounds', () => {
 		}
 		expect(customReferenceValue('bogus', 5)).toBeNull();
 	});
+
+	test('rounds the bound so the shown maximum is accepted', () => {
+		expect(customReferenceMax('manganese')).toBe(230);
+		expect(customReferenceValue('manganese', 230)).toBe(230);
+		expect(customReferenceValue('manganese', 230.01)).toBeNull();
+		expect(firstInvalidCustomReference({ manganese: 230 })).toBeNull();
+	});
 });
 
 describe('settings editor helpers', () => {
