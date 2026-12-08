@@ -866,6 +866,8 @@
     <string name="food_search_no_results">Keine Lebensmittel für \"%1$s\" gefunden</string>
     <string name="food_search_off_section">Open Food Facts</string>
     <string name="food_search_off_searching">Open Food Facts wird durchsucht…</string>
+    <string name="content_language">de</string>
+    <string name="food_search_swiss_source_name">Schweizer Nährwertdatenbank, BLV</string>
     <string name="food_search_swiss_section">Schweizer Nährwertdatenbank</string>
     <string name="food_search_swiss_searching">Schweizer Nährwertdatenbank wird durchsucht…</string>
     <string name="food_search_swiss_source">Werte pro 100 g aus der %1$s:</string>

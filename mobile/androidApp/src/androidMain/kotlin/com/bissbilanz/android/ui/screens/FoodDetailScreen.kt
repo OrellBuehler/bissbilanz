@@ -567,7 +567,10 @@ fun FoodDetailScreen(
                         if (isSwissSource(f.brand)) {
                             Spacer(modifier = Modifier.height(12.dp))
                             SwissFoodAttribution(
-                                stringResource(R.string.food_search_swiss_values_from, f.brand.orEmpty()),
+                                stringResource(
+                                    R.string.food_search_swiss_values_from,
+                                    stringResource(R.string.food_search_swiss_source_name),
+                                ),
                                 SWISS_SOURCE_URL,
                             )
                         }

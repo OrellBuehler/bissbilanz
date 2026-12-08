@@ -8,6 +8,7 @@ import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.budgetHistoryStart
 import com.bissbilanz.analytics.fitSuggestions
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Entry
@@ -51,6 +52,7 @@ class AddFoodViewModel(
     private val prefsRepo: PreferencesRepository,
     private val errorReporter: ErrorReporter,
     private val goalsRepo: GoalsRepository,
+    contentLanguage: ContentLanguage,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     val recentFoods: StateFlow<List<Food>> = foodRepo.recentFoods
@@ -82,7 +84,7 @@ class AddFoodViewModel(
     private val _snackbarMessage = MutableStateFlow<UiMessage?>(null)
     val snackbarMessage: StateFlow<UiMessage?> = _snackbarMessage.asStateFlow()
 
-    private val search = FoodSearch(viewModelScope, foodRepo, errorReporter) { _snackbarMessage.value = it }
+    private val search = FoodSearch(viewModelScope, foodRepo, errorReporter, contentLanguage::current) { _snackbarMessage.value = it }
     val query: StateFlow<String> = search.query
     val searchResults: StateFlow<List<Food>> = search.results
     val isSearching: StateFlow<Boolean> = search.isSearching
@@ -91,7 +93,7 @@ class AddFoodViewModel(
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
     val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
     val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
-    val isResolvingSwiss: StateFlow<Boolean> = search.isResolvingSwiss
+    val resolvingSwissId: StateFlow<String?> = search.resolvingSwissId
 
     private val _recipeResults = MutableStateFlow<List<Recipe>>(emptyList())
     val recipeResults: StateFlow<List<Recipe>> = _recipeResults.asStateFlow()
@@ -267,21 +269,31 @@ class AddFoodViewModel(
         _recipeResults.value = emptyList()
     }
 
-    fun updateQuery(newQuery: String) =
-        search.update(
-            newQuery,
-            alsoSearch = { query ->
-                _recipeResults.value =
-                    try {
-                        recipeRepo.searchRecipes(query)
-                    } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        errorReporter.captureException(e)
-                        emptyList()
-                    }
-            },
-            clear = { _recipeResults.value = emptyList() },
-        )
+    /** [swiss] is false while the Recipes tab is on, which does not show the Swiss group. */
+    fun updateQuery(
+        newQuery: String,
+        swiss: Boolean = true,
+    ) = search.update(
+        newQuery,
+        swiss = if (swiss) SwissSearch.ALWAYS else SwissSearch.NONE,
+        alsoSearch = { query ->
+            _recipeResults.value =
+                try {
+                    recipeRepo.searchRecipes(query)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    errorReporter.captureException(e)
+                    emptyList()
+                }
+        },
+        clear = { _recipeResults.value = emptyList() },
+    )
+
+    /** All foods shows the Swiss group: asks for it when the query was typed where it is not shown. */
+    fun showSwissGroup() {
+        val query = search.query.value
+        if (query.trim().length >= 2 && !search.swissConsidered(query)) updateQuery(query)
+    }
 
     fun logFood(
         food: Food,

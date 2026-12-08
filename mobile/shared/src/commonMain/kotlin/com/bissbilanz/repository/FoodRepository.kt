@@ -914,13 +914,11 @@ class FoodRepository(
             emptyList()
         }
 
-    suspend fun searchFoodsLocal(query: String): List<Food> = withContext(ioDispatcher) { searchFoodsCached(query) }
-
     /**
-     * Generic foods of the Swiss Food Composition Database matching [query], per 100 g, without
-     * the ones the user already has a food named like. Only the server reaches the database, so
-     * Local mode and offline answer with nothing; so do an outage, a rate limit and a server from
-     * before the route (404). Anything else is reported and answers with nothing too.
+     * Generic foods of the Swiss Food Composition Database matching [query], per 100 g, once each
+     * and without the ones the user already has a food named like. Only the server reaches the
+     * database, so Local mode and offline answer with nothing; so do an outage, a rate limit and a
+     * server from before the route (404). Anything else is reported and answers with nothing too.
      */
     suspend fun searchSwissFoods(
         query: String,
@@ -935,7 +933,13 @@ class FoodRepository(
                 if (!e.isQuietSwissFailure()) errorReporter.captureException(e)
                 return emptyList()
             }
-        return hits.filter { foodsNamedCached(it.name).isEmpty() }
+        return try {
+            hits.distinctBy { it.id }.filter { foodsNamedCached(it.name).isEmpty() }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            errorReporter.captureException(e)
+            emptyList()
+        }
     }
 
     /**

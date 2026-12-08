@@ -82,7 +82,7 @@ class FoodPickerSheetTest {
         startKoin {
             modules(
                 module {
-                    viewModel { FoodSearchViewModel(foodRepo, entryRepo, errorReporter) }
+                    viewModel { FoodSearchViewModel(foodRepo, entryRepo, errorReporter) { "en" } }
                 },
             )
         }
@@ -162,6 +162,7 @@ class FoodPickerSheetTest {
         searchSettles()
 
         composeTestRule.onNodeWithText("Apple, raw").assertDoesNotExist()
+        coVerify { foodRepo.searchFoods("apple") }
         coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
     }
 

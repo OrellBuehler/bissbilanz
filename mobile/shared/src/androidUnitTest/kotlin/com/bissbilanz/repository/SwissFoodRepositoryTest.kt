@@ -1,5 +1,6 @@
 package com.bissbilanz.repository
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
@@ -102,6 +103,29 @@ class SwissFoodRepositoryTest {
             val found = repository().searchSwissFoods("apple", "en")
 
             assertEquals(listOf("Apple juice"), found.map { it.name })
+        }
+
+    @Test
+    fun aHitTheServerListsTwiceIsShownOnce() =
+        runTest {
+            val apple = TestFixtures.swissProduct()
+            coEvery { api.searchSwissFoods(any(), any()) } returns SwissFoodSearchResponse(listOf(apple, apple), unavailable = false)
+
+            assertEquals(listOf("290"), repository().searchSwissFoods("apple", "en").map { it.id })
+        }
+
+    @Test
+    fun aFailingLookupOfTheUsersFoodsIsReportedAndAnswersWithNothing() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            UserDataDatabase.Schema.create(driver)
+            db = UserDataDatabase(driver)
+            val repository = repository()
+            driver.execute(null, "DROP TABLE CachedFood", 0)
+            coEvery { api.searchSwissFoods(any(), any()) } returns hits("Apple, raw")
+
+            assertEquals(emptyList(), repository.searchSwissFoods("apple", "en"))
+            assertEquals(1, reported.size)
         }
 
     @Test

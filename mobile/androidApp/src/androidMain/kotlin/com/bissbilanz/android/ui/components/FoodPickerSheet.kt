@@ -82,11 +82,12 @@ fun FoodPickerSheet(
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
     val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
     val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
-    val isResolvingSwiss by viewModel.isResolvingSwiss.collectAsStateWithLifecycle()
+    val resolvingSwissId by viewModel.resolvingSwissId.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.openFoodFactsFallback = allowOpenFoodFacts
+        viewModel.hitsOnAllTabOnly = true
         viewModel.resetSearch()
         if (initialQuery.isNotBlank()) viewModel.updateQuery(initialQuery)
     }
@@ -193,7 +194,7 @@ fun FoodPickerSheet(
                                     SwissFoodListItem(
                                         product = product,
                                         onClick = { viewModel.selectSwissProduct(product, onFoodSelected) },
-                                        enabled = !isResolvingSwiss,
+                                        enabled = resolvingSwissId == null,
                                         trailing = { PickRowAddMark() },
                                     )
                                 }

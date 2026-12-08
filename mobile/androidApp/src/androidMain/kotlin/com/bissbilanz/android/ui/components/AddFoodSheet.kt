@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -239,7 +240,7 @@ fun AddFoodSheet(
                 Spacer(Modifier.height(Dimens.HeaderGap))
                 SearchRow(
                     query = query,
-                    onQuery = viewModel::updateQuery,
+                    onQuery = { viewModel.updateQuery(it, swiss = selectedTab != TAB_RECIPES) },
                     onScanBarcode = onScanBarcode,
                     placeholder =
                         stringResource(
@@ -667,8 +668,10 @@ private fun SearchResults(
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
     val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
     val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
-    val isResolvingSwiss by viewModel.isResolvingSwiss.collectAsStateWithLifecycle()
+    val resolvingSwissId by viewModel.resolvingSwissId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    // A query typed on the Recipes tab did not ask the Swiss Food Composition Database.
+    LaunchedEffect(query) { viewModel.showSwissGroup() }
     // A fresh result set starts at its top.
     LaunchedEffect(isSearching) {
         if (!isSearching) listState.scrollToItem(0)
@@ -698,7 +701,7 @@ private fun SearchResults(
                     }
                     // A Swiss hit becomes one of the user's foods only when it is added.
                     swissFoodsSection(swissResults, isSearchingSwiss) { product ->
-                        SwissPick(product, picker, enabled = !isResolvingSwiss) { servings ->
+                        SwissPick(product, picker, resolvingId = resolvingSwissId) { servings ->
                             viewModel.selectSwissProduct(product) { food -> picker.log.food(food, servings) }
                         }
                     }
@@ -813,7 +816,7 @@ private fun LazyListScope.recipeRows(
 private fun SwissPick(
     product: SwissFoodProduct,
     picker: PickerState,
-    enabled: Boolean,
+    resolvingId: String?,
     onAdd: (Double) -> Unit,
 ) {
     val key = "swiss:${product.id}"
@@ -828,12 +831,14 @@ private fun SwissPick(
             picker = picker,
             onAdd = onAdd,
             nutrients = { servings -> ExtendedNutrientSections(food = food, visibleNutrients = null, servings = servings) },
+            enabled = resolvingId == null,
+            busy = resolvingId == product.id,
         )
     } else {
         SwissFoodListItem(
             product = product,
             onClick = { picker.onExpand(key) },
-            enabled = enabled,
+            enabled = resolvingId == null,
             onAdd = { onAdd(1.0) },
             addDescription = stringResource(R.string.log_food_fits_add, amountFor(1.0), product.name),
         )
@@ -891,6 +896,8 @@ private fun ExpandedPick(
     onAdd: (Double) -> Unit,
     nutrients: (@Composable (Double) -> Unit)?,
     initialServings: Double = 1.0,
+    enabled: Boolean = true,
+    busy: Boolean = false,
 ) {
     val initialText = formatLocalizedNumber(initialServings, 2)
     var servingsText by rememberSaveable(name, initialServings) { mutableStateOf(initialText) }
@@ -934,11 +941,20 @@ private fun ExpandedPick(
                     valueMinWidth = 70.dp,
                 )
                 PrimaryButton(
-                    text = stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0)),
                     onClick = { servings?.let(onAdd) },
-                    enabled = servings != null,
+                    enabled = servings != null && enabled,
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    if (busy) {
+                        InlineSpinner()
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Text(
+                        stringResource(R.string.log_food_add_amount, amountFor(servings ?: 1.0)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val left = picker.caloriesLeft?.let { (it - total.calories).signedKcal() }
             Text(

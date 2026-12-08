@@ -53,7 +53,7 @@ class FoodSearchViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = FoodSearchViewModel(foodRepo, entryRepo, errorReporter)
+    private fun viewModel() = FoodSearchViewModel(foodRepo, entryRepo, errorReporter) { "en" }
 
     private fun testFood(id: String = "food-1") =
         Food(
@@ -79,7 +79,7 @@ class FoodSearchViewModelTest {
     @Test
     fun openFoodFactsFallbackRunsByDefaultOnSparseResults() =
         runTest {
-            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("ap")
@@ -91,7 +91,7 @@ class FoodSearchViewModelTest {
     @Test
     fun disabledOpenFoodFactsFallbackNeverCallsOpenFoodFacts() =
         runTest {
-            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.openFoodFactsFallback = false
@@ -100,6 +100,54 @@ class FoodSearchViewModelTest {
 
             coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
             assertEquals(emptyList(), vm.offResults.value)
+        }
+
+    @Test
+    fun theSwissDatabaseIsOnlyAskedWhenOwnFoodsAreFewLikeOnTheWeb() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } returns (1..5).map { testFood("food-$it") }
+
+            val vm = viewModel()
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), vm.swissResults.value)
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+        }
+
+    @Test
+    fun thePickerAsksTheSwissDatabaseOnlyOnTheTabThatShowsIt() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.hitsOnAllTabOnly = true
+            vm.selectTab(FoodSearchViewModel.TAB_RECENT)
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+
+            vm.selectTab(FoodSearchViewModel.TAB_ALL)
+            advanceUntilIdle()
+
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+            vm.selectTab(FoodSearchViewModel.TAB_RECENT)
+            vm.selectTab(FoodSearchViewModel.TAB_ALL)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { foodRepo.searchSwissFoods(any(), any()) }
+        }
+
+    @Test
+    fun theFoodsScreenShowsSearchHitsOnEveryTab() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.selectTab(FoodSearchViewModel.TAB_FAVORITES)
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
         }
 
     @Test
@@ -131,13 +179,13 @@ class FoodSearchViewModelTest {
             advanceUntilIdle()
 
             assertEquals("swiss", picked?.id)
-            assertEquals(false, vm.isResolvingSwiss.value)
+            assertNull(vm.resolvingSwissId.value)
         }
 
     @Test
     fun resetSearchClearsQueryResultsAndTab() =
         runTest {
-            coEvery { foodRepo.searchFoodsLocal("apple") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("apple") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("apple")
@@ -170,7 +218,7 @@ class FoodSearchViewModelTest {
     @Test
     fun searchingStartsBeforeTheDebounceSoNoStaleEmptyStateFlashes() =
         runTest {
-            coEvery { foodRepo.searchFoodsLocal("apple") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoods("apple") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("apple")
@@ -183,8 +231,8 @@ class FoodSearchViewModelTest {
     @Test
     fun refiningTheQueryKeepsThePreviousResultsUntilNewOnesArrive() =
         runTest {
-            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood("a"))
-            coEvery { foodRepo.searchFoodsLocal("app") } returns listOf(testFood("b"))
+            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood("a"))
+            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood("b"))
             coEvery { foodRepo.searchOpenFoodFacts("ap") } returns listOf(offProduct())
 
             val vm = viewModel()

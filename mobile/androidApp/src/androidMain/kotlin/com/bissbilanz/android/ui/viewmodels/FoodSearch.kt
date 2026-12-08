@@ -2,7 +2,6 @@ package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
-import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
@@ -17,17 +16,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** When a search asks the Swiss Food Composition Database. */
+internal enum class SwissSearch {
+    NONE,
+
+    /** Only when the user's own foods are few, like Open Food Facts (the web's Foods page). */
+    WHEN_SPARSE,
+
+    /** Beside the user's own foods, never waiting for them (the web's Log food). */
+    ALWAYS,
+}
+
 /**
  * The debounced food search of the food pickers' view models, in the order the lists show it:
- * the user's own foods from the device's copy at once, the Swiss Food Composition Database
- * beside them (never holding them or Open Food Facts up), then Open Food Facts when the own foods
- * are few. Also the copy-on-use of an Open Food Facts or Swiss hit.
+ * the user's own foods, the Swiss Food Composition Database (never holding them or Open Food
+ * Facts up), then Open Food Facts when the own foods are few. Also the copy-on-use of an Open
+ * Food Facts or Swiss hit.
  */
 internal class FoodSearch(
     private val scope: CoroutineScope,
     private val foodRepo: FoodRepository,
     private val errorReporter: ErrorReporter,
-    private val language: () -> String = { AppLanguage.contentLanguage() },
+    private val language: () -> String,
     private val showMessage: (UiMessage) -> Unit,
 ) {
     private val _query = MutableStateFlow("")
@@ -45,8 +55,10 @@ internal class FoodSearch(
     private val _isSearchingSwiss = MutableStateFlow(false)
     val isSearchingSwiss: StateFlow<Boolean> = _isSearchingSwiss.asStateFlow()
 
-    private val _isResolvingSwiss = MutableStateFlow(false)
-    val isResolvingSwiss: StateFlow<Boolean> = _isResolvingSwiss.asStateFlow()
+    private val _resolvingSwissId = MutableStateFlow<String?>(null)
+
+    /** The Swiss hit being copied into the user's foods, if any; every other one waits. */
+    val resolvingSwissId: StateFlow<String?> = _resolvingSwissId.asStateFlow()
 
     private val _offResults = MutableStateFlow<List<OpenFoodFactsProduct>>(emptyList())
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = _offResults.asStateFlow()
@@ -58,6 +70,7 @@ internal class FoodSearch(
     val isResolvingOff: StateFlow<Boolean> = _isResolvingOff.asStateFlow()
 
     private var searchJob: Job? = null
+    private var swissAskedFor: String? = null
 
     /**
      * [alsoSearch] runs after the food search, before the spinner stops; [clear] runs
@@ -66,11 +79,12 @@ internal class FoodSearch(
     fun update(
         newQuery: String,
         openFoodFacts: Boolean = true,
-        swiss: Boolean = true,
+        swiss: SwissSearch = SwissSearch.ALWAYS,
         alsoSearch: suspend (String) -> Unit = {},
         clear: () -> Unit = {},
     ) {
         _query.value = newQuery
+        swissAskedFor = newQuery.takeIf { swiss != SwissSearch.NONE }
         searchJob?.cancel()
         searchJob =
             scope.launch {
@@ -88,16 +102,13 @@ internal class FoodSearch(
                 // the list does not blink per keystroke.
                 _isSearching.value = true
                 delay(DEBOUNCE_MS)
+                val term = newQuery.trim()
+                val swissTerm = term.length >= 2
                 coroutineScope {
-                    if (swiss) {
-                        launch { searchSwiss(newQuery) }
-                    } else {
-                        _swissResults.value = emptyList()
-                        _isSearchingSwiss.value = false
-                    }
+                    if (swiss == SwissSearch.ALWAYS && swissTerm) launch { searchSwiss(newQuery, term) }
                     val results =
                         try {
-                            foodRepo.searchFoodsLocal(newQuery)
+                            foodRepo.searchFoods(newQuery)
                         } catch (e: Exception) {
                             if (e is kotlinx.coroutines.CancellationException) throw e
                             errorReporter.captureException(e)
@@ -109,7 +120,16 @@ internal class FoodSearch(
                     _isSearching.value = false
                     // Mirrors the web FoodPicker: only fall back to Open Food Facts
                     // when the user's own database has few matches.
-                    if (openFoodFacts && results.size < OFF_FALLBACK_THRESHOLD) {
+                    val sparse = results.size < OFF_FALLBACK_THRESHOLD
+                    when {
+                        swiss == SwissSearch.ALWAYS && swissTerm -> Unit
+                        swiss == SwissSearch.WHEN_SPARSE && swissTerm && sparse -> launch { searchSwiss(newQuery, term) }
+                        else -> {
+                            _swissResults.value = emptyList()
+                            _isSearchingSwiss.value = false
+                        }
+                    }
+                    if (openFoodFacts && sparse) {
                         _isSearchingOff.value = true
                         try {
                             _offResults.value = foodRepo.searchOpenFoodFacts(newQuery)
@@ -123,10 +143,16 @@ internal class FoodSearch(
             }
     }
 
-    private suspend fun searchSwiss(query: String) {
+    /** Whether the last search considered the Swiss group for [query]; a list that starts showing it asks again otherwise. */
+    fun swissConsidered(query: String) = swissAskedFor == query
+
+    private suspend fun searchSwiss(
+        query: String,
+        term: String,
+    ) {
         _isSearchingSwiss.value = true
         try {
-            val hits = foodRepo.searchSwissFoods(query, language())
+            val hits = foodRepo.searchSwissFoods(term, language())
             if (_query.value == query) _swissResults.value = hits
         } finally {
             if (_query.value == query) _isSearchingSwiss.value = false
@@ -135,6 +161,7 @@ internal class FoodSearch(
 
     fun reset() {
         searchJob?.cancel()
+        swissAskedFor = null
         _query.value = ""
         _results.value = emptyList()
         _swissResults.value = emptyList()
@@ -185,8 +212,8 @@ internal class FoodSearch(
         product: SwissFoodProduct,
         onResolved: (Food) -> Unit,
     ) {
-        if (_isResolvingSwiss.value) return
-        _isResolvingSwiss.value = true
+        if (_resolvingSwissId.value != null) return
+        _resolvingSwissId.value = product.id
         scope.launch {
             try {
                 val food = foodRepo.adoptSwissFood(product.id, product.language)
@@ -202,7 +229,7 @@ internal class FoodSearch(
                 errorReporter.captureException(e)
                 showMessage(UiMessage(R.string.food_search_swiss_add_failed))
             } finally {
-                _isResolvingSwiss.value = false
+                _resolvingSwissId.value = null
             }
         }
     }

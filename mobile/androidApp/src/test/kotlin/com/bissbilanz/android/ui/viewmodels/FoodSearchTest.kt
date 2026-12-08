@@ -13,9 +13,11 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,7 +85,7 @@ class FoodSearchTest {
     fun ownFoodsAndOpenFoodFactsDoNotWaitForTheSwissDatabase() =
         runTest {
             val swiss = CompletableDeferred<List<SwissFoodProduct>>()
-            coEvery { foodRepo.searchFoodsLocal("apple") } returns listOf(food("a"))
+            coEvery { foodRepo.searchFoods("apple") } returns listOf(food("a"))
             coEvery { foodRepo.searchSwissFoods("apple", "en") } coAnswers { swiss.await() }
             coEvery { foodRepo.searchOpenFoodFacts("apple") } returns listOf(offProduct())
             val search = search()
@@ -105,40 +107,81 @@ class FoodSearchTest {
         }
 
     @Test
-    fun ownFoodsComeFromTheDeviceOnly() =
+    fun theSwissDatabaseDoesNotWaitForTheOwnFoodSearch() =
         runTest {
-            val search = search()
-
-            search.update("apple")
-            advanceUntilIdle()
-
-            coVerify { foodRepo.searchFoodsLocal("apple") }
-            coVerify(exactly = 0) { foodRepo.searchFoods(any()) }
-        }
-
-    @Test
-    fun theSwissDatabaseIsAskedInTheAppLanguage() =
-        runTest {
-            val search = search(language = "de")
-
-            search.update("apfel")
-            advanceUntilIdle()
-
-            coVerify(exactly = 1) { foodRepo.searchSwissFoods("apfel", "de") }
-        }
-
-    @Test
-    fun theSwissDatabaseIsAskedEvenWhenOwnFoodsAreMany() =
-        runTest {
-            coEvery { foodRepo.searchFoodsLocal("apple") } returns (1..6).map { food("$it") }
+            val own = CompletableDeferred<List<Food>>()
+            coEvery { foodRepo.searchFoods("apple") } coAnswers { own.await() }
             coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
             val search = search()
 
             search.update("apple")
             advanceUntilIdle()
 
+            assertEquals(listOf("290"), search.swissResults.value.map { it.id })
+            assertEquals(true, search.isSearching.value)
+
+            own.complete(listOf(food("a")))
+            advanceUntilIdle()
+
+            assertEquals(listOf("a"), search.results.value.map { it.id })
+            assertEquals(listOf("290"), search.swissResults.value.map { it.id })
+        }
+
+    @Test
+    fun theSwissDatabaseIsAskedInTheAppLanguageWithTheTrimmedQuery() =
+        runTest {
+            val search = search(language = "de")
+
+            search.update(" apfel  ")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { foodRepo.searchSwissFoods("apfel", "de") }
+        }
+
+    @Test
+    fun aQueryOfOneLetterAndSpacesDoesNotAskTheSwissDatabase() =
+        runTest {
+            val search = search()
+
+            search.update(" a ")
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+        }
+
+    @Test
+    fun alwaysAsksTheSwissDatabaseEvenWhenOwnFoodsAreMany() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } returns (1..6).map { food("$it") }
+            coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
+            val search = search()
+
+            search.update("apple", swiss = SwissSearch.ALWAYS)
+            advanceUntilIdle()
+
             assertEquals(1, search.swissResults.value.size)
             coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
+        }
+
+    @Test
+    fun whenSparseAsksTheSwissDatabaseOnlyBelowFiveOwnFoods() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } returns (1..5).map { food("$it") }
+            coEvery { foodRepo.searchFoods("apples") } returns listOf(food("1"))
+            coEvery { foodRepo.searchSwissFoods(any(), any()) } returns listOf(swissProduct())
+            val search = search()
+
+            search.update("apple", swiss = SwissSearch.WHEN_SPARSE)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), search.swissResults.value)
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+
+            search.update("apples", swiss = SwissSearch.WHEN_SPARSE)
+            advanceUntilIdle()
+
+            assertEquals(1, search.swissResults.value.size)
+            coVerify(exactly = 1) { foodRepo.searchSwissFoods("apples", "en") }
         }
 
     @Test
@@ -161,6 +204,32 @@ class FoodSearchTest {
         }
 
     @Test
+    fun anAnswerThatOutlivesItsSearchDoesNotReplaceTheNewQuerysGroup() =
+        runTest {
+            val stale = CompletableDeferred<List<SwissFoodProduct>>()
+            coEvery { foodRepo.searchSwissFoods("ap", any()) } coAnswers { withContext(NonCancellable) { stale.await() } }
+            val newer = CompletableDeferred<List<SwissFoodProduct>>()
+            coEvery { foodRepo.searchSwissFoods("apfel", any()) } coAnswers { newer.await() }
+            val search = search()
+
+            search.update("ap")
+            advanceUntilIdle()
+            search.update("apfel")
+            advanceUntilIdle()
+            stale.complete(listOf(swissProduct(id = "old")))
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), search.swissResults.value)
+            assertEquals(true, search.isSearchingSwiss.value)
+
+            newer.complete(listOf(swissProduct(id = "new", name = "Apfel")))
+            advanceUntilIdle()
+
+            assertEquals(listOf("new"), search.swissResults.value.map { it.id })
+            assertEquals(false, search.isSearchingSwiss.value)
+        }
+
+    @Test
     fun withoutExternalSourcesTheSwissGroupIsEmptyAndNeverAsked() =
         runTest {
             coEvery { foodRepo.searchSwissFoods("apple", any()) } returns listOf(swissProduct())
@@ -168,12 +237,14 @@ class FoodSearchTest {
             search.update("apple")
             advanceUntilIdle()
             assertEquals(1, search.swissResults.value.size)
+            assertEquals(true, search.swissConsidered("apple"))
 
-            search.update("apples", openFoodFacts = false, swiss = false)
+            search.update("apples", openFoodFacts = false, swiss = SwissSearch.NONE)
             advanceUntilIdle()
 
             assertEquals(emptyList(), search.swissResults.value)
             assertEquals(false, search.isSearchingSwiss.value)
+            assertEquals(false, search.swissConsidered("apples"))
             coVerify(exactly = 0) { foodRepo.searchSwissFoods("apples", any()) }
         }
 
@@ -194,6 +265,7 @@ class FoodSearchTest {
             search.reset()
             assertEquals(emptyList(), search.swissResults.value)
             assertEquals(false, search.isSearchingSwiss.value)
+            assertEquals(false, search.swissConsidered("apple"))
         }
 
     @Test
@@ -214,7 +286,7 @@ class FoodSearchTest {
             assertEquals(adopted, resolved)
             assertEquals(listOf("291"), search.swissResults.value.map { it.id })
             assertEquals(listOf("food-swiss"), search.results.value.map { it.id })
-            assertEquals(false, search.isResolvingSwiss.value)
+            assertNull(search.resolvingSwissId.value)
             assertEquals(emptyList(), messages)
         }
 
@@ -245,7 +317,7 @@ class FoodSearchTest {
 
             verify { errorReporter.captureException(match { it.message == "boom" }) }
             assertEquals(listOf(UiMessage(R.string.food_search_swiss_add_failed)), messages)
-            assertEquals(false, search.isResolvingSwiss.value)
+            assertNull(search.resolvingSwissId.value)
         }
 
     @Test
@@ -257,7 +329,7 @@ class FoodSearchTest {
 
             search.selectSwissProduct(swissProduct()) {}
             advanceUntilIdle()
-            assertEquals(true, search.isResolvingSwiss.value)
+            assertEquals("290", search.resolvingSwissId.value)
             search.selectSwissProduct(swissProduct()) {}
             gate.complete(food("food-swiss"))
             advanceUntilIdle()
