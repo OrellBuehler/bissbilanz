@@ -726,6 +726,13 @@ final class LocalDataMigrator {
         if let figure = preferences.todayHeroFigure.flatMap(TodayHeroFigure.init(rawValue:)) {
             update.todayHeroFigure = figure.rawValue
         }
+        if let set = preferences.nutrientReferenceSet.flatMap(NutrientReferenceSet.init(rawValue:)) {
+            update.nutrientReferenceSet = set.rawValue
+        }
+        let custom = NutrientReferenceValues.usable(preferences.customNutrientReferences)
+        if !custom.isEmpty {
+            update.customNutrientReferences = .some(custom)
+        }
         return update
     }
 

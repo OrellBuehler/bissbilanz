@@ -1053,6 +1053,97 @@ struct APIResponseDecodingTests {
         #expect(unset["todayHeroFigure"] == nil)
     }
 
+    @Test("Reference values decode tolerantly and never cost the rest of the preferences")
+    func preferencesNutrientReferencesDecoding() throws {
+        func decode(_ extra: String) throws -> Preferences {
+            let json = """
+            {
+                "showChartWidget": false,
+                "showFavoritesWidget": true,
+                "showSupplementsWidget": true,
+                "showWeightWidget": true,
+                "showMealBreakdownWidget": true,
+                "showTopFoodsWidget": true,
+                "showSleepWidget": true,
+                \(extra)
+                "widgetOrder": [],
+                "startPage": "dashboard",
+                "favoriteTapAction": "instant",
+                "favoriteMealAssignmentMode": "time_based",
+                "visibleNutrients": [],
+                "locale": null,
+                "timeZone": null
+            }
+            """.data(using: .utf8)!
+            return try JSONDecoder().decode(Preferences.self, from: json)
+        }
+
+        let swiss = try decode(#""nutrientReferenceSet": "ch", "customNutrientReferences": null,"#)
+        #expect(NutrientReferenceSet(stored: swiss.nutrientReferenceSet) == .ch)
+        #expect(swiss.customNutrientReferences == nil)
+
+        let custom = try decode(
+            #""nutrientReferenceSet": "custom", "customNutrientReferences": {"sodium": 1500, "vitaminD": 20.5},"#
+        )
+        #expect(NutrientReferenceSet(stored: custom.nutrientReferenceSet) == .custom)
+        #expect(custom.customNutrientReferences == ["sodium": 1500, "vitaminD": 20.5])
+
+        let mixed = try decode(
+            #""customNutrientReferences": {"sodium": "a lot", "iron": 18, "zinc": null, "calcium": [1]},"#
+        )
+        #expect(mixed.customNutrientReferences == ["iron": 18])
+        #expect(mixed.showChartWidget == false)
+
+        let notAMap = try decode(#""nutrientReferenceSet": 7, "customNutrientReferences": [1500],"#)
+        #expect(notAMap.nutrientReferenceSet == nil)
+        #expect(notAMap.customNutrientReferences == nil)
+        #expect(NutrientReferenceSet(stored: notAMap.nutrientReferenceSet) == .us)
+        #expect(notAMap.showChartWidget == false)
+
+        for stored in ["CH", "", "zz_future_value"] {
+            let other = try decode(#""nutrientReferenceSet": "\#(stored)","#)
+            #expect(other.nutrientReferenceSet == stored)
+            #expect(NutrientReferenceSet(stored: other.nutrientReferenceSet) == .us)
+        }
+
+        let cached = try decode("")
+        #expect(cached.nutrientReferenceSet == nil)
+        #expect(cached.customNutrientReferences == nil)
+        #expect(NutrientReferenceSet(stored: cached.nutrientReferenceSet) == .us)
+
+        let roundTripped = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(custom))
+        #expect(roundTripped.nutrientReferenceSet == "custom")
+        #expect(roundTripped.customNutrientReferences == ["sodium": 1500, "vitaminD": 20.5])
+    }
+
+    @Test("Preferences update sends the reference set, a whole custom map or null, only when set")
+    func preferencesUpdateNutrientReferencesEncoding() throws {
+        func json(_ update: PreferencesUpdate) throws -> [String: Any] {
+            try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(update)) as? [String: Any])
+        }
+
+        var update = PreferencesUpdate()
+        update.nutrientReferenceSet = NutrientReferenceSet.ch.rawValue
+        update.customNutrientReferences = .some(["sodium": 1500, "iron": 9])
+        let set = try json(update)
+        #expect(set["nutrientReferenceSet"] as? String == "ch")
+        let map = try #require(set["customNutrientReferences"] as? [String: Double])
+        #expect(map == ["sodium": 1500, "iron": 9])
+
+        var cleared = PreferencesUpdate()
+        cleared.customNutrientReferences = .some(nil)
+        let clearedJSON = try json(cleared)
+        #expect(clearedJSON["customNutrientReferences"] is NSNull)
+        #expect(clearedJSON["nutrientReferenceSet"] == nil)
+
+        let unset = try json(PreferencesUpdate(showWeightWidget: false))
+        #expect(unset["nutrientReferenceSet"] == nil)
+        #expect(unset["customNutrientReferences"] == nil)
+
+        let decoded = try JSONDecoder().decode(PreferencesUpdate.self, from: JSONEncoder().encode(cleared))
+        #expect(decoded.customNutrientReferences == .some(nil))
+    }
+
     @Test("Preferences update encodes the split day-card toggles only when set")
     func preferencesUpdateSplitToggleEncoding() throws {
         var update = PreferencesUpdate()

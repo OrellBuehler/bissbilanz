@@ -119,11 +119,16 @@ final class PreferencesRepository {
         return merged
     }
 
-    /// Today's big number is the app's alone: the widgets and the watch keep
-    /// showing calories left, so a patch of only that key leaves them be.
+    /// Today's big number and the nutrient reference values are the app's
+    /// alone: the widgets and the watch keep showing calories left, so a patch
+    /// of only those keys leaves them be.
     nonisolated static func affectsWidgets(_ patch: [String: Any]) -> Bool {
-        patch.keys.contains { $0 != "todayHeroFigure" }
+        patch.keys.contains { !appOnlyKeys.contains($0) }
     }
+
+    private nonisolated static let appOnlyKeys: Set<String> = [
+        "todayHeroFigure", "nutrientReferenceSet", "customNutrientReferences",
+    ]
 
     // MARK: - Store helpers
 

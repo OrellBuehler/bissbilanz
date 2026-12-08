@@ -2036,6 +2036,76 @@ struct RepositoryTests {
         #expect(PreferencesRepository.affectsWidgets(["activityCreditPercent": 50]))
     }
 
+    @Test("Custom reference values replace the stored map as a whole and are sent with PATCH /api/preferences")
+    func preferencesNutrientReferencesSync() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        var stored = Preferences.defaults
+        stored.customNutrientReferences = ["iron": 18, "zinc": 11]
+        harness.context.insert(LocalPreferences(preferences: stored))
+        try harness.context.save()
+        harness.stub("PATCH", "/api/preferences", json: """
+        {"preferences": {
+            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+            "showSleepWidget": true, "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
+            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": [], "nutrientReferenceSet": "custom"
+        }}
+        """)
+
+        var update = PreferencesUpdate()
+        update.nutrientReferenceSet = NutrientReferenceSet.custom.rawValue
+        update.customNutrientReferences = .some(["sodium": 1500])
+        let merged = try await repo.update(update)
+        #expect(merged.nutrientReferenceSet == "custom")
+        #expect(merged.customNutrientReferences == ["sodium": 1500])
+        #expect(repo.preferences()?.customNutrientReferences == ["sodium": 1500])
+
+        var clear = PreferencesUpdate()
+        clear.customNutrientReferences = .some(nil)
+        let cleared = try await repo.update(clear)
+        #expect(cleared.customNutrientReferences == nil)
+        #expect(cleared.nutrientReferenceSet == "custom")
+
+        await harness.syncManager.drainPendingQueue()
+        let bodies = harness.recordedBodies("PATCH", "/api/preferences")
+        #expect(bodies.count == 2)
+        let firstBody = try #require(bodies.first)
+        let first = try #require(JSONSerialization.jsonObject(with: firstBody) as? [String: Any])
+        #expect(first["nutrientReferenceSet"] as? String == "custom")
+        #expect(first["customNutrientReferences"] as? [String: Double] == ["sodium": 1500])
+        let secondBody = try #require(bodies.last)
+        let second = try #require(JSONSerialization.jsonObject(with: secondBody) as? [String: Any])
+        #expect(second["customNutrientReferences"] is NSNull)
+        #expect(second.count == 1)
+    }
+
+    @Test("Reference values work on the device in Local mode")
+    func preferencesNutrientReferencesLocalMode() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.preferencesRepository
+
+        var update = PreferencesUpdate()
+        update.nutrientReferenceSet = NutrientReferenceSet.ch.rawValue
+        update.customNutrientReferences = .some(["vitaminD": 20])
+        _ = try await repo.update(update)
+
+        #expect(repo.preferences()?.nutrientReferenceSet == "ch")
+        #expect(repo.preferences()?.customNutrientReferences == ["vitaminD": 20])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(harness.recordedRequests.isEmpty)
+    }
+
+    @Test("Only a patch of the reference values leaves the widgets alone")
+    func preferencesNutrientReferencesSkipWidgets() {
+        #expect(PreferencesRepository.affectsWidgets(["nutrientReferenceSet": "ch"]) == false)
+        #expect(PreferencesRepository.affectsWidgets(["customNutrientReferences": NSNull()]) == false)
+        #expect(PreferencesRepository.affectsWidgets(["nutrientReferenceSet": "custom", "customNutrientReferences": [
+            "sodium": 1500,
+        ]]) == false)
+        #expect(PreferencesRepository.affectsWidgets(["nutrientReferenceSet": "ch", "biologicalSex": "female"]))
+    }
+
     @Test("Refresh keeps the Claude capability from GET, persists it and clears it when omitted")
     func preferencesRefreshStoresClaudeCapability() async throws {
         let harness = try RepositoryHarness()

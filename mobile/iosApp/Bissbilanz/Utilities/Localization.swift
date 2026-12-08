@@ -4979,10 +4979,6 @@ enum L10n {
         localized("insights_sodium_correlation_label", en: "correlation (sodium vs weight)", de: "Korrelation (Natrium vs. Gewicht)")
     }
 
-    static var insightsSodiumHighDays: String {
-        localized("insights_sodium_high_days", en: "High sodium days", de: "Tage mit hohem Natrium")
-    }
-
     static func insightsSodiumWeightDelta(_ a1: String, _ a2: String) -> String {
         localized("insights_sodium_weight_delta", en: "\(a1)\(a2) kg avg next-day weight after high sodium", de: "\(a1)\(a2) kg Ø Gewicht am Folgetag nach hohem Natrium")
     }

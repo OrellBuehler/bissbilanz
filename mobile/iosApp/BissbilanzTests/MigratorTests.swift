@@ -214,6 +214,51 @@ struct MigratorTests {
         #expect(sent["todayHeroFigure"] as? String == "budget")
     }
 
+    @Test("First sign-in sends the reference values only when they were set on the device")
+    func preferencesUploadSendsNutrientReferencesOnlyWhenSet() throws {
+        var chosen = Preferences.defaults
+        chosen.nutrientReferenceSet = "custom"
+        chosen.customNutrientReferences = ["sodium": 1500, "iron": -1, "unknownKey": 5, "vitaminC": 1_000_000]
+        let update = LocalDataMigrator.preferencesUpdate(from: chosen)
+        #expect(update.nutrientReferenceSet == "custom")
+        #expect(update.customNutrientReferences == .some(["sodium": 1500]))
+
+        let unset = try #require(
+            JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(LocalDataMigrator.preferencesUpdate(from: .defaults))
+            ) as? [String: Any]
+        )
+        #expect(unset["nutrientReferenceSet"] == nil)
+        #expect(unset["customNutrientReferences"] == nil)
+
+        var unknown = Preferences.defaults
+        unknown.nutrientReferenceSet = "CH"
+        unknown.customNutrientReferences = ["iron": 0]
+        let ignored = LocalDataMigrator.preferencesUpdate(from: unknown)
+        #expect(ignored.nutrientReferenceSet == nil)
+        #expect(ignored.customNutrientReferences == nil)
+    }
+
+    @Test("The migration's preferences upload carries the device's reference values")
+    func migrateUploadsNutrientReferences() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        preferences.nutrientReferenceSet = "ch"
+        preferences.customNutrientReferences = ["vitaminD": 20]
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["nutrientReferenceSet"] as? String == "ch")
+        #expect(sent["customNutrientReferences"] as? [String: Double] == ["vitaminD": 20])
+    }
+
     @Test("Non-temp leftovers are normalized to temp ids and uploaded")
     func normalizationRekeysServerLeftovers() async throws {
         let harness = try RepositoryHarness(mode: .local)

@@ -127,8 +127,14 @@ struct InsightsView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .overview: overviewContent
-        case .nutrition: analyticsTab { NutritionInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
-        case .weight: analyticsTab { WeightInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
+        case .nutrition:
+            analyticsTab {
+                NutritionInsightsTab(bundle: $0, rangeDays: analytics.range.days, references: analytics.references)
+            }
+        case .weight:
+            analyticsTab {
+                WeightInsightsTab(bundle: $0, rangeDays: analytics.range.days, references: analytics.references)
+            }
         case .sleep: analyticsTab { SleepInsightsTab(bundle: $0, rangeDays: analytics.range.days) }
         }
     }
@@ -137,7 +143,7 @@ struct InsightsView: View {
         if selectedTab == .overview {
             await loadAll()
         } else {
-            analytics.biologicalSex = preferencesRepository.preferences()?.biologicalSex
+            analytics.usePreferences(preferencesRepository.preferences())
             await analytics.refresh(context: modelContext, entries: entryRepository, foods: foodRepository)
         }
     }
@@ -158,7 +164,7 @@ struct InsightsView: View {
         }
         .task(id: selectedRange) {
             analytics.range = InsightsAnalyticsModel.Window(rawValue: selectedRange) ?? .month
-            analytics.biologicalSex = preferencesRepository.preferences()?.biologicalSex
+            analytics.usePreferences(preferencesRepository.preferences())
             await analytics.load(context: modelContext, entries: entryRepository, foods: foodRepository)
         }
     }

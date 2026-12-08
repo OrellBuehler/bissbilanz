@@ -38,6 +38,15 @@ final class InsightsAnalyticsModel {
     /// the adequate intake for this sex. Read from the preferences on every
     /// load, so a change made in Settings shows the next time a tab opens.
     var biologicalSex: String?
+    var nutrientReferenceSet: String?
+    var customNutrientReferences: [String: Double]?
+    private(set) var references = NutrientReferenceBasis()
+
+    func usePreferences(_ preferences: Preferences?) {
+        biologicalSex = preferences?.biologicalSex
+        nutrientReferenceSet = preferences?.nutrientReferenceSet
+        customNutrientReferences = preferences?.customNutrientReferences
+    }
 
     /// Recomputes from whatever is cached, then backfills and recomputes if this
     /// window has not been pulled yet this session.
@@ -68,7 +77,14 @@ final class InsightsAnalyticsModel {
             context: context,
             startDate: start,
             endDate: end,
-            biologicalSex: biologicalSex
+            biologicalSex: biologicalSex,
+            nutrientReferenceSet: nutrientReferenceSet,
+            customNutrientReferences: customNutrientReferences
+        )
+        references = NutrientReferenceBasis(
+            set: nutrientReferenceSet,
+            custom: customNutrientReferences,
+            sex: biologicalSex
         )
     }
 

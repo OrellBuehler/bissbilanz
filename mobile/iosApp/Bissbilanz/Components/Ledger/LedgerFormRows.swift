@@ -354,10 +354,11 @@ struct LedgerFieldRow<Field: View>: View {
 struct LedgerCompactField<Field: View>: View {
     var label: String?
     var suffix: String?
+    var stroke: Color = Ledger.ink
     @ViewBuilder let field: Field
 
     var body: some View {
-        LedgerFieldChrome {
+        LedgerFieldChrome(stroke: stroke) {
             HStack(spacing: 6) {
                 field
                     .ledgerType(.rowValueLarge)

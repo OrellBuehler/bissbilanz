@@ -221,8 +221,8 @@ struct SodiumWeightCard: View {
 }
 
 /// The correlation between a day's sodium and the next day's weight on its
-/// −1…+1 scale, then the average sodium, the high-sodium days and what the
-/// scale did after them.
+/// −1…+1 scale, then the average sodium, the days above the active sodium
+/// ceiling and what the scale did after them.
 private struct SodiumWeightBody: View {
     let result: SodiumWeightResult
 
@@ -233,7 +233,12 @@ private struct SodiumWeightBody: View {
             InsightCorrelationScale(r: r)
             VStack(alignment: .leading, spacing: 0) {
                 InsightRow(label: L10n.insightsSodiumAvg, value: L10n.insightsMgPerDay(result.avgSodium.rounded0))
-                InsightRow(label: L10n.insightsSodiumHighDays, value: "\(result.highSodiumDays)")
+                LedgerRow(
+                    label: L10n.ledgerInsightsSodiumHighDaysAbove,
+                    suffix: "\(MacroFormat.editable(result.ceilingMg)) mg",
+                    value: "\(result.highSodiumDays)",
+                    minHeight: Ledger.Metric.compactRowHeight
+                )
                 if let delta = result.avgWeightDeltaAfterHighSodium?.doubleValue {
                     InsightRow(
                         label: L10n.ledgerInsightSodiumNextDay,
@@ -383,6 +388,7 @@ struct NutrientAdequacyCard: View {
     let items: [NutrientAdequacyItem]
     /// Days in the range with food logged.
     let days: Int
+    let references: NutrientReferenceBasis
 
     /// Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
     private var isRough: Bool {
@@ -403,7 +409,7 @@ struct NutrientAdequacyCard: View {
                     message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS))
                 )
             } else {
-                NutrientAdequacyBody(items: items)
+                NutrientAdequacyBody(items: items, references: references)
                 if isRough { InsightRoughNote(text: L10n.insightsRoughDays(days)) }
             }
         }
@@ -415,9 +421,31 @@ struct NutrientAdequacyCard: View {
 /// under half in the destructive one.
 private struct NutrientAdequacyBody: View {
     let items: [NutrientAdequacyItem]
+    let references: NutrientReferenceBasis
 
     private static let adequate = 0.8
     private static let low = 0.5
+
+    private var sexLabel: String {
+        switch references.sex {
+        case "male": L10n.analyticsSexMale
+        case "female": L10n.analyticsSexFemale
+        default: L10n.analyticsSexUnset
+        }
+    }
+
+    private var basis: String {
+        switch references.set {
+        case .us: L10n.analyticsRdaBasis(sex: sexLabel)
+        case .ch: L10n.ledgerInsightsReferenceBasisCh(sex: sexLabel)
+        case .custom: L10n.ledgerInsightsReferenceBasisCustom(sex: sexLabel)
+        }
+    }
+
+    private func caption(_ item: NutrientAdequacyItem) -> String? {
+        guard references.set != .us, NutrientReferenceSet(stored: item.rda.source) == .us else { return nil }
+        return L10n.ledgerInsightsReferenceFromUs
+    }
 
     var body: some View {
         let adequateCount = items.count { $0.ratio >= Self.adequate }
@@ -429,11 +457,14 @@ private struct NutrientAdequacyBody: View {
                         label: nutrientDisplayName(item.rda.nutrientKey),
                         value: "\((item.ratio * 100).rounded0)%",
                         progress: min(max(item.ratio, 0), 1),
-                        valueColor: Self.tint(item.ratio)
+                        valueColor: Self.tint(item.ratio),
+                        caption: caption(item),
+                        captionType: .label
                     )
                 }
             }
             .ledgerHidingLastDivider()
+            InsightFootnote(text: basis)
         }
     }
 

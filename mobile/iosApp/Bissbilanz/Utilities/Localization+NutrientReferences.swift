@@ -1,0 +1,196 @@
+import Foundation
+
+extension L10n {
+    static var ledgerSettingsReferenceValues: String {
+        localized("ledger_settings_reference_values", en: "Reference values", de: "Referenzwerte")
+    }
+
+    static var ledgerSettingsReferenceValuesDesc: String {
+        localized(
+            "ledger_settings_reference_values_desc",
+            en: "The recommended daily intakes the nutrient insights compare with.",
+            de: "Die empfohlenen Tagesmengen, mit denen die Nährstoff-Insights vergleichen."
+        )
+    }
+
+    static var ledgerSettingsReferenceUs: String {
+        localized("ledger_settings_reference_us", en: "US (DRI)", de: "USA (DRI)")
+    }
+
+    static var ledgerSettingsReferenceCh: String {
+        localized("ledger_settings_reference_ch", en: "Switzerland (FSVO)", de: "Schweiz (BLV)")
+    }
+
+    static var ledgerSettingsReferenceCustom: String {
+        localized("ledger_settings_reference_custom", en: "Custom", de: "Eigene")
+    }
+
+    static var ledgerSettingsReferenceChNote: String {
+        localized(
+            "ledger_settings_reference_ch_note",
+            en: "The Swiss values are for adults 18 to 65: iron for women before the menopause, calcium from 25, "
+                + "vitamin A in retinol equivalents (food data counts RAE, so vitamin A reads a little low).",
+            de: "Die Schweizer Werte gelten für Erwachsene von 18 bis 65: Eisen für Frauen vor der Menopause, "
+                + "Kalzium ab 25, Vitamin A in Retinol-Äquivalenten (Lebensmitteldaten zählen RAE, Vitamin A wirkt "
+                + "daher etwas tief)."
+        )
+    }
+
+    static var ledgerSettingsCustomReferences: String {
+        localized("ledger_settings_custom_references", en: "Custom values", de: "Eigene Werte")
+    }
+
+    static var ledgerSettingsCustomReferencesDesc: String {
+        localized(
+            "ledger_settings_custom_references_desc",
+            en: "Your own daily amount per nutrient, the same for women and men. A field left empty or at the US "
+                + "value uses the US reference.",
+            de: "Deine eigene Tagesmenge pro Nährstoff, für Frauen und Männer gleich. Ein leeres Feld oder eines mit "
+                + "dem US-Wert nimmt den US-Referenzwert."
+        )
+    }
+
+    static var ledgerSettingsCustomReferencesCopyUs: String {
+        localized("ledger_settings_custom_references_copy_us", en: "Copy from US", de: "Von USA übernehmen")
+    }
+
+    static var ledgerSettingsCustomReferencesCopyCh: String {
+        localized(
+            "ledger_settings_custom_references_copy_ch",
+            en: "Copy from Switzerland",
+            de: "Von Schweiz übernehmen"
+        )
+    }
+
+    static var ledgerSettingsCustomReferencesClear: String {
+        localized("ledger_settings_custom_references_clear", en: "Clear all", de: "Alle leeren")
+    }
+
+    static var ledgerSettingsCustomReferencesFixed: String {
+        localized(
+            "ledger_settings_custom_references_fixed",
+            en: "Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads "
+                + "as below your value, never as likely inadequate. Your fiber or sodium goal takes precedence on "
+                + "Nutrient Adequacy.",
+            de: "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an, und darunter "
+                + "heisst es „Unter deinem Wert“, nie „Wahrscheinlich unzureichend“. Dein Ballaststoff- oder "
+                + "Natriumziel hat bei der Nährstoff-Versorgung Vorrang."
+        )
+    }
+
+    static func ledgerSettingsCustomReferencesPerEnergy(amount: String, unit: String) -> String {
+        localized(
+            "ledger_settings_custom_references_per_energy",
+            en: "Empty: \(amount) \(unit) per 1000 kcal eaten",
+            de: "Leer: \(amount) \(unit) pro 1000 kcal Zufuhr"
+        )
+    }
+
+    static func ledgerSettingsCustomReferencesInvalid(name: String, max: String, unit: String) -> String {
+        localized(
+            "ledger_settings_custom_references_invalid",
+            en: "\(name): enter an amount above 0, up to \(max) \(unit).",
+            de: "\(name): Gib eine Menge über 0 und bis \(max) \(unit) ein."
+        )
+    }
+
+    static func ledgerSettingsCountOf(_ count: Int, _ total: Int) -> String {
+        localized("ledger_settings_count_of", en: "\(count) of \(total)", de: "\(count) von \(total)")
+    }
+
+    static var ledgerSettingsSaveFailed: String {
+        localized("settings_save_failed", en: "Failed to save", de: "Speichern fehlgeschlagen")
+    }
+
+    static func analyticsRdaBasis(sex: String) -> String {
+        localized(
+            "analytics_rda_basis",
+            en: "Averages over days with data; EAR/RDA/AI references for \(sex)",
+            de: "Durchschnitt über Tage mit Daten; EAR/RDA/AI-Referenzen für \(sex)"
+        )
+    }
+
+    static func ledgerInsightsReferenceBasisCh(sex: String) -> String {
+        localized(
+            "ledger_insights_reference_basis_ch",
+            en: "Averages over days with data; Swiss reference values (FSVO 2022, US values where there is none) "
+                + "for \(sex)",
+            de: "Durchschnitt über Tage mit Daten; Schweizer Referenzwerte (BLV 2022, US-Werte, wo es keinen gibt) "
+                + "für \(sex)"
+        )
+    }
+
+    static func ledgerInsightsReferenceBasisCustom(sex: String) -> String {
+        localized(
+            "ledger_insights_reference_basis_custom",
+            en: "Averages over days with data; your own reference values (US values where you set none) for \(sex)",
+            de: "Durchschnitt über Tage mit Daten; deine eigenen Referenzwerte (US-Werte, wo du keinen gesetzt hast) "
+                + "für \(sex)"
+        )
+    }
+
+    static var analyticsSexUnset: String {
+        localized("analytics_sex_unset", en: "both sexes", de: "beide Geschlechter")
+    }
+
+    static var analyticsSexMale: String {
+        localized("analytics_sex_male", en: "men", de: "Männer")
+    }
+
+    static var analyticsSexFemale: String {
+        localized("analytics_sex_female", en: "women", de: "Frauen")
+    }
+
+    static var ledgerInsightsReferenceFromUs: String {
+        localized("ledger_insights_reference_from_us", en: "US value", de: "US-Wert")
+    }
+
+    static func ledgerInsightsReferenceCustom(_ amount: String) -> String {
+        localized("ledger_insights_reference_custom", en: "Your value \(amount)", de: "Dein Wert \(amount)")
+    }
+
+    static var ledgerInsightsAdequacyMeetsCustom: String {
+        localized("ledger_insights_adequacy_meets_custom", en: "Meets your value", de: "Erreicht deinen Wert")
+    }
+
+    static var ledgerInsightsAdequacyBelowCustom: String {
+        localized("ledger_insights_adequacy_below_custom", en: "Below your value", de: "Unter deinem Wert")
+    }
+
+    static var ledgerInsightsSodiumHighDaysAbove: String {
+        localized("ledger_insights_sodium_high_days", en: "Days above", de: "Tage über")
+    }
+
+    static var ledgerInsightsOmegaSourcesCh: String {
+        localized(
+            "ledger_insights_omega_sources_ch",
+            en: "Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "Adequate intakes (AI): Swiss reference values, FSVO 2022 (alpha-linolenic acid 0.5 % and "
+                + "linoleic acid 4 % of energy).",
+            de: "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "Angemessene Zufuhr (AI): Schweizer Referenzwerte, BLV 2022 (Alpha-Linolensäure 0,5 % und "
+                + "Linolsäure 4 % der Energie)."
+        )
+    }
+
+    static var ledgerInsightsOmegaSourcesCustom: String {
+        localized(
+            "ledger_insights_omega_sources_custom",
+            en: "Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "References: your own values; US Dietary Reference Intakes 2005 where you set none.",
+            de: "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), "
+                + "Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). "
+                + "Referenzwerte: deine eigenen Werte; US Dietary Reference Intakes 2005, wo du keinen gesetzt hast."
+        )
+    }
+
+    private static func localized(_ key: String, en: String, de: String) -> String {
+        switch currentLocale {
+        case .en: en
+        case .de: de
+        }
+    }
+}
