@@ -25,6 +25,7 @@ private const val LOW = 0.5
 fun NutrientAdequacyCard(
     adequacy: List<NutrientAdequacyItem>,
     days: Int,
+    referenceSet: String,
 ) {
     // Fewer than 7 logged days but at least the rough floor: shown as a rough estimate.
     val confidence = getConfidenceLevel(days)
@@ -40,6 +41,8 @@ fun NutrientAdequacyCard(
         adequacy.forEachIndexed { index, (rda, ratio) ->
             InsightBarRow(
                 label = nutrientDisplayName(rda.nutrientKey),
+                suffix =
+                    if (referenceSet != "us" && rda.source == "us") stringResource(R.string.insights_reference_from_us) else null,
                 value = "${(ratio * 100).roundToInt()}%",
                 progress = ratio.coerceIn(0.0, 1.0).toFloat(),
                 divider = index != adequacy.lastIndex,
@@ -50,6 +53,14 @@ fun NutrientAdequacyCard(
                         else -> Ledger.colors.ink
                     },
             )
+        }
+        when (referenceSet) {
+            "ch" -> R.string.insights_reference_basis_ch
+            "custom" -> R.string.insights_reference_basis_custom
+            else -> null
+        }?.let {
+            InsightGap(8.dp)
+            InsightNote(stringResource(it))
         }
         if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, days))
     }

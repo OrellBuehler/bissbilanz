@@ -31,4 +31,15 @@
     <!-- Meal regularity -->
     <string name="insights_meal_regularity_scale_description">Mahlzeitenregelmäßigkeit %1$s von 100</string>
 
+    <!-- Nutrient reference values -->
+    <string name="insights_reference_basis_ch">Durchschnitt über Tage mit Daten; Schweizer Referenzwerte (BLV 2022, US-Werte, wo es keinen gibt)</string>
+    <string name="insights_reference_basis_custom">Durchschnitt über Tage mit Daten; deine eigenen Referenzwerte (US-Werte, wo du keinen gesetzt hast)</string>
+    <string name="insights_reference_from_us">US-Wert</string>
+    <string name="insights_reference_custom">Dein Wert %1$s</string>
+    <string name="insights_adequacy_meets_custom">Erreicht deinen Wert</string>
+    <string name="insights_adequacy_below_custom">Unter deinem Wert</string>
+    <string name="insights_sodium_days_above">Tage über %1$s</string>
+    <string name="insights_omega_sources_ch" formatted="false">Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Angemessene Zufuhr (AI): Schweizer Referenzwerte, BLV 2022 (Alpha-Linolensäure 0,5 % und Linolsäure 4 % der Energie).</string>
+    <string name="insights_omega_sources_custom">Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Referenzwerte: deine eigenen Werte; US Dietary Reference Intakes 2005, wo du keinen gesetzt hast.</string>
+
 </resources>

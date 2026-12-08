@@ -339,6 +339,22 @@ class InsightsComputerTest {
     }
 
     @Test
+    fun theBundleNamesTheSetAndTableItWasComputedWith() {
+        val swiss = computeInsights(input().copy(nutrientReferenceSet = "ch"))
+        assertEquals("ch", swiss.nutrientReferenceSet)
+        assertEquals(nutrientReferenceTable("ch"), swiss.nutrientReferences)
+
+        val custom = computeInsights(input().copy(nutrientReferenceSet = "custom", customNutrientReferences = mapOf("omega3" to 2.0)))
+        assertEquals("custom", custom.nutrientReferenceSet)
+        assertEquals("custom", custom.nutrientReferences.first { it.nutrientKey == "omega3" }.source)
+        assertEquals("us", custom.nutrientReferences.first { it.nutrientKey == "omega6" }.source)
+
+        val unknown = computeInsights(input().copy(nutrientReferenceSet = "Custom", customNutrientReferences = mapOf("omega3" to 2.0)))
+        assertEquals("us", unknown.nutrientReferenceSet)
+        assertEquals(RDA_VALUES, unknown.nutrientReferences)
+    }
+
+    @Test
     fun defaultInsightsInputWithReferencesCarriesTheSet() {
         val withReferences =
             defaultInsightsInputWithReferences(

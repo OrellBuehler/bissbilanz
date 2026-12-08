@@ -25,4 +25,19 @@
     <string name="dashboard_layout_widgets">Dashboard widgets</string>
     <string name="ledger_status_title">Status</string>
     <string name="food_package_action_label">Action</string>
+    <string name="settings_reference_values">Reference values</string>
+    <string name="settings_reference_values_desc">The recommended daily intakes the nutrient insights compare with.</string>
+    <string name="settings_reference_us">US (DRI)</string>
+    <string name="settings_reference_ch">Switzerland (FSVO)</string>
+    <string name="settings_reference_custom">Custom</string>
+    <string name="settings_reference_ch_note">The Swiss values are for adults 18 to 65: iron for women before the menopause, calcium from 25, vitamin A in retinol equivalents (food data counts RAE, so vitamin A reads a little low).</string>
+    <string name="settings_custom_references">Custom values</string>
+    <string name="settings_custom_references_desc">Your own daily amount per nutrient, the same for women and men. A field left empty or at the US value uses the US reference.</string>
+    <string name="settings_custom_references_copy_us">Copy from US</string>
+    <string name="settings_custom_references_copy_ch">Copy from Switzerland</string>
+    <string name="settings_custom_references_clear">Clear all</string>
+    <string name="settings_custom_references_fixed">Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads as below your value, never as likely inadequate. Your fiber or sodium goal takes precedence on Nutrient Adequacy.</string>
+    <string name="settings_custom_references_per_energy">Empty: %1$s %2$s per 1000 kcal eaten</string>
+    <string name="settings_custom_references_invalid">%1$s: enter an amount above 0, up to %2$s %3$s.</string>
+    <string name="settings_custom_references_count">%1$d of %2$d</string>
 </resources>

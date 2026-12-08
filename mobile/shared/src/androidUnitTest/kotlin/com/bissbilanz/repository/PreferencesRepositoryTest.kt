@@ -1,5 +1,6 @@
 package com.bissbilanz.repository
 
+import com.bissbilanz.analytics.nutrientReferenceSet
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.ChatCapability
 import com.bissbilanz.api.generated.model.ClaudeCapability
@@ -19,7 +20,9 @@ import com.bissbilanz.util.PreferencesField
 import com.bissbilanz.util.decodeOrNull
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -137,6 +140,107 @@ class PreferencesRepositoryTest {
             repository.refresh()
 
             assertEquals("budget", cached()?.todayHeroFigure)
+        }
+
+    @Test
+    fun choosingAReferenceSetCachesItAndQueuesOnlyThatKey() =
+        runTest {
+            val updated =
+                repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.ch))
+
+            assertEquals("ch", updated.nutrientReferenceSet)
+            assertEquals("ch", cached()?.nutrientReferenceSet)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"nutrientReferenceSet":"ch"}""", op.body)
+            assertEquals(emptyList(), op.clearedKeys)
+        }
+
+    @Test
+    fun savingCustomReferencesCachesTheMapAndQueuesIt() =
+        runTest {
+            val updated =
+                repository.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("vitaminD" to 20.0, "iron" to 14.5)))
+
+            assertEquals(mapOf("vitaminD" to 20.0, "iron" to 14.5), updated.customNutrientReferences)
+            assertEquals(mapOf("vitaminD" to 20.0, "iron" to 14.5), cached()?.customNutrientReferences)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"customNutrientReferences":{"vitaminD":20.0,"iron":14.5}}""", op.body)
+        }
+
+    @Test
+    fun clearingCustomReferencesNullsTheCacheAndQueuesTheKey() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("vitaminD" to 20.0)))
+
+            val updated = repository.updatePreferences(PreferencesUpdate(), cleared = setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES))
+
+            assertNull(updated.customNutrientReferences)
+            assertNull(cached()?.customNutrientReferences)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals(listOf("customNutrientReferences"), op.clearedKeys)
+        }
+
+    @Test
+    fun anUnrelatedUpdateKeepsTheReferenceSetAndCustomValuesAndDoesNotSendThem() =
+        runTest {
+            repository.updatePreferences(
+                PreferencesUpdate(
+                    nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom,
+                    customNutrientReferences = mapOf("calcium" to 950.0),
+                ),
+            )
+
+            val updated = repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+            assertEquals("custom", updated.nutrientReferenceSet)
+            assertEquals(mapOf("calcium" to 950.0), updated.customNutrientReferences)
+            assertEquals("custom", cached()?.nutrientReferenceSet)
+            assertEquals(mapOf("calcium" to 950.0), cached()?.customNutrientReferences)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"timeZone":"Europe/Zurich"}""", op.body)
+        }
+
+    @Test
+    fun switchingSetsKeepsTheCustomValues() =
+        runTest {
+            repository.updatePreferences(
+                PreferencesUpdate(
+                    nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom,
+                    customNutrientReferences = mapOf("calcium" to 950.0),
+                ),
+            )
+
+            val updated = repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.us))
+
+            assertEquals("us", updated.nutrientReferenceSet)
+            assertEquals(mapOf("calcium" to 950.0), cached()?.customNutrientReferences)
+        }
+
+    @Test
+    fun refreshCachesTheServersReferenceSetAndCustomValues() =
+        runTest {
+            coEvery { api.getPreferencesResponse() } returns
+                PreferencesResponse(
+                    TestFixtures.preferences().copy(nutrientReferenceSet = "custom", customNutrientReferences = mapOf("iodine" to 200.0)),
+                )
+
+            repository.refresh()
+
+            assertEquals("custom", cached()?.nutrientReferenceSet)
+            assertEquals(mapOf("iodine" to 200.0), cached()?.customNutrientReferences)
+        }
+
+    @Test
+    fun aCachedReferenceSetThisBuildDoesNotKnowIsKeptAndReadsAsUs() =
+        runTest {
+            db.userDataDatabaseQueries.insertPreferences(
+                json.encodeToString(TestFixtures.preferences().copy(nutrientReferenceSet = "CH", customNutrientReferences = null)),
+            )
+
+            val prefs = repository.preferences().first()
+
+            assertEquals("CH", prefs?.nutrientReferenceSet)
+            assertEquals("us", nutrientReferenceSet(prefs?.nutrientReferenceSet))
         }
 
     @Test

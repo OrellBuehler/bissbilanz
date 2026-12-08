@@ -36,4 +36,15 @@
     <!-- Meal regularity -->
     <string name="insights_meal_regularity_scale_description">Meal regularity score %1$s of 100</string>
 
+    <!-- Nutrient reference values -->
+    <string name="insights_reference_basis_ch">Averages over days with data; Swiss reference values (FSVO 2022, US values where there is none)</string>
+    <string name="insights_reference_basis_custom">Averages over days with data; your own reference values (US values where you set none)</string>
+    <string name="insights_reference_from_us">US value</string>
+    <string name="insights_reference_custom">Your value %1$s</string>
+    <string name="insights_adequacy_meets_custom">Meets your value</string>
+    <string name="insights_adequacy_below_custom">Below your value</string>
+    <string name="insights_sodium_days_above">Days above %1$s</string>
+    <string name="insights_omega_sources_ch" formatted="false">Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Adequate intakes (AI): Swiss reference values, FSVO 2022 (alpha-linolenic acid 0.5 % and linoleic acid 4 % of energy).</string>
+    <string name="insights_omega_sources_custom">Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). References: your own values; US Dietary Reference Intakes 2005 where you set none.</string>
+
 </resources>

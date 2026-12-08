@@ -221,6 +221,13 @@ class PreferencesRepository(
             activityGoalAdjustment = update.activityGoalAdjustment ?: current.activityGoalAdjustment,
             activityCreditPercent = update.activityCreditPercent ?: current.activityCreditPercent,
             todayHeroFigure = update.todayHeroFigure?.value ?: current.todayHeroFigure,
+            nutrientReferenceSet = update.nutrientReferenceSet?.value ?: current.nutrientReferenceSet,
+            customNutrientReferences =
+                if (PreferencesField.CUSTOM_NUTRIENT_REFERENCES in cleared) {
+                    null
+                } else {
+                    update.customNutrientReferences ?: current.customNutrientReferences
+                },
             aiTaskProcessor =
                 update.aiTaskProcessor?.let {
                     when (it) {

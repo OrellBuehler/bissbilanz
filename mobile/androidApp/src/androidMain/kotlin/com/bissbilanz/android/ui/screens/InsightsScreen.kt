@@ -137,6 +137,8 @@ fun InsightsScreen(
     val nutritionLoading by viewModel.nutritionLoading.collectAsStateWithLifecycle()
     val weightLoading by viewModel.weightLoading.collectAsStateWithLifecycle()
     val sleepLoading by viewModel.sleepLoading.collectAsStateWithLifecycle()
+    val referenceSet by viewModel.referenceSet.collectAsStateWithLifecycle()
+    val referenceTable by viewModel.referenceTable.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -334,7 +336,7 @@ fun InsightsScreen(
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             omegaResult?.let {
-                                OmegaRatioCard(it)
+                                OmegaRatioCard(it, referenceSet, referenceTable)
                                 Spacer(Modifier.height(Dimens.CardGap))
                             }
                             diiResult?.let {
@@ -416,7 +418,7 @@ fun InsightsScreen(
                             MealTimingWeightCard(mealTimingSummary)
                             Spacer(Modifier.height(Dimens.CardGap))
                             if (nutrientAdequacyResult.isNotEmpty()) {
-                                NutrientAdequacyCard(nutrientAdequacyResult, nutrientAdequacyDays)
+                                NutrientAdequacyCard(nutrientAdequacyResult, nutrientAdequacyDays, referenceSet)
                             }
                         }
                     }

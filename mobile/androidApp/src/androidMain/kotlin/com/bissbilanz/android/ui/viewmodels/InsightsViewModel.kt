@@ -167,6 +167,10 @@ class InsightsViewModel(
     val nutrientAdequacyResult: StateFlow<List<NutrientAdequacyItem>> = _nutrientAdequacyResult.asStateFlow()
     private val _nutrientAdequacyDays = MutableStateFlow(0)
     val nutrientAdequacyDays: StateFlow<Int> = _nutrientAdequacyDays.asStateFlow()
+    private val _referenceSet = MutableStateFlow(DEFAULT_NUTRIENT_REFERENCE_SET)
+    val referenceSet: StateFlow<String> = _referenceSet.asStateFlow()
+    private val _referenceTable = MutableStateFlow(RDA_VALUES)
+    val referenceTable: StateFlow<List<RdaEntry>> = _referenceTable.asStateFlow()
 
     // Sleep results (4)
     private val _foodSleepResult = MutableStateFlow<FoodSleepResult?>(null)
@@ -191,8 +195,23 @@ class InsightsViewModel(
     /** The omega card judges each fatty acid against the adequate intake for the user's sex. */
     private data class InsightsKey(
         val range: Pair<String, String>,
-        val biologicalSex: String?,
+        val references: InsightsReferences,
     )
+
+    private data class InsightsReferences(
+        val biologicalSex: String?,
+        val referenceSet: String,
+        val customReferences: Map<String, Double>?,
+    )
+
+    private fun referencesOf(prefs: Preferences?): InsightsReferences {
+        val set = nutrientReferenceSet(prefs?.nutrientReferenceSet)
+        return InsightsReferences(
+            biologicalSex = prefs?.biologicalSex?.value,
+            referenceSet = set,
+            customReferences = prefs?.customNutrientReferences?.takeIf { set == "custom" },
+        )
+    }
 
     private var cachedInsights: Pair<InsightsKey, InsightsBundle>? = null
     private var inFlightInsights: Pair<InsightsKey, Deferred<InsightsBundle?>>? = null
@@ -202,15 +221,7 @@ class InsightsViewModel(
      * opened while it is still computing wait for the same computation.
      */
     private suspend fun getInsights(): InsightsBundle? {
-        val key =
-            InsightsKey(
-                dateRange(),
-                prefsRepo
-                    .preferences()
-                    .first()
-                    ?.biologicalSex
-                    ?.value,
-            )
+        val key = InsightsKey(dateRange(), referencesOf(prefsRepo.preferences().first()))
         cachedInsights?.let { (cachedKey, bundle) -> if (cachedKey == key) return bundle }
         val deferred =
             inFlightInsights?.takeIf { it.first == key }?.second
@@ -220,7 +231,9 @@ class InsightsViewModel(
                             key.range.first,
                             key.range.second,
                             TimeZone.currentSystemDefault().id,
-                            key.biologicalSex,
+                            key.references.biologicalSex,
+                            key.references.referenceSet,
+                            key.references.customReferences,
                         )
                     }.also { inFlightInsights = key to it }
         return try {
@@ -246,11 +259,11 @@ class InsightsViewModel(
         // After process death the restored tab's analytics have not been loaded
         // in this instance yet — re-trigger its load.
         loadTabIfNeeded(selectedTab.value)
-        // A changed biological sex changes the omega card's references.
+        // A changed biological sex or reference set changes the references the cards compare with.
         viewModelScope.launch {
             prefsRepo
                 .preferences()
-                .map { it?.biologicalSex }
+                .map { referencesOf(it) }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
@@ -513,6 +526,7 @@ class InsightsViewModel(
             _weekdayWeekendResult.value = b.weekdayWeekend
             _mealRegularityResult.value = b.mealRegularity
             _foodDiversityResult.value = b.foodDiversity
+            publishReferences(b)
         }
     }
 
@@ -527,7 +541,13 @@ class InsightsViewModel(
             _mealTimingSummary.value = b.mealTiming
             _nutrientAdequacyResult.value = b.nutrientAdequacy
             _nutrientAdequacyDays.value = b.nutrientAdequacyDays
+            publishReferences(b)
         }
+    }
+
+    private fun publishReferences(bundle: InsightsBundle) {
+        _referenceSet.value = bundle.nutrientReferenceSet
+        _referenceTable.value = bundle.nutrientReferences
     }
 
     fun loadSleepAnalytics() {

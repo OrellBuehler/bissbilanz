@@ -161,6 +161,24 @@ class SettingsViewModel(
 
     fun updateTodayHeroFigure(value: GenPreferencesUpdate.TodayHeroFigure) = updatePreference(PreferencesUpdate(todayHeroFigure = value))
 
+    fun updateNutrientReferenceSet(value: GenPreferencesUpdate.NutrientReferenceSet) =
+        updatePreference(PreferencesUpdate(nutrientReferenceSet = value))
+
+    fun updateCustomNutrientReferences(values: Map<String, Double>?) {
+        viewModelScope.launch {
+            try {
+                prefsRepo.updatePreferences(
+                    PreferencesUpdate(customNutrientReferences = values),
+                    cleared = if (values == null) setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES) else emptySet(),
+                )
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errorReporter.captureException(e)
+                _snackbarMessage.value = UiMessage(R.string.settings_preference_update_failed)
+            }
+        }
+    }
+
     fun updateWaterGoal(ml: Int) {
         viewModelScope.launch {
             try {

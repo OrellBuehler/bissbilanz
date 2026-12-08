@@ -211,7 +211,12 @@ fun SettingsScreen(navController: NavController) {
                 SettingsSection(stringResource(R.string.settings_daily_goals)) {
                     DailyGoalRows(goals = goals, onSave = { viewModel.setGoals(it) })
                     WaterGoalRow(waterGoalMl = prefs?.waterGoalMl, onUpdate = { viewModel.updateWaterGoal(it) })
-                    BiologicalSexRow(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) }, divider = false)
+                    BiologicalSexRow(prefs = prefs, onSelect = { viewModel.updateBiologicalSex(it) })
+                    NutrientReferenceRows(
+                        prefs = prefs,
+                        onSelectSet = { viewModel.updateNutrientReferenceSet(it) },
+                        onSaveCustom = { viewModel.updateCustomNutrientReferences(it) },
+                    )
                 }
 
                 ActivityGoalAdjustmentSection(

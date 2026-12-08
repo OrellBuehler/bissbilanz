@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.api.BissbilanzApi
@@ -199,6 +200,58 @@ class SettingsViewModelTest {
                     emptySet(),
                 )
             }
+        }
+
+    @Test
+    fun choosingAReferenceSetSendsOnlyThatField() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.updateNutrientReferenceSet(PreferencesUpdate.NutrientReferenceSet.ch)
+
+            coVerify {
+                prefsRepo.updatePreferences(
+                    PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.ch),
+                    emptySet(),
+                )
+            }
+        }
+
+    @Test
+    fun savingCustomReferencesSendsTheWholeMap() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.updateCustomNutrientReferences(mapOf("vitaminD" to 20.0))
+
+            coVerify {
+                prefsRepo.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("vitaminD" to 20.0)), emptySet())
+            }
+        }
+
+    @Test
+    fun savingNoCustomReferencesClearsThem() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.updateCustomNutrientReferences(null)
+
+            coVerify {
+                prefsRepo.updatePreferences(PreferencesUpdate(), setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES))
+            }
+        }
+
+    @Test
+    fun aFailedCustomReferencesSaveIsReportedAndShown() =
+        runTest {
+            val failure = IllegalStateException("disk full")
+            coEvery { prefsRepo.updatePreferences(any(), any()) } throws failure
+            val viewModel = createViewModel()
+
+            viewModel.updateCustomNutrientReferences(mapOf("vitaminD" to 20.0))
+
+            verify { errorReporter.captureException(failure) }
+            assertEquals(R.string.settings_preference_update_failed, viewModel.snackbarMessage.value?.res)
         }
 
     @Test

@@ -10,6 +10,7 @@ import com.bissbilanz.analytics.ConfidenceLevel
 import com.bissbilanz.analytics.INSIGHT_ROUGH_MIN_DAYS
 import com.bissbilanz.analytics.InsightKind
 import com.bissbilanz.analytics.OmegaResult
+import com.bissbilanz.analytics.RdaEntry
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.SectionStatus
@@ -22,7 +23,13 @@ import com.bissbilanz.android.util.formatLocalizedNumber
  * note on why the ratio itself is not judged, with its sources.
  */
 @Composable
-fun OmegaRatioCard(result: OmegaResult) {
+fun OmegaRatioCard(
+    result: OmegaResult,
+    referenceSet: String,
+    references: List<RdaEntry>,
+) {
+    fun custom(key: String) = references.firstOrNull { it.nutrientKey == key }?.source == "custom"
+
     // Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
     val rough = InsightKind.OMEGA_RATIO.isRoughEstimate(result.confidence, result.sampleSize)
     val insufficient = result.confidence == ConfidenceLevel.INSUFFICIENT && !rough
@@ -41,8 +48,8 @@ fun OmegaRatioCard(result: OmegaResult) {
             label = stringResource(R.string.insights_omega_ratio_label),
         )
         InsightGap(8.dp)
-        OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy, divider = result.omega6Adequacy != null)
-        OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy, divider = false)
+        OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy, custom("omega3"), divider = result.omega6Adequacy != null)
+        OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy, custom("omega6"), divider = false)
         InsightGap()
         if (result.omega3Adequacy?.let { it.targetLow != it.targetHigh } == true) {
             InsightNote(stringResource(R.string.insights_adequacy_set_sex))
@@ -52,7 +59,16 @@ fun OmegaRatioCard(result: OmegaResult) {
         InsightGap(8.dp)
         InsightNote(stringResource(R.string.insights_omega_limitation))
         InsightGap(8.dp)
-        InsightNote(stringResource(R.string.insights_omega_sources), style = Ledger.type.caption)
+        InsightNote(
+            stringResource(
+                when (referenceSet) {
+                    "ch" -> R.string.insights_omega_sources_ch
+                    "custom" -> R.string.insights_omega_sources_custom
+                    else -> R.string.insights_omega_sources
+                },
+            ),
+            style = Ledger.type.caption,
+        )
         if (rough) InsightRoughNote(stringResource(R.string.insights_rough_days, result.sampleSize))
     }
 }
@@ -67,6 +83,7 @@ private fun OmegaAdequacyRow(
     nutrientKey: String,
     intake: Double,
     adequacy: AdequacyAssessment?,
+    custom: Boolean,
     divider: Boolean,
 ) {
     adequacy ?: return
@@ -78,12 +95,12 @@ private fun OmegaAdequacyRow(
         }
     InsightBarRow(
         label = nutrientDisplayName(nutrientKey),
-        suffix = stringResource(R.string.insights_omega_reference, reference),
+        suffix = stringResource(if (custom) R.string.insights_reference_custom else R.string.insights_omega_reference, reference),
         value = stringResource(R.string.insights_grams_per_day, formatLocalizedNumber(intake, 1)),
         valueColor = verdictColor(adequacy.verdict),
         progress = (adequacy.pct / 100.0).coerceIn(0.0, 1.0).toFloat(),
         color = if (adequacy.verdict == "no_conclusion") Ledger.colors.tertiary else Ledger.colors.ink,
-        caption = verdictLabel(adequacy.verdict),
+        caption = if (custom) customVerdictLabel(adequacy.verdict) else verdictLabel(adequacy.verdict),
         captionStyle = Ledger.type.label,
         divider = divider,
     )
@@ -99,6 +116,10 @@ private fun verdictLabel(verdict: String): String =
             else -> R.string.insights_adequacy_no_conclusion
         },
     )
+
+@Composable
+private fun customVerdictLabel(verdict: String): String =
+    stringResource(if (verdict == "likely_adequate") R.string.insights_adequacy_meets_custom else R.string.insights_adequacy_below_custom)
 
 @Composable
 private fun verdictColor(verdict: String): Color =

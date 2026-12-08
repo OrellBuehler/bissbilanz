@@ -122,6 +122,8 @@ data class InsightsBundle(
     val caffeineSleep: CaffeineSleepResult,
     /** Days in the range with food logged: the sample the nutrient adequacy card counts. */
     val nutrientAdequacyDays: Int = 0,
+    val nutrientReferenceSet: String = DEFAULT_NUTRIENT_REFERENCE_SET,
+    val nutrientReferences: List<RdaEntry> = RDA_VALUES,
 )
 
 /**
@@ -330,6 +332,8 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 tz,
             ),
         nutrientAdequacyDays = dailyData.size,
+        nutrientReferenceSet = nutrientReferenceSet(input.nutrientReferenceSet),
+        nutrientReferences = references,
     )
 }
 
