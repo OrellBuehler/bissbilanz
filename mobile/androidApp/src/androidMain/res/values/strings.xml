@@ -818,6 +818,8 @@
     <string name="enhance_foods_candidates">Foods to check: %1$s</string>
     <string name="enhance_foods_none">All foods with a barcode have been checked.</string>
     <string name="enhance_foods_no_barcodes">None of your foods has a barcode yet. Only foods with a barcode can be enhanced.</string>
+    <string name="enhance_foods_description_swiss">Fills in what your foods are missing. Foods with a barcode are looked up on Open Food Facts: the Nutri-Score and NOVA group are replaced by its values; ingredients, additives, detailed nutrients and a photo are only filled in where missing. Generic foods without a barcode or brand are matched with the Swiss Food Composition Database (FSVO), which only adds detailed nutrients they lack. Names, servings, calories and macros stay as they are.</string>
+    <string name="enhance_foods_all_checked">All foods have been checked.</string>
     <string name="enhance_foods_start">Start</string>
     <string name="enhance_foods_stop">Stop</string>
     <string name="enhance_foods_queued">Starting…</string>
@@ -866,6 +868,12 @@
     <string name="food_search_no_results">No foods found for \"%1$s\"</string>
     <string name="food_search_off_section">Open Food Facts</string>
     <string name="food_search_off_searching">Searching Open Food Facts…</string>
+    <string name="food_search_swiss_section">Swiss Food Composition Database</string>
+    <string name="food_search_swiss_searching">Searching the Swiss Food Composition Database…</string>
+    <string name="food_search_swiss_source">Values per 100 g from the %1$s:</string>
+    <string name="food_search_swiss_values_from">Values from the %1$s:</string>
+    <string name="food_search_swiss_open_source">Open %1$s</string>
+    <string name="food_search_swiss_add_failed">Could not add this food from the Swiss Food Composition Database.</string>
     <string name="food_search_tab_recent">Recent</string>
     <string name="food_search_tab_all">All</string>
     <string name="food_search_tab_favorites">Favorites</string>

@@ -94,4 +94,16 @@ class AppLanguageTest {
 
         assertEquals(context, AppLanguage.localized(context))
     }
+
+    @Test
+    fun contentIsGermanOnlyWhenTheAppSpeaksGerman() {
+        assertEquals("de", AppLanguage.contentLanguage(Locale.GERMAN))
+        assertEquals("de", AppLanguage.contentLanguage(Locale.forLanguageTag("de-CH")))
+        assertEquals("en", AppLanguage.contentLanguage(Locale.ENGLISH))
+        assertEquals("en", AppLanguage.contentLanguage(Locale.FRENCH))
+
+        AppLanguage.apply(context, "de")
+        AppLanguage.wrap(context)
+        assertEquals("de", AppLanguage.contentLanguage())
+    }
 }

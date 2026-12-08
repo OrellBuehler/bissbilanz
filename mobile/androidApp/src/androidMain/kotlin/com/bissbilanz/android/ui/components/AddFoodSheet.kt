@@ -77,8 +77,10 @@ import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
 import com.bissbilanz.android.util.formatLocalizedNumber
 import com.bissbilanz.android.util.headerDayLabel
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.model.Recipe
+import com.bissbilanz.util.asFood
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.mealTypes
 import com.bissbilanz.util.toLocalizedDoubleOrNull
@@ -663,18 +665,21 @@ private fun SearchResults(
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
+    val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
+    val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
+    val isResolvingSwiss by viewModel.isResolvingSwiss.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     // A fresh result set starts at its top.
     LaunchedEffect(isSearching) {
         if (!isSearching) listState.scrollToItem(0)
     }
-    val hasResults = searchResults.isNotEmpty() || recipeResults.isNotEmpty() || offResults.isNotEmpty()
+    val hasResults = searchResults.isNotEmpty() || recipeResults.isNotEmpty() || swissResults.isNotEmpty() || offResults.isNotEmpty()
     when {
         isSearching && !hasResults -> {
             LedgerLoadingRow()
         }
 
-        !isSearching && !hasResults && !isSearchingOff -> {
+        !isSearching && !hasResults && !isSearchingOff && !isSearchingSwiss -> {
             EmptyState(stringResource(R.string.food_search_no_results, query))
         }
 
@@ -690,6 +695,12 @@ private fun SearchResults(
                             SectionHeader(stringResource(R.string.recipe_list_title), modifier = Modifier.padding(top = 18.dp))
                         }
                         recipeRows(recipeResults, picker, keyPrefix = "search")
+                    }
+                    // A Swiss hit becomes one of the user's foods only when it is added.
+                    swissFoodsSection(swissResults, isSearchingSwiss) { product ->
+                        SwissPick(product, picker, enabled = !isResolvingSwiss) { servings ->
+                            viewModel.selectSwissProduct(product) { food -> picker.log.food(food, servings) }
+                        }
                     }
                     openFoodFactsSection(
                         products = offResults,
@@ -790,6 +801,42 @@ private fun LazyListScope.recipeRows(
                 onAddOne = { picker.log.recipe(recipe, 1.0) },
             )
         }
+    }
+}
+
+/**
+ * A Swiss Food Composition Database hit, per 100 g: "+" adds 100 g, a tap opens it like a food
+ * row with its whole nutrient profile; the group's attribution stays right below it. [onAdd]
+ * gets the servings of 100 g.
+ */
+@Composable
+private fun SwissPick(
+    product: SwissFoodProduct,
+    picker: PickerState,
+    enabled: Boolean,
+    onAdd: (Double) -> Unit,
+) {
+    val key = "swiss:${product.id}"
+    val amountFor = { servings: Double -> servingLabel(product.servingSize * servings, unitLabel(product.servingUnit)) }
+    if (picker.expandedKey == key) {
+        val food = remember(product) { product.asFood() }
+        ExpandedPick(
+            name = product.name,
+            detail = "${amountFor(1.0)} · ${product.sourceName}",
+            perServing = PickMacros(product.calories, product.protein, product.carbs, product.fat),
+            amountFor = amountFor,
+            picker = picker,
+            onAdd = onAdd,
+            nutrients = { servings -> ExtendedNutrientSections(food = food, visibleNutrients = null, servings = servings) },
+        )
+    } else {
+        SwissFoodListItem(
+            product = product,
+            onClick = { picker.onExpand(key) },
+            enabled = enabled,
+            onAdd = { onAdd(1.0) },
+            addDescription = stringResource(R.string.log_food_fits_add, amountFor(1.0), product.name),
+        )
     }
 }
 

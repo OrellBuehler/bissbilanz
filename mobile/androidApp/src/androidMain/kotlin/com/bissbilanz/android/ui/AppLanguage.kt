@@ -43,6 +43,9 @@ object AppLanguage {
      */
     private val deviceDefaultLocale: Locale by lazy { Locale.getDefault() }
 
+    /** The language of content the server translates: `de` when the app speaks German, else `en`. */
+    fun contentLanguage(locale: Locale = Locale.getDefault()): String = if (locale.language == "de") "de" else "en"
+
     fun stored(context: Context): String {
         val tag =
             context

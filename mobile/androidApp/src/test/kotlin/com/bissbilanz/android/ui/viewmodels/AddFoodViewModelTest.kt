@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.viewmodels
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.analytics.BudgetMacro
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.model.Entry
@@ -119,13 +120,13 @@ class AddFoodViewModelTest {
         runTest {
             val food = testFood()
             val results = listOf(food)
-            coEvery { foodRepo.searchFoods("ap") } returns results
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns results
 
             val vm = viewModel()
             vm.updateQuery("ap")
             advanceUntilIdle()
 
-            coVerify { foodRepo.searchFoods("ap") }
+            coVerify { foodRepo.searchFoodsLocal("ap") }
             assertEquals(results, vm.searchResults.value)
         }
 
@@ -153,7 +154,7 @@ class AddFoodViewModelTest {
     fun sparseLocalResultsFallBackToOpenFoodFacts() =
         runTest {
             val hits = listOf(offProduct())
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
             coEvery { foodRepo.searchOpenFoodFacts("ap") } returns hits
 
             val vm = viewModel()
@@ -167,7 +168,7 @@ class AddFoodViewModelTest {
     @Test
     fun enoughLocalResultsSkipOpenFoodFacts() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns (1..5).map { testFood("food-$it") }
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns (1..5).map { testFood("food-$it") }
 
             val vm = viewModel()
             vm.updateQuery("ap")
@@ -207,9 +208,30 @@ class AddFoodViewModelTest {
         }
 
     @Test
+    fun logFoodAlwaysAsksTheSwissDatabaseAndAdoptsAPickedHit() =
+        runTest {
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns (1..5).map { testFood("food-$it") }
+            coEvery { foodRepo.searchSwissFoods("ap", any()) } returns listOf(swissProduct())
+            coEvery { foodRepo.adoptSwissFood("290", "en") } returns testFood("swiss")
+
+            val vm = viewModel()
+            vm.updateQuery("ap")
+            advanceUntilIdle()
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+
+            var resolved: Food? = null
+            vm.selectSwissProduct(vm.swissResults.value.single()) { resolved = it }
+            advanceUntilIdle()
+
+            assertEquals("swiss", resolved?.id)
+            assertEquals(emptyList(), vm.swissResults.value)
+            assertEquals(false, vm.isResolvingSwiss.value)
+        }
+
+    @Test
     fun searchErrorHandledGracefully() =
         runTest {
-            coEvery { foodRepo.searchFoods(any()) } throws RuntimeException("Network error")
+            coEvery { foodRepo.searchFoodsLocal(any()) } throws RuntimeException("Network error")
 
             val vm = viewModel()
             vm.updateQuery("ap")
@@ -223,7 +245,7 @@ class AddFoodViewModelTest {
     fun resetClearsSearchState() =
         runTest {
             val results = listOf(testFood())
-            coEvery { foodRepo.searchFoods(any()) } returns results
+            coEvery { foodRepo.searchFoodsLocal(any()) } returns results
             coEvery { foodRepo.searchOpenFoodFacts(any()) } returns listOf(offProduct())
 
             val vm = viewModel()
@@ -319,7 +341,7 @@ class AddFoodViewModelTest {
     fun searchAlsoReturnsMatchingRecipes() =
         runTest {
             val recipe = mockk<com.bissbilanz.model.Recipe>(relaxed = true)
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
             coEvery { recipeRepo.searchRecipes("ap") } returns listOf(recipe)
 
             val vm = viewModel()
@@ -333,7 +355,7 @@ class AddFoodViewModelTest {
     fun recipeSearchFailureKeepsFoodResults() =
         runTest {
             val food = testFood()
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(food)
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(food)
             coEvery { recipeRepo.searchRecipes("ap") } throws RuntimeException("db")
 
             val vm = viewModel()
@@ -518,7 +540,7 @@ class AddFoodViewModelTest {
     @Test
     fun clearSnackbarResetsMessage() =
         runTest {
-            coEvery { foodRepo.searchFoods(any()) } throws RuntimeException("error")
+            coEvery { foodRepo.searchFoodsLocal(any()) } throws RuntimeException("error")
 
             val vm = viewModel()
             vm.updateQuery("ap")

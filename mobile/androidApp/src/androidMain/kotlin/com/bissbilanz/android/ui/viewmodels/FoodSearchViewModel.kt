@@ -7,6 +7,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.FoodPackageEvents
 import com.bissbilanz.android.ui.components.MealLogDetails
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
 import com.bissbilanz.repository.EntryRepository
@@ -48,7 +49,7 @@ class FoodSearchViewModel(
 
     /**
      * False for pickers whose result must already be one of the user's own foods
-     * (merge keeper, package mapping): an Open Food Facts hit would create a food.
+     * (merge keeper, package mapping): an Open Food Facts or Swiss hit would create a food.
      */
     var openFoodFactsFallback = true
 
@@ -65,6 +66,9 @@ class FoodSearchViewModel(
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = search.offResults
     val isSearchingOff: StateFlow<Boolean> = search.isSearchingOff
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
+    val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
+    val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
+    val isResolvingSwiss: StateFlow<Boolean> = search.isResolvingSwiss
 
     init {
         loadAllFoods()
@@ -148,7 +152,7 @@ class FoodSearchViewModel(
         _isLoadingMore.value = false
     }
 
-    fun updateQuery(newQuery: String) = search.update(newQuery, openFoodFacts = openFoodFactsFallback)
+    fun updateQuery(newQuery: String) = search.update(newQuery, openFoodFacts = openFoodFactsFallback, swiss = openFoodFactsFallback)
 
     /** Back to an empty search on the All tab, for a picker sheet reopened on a kept instance. */
     fun resetSearch() {
@@ -219,6 +223,11 @@ class FoodSearchViewModel(
         product: OpenFoodFactsProduct,
         onResolved: (Food) -> Unit,
     ) = search.selectOffProduct(product, onResolved)
+
+    fun selectSwissProduct(
+        product: SwissFoodProduct,
+        onResolved: (Food) -> Unit,
+    ) = search.selectSwissProduct(product, onResolved)
 
     fun clearSnackbar() {
         _snackbarMessage.value = null

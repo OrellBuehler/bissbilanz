@@ -816,6 +816,8 @@
     <string name="enhance_foods_candidates">Zu prüfende Lebensmittel: %1$s</string>
     <string name="enhance_foods_none">Alle Lebensmittel mit Barcode wurden geprüft.</string>
     <string name="enhance_foods_no_barcodes">Noch keines deiner Lebensmittel hat einen Barcode. Nur Lebensmittel mit Barcode können angereichert werden.</string>
+    <string name="enhance_foods_description_swiss">Ergänzt, was deinen Lebensmitteln fehlt. Lebensmittel mit Barcode werden bei Open Food Facts gesucht: Nutri-Score und NOVA-Gruppe werden durch dessen Werte ersetzt; Zutaten, Zusatzstoffe, detaillierte Nährwerte und ein Foto werden nur ergänzt, wo sie fehlen. Generische Lebensmittel ohne Barcode und Marke werden mit der Schweizer Nährwertdatenbank (BLV) abgeglichen, die nur fehlende detaillierte Nährwerte ergänzt. Namen, Portionen, Kalorien und Makros bleiben unverändert.</string>
+    <string name="enhance_foods_all_checked">Alle Lebensmittel wurden geprüft.</string>
     <string name="enhance_foods_start">Starten</string>
     <string name="enhance_foods_stop">Stoppen</string>
     <string name="enhance_foods_queued">Wird gestartet…</string>
@@ -864,6 +866,12 @@
     <string name="food_search_no_results">Keine Lebensmittel für \"%1$s\" gefunden</string>
     <string name="food_search_off_section">Open Food Facts</string>
     <string name="food_search_off_searching">Open Food Facts wird durchsucht…</string>
+    <string name="food_search_swiss_section">Schweizer Nährwertdatenbank</string>
+    <string name="food_search_swiss_searching">Schweizer Nährwertdatenbank wird durchsucht…</string>
+    <string name="food_search_swiss_source">Werte pro 100 g aus der %1$s:</string>
+    <string name="food_search_swiss_values_from">Werte aus der %1$s:</string>
+    <string name="food_search_swiss_open_source">%1$s öffnen</string>
+    <string name="food_search_swiss_add_failed">Lebensmittel konnte nicht aus der Schweizer Nährwertdatenbank hinzugefügt werden.</string>
     <string name="food_search_tab_recent">Zuletzt</string>
     <string name="food_search_tab_all">Alle</string>
     <string name="food_search_tab_favorites">Favoriten</string>

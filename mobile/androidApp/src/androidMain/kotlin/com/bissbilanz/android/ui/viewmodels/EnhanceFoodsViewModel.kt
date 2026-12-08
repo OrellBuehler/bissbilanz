@@ -117,8 +117,13 @@ class EnhanceFoodsViewModel(
         }
     }
 
+    /** Only asked of servers that do not split the candidates yet: a newer one also checks foods without a barcode. */
     private suspend fun hasBarcodeFoods(status: FoodEnrichmentStatusResponse) =
-        status.candidates > 0 || status.job?.isActive == true || foodRepo.hasBarcodeFoods()
+        status.candidates > 0 ||
+            status.job?.isActive == true ||
+            status.barcodeCandidates != null ||
+            status.swissCandidates != null ||
+            foodRepo.hasBarcodeFoods()
 
     private fun apply(
         next: FoodEnrichmentStatusResponse,

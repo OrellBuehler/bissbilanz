@@ -48,8 +48,9 @@ private const val PICKER_VIEW_MODEL_KEY = "food-picker"
  * The one place a food is picked: a full-height sheet with All / Recent / Favorites
  * tabs over the same search data the Foods tab uses. [excludeIds] and [foodFilter]
  * narrow what can be chosen (a merge cannot keep the food being merged away; a food
- * package mapping needs a compatible unit). [allowOpenFoodFacts] adds Open Food
- * Facts hits to the search; picking one first copies it into the user's own foods.
+ * package mapping needs a compatible unit). [allowOpenFoodFacts] adds Swiss Food
+ * Composition Database and Open Food Facts hits to the search; picking one first copies
+ * it into the user's own foods.
  * The caller closes the sheet from [onFoodSelected].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,6 +80,9 @@ fun FoodPickerSheet(
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
+    val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
+    val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
+    val isResolvingSwiss by viewModel.isResolvingSwiss.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -98,7 +102,7 @@ fun FoodPickerSheet(
             FoodSearchViewModel.TAB_FAVORITES -> favoriteFoods.matchingQuery(query)
             else -> if (searching) searchResults else allFoods
         }.pickable(excludeIds, foodFilter)
-    val showOpenFoodFacts = allowOpenFoodFacts && searching && onAllTab
+    val showExternal = allowOpenFoodFacts && searching && onAllTab
     val loading = onAllTab && (if (searching) isSearching else isLoadingMore)
 
     val listState = rememberLazyListState()
@@ -154,10 +158,11 @@ fun FoodPickerSheet(
                     onSelect = { viewModel.selectTab(it) },
                 )
 
-                val offVisible = showOpenFoodFacts && (isSearchingOff || offResults.isNotEmpty())
+                val externalVisible =
+                    showExternal && (isSearchingSwiss || swissResults.isNotEmpty() || isSearchingOff || offResults.isNotEmpty())
                 when {
                     shown.isEmpty() && loading -> LedgerLoadingRow()
-                    shown.isEmpty() && !offVisible ->
+                    shown.isEmpty() && !externalVisible ->
                         EmptyState(
                             when {
                                 searching -> stringResource(R.string.food_search_no_results, query.trim())
@@ -183,7 +188,15 @@ fun FoodPickerSheet(
                                     trailing = { PickRowAddMark() },
                                 )
                             }
-                            if (showOpenFoodFacts) {
+                            if (showExternal) {
+                                swissFoodsSection(swissResults, isSearchingSwiss) { product ->
+                                    SwissFoodListItem(
+                                        product = product,
+                                        onClick = { viewModel.selectSwissProduct(product, onFoodSelected) },
+                                        enabled = !isResolvingSwiss,
+                                        trailing = { PickRowAddMark() },
+                                    )
+                                }
                                 openFoodFactsSection(
                                     products = offResults,
                                     isLoading = isSearchingOff,

@@ -2,6 +2,7 @@ package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.repository.EntryRepository
@@ -78,7 +79,7 @@ class FoodSearchViewModelTest {
     @Test
     fun openFoodFactsFallbackRunsByDefaultOnSparseResults() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("ap")
@@ -90,7 +91,7 @@ class FoodSearchViewModelTest {
     @Test
     fun disabledOpenFoodFactsFallbackNeverCallsOpenFoodFacts() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.openFoodFactsFallback = false
@@ -102,9 +103,41 @@ class FoodSearchViewModelTest {
         }
 
     @Test
+    fun theSwissDatabaseIsSearchedUnlessOnlyOwnFoodsMayBePicked() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("ap", any()) } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.updateQuery("ap")
+            advanceUntilIdle()
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+
+            vm.openFoodFactsFallback = false
+            vm.updateQuery("app")
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), vm.swissResults.value)
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods("app", any()) }
+        }
+
+    @Test
+    fun pickingASwissHitHandsOverTheAdoptedFood() =
+        runTest {
+            coEvery { foodRepo.adoptSwissFood("290", "en") } returns testFood("swiss")
+
+            val vm = viewModel()
+            var picked: Food? = null
+            vm.selectSwissProduct(swissProduct()) { picked = it }
+            advanceUntilIdle()
+
+            assertEquals("swiss", picked?.id)
+            assertEquals(false, vm.isResolvingSwiss.value)
+        }
+
+    @Test
     fun resetSearchClearsQueryResultsAndTab() =
         runTest {
-            coEvery { foodRepo.searchFoods("apple") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("apple") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("apple")
@@ -137,7 +170,7 @@ class FoodSearchViewModelTest {
     @Test
     fun searchingStartsBeforeTheDebounceSoNoStaleEmptyStateFlashes() =
         runTest {
-            coEvery { foodRepo.searchFoods("apple") } returns listOf(testFood())
+            coEvery { foodRepo.searchFoodsLocal("apple") } returns listOf(testFood())
 
             val vm = viewModel()
             vm.updateQuery("apple")
@@ -150,8 +183,8 @@ class FoodSearchViewModelTest {
     @Test
     fun refiningTheQueryKeepsThePreviousResultsUntilNewOnesArrive() =
         runTest {
-            coEvery { foodRepo.searchFoods("ap") } returns listOf(testFood("a"))
-            coEvery { foodRepo.searchFoods("app") } returns listOf(testFood("b"))
+            coEvery { foodRepo.searchFoodsLocal("ap") } returns listOf(testFood("a"))
+            coEvery { foodRepo.searchFoodsLocal("app") } returns listOf(testFood("b"))
             coEvery { foodRepo.searchOpenFoodFacts("ap") } returns listOf(offProduct())
 
             val vm = viewModel()

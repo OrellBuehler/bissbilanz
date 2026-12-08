@@ -8,6 +8,7 @@ import com.bissbilanz.api.generated.model.AiTaskThreadMessage
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.api.generated.model.Preferences
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
 
@@ -199,4 +200,30 @@ object TestFixtures {
             additives = null,
             ingredientsText = null,
         )
+
+    fun swissProduct(
+        id: String = "290",
+        name: String = "Apple, raw",
+        language: String = "en",
+    ): SwissFoodProduct {
+        val source = if (language == "de") "Schweizer Nährwertdatenbank, BLV" else "Swiss Food Composition Database, FSVO"
+        return SwissFoodProduct(
+            id = id,
+            name = name,
+            brand = source,
+            category = "Fruit",
+            generic = true,
+            language = language,
+            servingSize = 100.0,
+            servingUnit = "g",
+            calories = 52.0,
+            protein = 0.3,
+            carbs = 11.4,
+            fat = 0.2,
+            fiber = 2.3,
+            sourceName = source,
+            sourceUrl = "https://naehrwertdaten.ch",
+            vitaminC = 7.0,
+        )
+    }
 }

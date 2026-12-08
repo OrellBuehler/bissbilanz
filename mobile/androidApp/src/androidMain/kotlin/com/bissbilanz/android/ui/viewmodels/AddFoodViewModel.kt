@@ -9,6 +9,7 @@ import com.bissbilanz.analytics.budgetHistoryStart
 import com.bissbilanz.analytics.fitSuggestions
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
@@ -88,6 +89,9 @@ class AddFoodViewModel(
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = search.offResults
     val isSearchingOff: StateFlow<Boolean> = search.isSearchingOff
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
+    val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
+    val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
+    val isResolvingSwiss: StateFlow<Boolean> = search.isResolvingSwiss
 
     private val _recipeResults = MutableStateFlow<List<Recipe>>(emptyList())
     val recipeResults: StateFlow<List<Recipe>> = _recipeResults.asStateFlow()
@@ -380,6 +384,11 @@ class AddFoodViewModel(
         product: OpenFoodFactsProduct,
         onResolved: (Food) -> Unit,
     ) = search.selectOffProduct(product, onResolved)
+
+    fun selectSwissProduct(
+        product: SwissFoodProduct,
+        onResolved: (Food) -> Unit,
+    ) = search.selectSwissProduct(product, onResolved)
 
     fun clearSnackbar() {
         _snackbarMessage.value = null
