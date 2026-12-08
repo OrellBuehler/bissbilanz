@@ -35,7 +35,11 @@
 	import AiTaskProcessorSelector from './AiTaskProcessorSelector.svelte';
 	import AssistantOptions from './AssistantOptions.svelte';
 	import { effectiveProcessor, type AiProcessor } from '$lib/utils/claude-tasks';
-	import { todayHeroFigure } from '$lib/utils/today-hero';
+	import {
+		DEFAULT_TODAY_HERO_FIGURE,
+		todayHeroFigure,
+		type TodayHeroFigure
+	} from '$lib/utils/today-hero';
 	import FavoriteMealTimeframeManager, {
 		type AssignmentMode,
 		type TimeframeDraft
@@ -57,6 +61,7 @@
 	let mealOrder = $state<Array<{ id: string; name: string; isDefault: boolean }>>([]);
 	let startPage = $state('dashboard');
 	let biologicalSex = $state('unset');
+	let heroFigure = $state<TodayHeroFigure>(DEFAULT_TODAY_HERO_FIGURE);
 	let waterGoalMl = $state('2000');
 	let favoriteMealAssignmentMode = $state<AssignmentMode>('time_based');
 	let favoriteMealTimeframes = $state<TimeframeDraft[]>([]);
@@ -68,7 +73,6 @@
 
 	const prefsLoaded = $derived(cachedPrefs.value != null);
 	const calorieGoal = $derived(goalsQuery.value?.calorieGoal ?? null);
-	const heroFigure = $derived(todayHeroFigure(cachedPrefs.value?.todayHeroFigure));
 
 	const widgetOrderKeys = $derived(
 		cachedPrefs.value?.widgetOrder ?? [
@@ -113,6 +117,7 @@
 		if (p) {
 			startPage = p.startPage ?? 'dashboard';
 			biologicalSex = p.biologicalSex ?? 'unset';
+			heroFigure = todayHeroFigure(p.todayHeroFigure);
 			waterGoalMl = String(p.waterGoalMl ?? 2000);
 			favoriteMealAssignmentMode = (p.favoriteMealAssignmentMode ?? 'time_based') as AssignmentMode;
 			favoriteMealTimeframes = (p.favoriteMealTimeframes ?? []).map((row) => {
@@ -510,7 +515,10 @@
 					{ value: 'eaten', label: m.ledger_settings_today_figure_eaten() },
 					{ value: 'budget', label: m.ledger_settings_today_figure_budget() }
 				]}
-				onChange={(v) => savePreference('todayHeroFigure', v)}
+				onChange={(v) => {
+					heroFigure = todayHeroFigure(v);
+					void savePreference('todayHeroFigure', heroFigure);
+				}}
 			/>
 			{#if prefsLoaded}
 				<WidgetOrderEditor

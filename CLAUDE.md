@@ -134,7 +134,9 @@ With the `activityGoalAdjustment` preference on, a day's goals are raised by `ac
 
 ### Today's big number
 
-The account preference `todayHeroFigure` picks the hero figure of Today (web, iOS, Android; past days use it too): `remaining` (the default), `eaten` or `budget`. It is read from `GET /api/preferences` (and the `PATCH` response, and MCP `get_preferences`) and written with `PATCH /api/preferences` or MCP `update_preferences`. Requests accept those three values only. The response field is a string marked `x-extensible-enum`, optional in the spec because cached copies from older builds lack it; a client reads an absent or unknown value as `remaining`. Changing it does not push the iOS widgets; the home screen widgets, Wear OS and Apple Watch keep showing calories left. With E the day's calories and G its activity-adjusted calorie goal, both rounded half up to whole kcal, and L = G − E, every mode shows the same three numbers, the bar always fills with E / G (clamped), and the activity note stays where each app shows it now (web: "+N activity" after the left caption):
+The account preference `todayHeroFigure` picks the hero figure of Today (web, iOS, Android; past days use it too): `remaining` (the default), `eaten` or `budget`. It is read from `GET /api/preferences` (and the `PATCH` response, and MCP `get_preferences`) and written with `PATCH /api/preferences` or MCP `update_preferences`. Requests accept those three values only. The response field is a string marked `x-extensible-enum`, optional in the spec because cached copies from older builds lack it; a client matches it exactly and reads anything else (absent, unknown, other casing, empty) as `remaining`. Changing it does not push the iOS widgets; the home screen widgets, Wear OS and Apple Watch keep showing calories left.
+
+Order of operations: first round the day's calories and its activity-adjusted calorie goal half up to whole kcal (E and G), then L = G − E, over = E > G, and the bar fills with E / G (clamped). Every figure and caption comes from E, G and L, never from a rounded difference: 1234.5 kcal against 2000 is "1235 eaten" and "765 left", 2000.4 against 2000 is "0 left", not over. Every mode shows the same three numbers:
 
 | `todayHeroFigure` | Figure and label                       | Left caption                 | Right caption                |
 | ----------------- | -------------------------------------- | ---------------------------- | ---------------------------- |
@@ -142,7 +144,13 @@ The account preference `todayHeroFigure` picks the hero figure of Today (web, iO
 | `eaten`           | E "kcal eaten"                         | "L left"; over: "E − G over" | "G goal"                     |
 | `budget`          | G "kcal budget"                        | "E eaten"                    | "L left"; over: "E − G over" |
 
-Over the goal (E > G) the bar turns destructive, and so does the figure in `remaining` and `eaten`; the budget figure stays in the accent. Without a calorie goal (none, or G rounds to 0) every mode shows E "kcal" with "No calorie goal set" and "Set a goal", without a bar. The figure and its label are read together by assistive tech; the bar is "Calories eaten against the goal", "E of G kcal". One rule: `todayHero` in `$lib/utils/today-hero.ts`, pinned by `tests/fixtures/shared/today-hero.json` (Kotlin and Swift add themselves to its `implementations` when they adopt it).
+- Over the goal the bar turns destructive in every mode, and so does the big number in `remaining` and `eaten`; in `budget` the big number is always the accent. The captions, "N over" included, stay in secondary ink on every platform.
+- The activity note keeps the place each platform shows it today, in every mode: on the web "+N activity" after the left caption, on iOS and Android their own activity line under the hero. The fixture's `activityNote` is the bonus amount only, not a position.
+- No goal: the apps keep their fallback to default goals (iOS `Goals.defaults`, Android `DefaultGoals.CALORIES`). The no-goal state applies only where a platform really has no goal (the web) or G rounds to 0: every mode then shows E "kcal" with "No calorie goal set" and "Set a goal", without a bar.
+- The figure and its label are read together by assistive tech; the bar is "Calories eaten against the goal", "E of G kcal".
+- For the app ports: the local-data migrators (iOS `LocalDataMigrator`, Kotlin `LocalDataMigrator`) send the field only when it was set locally, like `biologicalSex`, or signing in resets the account's choice; Android `PreferencesRepository.applyUpdate` must copy it into the cached preferences.
+
+One rule: `todayHero` in `$lib/utils/today-hero.ts`, pinned by `tests/fixtures/shared/today-hero.json` (Kotlin and Swift add themselves to its `implementations` when they adopt it).
 
 ### Remaining budget suggestions
 

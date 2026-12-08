@@ -1,9 +1,7 @@
 {
-	"$comment": "Today's big number for the todayHeroFigure preference ('remaining' | 'eaten' | 'budget'). input.goal is the day's activity-adjusted calorie goal (the budget, activityBonus already included), input.eaten the day's calories. label and caption kinds are message keys: left 'kcal left', over 'kcal over', eaten 'kcal eaten', budget 'kcal budget', kcal 'kcal' (no goal: the platform's 'No calorie goal set' / 'Set a goal' captions); captions eaten '{n} eaten', left '{n} left', over '{n} over', goal '{n} goal'. The bar fills with progress (clamped to 1) in the destructive colour when over, else the accent. activityNote is the '+N activity' note after the left caption. See tests/fixtures/shared/README.md and 'Today's big number' in CLAUDE.md.",
+	"$comment": "Today's big number for the todayHeroFigure preference ('remaining' | 'eaten' | 'budget', matched exactly: any other value, other casing or the empty string included, reads as 'remaining'). input.goal is the day's activity-adjusted calorie goal (the budget, activityBonus already included), input.eaten the day's calories. Order of operations: round eaten and goal half up to whole kcal first (E, G; a G of 0 or less is no goal); then L = G - E, over = L < 0, progress = E / G, and every figure and caption comes from E, G and L. Rounding the difference instead fails the *_rounds_eaten_before_subtracting and *_rounded_onto_the_goal_is_not_over cases. label and caption kinds are message keys: left 'kcal left', over 'kcal over', eaten 'kcal eaten', budget 'kcal budget', kcal 'kcal' (no goal: the platform's 'No calorie goal set' / 'Set a goal' captions); captions eaten '{n} eaten', left '{n} left', over '{n} over', goal '{n} goal'. tone is the big number's colour only (the bar is destructive when over, else the accent; captions stay in secondary ink). activityNote is the bonus amount only, not a position: each platform keeps its activity note where it shows it today. See tests/fixtures/shared/README.md and 'Today's big number' in CLAUDE.md.",
 	"tolerance": 1e-9,
-	"implementations": {
-		"todayHero": ["web"]
-	},
+	"implementations": { "todayHero": ["web"] },
 	"cases": [
 		{
 			"fn": "todayHero",
@@ -27,13 +25,16 @@
 			"name": "remaining_exactly_on_goal",
 			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 2000 },
 			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
 				"figure": 0,
 				"label": "left",
 				"tone": "accent",
 				"over": false,
 				"progress": 1,
 				"leftCaption": { "kind": "eaten", "value": 2000 },
-				"rightCaption": { "kind": "goal", "value": 2000 }
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -41,6 +42,8 @@
 			"name": "remaining_over_goal",
 			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 2350 },
 			"expected": {
+				"eaten": 2350,
+				"goal": 2000,
 				"figure": 350,
 				"label": "over",
 				"tone": "destructive",
@@ -56,6 +59,8 @@
 			"name": "remaining_with_activity",
 			"input": { "mode": "remaining", "goal": 2300, "activityBonus": 300, "eaten": 1500 },
 			"expected": {
+				"eaten": 1500,
+				"goal": 2300,
 				"figure": 800,
 				"label": "left",
 				"tone": "accent",
@@ -64,6 +69,74 @@
 				"leftCaption": { "kind": "eaten", "value": 1500 },
 				"rightCaption": { "kind": "goal", "value": 2300 },
 				"activityNote": 300
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "remaining_over_with_activity",
+			"input": { "mode": "remaining", "goal": 2300, "activityBonus": 300, "eaten": 2500 },
+			"expected": {
+				"eaten": 2500,
+				"goal": 2300,
+				"figure": 200,
+				"label": "over",
+				"tone": "destructive",
+				"over": true,
+				"progress": 1.0869565217391304,
+				"leftCaption": { "kind": "eaten", "value": 2500 },
+				"rightCaption": { "kind": "goal", "value": 2300 },
+				"activityNote": 300
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "remaining_rounds_eaten_before_subtracting",
+			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 1234.5 },
+			"expected": {
+				"eaten": 1235,
+				"goal": 2000,
+				"figure": 765,
+				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.6175,
+				"leftCaption": { "kind": "eaten", "value": 1235 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "remaining_rounded_onto_the_goal_is_not_over",
+			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 2000.4 },
+			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
+				"figure": 0,
+				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 1,
+				"leftCaption": { "kind": "eaten", "value": 2000 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "remaining_rounded_half_up_past_the_goal_is_over",
+			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 2000.5 },
+			"expected": {
+				"eaten": 2001,
+				"goal": 2000,
+				"figure": 1,
+				"label": "over",
+				"tone": "destructive",
+				"over": true,
+				"progress": 1.0005,
+				"leftCaption": { "kind": "eaten", "value": 2001 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -85,16 +158,36 @@
 		},
 		{
 			"fn": "todayHero",
+			"name": "eaten_exactly_on_goal",
+			"input": { "mode": "eaten", "goal": 2000, "activityBonus": 0, "eaten": 2000 },
+			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
+				"figure": 2000,
+				"label": "eaten",
+				"tone": "accent",
+				"over": false,
+				"progress": 1,
+				"leftCaption": { "kind": "left", "value": 0 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
 			"name": "eaten_over_goal",
 			"input": { "mode": "eaten", "goal": 2000, "activityBonus": 0, "eaten": 2350 },
 			"expected": {
+				"eaten": 2350,
+				"goal": 2000,
 				"figure": 2350,
 				"label": "eaten",
 				"tone": "destructive",
 				"over": true,
 				"progress": 1.175,
 				"leftCaption": { "kind": "over", "value": 350 },
-				"rightCaption": { "kind": "goal", "value": 2000 }
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -102,13 +195,67 @@
 			"name": "eaten_with_activity",
 			"input": { "mode": "eaten", "goal": 2300, "activityBonus": 300, "eaten": 1500 },
 			"expected": {
+				"eaten": 1500,
+				"goal": 2300,
 				"figure": 1500,
 				"label": "eaten",
 				"tone": "accent",
 				"over": false,
+				"progress": 0.6521739130434783,
 				"leftCaption": { "kind": "left", "value": 800 },
 				"rightCaption": { "kind": "goal", "value": 2300 },
 				"activityNote": 300
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "eaten_over_with_activity",
+			"input": { "mode": "eaten", "goal": 2300, "activityBonus": 300, "eaten": 2500 },
+			"expected": {
+				"eaten": 2500,
+				"goal": 2300,
+				"figure": 2500,
+				"label": "eaten",
+				"tone": "destructive",
+				"over": true,
+				"progress": 1.0869565217391304,
+				"leftCaption": { "kind": "over", "value": 200 },
+				"rightCaption": { "kind": "goal", "value": 2300 },
+				"activityNote": 300
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "eaten_rounds_eaten_before_subtracting",
+			"input": { "mode": "eaten", "goal": 2000, "activityBonus": 0, "eaten": 1234.5 },
+			"expected": {
+				"eaten": 1235,
+				"goal": 2000,
+				"figure": 1235,
+				"label": "eaten",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.6175,
+				"leftCaption": { "kind": "left", "value": 765 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "eaten_rounded_onto_the_goal_is_not_over",
+			"input": { "mode": "eaten", "goal": 2000, "activityBonus": 0, "eaten": 2000.4 },
+			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
+				"figure": 2000,
+				"label": "eaten",
+				"tone": "accent",
+				"over": false,
+				"progress": 1,
+				"leftCaption": { "kind": "left", "value": 0 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -130,16 +277,36 @@
 		},
 		{
 			"fn": "todayHero",
+			"name": "budget_exactly_on_goal",
+			"input": { "mode": "budget", "goal": 2000, "activityBonus": 0, "eaten": 2000 },
+			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
+				"figure": 2000,
+				"label": "budget",
+				"tone": "accent",
+				"over": false,
+				"progress": 1,
+				"leftCaption": { "kind": "eaten", "value": 2000 },
+				"rightCaption": { "kind": "left", "value": 0 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
 			"name": "budget_over_goal_keeps_the_figure_in_the_accent",
 			"input": { "mode": "budget", "goal": 2000, "activityBonus": 0, "eaten": 2350 },
 			"expected": {
+				"eaten": 2350,
+				"goal": 2000,
 				"figure": 2000,
 				"label": "budget",
 				"tone": "accent",
 				"over": true,
 				"progress": 1.175,
 				"leftCaption": { "kind": "eaten", "value": 2350 },
-				"rightCaption": { "kind": "over", "value": 350 }
+				"rightCaption": { "kind": "over", "value": 350 },
+				"activityNote": null
 			}
 		},
 		{
@@ -147,12 +314,32 @@
 			"name": "budget_with_activity",
 			"input": { "mode": "budget", "goal": 2300, "activityBonus": 300, "eaten": 1500 },
 			"expected": {
+				"eaten": 1500,
+				"goal": 2300,
 				"figure": 2300,
 				"label": "budget",
 				"tone": "accent",
 				"over": false,
+				"progress": 0.6521739130434783,
 				"leftCaption": { "kind": "eaten", "value": 1500 },
 				"rightCaption": { "kind": "left", "value": 800 },
+				"activityNote": 300
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "budget_over_with_activity",
+			"input": { "mode": "budget", "goal": 2300, "activityBonus": 300, "eaten": 2500 },
+			"expected": {
+				"eaten": 2500,
+				"goal": 2300,
+				"figure": 2300,
+				"label": "budget",
+				"tone": "accent",
+				"over": true,
+				"progress": 1.0869565217391304,
+				"leftCaption": { "kind": "eaten", "value": 2500 },
+				"rightCaption": { "kind": "over", "value": 200 },
 				"activityNote": 300
 			}
 		},
@@ -161,38 +348,67 @@
 			"name": "budget_nothing_eaten",
 			"input": { "mode": "budget", "goal": 2000, "activityBonus": 0, "eaten": 0 },
 			"expected": {
+				"eaten": 0,
+				"goal": 2000,
 				"figure": 2000,
 				"label": "budget",
+				"tone": "accent",
 				"over": false,
 				"progress": 0,
 				"leftCaption": { "kind": "eaten", "value": 0 },
-				"rightCaption": { "kind": "left", "value": 2000 }
+				"rightCaption": { "kind": "left", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
 			"fn": "todayHero",
-			"name": "rounds_half_up_before_comparing",
-			"input": { "mode": "remaining", "goal": 2000, "activityBonus": 0, "eaten": 2000.5 },
+			"name": "budget_rounds_eaten_before_subtracting",
+			"input": { "mode": "budget", "goal": 2000, "activityBonus": 0, "eaten": 1234.5 },
 			"expected": {
-				"eaten": 2001,
-				"figure": 1,
-				"label": "over",
-				"tone": "destructive",
-				"over": true,
-				"progress": 1.0005
+				"eaten": 1235,
+				"goal": 2000,
+				"figure": 2000,
+				"label": "budget",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.6175,
+				"leftCaption": { "kind": "eaten", "value": 1235 },
+				"rightCaption": { "kind": "left", "value": 765 },
+				"activityNote": null
 			}
 		},
 		{
 			"fn": "todayHero",
-			"name": "fractional_goal_rounds_half_up",
+			"name": "budget_rounded_onto_the_goal_is_not_over",
+			"input": { "mode": "budget", "goal": 2000, "activityBonus": 0, "eaten": 2000.4 },
+			"expected": {
+				"eaten": 2000,
+				"goal": 2000,
+				"figure": 2000,
+				"label": "budget",
+				"tone": "accent",
+				"over": false,
+				"progress": 1,
+				"leftCaption": { "kind": "eaten", "value": 2000 },
+				"rightCaption": { "kind": "left", "value": 0 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "budget_fractional_goal_rounds_half_up",
 			"input": { "mode": "budget", "goal": 2100.5, "activityBonus": 0, "eaten": 1499.5 },
 			"expected": {
 				"eaten": 1500,
 				"goal": 2101,
 				"figure": 2101,
+				"label": "budget",
+				"tone": "accent",
+				"over": false,
 				"progress": 0.7139457401237506,
 				"leftCaption": { "kind": "eaten", "value": 1500 },
-				"rightCaption": { "kind": "left", "value": 601 }
+				"rightCaption": { "kind": "left", "value": 601 },
+				"activityNote": null
 			}
 		},
 		{
@@ -200,12 +416,16 @@
 			"name": "unknown_mode_reads_as_remaining",
 			"input": { "mode": "zz_future", "goal": 2000, "activityBonus": 0, "eaten": 500 },
 			"expected": {
+				"eaten": 500,
+				"goal": 2000,
 				"figure": 1500,
 				"label": "left",
 				"tone": "accent",
+				"over": false,
 				"progress": 0.25,
 				"leftCaption": { "kind": "eaten", "value": 500 },
-				"rightCaption": { "kind": "goal", "value": 2000 }
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -213,10 +433,67 @@
 			"name": "absent_mode_reads_as_remaining",
 			"input": { "mode": null, "goal": 2000, "activityBonus": 0, "eaten": 500 },
 			"expected": {
+				"eaten": 500,
+				"goal": 2000,
 				"figure": 1500,
 				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.25,
 				"leftCaption": { "kind": "eaten", "value": 500 },
-				"rightCaption": { "kind": "goal", "value": 2000 }
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "mode_is_matched_exactly_so_other_casing_reads_as_remaining",
+			"input": { "mode": "Eaten", "goal": 2000, "activityBonus": 0, "eaten": 500 },
+			"expected": {
+				"eaten": 500,
+				"goal": 2000,
+				"figure": 1500,
+				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.25,
+				"leftCaption": { "kind": "eaten", "value": 500 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "upper_case_budget_reads_as_remaining",
+			"input": { "mode": "BUDGET", "goal": 2000, "activityBonus": 0, "eaten": 500 },
+			"expected": {
+				"eaten": 500,
+				"goal": 2000,
+				"figure": 1500,
+				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.25,
+				"leftCaption": { "kind": "eaten", "value": 500 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
+			}
+		},
+		{
+			"fn": "todayHero",
+			"name": "empty_mode_reads_as_remaining",
+			"input": { "mode": "", "goal": 2000, "activityBonus": 0, "eaten": 500 },
+			"expected": {
+				"eaten": 500,
+				"goal": 2000,
+				"figure": 1500,
+				"label": "left",
+				"tone": "accent",
+				"over": false,
+				"progress": 0.25,
+				"leftCaption": { "kind": "eaten", "value": 500 },
+				"rightCaption": { "kind": "goal", "value": 2000 },
+				"activityNote": null
 			}
 		},
 		{
@@ -241,11 +518,16 @@
 			"name": "zero_goal_is_no_goal",
 			"input": { "mode": "eaten", "goal": 0, "activityBonus": 0, "eaten": 400 },
 			"expected": {
+				"eaten": 400,
 				"goal": null,
 				"figure": 400,
 				"label": "kcal",
+				"tone": "accent",
 				"over": false,
-				"progress": null
+				"progress": null,
+				"leftCaption": null,
+				"rightCaption": null,
+				"activityNote": null
 			}
 		},
 		{
@@ -253,10 +535,16 @@
 			"name": "goal_rounding_to_zero_is_no_goal",
 			"input": { "mode": "remaining", "goal": 0.4, "activityBonus": 0, "eaten": 10 },
 			"expected": {
+				"eaten": 10,
 				"goal": null,
 				"figure": 10,
 				"label": "kcal",
-				"progress": null
+				"tone": "accent",
+				"over": false,
+				"progress": null,
+				"leftCaption": null,
+				"rightCaption": null,
+				"activityNote": null
 			}
 		}
 	]

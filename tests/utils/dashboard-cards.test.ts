@@ -33,13 +33,17 @@ describe('Today (Ledger) structure', () => {
 		}
 	});
 
-	test('Today and past days pass the preference to the headline', () => {
-		expect(read('src/routes/(app)/home/+page.svelte')).toContain(
-			'figure={userPrefs?.todayHeroFigure}'
-		);
-		expect(read('src/routes/(app)/history/[date]/+page.svelte')).toContain(
-			'figure={prefsQuery.value?.todayHeroFigure}'
-		);
+	test('Today and past days pass the preference to the headline once goals and preferences loaded', () => {
+		const home = read('src/routes/(app)/home/+page.svelte');
+		const history = read('src/routes/(app)/history/[date]/+page.svelte');
+
+		expect(home).toContain('figure={userPrefs?.todayHeroFigure}');
+		expect(history).toContain('figure={prefsQuery.value?.todayHeroFigure}');
+		for (const source of [home, history]) {
+			expect(source).toMatch(
+				/\{#if !goalsQuery\.loading && !prefsQuery\.loading\}\s*<TodayHeadline/
+			);
+		}
 	});
 
 	test('dashboard widgets render as Ledger groups through DashboardCard', () => {
