@@ -94,6 +94,13 @@ class NutrientReferenceSetsTest {
     }
 
     @Test
+    fun customBoundIsRoundedSoTheShownMaximumIsAccepted() {
+        assertEquals(230.0, customReferenceMax("manganese"))
+        assertEquals(230.0, customReferenceValue("manganese", 230.0))
+        assertNull(customReferenceValue("manganese", 230.01))
+    }
+
+    @Test
     fun copyValuesTakeTheStricterValueWithoutSex() {
         val swiss = referenceValues("ch", null)
         assertEquals(16.0, swiss["iron"])

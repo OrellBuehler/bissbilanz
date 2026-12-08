@@ -1,5 +1,7 @@
 package com.bissbilanz.analytics
 
+import kotlin.math.floor
+
 /*
  * Port of src/lib/analytics/nutrient-reference-sets.ts, pinned by
  * tests/fixtures/shared/nutrient-references.json: which reference table the
@@ -30,8 +32,7 @@ fun nutrientReferenceSet(value: String?): String =
 
 fun customReferenceMax(nutrientKey: String): Double? =
     US_BY_KEY[nutrientKey]?.let {
-        maxOf(it.rdaMale, it.rdaFemale) *
-            CUSTOM_REFERENCE_MAX_FACTOR
+        floor(maxOf(it.rdaMale, it.rdaFemale) * CUSTOM_REFERENCE_MAX_FACTOR * 100 + 0.5) / 100
     }
 
 fun customReferenceValue(
