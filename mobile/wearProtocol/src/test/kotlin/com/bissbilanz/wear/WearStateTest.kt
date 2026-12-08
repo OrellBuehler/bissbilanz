@@ -77,6 +77,14 @@ class WearStateTest {
     fun `a request from an older watch decodes without a request id`() {
         val legacy = """{"mealType":"Lunch","servings":1.0,"date":"2026-08-15"}"""
         assertNull(json.decodeFromString<WearLogRequest>(legacy).requestId)
+        assertNull(json.decodeFromString<WearLogRequest>(legacy).loggedAt)
+    }
+
+    @Test
+    fun `the moment a food was logged on the watch survives the round trip`() {
+        val request =
+            WearLogRequest(foodId = "f1", mealType = "Lunch", servings = 1.0, date = "2026-11-30", loggedAt = "2026-11-30T07:10:00Z")
+        assertEquals("2026-11-30T07:10:00Z", json.decodeFromString<WearLogRequest>(json.encodeToString(request)).loggedAt)
     }
 
     @Test

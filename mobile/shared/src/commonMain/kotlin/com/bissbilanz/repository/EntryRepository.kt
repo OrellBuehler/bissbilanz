@@ -3,6 +3,7 @@ package com.bissbilanz.repository
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.analytics.eatenAtIfOn
 import com.bissbilanz.analytics.eatenAtOnDate
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayProperties
@@ -51,6 +52,7 @@ class EntryRepository(
     private val json: Json,
     private val errorReporter: ErrorReporter,
     private val appModeManager: AppModeManager,
+    private val clock: Clock = Clock.System,
 ) {
     private var currentDate: String? = null
     var onEntryChanged: (suspend () -> Unit)? = null
@@ -169,6 +171,7 @@ class EntryRepository(
             entry.copy(
                 foodId = entry.foodId?.let { resolveId(it) },
                 recipeId = entry.recipeId?.let { resolveId(it) },
+                eatenAt = entry.eatenAt ?: eatenAtIfOn(entry.date, clock.now(), TimeZone.currentSystemDefault()),
             )
         val tempEntry = entryCreateToEntry(resolved, food, recipe)
         withContext(Dispatchers.IO) { cacheEntry(tempEntry) }
@@ -573,7 +576,7 @@ class EntryRepository(
             quickFiber = entry.quickFiber,
             quickNutrients = entry.quickNutrients,
             eatenAt = entry.eatenAt,
-            createdAt = Clock.System.now().toString(),
+            createdAt = clock.now().toString(),
             food = food,
             recipe = recipe,
         )

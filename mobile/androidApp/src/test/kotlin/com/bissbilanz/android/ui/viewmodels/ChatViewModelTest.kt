@@ -991,4 +991,246 @@ class ChatViewModelTest {
 
             coVerify(exactly = 0) { chatRepo.send(any(), any()) }
         }
+
+    private val question = "What is in this bowl?"
+    private val prompt = "Please try again."
+
+    private fun TestScope.openFailed(
+        status: String = "failed",
+        reason: String? = "api_error",
+        earlier: Int = 0,
+        last: String = question,
+    ): String {
+        val id = "c1"
+        conversations.value = listOf(listItem(id))
+        val photo = ChatMessagePart(type = "image", url = "/uploads/bowl.webp")
+        val before =
+            (1..earlier).flatMap {
+                listOf(
+                    message("q$it", id, "user", listOf(text("Question $it"))).copy(runId = "e$it"),
+                    message("e$it", id, "assistant", listOf(text("Answer $it"))).copy(runId = "e$it"),
+                )
+            }
+        val asked =
+            if (last == question) {
+                listOf(message("u1", id, "user", listOf(photo, text(question))).copy(runId = "r1"))
+            } else {
+                listOf(
+                    message("u1", id, "user", listOf(photo, text(question))).copy(runId = "r0"),
+                    message("a0", id, "assistant", listOf(text("Let me look")), status = "failed").copy(reason = "api_error", runId = "r0"),
+                    message("u9", id, "user", listOf(text(last))).copy(runId = "r1"),
+                )
+            }
+        coEvery { chatRepo.conversation(id) } returns
+            detail(
+                id,
+                before + asked +
+                    message(ChatTestFixtures.ASSISTANT, id, "assistant", listOf(text("Let me look")), status = status)
+                        .copy(reason = reason, runId = "r1"),
+                lastSeq = 5,
+            )
+        acceptSends { conversation, request ->
+            val response = accepted(conversation, request)
+            response.copy(
+                message = response.message.copy(runId = "r2"),
+                run = run("queued", conversation, id = "r2"),
+                seq = 6,
+            )
+        }
+        visible()
+        viewModel.open(id)
+        runCurrent()
+        return id
+    }
+
+    @Test
+    fun tryAgainSendsThePromptAsANewMessageWithoutPhotosAndKeepsTheDraft() =
+        runTest {
+            val id = openFailed()
+            viewModel.updateDraft("Something else")
+
+            viewModel.retryFailedTurn(prompt)
+
+            val request = sent.single()
+            assertEquals(prompt, request.text)
+            assertNotEquals("u1", request.id)
+            assertNull(request.imageFilenames)
+            assertEquals("Something else", viewModel.draftFor(id))
+            assertEquals(
+                listOf("u1", ChatTestFixtures.ASSISTANT, request.id),
+                viewModel.state.value.thread
+                    ?.messages
+                    ?.map { it.id },
+            )
+            assertEquals(
+                "r2",
+                viewModel.state.value.thread
+                    ?.activeRun
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun anInterruptedAnswerCanBeTriedAgain() =
+        runTest {
+            openFailed(status = "interrupted", reason = "server_restart")
+            viewModel.retryFailedTurn(prompt)
+            assertEquals(listOf(prompt), sent.map { it.text })
+        }
+
+    @Test
+    fun aRefusedAnswerIsNotSentAgain() =
+        runTest {
+            openFailed(reason = "refusal")
+
+            viewModel.retryFailedTurn(prompt)
+
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aChatAtItsMessageLimitIsNotTriedAgain() =
+        runTest {
+            openFailed(earlier = 39)
+
+            viewModel.retryFailedTurn(prompt)
+
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aChatOneMessageBelowItsLimitCanStillBeTriedAgain() =
+        runTest {
+            openFailed(earlier = 38)
+
+            viewModel.retryFailedTurn(prompt)
+
+            assertEquals(listOf(prompt), sent.map { it.text })
+        }
+
+    @Test
+    fun offlineTryAgainSendsNothingAndSaysSo() =
+        runTest {
+            val messages = collectMessages()
+            openFailed()
+            online.value = false
+
+            viewModel.retryFailedTurn(prompt)
+
+            assertEquals(listOf(R.string.chat_problem_offline), messages)
+            assertEquals(emptyList(), outbox.messages.value)
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aSecondTapWhileTheRetryIsOnItsWaySendsNothingMore() =
+        runTest {
+            openFailed()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { chatRepo.send(any(), any()) } coAnswers {
+                gate.await()
+                val request = secondArg<ChatMessageCreate>()
+                sent += request
+                accepted(firstArg(), request).let { it.copy(run = run("queued", it.run.conversationId, id = "r2")) }
+            }
+
+            viewModel.retryFailedTurn(prompt)
+            viewModel.retryFailedTurn(prompt)
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(1, sent.size)
+        }
+
+    @Test
+    fun aTapWhileTheRetryIsRunningSendsNothingMore() =
+        runTest {
+            openFailed()
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            assertEquals(
+                "r2",
+                viewModel.state.value.thread
+                    ?.activeRun
+                    ?.id,
+            )
+
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+
+            assertEquals(1, sent.size)
+        }
+
+    @Test
+    fun nothingIsTriedAgainWhileChatIsClosed() =
+        runTest {
+            openFailed()
+            capability.value = ChatCapability(false, "no_access")
+
+            viewModel.retryFailedTurn(prompt)
+
+            coVerify(exactly = 0) { chatRepo.send(any(), any()) }
+        }
+
+    @Test
+    fun aNewChatForAFullChatAfterARetryTakesTheQuestionNotThePrompt() =
+        runTest {
+            val full = openFailed(reason = "conversation_too_long", last = prompt)
+
+            viewModel.startNewFromRun("r1")
+
+            val fresh = openId()
+            assertNotEquals(full, fresh)
+            assertEquals(question, viewModel.draftFor(fresh))
+        }
+
+    @Test
+    fun aRetryTheFullChatRefusedMovesTheQuestionToTheNewChat() =
+        runTest {
+            val full = openFailed()
+            failSends { ApiException("too long", 409, responseBody = """{"error":"x","code":"conversation_too_long"}""") }
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            val refused = outbox.messages.value.single()
+
+            viewModel.startNewWith(refused.id)
+
+            val fresh = openId()
+            assertNotEquals(full, fresh)
+            assertEquals(question, viewModel.draftFor(fresh))
+            assertEquals(emptyList(), viewModel.attachments.value)
+            assertEquals(emptyList(), outbox.messages.value)
+        }
+
+    @Test
+    fun discardingARefusedRetryLeavesTheComposerEmpty() =
+        runTest {
+            val id = openFailed()
+            failSends { ApiException("invalid", 400, responseBody = """{"error":"x","code":"invalid_image"}""") }
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            val refused = outbox.messages.value.single()
+
+            viewModel.discard(refused.id)
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(id))
+        }
+
+    @Test
+    fun discardingARetryTheServerLacksLeavesTheComposerEmpty() =
+        runTest {
+            val id = openFailed()
+            failSends { RuntimeException("timeout") }
+            viewModel.retryFailedTurn(prompt)
+            runCurrent()
+            val lost = outbox.messages.value.single()
+            coEvery { chatRepo.conversation(id) } returns detail(id, emptyList(), lastSeq = 0)
+
+            viewModel.discard(lost.id)
+            runCurrent()
+
+            assertEquals(emptyList(), outbox.messages.value)
+            assertEquals("", viewModel.draftFor(id))
+        }
 }

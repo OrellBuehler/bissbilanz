@@ -29,9 +29,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The chat's conversation on fixed messages: tool steps folded into one row per run of steps
- * (folded, unfolded and while the answer is still working) and the copy button under each
- * finished answer, also right after a tap. The running shot stops the clock so its spinner holds
- * still.
+ * (folded, unfolded and while the answer is still working), the copy button under each
+ * finished answer, also right after a tap, and "Try again" under the newest answer that failed. The
+ * running shot stops the clock so its spinner holds still.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -55,6 +55,7 @@ class ChatScreenshotTest {
         val logQuestion: String,
         val failure: String,
         val reply: String,
+        val retry: String,
     )
 
     private val english =
@@ -67,6 +68,7 @@ class ChatScreenshotTest {
             logQuestion = "Log 60 g oats for breakfast",
             failure = "The amount must be more than 0.",
             reply = "I could not log it yet. Did you mean 60 g? That is 233 kcal and 7.9 g protein.",
+            retry = "Please try again.",
         )
 
     private val german =
@@ -81,6 +83,7 @@ class ChatScreenshotTest {
             logQuestion = "Trage 60 g Haferflocken zum Frühstück ein",
             failure = "Die Menge muss grösser als 0 sein.",
             reply = "Ich konnte es noch nicht eintragen. Meintest du 60 g? Das sind 233 kcal und 7,9 g Protein.",
+            retry = "Bitte versuch es noch einmal.",
         )
 
     private fun conversation(labels: Labels): List<ChatMessage> =
@@ -110,6 +113,7 @@ class ChatScreenshotTest {
         opened: List<String> = emptyList(),
         stoppedAt: Long? = null,
         copy: Boolean = false,
+        retry: String? = null,
     ) {
         if (stoppedAt != null) compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -128,6 +132,7 @@ class ChatScreenshotTest {
                         onNewChatWith = {},
                         onOpenPhoto = { _, _ -> },
                         onSuggestion = {},
+                        retryMessageId = retry,
                     )
                 }
             }
@@ -181,4 +186,20 @@ class ChatScreenshotTest {
             activeRun = run("running", "c1"),
             stoppedAt = 400,
         )
+
+    private fun failed(labels: Labels): List<ChatMessage> =
+        listOf(
+            message("u1", "c1", "user", listOf(text(labels.logQuestion))),
+            message("a1", "c1", "assistant", List(2) { tool(labels.foods) } + tool(labels.log), status = "failed")
+                .copy(reason = "api_error"),
+            message("u2", "c1", "user", listOf(text(labels.retry))),
+            message("a2", "c1", "assistant", listOf(tool(labels.foods)), status = "failed").copy(reason = "api_error"),
+        )
+
+    @Test
+    fun retry() = shot("chat_retry_light", failed(english), "3 steps", english.retry, "Try again", retry = "a2")
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun retryGerman() = shot("chat_retry_de_light", failed(german), "3 Schritte", german.retry, "Noch einmal versuchen", retry = "a2")
 }

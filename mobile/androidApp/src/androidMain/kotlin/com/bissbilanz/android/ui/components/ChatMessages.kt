@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -196,6 +197,8 @@ fun ChatMessageList(
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
     onCopiedFromMenu: () -> Unit = {},
+    retryMessageId: String? = null,
+    onRetryTurn: () -> Unit = {},
 ) {
     // Ticks so a confirmation card turns to "expired" while it is on screen.
     val now by produceState(Clock.System.now()) {
@@ -225,9 +228,12 @@ fun ChatMessageList(
     ) {
         items(rows, key = { it.key }) { row ->
             when (row) {
-                is ChatRow.Message ->
+                is ChatRow.Message -> {
+                    val retryTurn = onRetryTurn.takeIf { row.message.id == retryMessageId }
                     if (row.message.role == ChatRole.USER) {
-                        UserMessage(row.message, row.unanswered, copy, onOpenPhoto) { onNewChatFromRun(row.message.runId) }
+                        UserMessage(row.message, row.unanswered, copy, onOpenPhoto, retryTurn) {
+                            onNewChatFromRun(row.message.runId)
+                        }
                     } else {
                         AssistantMessage(
                             message = row.message,
@@ -238,8 +244,10 @@ fun ChatMessageList(
                             onApprove = onApprove,
                             onReject = onReject,
                             onNewChat = { onNewChatFromRun(row.message.runId) },
+                            onRetryTurn = retryTurn,
                         )
                     }
+                }
                 is ChatRow.Outgoing -> OutgoingMessage(row.message, copy, onRetry, onDiscard) { onNewChatWith(row.message.id) }
                 ChatRow.Waiting -> AssistantBlock { ThinkingRow() }
                 ChatRow.Intro -> ChatIntro(onSuggestion)
@@ -289,6 +297,7 @@ private fun UserMessage(
     unanswered: ChatRunEnd?,
     copy: (String, Boolean) -> Unit,
     onOpenPhoto: (List<String>, Int) -> Unit,
+    onRetryTurn: (() -> Unit)?,
     onNewChat: () -> Unit,
 ) {
     val photos = message.parts.filter { it.type == ChatPartType.IMAGE }.mapNotNull { it.url }
@@ -296,7 +305,7 @@ private fun UserMessage(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         UserMessageBlock(message, photos, copy, onOpenPhoto)
         if (outcome != null) {
-            Box(modifier = Modifier.padding(start = 48.dp, top = 6.dp)) { OutcomeHint(outcome, onNewChat) }
+            Box(modifier = Modifier.padding(start = 48.dp, top = 6.dp)) { OutcomeHint(outcome, onNewChat, onRetryTurn) }
         }
     }
 }
@@ -432,6 +441,7 @@ private fun AssistantMessage(
     onApprove: (String) -> Unit,
     onReject: (String) -> Unit,
     onNewChat: () -> Unit,
+    onRetryTurn: (() -> Unit)?,
 ) {
     val runActive = activeRun != null && activeRun.id == message.runId
     val inProgress = message.status == ChatStatus.IN_PROGRESS
@@ -461,7 +471,7 @@ private fun AssistantMessage(
                             onReject = onReject,
                         )
                     is ChatTurnItem.Image -> FoodImage(item.url, null, Modifier.size(72.dp).clip(RoundedCornerShape(Dimens.ControlRadius)))
-                    is ChatTurnItem.Notice -> OutcomeHint(item.outcome, onNewChat)
+                    is ChatTurnItem.Notice -> OutcomeHint(item.outcome, onNewChat, onRetryTurn)
                 }
             }
         }
@@ -802,17 +812,36 @@ private fun StatusLine(
 private fun OutcomeHint(
     outcome: ChatRunOutcome,
     onNewChat: () -> Unit,
+    onRetryTurn: (() -> Unit)? = null,
 ) {
     val calm = outcome == ChatRunOutcome.STOPPED || outcome == ChatRunOutcome.CUT_OFF || outcome == ChatRunOutcome.STEP_LIMIT
     Column {
         StatusLine(
             if (calm) Icons.Default.Info else Icons.Default.Warning,
-            stringResource(outcome.message()),
+            stringResource(
+                if (onRetryTurn != null &&
+                    outcome == ChatRunOutcome.ERROR
+                ) {
+                    R.string.chat_outcome_error_retry
+                } else {
+                    outcome.message()
+                },
+            ),
             if (calm) Ledger.colors.secondary else Ledger.colors.destructive,
         )
         if (outcome == ChatRunOutcome.CONVERSATION_TOO_LONG) NewChatButton(onNewChat)
+        if (onRetryTurn != null) {
+            LinkAction(
+                stringResource(R.string.chat_try_again),
+                onRetryTurn,
+                modifier = Modifier.heightIn(min = RetryTouchTarget).widthIn(min = RetryTouchTarget),
+                onClickLabel = stringResource(R.string.chat_try_again_action),
+            )
+        }
     }
 }
+
+private val RetryTouchTarget = 48.dp
 
 @Composable
 private fun NewChatButton(onNewChat: () -> Unit) {

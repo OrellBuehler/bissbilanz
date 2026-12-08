@@ -27,6 +27,7 @@ import com.bissbilanz.chat.ChatFolder
 import com.bissbilanz.chat.ChatPartType
 import com.bissbilanz.chat.ChatProblems
 import com.bissbilanz.chat.ChatRefreshPlan
+import com.bissbilanz.chat.ChatRetry
 import com.bissbilanz.chat.ChatRole
 import com.bissbilanz.chat.ChatSendProblem
 import com.bissbilanz.chat.ChatStatus
@@ -246,20 +247,19 @@ class ChatViewModel(
         val message = outbox.find(messageId) ?: return
         if (message.sending) return
         outbox.remove(listOf(messageId))
-        startNew(message.text, message.photos)
+        startNew(ChatRetry.newChatText(message.text, currentThread(message.conversationId)?.messages.orEmpty()), message.photos)
     }
 
     /** "New chat" under an answer the chat was too long for: the question moves along. */
     fun startNewFromRun(runId: String?) {
-        val question =
-            _state.value.thread
-                ?.messages
-                ?.lastOrNull { it.role == ChatRole.USER && it.runId == runId }
-                ?.parts
-                ?.filter { it.type == ChatPartType.TEXT }
-                ?.mapNotNull { it.text }
-                ?.joinToString("\n\n")
-        startNew(question.orEmpty())
+        startNew(
+            ChatRetry.newChatText(
+                _state.value.thread
+                    ?.messages
+                    .orEmpty(),
+                runId,
+            ),
+        )
     }
 
     fun close() {
@@ -405,6 +405,27 @@ class ChatViewModel(
         outbox.retry(messageId)
     }
 
+    fun retryFailedTurn(prompt: String) {
+        val conversationId = _state.value.openId ?: return
+        val thread = currentThread(conversationId) ?: return
+        val pending = outbox.messages.value.any { it.conversationId == conversationId }
+        ChatRetry.target(thread, pending, blocked = ChatProblems.block(capability.value) != null) ?: return
+        if (!connectivity.isOnline.value) {
+            _messages.tryEmit(R.string.chat_problem_offline)
+            return
+        }
+        outbox.send(
+            OutgoingChatMessage(
+                id = Uuid.random().toString(),
+                conversationId = conversationId,
+                text = prompt,
+                photos = emptyList(),
+                context = messageContext(),
+                createsConversation = false,
+            ),
+        )
+    }
+
     /**
      * Drops a message that could not be sent and puts its text and photos back into an empty
      * composer. After a network failure the server may have it anyway (the answer was lost):
@@ -437,6 +458,7 @@ class ChatViewModel(
 
     private fun putBack(message: OutgoingChatMessage) {
         if (_state.value.openId != message.conversationId || draftFor(message.conversationId).isNotBlank()) return
+        if (ChatRetry.isPrompt(message.text) && message.photos.isEmpty()) return
         setDraft(message.text)
         if (_attachments.value.isEmpty()) _attachments.value = message.photos
     }

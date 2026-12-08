@@ -117,6 +117,16 @@ fun formatIsoDateTime(
     return "${formatShortDate(local.date, locale)} $time"
 }
 
+fun formatIsoTime(
+    iso: String,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    onDay: String? = null,
+): String? {
+    val local = Instant.parseOrNull(iso)?.toLocalDateTime(timeZone) ?: return null
+    if (onDay != null && local.date.toString() != onDay) return null
+    return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
+}
+
 /**
  * A single day in a header eyebrow, as the Ledger mockups set it: weekday, day and short
  * month in the app language ("Monday, 30 Nov" / "Montag, 30. Nov."), with the year only

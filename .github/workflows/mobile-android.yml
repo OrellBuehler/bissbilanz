@@ -84,7 +84,7 @@ jobs:
         run: ./gradlew shared:compileDebugKotlinAndroid
 
       - name: Build debug APK
-        run: ./gradlew androidApp:assembleDebug
+        run: ./gradlew androidApp:assembleDebug --stacktrace
 
       - name: Build Wear OS debug APK
         run: ./gradlew wearApp:assembleDebug

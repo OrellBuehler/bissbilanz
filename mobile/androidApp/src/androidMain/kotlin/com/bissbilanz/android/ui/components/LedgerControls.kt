@@ -752,6 +752,7 @@ fun LinkAction(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     color: Color = Ledger.colors.accent,
+    onClickLabel: String? = null,
 ) {
     val tint = if (enabled) color else Ledger.colors.tertiary
     Row(
@@ -759,7 +760,7 @@ fun LinkAction(
             modifier
                 .heightIn(min = Dimens.TouchTarget)
                 .clip(ControlShape)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+                .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

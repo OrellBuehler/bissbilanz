@@ -25,12 +25,16 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class EntryRepositoryTest {
     private lateinit var api: BissbilanzApi
@@ -115,6 +119,64 @@ class EntryRepositoryTest {
             coVerify {
                 syncQueue.enqueue(
                     match<SyncOperation> { it is SyncOperation.CreateEntry && it.localId == result.id },
+                )
+            }
+        }
+
+    private val loggedAt = Instant.parse("2026-11-30T12:00:00Z")
+    private val loggedOn = loggedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+
+    private fun pinned() =
+        EntryRepository(
+            api,
+            db,
+            cacheDb,
+            syncQueue,
+            json,
+            NoopErrorReporter(),
+            appModeManager(),
+            clock =
+                object : Clock {
+                    override fun now() = loggedAt
+                },
+        )
+
+    @Test
+    fun anEntryLoggedForTodayIsSentWithTheTimeItWasLogged() =
+        runTest {
+            val result = pinned().createEntry(EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = loggedOn))
+
+            assertEquals("2026-11-30T12:00:00Z", result.eatenAt)
+            assertEquals("2026-11-30T12:00:00Z", result.createdAt)
+            coVerify {
+                syncQueue.enqueue(
+                    match<SyncOperation> {
+                        it is SyncOperation.CreateEntry && json.decodeFromString<EntryCreate>(it.body).eatenAt == "2026-11-30T12:00:00Z"
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun anEntryForAnotherDayOrWithItsOwnTimeIsSentAsItIs() =
+        runTest {
+            val repository = pinned()
+
+            val past = repository.createEntry(EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = "2024-01-15"))
+            val chosen =
+                repository.createEntry(
+                    EntryCreate(foodId = "f1", mealType = "lunch", servings = 1.0, date = loggedOn, eatenAt = "2026-11-30T06:00:00Z"),
+                )
+
+            assertNull(past.eatenAt)
+            assertEquals("2026-11-30T06:00:00Z", chosen.eatenAt)
+            coVerify {
+                syncQueue.enqueue(
+                    match<SyncOperation> {
+                        it is SyncOperation.CreateEntry &&
+                            it.localId == past.id &&
+                            json.decodeFromString<EntryCreate>(it.body).eatenAt == null
+                    },
                 )
             }
         }
