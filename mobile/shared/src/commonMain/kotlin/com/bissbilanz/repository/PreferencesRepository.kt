@@ -220,6 +220,7 @@ class PreferencesRepository(
             waterGoalMl = update.waterGoalMl ?: current.waterGoalMl,
             activityGoalAdjustment = update.activityGoalAdjustment ?: current.activityGoalAdjustment,
             activityCreditPercent = update.activityCreditPercent ?: current.activityCreditPercent,
+            todayHeroFigure = update.todayHeroFigure?.value ?: current.todayHeroFigure,
             aiTaskProcessor =
                 update.aiTaskProcessor?.let {
                     when (it) {

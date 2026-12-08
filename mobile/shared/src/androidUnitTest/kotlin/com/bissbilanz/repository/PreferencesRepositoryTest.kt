@@ -91,6 +91,55 @@ class PreferencesRepositoryTest {
         }
 
     @Test
+    fun choosingTheTodayFigureCachesItAndQueuesOnlyThatKey() =
+        runTest {
+            val updated = repository.updatePreferences(PreferencesUpdate(todayHeroFigure = PreferencesUpdate.TodayHeroFigure.eaten))
+
+            assertEquals("eaten", updated.todayHeroFigure)
+            assertEquals("eaten", cached()?.todayHeroFigure)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"todayHeroFigure":"eaten"}""", op.body)
+            assertEquals(emptyList(), op.clearedKeys)
+        }
+
+    @Test
+    fun anUnrelatedUpdateKeepsTheTodayFigureAndDoesNotSendIt() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(todayHeroFigure = PreferencesUpdate.TodayHeroFigure.budget))
+
+            val updated = repository.updatePreferences(PreferencesUpdate(timeZone = "Europe/Zurich"))
+
+            assertEquals("budget", updated.todayHeroFigure)
+            assertEquals("budget", cached()?.todayHeroFigure)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"timeZone":"Europe/Zurich"}""", op.body)
+        }
+
+    @Test
+    fun switchingTheTodayFigureBackToRemainingSendsItExplicitly() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(todayHeroFigure = PreferencesUpdate.TodayHeroFigure.eaten))
+
+            val updated = repository.updatePreferences(PreferencesUpdate(todayHeroFigure = PreferencesUpdate.TodayHeroFigure.remaining))
+
+            assertEquals("remaining", updated.todayHeroFigure)
+            assertEquals("remaining", cached()?.todayHeroFigure)
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"todayHeroFigure":"remaining"}""", op.body)
+        }
+
+    @Test
+    fun refreshCachesTheServersTodayFigure() =
+        runTest {
+            coEvery { api.getPreferencesResponse() } returns
+                PreferencesResponse(TestFixtures.preferences().copy(todayHeroFigure = "budget"))
+
+            repository.refresh()
+
+            assertEquals("budget", cached()?.todayHeroFigure)
+        }
+
+    @Test
     fun anUpdateOfTheLegacyDayPropertiesFlagAppliesToAllThreeSplitFlags() =
         runTest {
             val updated = repository.updatePreferences(PreferencesUpdate(showDayPropertiesWidget = false))

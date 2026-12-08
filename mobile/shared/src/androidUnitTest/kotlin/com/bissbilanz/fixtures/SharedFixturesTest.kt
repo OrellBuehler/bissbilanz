@@ -8,12 +8,14 @@ import com.bissbilanz.analytics.BudgetMacros
 import com.bissbilanz.analytics.BudgetPoolItem
 import com.bissbilanz.analytics.GoalMacro
 import com.bissbilanz.analytics.GoalRule
+import com.bissbilanz.analytics.TodayHeroCaption
 import com.bissbilanz.analytics.adjustCalorieGoalForActivity
 import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.budgetCandidates
 import com.bissbilanz.analytics.classifyGoalOutcome
 import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
+import com.bissbilanz.analytics.todayHero
 import com.bissbilanz.analytics.usualServings
 import com.bissbilanz.api.generated.model.DailyStat
 import com.bissbilanz.api.generated.model.Food
@@ -55,7 +57,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -71,6 +73,9 @@ class SharedFixturesTest {
 
     @Test
     fun budgetSuggestions() = runFixture("budget-suggestions.json", ::runBudgetSuggestions)
+
+    @Test
+    fun todayHeroFixture() = runFixture("today-hero.json", ::runTodayHero)
 
     @Test
     fun generatedGoalRules() = runFixture("generated-goal-rules.json", ::runGoalRules)
@@ -166,6 +171,40 @@ class SharedFixturesTest {
     }
 
     private fun GoalMacro.key(): String = name.lowercase()
+
+    private fun runTodayHero(case: FixtureCase): JsonElement {
+        val i = case.input
+        check(case.fn == "todayHero") { "no Kotlin harness for fn ${case.fn}" }
+        val hero =
+            todayHero(
+                mode = (i.getValue("mode") as? JsonPrimitive)?.takeIf { it.isString }?.content,
+                eaten = i.double("eaten"),
+                goal = i.doubleOrNull("goal"),
+                activityBonus = i.getValue("activityBonus").jsonPrimitive.int,
+            )
+        return buildJsonObject {
+            put("eaten", hero.eaten)
+            put("goal", hero.goal)
+            put("figure", hero.figure)
+            put("label", hero.label.name.lowercase())
+            put("tone", hero.tone.name.lowercase())
+            put("over", hero.over)
+            put("progress", hero.progress)
+            put("leftCaption", hero.leftCaption.json())
+            put("rightCaption", hero.rightCaption.json())
+            put("activityNote", hero.activityNote)
+        }
+    }
+
+    private fun TodayHeroCaption?.json(): JsonElement =
+        if (this == null) {
+            JsonNull
+        } else {
+            buildJsonObject {
+                put("kind", kind.name.lowercase())
+                put("value", value)
+            }
+        }
 
     private fun runBudgetSuggestions(case: FixtureCase): JsonElement {
         val i = case.input

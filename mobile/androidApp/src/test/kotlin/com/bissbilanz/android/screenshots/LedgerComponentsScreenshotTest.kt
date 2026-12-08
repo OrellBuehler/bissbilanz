@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.analytics.todayHero
 import com.bissbilanz.android.ui.components.BottomActionBar
 import com.bissbilanz.android.ui.components.CalorieSplitBar
 import com.bissbilanz.android.ui.components.ChoiceRow
@@ -63,6 +64,7 @@ import com.bissbilanz.android.ui.components.ShareCaption
 import com.bissbilanz.android.ui.components.SplitSegment
 import com.bissbilanz.android.ui.components.Stepper
 import com.bissbilanz.android.ui.components.TertiaryButton
+import com.bissbilanz.android.ui.components.TodayHeadline
 import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.horizontalBleed
 import com.bissbilanz.android.ui.components.insights.InsightBarRow
@@ -250,6 +252,17 @@ class LedgerComponentsScreenshotTest(
                 InsightBarRow("Protein", "134 g", 0.89f, caption = "27 of 31 days", color = Ledger.colors.protein)
                 InsightBarRow("Fiber", "31 g", 1f, suffix = "avg daily", color = Ledger.colors.fiber, divider = false)
             }
+        }
+
+    /** Today's big number in each mode, over the goal and under it, and without a goal. */
+    @Test
+    fun todayHeadline() =
+        gallery("today_headline") {
+            TodayHeadline(todayHero(mode = "remaining", eaten = 2350.0, goal = 2000.0, activityBonus = 0), onSetGoal = {})
+            TodayHeadline(todayHero(mode = "eaten", eaten = 2350.0, goal = 2000.0, activityBonus = 0), onSetGoal = {})
+            TodayHeadline(todayHero(mode = "budget", eaten = 2350.0, goal = 2000.0, activityBonus = 0), onSetGoal = {})
+            TodayHeadline(todayHero(mode = "budget", eaten = 1500.0, goal = 2000.0, activityBonus = 0), onSetGoal = {})
+            TodayHeadline(todayHero(mode = "remaining", eaten = 1234.0, goal = null, activityBonus = 0), onSetGoal = {})
         }
 
     @Test

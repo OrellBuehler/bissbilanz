@@ -6,6 +6,11 @@
     <string name="settings_section_analysis">Analysis</string>
     <string name="settings_section_integrations">Integrations</string>
     <string name="settings_section_personalization">Personalization</string>
+    <string name="settings_today_figure">Big number on Today</string>
+    <string name="settings_today_figure_desc">What the large number at the top of Today shows. The other two figures appear below it.</string>
+    <string name="settings_today_figure_remaining">Calories left</string>
+    <string name="settings_today_figure_eaten">Calories eaten</string>
+    <string name="settings_today_figure_budget">Day\'s budget</string>
     <string name="settings_section_help">Help</string>
     <string name="settings_ai_task_processor_label">Processed by</string>
     <string name="settings_activity_credit_label">Credit</string>

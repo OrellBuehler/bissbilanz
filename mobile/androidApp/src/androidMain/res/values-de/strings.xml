@@ -1825,6 +1825,14 @@
     <string name="dashboard_kcal_over">kcal zu viel</string>
     <string name="dashboard_kcal_eaten">%1$s gegessen</string>
     <string name="dashboard_kcal_goal">Ziel %1$s</string>
+    <string name="dashboard_kcal_eaten_unit">kcal gegessen</string>
+    <string name="dashboard_kcal_budget">kcal Budget</string>
+    <string name="dashboard_kcal_left_caption">%1$s übrig</string>
+    <string name="dashboard_kcal_over_caption">%1$s zu viel</string>
+    <string name="dashboard_kcal_no_goal">Kein Kalorienziel festgelegt</string>
+    <string name="dashboard_set_goal">Ziel festlegen</string>
+    <string name="dashboard_calories_progress">Gegessene Kalorien im Verhältnis zum Ziel</string>
+    <string name="dashboard_calories_progress_text">%1$d von %2$d kcal</string>
     <string name="dashboard_add_to_meal">Zu %1$s hinzufügen</string>
     <string name="log_food_log_to">Erfassen für</string>
     <string name="log_food_tab_all">Alle Lebensmittel</string>

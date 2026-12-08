@@ -7,6 +7,8 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.api.generated.model.DayProperties
 import com.bissbilanz.api.generated.model.Food
+import com.bissbilanz.api.generated.model.Preferences
+import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.EntryRepository
@@ -20,7 +22,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,6 +39,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,6 +101,32 @@ class DashboardViewModelTest {
 
             assertEquals(true, viewModel.isFastingDay.value)
             assertEquals(750, viewModel.waterMl.value)
+        }
+
+    @Test
+    fun theHeroFigureWaitsForTheCachedPreferences() =
+        runTest {
+            val cache = MutableSharedFlow<Preferences?>(replay = 1)
+            every { prefsRepo.preferences() } returns cache
+            val viewModel = DashboardViewModel(entryRepo, goalsRepo, prefsRepo, refreshManager, errorReporter, SavedStateHandle())
+
+            viewModel.heroFigure.test {
+                assertNull(awaitItem())
+                cache.emit(mockk { every { todayHeroFigure } returns "budget" })
+                assertEquals(PreferencesUpdate.TodayHeroFigure.budget, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun noCachedPreferencesShowCaloriesLeft() =
+        runTest {
+            val viewModel = DashboardViewModel(entryRepo, goalsRepo, prefsRepo, refreshManager, errorReporter, SavedStateHandle())
+
+            viewModel.heroFigure.filterNotNull().test {
+                assertEquals(PreferencesUpdate.TodayHeroFigure.remaining, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test

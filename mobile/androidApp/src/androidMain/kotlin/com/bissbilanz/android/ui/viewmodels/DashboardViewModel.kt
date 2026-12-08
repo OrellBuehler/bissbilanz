@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.analytics.ActivityAdjustedGoals
 import com.bissbilanz.analytics.adjustGoalsForActivity
+import com.bissbilanz.analytics.todayHeroFigure
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.api.generated.model.DayProperties
 import com.bissbilanz.api.generated.model.Preferences
+import com.bissbilanz.api.generated.model.PreferencesUpdate
 import com.bissbilanz.model.Entry
 import com.bissbilanz.model.Goals
 import com.bissbilanz.repository.EntryRepository
@@ -121,6 +123,13 @@ class DashboardViewModel(
     val prefs: StateFlow<Preferences?> =
         prefsRepo
             .preferences()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Today's big number; null until the cached preferences have been read, so the hero waits for it. */
+    val heroFigure: StateFlow<PreferencesUpdate.TodayHeroFigure?> =
+        prefsRepo
+            .preferences()
+            .map { todayHeroFigure(it?.todayHeroFigure) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
