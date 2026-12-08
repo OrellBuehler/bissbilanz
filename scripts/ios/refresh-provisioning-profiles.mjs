@@ -97,26 +97,42 @@ async function asc(method, endpoint, body) {
 	return text ? JSON.parse(text) : null;
 }
 
-const distributionCertId = async () => {
+// The team can hold more than one distribution certificate: the one in the
+// IOS_DIST_CERT_P12_BASE64 secret and a cloud-managed one the Archive step
+// uses. A new profile has to carry the one Export signs with, which is the one
+// the still-ACTIVE profiles of the other targets carry.
+const distributionCertId = async (activeProfiles) => {
 	const { data } = await asc('GET', '/v1/certificates?filter[certificateType]=DISTRIBUTION');
 	const usable = data.filter((c) => new Date(c.attributes.expirationDate) > new Date());
-	if (usable.length !== 1) {
+	if (usable.length === 1) return usable[0].id;
+
+	const inUse = new Set();
+	for (const profile of activeProfiles) {
+		const certs = await asc('GET', `/v1/profiles/${profile.id}/certificates`);
+		for (const c of certs.data) {
+			if (usable.some((u) => u.id === c.id)) inUse.add(c.id);
+		}
+	}
+	if (inUse.size !== 1) {
 		throw new Error(
-			`expected exactly one unexpired distribution certificate, found ${usable.length}:\n` +
+			`found ${usable.length} unexpired distribution certificates and the ACTIVE profiles ` +
+				`point at ${inUse.size} of them, so the one to sign with is unclear:\n` +
 				usable.map((c) => `  ${c.id} ${c.attributes.name}`).join('\n')
 		);
 	}
-	return usable[0].id;
+	return [...inUse][0];
 };
 
 const profiles = (await asc('GET', '/v1/profiles?limit=200')).data;
 const bundleIds = (await asc('GET', '/v1/bundleIds?limit=200')).data;
 
 const stale = [];
+const active = [];
 for (const target of TARGETS) {
 	const existing = profiles.find((p) => p.attributes.name === target.profileName);
 	const state = existing?.attributes.profileState ?? 'MISSING';
 	console.log(`${state === 'ACTIVE' ? 'ok     ' : 'STALE  '} ${target.profileName} (${state})`);
+	if (state === 'ACTIVE') active.push(existing);
 	if (state !== 'ACTIVE' || all) stale.push({ ...target, existing });
 }
 
@@ -129,7 +145,7 @@ if (!apply) {
 	process.exit(0);
 }
 
-const certId = await distributionCertId();
+const certId = await distributionCertId(active);
 console.log(`\nsigning certificate: ${certId}`);
 
 for (const target of stale) {
