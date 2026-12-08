@@ -42,12 +42,22 @@ enum FoodEnrichmentPhase: Equatable {
     }
 }
 
+/// `candidates` counts every food a run would check. A server that also
+/// compares generic foods with the Swiss Food Composition Database splits it
+/// into `barcodeCandidates` and `swissCandidates`; an older one sends neither
+/// and checks barcode foods only.
 struct FoodEnrichmentStatus: Decodable, Equatable {
     let candidates: Int
+    var barcodeCandidates: Int?
+    var swissCandidates: Int?
     let job: FoodEnrichmentJob?
 
     var isActive: Bool {
         job?.phase.isActive ?? false
+    }
+
+    var checksGenericFoods: Bool {
+        swissCandidates != nil
     }
 }
 

@@ -9,17 +9,24 @@ struct FoodEditSheet: View {
 
     let existingFood: Food?
     let initialBarcode: String?
+    let template: Food?
     let onSaved: (Food) -> Void
 
-    init(food: Food? = nil, barcode: String? = nil, onSaved: @escaping (Food) -> Void = { _ in }) {
+    init(
+        food: Food? = nil,
+        barcode: String? = nil,
+        template: Food? = nil,
+        onSaved: @escaping (Food) -> Void = { _ in }
+    ) {
         existingFood = food
         initialBarcode = barcode
+        self.template = template
         self.onSaved = onSaved
     }
 
     var body: some View {
         NavigationStack {
-            FoodEditForm(food: existingFood, barcode: initialBarcode) { saved in
+            FoodEditForm(food: existingFood, barcode: initialBarcode, template: template) { saved in
                 onSaved(saved)
                 dismiss()
             }
@@ -90,11 +97,26 @@ struct FoodEditForm: View {
     @State private var loadedInput = FoodFormValidator.Input()
 
     let initialBarcode: String?
+    /// A new food's starting values (a Swiss Food Composition Database
+    /// result): nothing is stored until Save, which creates a new food.
+    let template: Food?
 
-    init(food: Food? = nil, barcode: String? = nil, onSaved: @escaping (Food) -> Void = { _ in }) {
+    init(
+        food: Food? = nil,
+        barcode: String? = nil,
+        template: Food? = nil,
+        onSaved: @escaping (Food) -> Void = { _ in }
+    ) {
         existingFood = food
         initialBarcode = barcode
+        self.template = template
         self.onSaved = onSaved
+    }
+
+    /// The source named under the header when the values come from the Swiss
+    /// Food Composition Database.
+    private var swissSource: String? {
+        (existingFood ?? template).flatMap(SwissFoodSource.source(of:))
     }
 
     /// The form as the root of a sheet: its title and Close in its own header
@@ -119,7 +141,9 @@ struct FoodEditForm: View {
                     }
                     .padding(.top, 16)
                 }
-                if existingFood == nil {
+                if let swissSource, let food = existingFood ?? template {
+                    SwissFoodAttribution(source: swissSource, perHundredGrams: SwissFoodSource.isPerHundredGrams(food))
+                } else if existingFood == nil {
                     FoodEditScanLabel { parsed in
                         apply(parsed)
                     }
@@ -248,7 +272,7 @@ struct FoodEditForm: View {
         if let bc = initialBarcode, existingFood == nil {
             barcode = bc
         }
-        guard let food = existingFood else { return }
+        guard let food = existingFood ?? template else { return }
         servingUnit = food.servingUnit
         isFavorite = food.isFavorite
         imageUrl = food.imageUrl

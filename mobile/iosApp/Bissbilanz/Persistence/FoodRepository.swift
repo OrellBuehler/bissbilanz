@@ -558,6 +558,50 @@ final class FoodRepository {
         }
     }
 
+    /// The Swiss database's foods for a search, in the server's order, minus
+    /// those the store already holds under the same name (an adopted copy keeps
+    /// it). Server-only and never throws: Local mode, a server without the
+    /// route and a request the device or session explains (offline, timeout,
+    /// signed out) leave the group out; an outage, the rate limit or an
+    /// unreadable answer (reported by the API layer) is a quiet `.unavailable`.
+    func searchSwissFoods(query: String, language: String) async -> SwissFoodSearchOutcome {
+        guard !appMode.isLocal else { return .absent }
+        let response: SwissFoodSearchResponse
+        do {
+            response = try await api.searchSwissFoods(query: query, language: language)
+        } catch let failure as SwissFoodFailure {
+            return failure == .notFound ? .absent : .unavailable
+        } catch {
+            return ErrorReporter.isExpectedFailureReason(ErrorReporter.reason(for: error)) ? .absent : .unavailable
+        }
+        let outcome = SwissFoodSearchOutcome(response)
+        guard case let .found(products) = outcome else { return outcome }
+        let stored = storedFoodNames(products.map(\.name))
+        return .found(products.filter { !stored.contains($0.name) })
+    }
+
+    /// Makes a Swiss food the user's own with one request: the server copies
+    /// it (or returns the copy the user already has) and the copy joins the
+    /// store like a pulled food, so nothing is queued and no temporary id is
+    /// minted. A copy with changes still waiting to upload stays as stored.
+    func adoptSwissFood(_ product: SwissFoodProduct) async throws -> Food {
+        let adopted = try await api.saveSwissFood(id: product.id, language: product.language)
+        if syncManager.pendingAffectedIds(table: "foods").contains(adopted.id), let stored = food(id: adopted.id) {
+            return stored
+        }
+        upsert(adopted)
+        save()
+        return adopted
+    }
+
+    /// Which of `names` a stored food carries exactly.
+    private func storedFoodNames(_ names: [String]) -> Set<String> {
+        guard !names.isEmpty else { return [] }
+        var descriptor = FetchDescriptor<LocalFood>(predicate: #Predicate { names.contains($0.name) })
+        descriptor.propertiesToFetch = [\.name]
+        return Set(fetchRows(descriptor).map(\.name))
+    }
+
     /// Resolves a scanned barcode: the user's own food, else a food created
     /// from the Open Food Facts product (photo and extended nutrients
     /// included), else `.notFound` — only when the lookup definitively says the

@@ -10,16 +10,33 @@ extension L10n {
         localized("enhance_foods", en: "Enhance Foods", de: "Lebensmittel anreichern")
     }
 
-    static var enhanceFoodsFooter: String {
-        localized(
+    /// `genericFoods`: the server's run also compares generic foods with the
+    /// Swiss Food Composition Database (it reports `swissCandidates`). Local
+    /// mode and a server without it look up barcodes only.
+    static func enhanceFoodsFooter(genericFoods: Bool) -> String {
+        if genericFoods {
+            return localized(
+                "enhance_foods_footer_generic",
+                en: "Fills in what your foods are missing: Open Food Facts details for foods with a barcode, detailed nutrients from the Swiss Food Composition Database for generic foods.",
+                de: "Ergänzt, was deinen Lebensmitteln fehlt: Angaben von Open Food Facts für Lebensmittel mit Barcode, detaillierte Nährwerte aus der Schweizer Nährwertdatenbank für generische Lebensmittel."
+            )
+        }
+        return localized(
             "enhance_foods_footer",
             en: "Loads Nutri-Score, NOVA group and nutrition label details from Open Food Facts for foods with a barcode.",
             de: "Lädt Nutri-Score, NOVA-Gruppe und Nährwertangaben von Open Food Facts für Lebensmittel mit Barcode."
         )
     }
 
-    static var enhanceFoodsExplanation: String {
-        localized(
+    static func enhanceFoodsExplanation(genericFoods: Bool) -> String {
+        if genericFoods {
+            return localized(
+                "enhance_foods_explanation_generic",
+                en: "Fills in what your foods are missing. Foods with a barcode are looked up on Open Food Facts: the Nutri-Score and NOVA group are replaced by its values; ingredients, additives, detailed nutrients and a photo are only filled in where missing. Generic foods without a barcode or brand are matched with the Swiss Food Composition Database (FSVO), which only adds detailed nutrients they lack. Names, servings, calories and macros stay as they are. Foods checked in the last 30 days are skipped.",
+                de: "Ergänzt, was deinen Lebensmitteln fehlt. Lebensmittel mit Barcode werden bei Open Food Facts gesucht: Nutri-Score und NOVA-Gruppe werden durch dessen Werte ersetzt; Zutaten, Zusatzstoffe, detaillierte Nährwerte und ein Foto werden nur ergänzt, wo sie fehlen. Generische Lebensmittel ohne Barcode und Marke werden mit der Schweizer Nährwertdatenbank (BLV) abgeglichen, die nur fehlende detaillierte Nährwerte ergänzt. Namen, Portionen, Kalorien und Makros bleiben unverändert. Lebensmittel, die in den letzten 30 Tagen geprüft wurden, werden übersprungen."
+            )
+        }
+        return localized(
             "enhance_foods_explanation",
             en: "Looks up your foods with a barcode on Open Food Facts. The Nutri-Score and NOVA group are replaced by the Open Food Facts values; ingredients, additives, detailed nutrients and a photo are only filled in where missing. Names, servings, calories and macros stay as they are. Foods checked in the last 30 days are skipped.",
             de: "Sucht deine Lebensmittel mit Barcode bei Open Food Facts. Nutri-Score und NOVA-Gruppe werden durch die Werte von Open Food Facts ersetzt; Zutaten, Zusatzstoffe, detaillierte Nährwerte und ein Foto werden nur ergänzt, wo sie fehlen. Namen, Portionen, Kalorien und Makros bleiben unverändert. Lebensmittel, die in den letzten 30 Tagen geprüft wurden, werden übersprungen."
@@ -50,8 +67,15 @@ extension L10n {
         )
     }
 
-    static var enhanceFoodsNone: String {
-        localized(
+    static func enhanceFoodsNone(genericFoods: Bool) -> String {
+        if genericFoods {
+            return localized(
+                "enhance_foods_none_generic",
+                en: "All foods have been checked.",
+                de: "Alle Lebensmittel wurden geprüft."
+            )
+        }
+        return localized(
             "enhance_foods_none",
             en: "All foods with a barcode have been checked.",
             de: "Alle Lebensmittel mit Barcode wurden geprüft."

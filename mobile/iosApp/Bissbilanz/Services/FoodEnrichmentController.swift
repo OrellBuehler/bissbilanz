@@ -4,10 +4,12 @@ import SwiftData
 
 enum FoodEnrichmentState {
     static let candidatesKey = "food_enrichment_candidates"
+    static let genericFoodsKey = "food_enrichment_generic_foods"
     static let refreshedRunKey = "food_enrichment_refreshed_run"
 
     static func reset(_ defaults: UserDefaults) {
         defaults.removeObject(forKey: candidatesKey)
+        defaults.removeObject(forKey: genericFoodsKey)
         defaults.removeObject(forKey: refreshedRunKey)
     }
 }
@@ -56,6 +58,7 @@ final class FoodEnrichmentController {
 
     private(set) var status: FoodEnrichmentStatus?
     private(set) var cachedCandidates: Int?
+    private(set) var cachedGenericFoods = false
     private(set) var consecutiveFailures = 0
     private(set) var isSubmitting = false
     private(set) var notice: FoodEnrichmentNotice?
@@ -101,6 +104,15 @@ final class FoodEnrichmentController {
         self.delay = delay
         trackedMode = appMode.mode
         cachedCandidates = defaults.object(forKey: FoodEnrichmentState.candidatesKey) as? Int
+        cachedGenericFoods = defaults.bool(forKey: FoodEnrichmentState.genericFoodsKey)
+    }
+
+    /// Whether a run also compares generic foods with the Swiss Food
+    /// Composition Database: what the server last said, never in Local mode,
+    /// whose sweep on the device looks up barcodes only.
+    var checksGenericFoods: Bool {
+        guard !appMode.isLocal else { return false }
+        return status?.checksGenericFoods ?? cachedGenericFoods
     }
 
     var isJobActive: Bool {
@@ -251,7 +263,9 @@ final class FoodEnrichmentController {
         status = next
         lastFetchedAt = Date()
         cachedCandidates = next.candidates
+        cachedGenericFoods = next.checksGenericFoods
         defaults.set(next.candidates, forKey: FoodEnrichmentState.candidatesKey)
+        defaults.set(next.checksGenericFoods, forKey: FoodEnrichmentState.genericFoodsKey)
         let refreshed = defaults.string(forKey: FoodEnrichmentState.refreshedRunKey)
         if let run = FoodEnrichmentRules.runToRefresh(next, refreshed: refreshed) {
             refreshLocalFoods(run: run)
@@ -293,6 +307,7 @@ final class FoodEnrichmentController {
         mirrorTask = nil
         status = nil
         cachedCandidates = nil
+        cachedGenericFoods = false
         consecutiveFailures = 0
         notice = nil
         lastFetchedAt = nil
