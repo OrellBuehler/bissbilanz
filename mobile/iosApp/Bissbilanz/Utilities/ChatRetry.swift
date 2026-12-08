@@ -47,15 +47,35 @@ enum ChatRetry {
         }
     }
 
-    /// What a Try again stands for: the text of the user's last message that
-    /// is not itself a Try again (in any of the app's languages), so a full
-    /// chat hands the question, not the prompt, to a new one.
+    /// What a full chat hands to a new one: the text of the user's last
+    /// message, or, when that is a Try again (in any of the app's languages),
+    /// of the message it stood for. It stops at the first message that is not
+    /// a Try again: a question of photos alone hands over nothing, never an
+    /// older question that was already answered (its entries logged twice).
     static func question(in messages: [ChatMessage]) -> String? {
-        let prompts = Set(AppLocale.allCases.map { L10n.chatRetryPrompt(in: $0) })
+        let prompts = Set(AppLocale.allCases.map { L10n.chatRetryPromptText(in: $0) })
         for message in messages.reversed() where message.isFromUser {
             let text = ChatCopyText.text(for: message)
-            if !text.isEmpty, !prompts.contains(text) { return text }
+            if prompts.contains(text) { continue }
+            return text.isEmpty ? nil : text
         }
         return nil
+    }
+
+    /// `question(in:)` for the answer that ended because the chat is full:
+    /// up to the user's message its run answered, else the whole chat.
+    static func question(answeredBy answer: ChatMessage?, in messages: [ChatMessage]) -> String? {
+        guard let runId = answer?.runId,
+              let asked = messages.lastIndex(where: { $0.isFromUser && $0.runId == runId })
+        else { return question(in: messages) }
+        return question(in: Array(messages[...asked]))
+    }
+
+    /// What Edit on an unsent message puts in the composer: its text after
+    /// what is being typed there. Nil for a Try again, which is not the
+    /// user's words, so the composer stays as it is.
+    static func composerText(restoring message: ChatPendingMessage, after draft: String) -> String? {
+        guard !message.isRetry else { return nil }
+        return draft.isEmpty ? message.text : draft + "\n\n" + message.text
     }
 }

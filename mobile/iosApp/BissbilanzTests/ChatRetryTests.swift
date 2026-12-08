@@ -1,6 +1,7 @@
 @testable import Bissbilanz
 import Foundation
 import Testing
+import UIKit
 
 @Suite("Chat retry")
 struct ChatRetryTests {
@@ -36,13 +37,36 @@ struct ChatRetryTests {
         )
     }
 
-    private static func user(_ id: String, _ text: String) -> ChatMessage {
+    private static func user(_ id: String, _ text: String, runId: String? = nil) -> ChatMessage {
         ChatMessage(
             id: id,
             conversationId: Fixture.conversationId,
             role: "user",
             status: "completed",
+            runId: runId,
             parts: [ChatMessagePart(type: "text", text: text)]
+        )
+    }
+
+    private static func photos(_ id: String) -> ChatMessage {
+        ChatMessage(
+            id: id,
+            conversationId: Fixture.conversationId,
+            role: "user",
+            status: "completed",
+            parts: [ChatMessagePart(type: "image", url: "/uploads/plate.webp")]
+        )
+    }
+
+    private static func reply(_ id: String, runId: String, reason: String) -> ChatMessage {
+        ChatMessage(
+            id: id,
+            conversationId: Fixture.conversationId,
+            role: "assistant",
+            status: "failed",
+            reason: reason,
+            runId: runId,
+            parts: []
         )
     }
 
@@ -126,6 +150,55 @@ struct ChatRetryTests {
         #expect(ChatRetry.question(in: Array(messages.prefix(2))) == "What did I eat yesterday?")
         #expect(ChatRetry.question(in: Array(messages.suffix(4))) == nil)
         #expect(ChatRetry.question(in: []) == nil)
+    }
+
+    @Test("A question of photos alone hands over nothing, never an older question already answered")
+    func photoOnlyQuestion() {
+        let messages = [
+            Self.user("older", "Log 150 g yogurt"),
+            Self.answer(status: "completed"),
+            Self.photos("plate"),
+            Self.answer(status: "failed", reason: "api_error"),
+            Self.user("retry", "Please try again."),
+            Self.answer(status: "failed", reason: "conversation_too_long"),
+        ]
+        #expect(ChatRetry.question(in: messages) == nil)
+        #expect(ChatRetry.question(in: Array(messages.prefix(4))) == nil)
+        #expect(ChatRetry.question(answeredBy: messages.last, in: messages) == nil)
+    }
+
+    @Test("A full chat's answer hands over the question its run answered, through a Try again")
+    func questionAnsweredBy() {
+        let question = Self.user("question", "What did I eat yesterday?", runId: "run-1")
+        let failed = Self.reply("failed", runId: "run-1", reason: "api_error")
+        let retry = Self.user("retry", "Please try again.", runId: "run-2")
+        let full = Self.reply("full", runId: "run-2", reason: "conversation_too_long")
+        let unanswered = Self.user("later", "And today?", runId: "run-3")
+        let messages = [question, failed, retry, full]
+        #expect(ChatRetry.question(answeredBy: full, in: messages) == "What did I eat yesterday?")
+        #expect(ChatRetry.question(answeredBy: full, in: messages + [unanswered]) == "What did I eat yesterday?")
+        #expect(ChatRetry.question(answeredBy: nil, in: messages + [unanswered]) == "And today?")
+        #expect(ChatRetry.question(answeredBy: nil, in: messages) == "What did I eat yesterday?")
+    }
+
+    @Test("Edit puts an unsent message back in the composer, but never a Try again")
+    func composerText() {
+        let typed = ChatPendingMessage(
+            id: UUID(),
+            messageId: "message-1",
+            conversationId: Fixture.conversationId,
+            text: "Log a banana",
+            images: [],
+            imageFilenames: [],
+            context: ChatMessageContext(date: nil, timezone: "Europe/Zurich", locale: "en"),
+            state: .failed(.offline)
+        )
+        var retry = typed
+        retry.isRetry = true
+        #expect(ChatRetry.composerText(restoring: typed, after: "") == "Log a banana")
+        #expect(ChatRetry.composerText(restoring: typed, after: "Also") == "Also\n\nLog a banana")
+        #expect(ChatRetry.composerText(restoring: retry, after: "") == nil)
+        #expect(ChatRetry.composerText(restoring: retry, after: "Also") == nil)
     }
 
     @Test("The user's own message never offers it")

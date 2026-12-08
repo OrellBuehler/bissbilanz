@@ -183,11 +183,11 @@ extension L10n {
     /// The message "Try again" sends: what the assistant reads after the
     /// failed turn, and what the transcript shows as the user's.
     static var chatRetryPrompt: String {
-        chatRetryPrompt(in: currentLocale)
+        chatRetryPromptText(in: currentLocale)
     }
 
     /// The same in a given language, to tell Try again's messages apart.
-    static func chatRetryPrompt(in locale: AppLocale) -> String {
+    static func chatRetryPromptText(in locale: AppLocale) -> String {
         switch locale {
         case .en: "Please try again."
         case .de: "Bitte versuch es noch einmal."

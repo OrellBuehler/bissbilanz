@@ -346,9 +346,9 @@ struct ChatConversationView: View {
     /// composer, after what is being typed there.
     private func discard(_ localId: UUID, restore: Bool) {
         Task {
-            guard let message = await store.discard(localId), restore else { return }
-            let draft = store.draft(for: route.id)
-            let text = draft.isEmpty ? message.text : draft + "\n\n" + message.text
+            guard let message = await store.discard(localId), restore,
+                  let text = ChatRetry.composerText(restoring: message, after: store.draft(for: route.id))
+            else { return }
             seed = ChatComposerSeed(text: text, images: message.images)
         }
     }
@@ -358,18 +358,10 @@ struct ChatConversationView: View {
     }
 
     /// From a run that ended because the chat is full: the message that asked
-    /// for it (or, for a run without an answer, the last one) goes along.
+    /// for it (or, for a run without an answer, the last one) goes along, the
+    /// question behind it when it was a Try again (`ChatRetry.question`).
     private func startNewChat(after message: ChatMessage?) {
-        var asked: ChatMessage?
-        if let runId = message?.runId {
-            asked = messages.last { $0.isFromUser && $0.runId == runId }
-        }
-        if asked == nil {
-            asked = messages.last { $0.isFromUser }
-        }
-        let text = asked?.parts.filter { $0.type == ChatMessagePart.textType }.compactMap(\.text)
-            .joined(separator: "\n")
-        onOpen(store.startNewChat(carrying: text))
+        onOpen(store.startNewChat(carrying: ChatRetry.question(answeredBy: message, in: messages)))
     }
 
     private func rename() async {
