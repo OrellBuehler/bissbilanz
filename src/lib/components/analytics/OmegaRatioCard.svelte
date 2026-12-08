@@ -2,6 +2,7 @@
 	import InsightCard from './InsightCard.svelte';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { cardEstimate } from '$lib/insights/estimate';
+	import { referenceDependsOnSex } from '$lib/insights/adequacy';
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
@@ -77,8 +78,7 @@
 
 	// Only while the biological sex is unset do the two references differ.
 	const sexUnknown = $derived(
-		result?.omega3Adequacy != null &&
-			result.omega3Adequacy.targetLow !== result.omega3Adequacy.targetHigh
+		referenceDependsOnSex(result?.omega3Adequacy, result?.omega6Adequacy)
 	);
 
 	const label = (key: string) => {

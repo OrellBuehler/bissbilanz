@@ -24,6 +24,9 @@ describe('nutrient insight cards follow the reference set', () => {
 		expect(source).toContain(
 			'computeOmegaRatio(dailyAggregates, sex, MIN_NUTRIENT_COVERAGE, references)'
 		);
+		expect(source).toMatch(
+			/referenceDependsOnSex\(\s*result\?\.omega3Adequacy,\s*result\?\.omega6Adequacy\s*\)/
+		);
 		expect(source).not.toContain('RDA_VALUES');
 	});
 

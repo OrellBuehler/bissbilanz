@@ -5,11 +5,16 @@ import {
 	type NutrientReferenceSet
 } from '$lib/analytics/nutrient-reference-sets';
 import { formatNumber } from '$lib/utils/number';
+import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
 
 type NutrientGap = Pick<
 	components['schemas']['NutrientGap'],
 	'verdict' | 'target' | 'unit' | 'referenceType' | 'referenceSet'
 >;
+
+export const referenceDependsOnSex = (
+	...assessments: (Pick<AdequacyAssessment, 'targetLow' | 'targetHigh'> | null | undefined)[]
+) => assessments.some((a) => a != null && a.targetLow !== a.targetHigh);
 
 export function adequacyVerdictLabel(n: NutrientGap): string {
 	switch (n.verdict) {
