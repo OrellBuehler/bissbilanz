@@ -1827,6 +1827,14 @@
     <string name="dashboard_kcal_over">kcal over</string>
     <string name="dashboard_kcal_eaten">%1$s eaten</string>
     <string name="dashboard_kcal_goal">%1$s goal</string>
+    <string name="dashboard_kcal_eaten_unit">kcal eaten</string>
+    <string name="dashboard_kcal_budget">kcal budget</string>
+    <string name="dashboard_kcal_left_caption">%1$s left</string>
+    <string name="dashboard_kcal_over_caption">%1$s over</string>
+    <string name="dashboard_kcal_no_goal">No calorie goal set</string>
+    <string name="dashboard_set_goal">Set a goal</string>
+    <string name="dashboard_calories_progress">Calories eaten against the goal</string>
+    <string name="dashboard_calories_progress_text">%1$d of %2$d kcal</string>
     <string name="dashboard_add_to_meal">Add to %1$s</string>
     <string name="log_food_log_to">Log to</string>
     <string name="log_food_tab_all">All foods</string>

@@ -15,6 +15,7 @@ import com.bissbilanz.android.tips.TipStore
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.DashboardViewModel
 import com.bissbilanz.api.generated.model.Food
+import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
@@ -57,6 +58,7 @@ class DashboardScreenTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var entriesFlow: MutableStateFlow<List<Entry>>
     private lateinit var goalsFlow: MutableStateFlow<Goals?>
+    private lateinit var prefsFlow: MutableStateFlow<Preferences?>
     private lateinit var entryRepo: EntryRepository
     private lateinit var goalsRepo: GoalsRepository
     private lateinit var prefsRepo: PreferencesRepository
@@ -70,6 +72,7 @@ class DashboardScreenTest {
         Dispatchers.setMain(testDispatcher)
         entriesFlow = MutableStateFlow(emptyList())
         goalsFlow = MutableStateFlow(null)
+        prefsFlow = MutableStateFlow(null)
         entryRepo =
             mockk(relaxed = true) {
                 every { entriesByDate(any()) } returns entriesFlow
@@ -80,7 +83,7 @@ class DashboardScreenTest {
             }
         prefsRepo =
             mockk(relaxed = true) {
-                every { preferences() } returns MutableStateFlow(null)
+                every { preferences() } returns prefsFlow
             }
         refreshManager = mockk(relaxed = true)
         fastingManager =
@@ -116,6 +119,38 @@ class DashboardScreenTest {
         }
     }
 
+    private fun preferences(todayHeroFigure: String?) =
+        Preferences(
+            showChartWidget = false,
+            showFavoritesWidget = false,
+            showSupplementsWidget = false,
+            showWeightWidget = false,
+            showMealBreakdownWidget = false,
+            showTopFoodsWidget = false,
+            showSleepWidget = false,
+            showFastingWidget = false,
+            showDayPropertiesWidget = false,
+            showWaterWidget = false,
+            showActivityWidget = false,
+            showNotesWidget = false,
+            showRecipeSuggestionsWidget = false,
+            widgetOrder = emptyList(),
+            mealOrder = emptyList(),
+            startPage = "dashboard",
+            favoriteTapAction = "instant",
+            favoriteMealAssignmentMode = "time_based",
+            visibleNutrients = emptyList(),
+            waterGoalMl = 2000,
+            locale = null,
+            timeZone = "UTC",
+            favoriteMealTimeframes = emptyList(),
+            activityGoalAdjustment = false,
+            activityCreditPercent = 100,
+            aiTaskProcessor = Preferences.AiTaskProcessor.assistant,
+            aiTaskAutoLog = false,
+            todayHeroFigure = todayHeroFigure,
+        )
+
     @After
     fun tearDown() {
         stopKoin()
@@ -146,6 +181,23 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Carbs").assertIsDisplayed()
         composeTestRule.onNodeWithText("Fat").assertIsDisplayed()
         composeTestRule.onNodeWithText("Fiber").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBigNumberFollowsTheTodayFigurePreference() {
+        prefsFlow.value = preferences(todayHeroFigure = "budget")
+
+        composeTestRule.setContent {
+            BissbilanzTheme {
+                val navController = TestNavHostController(ApplicationProvider.getApplicationContext())
+                DashboardScreen(navController)
+            }
+        }
+
+        composeTestRule.onNodeWithText("kcal budget", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("0 eaten").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2000 left").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kcal left", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

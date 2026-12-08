@@ -1146,6 +1146,7 @@ class LocalDataMigrator(
                 biologicalSex?.let { sex -> PreferencesUpdate.BiologicalSex.entries.firstOrNull { it.value == sex.value } },
             activityGoalAdjustment = activityGoalAdjustment,
             activityCreditPercent = activityCreditPercent,
+            todayHeroFigure = PreferencesUpdate.TodayHeroFigure.entries.firstOrNull { it.value == todayHeroFigure },
             pinnedInsights =
                 pinnedInsights
                     ?.mapNotNull { value -> PreferencesUpdate.PinnedInsights.entries.firstOrNull { it.value == value } }

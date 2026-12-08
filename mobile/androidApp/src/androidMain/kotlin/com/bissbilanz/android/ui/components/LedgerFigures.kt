@@ -28,8 +28,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -88,10 +91,22 @@ fun HeroNumberBlock(
     modifier: Modifier = Modifier,
     valueColor: Color = Ledger.colors.accent,
     barColor: Color = Ledger.colors.accent,
+    progressLabel: String? = null,
+    progressText: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HeroFigure(value = value, unit = unit, color = valueColor)
-        LedgerBar(progress = progress, color = barColor, height = Dimens.HeroBarHeight)
+        HeroFigure(value = value, unit = unit, color = valueColor, modifier = Modifier.semantics(mergeDescendants = true) {})
+        LedgerBar(
+            progress = progress,
+            color = barColor,
+            height = Dimens.HeroBarHeight,
+            modifier =
+                Modifier.semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+                    progressLabel?.let { contentDescription = it }
+                    progressText?.let { stateDescription = it }
+                },
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(leftCaption, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)
             Text(rightCaption, style = Ledger.type.label, color = Ledger.colors.secondary, maxLines = 1)

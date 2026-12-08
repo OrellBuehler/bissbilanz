@@ -234,7 +234,12 @@ fun SettingsScreen(navController: NavController) {
                         navController.navigate("dashboard-layout") { launchSingleTop = true }
                     })
                     LanguageRow()
-                    AppearanceRow(divider = prefs != null)
+                    AppearanceRow()
+                    TodayFigureRow(
+                        prefs = prefs,
+                        onSelect = { viewModel.updateTodayHeroFigure(it) },
+                        divider = prefs != null,
+                    )
                     prefs?.let { p ->
                         FavoriteLoggingRow(
                             mode = p.favoriteMealAssignmentMode,

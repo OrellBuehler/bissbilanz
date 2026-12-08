@@ -51,11 +51,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
+import com.bissbilanz.analytics.todayHero
 import com.bissbilanz.android.R
 import com.bissbilanz.android.chat.ChatDataRefresher
 import com.bissbilanz.android.chat.ViewedDiaryDay
 import com.bissbilanz.android.navigation.LocalBarRoutes
 import com.bissbilanz.android.navigation.LocalLogFood
+import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.navigation.openDestination
 import com.bissbilanz.android.tips.AnchoredTip
 import com.bissbilanz.android.tips.HelpSlugs
@@ -72,7 +74,6 @@ import com.bissbilanz.android.ui.components.DashboardSkeleton
 import com.bissbilanz.android.ui.components.FastingCard
 import com.bissbilanz.android.ui.components.FavoritesQuickLogWidget
 import com.bissbilanz.android.ui.components.HeaderIconAction
-import com.bissbilanz.android.ui.components.HeroNumberBlock
 import com.bissbilanz.android.ui.components.LinkAction
 import com.bissbilanz.android.ui.components.MacroColumn
 import com.bissbilanz.android.ui.components.MacroColumns
@@ -84,6 +85,7 @@ import com.bissbilanz.android.ui.components.RecipeSuggestionsWidget
 import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SleepWidget
 import com.bissbilanz.android.ui.components.SupplementsWidget
+import com.bissbilanz.android.ui.components.TodayHeadline
 import com.bissbilanz.android.ui.components.ToggleRow
 import com.bissbilanz.android.ui.components.TopFoodsWidget
 import com.bissbilanz.android.ui.components.WaterCard
@@ -121,13 +123,13 @@ import kotlinx.datetime.todayIn
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.time.format.TextStyle
-import kotlin.math.abs
 import kotlin.time.Clock
 
 /**
- * Today: the day's calories left as the headline, the four macros as columns, then the
- * user's sections in their chosen order (meals as ledgers, water, activity, notes, fasting
- * and the optional widgets). Logging lives on the bar's "+" and on each meal's own "+".
+ * Today: the big number the todayHeroFigure preference picks (calories left by default), the
+ * four macros as columns, then the user's sections in their chosen order (meals as ledgers,
+ * water, activity, notes, fasting and the optional widgets). Logging lives on the bar's "+"
+ * and on each meal's own "+".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -312,7 +314,16 @@ fun DashboardScreen(navController: NavController) {
                         .padding(horizontal = Dimens.ScreenPadding)
                         .padding(bottom = Dimens.ScreenPadding),
             ) {
-                CaloriesLeft(eaten = totalCalories, goal = effectiveGoals?.calorieGoal ?: DefaultGoals.CALORIES)
+                TodayHeadline(
+                    hero =
+                        todayHero(
+                            mode = prefs?.todayHeroFigure,
+                            eaten = totalCalories,
+                            goal = effectiveGoals?.calorieGoal ?: DefaultGoals.CALORIES,
+                            activityBonus = activityBonus,
+                        ),
+                    onSetGoal = { navController.openDestination(NavTabs.SETTINGS, barRoutes) },
+                )
                 val activity = activityCalories
                 if (activity != null && activity > 0) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -591,29 +602,6 @@ object DashboardTestTags {
 @Composable
 private fun dayEyebrow(date: LocalDate): String =
     if (dayLabel(date) == formatShortDate(date)) date.dayOfWeek.displayName(TextStyle.FULL) else formatHeaderDay(date)
-
-/**
- * The headline: calories left of the day's goal, or by how much it is exceeded (in the
- * destructive colour), with a bar of what is eaten and the eaten and goal figures beneath.
- */
-@Composable
-private fun CaloriesLeft(
-    eaten: Double,
-    goal: Double,
-) {
-    val left = goal - eaten
-    val over = left < 0
-    val figureColor = if (over) Ledger.colors.destructive else Ledger.colors.accent
-    HeroNumberBlock(
-        value = abs(left).formatAsInt(),
-        unit = stringResource(if (over) R.string.dashboard_kcal_over else R.string.dashboard_kcal_left),
-        progress = if (goal > 0) (eaten / goal).toFloat() else 0f,
-        leftCaption = stringResource(R.string.dashboard_kcal_eaten, eaten.formatAsInt()),
-        rightCaption = stringResource(R.string.dashboard_kcal_goal, goal.formatAsInt()),
-        valueColor = figureColor,
-        barColor = figureColor,
-    )
-}
 
 @Composable
 private fun macroColumn(
