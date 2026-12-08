@@ -108,6 +108,17 @@ class WidgetLayoutTest {
     }
 
     @Test
+    fun caloriesLeftRoundEatenAndGoalBeforeSubtractingAsTodayDoes() {
+        val half = CaloriesLeft.of(MacroTotals(1234.5, 0.0, 0.0, 0.0, 0.0), Goals(2000.0, 150.0, 250.0, 70.0, 30.0))
+        val justOver = CaloriesLeft.of(MacroTotals(2000.4, 0.0, 0.0, 0.0, 0.0), Goals(2000.0, 150.0, 250.0, 70.0, 30.0))
+
+        assertEquals("765", half.figure)
+        assertFalse(half.over)
+        assertEquals("0", justOver.figure)
+        assertFalse(justOver.over)
+    }
+
+    @Test
     fun withoutGoalsTheAppsDefaultGoalApplies() {
         assertEquals(2000.0, CaloriesLeft.of(MacroTotals(500.0, 0.0, 0.0, 0.0, 0.0), null).goal)
     }

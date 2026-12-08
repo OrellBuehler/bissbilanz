@@ -276,9 +276,9 @@ private fun List<MdSpan>.annotated(inline: InlineColors): AnnotatedString =
         }
     }
 
-private fun AnnotatedString.Builder.appendWithMonoNumbers(
+internal fun AnnotatedString.Builder.appendWithMonoNumbers(
     text: String,
-    code: Boolean,
+    code: Boolean = false,
 ) {
     if (code) {
         append(text)

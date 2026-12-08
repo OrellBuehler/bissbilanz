@@ -159,6 +159,8 @@ class SettingsViewModel(
         }
     }
 
+    fun updateTodayHeroFigure(value: GenPreferencesUpdate.TodayHeroFigure) = updatePreference(PreferencesUpdate(todayHeroFigure = value))
+
     fun updateWaterGoal(ml: Int) {
         viewModelScope.launch {
             try {

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.bissbilanz.analytics.todayHeroFigure
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.components.CheckboxRow
@@ -174,6 +175,30 @@ internal fun FavoriteLoggingRow(
         selectedLabel = (options.firstOrNull { it.second.value == mode } ?: options.first()).first,
         options = options,
         onSelect = onModeChange,
+        divider = divider,
+    )
+}
+
+@Composable
+internal fun TodayFigureRow(
+    prefs: Preferences?,
+    onSelect: (GenPreferencesUpdate.TodayHeroFigure) -> Unit,
+    divider: Boolean = true,
+) {
+    val options =
+        listOf(
+            stringResource(R.string.settings_today_figure_remaining) to GenPreferencesUpdate.TodayHeroFigure.remaining,
+            stringResource(R.string.settings_today_figure_eaten) to GenPreferencesUpdate.TodayHeroFigure.eaten,
+            stringResource(R.string.settings_today_figure_budget) to GenPreferencesUpdate.TodayHeroFigure.budget,
+        )
+    val selected = todayHeroFigure(prefs?.todayHeroFigure)
+    ChoiceRow(
+        label = stringResource(R.string.settings_today_figure),
+        supportingText = stringResource(R.string.settings_today_figure_desc),
+        selectedLabel = options.first { it.second == selected }.first,
+        options = options,
+        onSelect = onSelect,
+        selected = selected,
         divider = divider,
     )
 }

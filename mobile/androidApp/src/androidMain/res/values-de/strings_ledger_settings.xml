@@ -6,6 +6,11 @@
     <string name="settings_section_analysis">Auswertung</string>
     <string name="settings_section_integrations">Integrationen</string>
     <string name="settings_section_personalization">Personalisierung</string>
+    <string name="settings_today_figure">Große Zahl auf Heute</string>
+    <string name="settings_today_figure_desc">Was die große Zahl oben auf Heute zeigt. Die anderen beiden Werte stehen darunter.</string>
+    <string name="settings_today_figure_remaining">Kalorien übrig</string>
+    <string name="settings_today_figure_eaten">Kalorien gegessen</string>
+    <string name="settings_today_figure_budget">Tagesbudget</string>
     <string name="settings_section_help">Hilfe</string>
     <string name="settings_ai_task_processor_label">Verarbeitung durch</string>
     <string name="settings_activity_credit_label">Anrechnung</string>

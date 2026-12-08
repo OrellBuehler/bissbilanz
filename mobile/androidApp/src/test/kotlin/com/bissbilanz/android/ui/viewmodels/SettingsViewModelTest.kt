@@ -187,6 +187,21 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun choosingTheTodayFigureSendsOnlyThatField() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.updateTodayHeroFigure(PreferencesUpdate.TodayHeroFigure.budget)
+
+            coVerify {
+                prefsRepo.updatePreferences(
+                    PreferencesUpdate(todayHeroFigure = PreferencesUpdate.TodayHeroFigure.budget),
+                    emptySet(),
+                )
+            }
+        }
+
+    @Test
     fun logoutClearsAuthAndMode() =
         runTest {
             appModeManager.setMode(AppMode.SYNCED)

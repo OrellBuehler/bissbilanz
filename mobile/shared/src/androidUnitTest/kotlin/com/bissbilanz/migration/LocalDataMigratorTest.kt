@@ -488,6 +488,7 @@ class LocalDataMigratorTest {
                     biologicalSex = Preferences.BiologicalSex.female,
                     activityGoalAdjustment = true,
                     activityCreditPercent = 60,
+                    todayHeroFigure = "budget",
                     pinnedInsights = listOf("nova-score"),
                     aiTaskProcessor = Preferences.AiTaskProcessor.device,
                     aiTaskProcessorKind = "device",
@@ -504,6 +505,7 @@ class LocalDataMigratorTest {
             assertEquals(PreferencesUpdate.BiologicalSex.female, sent.captured.biologicalSex)
             assertEquals(true, sent.captured.activityGoalAdjustment)
             assertEquals(60, sent.captured.activityCreditPercent)
+            assertEquals(PreferencesUpdate.TodayHeroFigure.budget, sent.captured.todayHeroFigure)
             assertEquals(listOf(PreferencesUpdate.PinnedInsights.novaMinusScore), sent.captured.pinnedInsights)
             assertEquals(PreferencesUpdate.AiTaskProcessor.device, sent.captured.aiTaskProcessor)
             assertEquals(true, sent.captured.aiTaskAutoLog)
@@ -520,6 +522,46 @@ class LocalDataMigratorTest {
             migrator.migrate()
 
             assertNull(sent.captured.biologicalSex)
+        }
+
+    @Test
+    fun migrateLeavesAnUnsetTodayFigureOutOfTheUpdate() =
+        runTest {
+            insertPreferences()
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertNull(sent.captured.todayHeroFigure)
+            assertFalse(json.encodeToString(sent.captured).contains("todayHeroFigure"))
+        }
+
+    @Test
+    fun migrateSendsALocallyChosenTodayFigure() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(todayHeroFigure = "eaten")))
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertEquals(PreferencesUpdate.TodayHeroFigure.eaten, sent.captured.todayHeroFigure)
+        }
+
+    @Test
+    fun migrateLeavesATodayFigureThisBuildDoesNotKnowOutOfTheUpdate() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(todayHeroFigure = "Eaten")))
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertNull(sent.captured.todayHeroFigure)
         }
 
     // -------------------------------------------------------------------------------

@@ -60,7 +60,7 @@ private val MacroRowWidth = 120.dp
  */
 @Composable
 internal fun HeadlinePage(state: WearState) {
-    val left = state.goals.calories - state.totals.calories
+    val left = caloriesLeft(state.totals.calories, state.goals.calories)
     val over = left < 0
     val figureColor = if (over) WearLedger.destructive else WearLedger.accent
     Column(
@@ -68,7 +68,7 @@ internal fun HeadlinePage(state: WearState) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(abs(left).roundToInt().toString(), style = WearType.hero, color = figureColor, maxLines = 1)
+        Text(abs(left).toString(), style = WearType.hero, color = figureColor, maxLines = 1)
         Text(
             wearString(if (over) R.string.kcal_over else R.string.kcal_left),
             style = WearType.unit,
@@ -140,3 +140,12 @@ internal fun progress(
     value: Double,
     goal: Double,
 ): Float = if (goal <= 0) 0f else (value / goal).toFloat().coerceIn(0f, 1f)
+
+/**
+ * Calories left of [goal] the way the phone's Today counts them (analytics/TodayHero.kt): both
+ * rounded half up first, negative when over.
+ */
+internal fun caloriesLeft(
+    eaten: Double,
+    goal: Double,
+): Int = goal.roundToInt() - eaten.roundToInt()
