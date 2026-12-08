@@ -32,8 +32,21 @@
     <string name="insights_meal_regularity_scale_description">Mahlzeitenregelmäßigkeit %1$s von 100</string>
 
     <!-- Nutrient reference values -->
-    <string name="insights_reference_basis_ch">Durchschnitt über Tage mit Daten; Schweizer Referenzwerte (BLV 2022, US-Werte, wo es keinen gibt)</string>
-    <string name="insights_reference_basis_custom">Durchschnitt über Tage mit Daten; deine eigenen Referenzwerte (US-Werte, wo du keinen gesetzt hast)</string>
+    <string name="insights_reference_basis_us">Durchschnitt über Tage mit Daten; EAR/RDA/AI-Referenzen für %1$s</string>
+    <string name="insights_reference_basis_ch">Durchschnitt über Tage mit Daten; Schweizer Referenzwerte (BLV 2022, US-Werte, wo es keinen gibt) für %1$s</string>
+    <string name="insights_reference_basis_custom">Durchschnitt über Tage mit Daten; deine eigenen Referenzwerte (US-Werte, wo du keinen gesetzt hast) für %1$s</string>
+    <string name="insights_sex_male">Männer</string>
+    <string name="insights_sex_female">Frauen</string>
+    <string name="insights_sex_unset">beide Geschlechter</string>
+    <string name="insights_adequacy_uncertain">Unsicher (zwischen EAR und RDA)</string>
+    <string name="insights_adequacy_likely_inadequate">Wahrscheinlich unzureichend (unter EAR)</string>
+    <string name="insights_adequacy_below_recommended">Unter der empfohlenen Zufuhr</string>
+    <string name="insights_adequacy_above_limit">Über der Grenze von %1$s</string>
+    <string name="insights_adequacy_within_custom">Innerhalb deiner Grenze</string>
+    <string name="insights_adequacy_above_custom">Über deiner Grenze</string>
+    <string name="insights_adequacy_days">%1$d T</string>
+    <string name="insights_adequacy_unmeasured">Nicht erfasst (%1$d)</string>
+    <string name="insights_adequacy_unmeasured_hint">Keines deiner protokollierten Lebensmittel enthält Werte dafür — sie sind unbekannt, nicht ausreichend.</string>
     <string name="insights_reference_from_us">US-Wert</string>
     <string name="insights_reference_custom">Dein Wert %1$s</string>
     <string name="insights_adequacy_meets_custom">Erreicht deinen Wert</string>

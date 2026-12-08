@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +57,8 @@ import com.bissbilanz.api.generated.model.PreferencesUpdate as GenPreferencesUpd
 internal fun NutrientReferenceRows(
     prefs: Preferences?,
     onSelectSet: (GenPreferencesUpdate.NutrientReferenceSet) -> Unit,
-    onSaveCustom: (Map<String, Double>?) -> Unit,
+    onPrepareEditor: suspend () -> Unit,
+    onSaveCustom: suspend (Map<String, Double>?) -> Boolean,
 ) {
     val options =
         listOf(
@@ -65,6 +68,8 @@ internal fun NutrientReferenceRows(
         )
     val selected = GenPreferencesUpdate.NutrientReferenceSet.entries.first { it.value == nutrientReferenceSet(prefs?.nutrientReferenceSet) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var preparing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     ChoiceRow(
         label = stringResource(R.string.settings_reference_values),
         supportingText = stringResource(R.string.settings_reference_values_desc),
@@ -89,9 +94,20 @@ internal fun NutrientReferenceRows(
             val count = storedCustomReferences(prefs?.customNutrientReferences).values.count { it != null }
             SettingNavRow(
                 label = stringResource(R.string.settings_custom_references),
-                onClick = { editing = true },
+                onClick = {
+                    scope.launch {
+                        preparing = true
+                        try {
+                            onPrepareEditor()
+                        } finally {
+                            preparing = false
+                        }
+                        editing = true
+                    }
+                },
                 value = stringResource(R.string.settings_custom_references_count, count, REFERENCE_KEYS.size),
                 supportingText = stringResource(R.string.settings_custom_references_desc),
+                busy = preparing,
                 divider = false,
             )
         }
@@ -108,26 +124,44 @@ internal fun NutrientReferenceRows(
     }
 }
 
+internal data class ReferenceDraft(
+    val texts: Map<String, String>,
+    val keepUnknown: Boolean = true,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomReferencesSheet(
     saved: Map<String, Double>?,
     sex: String?,
-    onSave: (Map<String, Double>?) -> Unit,
+    onSave: suspend (Map<String, Double>?) -> Boolean,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var texts by rememberSaveable(stateSaver = ReferenceTextsSaver) { mutableStateOf(referenceTexts(storedCustomReferences(saved))) }
+    var edited by rememberSaveable(stateSaver = ReferenceDraftSaver) { mutableStateOf<ReferenceDraft?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
     LedgerBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         CustomReferencesEditor(
-            texts = texts,
-            onTextsChange = { texts = it },
+            draft = edited ?: ReferenceDraft(referenceTexts(storedCustomReferences(saved))),
+            onDraftChange = {
+                edited = it
+                saveFailed = false
+            },
+            saved = saved,
             sex = sex,
-            onSave = {
-                onSave(it)
-                close()
+            saving = saving,
+            saveFailed = saveFailed,
+            onSave = { payload ->
+                scope.launch {
+                    saving = true
+                    val written = onSave(payload)
+                    saving = false
+                    saveFailed = !written
+                    if (written) close()
+                }
             },
             onClose = close,
         )
@@ -137,13 +171,16 @@ private fun CustomReferencesSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CustomReferencesEditor(
-    texts: Map<String, String>,
-    onTextsChange: (Map<String, String>) -> Unit,
+    draft: ReferenceDraft,
+    onDraftChange: (ReferenceDraft) -> Unit,
+    saved: Map<String, Double>?,
     sex: String?,
     onSave: (Map<String, Double>?) -> Unit,
     onClose: () -> Unit,
+    saving: Boolean = false,
+    saveFailed: Boolean = false,
 ) {
-    val values = REFERENCE_KEYS.associateWith { parseReference(texts[it].orEmpty()) }
+    val values = REFERENCE_KEYS.associateWith { parseReference(draft.texts[it].orEmpty()) }
     val invalidKey = firstInvalidCustomReference(values)
     val invalidMessage =
         invalidKey?.let { key ->
@@ -155,31 +192,38 @@ internal fun CustomReferencesEditor(
                 unit,
             )
         }
-    val payload = if (invalidKey == null) customReferencesPayload(values, sex) else null
+    val known = if (invalidKey == null) customReferencesPayload(values, sex) else null
+    val unknown = if (draft.keepUnknown) saved.orEmpty().filterKeys { it !in REFERENCE_KEYS } else emptyMap()
+    val payload = (known.orEmpty() + unknown).takeIf { it.isNotEmpty() }
+    val error = invalidMessage ?: if (saveFailed) stringResource(R.string.settings_preference_update_failed) else null
     LedgerSheetContent(
         title = stringResource(R.string.settings_custom_references),
         onClose = onClose,
         eyebrow = stringResource(R.string.settings_reference_values),
         bottomBar = {
-            if (invalidMessage != null) {
-                Text(
-                    buildAnnotatedString { appendWithMonoNumbers(invalidMessage) },
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = Ledger.type.label,
-                    color = Ledger.colors.destructive,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.settings_custom_references_count, payload?.size ?: 0, REFERENCE_KEYS.size),
-                    style = Ledger.type.meta,
-                    color = Ledger.colors.secondary,
-                    maxLines = 1,
-                )
+            Box(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    error?.let {
+                        Text(
+                            buildAnnotatedString { appendWithMonoNumbers(it) },
+                            style = Ledger.type.label,
+                            color = Ledger.colors.destructive,
+                        )
+                    }
+                }
+                if (error == null) {
+                    Text(
+                        stringResource(R.string.settings_custom_references_count, known?.size ?: 0, REFERENCE_KEYS.size),
+                        style = Ledger.type.meta,
+                        color = Ledger.colors.secondary,
+                        maxLines = 1,
+                    )
+                }
             }
             PrimaryButton(
                 text = stringResource(R.string.action_save),
                 onClick = { onSave(payload) },
-                enabled = invalidKey == null,
+                enabled = invalidKey == null && !saving,
                 large = true,
                 modifier = Modifier.weight(1f),
             )
@@ -189,13 +233,16 @@ internal fun CustomReferencesEditor(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             LinkAction(
                 stringResource(R.string.settings_custom_references_copy_us),
-                { onTextsChange(referenceTexts(referenceValues("us", sex))) },
+                { onDraftChange(draft.copy(texts = referenceTexts(referenceValues("us", sex)))) },
             )
             LinkAction(
                 stringResource(R.string.settings_custom_references_copy_ch),
-                { onTextsChange(referenceTexts(referenceValues("ch", sex))) },
+                { onDraftChange(draft.copy(texts = referenceTexts(referenceValues("ch", sex)))) },
             )
-            LinkAction(stringResource(R.string.settings_custom_references_clear), { onTextsChange(emptyMap()) })
+            LinkAction(
+                stringResource(R.string.settings_custom_references_clear),
+                { onDraftChange(ReferenceDraft(emptyMap(), keepUnknown = false)) },
+            )
         }
         FormNote(stringResource(R.string.settings_custom_references_fixed), Modifier.padding(bottom = 8.dp))
         RDA_VALUES.forEachIndexed { index, entry ->
@@ -203,8 +250,8 @@ internal fun CustomReferencesEditor(
             val per1000 = entry.per1000Kcal
             NumberFieldRow(
                 label = nutrientDisplayName(key),
-                value = texts[key].orEmpty(),
-                onValueChange = { onTextsChange(texts + (key to it)) },
+                value = draft.texts[key].orEmpty(),
+                onValueChange = { onDraftChange(draft.copy(texts = draft.texts + (key to it))) },
                 suffix = entry.unit,
                 placeholder = if (per1000 == null) referenceValueFor(entry, sex).toEditableString() else null,
                 description =
@@ -224,8 +271,8 @@ private fun parseReference(text: String): Double? = if (text.isBlank()) null els
 private fun referenceTexts(values: Map<String, Double?>): Map<String, String> =
     REFERENCE_KEYS.associateWith { key -> values[key]?.toEditableString().orEmpty() }
 
-private val ReferenceTextsSaver: Saver<Map<String, String>, ArrayList<String>> =
+private val ReferenceDraftSaver: Saver<ReferenceDraft?, ArrayList<String>> =
     Saver(
-        save = { texts -> ArrayList(REFERENCE_KEYS.map { texts[it].orEmpty() }) },
-        restore = { saved -> REFERENCE_KEYS.zip(saved).toMap() },
+        save = { draft -> draft?.let { ArrayList(REFERENCE_KEYS.map { key -> it.texts[key].orEmpty() } + it.keepUnknown.toString()) } },
+        restore = { saved -> ReferenceDraft(REFERENCE_KEYS.zip(saved).toMap(), saved.last().toBoolean()) },
     )

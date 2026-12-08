@@ -1,7 +1,6 @@
 package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
-import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.api.BissbilanzApi
@@ -22,19 +21,24 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -222,7 +226,7 @@ class SettingsViewModelTest {
         runTest {
             val viewModel = createViewModel()
 
-            viewModel.updateCustomNutrientReferences(mapOf("vitaminD" to 20.0))
+            assertTrue(viewModel.saveCustomNutrientReferences(mapOf("vitaminD" to 20.0)))
 
             coVerify {
                 prefsRepo.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("vitaminD" to 20.0)), emptySet())
@@ -234,7 +238,7 @@ class SettingsViewModelTest {
         runTest {
             val viewModel = createViewModel()
 
-            viewModel.updateCustomNutrientReferences(null)
+            assertTrue(viewModel.saveCustomNutrientReferences(null))
 
             coVerify {
                 prefsRepo.updatePreferences(PreferencesUpdate(), setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES))
@@ -242,16 +246,43 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun aFailedCustomReferencesSaveIsReportedAndShown() =
+    fun aFailedCustomReferencesSaveIsReportedAndAnsweredWithFalse() =
         runTest {
             val failure = IllegalStateException("disk full")
             coEvery { prefsRepo.updatePreferences(any(), any()) } throws failure
             val viewModel = createViewModel()
 
-            viewModel.updateCustomNutrientReferences(mapOf("vitaminD" to 20.0))
+            assertFalse(viewModel.saveCustomNutrientReferences(mapOf("vitaminD" to 20.0)))
 
             verify { errorReporter.captureException(failure) }
-            assertEquals(R.string.settings_preference_update_failed, viewModel.snackbarMessage.value?.res)
+            assertNull(viewModel.snackbarMessage.value)
+        }
+
+    @Test
+    fun theCustomEditorWaitsForThePreferencesToLoad() =
+        runTest {
+            val loaded = CompletableDeferred<Unit>()
+            coEvery { prefsRepo.refresh() } coAnswers { loaded.await() }
+            val viewModel = createViewModel()
+
+            val waiting = launch { viewModel.awaitPreferencesRefresh() }
+            runCurrent()
+            assertFalse(waiting.isCompleted)
+            loaded.complete(Unit)
+            waiting.join()
+
+            assertTrue(waiting.isCompleted)
+        }
+
+    @Test
+    fun theCustomEditorOpensWhenThePreferencesCannotLoad() =
+        runTest {
+            coEvery { prefsRepo.refresh() } throws java.io.IOException("offline")
+            val viewModel = createViewModel()
+
+            viewModel.awaitPreferencesRefresh()
+
+            verify { errorReporter.captureException(any<java.io.IOException>()) }
         }
 
     @Test

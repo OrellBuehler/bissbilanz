@@ -318,6 +318,93 @@ class InsightsComputerTest {
         assertClose(10.0 / 30.0, swiss.first { it.rda.nutrientKey == "fiber" }.ratio)
     }
 
+    private fun nutrientDays(
+        vitaminC: Double,
+        sodium: Double,
+    ) = List(10) {
+        DailyNutrientTotals(
+            date = "2024-03-${10 + it}",
+            calories = 2000.0,
+            protein = 100.0,
+            carbs = 250.0,
+            fat = 70.0,
+            fiber = 30.0,
+            omega3 = null,
+            omega6 = null,
+            sodium = sodium,
+            caffeine = null,
+            saturatedFat = null,
+            transFat = null,
+            vitaminC = vitaminC,
+            vitaminD = null,
+            vitaminE = null,
+            alcohol = null,
+            addedSugars = null,
+            omega3Coverage = 0.0,
+            omega6Coverage = 0.0,
+            sodiumCoverage = 1.0,
+            caffeineCoverage = 0.0,
+            saturatedFatCoverage = 0.0,
+            transFatCoverage = 0.0,
+            vitaminCCoverage = 1.0,
+            vitaminDCoverage = 0.0,
+            vitaminECoverage = 0.0,
+            alcoholCoverage = 0.0,
+            addedSugarsCoverage = 0.0,
+        )
+    }
+
+    private fun List<NutrientAdequacyItem>.of(key: String) = first { it.rda.nutrientKey == key }
+
+    @Test
+    fun nutrientAdequacyJudgesAgainstTheUsersSex() {
+        val days = nutrientDays(vitaminC = 100.0, sodium = 1500.0)
+        val swiss = nutrientReferenceTable("ch")
+
+        val woman = computeNutrientAdequacy(days, swiss, "female").of("vitaminC")
+        assertEquals(95.0, woman.assessment.target)
+        assertEquals("likely_adequate", woman.assessment.verdict)
+        assertClose(100.0 / 95.0, woman.ratio)
+        assertClose(100.0, woman.avgIntake)
+
+        val man = computeNutrientAdequacy(days, swiss, "male").of("vitaminC")
+        assertEquals(110.0, man.assessment.target)
+        assertEquals("uncertain", man.assessment.verdict)
+
+        val unset = computeNutrientAdequacy(days, swiss).of("vitaminC")
+        assertEquals("depends_on_sex", unset.assessment.verdict)
+        assertClose(100.0 / 110.0, unset.ratio)
+        assertClose(100.0 / 110.0 * 100.0, unset.assessment.pctLow)
+        assertClose(100.0 / 95.0 * 100.0, unset.assessment.pctHigh)
+    }
+
+    @Test
+    fun nutrientAdequacyReadsSodiumAsACeiling() {
+        val over = computeNutrientAdequacy(nutrientDays(vitaminC = 100.0, sodium = 4000.0), nutrientReferenceTable("ch"), "female")
+        assertEquals("above_limit", over.of("sodium").assessment.verdict)
+        assertClose(2.0, over.of("sodium").ratio)
+
+        val under = computeNutrientAdequacy(nutrientDays(vitaminC = 100.0, sodium = 1500.0), nutrientReferenceTable("ch"), "female")
+        assertEquals("likely_adequate", under.of("sodium").assessment.verdict)
+    }
+
+    @Test
+    fun aWomansCustomValueEqualToHerUsValueKeepsHerUsReference() {
+        val payload = customReferencesPayload(mapOf("vitaminC" to 75.0), "female")
+        val items =
+            computeNutrientAdequacy(nutrientDays(vitaminC = 80.0, sodium = 1500.0), nutrientReferenceTable("custom", payload), "female")
+
+        assertEquals(75.0, items.of("vitaminC").assessment.target)
+        assertEquals("likely_adequate", items.of("vitaminC").assessment.verdict)
+    }
+
+    @Test
+    fun theBundleNamesTheSexItWasComputedFor() {
+        assertEquals("female", computeInsights(input().copy(biologicalSex = "female")).biologicalSex)
+        assertEquals(null, computeInsights(input().copy(biologicalSex = "Female")).biologicalSex)
+        assertEquals(null, computeInsights(input()).biologicalSex)
+    }
+
     @Test
     fun computeInsightsUsesTheInputsReferenceSet() {
         val custom = computeInsights(input().copy(nutrientReferenceSet = "custom", customNutrientReferences = mapOf("sodium" to 1500.0)))

@@ -51,7 +51,7 @@ fun OmegaRatioCard(
         OmegaAdequacyRow("omega3", result.avgOmega3, result.omega3Adequacy, custom("omega3"), divider = result.omega6Adequacy != null)
         OmegaAdequacyRow("omega6", result.avgOmega6, result.omega6Adequacy, custom("omega6"), divider = false)
         InsightGap()
-        if (result.omega3Adequacy?.let { it.targetLow != it.targetHigh } == true) {
+        if (listOfNotNull(result.omega3Adequacy, result.omega6Adequacy).any { it.targetLow != it.targetHigh }) {
             InsightNote(stringResource(R.string.insights_adequacy_set_sex))
             InsightGap(8.dp)
         }

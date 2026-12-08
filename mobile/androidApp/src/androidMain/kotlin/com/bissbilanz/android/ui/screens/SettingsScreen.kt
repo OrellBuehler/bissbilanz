@@ -215,7 +215,8 @@ fun SettingsScreen(navController: NavController) {
                     NutrientReferenceRows(
                         prefs = prefs,
                         onSelectSet = { viewModel.updateNutrientReferenceSet(it) },
-                        onSaveCustom = { viewModel.updateCustomNutrientReferences(it) },
+                        onPrepareEditor = { viewModel.awaitPreferencesRefresh() },
+                        onSaveCustom = { viewModel.saveCustomNutrientReferences(it) },
                     )
                 }
 

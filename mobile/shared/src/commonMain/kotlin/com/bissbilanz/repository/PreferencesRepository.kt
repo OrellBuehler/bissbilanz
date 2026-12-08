@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -104,10 +105,22 @@ class PreferencesRepository(
         if (generation != accountGeneration) return
         _claudeCapability.value = response.claude
         _chatCapability.value = response.claude?.chat ?: _chatCapability.value
-        // A preferences edit still waiting to upload is newer than what the server holds.
-        if (syncQueue.hasPending("preferences")) return
-        withContext(Dispatchers.IO) { cachePreferences(response.preferences) }
+        // Edits still waiting to upload are newer than what the server holds: they are replayed
+        // on top of it, so a pending edit of one setting does not hold back the server's others.
+        val pending = pendingUpdates()
+        val merged = pending.fold(response.preferences) { prefs, (update, cleared) -> applyUpdate(prefs, update, cleared) }
+        withContext(Dispatchers.IO) { cachePreferences(merged) }
     }
+
+    private suspend fun pendingUpdates(): List<Pair<PreferencesUpdate, Set<PreferencesField>>> =
+        syncQueue
+            .all()
+            .filter { it.failedAt == null }
+            .mapNotNull { it.operation as? SyncOperation.UpdatePreferences }
+            .map { op ->
+                json.decodeFromString<PreferencesUpdate>(op.body) to
+                    op.clearedKeys.mapNotNull { key -> PreferencesField.entries.firstOrNull { it.jsonKey == key } }.toSet()
+            }
 
     /**
      * Reports the device's IANA timezone to the server so server-side analytics/MCP

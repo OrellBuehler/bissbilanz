@@ -171,6 +171,8 @@ class InsightsViewModel(
     val referenceSet: StateFlow<String> = _referenceSet.asStateFlow()
     private val _referenceTable = MutableStateFlow(RDA_VALUES)
     val referenceTable: StateFlow<List<RdaEntry>> = _referenceTable.asStateFlow()
+    private val _referenceSex = MutableStateFlow<String?>(null)
+    val referenceSex: StateFlow<String?> = _referenceSex.asStateFlow()
 
     // Sleep results (4)
     private val _foodSleepResult = MutableStateFlow<FoodSleepResult?>(null)
@@ -548,6 +550,7 @@ class InsightsViewModel(
     private fun publishReferences(bundle: InsightsBundle) {
         _referenceSet.value = bundle.nutrientReferenceSet
         _referenceTable.value = bundle.nutrientReferences
+        _referenceSex.value = bundle.biologicalSex
     }
 
     fun loadSleepAnalytics() {

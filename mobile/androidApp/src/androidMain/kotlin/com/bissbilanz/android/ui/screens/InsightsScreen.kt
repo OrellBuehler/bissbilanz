@@ -139,6 +139,7 @@ fun InsightsScreen(
     val sleepLoading by viewModel.sleepLoading.collectAsStateWithLifecycle()
     val referenceSet by viewModel.referenceSet.collectAsStateWithLifecycle()
     val referenceTable by viewModel.referenceTable.collectAsStateWithLifecycle()
+    val referenceSex by viewModel.referenceSex.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -418,7 +419,7 @@ fun InsightsScreen(
                             MealTimingWeightCard(mealTimingSummary)
                             Spacer(Modifier.height(Dimens.CardGap))
                             if (nutrientAdequacyResult.isNotEmpty()) {
-                                NutrientAdequacyCard(nutrientAdequacyResult, nutrientAdequacyDays, referenceSet)
+                                NutrientAdequacyCard(nutrientAdequacyResult, nutrientAdequacyDays, referenceSet, referenceSex)
                             }
                         }
                     }

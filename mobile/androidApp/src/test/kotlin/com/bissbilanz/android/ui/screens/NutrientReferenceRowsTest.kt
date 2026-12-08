@@ -1,6 +1,7 @@
 package com.bissbilanz.android.ui.screens
 
 import android.app.Application
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -22,6 +24,7 @@ import com.bissbilanz.analytics.referenceValues
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.api.generated.model.Preferences
 import com.bissbilanz.api.generated.model.PreferencesUpdate
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,24 +81,38 @@ class NutrientReferenceRowsTest {
         prefs: Preferences?,
         picked: MutableList<PreferencesUpdate.NutrientReferenceSet> = mutableListOf(),
         saved: MutableList<Map<String, Double>?> = mutableListOf(),
-    ) {
+        prepare: suspend () -> Unit = {},
+        saveSucceeds: Boolean = true,
+    ): MutableState<Preferences?> {
+        val state = mutableStateOf(prefs)
         composeTestRule.setContent {
             BissbilanzTheme {
-                NutrientReferenceRows(prefs = prefs, onSelectSet = { picked += it }, onSaveCustom = { saved += listOf(it) })
+                NutrientReferenceRows(
+                    prefs = state.value,
+                    onSelectSet = { picked += it },
+                    onPrepareEditor = prepare,
+                    onSaveCustom = {
+                        saved += listOf(it)
+                        saveSucceeds
+                    },
+                )
             }
         }
+        return state
     }
 
     private fun showEditor(
         sex: String? = null,
         saved: MutableList<Map<String, Double>?>,
+        stored: Map<String, Double>? = null,
     ) {
         composeTestRule.setContent {
             BissbilanzTheme {
-                var texts by remember { mutableStateOf(emptyMap<String, String>()) }
+                var draft by remember { mutableStateOf(ReferenceDraft(emptyMap())) }
                 CustomReferencesEditor(
-                    texts = texts,
-                    onTextsChange = { texts = it },
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    saved = stored,
                     sex = sex,
                     onSave = { saved += listOf(it) },
                     onClose = {},
@@ -150,6 +167,20 @@ class NutrientReferenceRowsTest {
     }
 
     @Test
+    fun theEditorOpensOnlyOnceThePreferencesAreLoaded() {
+        val loaded = CompletableDeferred<Unit>()
+        showRows(preferences("custom"), prepare = { loaded.await() })
+
+        composeTestRule.onNodeWithText("Custom values").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Copy from Switzerland").assertDoesNotExist()
+
+        loaded.complete(Unit)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Copy from Switzerland").assertExists()
+    }
+
+    @Test
     fun theSheetStartsFromTheSavedValuesAndSavesTheEdit() {
         val saved = mutableListOf<Map<String, Double>?>()
         showRows(preferences("custom", mapOf("vitaminD" to 20.0)), saved = saved)
@@ -162,6 +193,65 @@ class NutrientReferenceRowsTest {
 
         assertEquals(listOf<Map<String, Double>?>(mapOf("vitaminD" to 20.0, "iron" to 16.0)), saved)
         composeTestRule.onNodeWithText("Copy from Switzerland").assertDoesNotExist()
+    }
+
+    @Test
+    fun valuesThatArriveBeforeTheFirstEditShowInTheOpenEditor() {
+        val saved = mutableListOf<Map<String, Double>?>()
+        val prefs = showRows(preferences("custom"), saved = saved)
+        composeTestRule.onNodeWithText("Custom values").performClick()
+        composeTestRule.waitForIdle()
+
+        prefs.value = preferences("custom", mapOf("vitaminD" to 20.0, "iron" to 16.0))
+        composeTestRule.waitForIdle()
+        field("Vitamin D").assertTextContains("20")
+        field("Zinc").performTextInput("12")
+        prefs.value = preferences("custom", mapOf("vitaminD" to 25.0))
+        composeTestRule.waitForIdle()
+        field("Vitamin D").assertTextContains("20")
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf<Map<String, Double>?>(mapOf("vitaminD" to 20.0, "iron" to 16.0, "zinc" to 12.0)), saved)
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheSheetOpenWithTheTypedValues() {
+        val saved = mutableListOf<Map<String, Double>?>()
+        showRows(preferences("custom"), saved = saved, saveSucceeds = false)
+        composeTestRule.onNodeWithText("Custom values").performClick()
+        composeTestRule.waitForIdle()
+
+        field("Zinc").performTextInput("12")
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf<Map<String, Double>?>(mapOf("zinc" to 12.0)), saved)
+        composeTestRule.onNodeWithText("Failed to update preference").assertIsDisplayed()
+        field("Zinc").assertTextContains("12")
+    }
+
+    @Test
+    fun valuesForNutrientsThisBuildDoesNotKnowAreSavedUnchanged() {
+        val saved = mutableListOf<Map<String, Double>?>()
+        showEditor(saved = saved, stored = mapOf("zzFutureKey" to 3.5, "vitaminD" to 20.0))
+
+        field("Zinc").performTextInput("12")
+        composeTestRule.onNodeWithText("1 of 31").assertExists()
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertEquals(listOf<Map<String, Double>?>(mapOf("zinc" to 12.0, "zzFutureKey" to 3.5)), saved)
+    }
+
+    @Test
+    fun clearingAllAlsoDropsValuesForUnknownNutrients() {
+        val saved = mutableListOf<Map<String, Double>?>()
+        showEditor(saved = saved, stored = mapOf("zzFutureKey" to 3.5))
+
+        composeTestRule.onNodeWithText("Clear all").performClick()
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertNull(saved.single())
     }
 
     @Test
@@ -207,11 +297,14 @@ class NutrientReferenceRowsTest {
     fun aValueOutOfBoundsDisablesSaveAndExplainsIt() {
         val saved = mutableListOf<Map<String, Double>?>()
         showEditor(saved = saved)
+        val liveRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        composeTestRule.onNode(liveRegion).assertExists()
 
         field("Vitamin D").performTextInput("0")
 
         val message = "Vitamin D: enter an amount above 0, up to 1500 µg."
         composeTestRule.onNodeWithText(message).assertIsDisplayed()
+        composeTestRule.onNode(liveRegion and hasText(message)).assertExists()
         composeTestRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Error, message)).assertExists()
         composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
         composeTestRule.onNodeWithText("Save").performClick()

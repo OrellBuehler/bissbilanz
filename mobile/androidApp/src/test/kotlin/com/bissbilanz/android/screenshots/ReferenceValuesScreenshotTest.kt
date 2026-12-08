@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.screens.CustomReferencesEditor
 import com.bissbilanz.android.ui.screens.NutrientReferenceRows
+import com.bissbilanz.android.ui.screens.ReferenceDraft
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
@@ -85,18 +86,26 @@ class ReferenceValuesScreenshotTest(
 
     @Composable
     private fun editor(texts: Map<String, String>) {
-        CustomReferencesEditor(texts = texts, onTextsChange = {}, sex = "female", onSave = {}, onClose = {})
+        CustomReferencesEditor(
+            draft = ReferenceDraft(texts),
+            onDraftChange = {},
+            saved = null,
+            sex = "female",
+            onSave = {},
+            onClose = {},
+        )
     }
 
     @Test
     fun rows() =
         capture("settings_reference_values") {
-            NutrientReferenceRows(preferences("ch"), onSelectSet = {}, onSaveCustom = {})
+            NutrientReferenceRows(preferences("ch"), onSelectSet = {}, onPrepareEditor = {}, onSaveCustom = { true })
             Spacer(Modifier.height(32.dp))
             NutrientReferenceRows(
                 preferences("custom", mapOf("vitaminD" to 20.0, "iron" to 16.0, "sodium" to 2000.0)),
                 onSelectSet = {},
-                onSaveCustom = {},
+                onPrepareEditor = {},
+                onSaveCustom = { true },
             )
         }
 

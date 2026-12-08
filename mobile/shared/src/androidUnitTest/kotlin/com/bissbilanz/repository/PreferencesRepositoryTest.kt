@@ -451,6 +451,82 @@ class PreferencesRepositoryTest {
             assertEquals("UTC", cached()?.timeZone)
         }
 
+    private fun serverWithCustomValues(custom: Map<String, Double>) {
+        coEvery { api.getPreferencesResponse() } returns
+            PreferencesResponse(
+                TestFixtures.preferences().copy(nutrientReferenceSet = "ch", customNutrientReferences = custom, timeZone = "Europe/Zurich"),
+            )
+    }
+
+    @Test
+    fun refreshDeliversTheServersCustomValuesWhileAChosenSetWaitsToUpload() =
+        runTest {
+            db.userDataDatabaseQueries.insertPreferences(json.encodeToString(TestFixtures.preferences()))
+            repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom))
+            serverWithCustomValues(mapOf("vitaminD" to 20.0, "iron" to 16.0))
+
+            repository.refresh()
+
+            assertEquals("custom", cached()?.nutrientReferenceSet)
+            assertEquals(mapOf("vitaminD" to 20.0, "iron" to 16.0), cached()?.customNutrientReferences)
+            assertEquals("Europe/Zurich", cached()?.timeZone)
+        }
+
+    @Test
+    fun refreshKeepsQueuedCustomValuesOverTheServers() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("zinc" to 12.0)))
+            serverWithCustomValues(mapOf("vitaminD" to 20.0))
+
+            repository.refresh()
+
+            assertEquals(mapOf("zinc" to 12.0), cached()?.customNutrientReferences)
+            assertEquals("ch", cached()?.nutrientReferenceSet)
+        }
+
+    @Test
+    fun refreshKeepsAQueuedClearOfTheCustomValues() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(), cleared = setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES))
+            serverWithCustomValues(mapOf("vitaminD" to 20.0))
+
+            repository.refresh()
+
+            assertNull(cached()?.customNutrientReferences)
+        }
+
+    @Test
+    fun refreshReplaysQueuedEditsInTheOrderTheyWereMade() =
+        runTest {
+            repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom))
+            repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.us))
+            serverWithCustomValues(mapOf("vitaminD" to 20.0))
+
+            repository.refresh()
+
+            assertEquals("us", cached()?.nutrientReferenceSet)
+        }
+
+    @Test
+    fun aCustomValueAddedAfterTheUpgradeKeepsTheOnesSetOnTheWeb() =
+        runTest {
+            db.userDataDatabaseQueries.insertPreferences(json.encodeToString(TestFixtures.preferences()))
+            repository.updatePreferences(PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom))
+            serverWithCustomValues(mapOf("vitaminD" to 20.0, "iron" to 16.0))
+            repository.refresh()
+
+            val seeded =
+                repository
+                    .preferences()
+                    .first()
+                    ?.customNutrientReferences
+                    .orEmpty()
+            repository.updatePreferences(PreferencesUpdate(customNutrientReferences = seeded + ("zinc" to 12.0)))
+
+            val op = syncQueue.drain().last().operation as SyncOperation.UpdatePreferences
+            assertEquals("""{"customNutrientReferences":{"vitaminD":20.0,"iron":16.0,"zinc":12.0}}""", op.body)
+        }
+
     @Test
     fun firstUpdateWithoutCachedPreferencesShowsEveryNutrient() =
         runTest {

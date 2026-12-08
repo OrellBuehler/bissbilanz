@@ -335,6 +335,19 @@ class InsightsViewModelTest {
         }
 
     @Test
+    fun theAdequacyCardIsToldTheSexItsResultWasComputedFor() =
+        runTest {
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } returns
+                computeInsights(emptyRangeInput().copy(biologicalSex = "female"))
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithReferences("ch")))
+            assertNull(viewModel.referenceSex.value)
+
+            viewModel.selectTab(2)
+
+            assertEquals("female", viewModel.referenceSex.value)
+        }
+
+    @Test
     fun editingCustomValuesWhileAnotherSetIsActiveDoesNotRecompute() =
         runTest {
             val preferences = MutableStateFlow<Preferences?>(preferencesWithReferences("ch"))

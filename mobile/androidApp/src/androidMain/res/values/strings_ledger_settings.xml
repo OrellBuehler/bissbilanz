@@ -36,7 +36,7 @@
     <string name="settings_custom_references_copy_us">Copy from US</string>
     <string name="settings_custom_references_copy_ch">Copy from Switzerland</string>
     <string name="settings_custom_references_clear">Clear all</string>
-    <string name="settings_custom_references_fixed">Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads as below your value, never as likely inadequate. Your fiber or sodium goal takes precedence on Nutrient Adequacy.</string>
+    <string name="settings_custom_references_fixed">Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads as below your value, never as likely inadequate.</string>
     <string name="settings_custom_references_per_energy">Empty: %1$s %2$s per 1000 kcal eaten</string>
     <string name="settings_custom_references_invalid">%1$s: enter an amount above 0, up to %2$s %3$s.</string>
     <string name="settings_custom_references_count">%1$d of %2$d</string>
