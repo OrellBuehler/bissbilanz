@@ -160,4 +160,8 @@ struct NutrientReferenceDraft: Equatable {
     func payload(sex: String?) -> [String: Double]? {
         NutrientReferenceValues.payload(values, sex: sex, unknown: unknown)
     }
+
+    func following(saved: [String: Double]?, untouched: NutrientReferenceDraft) -> NutrientReferenceDraft? {
+        self == untouched ? NutrientReferenceDraft(saved: saved) : nil
+    }
 }

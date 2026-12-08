@@ -76,12 +76,14 @@ final class PreferencesRepository {
     func refresh() async throws {
         guard !appMode.isLocal else { return }
         let response = try await api.getPreferencesResponse()
-        let prefs = response.preferences
         storeCapability(response.claude)
-        // Singleton row — a queued updatePreferences carries no affectedId, so
-        // presence is the only guard available (see GoalsRepository.refresh).
-        guard !syncManager.hasPending(table: "preferences") else { return }
-        upsert(prefs)
+        // Edits still waiting to upload are newer than the server's copy: they
+        // are replayed on top of it, so a pending edit of one setting does not
+        // hold back the server's others.
+        let merged = syncManager.pendingPreferenceUpdates().reduce(response.preferences) { current, update in
+            Self.applying(update, to: current)
+        }
+        upsert(merged)
         save()
     }
 
@@ -97,7 +99,19 @@ final class PreferencesRepository {
 
     @discardableResult
     func update(_ update: PreferencesUpdate) async throws -> Preferences {
-        let current = preferences() ?? .defaults
+        let patch = Self.patch(of: update)
+        let merged = Self.merged(preferences() ?? .defaults, patch: patch, update: update)
+        upsert(merged)
+        save(refreshingWidgets: Self.affectsWidgets(patch))
+        syncManager.enqueue(.updatePreferences(body: update))
+        return merged
+    }
+
+    private static func applying(_ update: PreferencesUpdate, to current: Preferences) -> Preferences {
+        merged(current, patch: patch(of: update), update: update)
+    }
+
+    private static func patch(of update: PreferencesUpdate) -> [String: Any] {
         var patch = (try? JSONPatch.dictionary(of: update)) ?? [:]
         // The server fans the legacy toggle out to the three split ones; do the
         // same for the local copy so an older caller still takes effect.
@@ -107,15 +121,20 @@ final class PreferencesRepository {
             patch["showActivityWidget"] = legacy
             patch["showNotesWidget"] = legacy
         }
+        return patch
+    }
+
+    private static func merged(
+        _ current: Preferences,
+        patch: [String: Any],
+        update: PreferencesUpdate
+    ) -> Preferences {
         var merged = (try? JSONPatch.merged(Preferences.self, base: current, patch: patch)) ?? current
         if let processor = update.aiTaskProcessor {
             merged.aiTaskProcessorKind = processor
             merged.aiTaskProcessor = Preferences.legacyAiTaskProcessor(forKind: processor)
         }
         merged.showDayPropertiesWidget = merged.showWaterWidget || merged.showActivityWidget || merged.showNotesWidget
-        upsert(merged)
-        save(refreshingWidgets: Self.affectsWidgets(patch))
-        syncManager.enqueue(.updatePreferences(body: update))
         return merged
     }
 

@@ -40,7 +40,8 @@ struct WeightInsightsTab: View {
         NutrientAdequacyCard(
             items: bundle.nutrientAdequacy,
             days: Int(bundle.nutrientAdequacyDays),
-            references: references
+            references: references,
+            biologicalSex: bundle.biologicalSex
         )
     }
 }

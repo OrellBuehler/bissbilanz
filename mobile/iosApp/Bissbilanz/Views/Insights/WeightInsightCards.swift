@@ -389,6 +389,7 @@ struct NutrientAdequacyCard: View {
     /// Days in the range with food logged.
     let days: Int
     let references: NutrientReferenceBasis
+    let biologicalSex: String?
 
     /// Below the normal 7 days but at or above the rough floor: shown as a rough estimate.
     private var isRough: Bool {
@@ -409,62 +410,102 @@ struct NutrientAdequacyCard: View {
                     message: L10n.insightsNeedsFoodDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS))
                 )
             } else {
-                NutrientAdequacyBody(items: items, references: references)
+                NutrientAdequacyBody(items: items, references: references, biologicalSex: biologicalSex)
                 if isRough { InsightRoughNote(text: L10n.insightsRoughDays(days)) }
             }
         }
     }
 }
 
-/// How many nutrients reach 80% of their recommended intake as the figure,
-/// then each nutrient with its share as a bar; under 80% in the warning tone,
-/// under half in the destructive one.
+/// How many measured nutrients are likely adequate as the figure, then each
+/// with its share of the reference as a bar, the verdict, the average intake
+/// and the days it was measured on; nutrients nothing measured are listed
+/// apart, since unknown is not adequate.
 private struct NutrientAdequacyBody: View {
     let items: [NutrientAdequacyItem]
     let references: NutrientReferenceBasis
+    let biologicalSex: String?
 
-    private static let adequate = 0.8
-    private static let low = 0.5
-
-    private var basis: String {
-        switch references.set {
-        case .us: L10n.ledgerInsightsReferenceBasisUs(sex: L10n.analyticsSexUnset)
-        case .ch: L10n.ledgerInsightsReferenceBasisCh(sex: L10n.analyticsSexUnset)
-        case .custom: L10n.ledgerInsightsReferenceBasisCustom(sex: L10n.analyticsSexUnset)
+    var body: some View {
+        let measured = items.filter { $0.coveredDays > 0 }
+        let unmeasured = items.filter { $0.coveredDays == 0 }
+        VStack(alignment: .leading, spacing: 10) {
+            if !measured.isEmpty {
+                let adequate = measured.count { $0.assessment.verdict == "likely_adequate" }
+                InsightHeadline(value: "\(adequate)/\(measured.count)", caption: L10n.ledgerInsightsAdequacyLabel)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(measured, id: \.rda.nutrientKey) { item in
+                        NutrientAdequacyRow(item: item, set: references.set)
+                    }
+                }
+                .ledgerHidingLastDivider()
+            }
+            if !unmeasured.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.analyticsAdequacyUnmeasured(unmeasured.count))
+                        .ledgerType(.eyebrow)
+                        .foregroundStyle(Ledger.secondary)
+                    InsightFootnote(
+                        text: unmeasured.map { nutrientDisplayName($0.rda.nutrientKey) }.joined(separator: ", ")
+                    )
+                    InsightFootnote(text: L10n.analyticsAdequacyUnmeasuredHint)
+                }
+                .padding(.top, 4)
+            }
+            InsightFootnote(text: NutrientAdequacyText.basis(set: references.set, sex: biologicalSex))
+            if biologicalSex == nil {
+                InsightFootnote(text: L10n.insightsAdequacySetSex)
+            }
         }
     }
+}
 
-    private func caption(_ item: NutrientAdequacyItem) -> String? {
-        guard references.set != .us, NutrientReferenceSet(stored: item.rda.source) == .us else { return nil }
-        return L10n.ledgerInsightsReferenceFromUs
+private struct NutrientAdequacyRow: View {
+    let item: NutrientAdequacyItem
+    let set: NutrientReferenceSet
+
+    private var assessment: AdequacyAssessment {
+        item.assessment
+    }
+
+    private var caption: String {
+        let label = NutrientAdequacyText.label(
+            verdict: assessment.verdict,
+            type: assessment.type,
+            source: NutrientReferenceSet(stored: item.rda.source),
+            set: set,
+            limit: NutrientAdequacyText.limit(target: assessment.target, unit: item.rda.unit)
+        )
+        return NutrientAdequacyText.caption(
+            label: label,
+            avgIntake: item.avgIntake,
+            unit: item.rda.unit,
+            days: Int(item.coveredDays)
+        )
+    }
+
+    private var tone: Color {
+        switch assessment.verdict {
+        case "likely_adequate": Ledger.ink
+        case "uncertain", "depends_on_sex", "above_limit": Ledger.warning
+        case "likely_inadequate": Ledger.destructive
+        default: Ledger.secondary
+        }
     }
 
     var body: some View {
-        let adequateCount = items.count { $0.ratio >= Self.adequate }
-        VStack(alignment: .leading, spacing: 10) {
-            InsightHeadline(value: "\(adequateCount)/\(items.count)", caption: L10n.ledgerInsightAdequacyFigure)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(items, id: \.rda.nutrientKey) { item in
-                    InsightBarRow(
-                        label: nutrientDisplayName(item.rda.nutrientKey),
-                        value: "\((item.ratio * 100).rounded0)%",
-                        progress: min(max(item.ratio, 0), 1),
-                        valueColor: Self.tint(item.ratio),
-                        caption: caption(item),
-                        captionType: .label
-                    )
-                }
-            }
-            .ledgerHidingLastDivider()
-            InsightFootnote(text: basis)
-        }
-    }
-
-    private static func tint(_ ratio: Double) -> Color {
-        switch ratio {
-        case ..<low: Ledger.destructive
-        case ..<adequate: Ledger.warning
-        default: Ledger.ink
-        }
+        InsightBarRow(
+            label: nutrientDisplayName(item.rda.nutrientKey),
+            value: NutrientAdequacyText.percent(
+                pct: assessment.pct,
+                low: assessment.pctLow,
+                high: assessment.pctHigh
+            ),
+            progress: min(max(assessment.pct, 0), 100) / 100,
+            tint: assessment.verdict == "no_conclusion" ? Ledger.tertiary : Ledger.ink,
+            valueColor: tone,
+            caption: caption,
+            captionType: .label
+        )
     }
 }

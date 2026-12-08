@@ -149,4 +149,69 @@ struct NutrientReferenceTests {
         #expect(draft.unknown.isEmpty)
         #expect(draft.payload(sex: "female") == nil)
     }
+
+    @Test("The open editor follows the saved values until the first edit")
+    func draftFollowsSavedValues() {
+        let untouched = NutrientReferenceDraft(saved: nil)
+        let fresh = untouched.following(saved: ["iron": 15, "zzFutureKey": 1], untouched: untouched)
+        #expect(fresh?.texts == ["iron": "15"])
+        #expect(fresh?.unknown == ["zzFutureKey": 1])
+
+        var edited = untouched
+        edited.texts["zinc"] = "12"
+        #expect(edited.following(saved: ["iron": 15], untouched: untouched) == nil)
+    }
+
+    @Test("An adequacy row reads its verdict as the web's adequacyRowLabel does")
+    func adequacyLabels() {
+        func label(
+            _ verdict: String,
+            _ type: String,
+            _ source: NutrientReferenceSet,
+            _ set: NutrientReferenceSet
+        ) -> String {
+            NutrientAdequacyText.label(verdict: verdict, type: type, source: source, set: set, limit: "2300 mg")
+        }
+
+        #expect(label("likely_adequate", "rda", .custom, .custom) == L10n.ledgerInsightsAdequacyMeetsCustom)
+        #expect(label("likely_adequate", "cdrr", .custom, .custom) == L10n.ledgerInsightsAdequacyWithinCustom)
+        #expect(label("no_conclusion", "ai", .custom, .custom) == L10n.ledgerInsightsAdequacyBelowCustom)
+        #expect(label("above_limit", "cdrr", .custom, .custom) == L10n.ledgerInsightsAdequacyAboveCustom)
+
+        #expect(label("uncertain", "rda", .ch, .ch) == L10n.ledgerInsightsAdequacyBelowRecommended)
+        #expect(label("uncertain", "rda", .us, .us) == L10n.analyticsAdequacyUncertain)
+        #expect(label("likely_inadequate", "rda", .us, .us) == L10n.analyticsAdequacyLikelyInadequate)
+        #expect(label("depends_on_sex", "rda", .ch, .ch) == L10n.insightsAdequacyDependsOnSex)
+        #expect(label("above_limit", "cdrr", .us, .us) == L10n.ledgerInsightsAdequacyAboveLimitValue("2300 mg"))
+        #expect(label("zz_future", "ai", .us, .us) == L10n.insightsAdequacyNoConclusion)
+
+        let fromUs = "\(L10n.insightsAdequacyLikelyAdequate) · \(L10n.ledgerInsightsReferenceFromUs)"
+        #expect(label("likely_adequate", "ai", .us, .ch) == fromUs)
+        #expect(label("likely_adequate", "ai", .us, .custom) == fromUs)
+        #expect(label("likely_adequate", "ai", .us, .us) == L10n.insightsAdequacyLikelyAdequate)
+        #expect(label("likely_adequate", "ai", .ch, .ch) == L10n.insightsAdequacyLikelyAdequate)
+    }
+
+    @Test("An adequacy row shows a range while the sex is unset, its intake and the measured days")
+    func adequacyFigures() {
+        #expect(NutrientAdequacyText.percent(pct: 56.2, low: 56.2, high: 56.2) == "56%")
+        #expect(NutrientAdequacyText.percent(pct: 60.4, low: 60.4, high: 80) == "60\u{2013}80%")
+        #expect(NutrientAdequacyText.percent(pct: 99.6, low: 99.6, high: 100.4) == "100%")
+
+        #expect(
+            NutrientAdequacyText.caption(label: "Likely adequate", avgIntake: 1118.44, unit: "mg", days: 30)
+                == "Likely adequate · \(MacroFormat.editable(1118.4)) mg · \(L10n.analyticsAdequacyDays(30))"
+        )
+        #expect(NutrientAdequacyText.limit(target: 2300, unit: "mg") == "2300 mg")
+
+        #expect(
+            NutrientAdequacyText.basis(set: .ch, sex: "female")
+                == L10n.ledgerInsightsReferenceBasisCh(sex: L10n.analyticsSexFemale)
+        )
+        #expect(NutrientAdequacyText.basis(set: .us, sex: "male") == L10n.analyticsRdaBasis(sex: L10n.analyticsSexMale))
+        #expect(
+            NutrientAdequacyText.basis(set: .custom, sex: nil)
+                == L10n.ledgerInsightsReferenceBasisCustom(sex: L10n.analyticsSexUnset)
+        )
+    }
 }

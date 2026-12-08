@@ -2080,6 +2080,42 @@ struct RepositoryTests {
         #expect(second.count == 1)
     }
 
+    @Test("A refresh replays queued preference edits over the server's copy instead of skipping it")
+    func preferencesRefreshReplaysPendingEdits() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        harness.stub("GET", "/api/preferences", json: """
+        {"preferences": {
+            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+            "showSleepWidget": true, "widgetOrder": [], "startPage": "insights", "favoriteTapAction": "instant",
+            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": [], "nutrientReferenceSet": "us",
+            "customNutrientReferences": {"iron": 15, "vitaminD": 20}, "biologicalSex": "female"
+        }}
+        """)
+
+        var choose = PreferencesUpdate()
+        choose.nutrientReferenceSet = NutrientReferenceSet.custom.rawValue
+        _ = try await repo.update(choose)
+        try await repo.refresh()
+
+        let refreshed = try #require(repo.preferences())
+        #expect(refreshed.nutrientReferenceSet == "custom")
+        #expect(refreshed.customNutrientReferences == ["iron": 15, "vitaminD": 20])
+        #expect(refreshed.startPage == "insights")
+        #expect(refreshed.biologicalSex == "female")
+
+        var clear = PreferencesUpdate()
+        clear.customNutrientReferences = .some(nil)
+        _ = try await repo.update(clear)
+        try await repo.refresh()
+
+        let cleared = try #require(repo.preferences())
+        #expect(cleared.customNutrientReferences == nil)
+        #expect(cleared.nutrientReferenceSet == "custom")
+        #expect(harness.syncManager.pendingPreferenceUpdates().count == 2)
+    }
+
     @Test("Reference values work on the device in Local mode")
     func preferencesNutrientReferencesLocalMode() async throws {
         let harness = try RepositoryHarness(mode: .local)

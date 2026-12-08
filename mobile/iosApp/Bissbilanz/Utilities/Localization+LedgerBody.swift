@@ -237,10 +237,6 @@ extension L10n {
         )
     }
 
-    static var ledgerInsightAdequacyFigure: String {
-        localized("ledger_insight_adequacy_figure", en: "nutrients at 80% or more", de: "Nährstoffe bei 80% oder mehr")
-    }
-
     // MARK: - Insights: sleep
 
     static func ledgerInsightSleepQualityScale(_ quality: String) -> String {

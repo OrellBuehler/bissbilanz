@@ -69,8 +69,10 @@ extension L10n {
     static var ledgerSettingsCustomReferencesFixed: String {
         localized(
             "ledger_settings_custom_references_fixed",
-            en: "Your value is a fixed daily target: it does not scale with the energy you eat.",
-            de: "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an."
+            en: "Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads "
+                + "as below your value, never as likely inadequate.",
+            de: "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an, und darunter "
+                + "heisst es „Unter deinem Wert“, nie „Wahrscheinlich unzureichend“."
         )
     }
 
@@ -94,11 +96,11 @@ extension L10n {
         localized("ledger_settings_count_of", en: "\(count) of \(total)", de: "\(count) von \(total)")
     }
 
-    static func ledgerInsightsReferenceBasisUs(sex: String) -> String {
+    static func analyticsRdaBasis(sex: String) -> String {
         localized(
-            "ledger_insights_reference_basis_us",
-            en: "Averages over days with data; RDA/AI references for \(sex)",
-            de: "Durchschnitt über Tage mit Daten; RDA/AI-Referenzen für \(sex)"
+            "analytics_rda_basis",
+            en: "Averages over days with data; EAR/RDA/AI references for \(sex)",
+            de: "Durchschnitt über Tage mit Daten; EAR/RDA/AI-Referenzen für \(sex)"
         )
     }
 
@@ -123,6 +125,80 @@ extension L10n {
 
     static var analyticsSexUnset: String {
         localized("analytics_sex_unset", en: "both sexes", de: "beide Geschlechter")
+    }
+
+    static var analyticsSexMale: String {
+        localized("analytics_sex_male", en: "men", de: "Männer")
+    }
+
+    static var analyticsSexFemale: String {
+        localized("analytics_sex_female", en: "women", de: "Frauen")
+    }
+
+    static var ledgerInsightsAdequacyLabel: String {
+        localized(
+            "ledger_insights_adequacy_label",
+            en: "nutrients likely adequate",
+            de: "Nährstoffe wahrscheinlich ausreichend"
+        )
+    }
+
+    static var analyticsAdequacyUncertain: String {
+        localized(
+            "analytics_adequacy_uncertain",
+            en: "Uncertain (between EAR and RDA)",
+            de: "Unsicher (zwischen EAR und RDA)"
+        )
+    }
+
+    static var analyticsAdequacyLikelyInadequate: String {
+        localized(
+            "analytics_adequacy_likely_inadequate",
+            en: "Likely inadequate (below EAR)",
+            de: "Wahrscheinlich unzureichend (unter EAR)"
+        )
+    }
+
+    static func ledgerInsightsAdequacyAboveLimitValue(_ amount: String) -> String {
+        localized(
+            "ledger_insights_adequacy_above_limit_value",
+            en: "Above the \(amount) limit",
+            de: "Über der Grenze von \(amount)"
+        )
+    }
+
+    static var ledgerInsightsAdequacyBelowRecommended: String {
+        localized(
+            "ledger_insights_adequacy_below_recommended",
+            en: "Below the recommended intake",
+            de: "Unter der empfohlenen Zufuhr"
+        )
+    }
+
+    static var ledgerInsightsAdequacyWithinCustom: String {
+        localized("ledger_insights_adequacy_within_custom", en: "Within your limit", de: "Innerhalb deiner Grenze")
+    }
+
+    static var ledgerInsightsAdequacyAboveCustom: String {
+        localized("ledger_insights_adequacy_above_custom", en: "Above your limit", de: "Über deiner Grenze")
+    }
+
+    static func analyticsAdequacyDays(_ days: Int) -> String {
+        localized("analytics_adequacy_days", en: "\(days) d", de: "\(days) T")
+    }
+
+    static func analyticsAdequacyUnmeasured(_ count: Int) -> String {
+        localized("analytics_adequacy_unmeasured", en: "Not tracked (\(count))", de: "Nicht erfasst (\(count))")
+    }
+
+    static var analyticsAdequacyUnmeasuredHint: String {
+        localized(
+            "analytics_adequacy_unmeasured_hint",
+            en: "No food you logged carries a value for these, so nothing can be said about them \u{2014} they are "
+                + "unknown, not adequate.",
+            de: "Keines deiner protokollierten Lebensmittel enthält Werte dafür \u{2014} sie sind unbekannt, nicht "
+                + "ausreichend."
+        )
     }
 
     static var ledgerInsightsReferenceFromUs: String {

@@ -202,6 +202,18 @@ final class SyncManager {
         return (logged, unlogged)
     }
 
+    func pendingPreferenceUpdates() -> [PreferencesUpdate] {
+        let table = "preferences"
+        let descriptor = FetchDescriptor<PendingSyncOperation>(
+            predicate: #Predicate { $0.affectedTable == table && $0.failedAt == nil },
+            sortBy: [SortDescriptor(\.seq)]
+        )
+        return ((try? context.fetch(descriptor)) ?? []).compactMap { row in
+            guard case let .updatePreferences(body)? = row.operation() else { return nil }
+            return body
+        }
+    }
+
     /// Queued rows touching (table, id) in FIFO order — the coalescing lookup.
     func queuedOperations(table: String, affectedId: String) -> [PendingSyncOperation] {
         let descriptor = FetchDescriptor<PendingSyncOperation>(

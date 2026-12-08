@@ -103,4 +103,38 @@ struct NutrientReferenceBridgeTests {
         let unknown = try bundle("CH", ["sodium": 1500])
         #expect(unknown.sodiumWeight.ceilingMg == 2300)
     }
+
+    @Test("Nutrient adequacy is judged for the bundle's sex, both sexes while it is unset")
+    func adequacyFollowsTheSex() throws {
+        let harness = try RepositoryHarness(mode: .local)
+        try harness.context.insert(LocalEntry(entry: harness.entry(id: "e1", date: "2026-06-01"), date: "2026-06-01"))
+        try harness.context.save()
+
+        func vitaminC(_ sex: String?) throws -> (InsightsBundle, AdequacyAssessment) {
+            let bundle = try #require(LocalInsights.compute(
+                context: harness.context,
+                startDate: "2026-05-03",
+                endDate: "2026-06-01",
+                biologicalSex: sex,
+                nutrientReferenceSet: nil,
+                customNutrientReferences: nil,
+                timeZoneId: "Europe/Zurich"
+            ))
+            let item = try #require(bundle.nutrientAdequacy.first { $0.rda.nutrientKey == "vitaminC" })
+            return (bundle, item.assessment)
+        }
+
+        let (female, femaleC) = try vitaminC("female")
+        #expect(female.biologicalSex == "female")
+        #expect(femaleC.target == 75)
+        #expect(femaleC.targetLow == femaleC.targetHigh)
+
+        let (unset, unsetC) = try vitaminC(nil)
+        #expect(unset.biologicalSex == nil)
+        #expect(unsetC.targetLow == 75)
+        #expect(unsetC.targetHigh == 90)
+
+        let (other, _) = try vitaminC("x")
+        #expect(other.biologicalSex == nil)
+    }
 }

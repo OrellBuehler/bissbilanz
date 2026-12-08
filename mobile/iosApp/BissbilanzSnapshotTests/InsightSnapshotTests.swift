@@ -17,12 +17,17 @@ extension SnapshotTests {
         }
 
         @Test func custom() async throws {
-            try await snapshotCards(set: "custom", custom: ["omega3": 2, "sodium": 1500, "vitaminC": 120])
+            try await snapshotCards(
+                set: "custom",
+                custom: ["omega3": 2, "sodium": 1500, "vitaminC": 120],
+                sex: "female"
+            )
         }
 
         private func snapshotCards(
             set: String,
             custom: [String: Double]?,
+            sex: String? = nil,
             locale: AppLocale = .en,
             fileID: StaticString = #fileID,
             filePath: StaticString = #filePath,
@@ -37,18 +42,19 @@ extension SnapshotTests {
                 context: app.container.mainContext,
                 startDate: "2026-05-12",
                 endDate: "2026-06-10",
-                biologicalSex: nil,
+                biologicalSex: sex,
                 nutrientReferenceSet: set,
                 customNutrientReferences: custom
             ))
-            let references = NutrientReferenceBasis(set: set, custom: custom, sex: nil)
+            let references = NutrientReferenceBasis(set: set, custom: custom, sex: sex)
             let cards = VStack(alignment: .leading, spacing: 22) {
                 OmegaRatioCard(result: bundle.omega, references: references)
                 SodiumWeightCard(result: bundle.sodiumWeight, rangeDays: 30)
                 NutrientAdequacyCard(
                     items: bundle.nutrientAdequacy,
                     days: Int(bundle.nutrientAdequacyDays),
-                    references: references
+                    references: references,
+                    biologicalSex: bundle.biologicalSex
                 )
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)

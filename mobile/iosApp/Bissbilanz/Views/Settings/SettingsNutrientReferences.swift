@@ -101,15 +101,16 @@ struct NutrientReferenceEditor: View {
     @Binding var preferences: Preferences
 
     @State private var draft: NutrientReferenceDraft
+    @State private var untouched: NutrientReferenceDraft
     @State private var isSaving = false
 
     private let fields: [NutrientReferenceField]
 
     init(preferences: Binding<Preferences>, draft: NutrientReferenceDraft? = nil) {
         _preferences = preferences
-        _draft = State(
-            initialValue: draft ?? NutrientReferenceDraft(saved: preferences.wrappedValue.customNutrientReferences)
-        )
+        let initial = draft ?? NutrientReferenceDraft(saved: preferences.wrappedValue.customNutrientReferences)
+        _draft = State(initialValue: initial)
+        _untouched = State(initialValue: initial)
         fields = NutrientReferenceValues.fields(sex: preferences.wrappedValue.biologicalSex)
     }
 
@@ -155,6 +156,11 @@ struct NutrientReferenceEditor: View {
             .onChange(of: invalid?.key) { _, key in
                 guard let key, let field = fields.first(where: { $0.key == key }) else { return }
                 AccessibilityNotification.Announcement(NutrientReferenceEditorBar.message(field)).post()
+            }
+            .onChange(of: preferences.customNutrientReferences) { _, saved in
+                guard let fresh = draft.following(saved: saved, untouched: untouched) else { return }
+                draft = fresh
+                untouched = fresh
             }
         }
     }
