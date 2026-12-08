@@ -1343,7 +1343,6 @@
     <string name="insights_sodium_correlation_label">correlation (sodium vs weight)</string>
     <string name="insights_sodium_avg">Avg sodium</string>
     <string name="insights_mg_per_day">%1$d mg/day</string>
-    <string name="insights_sodium_high_days">High sodium days</string>
     <string name="insights_sodium_weight_delta">%1$s%2$s kg avg next-day weight after high sodium</string>
 
     <!-- Insights: adaptive TDEE card -->

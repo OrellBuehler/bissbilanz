@@ -21,19 +21,24 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -199,6 +204,85 @@ class SettingsViewModelTest {
                     emptySet(),
                 )
             }
+        }
+
+    @Test
+    fun choosingAReferenceSetSendsOnlyThatField() =
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.updateNutrientReferenceSet(PreferencesUpdate.NutrientReferenceSet.ch)
+
+            coVerify {
+                prefsRepo.updatePreferences(
+                    PreferencesUpdate(nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.ch),
+                    emptySet(),
+                )
+            }
+        }
+
+    @Test
+    fun savingCustomReferencesSendsTheWholeMap() =
+        runTest {
+            val viewModel = createViewModel()
+
+            assertTrue(viewModel.saveCustomNutrientReferences(mapOf("vitaminD" to 20.0)))
+
+            coVerify {
+                prefsRepo.updatePreferences(PreferencesUpdate(customNutrientReferences = mapOf("vitaminD" to 20.0)), emptySet())
+            }
+        }
+
+    @Test
+    fun savingNoCustomReferencesClearsThem() =
+        runTest {
+            val viewModel = createViewModel()
+
+            assertTrue(viewModel.saveCustomNutrientReferences(null))
+
+            coVerify {
+                prefsRepo.updatePreferences(PreferencesUpdate(), setOf(PreferencesField.CUSTOM_NUTRIENT_REFERENCES))
+            }
+        }
+
+    @Test
+    fun aFailedCustomReferencesSaveIsReportedAndAnsweredWithFalse() =
+        runTest {
+            val failure = IllegalStateException("disk full")
+            coEvery { prefsRepo.updatePreferences(any(), any()) } throws failure
+            val viewModel = createViewModel()
+
+            assertFalse(viewModel.saveCustomNutrientReferences(mapOf("vitaminD" to 20.0)))
+
+            verify { errorReporter.captureException(failure) }
+            assertNull(viewModel.snackbarMessage.value)
+        }
+
+    @Test
+    fun theCustomEditorWaitsForThePreferencesToLoad() =
+        runTest {
+            val loaded = CompletableDeferred<Unit>()
+            coEvery { prefsRepo.refresh() } coAnswers { loaded.await() }
+            val viewModel = createViewModel()
+
+            val waiting = launch { viewModel.awaitPreferencesRefresh() }
+            runCurrent()
+            assertFalse(waiting.isCompleted)
+            loaded.complete(Unit)
+            waiting.join()
+
+            assertTrue(waiting.isCompleted)
+        }
+
+    @Test
+    fun theCustomEditorOpensWhenThePreferencesCannotLoad() =
+        runTest {
+            coEvery { prefsRepo.refresh() } throws java.io.IOException("offline")
+            val viewModel = createViewModel()
+
+            viewModel.awaitPreferencesRefresh()
+
+            verify { errorReporter.captureException(any<java.io.IOException>()) }
         }
 
     @Test

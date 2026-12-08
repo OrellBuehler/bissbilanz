@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -58,7 +59,7 @@ fun InsightBarRow(
     progress: Float,
     modifier: Modifier = Modifier,
     suffix: String? = null,
-    caption: String? = null,
+    caption: CharSequence? = null,
     color: Color = Ledger.colors.ink,
     valueColor: Color = Ledger.colors.ink,
     labelStyle: TextStyle = Ledger.type.bodyDense,
@@ -100,7 +101,9 @@ fun InsightBarRow(
                     Text(value, style = Ledger.type.rowValue, color = valueColor, maxLines = 1)
                 }
                 LedgerBar(progress = progress, color = color)
-                caption?.let { Text(it, style = captionStyle, color = secondary, maxLines = 2) }
+                caption?.let {
+                    Text(it as? AnnotatedString ?: AnnotatedString(it.toString()), style = captionStyle, color = secondary, maxLines = 2)
+                }
             }
             trailing?.invoke(this)
         }
