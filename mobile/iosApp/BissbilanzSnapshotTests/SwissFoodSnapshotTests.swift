@@ -8,7 +8,8 @@ extension SnapshotTests {
     /// (Synced mode on the demo data): the user's own food first, then the
     /// Swiss group with its source under it (the Swiss food named like the own
     /// one left out), light and dark, and in German. And a Swiss food's page
-    /// as Log food opens it, whole in light and at phone height in dark.
+    /// with its whole nutrient profile as Log food opens it, whole in light and
+    /// at phone height in dark.
     @MainActor
     @Suite
     struct SwissFoods {
@@ -21,7 +22,7 @@ extension SnapshotTests {
         }
 
         @Test func swissFoodDetail() async throws {
-            let product = try #require(try SwissFoodURLProtocol.products(german: false).first)
+            let product = try #require(try SwissFoodURLProtocol.products(german: false).first { $0.id == "101" })
             try await snapshot(whole: true) {
                 SwissFoodDetailView(
                     product: product,
@@ -123,7 +124,7 @@ final class SwissFoodURLProtocol: URLProtocol {
     }
 
     private static let appleValues = #""calories": 52, "protein": 0.3, "carbs": 11.4, "fat": 0.2, "fiber": 2.4"#
-    /// Every group of the food page gets a row or two.
+    /// Every group of the food page gets a row or two: the food the detail image shows.
     private static let rawAppleValues = """
     "calories": 54, "protein": 0.3, "carbs": 11.4, "fat": 0.4, "fiber": 2.3, "sugar": 10.3, "saturatedFat": 0.1,
     "potassium": 119, "calcium": 5, "magnesium": 5, "vitaminC": 11.3, "vitaminE": 0.5, "water": 85.3
