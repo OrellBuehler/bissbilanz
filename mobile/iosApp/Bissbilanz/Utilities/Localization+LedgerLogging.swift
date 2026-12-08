@@ -16,14 +16,6 @@ extension L10n {
         localized("ledger_status_group", en: "Status", de: "Status")
     }
 
-    static func ledgerKcalLeftAmount(_ kcal: String) -> String {
-        localized("ledger_kcal_left_amount", en: "\(kcal) kcal left", de: "\(kcal) kcal übrig")
-    }
-
-    static func ledgerKcalOverAmount(_ kcal: String) -> String {
-        localized("ledger_kcal_over_amount", en: "\(kcal) kcal over", de: "\(kcal) kcal zu viel")
-    }
-
     static var ledgerSearchEntries: String {
         localized("ledger_search_entries", en: "Search this day", de: "Diesen Tag durchsuchen")
     }

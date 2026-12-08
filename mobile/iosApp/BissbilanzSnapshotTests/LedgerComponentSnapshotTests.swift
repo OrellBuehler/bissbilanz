@@ -159,6 +159,21 @@ extension SnapshotTests {
             }
         }
 
+        /// Today's big number in each `todayHeroFigure` mode: calories left,
+        /// calories eaten over the goal (figure and bar destructive), the budget
+        /// over the goal (the figure stays in the accent) and no goal.
+        @Test func todayHero() async throws {
+            try await snapshotBlock {
+                TodayHeroNumber(hero: .resolve(mode: "remaining", eaten: 1640, goal: 2200, activityBonus: 0))
+                TodayHeroNumber(hero: .resolve(mode: "eaten", eaten: 2350, goal: 2200, activityBonus: 0))
+                TodayHeroNumber(
+                    hero: .resolve(mode: "budget", eaten: 2350, goal: 2200, activityBonus: 0),
+                    type: .figure
+                )
+                TodayHeroNumber(hero: .resolve(mode: "budget", eaten: 812, goal: 0, activityBonus: 0), type: .figure)
+            }
+        }
+
         @Test func controls() async throws {
             try await snapshotBlock {
                 HStack(spacing: 12) {

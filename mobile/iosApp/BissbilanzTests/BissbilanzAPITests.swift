@@ -999,6 +999,60 @@ struct APIResponseDecodingTests {
         #expect(explicit.showNotesWidget == true)
     }
 
+    @Test("Today's big number decodes when sent and stays unset when a cached copy lacks it")
+    func preferencesTodayHeroFigureDecoding() throws {
+        func decode(_ extra: String) throws -> Preferences {
+            let json = """
+            {
+                "showChartWidget": true,
+                "showFavoritesWidget": true,
+                "showSupplementsWidget": true,
+                "showWeightWidget": true,
+                "showMealBreakdownWidget": true,
+                "showTopFoodsWidget": true,
+                "showSleepWidget": true,
+                \(extra)
+                "widgetOrder": [],
+                "startPage": "dashboard",
+                "favoriteTapAction": "instant",
+                "favoriteMealAssignmentMode": "time_based",
+                "visibleNutrients": [],
+                "locale": null,
+                "timeZone": null
+            }
+            """.data(using: .utf8)!
+            return try JSONDecoder().decode(Preferences.self, from: json)
+        }
+
+        let budget = try decode(#""todayHeroFigure": "budget","#)
+        #expect(budget.todayHeroFigure == "budget")
+        #expect(TodayHeroFigure(stored: budget.todayHeroFigure) == .budget)
+
+        let future = try decode(#""todayHeroFigure": "zz_future_value","#)
+        #expect(future.todayHeroFigure == "zz_future_value")
+        #expect(TodayHeroFigure(stored: future.todayHeroFigure) == .remaining)
+
+        let cached = try decode("")
+        #expect(cached.todayHeroFigure == nil)
+        #expect(TodayHeroFigure(stored: cached.todayHeroFigure) == .remaining)
+
+        let roundTripped = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(budget))
+        #expect(roundTripped.todayHeroFigure == "budget")
+    }
+
+    @Test("Preferences update sends today's big number only when set")
+    func preferencesUpdateTodayHeroFigureEncoding() throws {
+        var update = PreferencesUpdate()
+        update.todayHeroFigure = "eaten"
+        let set = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(update)) as? [String: Any])
+        #expect(set["todayHeroFigure"] as? String == "eaten")
+
+        let unset = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(PreferencesUpdate(showWeightWidget: false))) as? [String: Any]
+        )
+        #expect(unset["todayHeroFigure"] == nil)
+    }
+
     @Test("Preferences update encodes the split day-card toggles only when set")
     func preferencesUpdateSplitToggleEncoding() throws {
         var update = PreferencesUpdate()

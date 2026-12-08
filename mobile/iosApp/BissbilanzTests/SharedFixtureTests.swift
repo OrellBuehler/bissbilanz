@@ -392,6 +392,53 @@ struct SharedFixtureTests {
         return json
     }
 
+    // MARK: - Today's big number
+
+    @Test("Today's big number matches the shared fixtures")
+    func todayHero() throws {
+        let failures = try SharedFixtures.check("today-hero") { fixtureCase in
+            let input = fixtureCase.input
+            switch fixtureCase.fn {
+            case "todayHero":
+                let hero = TodayHero.resolve(
+                    mode: input["mode"] as? String,
+                    eaten: SharedFixtures.number(input["eaten"]) ?? 0,
+                    goal: SharedFixtures.number(input["goal"]),
+                    activityBonus: (input["activityBonus"] as? NSNumber)?.intValue ?? 0
+                )
+                return Self.todayHeroJSON(hero)
+            default:
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+        }
+        let fixture = try SharedFixtures.load("today-hero")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    private static func todayHeroJSON(_ hero: TodayHero) -> [String: Any] {
+        var json: [String: Any] = [:]
+        json["eaten"] = hero.eaten
+        json["goal"] = SharedFixtures.orNull(hero.goal.map { Double($0) })
+        json["figure"] = hero.figure
+        json["label"] = hero.label.rawValue
+        json["tone"] = hero.tone.rawValue
+        json["over"] = hero.over
+        json["progress"] = SharedFixtures.orNull(hero.progress)
+        json["leftCaption"] = todayHeroCaptionJSON(hero.leftCaption)
+        json["rightCaption"] = todayHeroCaptionJSON(hero.rightCaption)
+        json["activityNote"] = SharedFixtures.orNull(hero.activityNote.map { Double($0) })
+        return json
+    }
+
+    private static func todayHeroCaptionJSON(_ caption: TodayHero.Caption?) -> Any {
+        guard let caption else { return NSNull() }
+        var json: [String: Any] = [:]
+        json["kind"] = caption.kind.rawValue
+        json["value"] = caption.value
+        return json
+    }
+
     // MARK: - Sync scenarios
 
     /// Every case queues a few changes, scripts the server's answers over the stubbed

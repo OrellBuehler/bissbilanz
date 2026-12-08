@@ -1,7 +1,7 @@
 {
 	"$comment": "Today's big number for the todayHeroFigure preference ('remaining' | 'eaten' | 'budget', matched exactly: any other value, other casing or the empty string included, reads as 'remaining'). input.goal is the day's activity-adjusted calorie goal (the budget, activityBonus already included), input.eaten the day's calories. Order of operations: round eaten and goal half up to whole kcal first (E, G; a G of 0 or less is no goal); then L = G - E, over = L < 0, progress = E / G, and every figure and caption comes from E, G and L. Rounding the difference instead fails the *_rounds_eaten_before_subtracting and *_rounded_onto_the_goal_is_not_over cases. label and caption kinds are message keys: left 'kcal left', over 'kcal over', eaten 'kcal eaten', budget 'kcal budget', kcal 'kcal' (no goal: the platform's 'No calorie goal set' / 'Set a goal' captions); captions eaten '{n} eaten', left '{n} left', over '{n} over', goal '{n} goal'. tone is the big number's colour only (the bar is destructive when over, else the accent; captions stay in secondary ink). activityNote is the bonus amount only, not a position: each platform keeps its activity note where it shows it today. See tests/fixtures/shared/README.md and 'Today's big number' in CLAUDE.md.",
 	"tolerance": 1e-9,
-	"implementations": { "todayHero": ["web", "kotlin"] },
+	"implementations": { "todayHero": ["web", "kotlin", "swift"] },
 	"cases": [
 		{
 			"fn": "todayHero",

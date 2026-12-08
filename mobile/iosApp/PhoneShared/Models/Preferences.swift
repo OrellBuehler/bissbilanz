@@ -75,6 +75,10 @@ struct Preferences: Codable, Equatable {
     /// it through `effectiveAiTaskProcessor`, never directly. Nil on a cached
     /// row or an older server that predates it.
     var aiTaskProcessorKind: String? = nil
+    /// Today's big number: `remaining`, `eaten` or `budget`, an extensible
+    /// string read through `TodayHeroFigure(stored:)`. Nil on a cached row or
+    /// an older server that predates it, which reads as `remaining`.
+    var todayHeroFigure: String? = nil
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -125,8 +129,21 @@ struct Preferences: Codable, Equatable {
         activityCreditPercent: 100,
         aiTaskProcessor: aiTaskProcessorAssistant,
         aiTaskAutoLog: false,
-        aiTaskProcessorKind: nil
+        aiTaskProcessorKind: nil,
+        todayHeroFigure: nil
     )
+}
+
+/// Which number leads Today, from the account's `todayHeroFigure`. Matched
+/// exactly: anything else (absent, unknown, other casing, empty) is `remaining`.
+enum TodayHeroFigure: String, CaseIterable, Sendable {
+    case remaining
+    case eaten
+    case budget
+
+    init(stored: String?) {
+        self = stored.flatMap(Self.init(rawValue:)) ?? .remaining
+    }
 }
 
 /// Declared in an extension so the memberwise initializer survives (see
@@ -143,7 +160,7 @@ extension Preferences {
         case widgetOrder, startPage, favoriteTapAction, favoriteMealAssignmentMode
         case visibleNutrients, biologicalSex, locale, timeZone, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
-        case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind
+        case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
     }
 
     init(from decoder: Decoder) throws {
@@ -180,6 +197,7 @@ extension Preferences {
             ?? Preferences.aiTaskProcessorAssistant
         aiTaskAutoLog = try container.decodeIfPresent(Bool.self, forKey: .aiTaskAutoLog) ?? false
         aiTaskProcessorKind = try container.decodeIfPresent(String.self, forKey: .aiTaskProcessorKind)
+        todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -211,6 +229,7 @@ extension Preferences {
         try container.encode(aiTaskProcessor, forKey: .aiTaskProcessor)
         try container.encode(aiTaskAutoLog, forKey: .aiTaskAutoLog)
         try container.encodeIfPresent(aiTaskProcessorKind, forKey: .aiTaskProcessorKind)
+        try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
     }
 }
 
@@ -320,6 +339,7 @@ struct PreferencesUpdate: Codable {
     var activityCreditPercent: Int?
     var aiTaskProcessor: String?
     var aiTaskAutoLog: Bool?
+    var todayHeroFigure: String?
 }
 
 /// Declared in an extension so the memberwise initializer survives.
@@ -332,7 +352,7 @@ extension PreferencesUpdate {
         case widgetOrder, startPage, favoriteTapAction, favoriteMealAssignmentMode
         case visibleNutrients, biologicalSex, locale, timeZone, favoriteMealTimeframes, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
-        case aiTaskProcessor, aiTaskAutoLog
+        case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
     }
 
     init(from decoder: Decoder) throws {
@@ -367,6 +387,7 @@ extension PreferencesUpdate {
         activityCreditPercent = try container.decodeIfPresent(Int.self, forKey: .activityCreditPercent)
         aiTaskProcessor = try container.decodeIfPresent(String.self, forKey: .aiTaskProcessor)
         aiTaskAutoLog = try container.decodeIfPresent(Bool.self, forKey: .aiTaskAutoLog)
+        todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -398,6 +419,7 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(activityCreditPercent, forKey: .activityCreditPercent)
         try container.encodeIfPresent(aiTaskProcessor, forKey: .aiTaskProcessor)
         try container.encodeIfPresent(aiTaskAutoLog, forKey: .aiTaskAutoLog)
+        try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
     }
 }
 

@@ -15,7 +15,8 @@ extension DashboardView {
             ),
             goals: adjusted.goals,
             activityBonus: adjusted.activityBonus,
-            activityCalories: preferences.showActivityWidget ? dayActivityCalories : nil
+            activityCalories: preferences.showActivityWidget ? dayActivityCalories : nil,
+            heroFigure: preferences.todayHeroFigure
         )
     }
 

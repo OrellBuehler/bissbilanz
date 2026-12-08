@@ -1,17 +1,23 @@
 import SwiftUI
 
-/// Today's headline: calories left (goal minus eaten) as the hero number, the
-/// day's progress bar, eaten and goal captions, then the four macro columns.
-/// Over the goal the number turns into the overage, in the destructive colour.
+/// Today's headline: the figure `todayHeroFigure` picks (calories left by
+/// default) over the day's progress bar with the other two figures as
+/// captions, then the four macro columns.
 struct DashboardHeroCard: View {
     let totals: DashboardTotals
     let goals: Goals
     let activityBonus: Int
     let activityCalories: Int?
+    let heroFigure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            DashboardCaloriesLeft(eaten: totals.calories, goal: goals.calorieGoal)
+            TodayHeroNumber(hero: TodayHero.resolve(
+                mode: heroFigure,
+                eaten: totals.calories,
+                goal: goals.calorieGoal,
+                activityBonus: activityBonus
+            ))
             DashboardActivityLine(activityBonus: activityBonus, activityCalories: activityCalories)
             LedgerMacroColumns(columns: DashboardMacroColumns.columns(totals: totals, goals: goals))
         }
@@ -19,28 +25,56 @@ struct DashboardHeroCard: View {
     }
 }
 
-private struct DashboardCaloriesLeft: View {
-    let eaten: Double
-    let goal: Double
-
-    private var left: Double {
-        goal - eaten
-    }
-
-    private var isOver: Bool {
-        left < 0
-    }
+/// A `TodayHero` drawn as the hero number: over the goal the bar turns
+/// destructive, and so does the figure unless it is the budget. Without a goal
+/// it shows what was eaten and no bar. The web's "Set a goal" link is left out:
+/// the goals editor is a sheet of Settings, with no route to it from here.
+struct TodayHeroNumber: View {
+    let hero: TodayHero
+    var type: LedgerType = .hero
 
     var body: some View {
-        LedgerHeroNumber(
-            value: MacroFormat.kcal(abs(left)),
-            unit: isOver ? L10n.ledgerKcalOver : L10n.ledgerKcalLeft,
-            valueColor: isOver ? Ledger.destructive : Ledger.accent,
-            progress: goal > 0 ? eaten / goal : 0,
-            barTint: isOver ? Ledger.destructive : Ledger.accent,
-            leadingCaption: L10n.ledgerEaten(MacroFormat.kcal(eaten)),
-            trailingCaption: L10n.ledgerGoal(MacroFormat.kcal(goal))
-        )
+        if let goal = hero.goal {
+            LedgerHeroNumber(
+                value: "\(hero.figure)",
+                unit: Self.unit(hero.label),
+                valueColor: hero.tone == .destructive ? Ledger.destructive : Ledger.accent,
+                type: type,
+                progress: hero.progress,
+                barTint: hero.over ? Ledger.destructive : Ledger.accent,
+                leadingCaption: hero.leftCaption.map(Self.caption),
+                trailingCaption: hero.rightCaption.map(Self.caption),
+                progressLabel: L10n.ledgerCaloriesProgress,
+                progressValue: L10n.progressOfGoal(current: "\(hero.eaten)", goal: "\(goal)", unit: "kcal")
+            )
+        } else {
+            LedgerHeroNumber(
+                value: "\(hero.figure)",
+                unit: Self.unit(hero.label),
+                type: type,
+                leadingCaption: L10n.ledgerKcalNoGoal
+            )
+        }
+    }
+
+    nonisolated static func unit(_ label: TodayHero.Label) -> String {
+        switch label {
+        case .left: L10n.ledgerKcalLeft
+        case .over: L10n.ledgerKcalOver
+        case .eaten: L10n.ledgerKcalEatenUnit
+        case .budget: L10n.ledgerKcalBudget
+        case .kcal: "kcal"
+        }
+    }
+
+    nonisolated static func caption(_ caption: TodayHero.Caption) -> String {
+        let value = "\(caption.value)"
+        switch caption.kind {
+        case .eaten: return L10n.ledgerEaten(value)
+        case .left: return L10n.ledgerKcalLeftCaption(value)
+        case .over: return L10n.ledgerKcalOverCaption(value)
+        case .goal: return L10n.ledgerGoal(value)
+        }
     }
 }
 

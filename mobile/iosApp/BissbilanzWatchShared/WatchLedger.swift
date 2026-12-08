@@ -40,23 +40,30 @@ enum WatchType {
 }
 
 /// Today's headline in the phone's terms: calories left of the (activity-
-/// adjusted) goal the phone sends, or by how much it is exceeded.
+/// adjusted) goal the phone sends, or by how much it is exceeded, from whole
+/// kcal as Today takes them (`CaloriesLeft`).
 struct WatchCaloriesLeft {
-    let eaten: Double
-    let goal: Double
+    let calories: CaloriesLeft
 
     init(_ snapshot: WidgetSnapshot) {
-        eaten = snapshot.calories
-        goal = snapshot.calorieGoal
+        calories = snapshot.caloriesLeft
+    }
+
+    var eaten: Double {
+        Double(calories.eaten)
+    }
+
+    var goal: Double {
+        Double(calories.goal)
     }
 
     /// No goal only before the phone has sent anything.
     var hasGoal: Bool {
-        goal > 0
+        calories.hasGoal
     }
 
     var isOver: Bool {
-        hasGoal && eaten > goal
+        calories.isOver
     }
 
     var progress: Double {
@@ -68,7 +75,7 @@ struct WatchCaloriesLeft {
     }
 
     func figure(_ strings: WatchStrings) -> String {
-        hasGoal ? strings.integer(abs(goal - eaten)) : "–"
+        hasGoal ? strings.integer(Double(abs(calories.left))) : "–"
     }
 
     func unit(_ strings: WatchStrings) -> String {

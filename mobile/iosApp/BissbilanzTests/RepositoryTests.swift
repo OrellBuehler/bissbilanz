@@ -1984,6 +1984,58 @@ struct RepositoryTests {
         #expect(switched.effectiveAiTaskProcessor == "device")
     }
 
+    @Test("Choosing today's big number stores it and sends it with PATCH /api/preferences")
+    func preferencesTodayHeroFigureSyncs() async throws {
+        let harness = try RepositoryHarness()
+        let repo = harness.preferencesRepository
+        harness.context.insert(LocalPreferences(preferences: .defaults))
+        try harness.context.save()
+        harness.stub("PATCH", "/api/preferences", json: """
+        {"preferences": {
+            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+            "showSleepWidget": true, "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
+            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": [], "todayHeroFigure": "budget"
+        }}
+        """)
+
+        var update = PreferencesUpdate()
+        update.todayHeroFigure = TodayHeroFigure.budget.rawValue
+        let merged = try await repo.update(update)
+        #expect(merged.todayHeroFigure == "budget")
+        #expect(repo.preferences()?.todayHeroFigure == "budget")
+        #expect(repo.preferences()?.showChartWidget == Preferences.defaults.showChartWidget)
+
+        await harness.syncManager.drainPendingQueue()
+        let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["todayHeroFigure"] as? String == "budget")
+        #expect(sent.count == 1)
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
+    @Test("Today's big number works on the device in Local mode")
+    func preferencesTodayHeroFigureLocalMode() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.preferencesRepository
+
+        var update = PreferencesUpdate()
+        update.todayHeroFigure = TodayHeroFigure.eaten.rawValue
+        _ = try await repo.update(update)
+
+        #expect(repo.preferences()?.todayHeroFigure == "eaten")
+        #expect(harness.syncManager.queuedRows().isEmpty)
+        #expect(harness.recordedRequests.isEmpty)
+    }
+
+    @Test("Only a patch of today's big number leaves the widgets alone")
+    func preferencesTodayHeroFigureSkipsWidgets() {
+        #expect(PreferencesRepository.affectsWidgets(["todayHeroFigure": "eaten"]) == false)
+        #expect(PreferencesRepository.affectsWidgets([:]) == false)
+        #expect(PreferencesRepository.affectsWidgets(["todayHeroFigure": "eaten", "showWeightWidget": false]))
+        #expect(PreferencesRepository.affectsWidgets(["activityCreditPercent": 50]))
+    }
+
     @Test("Refresh keeps the Claude capability from GET, persists it and clears it when omitted")
     func preferencesRefreshStoresClaudeCapability() async throws {
         let harness = try RepositoryHarness()
