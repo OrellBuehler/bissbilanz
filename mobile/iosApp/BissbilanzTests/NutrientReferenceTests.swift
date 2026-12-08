@@ -129,4 +129,24 @@ struct NutrientReferenceTests {
         #expect(NutrientReferenceDraft(texts: ["iron": "18"]).payload(sex: nil) == nil)
         #expect(NutrientReferenceDraft().payload(sex: nil) == nil)
     }
+
+    @Test("Save keeps the saved values of nutrients this build does not know; Clear all drops them")
+    func draftKeepsUnknownKeys() throws {
+        let future = try Self.serverPreferences("sync-response-get-api-preferences", "custom_future")
+        var draft = NutrientReferenceDraft(saved: future.customNutrientReferences)
+        #expect(draft.texts == ["iron": "15", "vitaminD": "20"])
+        #expect(draft.unknown == ["zzFutureKey": 1])
+        #expect(draft.payload(sex: "female") == ["iron": 15, "vitaminD": 20, "zzFutureKey": 1])
+
+        draft.texts["iron"] = ""
+        #expect(draft.payload(sex: "female") == ["vitaminD": 20, "zzFutureKey": 1])
+
+        draft.copy(from: .us, sex: "female")
+        #expect(draft.payload(sex: "female") == ["zzFutureKey": 1])
+        #expect(NutrientReferenceValues.payload(draft.values, sex: "female") == nil)
+
+        draft.clear()
+        #expect(draft.unknown.isEmpty)
+        #expect(draft.payload(sex: "female") == nil)
+    }
 }

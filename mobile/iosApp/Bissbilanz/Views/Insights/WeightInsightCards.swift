@@ -426,19 +426,11 @@ private struct NutrientAdequacyBody: View {
     private static let adequate = 0.8
     private static let low = 0.5
 
-    private var sexLabel: String {
-        switch references.sex {
-        case "male": L10n.analyticsSexMale
-        case "female": L10n.analyticsSexFemale
-        default: L10n.analyticsSexUnset
-        }
-    }
-
     private var basis: String {
         switch references.set {
-        case .us: L10n.analyticsRdaBasis(sex: sexLabel)
-        case .ch: L10n.ledgerInsightsReferenceBasisCh(sex: sexLabel)
-        case .custom: L10n.ledgerInsightsReferenceBasisCustom(sex: sexLabel)
+        case .us: L10n.ledgerInsightsReferenceBasisUs(sex: L10n.analyticsSexUnset)
+        case .ch: L10n.ledgerInsightsReferenceBasisCh(sex: L10n.analyticsSexUnset)
+        case .custom: L10n.ledgerInsightsReferenceBasisCustom(sex: L10n.analyticsSexUnset)
         }
     }
 

@@ -229,9 +229,9 @@ private struct OmegaAdequacyRow: View {
 
     private var amount: String {
         if adequacy.targetLow != adequacy.targetHigh {
-            return "\(MacroFormat.editable(adequacy.targetLow))\u{2013}\(MacroFormat.editable(adequacy.targetHigh)) g"
+            return "\(MacroFormat.grams(adequacy.targetLow))\u{2013}\(MacroFormat.grams(adequacy.targetHigh)) g"
         }
-        return "\(MacroFormat.editable(adequacy.target)) g"
+        return "\(MacroFormat.grams(adequacy.target)) g"
     }
 
     private var reference: String {

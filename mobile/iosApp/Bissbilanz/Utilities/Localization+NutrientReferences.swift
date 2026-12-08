@@ -69,12 +69,8 @@ extension L10n {
     static var ledgerSettingsCustomReferencesFixed: String {
         localized(
             "ledger_settings_custom_references_fixed",
-            en: "Your value is a fixed daily target: it does not scale with the energy you eat, and below it reads "
-                + "as below your value, never as likely inadequate. Your fiber or sodium goal takes precedence on "
-                + "Nutrient Adequacy.",
-            de: "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an, und darunter "
-                + "heisst es „Unter deinem Wert“, nie „Wahrscheinlich unzureichend“. Dein Ballaststoff- oder "
-                + "Natriumziel hat bei der Nährstoff-Versorgung Vorrang."
+            en: "Your value is a fixed daily target: it does not scale with the energy you eat.",
+            de: "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an."
         )
     }
 
@@ -98,15 +94,11 @@ extension L10n {
         localized("ledger_settings_count_of", en: "\(count) of \(total)", de: "\(count) von \(total)")
     }
 
-    static var ledgerSettingsSaveFailed: String {
-        localized("settings_save_failed", en: "Failed to save", de: "Speichern fehlgeschlagen")
-    }
-
-    static func analyticsRdaBasis(sex: String) -> String {
+    static func ledgerInsightsReferenceBasisUs(sex: String) -> String {
         localized(
-            "analytics_rda_basis",
-            en: "Averages over days with data; EAR/RDA/AI references for \(sex)",
-            de: "Durchschnitt über Tage mit Daten; EAR/RDA/AI-Referenzen für \(sex)"
+            "ledger_insights_reference_basis_us",
+            en: "Averages over days with data; RDA/AI references for \(sex)",
+            de: "Durchschnitt über Tage mit Daten; RDA/AI-Referenzen für \(sex)"
         )
     }
 
@@ -131,14 +123,6 @@ extension L10n {
 
     static var analyticsSexUnset: String {
         localized("analytics_sex_unset", en: "both sexes", de: "beide Geschlechter")
-    }
-
-    static var analyticsSexMale: String {
-        localized("analytics_sex_male", en: "men", de: "Männer")
-    }
-
-    static var analyticsSexFemale: String {
-        localized("analytics_sex_female", en: "women", de: "Frauen")
     }
 
     static var ledgerInsightsReferenceFromUs: String {

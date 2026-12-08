@@ -632,9 +632,23 @@ final class LocalDataMigrator {
         guard let preferences = fetchAll(LocalPreferences.self).first?.toPreferences() else { return done }
         progress(done, total, .preferences)
         _ = try await api.updatePreferences(Self.preferencesUpdate(from: preferences))
+        if let references = Self.referencesUpdate(from: preferences) {
+            try await uploadReferences(references)
+        }
         done += 1
         progress(done, total, .preferences)
         return done
+    }
+
+    private func uploadReferences(_ update: PreferencesUpdate) async throws {
+        do {
+            _ = try await api.updatePreferences(update)
+        } catch let APIError.badRequest(body) {
+            ErrorReporter.captureWarning(
+                "Nutrient reference values rejected on sign-in",
+                context: ["operation": "LocalDataMigrator.uploadReferences", "body": body ?? ""]
+            )
+        }
     }
 
     private func uploadDayProperties(done startDone: Int, total: Int) async throws -> Int {
@@ -726,6 +740,11 @@ final class LocalDataMigrator {
         if let figure = preferences.todayHeroFigure.flatMap(TodayHeroFigure.init(rawValue:)) {
             update.todayHeroFigure = figure.rawValue
         }
+        return update
+    }
+
+    static func referencesUpdate(from preferences: Preferences) -> PreferencesUpdate? {
+        var update = PreferencesUpdate()
         if let set = preferences.nutrientReferenceSet.flatMap(NutrientReferenceSet.init(rawValue:)) {
             update.nutrientReferenceSet = set.rawValue
         }
@@ -733,7 +752,7 @@ final class LocalDataMigrator {
         if !custom.isEmpty {
             update.customNutrientReferences = .some(custom)
         }
-        return update
+        return update.nutrientReferenceSet == nil && custom.isEmpty ? nil : update
     }
 
     // MARK: - Store helpers

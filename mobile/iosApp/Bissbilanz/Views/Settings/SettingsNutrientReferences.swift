@@ -102,7 +102,6 @@ struct NutrientReferenceEditor: View {
 
     @State private var draft: NutrientReferenceDraft
     @State private var isSaving = false
-    @State private var saveFailed = false
 
     private let fields: [NutrientReferenceField]
 
@@ -114,11 +113,8 @@ struct NutrientReferenceEditor: View {
         fields = NutrientReferenceValues.fields(sex: preferences.wrappedValue.biologicalSex)
     }
 
-    private var invalid: NutrientReferenceField? {
-        draft.invalidField(in: fields)
-    }
-
     var body: some View {
+        let invalid = draft.invalidField(in: fields)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -150,8 +146,7 @@ struct NutrientReferenceEditor: View {
             .safeAreaInset(edge: .bottom) {
                 NutrientReferenceEditorBar(
                     invalid: invalid,
-                    filled: draft.payload(sex: preferences.biologicalSex)?.count ?? 0,
-                    saveFailed: saveFailed,
+                    filled: NutrientReferenceValues.payload(draft.values, sex: preferences.biologicalSex)?.count ?? 0,
                     isSaving: isSaving
                 ) {
                     Task { await save() }
@@ -165,20 +160,18 @@ struct NutrientReferenceEditor: View {
     }
 
     private func save() async {
-        guard invalid == nil, !isSaving else { return }
+        guard draft.invalidField(in: fields) == nil, !isSaving else { return }
         isSaving = true
-        saveFailed = false
         var update = PreferencesUpdate()
         update.customNutrientReferences = .some(draft.payload(sex: preferences.biologicalSex))
         do {
             preferences = try await preferencesRepository.update(update)
-            isSaving = false
             dismiss()
         } catch {
             ErrorReporter.capture(error, context: ["operation": "NutrientReferenceEditor.save"])
-            isSaving = false
-            saveFailed = true
+            preferences = preferencesRepository.preferences() ?? .defaults
         }
+        isSaving = false
     }
 }
 
@@ -291,7 +284,6 @@ private struct NutrientReferenceFieldRow: View {
 private struct NutrientReferenceEditorBar: View {
     let invalid: NutrientReferenceField?
     let filled: Int
-    let saveFailed: Bool
     let isSaving: Bool
     let onSave: () -> Void
 
@@ -312,8 +304,6 @@ private struct NutrientReferenceEditorBar: View {
                         .foregroundStyle(Ledger.destructive)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                } else if saveFailed {
-                    LedgerFormNote(L10n.ledgerSettingsSaveFailed, tint: Ledger.destructive)
                 }
                 HStack(spacing: 12) {
                     if invalid == nil {

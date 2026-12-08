@@ -72,8 +72,8 @@ private struct SettingsAccountStatusRows: View {
     }
 }
 
-/// Reference intakes for the nutrient-gap analytics differ by sex; the "why"
-/// sits under the group.
+/// The biological sex (reference intakes differ by sex; the "why" sits under
+/// its label) and the reference values the nutrient insights compare with.
 struct SettingsBiologicalSexSection: View {
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Binding var preferences: Preferences

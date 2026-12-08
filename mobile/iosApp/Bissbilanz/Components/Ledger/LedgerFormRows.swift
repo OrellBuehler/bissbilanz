@@ -441,6 +441,7 @@ struct LedgerChoiceRow<Value: Hashable, Options: View>: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
         .accessibilityValue(valueLabel)
+        .accessibilityHint(supportingText ?? "")
     }
 }
 

@@ -88,8 +88,16 @@ enum NutrientReferenceValues {
         }
     }
 
-    static func payload(_ values: [String: Double], sex: String?) -> [String: Double]? {
-        var payload: [String: Double] = [:]
+    static var keys: Set<String> {
+        Set(GeneratedAnalyticsConstantsKt.RDA_VALUES.map(\.nutrientKey))
+    }
+
+    static func payload(
+        _ values: [String: Double],
+        sex: String?,
+        unknown: [String: Double] = [:]
+    ) -> [String: Double]? {
+        var payload = unknown
         for field in fields(sex: sex) {
             guard let value = values[field.key], value != field.fallback else { continue }
             payload[field.key] = value
@@ -109,13 +117,17 @@ enum NutrientReferenceValues {
 
 struct NutrientReferenceDraft: Equatable {
     var texts: [String: String]
+    var unknown: [String: Double]
 
-    init(texts: [String: String] = [:]) {
+    init(texts: [String: String] = [:], unknown: [String: Double] = [:]) {
         self.texts = texts
+        self.unknown = unknown
     }
 
     init(saved: [String: Double]?) {
         texts = NutrientReferenceValues.usable(saved).mapValues { MacroFormat.editable($0) }
+        let known = NutrientReferenceValues.keys
+        unknown = (saved ?? [:]).filter { !known.contains($0.key) }
     }
 
     mutating func copy(from set: NutrientReferenceSet, sex: String?) {
@@ -124,6 +136,7 @@ struct NutrientReferenceDraft: Equatable {
 
     mutating func clear() {
         texts = [:]
+        unknown = [:]
     }
 
     func text(_ key: String) -> String {
@@ -145,6 +158,6 @@ struct NutrientReferenceDraft: Equatable {
     }
 
     func payload(sex: String?) -> [String: Double]? {
-        NutrientReferenceValues.payload(values, sex: sex)
+        NutrientReferenceValues.payload(values, sex: sex, unknown: unknown)
     }
 }
