@@ -82,6 +82,7 @@ const deps = {
 	getRecipeUsage: vi.fn(),
 	listFoodBrands: vi.fn(),
 	searchFdcFoods: vi.fn(),
+	searchSwissFoods: vi.fn(),
 	todayForUser: vi.fn(),
 	getSupplementById: vi.fn(),
 	logSupplement: vi.fn()
@@ -862,6 +863,83 @@ describe('where-used, brands and the nutrient database', () => {
 		deps.searchFdcFoods.mockRejectedValue(new Error('boom'));
 		await expect(h.handleSearchNutrientDatabase(USER, { query: 'pear' })).rejects.toThrow(
 			'Failed to search the nutrient database'
+		);
+	});
+});
+
+describe('search_swiss_food_database', () => {
+	const egg = {
+		foodId: 290,
+		lang: 'de',
+		dbid: 351760,
+		name: 'Hühnerei, ganz, roh',
+		category: 'Eier',
+		generic: true,
+		nutrients: { calories: 140, protein: 12.6, carbs: 0.3, fat: 9.8, vitaminC: 0, iodine: 39 },
+		dbVersion: 'V 7.1',
+		fetchedAt: new Date('2026-12-08T00:00:00Z')
+	};
+
+	test('searches in the user language and leaves out nutrients the database has no value for', async () => {
+		deps.getUserLocale.mockResolvedValue('de');
+		deps.searchSwissFoods.mockResolvedValue({ foods: [egg], unavailable: false });
+		const result = (await h.handleSearchSwissFoodDatabase(USER, { query: 'Ei' })) as Record<
+			string,
+			any
+		>;
+		expect(deps.searchSwissFoods).toHaveBeenCalledWith('Ei', 'de', {
+			userId: USER,
+			limit: 5,
+			budgetMs: 10_000
+		});
+		expect(result).toMatchObject({
+			count: 1,
+			source: 'Schweizer Nährwertdatenbank, BLV',
+			sourceUrl: 'https://naehrwertdaten.ch'
+		});
+		expect(result).not.toHaveProperty('unavailable');
+		expect(result.products[0]).toMatchObject({
+			id: '290',
+			name: 'Hühnerei, ganz, roh',
+			brand: 'Schweizer Nährwertdatenbank, BLV',
+			servingSize: 100,
+			servingUnit: 'g',
+			calories: 140,
+			fiber: 0,
+			vitaminC: 0,
+			iodine: 39
+		});
+		expect(result.products[0]).not.toHaveProperty('iron');
+		expect(Object.values(result.products[0])).not.toContain(null);
+	});
+
+	test('an explicit language wins, the limit is capped and an outage says so', async () => {
+		deps.searchSwissFoods.mockResolvedValue({ foods: [], unavailable: true });
+		const result = await h.handleSearchSwissFoodDatabase(USER, {
+			query: 'egg',
+			language: 'en',
+			limit: 50
+		});
+		expect(deps.getUserLocale).not.toHaveBeenCalled();
+		expect(deps.searchSwissFoods).toHaveBeenCalledWith('egg', 'en', {
+			userId: USER,
+			limit: 10,
+			budgetMs: 10_000
+		});
+		expect(result).toMatchObject({
+			products: [],
+			count: 0,
+			source: 'Swiss Food Composition Database, FSVO',
+			unavailable: true,
+			hint: expect.stringContaining('not an empty result')
+		});
+	});
+
+	test('an unexpected error surfaces', async () => {
+		deps.getUserLocale.mockResolvedValue(null);
+		deps.searchSwissFoods.mockRejectedValue(new Error('boom'));
+		await expect(h.handleSearchSwissFoodDatabase(USER, { query: 'Ei' })).rejects.toThrow(
+			'Failed to search the Swiss Food Composition Database'
 		);
 	});
 });

@@ -509,6 +509,11 @@
 					"method": "POST",
 					"operationId": "saveOpenFoodFactsProduct",
 					"path": "/api/openfoodfacts/{barcode}/save"
+				},
+				{
+					"method": "POST",
+					"operationId": "saveSwissFood",
+					"path": "/api/swiss-foods/{id}/save"
 				}
 			]
 		},

@@ -329,7 +329,8 @@ export const CHAT_TOOL_POLICY: Record<string, ChatToolPolicy> = {
 	get_food_usage: READ,
 	get_recipe_usage: READ,
 	list_food_brands: READ,
-	search_nutrient_database: READ
+	search_nutrient_database: READ,
+	search_swiss_food_database: READ
 };
 
 export const chatToolPolicy = (name: string): ChatToolPolicy | null =>

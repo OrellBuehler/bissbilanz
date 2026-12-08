@@ -17,6 +17,15 @@ import {
 } from '../../fooddata-central';
 import { getRecipe } from '../../recipes';
 import {
+	SWISS_SOURCE_NAMES,
+	SWISS_SOURCE_URL,
+	swissFoodService,
+	swissLang,
+	type StoredSwissFood
+} from '../../swiss-foods';
+import { recordSwissMatch } from '../../swiss-foods/adopt';
+import { mergeSwissNutrients, swissServingScale } from '../../swiss-foods/match';
+import {
 	handleCreateFood,
 	handleFindFoodByBarcode,
 	handleGetRecipe,
@@ -39,6 +48,8 @@ import { notifyWidgetChange } from '../../widgets/notify';
 import type { Fence, Proposal, ProposalItem, TaskMode, TaskOutcome } from './types';
 
 export const TOOL_RESULT_MAX_CHARS = 8000;
+const SWISS_TOOL_RESULTS = 8;
+const SWISS_TOOL_BUDGET_MS = 20_000;
 
 type JsonType = 'string' | 'number' | 'integer';
 export const nullable = (type: JsonType, description: string) => ({
@@ -67,13 +78,13 @@ const createFoodDescription = (sources: string, extra: string) =>
 	`Create a new food in the user's food database. Every nutrition value is per serving, the serving being servingSize plus servingUnit: scale per-100 figures to it, and use ml for liquids and g for solids. Use it when nothing in the user's own foods fits, the user will likely eat the item again, and you have real nutrition data: ${sources}. Pass barcode whenever one is visible. Returns foodId, which log_food accepts, and nutrientsStored, every nutrient beyond the macros the food now has. In REVIEW mode the food is created only if the user accepts the logged item.${extra}`;
 
 const CREATE_FOOD_DESCRIPTION = createFoodDescription(
-	'a label photo, Open Food Facts or a web page',
-	''
+	'a label photo, Open Food Facts, a Swiss Food Composition Database record or a web page',
+	' With swissFoodId from search_swiss_food_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
 );
 
 const CREATE_FOOD_WITH_DATABASE_DESCRIPTION = createFoodDescription(
-	'a label photo, Open Food Facts, a nutrient database record or a web page',
-	' With fdcId from search_nutrient_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
+	'a label photo, Open Food Facts, a Swiss Food Composition Database record, a nutrient database record or a web page',
+	' With swissFoodId from search_swiss_food_database or fdcId from search_nutrient_database in this task and a serving by weight, the server compares your calories and macros with that record scaled to the serving, refuses a large difference, and otherwise fills every nutrient you did not list.'
 );
 
 export const NUTRIENT_KEYS = ALL_NUTRIENTS.map((n) => n.key);
@@ -112,7 +123,12 @@ const createFoodTool = (nutrientDatabase: boolean) =>
 					required: ['nutrient', 'amount'],
 					additionalProperties: false
 				},
-				description: `Nutrients read from a label, Open Food Facts or a web page, per serving, in the unit shown: ${NUTRIENT_LIST}. Never from memory. Leave out every nutrient you have no source for. Pass 0 only for sugar, saturatedFat, transFat, cholesterol, sodium or salt that a source states as 0; the server drops any other 0.${nutrientDatabase ? ' They win over the fdcId record.' : ''} Empty array when none.`
+				description: `Nutrients read from a label, Open Food Facts or a web page, per serving, in the unit shown: ${NUTRIENT_LIST}. Never from memory. Leave out every nutrient you have no source for. Pass 0 only for sugar, saturatedFat, transFat, cholesterol, sodium or salt that a source states as 0; the server drops any other 0. They win over the ${nutrientDatabase ? 'swissFoodId or fdcId' : 'swissFoodId'} record. Empty array when none.`
+			},
+			swissFoodId: {
+				type: 'integer',
+				description:
+					'swissFoodId of the search_swiss_food_database result in this task that describes this food, or 0 when no record applies. Only for a servingUnit of g, kg, oz or lb.'
 			},
 			...(nutrientDatabase
 				? {
@@ -125,6 +141,21 @@ const createFoodTool = (nutrientDatabase: boolean) =>
 				: {}),
 			barcode: nullable('string', 'Barcode digits, when visible'),
 			ingredientsText: text('Full ingredients text, or an empty string when unknown')
+		}
+	);
+
+const swissDatabaseTool = (createFoods: boolean) =>
+	strictTool(
+		'search_swiss_food_database',
+		`Search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO) for generic foods as eaten in Switzerland: fruit, vegetables, meat, fish, eggs, milk and cheese, bread, cereals and common dishes, raw or prepared. It has no branded products. Returns records with swissFoodId, the name, energy and macros per 100 g, and how many nutrients each record covers.${
+			createFoods
+				? ' Pass the swissFoodId of the record that matches the food and its preparation to create_food.'
+				: ''
+		}`,
+		{
+			query: text(
+				'Food name in the language named in the task, for example "Apfel" or "Hühnerei" in German, "apple" or "egg" in English'
+			)
 		}
 	);
 
@@ -176,6 +207,7 @@ export const toolDefinitions = (
 			limit: nullable('integer', 'Maximum number of results, at most 5. Default 5.')
 		}
 	),
+	swissDatabaseTool(createFoods),
 	...(nutrientDatabase ? [nutrientDatabaseTool(createFoods)] : []),
 	...(createFoods ? [createFoodTool(nutrientDatabase)] : []),
 	strictTool(
@@ -250,6 +282,7 @@ export const inputSchemas = {
 		limit: z.number().int().min(1).nullish()
 	}),
 	search_nutrient_database: z.object({ query: z.string().trim().min(1).max(200) }),
+	search_swiss_food_database: z.object({ query: z.string().trim().min(1).max(200) }),
 	create_food: z.object({
 		name: z.string(),
 		brand: z.string().nullish(),
@@ -268,6 +301,7 @@ export const inputSchemas = {
 		// 0 means no record: a required integer keeps the strict schema free of a
 		// union type (see the complexity limits in tool-limits.test.ts).
 		fdcId: z.number().int().nonnegative().nullish(),
+		swissFoodId: z.number().int().nonnegative().nullish(),
 		barcode: z.string().nullish(),
 		ingredientsText: z.string().default('')
 	}),
@@ -300,6 +334,8 @@ export type TaskToolContext = {
 	foods: Map<string, ProvisionalFood>;
 	createdFoods: Map<string, FoodToolResult>;
 	nutrientRecords: Set<number>;
+	// Swiss Food Composition Database records the model looked at in this run, by swissFoodId.
+	swissRecords?: Map<number, StoredSwissFood>;
 	// Which create_food calls were already refused once; an unchanged repeat goes through.
 	warned?: Set<string>;
 	// Open Food Facts products the model looked at in this run, by barcode.
@@ -516,10 +552,67 @@ async function fillFromDatabase(
 	};
 }
 
+const swissMacros = (record: StoredSwissFood) => {
+	const value = (key: string) => {
+		const amount = record.nutrients[key];
+		return typeof amount === 'number' ? amount : null;
+	};
+	return {
+		calories: value('calories'),
+		protein: value('protein'),
+		carbs: value('carbs'),
+		fat: value('fat'),
+		fiber: value('fiber')
+	};
+};
+
+function fillFromSwiss(
+	data: FoodCreateInput,
+	swissFoodId: number,
+	explicit: Set<string>,
+	ctx: TaskToolContext
+): { data: FoodCreateInput; source: Record<string, unknown> } {
+	const record = ctx.swissRecords?.get(swissFoodId);
+	if (!record) {
+		throw new ToolInputError(
+			`swissFoodId ${swissFoodId} did not come from search_swiss_food_database in this task. Search first and pass one of its swissFoodIds, or pass 0.`
+		);
+	}
+	const scale = swissServingScale(data);
+	if (scale === null) {
+		throw new ToolInputError(
+			`A Swiss Food Composition Database record can only be applied to a serving given in g, kg, oz or lb, not ${data.servingUnit}. Nothing was created. Give the serving by weight, or pass swissFoodId 0.`
+		);
+	}
+	const comparison = compareWithRecord({ per100g: swissMacros(record) }, data, scale);
+	if (!comparison.matches) {
+		throw new ToolInputError(
+			`Your ${comparison.mismatched.join(', ')} for ${data.servingSize} ${data.servingUnit} do not match record ${swissFoodId} "${record.name}" scaled to that serving. Nothing was created. If you took these numbers from the database, use recordPerServing instead. If they come from a label or Open Food Facts, keep them and pick another record or pass swissFoodId 0.`,
+			{ recordPerServing: comparison.recordPerServing }
+		);
+	}
+	const filled = Object.fromEntries(
+		Object.entries(mergeSwissNutrients({}, record, scale)).filter(([key]) => !explicit.has(key))
+	);
+	// A generic food keeps the database as its source, the way an adopted one does.
+	const brand = data.brand?.trim() ? data.brand : SWISS_SOURCE_NAMES[swissLang(record.lang)];
+	return {
+		data: foodCreateSchema.parse({ ...data, brand, ...filled }),
+		source: {
+			database: SWISS_SOURCE_NAMES.en,
+			url: SWISS_SOURCE_URL,
+			swissFoodId,
+			name: record.name,
+			filled: Object.keys(filled).length,
+			...(explicit.size > 0 ? { keptYourValues: explicit.size } : {})
+		}
+	};
+}
+
 function parseCreateFood(input: unknown) {
 	const args = inputSchemas.create_food.safeParse(input);
 	if (!args.success) return args;
-	const { nutrients, fdcId, ...fields } = args.data;
+	const { nutrients, fdcId, swissFoodId, ...fields } = args.data;
 	const kept = nutrients.filter(({ nutrient, amount }) => !isUnreliableZero(nutrient, amount));
 	const droppedZeros = nutrients
 		.filter(({ nutrient, amount }) => isUnreliableZero(nutrient, amount))
@@ -537,8 +630,13 @@ function parseCreateFood(input: unknown) {
 		data: parsed.data,
 		explicit,
 		fdcId,
+		swissFoodId,
 		droppedZeros,
-		hash: hashPayload({ ...parsed.data, fdcId: fdcId || null })
+		hash: hashPayload({
+			...parsed.data,
+			fdcId: fdcId || null,
+			...(swissFoodId ? { swissFoodId } : {})
+		})
 	};
 }
 
@@ -573,9 +671,14 @@ export function createFoodKey(input: unknown): string | null {
 async function createFoodForTask(input: unknown, ctx: TaskToolContext): Promise<FoodToolResult> {
 	const parsed = parseCreateFood(input);
 	if (!parsed.success) throw parsed.error;
-	const { explicit, fdcId, droppedZeros, hash } = parsed;
+	const { explicit, fdcId, swissFoodId, droppedZeros, hash } = parsed;
 	const known = ctx.createdFoods.get(hash);
 	if (known) return known;
+	if (fdcId && swissFoodId) {
+		throw new ToolInputError(
+			'Pass a record from one database only: swissFoodId or fdcId, and 0 for the other.'
+		);
+	}
 
 	if (parsed.data.barcode) {
 		const existing = await findFoodByBarcode(ctx.userId, parsed.data.barcode);
@@ -586,11 +689,13 @@ async function createFoodForTask(input: unknown, ctx: TaskToolContext): Promise<
 		}
 	}
 
-	checkServingAgainstOff(parsed.data, fdcId, hash, ctx);
+	checkServingAgainstOff(parsed.data, fdcId || swissFoodId, hash, ctx);
 
-	const filled = fdcId
-		? await fillFromDatabase(parsed.data, fdcId, new Set(Object.keys(explicit)), ctx)
-		: null;
+	const filled = swissFoodId
+		? fillFromSwiss(parsed.data, swissFoodId, new Set(Object.keys(explicit)), ctx)
+		: fdcId
+			? await fillFromDatabase(parsed.data, fdcId, new Set(Object.keys(explicit)), ctx)
+			: null;
 	const data = filled?.data ?? parsed.data;
 	const nutrientSource = {
 		...(filled ? { nutrientSource: filled.source } : {}),
@@ -624,6 +729,7 @@ async function createFoodForTask(input: unknown, ctx: TaskToolContext): Promise<
 			throw new ToolInputError(String(created.error ?? 'Could not create the food'));
 		}
 		await recordTaskFoods(getDB(), ctx.task.id, [String(created.foodId)]);
+		if (swissFoodId) await recordSwissMatch(String(created.foodId), swissFoodId);
 		await addOpenFoodFactsDetail(ctx.userId, [
 			{ id: String(created.foodId), barcode: asRecord(created.food).barcode as string | null }
 		]);
@@ -817,6 +923,35 @@ async function execute(name: string, input: unknown, ctx: TaskToolContext): Prom
 				...(foods.length === 0
 					? { note: 'No records. Try a shorter English name, or use another source.' }
 					: {})
+			};
+		}
+		case 'search_swiss_food_database': {
+			const args = inputSchemas.search_swiss_food_database.parse(input);
+			const lang = swissLang(ctx.locale);
+			const { foods, unavailable } = await swissFoodService.search(args.query, lang, {
+				userId: ctx.userId,
+				limit: SWISS_TOOL_RESULTS,
+				budgetMs: SWISS_TOOL_BUDGET_MS
+			});
+			ctx.swissRecords ??= new Map();
+			for (const food of foods) ctx.swissRecords.set(food.foodId, food);
+			return {
+				foods: foods.map((food) => ({
+					swissFoodId: food.foodId,
+					name: food.name,
+					category: food.category,
+					per100g: swissMacros(food),
+					nutrientCount: ALL_NUTRIENT_KEYS.filter((key) => food.nutrients[key] != null).length
+				})),
+				source: SWISS_SOURCE_NAMES[lang],
+				...(unavailable
+					? {
+							unavailable: true,
+							hint: 'The Swiss Food Composition Database did not answer in full, so records may be missing. This is not an empty result: search again later or use another source.'
+						}
+					: foods.length === 0
+						? { note: 'No records. Try a shorter or more general name, or use another source.' }
+						: {})
 			};
 		}
 		case 'create_food':

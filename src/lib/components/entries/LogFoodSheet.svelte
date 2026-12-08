@@ -23,6 +23,7 @@
 	import HeaderAction from '$lib/components/ledger/HeaderAction.svelte';
 	import HeaderTextAction from '$lib/components/ledger/HeaderTextAction.svelte';
 	import EmptyState from '$lib/components/ledger/EmptyState.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import LogFoodItemRow from './log-food/LogFoodItemRow.svelte';
 	import QuickFoodEntry, { type QuickLogPayload } from './QuickFoodEntry.svelte';
 	import BarcodeScanModal from '$lib/components/barcode/BarcodeScanModal.svelte';
@@ -30,8 +31,10 @@
 	import {
 		amountLabel,
 		entryRequest,
+		externalGroups,
 		foodItem,
 		recipeItem,
+		swissItem,
 		type LogFoodItem
 	} from './log-food/items';
 	import {
@@ -45,7 +48,7 @@
 	import { logFood, openLogFood } from '$lib/stores/log-food.svelte';
 	import { requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { foodService } from '$lib/services/food-service.svelte';
+	import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
 	import { recipeService } from '$lib/services/recipe-service.svelte';
 	import { entryService } from '$lib/services/entry-service.svelte';
 	import { goalsService } from '$lib/services/goals-service.svelte';
@@ -62,6 +65,7 @@
 	import { mealLabel } from '$lib/utils/meal-label';
 	import type { DexieFood, DexieRecipe, DexieFoodEntry } from '$lib/db/types';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
 
 	type Tab = 'recent' | 'favorites' | 'all' | 'recipes';
 	type CatalogHit = { id: string; name: string; brand: string | null; source: string };
@@ -220,7 +224,10 @@
 		)
 	);
 
-	// ── Online search (catalog, then Open Food Facts when sparse) ─────
+	// ── Online search (the Swiss Food Composition Database; the catalog,
+	// then Open Food Facts when sparse) ───────────────────────────────
+	let swissResults = $state<SwissFoodProduct[]>([]);
+	let swissLoading = $state(false);
 	let catalogResults = $state<CatalogHit[]>([]);
 	let offResults = $state<OffHit[]>([]);
 	let onlineLoading = $state(false);
@@ -232,16 +239,33 @@
 		const active = logFood.open && tab === 'all';
 		clearTimeout(searchTimer);
 		if (!active || term.length < 2) {
+			swissResults = [];
 			catalogResults = [];
 			offResults = [];
+			swissLoading = false;
 			onlineLoading = false;
 			return;
 		}
+		swissLoading = true;
 		onlineLoading = true;
 		searchTimer = setTimeout(() => {
+			void untrack(() => runSwissSearch(term));
 			void untrack(() => runOnlineSearch(term));
 		}, 300);
 	});
+
+	async function runSwissSearch(term: string) {
+		try {
+			const { data } = await foodService.searchSwiss(term, getLocale());
+			if (term === query.trim()) swissResults = data?.results ?? [];
+		} catch (err) {
+			if (navigator.onLine)
+				Sentry.captureException(err, { extra: { context: 'LogFoodSheet.swissSearch' } });
+			if (term === query.trim()) swissResults = [];
+		} finally {
+			if (term === query.trim()) swissLoading = false;
+		}
+	}
 
 	async function runOnlineSearch(term: string) {
 		const localCount = searchQuery.value.length;
@@ -304,10 +328,9 @@
 		tab === 'all' && query.trim() ? filterRecipes(recipes, query).map(recipeItem) : []
 	);
 
-	const onlineItems = $derived.by((): LogFoodItem[] => {
-		if (tab !== 'all') return [];
-		const localIds = new Set(listItems.map((i) => i.name.toLowerCase()));
-		return [
+	const externalItems = $derived.by(() => {
+		if (tab !== 'all') return { swiss: [], online: [] };
+		return externalGroups(listItems, swissResults.map(swissItem), [
 			...catalogResults.map((hit) => ({
 				key: `catalog:${hit.id}`,
 				kind: 'catalog' as const,
@@ -338,8 +361,11 @@
 				servingUnit: null,
 				source: m.add_food_off_badge()
 			}))
-		].filter((item) => !localIds.has(item.name.toLowerCase()));
+		]);
 	});
+	const swissItems = $derived(externalItems.swiss);
+	const onlineItems = $derived(externalItems.online);
+	const swissSourceUrl = $derived(swissResults[0]?.sourceUrl);
 
 	const visible = (items: LogFoodItem[]) =>
 		pinned ? items.filter((item) => item.key !== pinned?.key) : items;
@@ -377,12 +403,18 @@
 	async function resolve(item: LogFoodItem): Promise<LogFoodItem | null> {
 		if (item.kind === 'food' || item.kind === 'recipe') return item;
 		const food =
-			item.kind === 'catalog'
-				? await foodService.saveFromCatalog(item.id)
-				: await foodService.saveFromOFF(item.id);
+			item.kind === 'swiss'
+				? await foodService.saveFromSwiss(item.id, getLocale())
+				: item.kind === 'catalog'
+					? await foodService.saveFromCatalog(item.id)
+					: await foodService.saveFromOFF(item.id);
 		if (!food) {
 			toast.error(
-				item.kind === 'catalog' ? m.add_food_catalog_add_failed() : m.add_food_off_add_failed()
+				item.kind === 'swiss'
+					? m.add_food_swiss_add_failed()
+					: item.kind === 'catalog'
+						? m.add_food_catalog_add_failed()
+						: m.add_food_off_add_failed()
 			);
 			return null;
 		}
@@ -715,7 +747,7 @@
 				{#if visible(listItems).length === 0 && !pinned}
 					{#if tab === 'recent' && !recentLoaded}
 						<p class="type-label py-6 text-ink-secondary">{m.add_food_loading()}</p>
-					{:else if query.trim() && tab === 'all' && !onlineLoading && onlineItems.length === 0 && recipeMatches.length === 0}
+					{:else if query.trim() && tab === 'all' && !onlineLoading && !swissLoading && onlineItems.length === 0 && swissItems.length === 0 && recipeMatches.length === 0}
 						<EmptyState
 							title={m.ledger_no_matches({ query: query.trim() })}
 							message={m.ledger_no_matches_hint()}
@@ -748,6 +780,26 @@
 				{/if}
 
 				{#if tab === 'all' && query.trim().length >= 2}
+					{#if swissItems.length > 0}
+						<SectionHeader title={m.add_food_swiss_section()} level={3} class="mt-6" />
+						{#each visible(swissItems) as item (item.key)}
+							{@render row(item)}
+						{/each}
+						<p class="type-label pt-2 text-ink-secondary">
+							<NumText text={m.add_food_swiss_source({ source: swissItems[0]?.source ?? '' })} />
+							<a
+								href={swissSourceUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="font-medium text-ledger-accent hover:underline">naehrwertdaten.ch</a
+							>
+						</p>
+					{/if}
+					{#if swissLoading}
+						<p class="type-label py-4 text-ink-secondary" aria-live="polite">
+							{m.add_food_swiss_searching()}
+						</p>
+					{/if}
 					{#if onlineItems.length > 0}
 						<SectionHeader title={m.add_food_catalog_section()} level={3} class="mt-6" />
 						{#each visible(onlineItems) as item (item.key)}

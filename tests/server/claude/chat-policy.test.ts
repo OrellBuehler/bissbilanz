@@ -248,7 +248,8 @@ describe('chat tool policy', () => {
 			'get_food_usage',
 			'get_recipe_usage',
 			'list_food_brands',
-			'search_nutrient_database'
+			'search_nutrient_database',
+			'search_swiss_food_database'
 		]) {
 			expect(CHAT_TOOL_POLICY[name], name).toEqual({ kind: 'read' });
 		}

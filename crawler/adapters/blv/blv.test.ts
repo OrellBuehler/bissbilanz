@@ -2,7 +2,14 @@ import { test, expect } from 'bun:test';
 import { ALL_NUTRIENT_KEYS, NUTRIENT_BY_KEY } from '$lib/nutrients';
 import { crawlBlv, loadBlvWorkbook, readBlvRows } from './crawl-blv';
 import { downloadBlvXlsx, resolveBlvXlsxUrl } from './download';
-import { blvRowToFood, NUTRIENT_HEADERS, parseCategories, parseValue } from './normalize-blv';
+import {
+	HEADER,
+	blvRowToFood,
+	NUTRIENT_HEADERS,
+	parseCategories,
+	parseValue
+} from './normalize-blv';
+import nutrientMap from '../../../tests/fixtures/swiss-foods/nutrient-map.json';
 import { APPLE, MILK_KJ_ONLY, NO_PROTEIN, buildBlvWorkbookBytes } from './test-workbook';
 import { newStats } from '../../types';
 
@@ -28,6 +35,23 @@ test('parseCategories splits paths and alternatives into unique labels', () => {
 
 test('every mapped nutrient header targets a real app nutrient', () => {
 	for (const key of Object.keys(NUTRIENT_HEADERS)) expect(ALL_NUTRIENT_KEYS).toContain(key);
+});
+
+test('the columns are the ones the live Swiss database mapping uses (shared fixture)', () => {
+	const headers = (entries: Record<string, { header: string }>) =>
+		Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.header]));
+	expect(NUTRIENT_HEADERS).toEqual(headers(nutrientMap.nutrients));
+	expect({
+		calories: HEADER.kcal,
+		protein: HEADER.protein,
+		carbs: HEADER.carbs,
+		fat: HEADER.fat,
+		fiber: HEADER.fiber
+	}).toEqual(headers(nutrientMap.macros));
+	expect(HEADER.kj).toBe(nutrientMap.kilojoules.header);
+	expect([HEADER.alphaLinolenic, HEADER.epa, HEADER.dha]).toEqual(nutrientMap.omega3.headers);
+	expect(HEADER.linoleic).toBe(nutrientMap.omega6.header);
+	for (const cell of nutrientMap.zeroValues.cells) expect(parseValue(cell)).toBe(0);
 });
 
 test('header units match the units the app expects per nutrient', () => {

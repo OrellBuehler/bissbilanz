@@ -61,3 +61,56 @@ test('tapping a food expands it in place with the amount and Add', async ({ page
 	await expect(sheet.getByRole('group', { name: 'Servings' })).toBeVisible();
 	await expect(page).toHaveScreenshot('food-picker-amount.png');
 });
+
+test('a search lists own foods, then the Swiss Food Composition Database, then Open Food Facts', async ({
+	page
+}) => {
+	await page.route(
+		(url) => url.pathname === '/api/swiss-foods/search',
+		(route) =>
+			route.fulfill({
+				json: {
+					results: [
+						{
+							id: '1',
+							name: 'Apple, raw',
+							brand: 'Swiss Food Composition Database, FSVO',
+							category: 'Fruit',
+							generic: true,
+							language: 'en',
+							servingSize: 100,
+							servingUnit: 'g',
+							calories: 54,
+							protein: 0.3,
+							carbs: 12.4,
+							fat: 0.2,
+							fiber: 2.2,
+							sourceName: 'Swiss Food Composition Database, FSVO',
+							sourceUrl: 'https://naehrwertdaten.ch'
+						}
+					],
+					unavailable: false
+				}
+			})
+	);
+	await page.route(
+		(url) => url.pathname === '/api/openfoodfacts/search',
+		(route) =>
+			route.fulfill({
+				json: { results: [{ barcode: '7610000000001', name: 'Apple juice', brand: 'Orchard' }] }
+			})
+	);
+	await page.getByPlaceholder('Search foods...').fill('Apple');
+	const panel = page.getByRole('tabpanel');
+	await expect(panel.getByText('Apple juice')).toBeVisible();
+	await expect(panel.getByRole('link', { name: 'naehrwertdaten.ch' })).toHaveAttribute(
+		'href',
+		'https://naehrwertdaten.ch'
+	);
+	const text = (await panel.innerText()).toLowerCase();
+	const at = (needle: string) => text.indexOf(needle.toLowerCase());
+	expect(at('Apple')).toBeLessThan(at('Swiss Food Composition Database'));
+	expect(at('Swiss Food Composition Database')).toBeLessThan(at('Apple, raw'));
+	expect(at('Apple, raw')).toBeLessThan(at('From catalog'));
+	expect(at('From catalog')).toBeLessThan(at('Apple juice'));
+});

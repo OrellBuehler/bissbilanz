@@ -1,8 +1,10 @@
 import * as Sentry from '@sentry/sveltekit';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { OFFLookup } from '$lib/server/openfoodfacts';
+import type { SwissLang } from '$lib/server/swiss-foods';
 import { nextEnrichmentCandidates, type EnrichmentCandidate } from './candidates';
 import { applyLookup, lookupBarcode } from './enrich';
+import { enrichFromSwiss, userSwissLang, type SwissEnrichOutcome } from './swiss';
 import {
 	claimEnrichmentJob,
 	finishEnrichmentJob,
@@ -84,7 +86,26 @@ type FailureCause = Record<string, unknown> & { reason: string };
 
 type ProcessedFood = { outcome: ItemOutcome; cause?: FailureCause };
 
-async function processFood(
+async function swissStep(
+	userId: string,
+	food: EnrichmentCandidate,
+	lang: SwissLang,
+	signal: AbortSignal
+): Promise<SwissEnrichOutcome | ProcessedFood | null> {
+	if (!(await waitForSlot(signal))) return null;
+	if (!(await renewEnrichmentLease(userId, instanceId))) return null;
+	try {
+		return await enrichFromSwiss(userId, food.id, lang);
+	} catch (error) {
+		Sentry.captureException(error, {
+			tags: { job: 'food-enrichment', source: 'swiss-foods' },
+			extra: { foodId: food.id }
+		});
+		return { outcome: 'failed', cause: { reason: 'error', error: describeError(error) } };
+	}
+}
+
+async function offStep(
 	userId: string,
 	food: EnrichmentCandidate,
 	signal: AbortSignal
@@ -119,11 +140,47 @@ async function processFood(
 	}
 }
 
+const swissOutcome = (result: SwissEnrichOutcome): ProcessedFood => {
+	if (result.status === 'unavailable') {
+		return { outcome: 'failed', cause: { reason: 'swiss_unavailable' } };
+	}
+	if (result.status === 'gone') return { outcome: 'skipped' };
+	return { outcome: result.status };
+};
+
+/**
+ * The Swiss Food Composition Database first, for a generic food, then Open
+ * Food Facts for a barcode. A food both are due for counts as updated when
+ * either filled something in; a Swiss outage is left for the next run and
+ * does not fail a food Open Food Facts answered for.
+ */
+async function processFood(
+	userId: string,
+	food: EnrichmentCandidate,
+	lang: SwissLang,
+	signal: AbortSignal
+): Promise<ProcessedFood | null> {
+	let swiss: ProcessedFood | null = null;
+	if (food.swiss) {
+		const result = await swissStep(userId, food, lang, signal);
+		if (!result) return null;
+		if ('outcome' in result) swiss = result;
+		else if (result.status === 'gone') return { outcome: 'skipped' };
+		else swiss = swissOutcome(result);
+	}
+	if (!food.off) return swiss ?? { outcome: 'skipped' };
+	const off = await offStep(userId, food, signal);
+	if (!off) return null;
+	if (off.outcome !== 'failed' && swiss?.outcome === 'updated') return { outcome: 'updated' };
+	return off;
+}
+
 export async function runEnrichmentJob(userId: string, signal: AbortSignal): Promise<void> {
 	const job = await claimEnrichmentJob(userId, instanceId);
 	if (!job) return;
 	let cursor = job.cursor;
 	let consecutiveFailures = 0;
+	const lang = await userSwissLang(userId);
 	for (;;) {
 		const batch = await nextEnrichmentCandidates(userId, cursor, BATCH_SIZE);
 		if (batch.length === 0) {
@@ -131,7 +188,7 @@ export async function runEnrichmentJob(userId: string, signal: AbortSignal): Pro
 			return;
 		}
 		for (const food of batch) {
-			const processed = await processFood(userId, food, signal);
+			const processed = await processFood(userId, food, lang, signal);
 			if (!processed) {
 				await releaseEnrichmentLease(userId, instanceId);
 				return;

@@ -26,7 +26,9 @@ const h = vi.hoisted(() => ({
 	getFdcFood: vi.fn(),
 	addOff: vi.fn(),
 	recordTaskFoods: vi.fn(),
-	notifyWidgetChange: vi.fn()
+	notifyWidgetChange: vi.fn(),
+	swissSearch: vi.fn(),
+	recordSwissMatch: vi.fn()
 }));
 
 const TX = { tx: true };
@@ -63,6 +65,11 @@ vi.mock('$lib/server/claude/tasks/outcomes', () => ({
 vi.mock('$lib/server/claude/tasks/off-detail', () => ({ addOpenFoodFactsDetail: h.addOff }));
 vi.mock('$lib/server/claude/tasks/task-scope', () => ({ recordTaskFoods: h.recordTaskFoods }));
 vi.mock('$lib/server/widgets/notify', () => ({ notifyWidgetChange: h.notifyWidgetChange }));
+vi.mock('$lib/server/swiss-foods', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/swiss-foods')>()),
+	swissFoodService: { search: h.swissSearch }
+}));
+vi.mock('$lib/server/swiss-foods/adopt', () => ({ recordSwissMatch: h.recordSwissMatch }));
 vi.mock('$lib/server/fooddata-central', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/fooddata-central')>()),
 	searchFdcFoods: h.searchFdcFoods,
@@ -1111,14 +1118,14 @@ describe('create_food with a nutrient database record', () => {
 
 describe('taskTools', () => {
 	test('has a definition for every tool the executor handles', () => {
-		expect(taskTools(false)).toHaveLength(9);
-		expect(taskTools(true)).toHaveLength(10);
+		expect(taskTools(false)).toHaveLength(10);
+		expect(taskTools(true)).toHaveLength(11);
 	});
 
 	test('leaves out create_food when creating foods is off and describes nothing it cannot do', () => {
 		const names = taskTools(true, false).map((tool) => tool.name);
 		expect(names).not.toContain('create_food');
-		expect(names).toHaveLength(9);
+		expect(names).toHaveLength(10);
 		expect(taskTools(true, false).at(-1)?.cache_control).toEqual({ type: 'ephemeral' });
 		const text = JSON.stringify(taskTools(true, false));
 		expect(text).not.toContain('create_food');
@@ -1397,5 +1404,217 @@ describe('create_food stores unknown nutrients as empty', () => {
 			)
 		);
 		expect(result.body.nutrientsStored).toEqual(['calcium']);
+	});
+});
+
+const SWISS_EGG = {
+	foodId: 290,
+	lang: 'de',
+	dbid: 351760,
+	name: 'Hühnerei, ganz, roh',
+	category: 'Eier',
+	generic: true,
+	nutrients: {
+		calories: 140,
+		protein: 12.6,
+		carbs: 0.3,
+		fat: 9.8,
+		fiber: 0,
+		vitaminA: 112,
+		vitaminB12: 1.31,
+		vitaminC: 0,
+		sodium: 150,
+		iodine: 39,
+		iron: null
+	},
+	dbVersion: 'V 7.1',
+	fetchedAt: new Date('2026-12-08T00:00:00Z')
+};
+
+const eggInput = (overrides: Record<string, unknown> = {}) =>
+	foodInput({
+		name: 'Hühnerei',
+		brand: null,
+		servingSize: 60,
+		servingUnit: 'g',
+		calories: 84,
+		protein: 7.56,
+		carbs: 0.18,
+		fat: 5.88,
+		fiber: 0,
+		nutrients: [{ nutrient: 'sodium', amount: 80 }],
+		swissFoodId: 290,
+		...overrides
+	});
+
+describe('search_swiss_food_database', () => {
+	test('searches in the task language and returns compact records per 100 g', async () => {
+		h.swissSearch.mockResolvedValue({ foods: [SWISS_EGG], unavailable: false });
+		const ctx = makeCtx({ locale: 'de' });
+		const result = await parsed(
+			runTaskTool('search_swiss_food_database', { query: ' Hühnerei ' }, ctx)
+		);
+		expect(h.swissSearch).toHaveBeenCalledWith('Hühnerei', 'de', {
+			userId: 'user-1',
+			limit: 8,
+			budgetMs: 20_000
+		});
+		expect(result.isError).toBe(false);
+		expect(result.body).toEqual({
+			foods: [
+				{
+					swissFoodId: 290,
+					name: 'Hühnerei, ganz, roh',
+					category: 'Eier',
+					per100g: { calories: 140, protein: 12.6, carbs: 0.3, fat: 9.8, fiber: 0 },
+					nutrientCount: 5
+				}
+			],
+			source: 'Schweizer Nährwertdatenbank, BLV'
+		});
+		expect([...(ctx as { swissRecords?: Map<number, unknown> }).swissRecords!.keys()]).toEqual([
+			290
+		]);
+	});
+
+	test('says when nothing matched and when the database did not answer', async () => {
+		h.swissSearch.mockResolvedValue({ foods: [], unavailable: false });
+		const none = await parsed(
+			runTaskTool('search_swiss_food_database', { query: 'zzz' }, makeCtx())
+		);
+		expect(none.body).toMatchObject({
+			foods: [],
+			source: 'Swiss Food Composition Database, FSVO',
+			note: expect.stringContaining('No records')
+		});
+		h.swissSearch.mockResolvedValue({ foods: [], unavailable: true });
+		const down = await parsed(
+			runTaskTool('search_swiss_food_database', { query: 'ei' }, makeCtx())
+		);
+		expect(down.body).toMatchObject({
+			unavailable: true,
+			hint: expect.stringContaining('not an empty result')
+		});
+		expect(down.body).not.toHaveProperty('note');
+		const blank = await parsed(
+			runTaskTool('search_swiss_food_database', { query: ' ' }, makeCtx())
+		);
+		expect(blank.body.error).toBe('validation_failed');
+	});
+
+	test('is offered in every tool set, before Open Food Facts results are used to create foods', () => {
+		for (const database of [true, false]) {
+			for (const createFoods of [true, false]) {
+				const tools = taskTools(database, createFoods);
+				const swiss = tools.find((tool) => tool.name === 'search_swiss_food_database')!;
+				expect(swiss.strict).toBe(true);
+				expect(swiss.description).toContain('swissFoodId');
+				expect(swiss.description?.includes('create_food')).toBe(createFoods);
+			}
+		}
+	});
+});
+
+describe('create_food with a Swiss Food Composition Database record', () => {
+	const ctxWithEgg = (overrides: Record<string, unknown> = {}) =>
+		makeCtx({ swissRecords: new Map([[290, SWISS_EGG]]), locale: 'de', ...overrides });
+
+	beforeEach(() => {
+		h.findFoodByBarcode.mockResolvedValue(null);
+		h.recordSwissMatch.mockResolvedValue(true);
+		h.handleCreateFood.mockImplementation(async (_userId: string, payload: unknown) => ({
+			success: true,
+			foodId: FOOD_ID,
+			food: { id: FOOD_ID, ...(payload as Record<string, unknown>) }
+		}));
+		h.getFood.mockResolvedValue(null);
+	});
+
+	test('fills what the model did not list, keeps the source as brand and records the match', async () => {
+		const result = await parsed(runTaskTool('create_food', eggInput(), ctxWithEgg()));
+		const payload = h.handleCreateFood.mock.calls[0]![1];
+		expect(payload).toMatchObject({
+			name: 'Hühnerei',
+			brand: 'Schweizer Nährwertdatenbank, BLV',
+			calories: 84,
+			sodium: 80,
+			vitaminA: 67.2,
+			vitaminB12: 0.786,
+			vitaminC: 0,
+			iodine: 23.4
+		});
+		expect(payload).not.toHaveProperty('iron');
+		expect(payload).not.toHaveProperty('swissFoodId');
+		expect(h.recordSwissMatch).toHaveBeenCalledWith(FOOD_ID, 290);
+		expect(result.body.nutrientSource).toEqual({
+			database: 'Swiss Food Composition Database, FSVO',
+			url: 'https://naehrwertdaten.ch',
+			swissFoodId: 290,
+			name: 'Hühnerei, ganz, roh',
+			filled: 4,
+			keptYourValues: 1
+		});
+	});
+
+	test('a brand the model names stays', async () => {
+		await runTaskTool('create_food', eggInput({ brand: 'Hofladen' }), ctxWithEgg());
+		expect(h.handleCreateFood.mock.calls[0]![1].brand).toBe('Hofladen');
+	});
+
+	test('review mode stages the filled food and records nothing yet', async () => {
+		const ctx = ctxWithEgg({ mode: 'review' });
+		const created = await parsed(runTaskTool('create_food', eggInput(), ctx));
+		expect(ctx.foods.get(created.body.foodId)).toMatchObject({ iodine: 23.4 });
+		expect(h.recordSwissMatch).not.toHaveBeenCalled();
+	});
+
+	test('accepts only records this task searched', async () => {
+		const result = await parsed(runTaskTool('create_food', eggInput(), makeCtx()));
+		expect(result.isError).toBe(true);
+		expect(result.body.error).toContain('did not come from search_swiss_food_database');
+		expect(h.handleCreateFood).not.toHaveBeenCalled();
+	});
+
+	test('refuses a serving not given by weight', async () => {
+		const result = await parsed(
+			runTaskTool('create_food', eggInput({ servingUnit: 'ml' }), ctxWithEgg())
+		);
+		expect(result.body.error).toContain('pass swissFoodId 0');
+		expect(h.handleCreateFood).not.toHaveBeenCalled();
+	});
+
+	test('refuses macros that do not match the record and returns its values', async () => {
+		const result = await parsed(
+			runTaskTool('create_food', eggInput({ calories: 140, fat: 9.8, protein: 12.6 }), ctxWithEgg())
+		);
+		expect(result.isError).toBe(true);
+		expect(result.body.error).toContain('do not match record 290 "Hühnerei, ganz, roh"');
+		expect(result.body.recordPerServing).toMatchObject({ calories: 84 });
+	});
+
+	test('refuses a record from both databases at once', async () => {
+		const result = await parsed(
+			runTaskTool('create_food', eggInput({ fdcId: 169118 }), ctxWithEgg())
+		);
+		expect(result.body.error).toContain('one database only');
+		expect(h.getFdcFood).not.toHaveBeenCalled();
+	});
+
+	test('swissFoodId 0 and null create a plain food, named the same as before', async () => {
+		const ctx = ctxWithEgg();
+		await runTaskTool('create_food', eggInput({ swissFoodId: 0 }), ctx);
+		await runTaskTool('create_food', eggInput({ swissFoodId: null }), ctx);
+		expect(h.handleCreateFood).toHaveBeenCalledTimes(1);
+		expect(h.handleCreateFood.mock.calls[0]![1]).not.toHaveProperty('vitaminB12');
+		expect(h.handleCreateFood.mock.calls[0]![1].brand).toBeUndefined();
+		expect(h.recordSwissMatch).not.toHaveBeenCalled();
+	});
+
+	test('the record id is a required integer in every create_food', () => {
+		for (const database of [true, false]) {
+			const properties = taskTools(database).find((tool) => tool.name === 'create_food')!
+				.input_schema.properties as Record<string, Record<string, unknown>>;
+			expect(properties.swissFoodId).toMatchObject({ type: 'integer' });
+		}
 	});
 });

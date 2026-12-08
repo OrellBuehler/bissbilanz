@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { eq, sql } from 'drizzle-orm';
 import {
 	closeTestDB,
@@ -7,7 +9,16 @@ import {
 	getTestDB,
 	runTestMigrations
 } from './helpers';
-import { foodEnrichmentJobs, foodLabels, foods, users } from '$lib/server/schema';
+import {
+	foodEnrichmentJobs,
+	foodLabels,
+	foods,
+	swissFoodMatches,
+	swissFoodSearches,
+	swissFoods,
+	users
+} from '$lib/server/schema';
+import { SWISS_EXTENDED_KEYS } from '$lib/server/swiss-foods/mapping';
 import { CLIENT_EDITED_AT_HEADER } from '$lib/sync/contract';
 
 const DB_NAME = 'test_food_enrichment';
@@ -15,12 +26,37 @@ let dbUrl: string;
 
 const lookupProduct = vi.fn();
 
+const swissFixture = (name: string) =>
+	readFileSync(join(import.meta.dirname, '../fixtures/swiss-foods', name), 'utf8');
+// The recorded answers of the Swiss Food Composition Database; the real API is never called.
+const swissFetch = vi.fn(async (input: string | URL | Request) => {
+	const url = new URL(String(input));
+	const path = url.pathname.replace(/^.*\/BLV-api/, '');
+	const json = (body: string) =>
+		new Response(body, { headers: { 'content-type': 'application/json' } });
+	if (path === '/versiondb') return json(swissFixture('versiondb.json'));
+	if (path === '/foods' && url.searchParams.get('search')?.includes('ei'))
+		return json(swissFixture('foods-ei-de.json'));
+	if (path === '/foods') return json('[]');
+	if (path === '/fooddbid/290') return json('351760');
+	if (path === '/food/351760' && url.searchParams.get('lang') === 'de')
+		return json(swissFixture('food-290-de.json'));
+	return new Response('', { status: 404 });
+});
+
 beforeAll(async () => {
 	dbUrl = await createTestDatabase(DB_NAME);
 	await runTestMigrations(dbUrl);
 	const db = getTestDB(dbUrl);
 	vi.doMock('$lib/server/db', () => ({ getDB: () => db }));
 	vi.doMock('$lib/server/openfoodfacts', () => ({ lookupProduct }));
+	vi.doMock('$lib/server/swiss-foods/client', async (importOriginal) => {
+		const actual = await importOriginal<typeof import('$lib/server/swiss-foods/client')>();
+		return {
+			...actual,
+			createSwissFoodClient: () => actual.createSwissFoodClient({ fetch: swissFetch as never })
+		};
+	});
 	vi.doMock('node:timers/promises', () => ({ setTimeout: async () => undefined }));
 });
 
@@ -33,6 +69,7 @@ let userId: string;
 let otherUserId: string;
 
 const base = {
+	brand: 'Brand',
 	servingSize: 100,
 	servingUnit: 'g' as const,
 	calories: 380,
@@ -89,9 +126,13 @@ beforeEach(async () => {
 	const db = getTestDB(dbUrl);
 	await db.delete(foodEnrichmentJobs);
 	await db.delete(foodLabels);
+	await db.delete(swissFoodMatches);
+	await db.delete(swissFoodSearches);
+	await db.delete(swissFoods);
 	await db.delete(foods);
 	await db.delete(users);
 	lookupProduct.mockReset();
+	swissFetch.mockClear();
 	const [user] = await db
 		.insert(users)
 		.values({ infomaniakSub: `enrich-${Date.now()}` })
@@ -130,6 +171,178 @@ describe('candidate rule', () => {
 		const afterFirst = await nextEnrichmentCandidates(userId, ids[0], 10);
 		expect(afterFirst.map((row) => row.id)).toEqual(ids.slice(1));
 	});
+
+	it('counts generic foods by weight that lack a Swiss nutrient and were not compared in 30 days', async () => {
+		const { countEnrichmentCandidates, nextEnrichmentCandidates } =
+			await import('$lib/server/food-enrichment/candidates');
+		const generic = { brand: null, servingSize: 60 };
+		const filled = Object.fromEntries(SWISS_EXTENDED_KEYS.map((key) => [key, 1]));
+		const compared = async (days: number) => {
+			const food = await addFood(generic);
+			await getTestDB(dbUrl)
+				.insert(swissFoodMatches)
+				.values({ foodId: food.id, swissFoodId: null, checkedAt: daysAgo(days) });
+			return food;
+		};
+		const both = await addFood({ ...generic, barcode: '4000000000017' });
+		const swissOnly = [
+			await addFood(generic),
+			await addFood({ ...generic, brand: '  ' }),
+			await addFood({ ...generic, brand: ' Schweizer Nährwertdatenbank, BLV ' }),
+			await addFood({ ...generic, brand: 'Swiss Food Composition Database, FSVO' }),
+			await addFood({ ...generic, servingUnit: 'kg', servingSize: 1 }),
+			await compared(31)
+		];
+		await addFood({ ...generic, brand: 'Migros' });
+		await addFood({ ...generic, servingUnit: 'ml' });
+		await addFood({ ...generic, ...filled });
+		await addFood({ ...generic, kind: 'supplement' });
+		await compared(5);
+
+		expect(await countEnrichmentCandidates(userId)).toBe(7);
+		const rows = await nextEnrichmentCandidates(userId, null, 10);
+		expect(rows.map((row) => row.id)).toEqual([both, ...swissOnly].map((row) => row.id).sort());
+		expect(rows.find((row) => row.id === both.id)).toMatchObject({ off: true, swiss: true });
+		expect(rows.filter((row) => row.swiss && !row.off)).toHaveLength(6);
+	});
+});
+
+describe('the Swiss Food Composition Database step', () => {
+	const egg = {
+		name: 'Hühnerei',
+		brand: null,
+		servingSize: 60,
+		servingUnit: 'g' as const,
+		calories: 84,
+		protein: 7.56,
+		carbs: 0.18,
+		fat: 5.88,
+		fiber: 0,
+		sodium: 80
+	};
+
+	it('fills the missing nutrients from a confident match, caches the answers and records the match', async () => {
+		const jobs = await import('$lib/server/food-enrichment/jobs');
+		const { runEnrichmentJob } = await import('$lib/server/food-enrichment/worker');
+		await getTestDB(dbUrl).update(users).set({ locale: 'de' }).where(eq(users.id, userId));
+		const food = await addFood({ ...egg, updatedAt: daysAgo(2) });
+		const unknown = await addFood({ ...egg, name: 'Drachenfrucht' });
+		const before = await readFood(food.id);
+
+		await jobs.startEnrichmentJob(userId);
+		await runEnrichmentJob(userId, new AbortController().signal);
+
+		expect((await jobs.getEnrichmentStatus(userId)).job).toMatchObject({
+			state: 'completed',
+			total: 2,
+			updated: 1,
+			notFound: 1,
+			failed: 0
+		});
+		const after = await readFood(food.id);
+		expect(after.food).toMatchObject({
+			name: 'Hühnerei',
+			brand: null,
+			calories: 84,
+			sodium: 80,
+			vitaminA: 67.2,
+			vitaminB12: 0.786,
+			vitaminD: 1.68,
+			vitaminC: 0,
+			iodine: 23.4,
+			selenium: 13.8,
+			offCheckedAt: null
+		});
+		expect(after.food.updatedAt!.getTime()).toBe(before.food.updatedAt!.getTime());
+		expect(after.serverModifiedAt).not.toBe(before.serverModifiedAt);
+		expect(lookupProduct).not.toHaveBeenCalled();
+
+		const db = getTestDB(dbUrl);
+		const matches = await db.select().from(swissFoodMatches);
+		expect(Object.fromEntries(matches.map((row) => [row.foodId, row.swissFoodId]))).toEqual({
+			[food.id]: 290,
+			[unknown.id]: null
+		});
+		expect(
+			await db.select({ foodId: swissFoods.foodId, lang: swissFoods.lang }).from(swissFoods)
+		).toEqual([{ foodId: 290, lang: 'de' }]);
+		expect(
+			(await db.select({ query: swissFoodSearches.query }).from(swissFoodSearches))
+				.map((row) => row.query)
+				.sort()
+		).toEqual(['drachenfrucht', 'hühnerei']);
+		expect((await jobs.getEnrichmentStatus(userId)).candidates).toBe(0);
+
+		const calls = swissFetch.mock.calls.length;
+		await getTestDB(dbUrl).delete(swissFoodMatches);
+		await jobs.startEnrichmentJob(userId);
+		await runEnrichmentJob(userId, new AbortController().signal);
+		const again = swissFetch.mock.calls
+			.slice(calls)
+			.map(([input]) => new URL(String(input)).pathname.replace(/^.*\/BLV-api/, ''));
+		expect(again.filter((path) => !/^\/food\/\d+$/.test(path) || path === '/food/351760')).toEqual(
+			[]
+		);
+		expect((await jobs.getEnrichmentStatus(userId)).job).toMatchObject({
+			state: 'completed',
+			updated: 0,
+			failed: 0
+		});
+	});
+
+	it('removes the match with the food and does not record one for a deleted food', async () => {
+		const { recordSwissMatch } = await import('$lib/server/swiss-foods/adopt');
+		const food = await addFood(egg);
+		expect(await recordSwissMatch(food.id, 290)).toBe(true);
+		expect(await recordSwissMatch(food.id, null)).toBe(true);
+		expect(await getTestDB(dbUrl).select().from(swissFoodMatches)).toMatchObject([
+			{ foodId: food.id, swissFoodId: null }
+		]);
+
+		await getTestDB(dbUrl).delete(foods).where(eq(foods.id, food.id));
+		expect(await getTestDB(dbUrl).select().from(swissFoodMatches)).toEqual([]);
+		expect(await recordSwissMatch(food.id, 290)).toBe(false);
+	});
+
+	it('adopts a record once, per 100 g with the source as its brand', async () => {
+		const { adoptSwissFood } = await import('$lib/server/swiss-foods/adopt');
+		const { swissFoodService } = await import('$lib/server/swiss-foods');
+		const record = await swissFoodService.get(290, 'de', { userId });
+		expect(record).not.toBeNull();
+
+		const first = await adoptSwissFood(userId, record!);
+		const second = await adoptSwissFood(userId, record!);
+
+		expect(first).toMatchObject({
+			success: true,
+			data: {
+				created: true,
+				food: {
+					name: 'Hühnerei, ganz, roh',
+					brand: 'Schweizer Nährwertdatenbank, BLV',
+					servingSize: 100,
+					servingUnit: 'g',
+					calories: 140,
+					protein: 12.6,
+					fat: 9.8,
+					carbs: 0.3,
+					vitaminA: 112,
+					vitaminB12: 1.3,
+					vitaminD: 2.8,
+					sodium: 150,
+					iodine: 39,
+					selenium: 23
+				}
+			}
+		});
+		expect(second).toMatchObject({ success: true, data: { created: false } });
+		if (!first.success || !second.success) throw new Error('adopting failed');
+		expect(second.data.food.id).toBe(first.data.food.id);
+		expect((await readFood(first.data.food.id)).food.vitaminB12).toBe(1.31);
+		expect(await getTestDB(dbUrl).select().from(swissFoodMatches)).toMatchObject([
+			{ swissFoodId: 290 }
+		]);
+	});
 });
 
 describe('applyLookup', () => {
@@ -151,7 +364,7 @@ describe('applyLookup', () => {
 		const after = await readFood(food.id);
 		expect(after.food).toMatchObject({
 			name: 'Food',
-			brand: null,
+			brand: 'Brand',
 			servingSize: 30,
 			calories: 380,
 			protein: 13,

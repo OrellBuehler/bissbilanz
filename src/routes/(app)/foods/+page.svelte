@@ -5,6 +5,7 @@
 	import FoodList from '$lib/components/foods/FoodList.svelte';
 	import FoodsToolbar from '$lib/components/foods/FoodsToolbar.svelte';
 	import OffSearchResults from '$lib/components/foods/OffSearchResults.svelte';
+	import SwissSearchResults from '$lib/components/foods/SwissSearchResults.svelte';
 	import FoodFormModal from '$lib/components/foods/FoodFormModal.svelte';
 	import BulkDeleteDialogs from '$lib/components/foods/BulkDeleteDialogs.svelte';
 	import MergeFoodDialog from '$lib/components/foods/MergeFoodDialog.svelte';
@@ -33,10 +34,11 @@
 	import { browser } from '$app/env';
 	import * as Sentry from '@sentry/sveltekit';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import { uploadImageFile } from '$lib/utils/image-upload';
 	import { DEFAULT_VISIBLE_NUTRIENTS, pickNutrients } from '$lib/nutrients';
 	import { useLiveQuery } from '$lib/db/live.svelte';
-	import { foodService } from '$lib/services/food-service.svelte';
+	import { foodService, type SwissFoodProduct } from '$lib/services/food-service.svelte';
 	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { consumeQuickAction, requestQuickAction } from '$lib/stores/command-palette.svelte';
 	import HintCard from '$lib/components/help/HintCard.svelte';
@@ -58,7 +60,11 @@
 	let activeBarcode = $state('');
 	let offResults = $state<components['schemas']['OpenFoodFactsProduct'][]>([]);
 	let offSearchLoading = $state(false);
-	// Below this many local matches, offer Open Food Facts results to fill the gap.
+	let swissResults = $state<SwissFoodProduct[]>([]);
+	let swissSearchLoading = $state(false);
+	let swissBusyId = $state<string | null>(null);
+	// Below this many local matches, offer the Swiss Food Composition Database
+	// and Open Food Facts results to fill the gap.
 	const OFF_FALLBACK_THRESHOLD = 5;
 	let qualityOpen = $state(false);
 
@@ -216,6 +222,63 @@
 			cancelled = true;
 		};
 	});
+
+	// The Swiss Food Composition Database comes before Open Food Facts, for the same gap.
+	const sparse = $derived(foods.length < OFF_FALLBACK_THRESHOLD);
+	$effect(() => {
+		const q = debouncedQuery.trim();
+		if (!browser || q.length < 2 || !sparse) {
+			swissResults = [];
+			swissSearchLoading = false;
+			return;
+		}
+		let cancelled = false;
+		swissSearchLoading = true;
+		foodService
+			.searchSwiss(q, getLocale())
+			.then(({ data }) => {
+				if (!cancelled) swissResults = data?.results ?? [];
+			})
+			.catch((e) => {
+				if (navigator.onLine)
+					Sentry.captureException(e, { extra: { context: 'foods.swissSearch' } });
+				if (!cancelled) swissResults = [];
+			})
+			.finally(() => {
+				if (!cancelled) swissSearchLoading = false;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// A Swiss food the user already has under the same name is not offered again.
+	const swissOffered = $derived.by(() => {
+		const own = new Set(foods.map((food) => food.name.toLowerCase()));
+		return swissResults.filter((product) => !own.has(product.name.toLowerCase()));
+	});
+	const externalShown = $derived(
+		swissSearchLoading || swissOffered.length > 0 || offSearchLoading || offResults.length > 0
+	);
+
+	// Picking opens the copy in the user's foods; "+" logs it.
+	async function adoptSwiss(product: SwissFoodProduct, log: boolean) {
+		swissBusyId = product.id;
+		try {
+			const food = await foodService.saveFromSwiss(product.id, getLocale());
+			if (!food) {
+				toast.error(m.add_food_swiss_add_failed());
+				return;
+			}
+			if (log) openLogFood({ foodId: food.id });
+			else void goto(`/foods/${food.id}`);
+		} catch (err) {
+			Sentry.captureException(err, { extra: { context: 'foods.swissAdopt' } });
+			toast.error(m.add_food_swiss_add_failed());
+		} finally {
+			swissBusyId = null;
+		}
+	}
 
 	$effect(() => {
 		if (browser) {
@@ -569,9 +632,9 @@
 			>
 				{#if debouncedQuery && foods.length === 0}
 					<EmptyState
-						class={offSearchLoading || offResults.length > 0 ? 'pb-2' : undefined}
+						class={externalShown ? 'pb-2' : undefined}
 						title={m.ledger_no_matches({ query: debouncedQuery.trim() })}
-						message={offSearchLoading || offResults.length > 0 ? undefined : m.foods_no_results()}
+						message={externalShown ? undefined : m.foods_no_results()}
 					>
 						{#snippet actions()}
 							<Button variant="outline" size="sm" onclick={openCreate}>
@@ -612,6 +675,17 @@
 				{/if}
 			</div>
 
+			{#if debouncedQuery && (swissSearchLoading || swissOffered.length > 0)}
+				<div class="mt-[22px]">
+					<SwissSearchResults
+						loading={swissSearchLoading}
+						results={swissOffered}
+						busyId={swissBusyId}
+						onPick={(product) => adoptSwiss(product, false)}
+						onAdd={(product) => adoptSwiss(product, true)}
+					/>
+				</div>
+			{/if}
 			{#if debouncedQuery && (offSearchLoading || offResults.length > 0)}
 				<div class="mt-[22px]">
 					<OffSearchResults

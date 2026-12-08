@@ -116,6 +116,7 @@ import {
 } from '$lib/server/reminders';
 import { getFoodUsage, getRecipeUsage } from '$lib/server/usage';
 import { searchFdcFoods } from '$lib/server/fooddata-central';
+import { swissFoodService } from '$lib/server/swiss-foods';
 import {
 	getDayProperties,
 	getDayPropertiesRange,
@@ -219,7 +220,8 @@ export const {
 	handleGetFoodUsage,
 	handleGetRecipeUsage,
 	handleListFoodBrands,
-	handleSearchNutrientDatabase
+	handleSearchNutrientDatabase,
+	handleSearchSwissFoodDatabase
 } = createHandlers({
 	listFoods,
 	createFood,
@@ -322,6 +324,7 @@ export const {
 	getRecipeUsage,
 	listFoodBrands,
 	searchFdcFoods,
+	searchSwissFoods: swissFoodService.search,
 	getDayProperties,
 	getDayPropertiesRange,
 	setDayProperties,
