@@ -135,7 +135,12 @@ function runFn(fn: string, input: any): unknown {
 		case 'computeProteinDistribution':
 			return computeProteinDistribution(input.entries, input.threshold);
 		case 'computeSodiumWeightCorrelation':
-			return computeSodiumWeightCorrelation(input.dailyNutrients, input.weightSeries);
+			return computeSodiumWeightCorrelation(
+				input.dailyNutrients,
+				input.weightSeries,
+				undefined,
+				input.ceilingMg
+			);
 		case 'computeWeekdayWeekendSplit':
 			return computeWeekdayWeekendSplit(input.dailyNutrients);
 		case 'computeNutrientOutcomeCorrelations':

@@ -11,7 +11,7 @@ export type BiologicalSex = 'male' | 'female';
  *  - at or above the RDA: adequacy is likely;
  *  - between the EAR and the RDA: genuinely uncertain;
  *  - below the EAR: inadequacy is likely;
- *  - below an RDA (PRI) whose set defines no EAR (the Swiss values): uncertain;
+ *  - below an RDA (PRI) without an EAR (Swiss vitamin D, iodine, thiamin, niacin): uncertain;
  *  - AI-only nutrients: at or above the AI is likely adequate, below it says nothing;
  *  - sodium (CDRR): at or below the ceiling (US 2300 mg) is fine, above it is over the limit.
  * `depends_on_sex` is returned when the two sex-specific references disagree

@@ -8,6 +8,7 @@
 	import LedgerSection from '$lib/components/ledger/LedgerSection.svelte';
 	import SettingRow from '$lib/components/ledger/SettingRow.svelte';
 	import ChoiceRow from '$lib/components/ledger/ChoiceRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { theme, setThemePreference, type ThemePreference } from '$lib/stores/theme.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
@@ -489,6 +490,11 @@
 					void savePreference('nutrientReferenceSet', referenceSet);
 				}}
 			/>
+			{#if referenceSet === 'ch'}
+				<p class="type-label border-b border-hairline py-3 text-ink-secondary">
+					<NumText text={m.ledger_settings_reference_ch_note()} />
+				</p>
+			{/if}
 			{#if referenceSet === 'custom'}
 				<NutrientReferenceEditor
 					saved={cachedPrefs.value?.customNutrientReferences}

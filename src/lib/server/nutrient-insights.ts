@@ -214,10 +214,6 @@ export const getNutrientReferenceSettings = async (
 	};
 };
 
-/** `user_preferences.biological_sex`, or null when the user has not set it. */
-export const getBiologicalSex = async (userId: string): Promise<'male' | 'female' | null> =>
-	(await getNutrientReferenceSettings(userId)).biologicalSex;
-
 export type NutrientCandidate = {
 	kind: 'food' | 'recipe' | 'catalog';
 	id: string;

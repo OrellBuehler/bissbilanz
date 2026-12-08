@@ -14,9 +14,11 @@ import com.bissbilanz.analytics.adjustGoalsForActivity
 import com.bissbilanz.analytics.assessAdequacy
 import com.bissbilanz.analytics.budgetCandidates
 import com.bissbilanz.analytics.classifyGoalOutcome
+import com.bissbilanz.analytics.customReferencesPayload
 import com.bissbilanz.analytics.nutrientReferenceSet
 import com.bissbilanz.analytics.nutrientReferenceTable
 import com.bissbilanz.analytics.referenceValues
+import com.bissbilanz.analytics.sodiumCeilingMg
 import com.bissbilanz.analytics.suggestForRemainingBudget
 import com.bissbilanz.analytics.summarizeGoalAdherence
 import com.bissbilanz.analytics.todayHero
@@ -202,6 +204,18 @@ class SharedFixturesTest {
                 buildJsonObject {
                     referenceValues(i.string("set"), i.stringOrNull("sex")).forEach { (key, value) -> put(key, value) }
                 }
+
+            "customReferencesPayload" -> {
+                val values = i.getValue("values").jsonObject.mapValues { (it.value as? JsonPrimitive)?.doubleOrNull }
+                customReferencesPayload(values, i.stringOrNull("sex"))
+                    ?.let { payload -> buildJsonObject { payload.forEach { (key, value) -> put(key, value) } } }
+                    ?: JsonNull
+            }
+
+            "sodiumCeilingMg" -> {
+                val custom = (i["custom"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.double }
+                JsonPrimitive(sodiumCeilingMg(i.stringOrNull("set"), custom))
+            }
 
             else -> error("no Kotlin harness for fn ${case.fn}")
         }

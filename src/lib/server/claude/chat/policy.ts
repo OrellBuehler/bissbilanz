@@ -15,12 +15,18 @@ export type ConfirmLookup = {
 	dayProperties: (date: unknown) => Promise<Record<string, unknown> | null>;
 	// The labels a set_*_labels call replaces (the ones the assistant wrote).
 	assistantLabels: (table: 'foods' | 'recipes', id: unknown) => Promise<string[]>;
-	// The display lists an update_preferences call replaces, as they are now.
+	// The display lists an update_preferences call replaces, as they are now
+	// (the keys of the custom reference values).
 	preferenceLists: () => Promise<Record<(typeof PREFERENCE_LISTS)[number], string[]>>;
 };
 
-// Preference lists whose replacement asks first when it drops an item.
-export const PREFERENCE_LISTS = ['visibleNutrients', 'pinnedInsights'] as const;
+// Preference lists whose replacement asks first when it drops an item; the
+// custom reference values are a map replaced as a whole, null clears it.
+export const PREFERENCE_LISTS = [
+	'visibleNutrients',
+	'pinnedInsights',
+	'customNutrientReferences'
+] as const;
 
 export type ChangeContext = {
 	input: Record<string, unknown>;
@@ -114,13 +120,24 @@ const clearsLabels = async (
 	lookup: ConfirmLookup
 ) => isCleared(input.labels) && (await lookup.assistantLabels(table, id)).length > 0;
 
+export const replacedPreferenceItems = (
+	key: (typeof PREFERENCE_LISTS)[number],
+	value: unknown
+): unknown[] | null => {
+	if (Array.isArray(value)) return value;
+	if (key !== 'customNutrientReferences') return null;
+	if (value === null) return [];
+	return typeof value === 'object' ? Object.keys(value) : null;
+};
+
 const dropsPreferenceItems = async (input: Record<string, unknown>, lookup: ConfirmLookup) => {
-	const given = PREFERENCE_LISTS.filter((key) => Array.isArray(input[key]));
+	const given = PREFERENCE_LISTS.flatMap((key) => {
+		const items = replacedPreferenceItems(key, input[key]);
+		return items ? [[key, items] as const] : [];
+	});
 	if (given.length === 0) return false;
 	const current = await lookup.preferenceLists();
-	return given.some((key) =>
-		current[key].some((item) => !(input[key] as unknown[]).includes(item))
-	);
+	return given.some(([key, items]) => current[key].some((item) => !items.includes(item)));
 };
 
 const createsFoods = (input: Record<string, unknown>) =>

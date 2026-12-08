@@ -13,10 +13,31 @@ class NutrientReferenceSetsTest {
         for (entry in SWISS_REFERENCE_VALUES) {
             assertEquals(us.getValue(entry.nutrientKey).unit, entry.unit, entry.nutrientKey)
             assertEquals("ch", entry.source, entry.nutrientKey)
-            assertNull(entry.earMale, entry.nutrientKey)
-            assertNull(entry.earFemale, entry.nutrientKey)
             assertTrue(entry.rdaMale > 0 && entry.rdaFemale > 0, entry.nutrientKey)
         }
+    }
+
+    @Test
+    fun swissPrisCarryEfsaArsExceptVitaminDIodineThiaminAndNiacin() {
+        val withoutAr =
+            SWISS_REFERENCE_VALUES
+                .filter { it.referenceType == "rda" && (it.earMale == null || it.earFemale == null) }
+                .map { it.nutrientKey }
+        assertEquals(listOf("vitaminD", "vitaminB1", "vitaminB3", "iodine"), withoutAr)
+        for (entry in SWISS_REFERENCE_VALUES) {
+            val earMale = entry.earMale
+            val earFemale = entry.earFemale
+            if (entry.referenceType != "rda") {
+                assertNull(earMale, entry.nutrientKey)
+                assertNull(earFemale, entry.nutrientKey)
+            } else if (earMale != null && earFemale != null) {
+                assertTrue(earMale > 0 && earMale < entry.rdaMale, entry.nutrientKey)
+                assertTrue(earFemale > 0 && earFemale < entry.rdaFemale, entry.nutrientKey)
+            }
+        }
+        val iron = SWISS_REFERENCE_VALUES.first { it.nutrientKey == "iron" }
+        assertEquals(6.0, iron.earMale)
+        assertEquals(7.0, iron.earFemale)
     }
 
     @Test

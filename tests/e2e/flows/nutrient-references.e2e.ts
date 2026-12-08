@@ -45,6 +45,7 @@ test('the nutrient adequacy card follows the reference values setting', async ({
 		nutrientReferenceSet: 'ch'
 	});
 	await expect(row).toContainText('Switzerland (FSVO)');
+	await expect(page.getByText(/The Swiss values are for adults/)).toBeVisible();
 
 	card = await adequacyCard(page);
 	await expect(card.getByText(/Swiss reference values \(FSVO 2022/)).toBeVisible();

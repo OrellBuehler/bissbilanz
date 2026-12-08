@@ -20,6 +20,8 @@
 		after?: Snippet;
 		divider?: boolean;
 		disabled?: boolean;
+		invalid?: boolean;
+		describedBy?: string;
 		class?: string;
 		inputClass?: string;
 	};
@@ -35,6 +37,8 @@
 		after,
 		divider = true,
 		disabled = false,
+		invalid = false,
+		describedBy,
 		class: className,
 		inputClass
 	}: Props = $props();
@@ -70,6 +74,8 @@
 				bind:value
 				{placeholder}
 				{disabled}
+				aria-invalid={invalid || undefined}
+				aria-describedby={describedBy}
 				class={cn('h-10 w-28 px-3 text-right text-[0.9375rem]', inputClass)}
 			/>
 		{/if}

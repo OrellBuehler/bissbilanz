@@ -166,9 +166,10 @@ describe('buildNutrientGapReport', () => {
 		});
 
 		test('compares with the Swiss values and falls back to US for chromium', () => {
-			const report = build([entry('2026-02-01', { vitaminC: 80, chromium: 40, calcium: 900 })], {
-				referenceSet: 'ch'
-			});
+			const report = build(
+				[entry('2026-02-01', { vitaminC: 100, chromium: 40, calcium: 700, vitaminD: 1 })],
+				{ referenceSet: 'ch' }
+			);
 			expect(report.referenceSet).toBe('ch');
 			expect(rowFor(report, 'vitaminC')).toMatchObject({
 				target: 110,
@@ -177,7 +178,11 @@ describe('buildNutrientGapReport', () => {
 				referenceSet: 'ch',
 				verdict: 'uncertain'
 			});
-			expect(rowFor(report, 'calcium')).toMatchObject({ target: 950, verdict: 'uncertain' });
+			expect(rowFor(report, 'calcium')).toMatchObject({
+				target: 950,
+				verdict: 'likely_inadequate'
+			});
+			expect(rowFor(report, 'vitaminD')).toMatchObject({ target: 15, verdict: 'uncertain' });
 			expect(rowFor(report, 'chromium')).toMatchObject({
 				target: 35,
 				referenceSet: 'us',

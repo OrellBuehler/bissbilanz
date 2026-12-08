@@ -292,6 +292,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
             computeSodiumWeightCorrelation(
                 daily(InsightKind.SODIUM_WEIGHT).mapNotNull { day -> day.sodium?.let { SodiumDay(day.date, it, day.sodiumCoverage) } },
                 weightFood(InsightKind.SODIUM_WEIGHT).map { Pair(it.date, it.weightKg) },
+                ceilingMg = sodiumCeilingMg(input.nutrientReferenceSet, input.customNutrientReferences),
             ),
         caloricLag =
             weightFood(InsightKind.CALORIC_LAG).let { series ->
@@ -363,7 +364,7 @@ private inline fun <T> List<T>.since(
  * the coverage floor) enter the mean — an unmeasured day is unknown, not zero.
  * Sex is not available in the user model, so the more conservative (higher) of
  * the male/female values is used; fiber follows the 14 g / 1000 kcal AI scaled
- * to the mean logged intake. Sodium's reference is the 2300 mg CDRR ceiling.
+ * to the mean logged intake. Sodium's reference is a ceiling (US 2300 mg CDRR).
  */
 fun computeNutrientAdequacy(
     days: List<DailyNutrientTotals>,

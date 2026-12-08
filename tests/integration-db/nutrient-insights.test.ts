@@ -210,11 +210,11 @@ describe('nutrient insight queries against real Postgres', () => {
 	});
 
 	it('reads the biological sex preference', async () => {
-		const { getBiologicalSex } = await import('$lib/server/nutrient-insights');
+		const { getNutrientReferenceSettings } = await import('$lib/server/nutrient-insights');
 		const db = getTestDB(dbUrl);
-		expect(await getBiologicalSex(userId)).toBeNull();
+		expect((await getNutrientReferenceSettings(userId)).biologicalSex).toBeNull();
 		await db.insert(userPreferences).values({ userId, biologicalSex: 'female' });
-		expect(await getBiologicalSex(userId)).toBe('female');
+		expect((await getNutrientReferenceSettings(userId)).biologicalSex).toBe('female');
 	});
 
 	it('reads the reference settings, US for a user without a row or with an unknown set', async () => {

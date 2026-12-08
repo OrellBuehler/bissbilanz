@@ -2305,7 +2305,7 @@
 		"/tools/get_nutrient_gaps": {
 			"post": {
 				"operationId": "get_nutrient_gaps",
-				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss values have no EAR, so below them is \"uncertain\"; custom values read as an AI (sodium: a ceiling). IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
+				"description": "Compare average intake against reference values for all 31 nutrients that have one, worst first. Verdicts follow the EAR cut-point method, so there is no traffic light at the RDA for an individual: \"likely_adequate\" at or above the RDA, \"uncertain\" between EAR and RDA, \"likely_inadequate\" below the EAR, \"no_conclusion\" below an Adequate Intake, \"above_limit\" over the sodium ceiling, and \"depends_on_sex\" when the male and female references disagree and the user has not set one. `referenceSet` is the user’s reference values (\"us\", \"ch\" Swiss FSVO, \"custom\" their own); a row’s `referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for vitamin D, iodine, thiamin, niacin: \"uncertain\" below them); custom values read as an AI (sodium: a ceiling). IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them (\"no_data\") or too little of the day did (\"low_coverage\"). Never report those as fine. A day whose coverage falls below the threshold is dropped rather than counted as a zero. `fiberGoal` and `sodiumGoal` from the user’s goals override the reference where set.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -4679,7 +4679,7 @@
 										"enum": ["us", "ch", "custom"]
 									},
 									"customNutrientReferences": {
-										"description": "Own values for \"custom\": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the map; null clears it",
+										"description": "Own values for \"custom\": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the whole map (send every value to keep); null clears it",
 										"anyOf": [
 											{
 												"type": "object",

@@ -118,6 +118,8 @@
 	"ledger_insights_adequacy_below_custom": "Unter deinem Wert",
 	"ledger_insights_adequacy_within_custom": "Innerhalb deiner Grenze",
 	"ledger_insights_adequacy_above_custom": "Über deiner Grenze",
+	"ledger_insights_adequacy_above_limit_value": "Über der Grenze von {amount}",
+	"ledger_insights_sodium_high_days": "Tage über {amount}",
 	"ledger_insights_omega_sources_ch": "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Angemessene Zufuhr (AI): Schweizer Referenzwerte, BLV 2022 (Alpha-Linolensäure 0,5 % und Linolsäure 4 % der Energie).",
 	"ledger_insights_omega_sources_custom": "Quellen: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Referenzwerte: deine eigenen Werte; US Dietary Reference Intakes 2005, wo du keinen gesetzt hast."
 }

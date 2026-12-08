@@ -317,6 +317,7 @@ class AnalyticsParityTest {
                         SodiumDay(o.str("date"), o.dbl("sodium"), o.optDouble("coverage") ?: 1.0)
                     },
                     weightSeriesFrom(input.getValue("weightSeries")),
+                    ceilingMg = input.optDouble("ceilingMg") ?: SODIUM_CDRR_MG,
                 ).toJson()
             }
 
@@ -747,6 +748,7 @@ class AnalyticsParityTest {
             )
             put("avgSodium", avgSodium)
             put("highSodiumDays", highSodiumDays)
+            put("ceilingMg", ceilingMg)
             putNullableDouble("avgWeightDeltaAfterHighSodium", avgWeightDeltaAfterHighSodium)
             put("confidence", confidence.wire())
             put("sampleSize", sampleSize)

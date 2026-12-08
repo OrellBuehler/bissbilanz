@@ -52,6 +52,29 @@ class SodiumWeightTest {
         val weights = makeWeights(weightDates, (1..16).map { 75.0 })
         val result = computeSodiumWeightCorrelation(nutrients, weights)
         assertEquals(5, result.highSodiumDays)
+        assertEquals(SODIUM_CDRR_MG, result.ceilingMg)
+    }
+
+    @Test
+    fun highSodiumDaysCountAgainstTheGivenCeiling() {
+        val dates = (1..15).map { "2024-01-${pad2(it)}" }
+        val sodiumValues =
+            (1..15).map {
+                when {
+                    it <= 5 -> 3000.0
+                    it <= 9 -> 2100.0
+                    else -> 1500.0
+                }
+            }
+        val nutrients = makeNutrients(dates, sodiumValues)
+        val weights = makeWeights((1..16).map { "2024-01-${pad2(it)}" }, (1..16).map { 75.0 })
+        val swiss = computeSodiumWeightCorrelation(nutrients, weights, ceilingMg = 2000.0)
+        assertEquals(9, swiss.highSodiumDays)
+        assertEquals(2000.0, swiss.ceilingMg)
+        val few = computeSodiumWeightCorrelation(nutrients.take(3), weights, ceilingMg = 2000.0)
+        assertEquals(ConfidenceLevel.INSUFFICIENT, few.confidence)
+        assertEquals(3, few.highSodiumDays)
+        assertEquals(2000.0, few.ceilingMg)
     }
 
     @Test

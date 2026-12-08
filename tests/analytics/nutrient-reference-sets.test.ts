@@ -17,18 +17,42 @@ const byKey = (table: ReturnType<typeof nutrientReferenceTable>) =>
 	new Map(table.map((entry) => [entry.nutrientKey, entry]));
 
 describe('Swiss reference table', () => {
-	test('covers every US nutrient but chromium, in the same units, without an EAR', () => {
+	test('covers every US nutrient but chromium, in the same units', () => {
 		const us = new Map(RDA_VALUES.map((entry) => [entry.nutrientKey, entry]));
 		expect(new Set(SWISS_REFERENCE_VALUES.map((entry) => entry.nutrientKey))).toEqual(
 			new Set(REFERENCE_KEYS.filter((key) => key !== 'chromium'))
 		);
 		for (const entry of SWISS_REFERENCE_VALUES) {
 			expect(entry.unit, entry.nutrientKey).toBe(us.get(entry.nutrientKey)!.unit);
-			expect(entry.earMale, entry.nutrientKey).toBeNull();
-			expect(entry.earFemale, entry.nutrientKey).toBeNull();
 			expect(entry.rdaMale, entry.nutrientKey).toBeGreaterThan(0);
 			expect(entry.rdaFemale, entry.nutrientKey).toBeGreaterThan(0);
 		}
+	});
+
+	test('has an EAR (EFSA AR) below every PRI except vitamin D, iodine, thiamin and niacin', () => {
+		const withoutAr = SWISS_REFERENCE_VALUES.filter(
+			(entry) => entry.earMale === null || entry.earFemale === null
+		).map((entry) => entry.nutrientKey);
+		const pris = SWISS_REFERENCE_VALUES.filter((entry) => entry.referenceType === 'rda');
+		expect(pris.map((entry) => entry.nutrientKey).filter((key) => withoutAr.includes(key))).toEqual(
+			['vitaminD', 'vitaminB1', 'vitaminB3', 'iodine']
+		);
+		for (const entry of SWISS_REFERENCE_VALUES) {
+			if (entry.referenceType !== 'rda') {
+				expect(entry.earMale, entry.nutrientKey).toBeNull();
+				expect(entry.earFemale, entry.nutrientKey).toBeNull();
+			} else if (entry.earMale !== null && entry.earFemale !== null) {
+				expect(entry.earMale, entry.nutrientKey).toBeGreaterThan(0);
+				expect(entry.earMale, entry.nutrientKey).toBeLessThan(entry.rdaMale);
+				expect(entry.earFemale, entry.nutrientKey).toBeGreaterThan(0);
+				expect(entry.earFemale, entry.nutrientKey).toBeLessThan(entry.rdaFemale);
+			}
+		}
+		const ch = byKey(nutrientReferenceTable('ch'));
+		expect(ch.get('vitaminA')).toMatchObject({ earMale: 570, earFemale: 490 });
+		expect(ch.get('iron')).toMatchObject({ earMale: 6, earFemale: 7 });
+		expect(ch.get('zinc')).toMatchObject({ earMale: 9.3, earFemale: 7.6 });
+		expect(ch.get('calcium')).toMatchObject({ earMale: 750, earFemale: 750 });
 	});
 
 	test('holds the FSVO values the PR cites', () => {
@@ -130,11 +154,24 @@ describe('settings editor helpers', () => {
 	});
 
 	test('sends only the filled fields, and null when none is', () => {
-		expect(customReferencesPayload({ iron: 18, zinc: null, vitaminD: undefined })).toEqual({
-			iron: 18
+		expect(customReferencesPayload({ iron: 20, zinc: null, vitaminD: undefined }, null)).toEqual({
+			iron: 20
 		});
-		expect(customReferencesPayload({ iron: null })).toBeNull();
-		expect(customReferencesPayload({ bogus: 3 })).toBeNull();
+		expect(customReferencesPayload({ iron: null }, null)).toBeNull();
+		expect(customReferencesPayload({ bogus: 3 }, null)).toBeNull();
+	});
+
+	test('leaves out a value equal to the US one the field falls back to', () => {
+		expect(customReferencesPayload(referenceValues('us', null), null)).toBeNull();
+		expect(customReferencesPayload(referenceValues('us', 'male'), 'male')).toBeNull();
+		expect(customReferencesPayload({ iron: 8, zinc: 12 }, 'male')).toEqual({ zinc: 12 });
+		expect(customReferencesPayload({ iron: 8 }, 'female')).toEqual({ iron: 8 });
+		expect(customReferencesPayload({ iron: 18, fiber: 38 }, null)).toBeNull();
+
+		const swiss = customReferencesPayload(referenceValues('ch', 'female'), 'female');
+		expect(swiss).toMatchObject({ iron: 16, calcium: 950, vitaminC: 95 });
+		expect(swiss).not.toHaveProperty('chromium');
+		expect(swiss).not.toHaveProperty('vitaminD');
 	});
 
 	test('copies the values for the sex, or the stricter one without it', () => {

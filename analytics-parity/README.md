@@ -85,8 +85,9 @@ are also locked behaviorally by the golden vectors (`computeDIIScore`,
 `rdaCh` is the Swiss table (FSVO/BLV "Dietary Reference Values for
 Switzerland", June 2022), generated as `SWISS_REFERENCE_VALUES` next to
 `RDA_VALUES`. Its rows have the same shape and units as `rda` (the generator
-fails on a key `rda` lacks, a different unit or a duplicate), no EAR, and a
-`note` naming the source of each value; `description` lists the choices (the
+fails on a key `rda` lacks, a different unit or a duplicate), EFSA's Average
+Requirement as the EAR of every PRI EFSA gives one for (none for vitamin D,
+iodine, thiamin and niacin), and a `note` naming the source of each value; `description` lists the choices (the
 adult band used, ranges, energy-scaled values, the nutrients that fall back to
 the US row). Which table a user is measured against is decided by
 `nutrientReferenceTable` (`src/lib/analytics/nutrient-reference-sets.ts`,

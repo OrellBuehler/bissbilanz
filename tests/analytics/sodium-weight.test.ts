@@ -1,5 +1,7 @@
 import { describe, test, expect } from 'vitest';
-import { computeSodiumWeightCorrelation } from '$lib/analytics/sodium-weight';
+import { computeSodiumWeightCorrelation, SODIUM_CDRR_MG } from '$lib/analytics/sodium-weight';
+import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
+import { sodiumCeilingMg } from '$lib/analytics/nutrient-reference-sets';
 
 function makeConsecutiveDays(count: number, startDate: string): string[] {
 	const dates: string[] = [];
@@ -78,5 +80,41 @@ describe('computeSodiumWeightCorrelation', () => {
 		const result = computeSodiumWeightCorrelation(dailyNutrients, weights);
 
 		expect(result.highSodiumDays).toBe(4);
+		expect(result.ceilingMg).toBe(SODIUM_CDRR_MG);
+	});
+
+	test('counts high sodium days against the given ceiling', () => {
+		const dates = makeConsecutiveDays(10, '2026-03-01');
+		const dailyNutrients = dates.map((date, i) => ({
+			date,
+			sodium: i < 4 ? 3000 : i < 7 ? 2100 : 1500
+		}));
+		const weights = dates.map((date) => ({ date, weightKg: 78 }));
+
+		const swiss = computeSodiumWeightCorrelation(
+			dailyNutrients,
+			weights,
+			MIN_NUTRIENT_COVERAGE,
+			2000
+		);
+		expect(swiss).toMatchObject({ highSodiumDays: 7, ceilingMg: 2000 });
+
+		const few = computeSodiumWeightCorrelation(
+			dailyNutrients.slice(0, 3),
+			weights,
+			MIN_NUTRIENT_COVERAGE,
+			2000
+		);
+		expect(few).toMatchObject({ confidence: 'insufficient', highSodiumDays: 3, ceilingMg: 2000 });
+	});
+});
+
+describe('sodiumCeilingMg', () => {
+	test('is the sodium ceiling of the active reference set', () => {
+		expect(sodiumCeilingMg('us')).toBe(2300);
+		expect(sodiumCeilingMg('ch')).toBe(2000);
+		expect(sodiumCeilingMg('custom', { sodium: 1500 })).toBe(1500);
+		expect(sodiumCeilingMg('custom', { sodium: 0 })).toBe(2300);
+		expect(sodiumCeilingMg(null)).toBe(2300);
 	});
 });

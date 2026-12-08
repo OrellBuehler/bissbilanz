@@ -1239,8 +1239,8 @@ export function createMcpServer(userId: string): McpServer {
 				'"no_conclusion" below an Adequate Intake, "above_limit" over the sodium ceiling, and "depends_on_sex" when ' +
 				'the male and female references disagree and the user has not set one. ' +
 				'`referenceSet` is the user\u2019s reference values ("us", "ch" Swiss FSVO, "custom" their own); a row\u2019s ' +
-				'`referenceSet` is its source (US where the set has none, null for a goal). Swiss values have no EAR, so below ' +
-				'them is "uncertain"; custom values read as an AI (sodium: a ceiling). ' +
+				'`referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for ' +
+				'vitamin D, iodine, thiamin, niacin: "uncertain" below them); custom values read as an AI (sodium: a ceiling). ' +
 				'IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them ' +
 				'("no_data") or too little of the day did ("low_coverage"). Never report those as fine. ' +
 				'A day whose coverage falls below the threshold is dropped rather than counted as a zero. ' +
@@ -1995,7 +1995,7 @@ export function createMcpServer(userId: string): McpServer {
 				nutrientReferenceSet:
 					'Nutrient reference values: "us" (default), "ch" (Swiss FSVO) or "custom" (customNutrientReferences)',
 				customNutrientReferences:
-					'Own values for "custom": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the map; null clears it'
+					'Own values for "custom": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the whole map (send every value to keep); null clears it'
 			}),
 			annotations: UPDATE
 		},

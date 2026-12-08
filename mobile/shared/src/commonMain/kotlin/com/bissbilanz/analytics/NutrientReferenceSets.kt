@@ -79,6 +79,23 @@ fun referenceValueFor(
         else -> if (entry.referenceType == "cdrr") minOf(entry.rdaMale, entry.rdaFemale) else maxOf(entry.rdaMale, entry.rdaFemale)
     }
 
+fun customReferencesPayload(
+    values: Map<String, Double?>,
+    sex: String?,
+): Map<String, Double>? =
+    RDA_VALUES
+        .mapNotNull { us -> values[us.nutrientKey]?.takeIf { it != referenceValueFor(us, sex) }?.let { us.nutrientKey to it } }
+        .toMap()
+        .ifEmpty { null }
+
+fun sodiumCeilingMg(
+    set: String?,
+    custom: Map<String, Double>? = null,
+): Double {
+    val sodium = nutrientReferenceTable(set, custom).firstOrNull { it.nutrientKey == "sodium" }
+    return if (sodium != null) referenceValueFor(sodium, null) else SODIUM_CDRR_MG
+}
+
 fun referenceValues(
     set: String,
     sex: String?,

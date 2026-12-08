@@ -324,6 +324,8 @@ class InsightsComputerTest {
         val sodium = custom.nutrientAdequacy.first { it.rda.nutrientKey == "sodium" }
         assertEquals("custom", sodium.rda.source)
         assertEquals(1500.0, sodium.rda.rdaMale)
+        assertEquals(1500.0, custom.sodiumWeight.ceilingMg)
+        assertEquals(2000.0, computeInsights(input().copy(nutrientReferenceSet = "ch")).sodiumWeight.ceilingMg)
 
         val us = computeInsights(input().copy(nutrientReferenceSet = "unknown"))
         assertEquals(
@@ -333,6 +335,7 @@ class InsightsComputerTest {
                 .rda.source,
         )
         assertEquals(computeInsights(input()).omega, us.omega)
+        assertEquals(SODIUM_CDRR_MG, us.sodiumWeight.ceilingMg)
     }
 
     @Test

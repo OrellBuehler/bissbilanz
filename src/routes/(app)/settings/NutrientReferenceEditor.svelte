@@ -40,7 +40,7 @@
 	};
 
 	const savedCount = $derived(
-		Object.keys(customReferencesPayload(storedCustomReferences(saved)) ?? {}).length
+		Object.values(storedCustomReferences(saved)).filter((value) => value !== null).length
 	);
 
 	function edit() {
@@ -51,7 +51,7 @@
 	const invalidKey = $derived(firstInvalidCustomReference(values));
 	const invalid = $derived(RDA_VALUES.find((e) => e.nutrientKey === invalidKey));
 
-	const filled = $derived(Object.values(values).filter((value) => value != null).length);
+	const filled = $derived(Object.keys(customReferencesPayload(values, sex) ?? {}).length);
 
 	function copyFrom(set: 'us' | 'ch') {
 		values = referenceValues(set, sex);
@@ -65,7 +65,7 @@
 		if (invalid) return;
 		saving = true;
 		try {
-			const ok = await onSave(customReferencesPayload(values));
+			const ok = await onSave(customReferencesPayload(values, sex));
 			if (ok) {
 				toast.success(m.settings_saved(), { duration: 1500 });
 				open = false;
@@ -107,13 +107,24 @@
 			{m.ledger_settings_custom_references_clear()}
 		</Button>
 	</div>
+	<p class="type-label pb-2 text-ink-secondary">{m.ledger_settings_custom_references_fixed()}</p>
 	<div class="flex flex-col">
 		{#each RDA_VALUES as entry (entry.nutrientKey)}
 			<FieldRow
 				id={`custom-reference-${entry.nutrientKey}`}
 				label={name(entry.nutrientKey, entry.label)}
 				unit={entry.unit}
-				placeholder={formatNumber(referenceValueFor(entry, sex))}
+				hint={entry.per1000Kcal === null
+					? undefined
+					: m.ledger_settings_custom_references_per_energy({
+							amount: formatNumber(entry.per1000Kcal),
+							unit: entry.unit
+						})}
+				placeholder={entry.per1000Kcal === null
+					? formatNumber(referenceValueFor(entry, sex))
+					: undefined}
+				invalid={entry.nutrientKey === invalidKey}
+				describedBy={entry.nutrientKey === invalidKey ? 'custom-reference-error' : undefined}
 				bind:value={values[entry.nutrientKey]}
 			/>
 		{/each}
@@ -121,7 +132,11 @@
 
 	{#snippet footer()}
 		{#if invalid}
-			<span class="type-label min-w-0 flex-1 text-destructive" role="alert">
+			<span
+				id="custom-reference-error"
+				class="type-label min-w-0 flex-1 text-destructive"
+				role="alert"
+			>
 				<NumText
 					format={(max) =>
 						m.ledger_settings_custom_references_invalid({

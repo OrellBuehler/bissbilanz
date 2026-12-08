@@ -5,6 +5,7 @@
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
 	import { nutrientReferenceSet } from '$lib/analytics/nutrient-reference-sets';
+	import { adequacyRowLabel } from '$lib/insights/adequacy';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import type { components } from '$lib/api/generated/schema';
@@ -12,7 +13,6 @@
 	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientGapsReport = components['schemas']['NutrientGapsResponse'];
-	type NutrientGap = components['schemas']['NutrientGap'];
 
 	type Props = {
 		report: NutrientGapsReport | null;
@@ -41,42 +41,6 @@
 		if (n.key === 'fiber') return m.macro_fiber();
 		const def = NUTRIENT_BY_KEY.get(n.key);
 		return def ? nutrientName(def) : n.label;
-	};
-
-	const verdictLabel = (v: AdequacyVerdict) => {
-		switch (v) {
-			case 'likely_adequate':
-				return m.analytics_adequacy_likely_adequate();
-			case 'uncertain':
-				return m.analytics_adequacy_uncertain();
-			case 'likely_inadequate':
-				return m.analytics_adequacy_likely_inadequate();
-			case 'no_conclusion':
-				return m.analytics_adequacy_no_conclusion();
-			case 'above_limit':
-				return m.analytics_adequacy_above_limit();
-			case 'depends_on_sex':
-				return m.analytics_adequacy_depends_on_sex();
-		}
-	};
-
-	const rowLabel = (n: NutrientGap) => {
-		const set = n.referenceSet == null ? null : nutrientReferenceSet(n.referenceSet);
-		if (set === 'custom') {
-			if (n.verdict === 'likely_adequate')
-				return n.referenceType === 'cdrr'
-					? m.ledger_insights_adequacy_within_custom()
-					: m.ledger_insights_adequacy_meets_custom();
-			if (n.verdict === 'no_conclusion') return m.ledger_insights_adequacy_below_custom();
-			if (n.verdict === 'above_limit') return m.ledger_insights_adequacy_above_custom();
-		}
-		const label =
-			set === 'ch' && n.verdict === 'uncertain' && n.referenceType === 'rda'
-				? m.ledger_insights_adequacy_below_recommended()
-				: verdictLabel(n.verdict);
-		return referenceSet !== 'us' && set === 'us'
-			? `${label} · ${m.ledger_insights_reference_from_us()}`
-			: label;
 	};
 
 	const verdictTone = (v: AdequacyVerdict) => {
@@ -137,7 +101,7 @@
 							fillClass={nutrient.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
 							barText={text}
 							captionStyle="label"
-							caption="{rowLabel(nutrient)} · {round(
+							caption="{adequacyRowLabel(nutrient, referenceSet)} · {round(
 								nutrient.avgIntake
 							)} {nutrient.unit} · {m.analytics_adequacy_days({
 								days: nutrient.daysMeasured.toString()

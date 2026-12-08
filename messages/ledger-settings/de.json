@@ -37,9 +37,12 @@
 	"ledger_settings_reference_ch": "Schweiz (BLV)",
 	"ledger_settings_reference_custom": "Eigene",
 	"ledger_settings_custom_references": "Eigene Werte",
-	"ledger_settings_custom_references_desc": "Deine eigene Tagesmenge pro Nährstoff, für Frauen und Männer gleich. Ein leeres Feld nimmt den US-Wert.",
+	"ledger_settings_custom_references_desc": "Deine eigene Tagesmenge pro Nährstoff, für Frauen und Männer gleich. Ein leeres Feld oder eines mit dem US-Wert nimmt den US-Referenzwert.",
 	"ledger_settings_custom_references_copy_us": "Von USA übernehmen",
 	"ledger_settings_custom_references_copy_ch": "Von Schweiz übernehmen",
 	"ledger_settings_custom_references_clear": "Alle leeren",
+	"ledger_settings_custom_references_fixed": "Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an, und darunter heisst es „Unter deinem Wert“, nie „Wahrscheinlich unzureichend“. Dein Ballaststoff- oder Natriumziel hat bei der Nährstoff-Versorgung Vorrang.",
+	"ledger_settings_custom_references_per_energy": "Leer: {amount} {unit} pro 1000 kcal Zufuhr",
+	"ledger_settings_reference_ch_note": "Die Schweizer Werte gelten für Erwachsene von 18 bis 65: Eisen für Frauen vor der Menopause, Kalzium ab 25, Vitamin A in Retinol-Äquivalenten (Lebensmitteldaten zählen RAE, Vitamin A wirkt daher etwas tief).",
 	"ledger_settings_custom_references_invalid": "{name}: Gib eine Menge über 0 und bis {max} {unit} ein."
 }

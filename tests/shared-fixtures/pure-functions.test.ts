@@ -19,9 +19,11 @@ import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
+	customReferencesPayload,
 	nutrientReferenceSet,
 	nutrientReferenceTable,
-	referenceValues
+	referenceValues,
+	sodiumCeilingMg
 } from '$lib/analytics/nutrient-reference-sets';
 import {
 	casesFor,
@@ -126,6 +128,10 @@ function run(c: FixtureCase): unknown {
 			return nutrientReferenceSet(i.value);
 		case 'referenceValues':
 			return referenceValues(i.set, i.sex);
+		case 'customReferencesPayload':
+			return customReferencesPayload(i.values, i.sex);
+		case 'sodiumCeilingMg':
+			return sodiumCeilingMg(i.set, i.custom);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}

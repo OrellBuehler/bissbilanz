@@ -1,5 +1,6 @@
 import { RDA_VALUES, SWISS_REFERENCE_VALUES, type RDAEntry } from './constants.generated';
 import type { BiologicalSex } from './nutrient-reference';
+import { SODIUM_CDRR_MG } from './sodium-weight';
 
 export const NUTRIENT_REFERENCE_SETS = ['us', 'ch', 'custom'] as const;
 export type NutrientReferenceSet = (typeof NUTRIENT_REFERENCE_SETS)[number];
@@ -81,11 +82,14 @@ export function firstInvalidCustomReference(
 }
 
 export function customReferencesPayload(
-	values: Record<string, number | null | undefined>
+	values: Record<string, number | null | undefined>,
+	sex: BiologicalSex | null
 ): Record<string, number> | null {
-	const entries = REFERENCE_KEYS.flatMap((key) => {
-		const value = values[key];
-		return value == null ? [] : [[key, value] as const];
+	const entries = RDA_VALUES.flatMap((us) => {
+		const value = values[us.nutrientKey];
+		return value == null || value === referenceValueFor(us, sex)
+			? []
+			: [[us.nutrientKey, value] as const];
 	});
 	return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
@@ -96,6 +100,14 @@ export function referenceValueFor(entry: RDAEntry, sex: BiologicalSex | null): n
 	return entry.referenceType === 'cdrr'
 		? Math.min(entry.rdaMale, entry.rdaFemale)
 		: Math.max(entry.rdaMale, entry.rdaFemale);
+}
+
+export function sodiumCeilingMg(
+	set: unknown,
+	custom: Record<string, unknown> | null | undefined = null
+): number {
+	const sodium = nutrientReferenceTable(set, custom).find((e) => e.nutrientKey === 'sodium');
+	return sodium ? referenceValueFor(sodium, null) : SODIUM_CDRR_MG;
 }
 
 export function referenceValues(

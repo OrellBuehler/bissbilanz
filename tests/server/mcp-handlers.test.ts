@@ -1915,10 +1915,10 @@ describe('MCP handlers', () => {
 			expect(vitaminC.referenceSet).toBe('us');
 		});
 
-		test('compares with the Swiss values, which have no EAR, and names the set', async () => {
+		test('compares with the Swiss values and names the set', async () => {
 			mockBiologicalSex = 'male';
 			mockReferenceSettings = { referenceSet: 'ch', customReferences: null };
-			mockRdaEntries = [entryDay('2026-02-09', { vitaminC: 10, chromium: 10 })];
+			mockRdaEntries = [entryDay('2026-02-09', { vitaminC: 100, chromium: 10 })];
 			const result: any = await handleGetNutrientGaps(TEST_USER.id, {});
 			const vitaminC = result.nutrients.find((n: any) => n.key === 'vitaminC');
 			const chromium = result.nutrients.find((n: any) => n.key === 'chromium');

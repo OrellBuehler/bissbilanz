@@ -118,6 +118,8 @@
 	"ledger_insights_adequacy_below_custom": "Below your value",
 	"ledger_insights_adequacy_within_custom": "Within your limit",
 	"ledger_insights_adequacy_above_custom": "Above your limit",
+	"ledger_insights_adequacy_above_limit_value": "Above the {amount} limit",
+	"ledger_insights_sodium_high_days": "Days above {amount}",
 	"ledger_insights_omega_sources_ch": "Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Adequate intakes (AI): Swiss reference values, FSVO 2022 (alpha-linolenic acid 0.5 % and linoleic acid 4 % of energy).",
 	"ledger_insights_omega_sources_custom": "Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). References: your own values; US Dietary Reference Intakes 2005 where you set none."
 }
