@@ -13,6 +13,8 @@ const val DEFAULT_NUTRIENT_REFERENCE_SET = "us"
 
 const val CUSTOM_REFERENCE_MAX_FACTOR = 100.0
 
+val REFERENCE_KEYS: List<String> = RDA_VALUES.map { it.nutrientKey }
+
 private val US_BY_KEY: Map<String, RdaEntry> = RDA_VALUES.associateBy { it.nutrientKey }
 
 private val SWISS_BY_KEY: Map<String, RdaEntry> = SWISS_REFERENCE_VALUES.associateBy { it.nutrientKey }
@@ -68,6 +70,15 @@ private fun customEntry(
         per1000Kcal = null,
         source = "custom",
     )
+
+fun storedCustomReferences(saved: Map<String, Double>?): Map<String, Double?> =
+    REFERENCE_KEYS.associateWith { customReferenceValue(it, saved?.get(it)) }
+
+fun firstInvalidCustomReference(values: Map<String, Double?>): String? =
+    REFERENCE_KEYS.firstOrNull { key ->
+        val value = values[key]
+        value != null && customReferenceValue(key, value) == null
+    }
 
 fun referenceValueFor(
     entry: RdaEntry,

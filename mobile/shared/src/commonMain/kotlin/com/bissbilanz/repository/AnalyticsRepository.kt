@@ -61,7 +61,12 @@ class AnalyticsRepository(
         endDate: String,
         timeZoneId: String,
         biologicalSex: String? = null,
-    ): InsightsBundle? = compute { local.insights(startDate, endDate, timeZoneId, biologicalSex) }
+        nutrientReferenceSet: String? = null,
+        customNutrientReferences: Map<String, Double>? = null,
+    ): InsightsBundle? =
+        compute {
+            local.insights(startDate, endDate, timeZoneId, biologicalSex, nutrientReferenceSet, customNutrientReferences)
+        }
 
     /** Null when the range lacks the inputs (fewer than two weight entries or no logged days). */
     suspend fun getMaintenance(

@@ -1331,7 +1331,6 @@
     <string name="insights_sodium_correlation_label">Korrelation (Natrium vs. Gewicht)</string>
     <string name="insights_sodium_avg">Ø Natrium</string>
     <string name="insights_mg_per_day">%1$d mg/Tag</string>
-    <string name="insights_sodium_high_days">Tage mit hohem Natrium</string>
     <string name="insights_sodium_weight_delta">%1$s%2$s kg Ø Gewicht am Folgetag nach hohem Natrium</string>
 
     <!-- Insights: adaptive TDEE card -->

@@ -10,6 +10,7 @@ import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.CollapsibleCard
 import com.bissbilanz.android.ui.components.LedgerRow
 import com.bissbilanz.android.ui.components.SectionStatus
+import com.bissbilanz.android.util.formatLocalizedNumber
 import kotlin.math.roundToInt
 
 /**
@@ -46,7 +47,7 @@ fun SodiumWeightCard(
             minHeight = 36.dp,
         )
         LedgerRow(
-            label = stringResource(R.string.insights_sodium_high_days),
+            label = stringResource(R.string.insights_sodium_days_above, "${formatLocalizedNumber(result.ceilingMg, 1)} mg"),
             value = "${result.highSodiumDays}",
             minHeight = 36.dp,
             divider = result.avgWeightDeltaAfterHighSodium != null,
