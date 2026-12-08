@@ -118,8 +118,12 @@
 			<span class="type-meta truncate text-ink-secondary">{meta}</span>
 		{:else if brand || macroText}
 			<span class="truncate text-ink-secondary" aria-hidden={spoken ? 'true' : undefined}>
-				{#if brand}<span class="type-label">{brand}</span>{/if}{#if macroText}<span
-						class="type-meta">{brand ? ' · ' : ''}{macroText}</span
+				{#if brand && macroText}<span class="inline-flex max-w-full items-baseline"
+						><span class="type-label min-w-0 truncate">{brand}</span><span
+							class="type-meta shrink-0 whitespace-pre">{` · ${macroText}`}</span
+						></span
+					>{:else if brand}<span class="type-label">{brand}</span>{:else}<span class="type-meta"
+						>{macroText}</span
 					>{/if}
 			</span>
 		{/if}
