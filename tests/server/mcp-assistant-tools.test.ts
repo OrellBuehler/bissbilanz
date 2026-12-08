@@ -463,6 +463,22 @@ describe('preference tools', () => {
 		expect(deps.updatePreferences).toHaveBeenCalledWith(USER, { todayHeroFigure: 'budget' });
 	});
 
+	test('update_preferences sets the nutrient reference values', async () => {
+		const input = { nutrientReferenceSet: 'custom', customNutrientReferences: { iron: 15 } };
+		deps.updatePreferences.mockResolvedValue(ok({ ...input, locale: 'en' }));
+		expect(await h.handleUpdatePreferences(USER, input)).toEqual({
+			success: true,
+			preferences: input
+		});
+		expect(deps.updatePreferences).toHaveBeenCalledWith(USER, input);
+
+		deps.updatePreferences.mockResolvedValue(ok({ customNutrientReferences: null }));
+		await h.handleUpdatePreferences(USER, { customNutrientReferences: null });
+		expect(deps.updatePreferences).toHaveBeenLastCalledWith(USER, {
+			customNutrientReferences: null
+		});
+	});
+
 	test('update_preferences drops repeats and stores meals under the names the user has', async () => {
 		deps.listMealTypes.mockResolvedValue([mealTypeRow]);
 		deps.updatePreferences.mockResolvedValue(ok({}));

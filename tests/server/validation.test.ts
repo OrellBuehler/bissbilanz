@@ -162,6 +162,66 @@ describe('validation schemas', () => {
 		expect(preferencesUpdateSchema.safeParse({ todayHeroFigure: null }).success).toBe(false);
 	});
 
+	test.each(['us', 'ch', 'custom'])(
+		'preferencesUpdateSchema accepts nutrientReferenceSet %s',
+		(v) => {
+			const result = preferencesUpdateSchema.safeParse({ nutrientReferenceSet: v });
+			expect(result.success).toBe(true);
+			if (result.success) expect(result.data.nutrientReferenceSet).toBe(v);
+		}
+	);
+
+	test.each(['eu', 'CH', '', null])(
+		'preferencesUpdateSchema rejects nutrientReferenceSet %s',
+		(v) => {
+			expect(preferencesUpdateSchema.safeParse({ nutrientReferenceSet: v }).success).toBe(false);
+		}
+	);
+
+	test('preferencesUpdateSchema accepts custom references in bounds, and null', () => {
+		const result = preferencesUpdateSchema.safeParse({
+			customNutrientReferences: { iron: 15, vitaminD: 20, sodium: 1500, chromium: 3500 }
+		});
+		expect(result.success).toBe(true);
+		if (result.success)
+			expect(result.data.customNutrientReferences).toEqual({
+				iron: 15,
+				vitaminD: 20,
+				sodium: 1500,
+				chromium: 3500
+			});
+		expect(preferencesUpdateSchema.safeParse({ customNutrientReferences: null }).success).toBe(
+			true
+		);
+		expect(preferencesUpdateSchema.safeParse({ customNutrientReferences: {} }).success).toBe(true);
+	});
+
+	test.each([
+		['an unknown key', { unobtainium: 5 }, 'unobtainium'],
+		['a negative value', { iron: -1 }, 'iron'],
+		['zero', { zinc: 0 }, 'zinc'],
+		['an absurd value', { iron: 1801 }, 'iron'],
+		['a string', { iron: '15' }, 'iron'],
+		['an inherited key name', { toString: 5 }, 'toString']
+	])('preferencesUpdateSchema rejects custom references with %s', (_name, values, key) => {
+		const result = preferencesUpdateSchema.safeParse({ customNutrientReferences: values });
+		expect(result.success).toBe(false);
+		if (!result.success)
+			expect(result.error.issues[0].path).toEqual(['customNutrientReferences', key]);
+	});
+
+	test('preferencesUpdateSchema rejects more custom references than nutrients', () => {
+		const values = Object.fromEntries(
+			Array.from({ length: 32 }, (_, i) => [`nutrient${i}`, 1] as const)
+		);
+		const result = preferencesUpdateSchema.safeParse({ customNutrientReferences: values });
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.error.issues).toHaveLength(1);
+			expect(result.error.issues[0].message).toBe('At most 31 values');
+		}
+	});
+
 	test('preferencesUpdateSchema rejects an invalid aiTaskProcessor', () => {
 		const result = preferencesUpdateSchema.safeParse({ aiTaskProcessor: 'gemini' });
 		expect(result.success).toBe(false);

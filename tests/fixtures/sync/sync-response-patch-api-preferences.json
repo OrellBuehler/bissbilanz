@@ -11,7 +11,8 @@
 				"body": {
 					"showWaterWidget": false,
 					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
-					"todayHeroFigure": "eaten"
+					"todayHeroFigure": "eaten",
+					"nutrientReferenceSet": "ch"
 				}
 			},
 			"status": 200,
@@ -78,6 +79,8 @@
 					"aiRealServings": true,
 					"aiTaskCreateFoods": true,
 					"todayHeroFigure": "eaten",
+					"nutrientReferenceSet": "ch",
+					"customNutrientReferences": { "iron": 15, "vitaminD": 20 },
 					"updatedAt": "2026-03-02T18:00:00.000Z",
 					"aiTaskProcessorKind": "claude",
 					"locale": "de",
@@ -113,7 +116,8 @@
 				"body": {
 					"showWaterWidget": false,
 					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
-					"todayHeroFigure": "eaten"
+					"todayHeroFigure": "eaten",
+					"nutrientReferenceSet": "ch"
 				}
 			},
 			"status": 200,
@@ -180,6 +184,8 @@
 					"aiRealServings": true,
 					"aiTaskCreateFoods": true,
 					"todayHeroFigure": "zz_future_value",
+					"nutrientReferenceSet": "zz_future_value",
+					"customNutrientReferences": { "iron": 15, "vitaminD": 20, "zzFutureKey": 1 },
 					"updatedAt": "2026-03-02T18:00:00.000Z",
 					"aiTaskProcessorKind": "zz_future_value",
 					"locale": "de",
@@ -219,7 +225,8 @@
 				"body": {
 					"showWaterWidget": false,
 					"mealOrder": ["Breakfast", "Lunch", "Dinner"],
-					"todayHeroFigure": "eaten"
+					"todayHeroFigure": "eaten",
+					"nutrientReferenceSet": "ch"
 				}
 			},
 			"status": 200,

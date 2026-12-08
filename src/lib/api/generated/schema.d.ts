@@ -2409,6 +2409,15 @@ export interface components {
 			 * @enum {string}
 			 */
 			todayHeroFigure?: 'remaining' | 'eaten' | 'budget';
+			/**
+			 * @description The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
+			 * @enum {string}
+			 */
+			nutrientReferenceSet?: 'us' | 'ch' | 'custom';
+			/** @description The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Replaces the whole stored map; null clears it. The map is kept when another set is chosen. */
+			customNutrientReferences?: {
+				[key: string]: number;
+			} | null;
 			/** @enum {string} */
 			aiTaskProcessor?: 'assistant' | 'device' | 'claude';
 			aiTaskAutoLog?: boolean;
@@ -3594,6 +3603,12 @@ export interface components {
 			activityCreditPercent: number;
 			/** @description The big number on Today: calories left ('remaining'), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget'). The server always sends it; treat an absent or unknown value as 'remaining'. */
 			todayHeroFigure?: string;
+			/** @description The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'. */
+			nutrientReferenceSet?: string;
+			/** @description The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom'. Kept while another set is chosen. Ignore keys you do not know. */
+			customNutrientReferences?: {
+				[key: string]: number;
+			} | null;
 			/** @enum {string} */
 			aiTaskProcessor: 'assistant' | 'device';
 			/** @description The stored processor, including values newer than the legacy aiTaskProcessor enum (e.g. 'claude'). Unknown values should be treated like aiTaskProcessor. */
@@ -4084,6 +4099,8 @@ export interface components {
 			biologicalSex: ('male' | 'female') | null;
 			/** @enum {string} */
 			biologicalSexSource: 'argument' | 'preference' | 'unknown';
+			/** @description The user's micronutrient reference set (nutrientReferenceSet preference): 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values) or 'custom' (the user's own values). Treat an absent or unknown value as 'us'. */
+			referenceSet?: string;
 			nutrients: components['schemas']['NutrientGap'][];
 			unmeasured: components['schemas']['UnmeasuredNutrient'][];
 			summary: {
@@ -4102,8 +4119,13 @@ export interface components {
 			targetHigh: number;
 			/** @enum {string} */
 			referenceType: 'rda' | 'ai' | 'cdrr';
-			/** @enum {string} */
+			/**
+			 * @description 'iom': the target is a value of the reference table named by referenceSet; 'user_goal': the user's fiber or sodium goal.
+			 * @enum {string}
+			 */
 			referenceSource: 'iom' | 'user_goal';
+			/** @description The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'. */
+			referenceSet?: string | null;
 			pct: number;
 			pctLow: number;
 			pctHigh: number;

@@ -11,8 +11,9 @@ export type BiologicalSex = 'male' | 'female';
  *  - at or above the RDA: adequacy is likely;
  *  - between the EAR and the RDA: genuinely uncertain;
  *  - below the EAR: inadequacy is likely;
+ *  - below an RDA (PRI) without an EAR (Swiss vitamin D, iodine, thiamin, niacin): uncertain;
  *  - AI-only nutrients: at or above the AI is likely adequate, below it says nothing;
- *  - sodium (CDRR): at or below the 2300 mg ceiling is fine, above it is over the limit.
+ *  - sodium (CDRR): at or below the ceiling (US 2300 mg) is fine, above it is over the limit.
  * `depends_on_sex` is returned when the two sex-specific references disagree
  * and the user has not said which applies.
  */
@@ -71,7 +72,7 @@ export function verdictFor(intake: number, ref: NutrientReference): AdequacyVerd
 			return intake >= ref.target ? 'likely_adequate' : 'no_conclusion';
 		case 'rda':
 			if (intake >= ref.target) return 'likely_adequate';
-			if (ref.ear !== null && intake >= ref.ear) return 'uncertain';
+			if (ref.ear === null || intake >= ref.ear) return 'uncertain';
 			return 'likely_inadequate';
 	}
 }

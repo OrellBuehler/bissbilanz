@@ -20,12 +20,17 @@ vi.mock('$lib/server/analytics', () => ({
 }));
 
 let mockNutrientGapsReport: any = null;
+let lastGapArgs: any = null;
+let mockReferenceSettings: any = null;
 vi.mock('$lib/server/nutrient-gaps', () => ({
-	buildNutrientGapReport: () => mockNutrientGapsReport
+	buildNutrientGapReport: (args: unknown) => {
+		lastGapArgs = args;
+		return mockNutrientGapsReport;
+	}
 }));
 vi.mock('$lib/server/nutrient-insights', () => ({
 	getRdaNutrientEntries: async () => [],
-	getBiologicalSex: async () => null
+	getNutrientReferenceSettings: async () => mockReferenceSettings
 }));
 vi.mock('$lib/server/goals', () => ({
 	getGoals: async () => null
@@ -53,6 +58,8 @@ describe('api/analytics', () => {
 		mockSleepFoodResult = [];
 		mockFoodDiversityResult = [];
 		mockExtendedNutrientsResult = [];
+		lastGapArgs = null;
+		mockReferenceSettings = { biologicalSex: null, referenceSet: 'us', customReferences: null };
 		mockNutrientGapsReport = {
 			startDate: '2026-01-01',
 			endDate: '2026-01-30',
@@ -446,6 +453,52 @@ describe('api/analytics', () => {
 			const response = await nutrientGapsModule.GET(event);
 			await expectResponseContract('GET', '/api/analytics/nutrient-gaps', response);
 			expect(response.status).toBe(400);
+		});
+
+		test('compares with the stored reference set and names it', async () => {
+			mockReferenceSettings = {
+				biologicalSex: 'female',
+				referenceSet: 'ch',
+				customReferences: { iron: 18 }
+			};
+			mockNutrientGapsReport = {
+				...mockNutrientGapsReport,
+				biologicalSex: 'female',
+				referenceSet: 'ch',
+				nutrients: [
+					{
+						key: 'chromium',
+						label: 'Chromium',
+						unit: 'µg',
+						avgIntake: 20,
+						daysMeasured: 20,
+						coverageAvg: 0.9,
+						target: 25,
+						targetLow: 25,
+						targetHigh: 25,
+						referenceType: 'ai',
+						referenceSource: 'iom',
+						referenceSet: 'us',
+						pct: 80,
+						pctLow: 80,
+						pctHigh: 80,
+						verdict: 'no_conclusion',
+						deficitPerDay: 5,
+						topContributors: []
+					}
+				]
+			};
+			const response = await nutrientGapsModule.GET(createMockEvent({ user: TEST_USER }));
+			await expectResponseContract('GET', '/api/analytics/nutrient-gaps', response);
+			const data = await response.json();
+			expect(response.status).toBe(200);
+			expect(lastGapArgs).toMatchObject({
+				sex: 'female',
+				referenceSet: 'ch',
+				customReferences: { iron: 18 }
+			});
+			expect(data.referenceSet).toBe('ch');
+			expect(data.biologicalSexSource).toBe('preference');
 		});
 	});
 });

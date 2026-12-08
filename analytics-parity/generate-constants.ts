@@ -57,10 +57,22 @@ type Spec = {
 		nutrients: Record<string, DiiRow>;
 	};
 	rda: RdaRow[];
+	rdaCh: { description: string; values: RdaRow[] };
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const spec: Spec = JSON.parse(readFileSync(resolve(here, 'constants.json'), 'utf-8'));
+
+const usByKey = new Map(spec.rda.map((r) => [r.nutrientKey, r]));
+const swissKeys = new Set<string>();
+for (const r of spec.rdaCh.values) {
+	const us = usByKey.get(r.nutrientKey);
+	if (!us) throw new Error(`rdaCh: ${r.nutrientKey} is not in rda`);
+	if (us.unit !== r.unit)
+		throw new Error(`rdaCh: ${r.nutrientKey} unit ${r.unit} differs from rda's ${us.unit}`);
+	if (swissKeys.has(r.nutrientKey)) throw new Error(`rdaCh: ${r.nutrientKey} is listed twice`);
+	swissKeys.add(r.nutrientKey);
+}
 
 const HEADER =
 	'// GENERATED FILE — DO NOT EDIT.\n' +
@@ -70,12 +82,15 @@ const HEADER =
 const kt = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
 function tsFile(): string {
-	const rda = spec.rda
-		.map(
-			(r) =>
-				`\t{\n\t\tnutrientKey: '${r.nutrientKey}',\n\t\tunit: '${r.unit}',\n\t\trdaMale: ${r.rdaMale},\n\t\trdaFemale: ${r.rdaFemale},\n\t\tearMale: ${r.earMale},\n\t\tearFemale: ${r.earFemale},\n\t\treferenceType: '${r.referenceType}',\n\t\tper1000Kcal: ${r.per1000Kcal},\n\t\tlabel: '${r.label}'\n\t}`
-		)
-		.join(',\n');
+	const tsRows = (rows: RdaRow[]) =>
+		rows
+			.map(
+				(r) =>
+					`\t{\n\t\tnutrientKey: '${r.nutrientKey}',\n\t\tunit: '${r.unit}',\n\t\trdaMale: ${r.rdaMale},\n\t\trdaFemale: ${r.rdaFemale},\n\t\tearMale: ${r.earMale},\n\t\tearFemale: ${r.earFemale},\n\t\treferenceType: '${r.referenceType}',\n\t\tper1000Kcal: ${r.per1000Kcal},\n\t\tlabel: '${r.label}'\n\t}`
+			)
+			.join(',\n');
+	const rda = tsRows(spec.rda);
+	const swiss = tsRows(spec.rdaCh.values);
 	const diiEntries = Object.entries(spec.dii.nutrients);
 	const record = (pick: (row: DiiRow) => number) =>
 		diiEntries.map(([k, row]) => `\t${k}: ${pick(row)}`).join(',\n');
@@ -98,6 +113,11 @@ export type RDAEntry = {
 
 export const RDA_VALUES: RDAEntry[] = [
 ${rda}
+];
+
+/** FSVO/BLV Swiss reference values (2022), adults 18-65; a nutrient missing here uses its RDA_VALUES entry. */
+export const SWISS_REFERENCE_VALUES: RDAEntry[] = [
+${swiss}
 ];
 
 export const DII_COEFFICIENTS: Record<string, number> = {
@@ -152,12 +172,15 @@ export const INSIGHT_ROUGH_MIN_WEEKS = ${spec.insights.roughMinWeeks};
 
 function ktFile(): string {
 	const ktOpt = (v: number | null) => (v === null ? 'null' : kt(v));
-	const rda = spec.rda
-		.map(
-			(r) =>
-				`        RdaEntry("${r.nutrientKey}", "${r.unit}", ${kt(r.rdaMale)}, ${kt(r.rdaFemale)}, "${r.label}", ${ktOpt(r.earMale)}, ${ktOpt(r.earFemale)}, "${r.referenceType}", ${ktOpt(r.per1000Kcal)}),`
-		)
-		.join('\n');
+	const ktRows = (rows: RdaRow[], source: string) =>
+		rows
+			.map(
+				(r) =>
+					`        RdaEntry("${r.nutrientKey}", "${r.unit}", ${kt(r.rdaMale)}, ${kt(r.rdaFemale)}, "${r.label}", ${ktOpt(r.earMale)}, ${ktOpt(r.earFemale)}, "${r.referenceType}", ${ktOpt(r.per1000Kcal)}${source === 'us' ? '' : `, "${source}"`}),`
+			)
+			.join('\n');
+	const rda = ktRows(spec.rda, 'us');
+	const swiss = ktRows(spec.rdaCh.values, 'ch');
 	const diiEntries = Object.entries(spec.dii.nutrients);
 	const map = (pick: (row: DiiRow) => number) =>
 		diiEntries.map(([k, row]) => `        "${k}" to ${kt(pick(row))},`).join('\n');
@@ -166,6 +189,11 @@ function ktFile(): string {
 val RDA_VALUES: List<RdaEntry> =
     listOf(
 ${rda}
+    )
+
+val SWISS_REFERENCE_VALUES: List<RdaEntry> =
+    listOf(
+${swiss}
     )
 
 val DII_COEFFICIENTS: Map<String, Double> =

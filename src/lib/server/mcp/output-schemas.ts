@@ -120,6 +120,7 @@ export const TOOL_OUTPUT = {
 		minCoverage: z.number(),
 		biologicalSex: z.string().nullable(),
 		biologicalSexSource: z.string(),
+		referenceSet: z.string(),
 		nutrients: z.array(opaque),
 		unmeasured: z.array(opaque),
 		summary: z.record(z.string(), z.number())
@@ -141,6 +142,7 @@ export const TOOL_OUTPUT = {
 	find_nutrient_sources: {
 		nutrients: z.array(opaque),
 		avgCalories: z.number(),
+		referenceSet: z.string(),
 		candidates: z.array(opaque),
 		notes: z.array(z.string())
 	},

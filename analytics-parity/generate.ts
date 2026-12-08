@@ -1061,6 +1061,15 @@ function round(v: number, dp: number): number {
 		{ dailyNutrients: fewPairs, weightSeries: fewWeights },
 		computeSodiumWeightCorrelation(fewPairs, fewWeights)
 	);
+
+	// The Swiss ceiling (2000 mg) also counts the days between 2000 and 2300 mg.
+	const swissDays = sodiumDays.map((day, i) => (i % 4 === 2 ? { ...day, sodium: 2150 } : day));
+	add(
+		'computeSodiumWeightCorrelation',
+		'swiss_ceiling',
+		{ dailyNutrients: swissDays, weightSeries: sodiumWeights, ceilingMg: 2000 },
+		computeSodiumWeightCorrelation(swissDays, sodiumWeights, undefined, 2000)
+	);
 }
 
 // --- computeWeekdayWeekendSplit -------------------------------------------------

@@ -114,6 +114,28 @@ describe('preferences', () => {
 		expect(getCalls().some((c) => c.method === 'onConflictDoUpdate')).toBe(false);
 	});
 
+	test('stores the reference values and refuses ones out of bounds', async () => {
+		const values = { nutrientReferenceSet: 'custom', customNutrientReferences: { iron: 15 } };
+		setResult([{ userId: TEST_USER.id, widgetOrder: ['daylog'], ...values }]);
+
+		const result = await updatePreferences(TEST_USER.id, values);
+
+		expect(result.success).toBe(true);
+		const upsert = getCalls().find((c) => c.method === 'onConflictDoUpdate')?.args[0];
+		expect(upsert?.set).toMatchObject(values);
+		expect(result.success && result.data).toMatchObject(values);
+
+		for (const bad of [
+			{ nutrientReferenceSet: 'eu' },
+			{ customNutrientReferences: { iron: 5000 } },
+			{ customNutrientReferences: { unobtainium: 1 } }
+		]) {
+			reset();
+			expect((await updatePreferences(TEST_USER.id, bad)).success).toBe(false);
+			expect(getCalls().some((c) => c.method === 'onConflictDoUpdate')).toBe(false);
+		}
+	});
+
 	test('getUserLocale reads the account language, English when unset', async () => {
 		setResult([{ locale: 'de' }]);
 		expect(await getUserLocale(TEST_USER.id)).toBe('de');

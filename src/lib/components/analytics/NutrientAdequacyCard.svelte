@@ -4,6 +4,8 @@
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
+	import { nutrientReferenceSet } from '$lib/analytics/nutrient-reference-sets';
+	import { adequacyRowLabel } from '$lib/insights/adequacy';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import type { components } from '$lib/api/generated/schema';
@@ -24,6 +26,7 @@
 	const nutrients = $derived(report?.nutrients ?? []);
 	const unmeasured = $derived(report?.unmeasured ?? []);
 	const sex = $derived(report?.biologicalSex ?? null);
+	const referenceSet = $derived(nutrientReferenceSet(report?.referenceSet));
 	const sampleSize = $derived(report?.days ?? 0);
 	const confidence = $derived(getConfidenceLevel(sampleSize));
 	// Below the normal threshold but above the rough floor: a rough estimate.
@@ -38,23 +41,6 @@
 		if (n.key === 'fiber') return m.macro_fiber();
 		const def = NUTRIENT_BY_KEY.get(n.key);
 		return def ? nutrientName(def) : n.label;
-	};
-
-	const verdictLabel = (v: AdequacyVerdict) => {
-		switch (v) {
-			case 'likely_adequate':
-				return m.analytics_adequacy_likely_adequate();
-			case 'uncertain':
-				return m.analytics_adequacy_uncertain();
-			case 'likely_inadequate':
-				return m.analytics_adequacy_likely_inadequate();
-			case 'no_conclusion':
-				return m.analytics_adequacy_no_conclusion();
-			case 'above_limit':
-				return m.analytics_adequacy_above_limit();
-			case 'depends_on_sex':
-				return m.analytics_adequacy_depends_on_sex();
-		}
 	};
 
 	const verdictTone = (v: AdequacyVerdict) => {
@@ -82,6 +68,13 @@
 		if (sex === 'female') return m.analytics_sex_female();
 		return m.analytics_sex_unset();
 	});
+
+	const basis = $derived.by(() => {
+		if (referenceSet === 'ch') return m.ledger_insights_reference_basis_ch({ sex: sexLabel });
+		if (referenceSet === 'custom')
+			return m.ledger_insights_reference_basis_custom({ sex: sexLabel });
+		return m.analytics_rda_basis({ sex: sexLabel });
+	});
 </script>
 
 <InsightCard
@@ -108,7 +101,7 @@
 							fillClass={nutrient.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
 							barText={text}
 							captionStyle="label"
-							caption="{verdictLabel(nutrient.verdict)} · {round(
+							caption="{adequacyRowLabel(nutrient, referenceSet)} · {round(
 								nutrient.avgIntake
 							)} {nutrient.unit} · {m.analytics_adequacy_days({
 								days: nutrient.daysMeasured.toString()
@@ -134,7 +127,7 @@
 				</div>
 			{/if}
 
-			<p class="type-label text-ink-secondary">{m.analytics_rda_basis({ sex: sexLabel })}</p>
+			<p class="type-label text-ink-secondary">{basis}</p>
 			{#if sex === null}
 				<p class="type-label text-ink-secondary">{m.analytics_adequacy_set_sex()}</p>
 			{/if}

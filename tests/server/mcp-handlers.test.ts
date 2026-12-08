@@ -90,6 +90,7 @@ let mockRdaEntries: any = [];
 let mockNutrientCandidates: any = [];
 let mockNutrientCandidateArgs: any = null;
 let mockBiologicalSex: 'male' | 'female' | null = null;
+let mockReferenceSettings: any = { referenceSet: 'us', customReferences: null };
 let mockMealTypes: any[] = [];
 let mockDayProperties: any = null;
 let mockDayPropertiesRange: any[] = [];
@@ -276,7 +277,10 @@ const mockDeps = {
 		mockNutrientCandidateArgs = options;
 		return mockNutrientCandidates;
 	},
-	getBiologicalSex: async () => mockBiologicalSex,
+	getNutrientReferenceSettings: async () => ({
+		biologicalSex: mockBiologicalSex,
+		...mockReferenceSettings
+	}),
 	getUserTimeZone: async () => 'UTC',
 	listMealTypes: async () => mockMealTypes,
 	getDayProperties: async () => mockDayProperties,
@@ -489,6 +493,7 @@ describe('MCP handlers', () => {
 		mockNutrientCandidates = [];
 		mockNutrientCandidateArgs = null;
 		mockBiologicalSex = null;
+		mockReferenceSettings = { referenceSet: 'us', customReferences: null };
 		mockMealTypes = [];
 		mockDayProperties = null;
 		mockDayPropertiesRange = [];
@@ -1906,6 +1911,47 @@ describe('MCP handlers', () => {
 			expect(vitaminC.deficitPerDay).toBeCloseTo(80, 5);
 			expect(result.biologicalSex).toBe('male');
 			expect(result.biologicalSexSource).toBe('preference');
+			expect(result.referenceSet).toBe('us');
+			expect(vitaminC.referenceSet).toBe('us');
+		});
+
+		test('compares with the Swiss values and names the set', async () => {
+			mockBiologicalSex = 'male';
+			mockReferenceSettings = { referenceSet: 'ch', customReferences: null };
+			mockRdaEntries = [entryDay('2026-02-09', { vitaminC: 100, chromium: 10 })];
+			const result: any = await handleGetNutrientGaps(TEST_USER.id, {});
+			const vitaminC = result.nutrients.find((n: any) => n.key === 'vitaminC');
+			const chromium = result.nutrients.find((n: any) => n.key === 'chromium');
+			expect(result.referenceSet).toBe('ch');
+			expect(vitaminC).toMatchObject({ target: 110, referenceSet: 'ch', verdict: 'uncertain' });
+			expect(chromium).toMatchObject({ target: 35, referenceSet: 'us' });
+		});
+
+		test('uses the custom values where set and the US ones elsewhere', async () => {
+			mockBiologicalSex = 'male';
+			mockReferenceSettings = { referenceSet: 'custom', customReferences: { iron: 18 } };
+			mockRdaEntries = [entryDay('2026-02-09', { iron: 9, zinc: 5 })];
+			const result: any = await handleGetNutrientGaps(TEST_USER.id, {});
+			const iron = result.nutrients.find((n: any) => n.key === 'iron');
+			const zinc = result.nutrients.find((n: any) => n.key === 'zinc');
+			expect(result.referenceSet).toBe('custom');
+			expect(iron).toMatchObject({
+				target: 18,
+				referenceType: 'ai',
+				referenceSet: 'custom',
+				verdict: 'no_conclusion'
+			});
+			expect(zinc).toMatchObject({ target: 11, referenceSet: 'us', verdict: 'likely_inadequate' });
+		});
+
+		test('a goal override names no reference set', async () => {
+			mockBiologicalSex = 'male';
+			mockGoals = { ...TEST_GOALS, fiberGoal: 40 };
+			mockReferenceSettings = { referenceSet: 'ch', customReferences: null };
+			mockRdaEntries = [entryDay('2026-02-09', { fiber: 20 })];
+			const result: any = await handleGetNutrientGaps(TEST_USER.id, {});
+			const fiber = result.nutrients.find((n: any) => n.key === 'fiber');
+			expect(fiber).toMatchObject({ target: 40, referenceSource: 'user_goal', referenceSet: null });
 		});
 
 		test('reports a nutrient nothing carried as unmeasured, never as adequate', async () => {
@@ -2001,6 +2047,7 @@ describe('MCP handlers', () => {
 				nutrients: ['vitaminC']
 			});
 			expect(mockNutrientCandidateArgs.keys).toEqual(['vitaminC']);
+			expect(result.referenceSet).toBe('us');
 			expect(result.candidates[0].name).toBe('Strong pepper');
 			expect(result.candidates[0].perNutrient[0].pctOfGap).toBeGreaterThan(0);
 			expect(result.candidates[0].practical).toBe(true);
@@ -2026,6 +2073,7 @@ describe('MCP handlers', () => {
 				nutrients: ['vitaminC']
 			});
 			expect(result.candidates).toEqual([]);
+			expect(result.referenceSet).toBe('us');
 			expect(result.notes[0]).toContain('nothing to close');
 		});
 
@@ -2127,6 +2175,7 @@ describe('MCP handlers', () => {
 			expect(result.mealTypes).toEqual(['Breakfast', 'Dinner']);
 			expect(result.gaps.priority.some((g: any) => g.key === 'vitaminC')).toBe(true);
 			expect(result.gaps.unmeasuredKeys.length).toBeGreaterThan(0);
+			expect(result.gaps.referenceSet).toBe('us');
 			expect(result.notes.join(' ')).toContain('unknown, not adequate');
 			expect(JSON.stringify(result).length).toBeLessThan(40_000);
 		});

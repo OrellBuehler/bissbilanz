@@ -18,7 +18,7 @@ import { buildEatingPatterns } from '$lib/server/eating-patterns';
 import type {
 	getRdaNutrientEntries,
 	getNutrientCandidates,
-	getBiologicalSex
+	getNutrientReferenceSettings
 } from '$lib/server/nutrient-insights';
 import type {
 	listFoods,
@@ -258,7 +258,7 @@ export type HandlerDeps = {
 	// Nutrient adequacy & planning
 	getRdaNutrientEntries: typeof getRdaNutrientEntries;
 	getNutrientCandidates: typeof getNutrientCandidates;
-	getBiologicalSex: typeof getBiologicalSex;
+	getNutrientReferenceSettings: typeof getNutrientReferenceSettings;
 	getUserTimeZone: (userId: string) => Promise<string>;
 	// Meal types
 	listMealTypes: typeof listMealTypes;
@@ -346,7 +346,9 @@ export const ASSISTANT_PREFERENCE_FIELDS = [
 	'waterGoalMl',
 	'activityGoalAdjustment',
 	'activityCreditPercent',
-	'todayHeroFigure'
+	'todayHeroFigure',
+	'nutrientReferenceSet',
+	'customNutrientReferences'
 ] as const satisfies readonly (keyof (typeof preferencesUpdateSchema)['shape'])[];
 
 // Checks a partial update can trip although each field it sends is valid.
@@ -1287,15 +1289,18 @@ export function createHandlers(d: HandlerDeps) {
 		},
 		prefetchedEntries?: Awaited<ReturnType<typeof d.getRdaNutrientEntries>>
 	) => {
-		const [entries, goals, prefSex] = await Promise.all([
+		const [entries, goals, settings] = await Promise.all([
 			prefetchedEntries ?? d.getRdaNutrientEntries(userId, window.startDate, window.endDate),
 			d.getGoals(userId),
-			d.getBiologicalSex(userId)
+			d.getNutrientReferenceSettings(userId)
 		]);
+		const prefSex = settings.biologicalSex;
 		const sex = overrides.biologicalSex ?? prefSex;
 		const report = buildNutrientGapReport({
 			entries,
 			sex,
+			referenceSet: settings.referenceSet,
+			customReferences: settings.customReferences,
 			goals,
 			minCoverage: overrides.minCoverage ?? MIN_NUTRIENT_COVERAGE,
 			topContributors: overrides.topContributors ?? 3,
@@ -1404,6 +1409,7 @@ export function createHandlers(d: HandlerDeps) {
 				return {
 					nutrients: gaps,
 					avgCalories: report.avgCalories,
+					referenceSet: report.referenceSet,
 					candidates: [],
 					notes: [
 						unmeasured.length > 0
@@ -1435,7 +1441,13 @@ export function createHandlers(d: HandlerDeps) {
 				notes.push(`No intake data for ${unmeasured.join(', ')}; they were skipped.`);
 			}
 
-			return { nutrients: targeted, avgCalories: report.avgCalories, candidates: scored, notes };
+			return {
+				nutrients: targeted,
+				avgCalories: report.avgCalories,
+				referenceSet: report.referenceSet,
+				candidates: scored,
+				notes
+			};
 		} catch (e) {
 			wrapError('find nutrient sources', e);
 		}
@@ -1550,6 +1562,7 @@ export function createHandlers(d: HandlerDeps) {
 				biologicalSex: report.biologicalSex,
 				gaps: {
 					window: { startDate: window.startDate, endDate: window.endDate, days: report.days },
+					referenceSet: report.referenceSet,
 					priority: report.nutrients
 						.filter((row) => row.verdict !== 'likely_adequate')
 						.slice(0, maxGapNutrients)

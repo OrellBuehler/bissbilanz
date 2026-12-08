@@ -294,6 +294,13 @@ describe('nutrient adequacy references', () => {
 		expect(assessAdequacy(vitaminK, 60, 'male', null).verdict).toBe('no_conclusion');
 		expect(assessAdequacy(vitaminK, 120, 'male', null).verdict).toBe('likely_adequate');
 	});
+
+	it('cannot conclude inadequacy below an RDA that has no EAR', () => {
+		const withoutEar = { ...iron, earMale: null, earFemale: null };
+		expect(assessAdequacy(withoutEar, 2, 'female', null).verdict).toBe('uncertain');
+		expect(assessAdequacy(withoutEar, 18, 'female', null).verdict).toBe('likely_adequate');
+		expect(assessAdequacy(withoutEar, 2, null, null).verdict).toBe('uncertain');
+	});
 });
 
 describe('recipe ingredient unit conversion', () => {

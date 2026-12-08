@@ -5,6 +5,11 @@
 	import { computeOmegaRatio } from '$lib/analytics/food-quality';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import type { AdequacyAssessment } from '$lib/analytics/nutrient-reference';
+	import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
+	import {
+		nutrientReferenceSet,
+		nutrientReferenceTable
+	} from '$lib/analytics/nutrient-reference-sets';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientName } from '$lib/nutrients-i18n';
 	import { useLiveQuery } from '$lib/db/live.svelte';
@@ -29,13 +34,19 @@
 
 	const prefs = useLiveQuery(() => preferencesService.preferences(), undefined);
 	const sex = $derived(prefs.value?.biologicalSex ?? null);
+	const referenceSet = $derived(nutrientReferenceSet(prefs.value?.nutrientReferenceSet));
+	const references = $derived(
+		nutrientReferenceTable(referenceSet, prefs.value?.customNutrientReferences)
+	);
+	const sourceOf = (key: string) => references.find((r) => r.nutrientKey === key)?.source ?? 'us';
 
 	const dailyAggregates = $derived.by(() =>
 		aggregateEntriesByDay(nutrientEntries, ['omega3', 'omega6'] as const).map((day) => ({
 			date: day.date,
 			omega3: day.values.omega3 ?? 0,
 			omega6: day.values.omega6 ?? 0,
-			coverage: Math.min(day.coverage.omega3, day.coverage.omega6)
+			coverage: Math.min(day.coverage.omega3, day.coverage.omega6),
+			calories: day.calories
 		}))
 	);
 
@@ -43,7 +54,7 @@
 	// adequate intake (see OmegaResult in food-quality.ts), as on Android and iOS.
 	const result = $derived.by(() => {
 		if (dailyAggregates.length === 0) return null;
-		return computeOmegaRatio(dailyAggregates, sex);
+		return computeOmegaRatio(dailyAggregates, sex, MIN_NUTRIENT_COVERAGE, references);
 	});
 
 	// Below the normal threshold but above the rough floor: a rough estimate.
@@ -75,17 +86,24 @@
 		return def ? nutrientName(def) : key;
 	};
 
-	const reference = (a: AdequacyAssessment) =>
-		m.ledger_insights_omega_reference({
-			amount:
-				a.targetLow !== a.targetHigh
-					? `${formatGrams(a.targetLow)}–${formatGrams(a.targetHigh)} g`
-					: `${formatGrams(a.target)} g`
-		});
+	const reference = (key: string, a: AdequacyAssessment) => {
+		const amount =
+			a.targetLow !== a.targetHigh
+				? `${formatGrams(a.targetLow)}–${formatGrams(a.targetHigh)} g`
+				: `${formatGrams(a.target)} g`;
+		return sourceOf(key) === 'custom'
+			? m.ledger_insights_reference_custom({ amount })
+			: m.ledger_insights_omega_reference({ amount });
+	};
 
 	// An adequate intake only yields these three; the wording and tones are the
 	// nutrient adequacy card's, so below the AI stays secondary, not a warning.
-	const verdictLabel = (a: AdequacyAssessment) => {
+	const verdictLabel = (key: string, a: AdequacyAssessment) => {
+		if (sourceOf(key) === 'custom') {
+			return a.verdict === 'likely_adequate'
+				? m.ledger_insights_adequacy_meets_custom()
+				: m.ledger_insights_adequacy_below_custom();
+		}
 		if (a.verdict === 'likely_adequate') return m.analytics_adequacy_likely_adequate();
 		if (a.verdict === 'depends_on_sex') return m.analytics_adequacy_depends_on_sex();
 		return m.analytics_adequacy_no_conclusion();
@@ -117,13 +135,13 @@
 						{@const value = m.ledger_per_day({ value: formatGrams(row.intake) })}
 						<InsightBarRow
 							label={label(row.key)}
-							suffix={reference(row.adequacy)}
+							suffix={reference(row.key, row.adequacy)}
 							{value}
 							valueTone={verdictTone(row.adequacy)}
 							progress={Math.min(row.adequacy.pct, 100) / 100}
 							fillClass={row.adequacy.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
-							barText="{value}, {reference(row.adequacy)}"
-							caption={verdictLabel(row.adequacy)}
+							barText="{value}, {reference(row.key, row.adequacy)}"
+							caption={verdictLabel(row.key, row.adequacy)}
 							captionStyle="label"
 						/>
 					{/if}
@@ -134,7 +152,13 @@
 			{/if}
 			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_note()}</p>
 			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_limitation()}</p>
-			<p class="type-label text-ink-secondary">{m.ledger_insights_omega_sources()}</p>
+			<p class="type-label text-ink-secondary">
+				{referenceSet === 'ch'
+					? m.ledger_insights_omega_sources_ch()
+					: referenceSet === 'custom'
+						? m.ledger_insights_omega_sources_custom()
+						: m.ledger_insights_omega_sources()}
+			</p>
 		{/if}
 	{/snippet}
 </InsightCard>

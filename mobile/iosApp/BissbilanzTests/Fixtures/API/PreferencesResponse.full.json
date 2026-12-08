@@ -22,6 +22,9 @@
 		"biologicalSex": "male",
 		"caloricLagDaysOverride": 3,
 		"correlationWindowDays": 3,
+		"customNutrientReferences": {
+			"sample": 12.5
+		},
 		"favoriteMealAssignmentMode": "sample-favoriteMealAssignmentMode",
 		"favoriteMealTimeframes": [
 			{
@@ -38,6 +41,7 @@
 		"favoriteTapAction": "sample-favoriteTapAction",
 		"locale": "sample-locale",
 		"mealOrder": ["sample-mealOrder"],
+		"nutrientReferenceSet": "sample-nutrientReferenceSet",
 		"pinnedInsights": ["sample-pinnedInsights"],
 		"showActivityWidget": true,
 		"showChartWidget": true,

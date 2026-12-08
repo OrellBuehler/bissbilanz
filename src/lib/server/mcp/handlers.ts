@@ -88,7 +88,7 @@ import {
 import {
 	getRdaNutrientEntries,
 	getNutrientCandidates,
-	getBiologicalSex
+	getNutrientReferenceSettings
 } from '$lib/server/nutrient-insights';
 import { listLabelStats, setFoodLabels, setFoodLabelsBatch } from '$lib/server/food-labels';
 import { setRecipeLabels, setRecipeLabelsBatch } from '$lib/server/recipe-labels';
@@ -297,7 +297,7 @@ export const {
 	getDailyNutrientTotals,
 	getRdaNutrientEntries,
 	getNutrientCandidates,
-	getBiologicalSex,
+	getNutrientReferenceSettings,
 	getUserTimeZone,
 	getPreferences,
 	getUserLocale,

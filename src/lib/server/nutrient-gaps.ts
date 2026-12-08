@@ -6,6 +6,11 @@ import {
 	type BiologicalSex
 } from '$lib/analytics/nutrient-reference';
 import type { ReferenceType } from '$lib/analytics/constants.generated';
+import {
+	nutrientReferenceSet,
+	nutrientReferenceTable,
+	type NutrientReferenceSet
+} from '$lib/analytics/nutrient-reference-sets';
 import { RDA_VALUES } from '$lib/analytics/rda';
 import type { RdaNutrientEntry } from '$lib/server/nutrient-insights';
 
@@ -37,8 +42,10 @@ export type NutrientGapRow = {
 	targetLow: number;
 	targetHigh: number;
 	referenceType: ReferenceType;
-	/** Whether the target came from the IOM table or the user's own goal. */
+	/** Whether the target came from the reference table or the user's own goal. */
 	referenceSource: 'iom' | 'user_goal';
+	/** The set the reference value came from; null when it is the user's own goal. */
+	referenceSet: NutrientReferenceSet | null;
 	pct: number;
 	pctLow: number;
 	pctHigh: number;
@@ -65,6 +72,8 @@ export type NutrientGapReport = {
 	avgCalories: number;
 	minCoverage: number;
 	biologicalSex: BiologicalSex | null;
+	/** The user's reference set; a row names the set its value actually came from. */
+	referenceSet: NutrientReferenceSet;
 	nutrients: NutrientGapRow[];
 	unmeasured: UnmeasuredNutrient[];
 	summary: Record<string, number>;
@@ -90,7 +99,7 @@ const mean = (values: number[]): number =>
 
 /**
  * `user_goals` overlaps the reference nutrients in exactly two places: `fiberGoal` and
- * `sodiumGoal`. Where the user has set one, it replaces the IOM value — a sodium goal is
+ * `sodiumGoal`. Where the user has set one, it replaces the reference set's value — a sodium goal is
  * a ceiling like the CDRR, a fiber goal an intake target like an AI.
  */
 const goalOverrideFor = (key: string, goals: GapGoals | null): number | null => {
@@ -158,19 +167,23 @@ const toDailyAggregates = (entries: RdaNutrientEntry[]) =>
 export function buildNutrientGapReport(args: {
 	entries: RdaNutrientEntry[];
 	sex: BiologicalSex | null;
+	referenceSet?: unknown;
+	customReferences?: Record<string, unknown> | null;
 	goals: GapGoals | null;
 	minCoverage: number;
 	topContributors: number;
 	window: { startDate: string; endDate: string };
 }): NutrientGapReport {
 	const { entries, sex, goals, minCoverage, topContributors, window } = args;
+	const referenceSet = nutrientReferenceSet(args.referenceSet);
+	const references = nutrientReferenceTable(referenceSet, args.customReferences);
 	const days = toDailyAggregates(entries);
 	const avgCalories = mean(days.map((day) => day.calories));
 
 	const nutrients: NutrientGapRow[] = [];
 	const unmeasured: UnmeasuredNutrient[] = [];
 
-	for (const rda of RDA_VALUES) {
+	for (const rda of references) {
 		const key = rda.nutrientKey;
 		// Fiber is a non-null core macro, so it is never gated: every logged day carries it.
 		const gated = key === 'fiber';
@@ -223,6 +236,7 @@ export function buildNutrientGapReport(args: {
 			assessment = assessAdequacy(rda, avgIntake, sex, avgCalories);
 			referenceSource = 'iom';
 		}
+		const rowSet = referenceSource === 'user_goal' ? null : rda.source;
 
 		// A ceiling is missed by going over it, everything else by falling short.
 		const deficitPerDay =
@@ -242,6 +256,7 @@ export function buildNutrientGapReport(args: {
 			targetHigh: assessment.targetHigh,
 			referenceType: assessment.type,
 			referenceSource,
+			referenceSet: rowSet,
 			pct: assessment.pct,
 			pctLow: assessment.pctLow,
 			pctHigh: assessment.pctHigh,
@@ -280,6 +295,7 @@ export function buildNutrientGapReport(args: {
 		avgCalories,
 		minCoverage,
 		biologicalSex: sex,
+		referenceSet,
 		nutrients,
 		unmeasured,
 		summary

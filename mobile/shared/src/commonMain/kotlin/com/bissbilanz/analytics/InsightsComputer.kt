@@ -72,6 +72,13 @@ data class InsightsInput(
      * card judges each fatty acid against.
      */
     val biologicalSex: String? = null,
+    /**
+     * The nutrientReferenceSet preference ("us", "ch" or "custom"; anything else
+     * reads as "us") and the customNutrientReferences map it uses for "custom":
+     * the table the omega and adequacy cards compare with ([nutrientReferenceTable]).
+     */
+    val nutrientReferenceSet: String? = null,
+    val customNutrientReferences: Map<String, Double>? = null,
 )
 
 /**
@@ -154,12 +161,32 @@ fun defaultInsightsInput(
         biologicalSex = biologicalSex,
     )
 
+/** [defaultInsightsInput] with the user's nutrient reference set, for Swift. */
+fun defaultInsightsInputWithReferences(
+    entries: List<AggEntry>,
+    foods: List<AggFood>,
+    recipes: List<AggRecipe>,
+    weights: List<WeightRow>,
+    sleep: List<InsightsSleepRow>,
+    timeZoneId: String,
+    endDate: String,
+    rangeDays: Int,
+    biologicalSex: String?,
+    nutrientReferenceSet: String?,
+    customNutrientReferences: Map<String, Double>?,
+): InsightsInput =
+    defaultInsightsInput(entries, foods, recipes, weights, sleep, timeZoneId, endDate, rangeDays, biologicalSex).copy(
+        nutrientReferenceSet = nutrientReferenceSet,
+        customNutrientReferences = customNutrientReferences,
+    )
+
 /** Runs every insights analytic over [input]. Pure: same input, same bundle. */
 fun computeInsights(input: InsightsInput): InsightsBundle {
     val entries = input.entries
     val foods = input.foods
     val recipes = input.recipes
     val tz = input.timeZoneId
+    val references = nutrientReferenceTable(input.nutrientReferenceSet, input.customNutrientReferences)
 
     // The same six aggregations the server does in SQL, once, and shared by every
     // analytic below — the old per-card loads each rebuilt these from scratch.
@@ -206,9 +233,10 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
         omega =
             computeOmegaRatio(
                 dailyData.map {
-                    OmegaDay(it.date, it.omega3 ?: 0.0, it.omega6 ?: 0.0, minOf(it.omega3Coverage, it.omega6Coverage))
+                    OmegaDay(it.date, it.omega3 ?: 0.0, it.omega6 ?: 0.0, minOf(it.omega3Coverage, it.omega6Coverage), it.calories)
                 },
                 input.biologicalSex,
+                references = references,
             ),
         dii =
             computeDIIScore(
@@ -264,6 +292,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
             computeSodiumWeightCorrelation(
                 daily(InsightKind.SODIUM_WEIGHT).mapNotNull { day -> day.sodium?.let { SodiumDay(day.date, it, day.sodiumCoverage) } },
                 weightFood(InsightKind.SODIUM_WEIGHT).map { Pair(it.date, it.weightKg) },
+                ceilingMg = sodiumCeilingMg(input.nutrientReferenceSet, input.customNutrientReferences),
             ),
         caloricLag =
             weightFood(InsightKind.CALORIC_LAG).let { series ->
@@ -278,7 +307,7 @@ fun computeInsights(input: InsightsInput): InsightsBundle {
                 weightDeltasOf(weightFood(InsightKind.MACRO_IMPACT)),
             ),
         mealTiming = mealTiming,
-        nutrientAdequacy = computeNutrientAdequacy(dailyData),
+        nutrientAdequacy = computeNutrientAdequacy(dailyData, references),
         foodSleep =
             detectFoodSleepPatterns(
                 lateMealFoods(extAll.since(windows.of(InsightKind.FOOD_SLEEP)) { it.date }, tz, input.lateMealCutoffHour),
@@ -335,9 +364,12 @@ private inline fun <T> List<T>.since(
  * the coverage floor) enter the mean — an unmeasured day is unknown, not zero.
  * Sex is not available in the user model, so the more conservative (higher) of
  * the male/female values is used; fiber follows the 14 g / 1000 kcal AI scaled
- * to the mean logged intake. Sodium's reference is the 2300 mg CDRR ceiling.
+ * to the mean logged intake. Sodium's reference is a ceiling (US 2300 mg CDRR).
  */
-fun computeNutrientAdequacy(days: List<DailyNutrientTotals>): List<NutrientAdequacyItem> {
+fun computeNutrientAdequacy(
+    days: List<DailyNutrientTotals>,
+    references: List<RdaEntry> = RDA_VALUES,
+): List<NutrientAdequacyItem> {
     val avgCalories = days.map { it.calories }.takeIf { it.isNotEmpty() }?.average()
 
     fun covered(
@@ -355,7 +387,7 @@ fun computeNutrientAdequacy(days: List<DailyNutrientTotals>): List<NutrientAdequ
             "omega6" to covered({ it.omega6 }, { it.omega6Coverage }),
             "fiber" to days.map { it.fiber },
         )
-    return RDA_VALUES
+    return references
         .filter { it.nutrientKey in ADEQUACY_KEYS }
         .map { rda ->
             val values = valuesByKey[rda.nutrientKey] ?: emptyList()

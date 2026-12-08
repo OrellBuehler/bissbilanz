@@ -51,6 +51,8 @@ import kotlinx.serialization.encoding.*
  * @param activityGoalAdjustment
  * @param activityCreditPercent
  * @param todayHeroFigure The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
+ * @param nutrientReferenceSet The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
+ * @param customNutrientReferences
  * @param aiTaskProcessor
  * @param aiTaskAutoLog
  * @param aiResearchNutrients
@@ -90,6 +92,11 @@ data class PreferencesUpdate(
     @SerialName(value = "activityCreditPercent") val activityCreditPercent: kotlin.Int? = null,
     // The big number on Today: calories left ('remaining', the default), calories eaten so far ('eaten') or the day's activity-adjusted calorie goal ('budget').
     @SerialName(value = "todayHeroFigure") val todayHeroFigure: PreferencesUpdate.TodayHeroFigure? = null,
+    // The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
+    @SerialName(value = "nutrientReferenceSet") val nutrientReferenceSet: PreferencesUpdate.NutrientReferenceSet? = null,
+    @SerialName(
+        value = "customNutrientReferences",
+    ) val customNutrientReferences: kotlin.collections.Map<kotlin.String, kotlin.Double>? = null,
     @SerialName(value = "aiTaskProcessor") val aiTaskProcessor: PreferencesUpdate.AiTaskProcessor? = null,
     @SerialName(value = "aiTaskAutoLog") val aiTaskAutoLog: kotlin.Boolean? = null,
     @SerialName(value = "aiResearchNutrients") val aiResearchNutrients: kotlin.Boolean? = null,
@@ -338,6 +345,25 @@ data class PreferencesUpdate(
 
         @SerialName(value = "budget")
         budget("budget"),
+    }
+
+    /**
+     * The micronutrient reference values the insights compare intake with: the US Dietary Reference Intakes ('us', the default), the Swiss reference values of the FSVO ('ch'; a nutrient without a Swiss value uses the US one) or the user's own values ('custom', from customNutrientReferences; a nutrient without one uses the US value).
+     *
+     * Values: us,ch,custom
+     */
+    @Serializable
+    enum class NutrientReferenceSet(
+        val value: kotlin.String,
+    ) {
+        @SerialName(value = "us")
+        us("us"),
+
+        @SerialName(value = "ch")
+        ch("ch"),
+
+        @SerialName(value = "custom")
+        custom("custom"),
     }
 
     /**

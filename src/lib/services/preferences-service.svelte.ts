@@ -52,6 +52,8 @@ async function refresh() {
 				activityGoalAdjustment: p.activityGoalAdjustment,
 				activityCreditPercent: p.activityCreditPercent,
 				todayHeroFigure: p.todayHeroFigure,
+				nutrientReferenceSet: p.nutrientReferenceSet,
+				customNutrientReferences: p.customNutrientReferences ?? null,
 				aiTaskProcessor: p.aiTaskProcessor,
 				aiTaskProcessorKind: p.aiTaskProcessorKind ?? p.aiTaskProcessor,
 				claude: data.claude ?? { available: false },

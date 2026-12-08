@@ -31,7 +31,7 @@ import {
 	toolLabel,
 	type ChatLocale
 } from './labels';
-import { holdsValue, isCleared } from './policy';
+import { holdsValue, isCleared, PREFERENCE_LISTS, replacedPreferenceItems } from './policy';
 import { DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
 import { DEFAULT_PREFERENCES } from '../../preferences';
 import { resolvePreferencePatch } from '../../mcp/meal-names';
@@ -710,19 +710,26 @@ function timeframeLines(
 	];
 }
 
+const isPreferenceList = (field: string): field is (typeof PREFERENCE_LISTS)[number] =>
+	(PREFERENCE_LISTS as readonly string[]).includes(field);
+
 const preferenceLists = (row: Record<string, unknown> | null) => ({
 	visibleNutrients: (row?.visibleNutrients as string[] | undefined) ?? [
 		...DEFAULT_VISIBLE_NUTRIENTS
 	],
-	pinnedInsights: (row?.pinnedInsights as string[] | undefined) ?? []
+	pinnedInsights: (row?.pinnedInsights as string[] | undefined) ?? [],
+	customNutrientReferences: Object.keys(
+		(row?.customNutrientReferences as Record<string, number> | null | undefined) ?? {}
+	)
 });
 
-/** The visible nutrients and pinned insights as they are now (defaults without a row). */
+/** The visible nutrients, pinned insights and custom reference keys as they are now (defaults without a row). */
 export async function loadPreferenceLists(userId: string) {
 	const [row] = await getDB()
 		.select({
 			visibleNutrients: userPreferences.visibleNutrients,
-			pinnedInsights: userPreferences.pinnedInsights
+			pinnedInsights: userPreferences.pinnedInsights,
+			customNutrientReferences: userPreferences.customNutrientReferences
 		})
 		.from(userPreferences)
 		.where(eq(userPreferences.userId, userId));
@@ -746,9 +753,10 @@ function preferenceLine(
 		];
 	}
 	const lines = fieldLine(field, value, row, new Map(), locale);
-	if (field !== 'visibleNutrients' && field !== 'pinnedInsights') return lines;
-	if (!Array.isArray(value)) return lines;
-	const removed = preferenceLists(row)[field].filter((item) => !value.includes(item));
+	if (!isPreferenceList(field) || value === null) return lines;
+	const items = replacedPreferenceItems(field, value);
+	if (!items) return lines;
+	const removed = preferenceLists(row)[field].filter((item) => !items.includes(item));
 	return removed.length > 0
 		? [...lines, message('chat_action_list_removed', { field, values: removed.join(', ') }, locale)]
 		: lines;

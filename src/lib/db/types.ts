@@ -209,6 +209,8 @@ export type DexieUserPreferences = {
 	activityGoalAdjustment?: boolean;
 	activityCreditPercent?: number;
 	todayHeroFigure?: string;
+	nutrientReferenceSet?: string;
+	customNutrientReferences?: Record<string, number> | null;
 	aiTaskProcessor?: string;
 	aiTaskProcessorKind?: string;
 	claude?: { available: boolean; remainingBudgetUsd?: number };

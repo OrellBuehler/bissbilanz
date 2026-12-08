@@ -1,5 +1,5 @@
 {
-  "id": "37932652-ed10-49db-baf9-1e6f5f41000b",
+  "id": "bd14f9b9-9b3b-4355-8677-b0ecddae8253",
   "prevId": "26f545eb-caa2-4183-a71a-8607b947c6f9",
   "version": "7",
   "dialect": "postgresql",
@@ -7007,180 +7007,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.swiss_food_matches": {
-      "name": "swiss_food_matches",
-      "schema": "",
-      "columns": {
-        "food_id": {
-          "name": "food_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "swiss_food_id": {
-          "name": "swiss_food_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "swiss_food_matches_food_id_foods_id_fk": {
-          "name": "swiss_food_matches_food_id_foods_id_fk",
-          "tableFrom": "swiss_food_matches",
-          "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.swiss_food_searches": {
-      "name": "swiss_food_searches",
-      "schema": "",
-      "columns": {
-        "query": {
-          "name": "query",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lang": {
-          "name": "lang",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "results": {
-          "name": "results",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "db_version": {
-          "name": "db_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "swiss_food_searches_query_lang_pk": {
-          "name": "swiss_food_searches_query_lang_pk",
-          "columns": [
-            "query",
-            "lang"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.swiss_foods": {
-      "name": "swiss_foods",
-      "schema": "",
-      "columns": {
-        "food_id": {
-          "name": "food_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lang": {
-          "name": "lang",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dbid": {
-          "name": "dbid",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "generic": {
-          "name": "generic",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nutrients": {
-          "name": "nutrients",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "db_version": {
-          "name": "db_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "swiss_foods_food_id_lang_pk": {
-          "name": "swiss_foods_food_id_lang_pk",
-          "columns": [
-            "food_id",
-            "lang"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.uploads": {
       "name": "uploads",
       "schema": "",
@@ -7602,6 +7428,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'remaining'"
+        },
+        "nutrient_reference_set": {
+          "name": "nutrient_reference_set",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'us'"
+        },
+        "custom_nutrient_references": {
+          "name": "custom_nutrient_references",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

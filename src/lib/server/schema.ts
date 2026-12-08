@@ -548,6 +548,9 @@ export const userPreferences = pgTable(
 		aiTaskCreateFoods: boolean('ai_task_create_foods').notNull().default(true),
 		// The big number on Today: 'remaining' | 'eaten' | 'budget' ($lib/utils/today-hero).
 		todayHeroFigure: text('today_hero_figure').notNull().default('remaining'),
+		// Micronutrient reference values: 'us' | 'ch' | 'custom' ($lib/analytics/nutrient-reference-sets).
+		nutrientReferenceSet: text('nutrient_reference_set').notNull().default('us'),
+		customNutrientReferences: jsonb('custom_nutrient_references').$type<Record<string, number>>(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow()
 	},
 	(table) => [

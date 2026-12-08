@@ -4,6 +4,10 @@
 	import CorrelationScale from '$lib/components/insights/CorrelationScale.svelte';
 	import { signed, correlationStrength } from '$lib/components/insights/ledger-insights';
 	import { computeSodiumWeightCorrelation } from '$lib/analytics/sodium-weight';
+	import { sodiumCeilingMg } from '$lib/analytics/nutrient-reference-sets';
+	import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
+	import { useLiveQuery } from '$lib/db/live.svelte';
+	import { preferencesService } from '$lib/services/preferences-service.svelte';
 	import { aggregateEntriesByDay } from '$lib/analytics/daily-coverage';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
 	import { nutrientName } from '$lib/nutrients-i18n';
@@ -28,6 +32,11 @@
 		loading: boolean;
 	} = $props();
 
+	const prefs = useLiveQuery(() => preferencesService.preferences(), undefined);
+	const ceilingMg = $derived(
+		sodiumCeilingMg(prefs.value?.nutrientReferenceSet, prefs.value?.customNutrientReferences)
+	);
+
 	const sodiumResult = $derived.by(() => {
 		if (weightFoodData.length === 0 || nutrientData.length === 0) return null;
 
@@ -40,7 +49,12 @@
 			}));
 		const weightSeries = weightFoodData.map((d) => ({ date: d.date, weightKg: d.weightKg }));
 
-		return computeSodiumWeightCorrelation(dailyNutrients, weightSeries);
+		return computeSodiumWeightCorrelation(
+			dailyNutrients,
+			weightSeries,
+			MIN_NUTRIENT_COVERAGE,
+			ceilingMg
+		);
 	});
 
 	const headline = $derived.by(() => {
@@ -82,7 +96,9 @@
 					density="dense"
 				/>
 				<LedgerRow
-					label={m.analytics_sodium_high_days()}
+					label={m.ledger_insights_sodium_high_days({
+						amount: `${formatNumber(sodiumResult.ceilingMg)} mg`
+					})}
 					value={sodiumResult.highSodiumDays}
 					density="dense"
 				/>
