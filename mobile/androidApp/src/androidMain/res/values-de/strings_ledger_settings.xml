@@ -25,4 +25,19 @@
     <string name="dashboard_layout_widgets">Dashboard-Widgets</string>
     <string name="ledger_status_title">Status</string>
     <string name="food_package_action_label">Aktion</string>
+    <string name="settings_reference_values">Referenzwerte</string>
+    <string name="settings_reference_values_desc">Die empfohlenen Tagesmengen, mit denen die Nährstoff-Insights vergleichen.</string>
+    <string name="settings_reference_us">USA (DRI)</string>
+    <string name="settings_reference_ch">Schweiz (BLV)</string>
+    <string name="settings_reference_custom">Eigene</string>
+    <string name="settings_reference_ch_note">Die Schweizer Werte gelten für Erwachsene von 18 bis 65: Eisen für Frauen vor der Menopause, Kalzium ab 25, Vitamin A in Retinol-Äquivalenten (Lebensmitteldaten zählen RAE, Vitamin A wirkt daher etwas tief).</string>
+    <string name="settings_custom_references">Eigene Werte</string>
+    <string name="settings_custom_references_desc">Deine eigene Tagesmenge pro Nährstoff, für Frauen und Männer gleich. Ein leeres Feld oder eines mit dem US-Wert nimmt den US-Referenzwert.</string>
+    <string name="settings_custom_references_copy_us">Von USA übernehmen</string>
+    <string name="settings_custom_references_copy_ch">Von Schweiz übernehmen</string>
+    <string name="settings_custom_references_clear">Alle leeren</string>
+    <string name="settings_custom_references_fixed">Dein Wert ist ein festes Tagesziel: Er passt sich nicht an deine Energiezufuhr an, und darunter heisst es „Unter deinem Wert“, nie „Wahrscheinlich unzureichend“.</string>
+    <string name="settings_custom_references_per_energy">Leer: %1$s %2$s pro 1000 kcal Zufuhr</string>
+    <string name="settings_custom_references_invalid">%1$s: Gib eine Menge über 0 und bis %2$s %3$s ein.</string>
+    <string name="settings_custom_references_count">%1$d von %2$d</string>
 </resources>

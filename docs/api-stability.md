@@ -223,6 +223,19 @@ apps queue, and every client decodes those same files in its unit tests. The cas
 When a fixture diff shows a changed shape, treat it like any other contract change: additive only,
 and fix any client test it breaks before merging.
 
+## Owner-approved semantic changes
+
+Changes of meaning the owner accepted instead of a new field, with what shipped clients see.
+
+- **2026-12-08: `candidates` of `/api/foods/enrichment` includes Swiss candidates.** GET, POST and
+  DELETE return it, and a run's `job.total` starts from it. It used to count only foods with a
+  barcode due for Open Food Facts; it now also counts generic foods without a barcode due for
+  the Swiss Food Composition Database. The new optional `barcodeCandidates` and `swissCandidates`
+  split it (`candidates` is their sum). Shipped Android and iOS builds keep working, but their
+  copy around the count says "foods with a barcode" ("All foods with a barcode have been
+  checked.", "Only foods with a barcode can be enhanced."), which no longer holds; the app ports
+  update that copy and may show the split.
+
 ## Pending contract steps
 
 Compatibility paths kept only for shipped builds. Remove each in a separate PR labelled

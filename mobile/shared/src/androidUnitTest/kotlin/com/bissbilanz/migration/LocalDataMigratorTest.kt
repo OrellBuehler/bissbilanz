@@ -564,6 +564,81 @@ class LocalDataMigratorTest {
             assertNull(sent.captured.todayHeroFigure)
         }
 
+    @Test
+    fun migrateLeavesUnsetReferenceValuesOutOfTheUpdate() =
+        runTest {
+            insertPreferences()
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertNull(sent.captured.nutrientReferenceSet)
+            assertNull(sent.captured.customNutrientReferences)
+            val body = json.encodeToString(sent.captured)
+            assertFalse(body.contains("nutrientReferenceSet"))
+            assertFalse(body.contains("customNutrientReferences"))
+        }
+
+    @Test
+    fun migrateSendsLocallyChosenReferenceValues() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(
+                    preferences().copy(
+                        nutrientReferenceSet = "custom",
+                        customNutrientReferences = mapOf("vitaminD" to 20.0, "iron" to 14.0),
+                    ),
+                ),
+            )
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertEquals(PreferencesUpdate.NutrientReferenceSet.custom, sent.captured.nutrientReferenceSet)
+            assertEquals(mapOf("vitaminD" to 20.0, "iron" to 14.0), sent.captured.customNutrientReferences)
+        }
+
+    @Test
+    fun migrateDropsCustomValuesTheServerWouldRefuse() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(
+                    preferences().copy(
+                        nutrientReferenceSet = "ch",
+                        customNutrientReferences = mapOf("vitaminD" to 20.0, "unknown" to 5.0, "iron" to 0.0, "sodium" to 1_000_000.0),
+                    ),
+                ),
+            )
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertEquals(PreferencesUpdate.NutrientReferenceSet.ch, sent.captured.nutrientReferenceSet)
+            assertEquals(mapOf("vitaminD" to 20.0), sent.captured.customNutrientReferences)
+        }
+
+    @Test
+    fun migrateLeavesAReferenceSetThisBuildDoesNotKnowAndOnlyUnusableValuesOut() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(preferences().copy(nutrientReferenceSet = "CH", customNutrientReferences = mapOf("iron" to -1.0))),
+            )
+            stubHappyApi()
+            val sent = slot<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertNull(sent.captured.nutrientReferenceSet)
+            assertNull(sent.captured.customNutrientReferences)
+        }
+
     // -------------------------------------------------------------------------------
     // Locally created recipes/supplements (Local mode) carry their ingredients
     // -------------------------------------------------------------------------------

@@ -28,7 +28,7 @@ export function lookupBarcode(barcode: string): Promise<OFFLookup> {
 const ownFood = (userId: string, foodId: string) =>
 	and(eq(foods.id, foodId), eq(foods.userId, userId));
 
-async function readVersioned(userId: string, foodId: string) {
+export async function readVersioned(userId: string, foodId: string) {
 	const [row] = await getDB()
 		.select({ ...foodColumnsWithLabels, version: sql<string>`${foods.serverModifiedAt}::text` })
 		.from(foods)

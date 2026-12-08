@@ -493,7 +493,7 @@
 			"get": {
 				"operationId": "getFoodEnrichment",
 				"tags": ["Foods"],
-				"description": "Status of the server-side Open Food Facts enrichment for the user's barcode foods. `candidates` counts regular foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days. `job` is the latest run (null if there never was one); poll while its state is queued or running.",
+				"description": "Status of the server-side enrichment of the user's foods. `candidates` counts every regular food a run would check, the sum of `barcodeCandidates` (foods with a barcode that still lack a Nutri-Score, NOVA group or ingredients and were not checked against Open Food Facts in the last 30 days) and `swissCandidates` (generic foods: no barcode, no brand or the Swiss Food Composition Database as brand, served by weight, lacking an extended nutrient, and not compared with the Swiss Food Composition Database in the last 30 days; a food that took values from a Swiss record, or carries the database as its brand, is compared once). Since 2026-12-08 `candidates` includes the Swiss ones, so it is no longer the number of barcode foods: show `barcodeCandidates` where only those are meant. `job` is the latest run (null if there never was one); poll while its state is queued or running.",
 				"responses": {
 					"200": {
 						"description": "Success",
@@ -513,7 +513,7 @@
 			"post": {
 				"operationId": "startFoodEnrichment",
 				"tags": ["Foods"],
-				"description": "Start a background run that looks up every candidate in Open Food Facts (about one request per second). Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute.",
+				"description": "Start a background run over every candidate (about one lookup per second). A generic food (no barcode) is matched with the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): only a confident match (same name, a generic record whose energy and macros agree with the food's) fills in extended nutrients the food has none of, scaled to its serving; while that database cannot be reached or refuses more lookups, the run goes on without it and those foods stay candidates. A food with a barcode is looked up in Open Food Facts only. Nutri-Score and NOVA group are taken from Open Food Facts; ingredients, additives, extended nutrients (scaled to the food's serving) and the image are only filled in where the food has none. Name, brand, serving and core macros are never changed. The writes leave each food's last-write-wins clock (`updatedAt`) alone and only move `serverModifiedAt`, so updated foods reach clients through the regular foods delta sync without making queued offline edits lose. Idempotent: while a run is queued or running it is returned unchanged; otherwise a new run replaces the previous result. Rate limited to 10 start or cancel requests per minute.",
 				"responses": {
 					"202": {
 						"description": "Accepted",
@@ -4969,6 +4969,216 @@
 					},
 					"404": {
 						"$ref": "#/components/responses/NotFoundResponse"
+					}
+				}
+			}
+		},
+		"/api/swiss-foods/search": {
+			"get": {
+				"operationId": "searchSwissFoods",
+				"tags": ["SwissFoods"],
+				"description": "Text search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO): generic foods with full per-100 g nutrient profiles, best matches first. Answered from a shared server cache (renewed when the database publishes a new version, at the latest after 30 days); a query shorter than 2 characters returns no results. When the database cannot be reached the response is still a 200, with what the cache holds and `unavailable: true`. `lang` defaults to the user's app language.",
+				"parameters": [
+					{
+						"in": "query",
+						"name": "q",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						},
+						"required": true
+					},
+					{
+						"in": "query",
+						"name": "lang",
+						"schema": {
+							"description": "Language of names and categories; defaults to the user's app language.",
+							"type": "string",
+							"enum": ["de", "en"]
+						},
+						"description": "Language of names and categories; defaults to the user's app language."
+					},
+					{
+						"in": "query",
+						"name": "limit",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 20
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SwissFoodSearchResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitedResponse"
+					}
+				}
+			}
+		},
+		"/api/swiss-foods/{id}": {
+			"get": {
+				"operationId": "getSwissFood",
+				"tags": ["SwissFoods"],
+				"description": "One food of the Swiss Food Composition Database by its food id, per 100 g, from the shared cache or (on a miss) the database. `lang` defaults to the user's app language.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{1,9}$"
+						},
+						"required": true
+					},
+					{
+						"in": "query",
+						"name": "lang",
+						"schema": {
+							"description": "Language of names and categories; defaults to the user's app language.",
+							"type": "string",
+							"enum": ["de", "en"]
+						},
+						"description": "Language of names and categories; defaults to the user's app language."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SwissFoodResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitedResponse"
+					},
+					"503": {
+						"description": "The Swiss Food Composition Database could not be reached and the food is not cached (`swiss_unavailable`)",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before asking again.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SwissFoodErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/swiss-foods/{id}/save": {
+			"post": {
+				"operationId": "saveSwissFood",
+				"tags": ["SwissFoods"],
+				"description": "Copy a food of the Swiss Food Composition Database into the user's foods (copy-on-use): per 100 g, with the extended nutrients the database has, and the source attribution as its brand. Idempotent: returns the food already copied (same name and source) with 200.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{1,9}$"
+						},
+						"required": true
+					},
+					{
+						"in": "query",
+						"name": "lang",
+						"schema": {
+							"description": "Language of names and categories; defaults to the user's app language.",
+							"type": "string",
+							"enum": ["de", "en"]
+						},
+						"description": "Language of names and categories; defaults to the user's app language."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Existing food returned",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FoodResponse"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "Created",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FoodResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationErrorResponse"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedResponse"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundResponse"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitedResponse"
+					},
+					"503": {
+						"description": "The Swiss Food Composition Database could not be reached and the food is not cached (`swiss_unavailable`)",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before asking again.",
+								"schema": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SwissFoodErrorResponse"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -11382,6 +11592,19 @@
 					"candidates": {
 						"type": "integer",
 						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Every food a run would check: `barcodeCandidates` plus `swissCandidates`. Since 2026-12-08 this includes generic foods due for the Swiss Food Composition Database, not only foods with a barcode."
+					},
+					"barcodeCandidates": {
+						"description": "Foods with a barcode due for Open Food Facts. Absent from servers before 2026-12-08.",
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"swissCandidates": {
+						"description": "Generic foods without a barcode due for the Swiss Food Composition Database. Absent from servers before 2026-12-08.",
+						"type": "integer",
+						"minimum": -9007199254740991,
 						"maximum": 9007199254740991
 					},
 					"job": {
@@ -17145,6 +17368,254 @@
 					}
 				},
 				"required": ["product"],
+				"additionalProperties": false
+			},
+			"SwissFoodSearchResponse": {
+				"type": "object",
+				"properties": {
+					"results": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SwissFoodProduct"
+						}
+					},
+					"unavailable": {
+						"type": "boolean",
+						"description": "True when the database could not be reached and the results may be incomplete (or empty). Show what there is, like an empty result; never an error."
+					}
+				},
+				"required": ["results", "unavailable"],
+				"additionalProperties": false
+			},
+			"SwissFoodProduct": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Swiss food id: the database's stable food id (\"foodid\"), e.g. \"290\". Pass it to GET /api/swiss-foods/{id} and POST /api/swiss-foods/{id}/save."
+					},
+					"name": {
+						"type": "string",
+						"description": "Name in `language`."
+					},
+					"brand": {
+						"type": "string",
+						"description": "The source attribution the licence requires (\"Swiss Food Composition Database, FSVO\" / \"Schweizer Nährwertdatenbank, BLV\"). Keep it as the brand of a food adopted from this product, which is how the food keeps its source."
+					},
+					"category": {
+						"description": "Category names in `language`, separated by \"; \".",
+						"type": ["string", "null"]
+					},
+					"generic": {
+						"type": "boolean"
+					},
+					"language": {
+						"type": "string",
+						"description": "Language of name and category: de or en."
+					},
+					"servingSize": {
+						"type": "number",
+						"description": "Always 100: every value is per 100 g."
+					},
+					"servingUnit": {
+						"type": "string",
+						"description": "Always g."
+					},
+					"calories": {
+						"type": "number"
+					},
+					"protein": {
+						"type": "number"
+					},
+					"carbs": {
+						"type": "number"
+					},
+					"fat": {
+						"type": "number"
+					},
+					"fiber": {
+						"type": "number"
+					},
+					"saturatedFat": {
+						"type": ["number", "null"]
+					},
+					"monounsaturatedFat": {
+						"type": ["number", "null"]
+					},
+					"polyunsaturatedFat": {
+						"type": ["number", "null"]
+					},
+					"transFat": {
+						"type": ["number", "null"]
+					},
+					"cholesterol": {
+						"type": ["number", "null"]
+					},
+					"omega3": {
+						"type": ["number", "null"]
+					},
+					"omega6": {
+						"type": ["number", "null"]
+					},
+					"sugar": {
+						"type": ["number", "null"]
+					},
+					"addedSugars": {
+						"type": ["number", "null"]
+					},
+					"sugarAlcohols": {
+						"type": ["number", "null"]
+					},
+					"starch": {
+						"type": ["number", "null"]
+					},
+					"sodium": {
+						"type": ["number", "null"]
+					},
+					"potassium": {
+						"type": ["number", "null"]
+					},
+					"calcium": {
+						"type": ["number", "null"]
+					},
+					"iron": {
+						"type": ["number", "null"]
+					},
+					"magnesium": {
+						"type": ["number", "null"]
+					},
+					"phosphorus": {
+						"type": ["number", "null"]
+					},
+					"zinc": {
+						"type": ["number", "null"]
+					},
+					"copper": {
+						"type": ["number", "null"]
+					},
+					"manganese": {
+						"type": ["number", "null"]
+					},
+					"selenium": {
+						"type": ["number", "null"]
+					},
+					"iodine": {
+						"type": ["number", "null"]
+					},
+					"fluoride": {
+						"type": ["number", "null"]
+					},
+					"chromium": {
+						"type": ["number", "null"]
+					},
+					"molybdenum": {
+						"type": ["number", "null"]
+					},
+					"chloride": {
+						"type": ["number", "null"]
+					},
+					"vitaminA": {
+						"type": ["number", "null"]
+					},
+					"vitaminC": {
+						"type": ["number", "null"]
+					},
+					"vitaminD": {
+						"type": ["number", "null"]
+					},
+					"vitaminE": {
+						"type": ["number", "null"]
+					},
+					"vitaminK": {
+						"type": ["number", "null"]
+					},
+					"vitaminB1": {
+						"type": ["number", "null"]
+					},
+					"vitaminB2": {
+						"type": ["number", "null"]
+					},
+					"vitaminB3": {
+						"type": ["number", "null"]
+					},
+					"vitaminB5": {
+						"type": ["number", "null"]
+					},
+					"vitaminB6": {
+						"type": ["number", "null"]
+					},
+					"vitaminB7": {
+						"type": ["number", "null"]
+					},
+					"vitaminB9": {
+						"type": ["number", "null"]
+					},
+					"vitaminB12": {
+						"type": ["number", "null"]
+					},
+					"caffeine": {
+						"type": ["number", "null"]
+					},
+					"alcohol": {
+						"type": ["number", "null"]
+					},
+					"water": {
+						"type": ["number", "null"]
+					},
+					"salt": {
+						"type": ["number", "null"]
+					},
+					"sourceName": {
+						"type": "string",
+						"description": "Attribution to show wherever these values are shown, in `language`: \"Swiss Food Composition Database, FSVO\" or \"Schweizer Nährwertdatenbank, BLV\"."
+					},
+					"sourceUrl": {
+						"type": "string",
+						"description": "Link for the attribution: https://naehrwertdaten.ch"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"brand",
+					"category",
+					"generic",
+					"language",
+					"servingSize",
+					"servingUnit",
+					"calories",
+					"protein",
+					"carbs",
+					"fat",
+					"fiber",
+					"sourceName",
+					"sourceUrl"
+				],
+				"additionalProperties": false,
+				"description": "A food of the Swiss Food Composition Database (naehrwertdaten.ch, FSVO), per 100 g. Extended nutrients the database has no value for are null; traces and values below the detection limit are 0."
+			},
+			"SwissFoodResponse": {
+				"type": "object",
+				"properties": {
+					"product": {
+						"$ref": "#/components/schemas/SwissFoodProduct"
+					}
+				},
+				"required": ["product"],
+				"additionalProperties": false
+			},
+			"SwissFoodErrorResponse": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "string"
+					},
+					"code": {
+						"type": "string",
+						"description": "`swiss_unavailable` (503: the database could not be reached and the food is not cached) or `rate_limited` (429: too many lookups the cache could not answer)."
+					}
+				},
+				"required": ["error", "code"],
 				"additionalProperties": false
 			},
 			"ChatConversationsResponse": {

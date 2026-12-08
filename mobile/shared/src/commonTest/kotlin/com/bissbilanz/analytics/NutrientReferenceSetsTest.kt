@@ -102,4 +102,25 @@ class NutrientReferenceSetsTest {
         assertEquals(11.0, referenceValues("ch", "male")["iron"])
         assertEquals(18.0, referenceValues("custom", "female")["iron"])
     }
+
+    @Test
+    fun storedCustomReferencesListEveryKeyAndDropUnusableValues() {
+        val stored = storedCustomReferences(mapOf("vitaminD" to 20.0, "iron" to 0.0, "sodium" to 1_000_000.0, "unobtainium" to 5.0))
+        assertEquals(REFERENCE_KEYS, stored.keys.toList())
+        assertEquals(31, stored.size)
+        assertEquals(20.0, stored["vitaminD"])
+        assertNull(stored["iron"])
+        assertNull(stored["sodium"])
+        assertTrue("unobtainium" !in stored)
+        assertTrue(storedCustomReferences(null).values.all { it == null })
+    }
+
+    @Test
+    fun theFirstInvalidCustomReferenceFollowsTheTableOrder() {
+        assertNull(firstInvalidCustomReference(mapOf("vitaminD" to 20.0, "iron" to null)))
+        assertNull(firstInvalidCustomReference(emptyMap()))
+        assertEquals("vitaminC", firstInvalidCustomReference(mapOf("iron" to 0.0, "vitaminC" to Double.NaN)))
+        assertEquals("iron", firstInvalidCustomReference(mapOf("iron" to 1801.0, "vitaminD" to 20.0)))
+        assertNull(firstInvalidCustomReference(mapOf("unobtainium" to -1.0)))
+    }
 }

@@ -3713,6 +3713,43 @@
 				"responses": { "200": { "description": "structuredContent" } }
 			}
 		},
+		"/tools/search_swiss_food_database": {
+			"post": {
+				"operationId": "search_swiss_food_database",
+				"description": "Search the Swiss Food Composition Database (naehrwertdaten.ch, FSVO) for generic foods as eaten in Switzerland: fruit, vegetables, meat, fish, eggs, milk and cheese, bread, cereals and common dishes, raw or prepared. The first choice for a generic food; almost every record is generic (use search_openfoodfacts for packaged and branded products). Returns products per 100 g (servingSize 100, servingUnit g) with energy, macros and every other nutrient the database has, keyed like the create_food fields; a nutrient it has no value for is left out, and 0 includes traces. To create a food from a product, scale the values to its serving, pass them to create_food and keep the product's brand (the source attribution the licence asks for). When the database cannot be reached the result carries unavailable: true and a hint: use another source then.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"query": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 200,
+										"description": "Food name, e.g. \"Apfel\" or \"Hühnerei\" in German, \"apple\" or \"egg\" in English"
+									},
+									"language": {
+										"description": "Language of the query and of the names returned. Defaults to the user's app language.",
+										"type": "string",
+										"enum": ["de", "en"]
+									},
+									"limit": {
+										"description": "Max results to return, at most 10. Defaults to 5.",
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 10
+									}
+								},
+								"required": ["query"]
+							}
+						}
+					}
+				},
+				"responses": { "200": { "description": "structuredContent" } }
+			}
+		},
 		"/tools/set_day_properties": {
 			"post": {
 				"operationId": "set_day_properties",

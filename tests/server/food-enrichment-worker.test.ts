@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
 	next: vi.fn(),
 	applyLookup: vi.fn(),
 	lookupBarcode: vi.fn(),
+	enrichFromSwiss: vi.fn(),
+	userSwissLang: vi.fn(),
 	claim: vi.fn(),
 	finish: vi.fn(),
 	list: vi.fn(),
@@ -26,6 +28,10 @@ vi.mock('$lib/server/food-enrichment/candidates', () => ({ nextEnrichmentCandida
 vi.mock('$lib/server/food-enrichment/enrich', () => ({
 	applyLookup: h.applyLookup,
 	lookupBarcode: h.lookupBarcode
+}));
+vi.mock('$lib/server/food-enrichment/swiss', () => ({
+	enrichFromSwiss: h.enrichFromSwiss,
+	userSwissLang: h.userSwissLang
 }));
 vi.mock('$lib/server/food-enrichment/jobs', () => ({
 	claimEnrichmentJob: h.claim,
@@ -50,7 +56,11 @@ const unavailable = (retryAfterSeconds: number | null = null) => ({
 
 const product = { name: 'Oats' };
 
-const foodsInOrder = (...ids: string[]) => ids.map((id) => ({ id, barcode: `40000000000${id}` }));
+const foodsInOrder = (...ids: string[]) =>
+	ids.map((id) => ({ id, barcode: `40000000000${id}`, off: true, swiss: false }));
+
+const genericFoods = (...ids: string[]) =>
+	ids.map((id) => ({ id, barcode: '', off: false, swiss: true }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -70,6 +80,8 @@ beforeEach(() => {
 	h.finish.mockResolvedValue(undefined);
 	h.release.mockResolvedValue(undefined);
 	h.list.mockResolvedValue([]);
+	h.userSwissLang.mockResolvedValue('de');
+	h.enrichFromSwiss.mockResolvedValue({ status: 'not_found' });
 });
 
 afterEach(() => {
@@ -537,5 +549,157 @@ describe('queue', () => {
 		await vi.advanceTimersByTimeAsync(2 * 60_000);
 		expect(h.list).toHaveBeenCalledTimes(2);
 		consoleError.mockRestore();
+	});
+});
+
+describe('the Swiss Food Composition Database step', () => {
+	const outcomes = () => h.record.mock.calls.map((call) => call[3]);
+
+	test('a generic food is matched in the user language and never sent to Open Food Facts', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next.mockResolvedValueOnce(genericFoods('01', '02', '03')).mockResolvedValue([]);
+		h.enrichFromSwiss
+			.mockResolvedValueOnce({ status: 'updated', food: {} })
+			.mockResolvedValueOnce({ status: 'not_found' })
+			.mockResolvedValueOnce({ status: 'unchanged' });
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.userSwissLang).toHaveBeenCalledWith('user-1');
+		expect(h.enrichFromSwiss.mock.calls).toEqual([
+			['user-1', '01', 'de'],
+			['user-1', '02', 'de'],
+			['user-1', '03', 'de']
+		]);
+		expect(h.lookupBarcode).not.toHaveBeenCalled();
+		expect(outcomes()).toEqual(['updated', 'not_found', 'unchanged']);
+		expect(sleeps()).toHaveLength(2);
+		expect(h.finish).toHaveBeenCalledWith('user-1', expect.any(String), 'completed');
+	});
+
+	test('a barcode food goes to Open Food Facts only, a generic food to the Swiss database only', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next
+			.mockResolvedValueOnce([
+				...foodsInOrder('01'),
+				...genericFoods('02'),
+				{ id: '03', barcode: '', off: false, swiss: false }
+			])
+			.mockResolvedValue([]);
+		h.enrichFromSwiss.mockResolvedValue({ status: 'updated', food: {} });
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.lookupBarcode.mock.calls).toEqual([['4000000000001']]);
+		expect(h.enrichFromSwiss.mock.calls).toEqual([['user-1', '02', 'de']]);
+		expect(outcomes()).toEqual(['updated', 'updated', 'skipped']);
+	});
+
+	test('a Swiss outage leaves the database out for the rest of the run, not failing anything', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next
+			.mockResolvedValueOnce([
+				...genericFoods('01'),
+				...foodsInOrder('02'),
+				...genericFoods('03', '04', '05', '06', '07')
+			])
+			.mockResolvedValue([]);
+		h.enrichFromSwiss
+			.mockResolvedValueOnce({ status: 'unavailable' })
+			.mockResolvedValue({ status: 'updated', food: {} });
+		h.applyLookup.mockResolvedValue({ status: 'unchanged', food: {} });
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.enrichFromSwiss).toHaveBeenCalledTimes(1);
+		expect(h.lookupBarcode).toHaveBeenCalledTimes(1);
+		expect(outcomes()).toEqual([
+			'skipped',
+			'unchanged',
+			'skipped',
+			'skipped',
+			'skipped',
+			'skipped',
+			'skipped'
+		]);
+		expect(h.finish).toHaveBeenCalledWith('user-1', expect.any(String), 'completed');
+		expect(h.captureMessage).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
+		expect(h.addBreadcrumb).toHaveBeenCalledTimes(1);
+		expect(h.addBreadcrumb).toHaveBeenCalledWith(
+			expect.objectContaining({
+				category: 'food-enrichment',
+				message: expect.stringContaining('the run goes on without it'),
+				data: { foodId: '01' }
+			})
+		);
+	});
+
+	test('the next run asks the Swiss database again', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next.mockResolvedValueOnce(genericFoods('01', '02')).mockResolvedValueOnce([]);
+		h.enrichFromSwiss.mockResolvedValueOnce({ status: 'unavailable' });
+		await worker.runEnrichmentJob('user-1', signal());
+
+		h.next.mockResolvedValueOnce(genericFoods('01', '02')).mockResolvedValue([]);
+		h.enrichFromSwiss.mockResolvedValue({ status: 'not_found' });
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.enrichFromSwiss.mock.calls.map((call) => call[1])).toEqual(['01', '01', '02']);
+	});
+
+	test('a food deleted before the Swiss step is skipped', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next.mockResolvedValueOnce(genericFoods('01')).mockResolvedValue([]);
+		h.enrichFromSwiss.mockResolvedValue({ status: 'gone' });
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.lookupBarcode).not.toHaveBeenCalled();
+		expect(outcomes()).toEqual(['skipped']);
+	});
+
+	test('an unexpected error in the Swiss step is reported and the run goes on', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next
+			.mockResolvedValueOnce([...genericFoods('01'), ...foodsInOrder('02')])
+			.mockResolvedValue([]);
+		const boom = new Error('boom');
+		h.enrichFromSwiss.mockRejectedValueOnce(boom);
+		h.applyLookup.mockResolvedValue({ status: 'updated', food: {} });
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.captureException).toHaveBeenCalledWith(boom, {
+			tags: { job: 'food-enrichment', source: 'swiss-foods' },
+			extra: { foodId: '01' }
+		});
+		expect(outcomes()).toEqual(['failed', 'updated']);
+	});
+
+	test('a lost lease or an abort stops before the Swiss lookup', async () => {
+		const worker = await load();
+		h.next.mockReset();
+		h.next.mockResolvedValueOnce(genericFoods('01')).mockResolvedValue([]);
+		h.renew.mockResolvedValue(false);
+
+		await worker.runEnrichmentJob('user-1', signal());
+
+		expect(h.enrichFromSwiss).not.toHaveBeenCalled();
+		expect(h.release).toHaveBeenCalled();
+
+		const aborted = new AbortController();
+		aborted.abort();
+		h.claim.mockResolvedValue({ userId: 'user-1', cursor: null });
+		h.next.mockReset();
+		h.next.mockResolvedValueOnce(genericFoods('01')).mockResolvedValue([]);
+		await worker.runEnrichmentJob('user-1', aborted.signal);
+		expect(h.enrichFromSwiss).not.toHaveBeenCalled();
 	});
 });

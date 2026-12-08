@@ -36,4 +36,28 @@
     <!-- Meal regularity -->
     <string name="insights_meal_regularity_scale_description">Meal regularity score %1$s of 100</string>
 
+    <!-- Nutrient reference values -->
+    <string name="insights_reference_basis_us">Averages over days with data; EAR/RDA/AI references for %1$s</string>
+    <string name="insights_reference_basis_ch">Averages over days with data; Swiss reference values (FSVO 2022, US values where there is none) for %1$s</string>
+    <string name="insights_reference_basis_custom">Averages over days with data; your own reference values (US values where you set none) for %1$s</string>
+    <string name="insights_sex_male">men</string>
+    <string name="insights_sex_female">women</string>
+    <string name="insights_sex_unset">both sexes</string>
+    <string name="insights_adequacy_uncertain">Uncertain (between EAR and RDA)</string>
+    <string name="insights_adequacy_likely_inadequate">Likely inadequate (below EAR)</string>
+    <string name="insights_adequacy_below_recommended">Below the recommended intake</string>
+    <string name="insights_adequacy_above_limit">Above the %1$s limit</string>
+    <string name="insights_adequacy_within_custom">Within your limit</string>
+    <string name="insights_adequacy_above_custom">Above your limit</string>
+    <string name="insights_adequacy_days">%1$d d</string>
+    <string name="insights_adequacy_unmeasured">Not tracked (%1$d)</string>
+    <string name="insights_adequacy_unmeasured_hint">No food you logged carries a value for these, so nothing can be said about them — they are unknown, not adequate.</string>
+    <string name="insights_reference_from_us">US value</string>
+    <string name="insights_reference_custom">Your value %1$s</string>
+    <string name="insights_adequacy_meets_custom">Meets your value</string>
+    <string name="insights_adequacy_below_custom">Below your value</string>
+    <string name="insights_sodium_days_above">Days above %1$s</string>
+    <string name="insights_omega_sources_ch" formatted="false">Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). Adequate intakes (AI): Swiss reference values, FSVO 2022 (alpha-linolenic acid 0.5 % and linoleic acid 4 % of energy).</string>
+    <string name="insights_omega_sources_custom">Sources: FAO/WHO 2010 (FAO Food and Nutrition Paper 91), EFSA 2010 (EFSA Journal 8(3):1461), Nordic Nutrition Recommendations 2023, AHA Science Advisory 2009 (Circulation 119:902). References: your own values; US Dietary Reference Intakes 2005 where you set none.</string>
+
 </resources>

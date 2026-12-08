@@ -13,7 +13,7 @@
 	<div class="mx-auto max-w-5xl px-6 pt-12 pb-16 md:pt-16">
 		<PublicTitle title={m.privacy_page_title()}>
 			<p class="type-label text-ink-secondary">
-				<NumText text={m.privacy_effective_date({ date: 'December 6, 2026' })} />
+				<NumText text={m.privacy_effective_date({ date: 'December 8, 2026' })} />
 			</p>
 		</PublicTitle>
 		<Prose class="mt-10">
@@ -198,17 +198,18 @@
 				any of your data: food entries, foods, recipes, goals, weight, sleep, supplements, fasts,
 				reminders, meal types, app settings, day notes, statistics and the details of what it
 				changes for you. To answer, the assistant can also look products up in Open Food Facts and
-				look foods up in USDA FoodData Central, and with a Claude model it can search the web. The
-				assistant only acts on your account. These changes wait for your confirmation: deleting,
-				merging foods, copying a day, removing a supplement log, changing the nutrition, serving
-				size or photo of a food that is logged (directly or as an ingredient of a logged recipe),
-				replacing or removing the photo of any food or recipe, clearing a day's note, water or
-				activity details or all the labels the assistant gave a food or recipe, changing a recipe's
-				ingredients or steps (or the servings or cooked weight of a recipe that has diary entries),
-				changing a supplement's ingredients, replacing the time windows for favourites, removing
-				visible nutrients or pinned insights, anything the assistant wants to force, and every
-				change after the first ten in one answer. Photos you attach are copied into the chat, and
-				the conversations and their photos stay stored until you delete them.
+				look foods up in the Swiss Food Composition Database and USDA FoodData Central, and with a
+				Claude model it can search the web. The assistant only acts on your account. These changes
+				wait for your confirmation: deleting, merging foods, copying a day, removing a supplement
+				log, changing the nutrition, serving size or photo of a food that is logged (directly or as
+				an ingredient of a logged recipe), replacing or removing the photo of any food or recipe,
+				clearing a day's note, water or activity details or all the labels the assistant gave a food
+				or recipe, changing a recipe's ingredients or steps (or the servings or cooked weight of a
+				recipe that has diary entries), changing a supplement's ingredients, replacing the time
+				windows for favourites, removing visible nutrients or pinned insights, anything the
+				assistant wants to force, and every change after the first ten in one answer. Photos you
+				attach are copied into the chat, and the conversations and their photos stay stored until
+				you delete them.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">AI model providers</h2>
@@ -339,6 +340,18 @@
 					<a href="https://world.openfoodfacts.org/privacy" class="underline"
 						>world.openfoodfacts.org</a
 					>.
+				</li>
+				<li>
+					<strong>Swiss Food Composition Database (nutrient lookups):</strong> When you search for a
+					food in the app, run Enhance Foods, or when a meal you queued for AI logging, the in-app
+					assistant or an AI assistant you connected over MCP looks a food up, the Bissbilanz server
+					sends the food's name or your search terms (for example "Apfel") to the API of the Swiss
+					Food Composition Database of the Federal Food Safety and Veterinary Office (FSVO). The
+					server keeps the answers in a cache shared by all users, so most searches never leave it.
+					The cache stores search terms without any account and deletes them after 30 days. No
+					personal data or account identifier is sent. The database is public; its terms and privacy
+					notice are available at
+					<a href="https://naehrwertdaten.ch" class="underline">naehrwertdaten.ch</a>.
 				</li>
 				<li>
 					<strong>USDA FoodData Central (nutrient lookups):</strong> When a meal you queued for AI

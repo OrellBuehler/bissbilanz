@@ -3,7 +3,9 @@ package com.bissbilanz.android.ui.viewmodels
 import androidx.lifecycle.SavedStateHandle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.analytics.InsightsInput
+import com.bissbilanz.analytics.SODIUM_CDRR_MG
 import com.bissbilanz.analytics.computeInsights
+import com.bissbilanz.analytics.nutrientReferenceTable
 import com.bissbilanz.android.R
 import com.bissbilanz.api.generated.model.Preferences.BiologicalSex
 import com.bissbilanz.mode.AppMode
@@ -84,7 +86,7 @@ class InsightsViewModelTest {
             mockk(relaxed = true) {
                 // A real bundle rather than a relaxed mock, so the per-tab fan-out
                 // below asserts against values the shared computation actually produces.
-                coEvery { getInsights(any(), any(), any(), any()) } returns emptyRangeBundle()
+                coEvery { getInsights(any(), any(), any(), any(), any(), any()) } returns emptyRangeBundle()
             }
         appModeManager = AppModeManager(InMemoryKeyValueStore())
         goalsRepo =
@@ -249,7 +251,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(1)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertNotNull(viewModel.foodDiversityResult.value)
         }
 
@@ -260,7 +262,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(1)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "male") }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "male", "us", null) }
         }
 
     @Test
@@ -269,12 +271,92 @@ class InsightsViewModelTest {
             val preferences = MutableStateFlow<Preferences?>(null)
             val viewModel = createViewModel(preferences)
             viewModel.selectTab(1)
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null) }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null, "us", null) }
 
             preferences.value = preferencesWithSex(BiologicalSex.female)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "female") }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), "female", "us", null) }
             assertNotNull(viewModel.omegaResult.value)
+        }
+
+    @Test
+    fun insightsAreComputedForTheStoredReferenceSet() =
+        runTest {
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithReferences("ch", mapOf("sodium" to 1500.0))))
+
+            viewModel.selectTab(2)
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null, "ch", null) }
+        }
+
+    @Test
+    fun customValuesAreOnlyPassedWithTheCustomSet() =
+        runTest {
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithReferences("custom", mapOf("sodium" to 1500.0))))
+
+            viewModel.selectTab(2)
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null, "custom", mapOf("sodium" to 1500.0)) }
+        }
+
+    @Test
+    fun aReferenceSetThisBuildDoesNotKnowReadsAsUs() =
+        runTest {
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithReferences("Custom", mapOf("sodium" to 1500.0))))
+
+            viewModel.selectTab(2)
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null, "us", null) }
+        }
+
+    @Test
+    fun changingTheReferenceSetRecomputesTheOpenTabAndPublishesIt() =
+        runTest {
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), "ch", any()) } returns
+                computeInsights(emptyRangeInput().copy(nutrientReferenceSet = "ch"))
+            val preferences = MutableStateFlow<Preferences?>(null)
+            val viewModel = createViewModel(preferences)
+            viewModel.selectTab(2)
+            assertEquals("us", viewModel.referenceSet.value)
+            assertEquals(SODIUM_CDRR_MG, viewModel.sodiumWeightResult.value?.ceilingMg)
+
+            preferences.value = preferencesWithReferences("ch")
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), null, "ch", null) }
+            assertEquals("ch", viewModel.referenceSet.value)
+            assertEquals(nutrientReferenceTable("ch"), viewModel.referenceTable.value)
+            assertEquals(2000.0, viewModel.sodiumWeightResult.value?.ceilingMg)
+            assertEquals(
+                "ch",
+                viewModel.nutrientAdequacyResult.value
+                    .first { it.rda.nutrientKey == "sodium" }
+                    .rda.source,
+            )
+        }
+
+    @Test
+    fun theAdequacyCardIsToldTheSexItsResultWasComputedFor() =
+        runTest {
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } returns
+                computeInsights(emptyRangeInput().copy(biologicalSex = "female"))
+            val viewModel = createViewModel(MutableStateFlow(preferencesWithReferences("ch")))
+            assertNull(viewModel.referenceSex.value)
+
+            viewModel.selectTab(2)
+
+            assertEquals("female", viewModel.referenceSex.value)
+        }
+
+    @Test
+    fun editingCustomValuesWhileAnotherSetIsActiveDoesNotRecompute() =
+        runTest {
+            val preferences = MutableStateFlow<Preferences?>(preferencesWithReferences("ch"))
+            val viewModel = createViewModel(preferences)
+            viewModel.selectTab(2)
+
+            preferences.value = preferencesWithReferences("ch", mapOf("iron" to 10.0))
+
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -285,7 +367,7 @@ class InsightsViewModelTest {
             viewModel.selectTab(1)
             viewModel.selectTab(1)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -296,7 +378,7 @@ class InsightsViewModelTest {
             viewModel.selectTab(1)
             viewModel.selectRange(0)
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -337,7 +419,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(2)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertNotNull(viewModel.tdeeResult.value)
         }
 
@@ -348,7 +430,7 @@ class InsightsViewModelTest {
 
             viewModel.selectTab(3)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertNotNull(viewModel.caffeineSleepResult.value)
         }
 
@@ -360,23 +442,23 @@ class InsightsViewModelTest {
             viewModel.selectTab(2)
             viewModel.selectTab(2)
 
-            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
     fun emptyTabLoadShowsAnErrorAndIsRetriedOnNextSelect() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } returns null
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } returns null
             val viewModel = createViewModel()
 
             viewModel.selectTab(1)
             assertEquals(UiMessage(R.string.insights_load_failed), viewModel.snackbarMessage.value)
 
-            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } returns emptyRangeBundle()
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } returns emptyRangeBundle()
             viewModel.selectTab(0)
             viewModel.selectTab(1)
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertNotNull(viewModel.foodDiversityResult.value)
         }
 
@@ -388,13 +470,13 @@ class InsightsViewModelTest {
             viewModel.selectTab(2)
             viewModel.refresh()
 
-            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(exactly = 2) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
     fun nutritionLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadNutritionAnalytics()
@@ -405,7 +487,7 @@ class InsightsViewModelTest {
     @Test
     fun weightLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadWeightAnalytics()
@@ -416,7 +498,7 @@ class InsightsViewModelTest {
     @Test
     fun sleepAnalyticsLoadErrorDoesNotCrash() =
         runTest {
-            coEvery { analyticsRepo.getInsights(any(), any(), any(), any()) } throws RuntimeException("fail")
+            coEvery { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) } throws RuntimeException("fail")
 
             val viewModel = createViewModel()
             viewModel.loadSleepAnalytics()
@@ -477,7 +559,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(1)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertEquals(false, viewModel.nutritionLoading.value)
         }
 
@@ -489,7 +571,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(2)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertEquals(false, viewModel.weightLoading.value)
         }
 
@@ -501,7 +583,7 @@ class InsightsViewModelTest {
             val viewModel = createViewModel()
             viewModel.selectTab(3)
 
-            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any()) }
+            coVerify(atLeast = 1) { analyticsRepo.getInsights(any(), any(), any(), any(), any(), any()) }
             assertEquals(false, viewModel.sleepLoading.value)
         }
 
@@ -525,17 +607,27 @@ class InsightsViewModelTest {
                 every { biologicalSex } returns sex
             }
 
-        fun emptyRangeBundle() =
-            computeInsights(
-                InsightsInput(
-                    entries = emptyList(),
-                    foods = emptyList(),
-                    recipes = emptyList(),
-                    weights = emptyList(),
-                    sleep = emptyList(),
-                    timeZoneId = "UTC",
-                ),
+        fun preferencesWithReferences(
+            set: String,
+            custom: Map<String, Double>? = null,
+        ): Preferences =
+            mockk(relaxed = true) {
+                every { biologicalSex } returns null
+                every { nutrientReferenceSet } returns set
+                every { customNutrientReferences } returns custom
+            }
+
+        fun emptyRangeInput() =
+            InsightsInput(
+                entries = emptyList(),
+                foods = emptyList(),
+                recipes = emptyList(),
+                weights = emptyList(),
+                sleep = emptyList(),
+                timeZoneId = "UTC",
             )
+
+        fun emptyRangeBundle() = computeInsights(emptyRangeInput())
 
         fun testSleepEntry(id: String) =
             SleepEntry(

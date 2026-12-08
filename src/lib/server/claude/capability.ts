@@ -18,7 +18,7 @@ import { isOpenRouterConfigured } from './providers';
 import { getClaudeEnabled } from './settings';
 import { effectiveUserBudgetUsd, getMonthSpend } from './usage';
 
-export const FIRST_CALL_INPUT_TOKENS = 32_000;
+export const FIRST_CALL_INPUT_TOKENS = 33_000;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 

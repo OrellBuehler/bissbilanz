@@ -4,6 +4,7 @@
 
 export type GuidanceCapabilities = {
 	nutrientDatabase: boolean;
+	swissDatabase: boolean;
 	webSearch: boolean;
 	webFetch: boolean;
 };
@@ -39,6 +40,8 @@ export type ResearchInput = {
 	researchNutrients: boolean;
 	capabilities: GuidanceCapabilities;
 	databaseStep: string;
+	// The Swiss Food Composition Database step, when the request has its search tool.
+	swissStep: string;
 	subject: string;
 	// Where the user reads what you did: "the summary" for a task, "your reply" in the chat.
 	report: string;
@@ -48,6 +51,7 @@ export function researchGuidance({
 	researchNutrients,
 	capabilities,
 	databaseStep,
+	swissStep,
 	subject,
 	report
 }: ResearchInput): string {
@@ -62,6 +66,7 @@ export function researchGuidance({
 	const steps = [
 		'The label in the photos. What it prints is authoritative; use the other sources only for nutrients it does not print.',
 		'The exact Open Food Facts record of the product (find_food_by_barcode, or search_openfoodfacts by name). Use it only when it is the same product, with the same brand and size.',
+		...(capabilities.swissDatabase ? [swissStep] : []),
 		...(capabilities.nutrientDatabase ? [databaseStep] : []),
 		...(web ? [webStep] : [])
 	];

@@ -55,14 +55,15 @@ describe('GET /api/foods/enrichment', () => {
 		expect(response.status).toBe(401);
 	});
 
-	test('returns the candidates and the latest job', async () => {
-		h.getStatus.mockResolvedValue({ candidates: 28, job: job() });
+	test('returns the candidates, split by lookup, and the latest job', async () => {
+		const status = { candidates: 28, barcodeCandidates: 20, swissCandidates: 8, job: job() };
+		h.getStatus.mockResolvedValue(status);
 
 		const response = await GET(createMockEvent({ user: TEST_USER }));
 		await expectResponseContract('GET', '/api/foods/enrichment', response);
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ candidates: 28, job: job() });
+		expect(await response.json()).toEqual(status);
 		expect(h.getStatus).toHaveBeenCalledWith(TEST_USER.id);
 	});
 

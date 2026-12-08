@@ -1960,3 +1960,58 @@ export const clientVersions = pgTable(
 	},
 	(table) => [primaryKey({ columns: [table.platform, table.version] })]
 );
+
+// Swiss Food Composition Database (naehrwertdaten.ch, FSVO) cache, shared by
+// every user: it holds public reference data only. `swiss_foods` keeps one
+// record per food and language with its nutrients mapped onto the app's keys
+// (per 100 g); `swiss_food_searches` remembers which normalized queries the
+// API has answered and with which foods, empty answers included, so a query is
+// sent to the API once and served from here until the database version
+// changes or the entry is 30 days old. See `$lib/server/swiss-foods`.
+export const swissFoods = pgTable(
+	'swiss_foods',
+	{
+		foodId: integer('food_id').notNull(),
+		lang: text('lang').notNull(),
+		dbid: integer('dbid').notNull(),
+		name: text('name').notNull(),
+		category: text('category'),
+		generic: boolean('generic').notNull(),
+		nutrients: jsonb('nutrients').$type<Record<string, number | null>>().notNull(),
+		dbVersion: text('db_version'),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [primaryKey({ columns: [table.foodId, table.lang] })]
+);
+
+export type SwissSearchHit = {
+	foodId: number;
+	dbid: number;
+	name: string;
+	category: string | null;
+	generic: boolean;
+};
+
+export const swissFoodSearches = pgTable(
+	'swiss_food_searches',
+	{
+		query: text('query').notNull(),
+		lang: text('lang').notNull(),
+		results: jsonb('results').$type<SwissSearchHit[]>().notNull(),
+		dbVersion: text('db_version'),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [primaryKey({ columns: [table.query, table.lang] })]
+);
+
+// Enhance Foods' record of a food it compared with the Swiss database: which
+// Swiss food it took values from (null when none matched confidently) and
+// when, so the food is checked again only after 30 days. A food adopted from
+// the Swiss database gets its row on creation. Server-side only, never synced.
+export const swissFoodMatches = pgTable('swiss_food_matches', {
+	foodId: uuid('food_id')
+		.primaryKey()
+		.references(() => foods.id, { onDelete: 'cascade' }),
+	swissFoodId: integer('swiss_food_id'),
+	checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow()
+});
