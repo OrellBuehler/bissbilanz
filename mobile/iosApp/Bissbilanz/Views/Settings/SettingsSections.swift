@@ -456,7 +456,8 @@ private struct SettingsAutoLabelRows: View {
 }
 
 /// Enhance Foods: Open Food Facts scores and label details for barcode foods
-/// that lack them. No AI involved, so it sits with the food screens rather
+/// that lack them, and on a server that does it, Swiss Food Composition
+/// Database nutrients for generic foods. No AI involved, so it sits with the food screens rather
 /// than behind the food-labels gate. Always present: removing a
 /// NavigationLink pops its destination, and the count changes while the
 /// screen is open.
@@ -466,7 +467,7 @@ struct SettingsEnhanceFoodsRow: View {
     var body: some View {
         SettingNavRow(
             L10n.enhanceFoods,
-            supportingText: L10n.enhanceFoodsFooter,
+            supportingText: L10n.enhanceFoodsFooter(genericFoods: foodEnrichment.checksGenericFoods),
             value: foodEnrichment.settingsSummary
         ) {
             EnhanceFoodsView()

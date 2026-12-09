@@ -21,7 +21,7 @@ struct EnhanceFoodsView: View {
                 // Title in the content, like the label sweep beside it.
                 VStack(alignment: .leading, spacing: 8) {
                     LedgerTitle(L10n.enhanceFoods)
-                    Text(L10n.enhanceFoodsExplanation)
+                    Text(L10n.enhanceFoodsExplanation(genericFoods: controller.checksGenericFoods))
                         .ledgerType(.bodyDense)
                         .foregroundStyle(Ledger.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -81,7 +81,9 @@ struct EnhanceFoodsView: View {
                 }
             } else {
                 EnhanceIdleSection(
-                    candidates: status.candidates > 0 ? L10n.enhanceFoodsCandidates(status.candidates) : L10n.enhanceFoodsNone,
+                    candidates: status.candidates > 0
+                        ? L10n.enhanceFoodsCandidates(status.candidates)
+                        : L10n.enhanceFoodsNone(genericFoods: status.checksGenericFoods),
                     summary: status.job.map { Self.lastRunText($0) },
                     counts: status.job.map {
                         L10n.enhanceFoodsCounts(updated: $0.updated, notFound: $0.notFound, failed: $0.failed)
@@ -118,7 +120,7 @@ struct EnhanceFoodsView: View {
         } else {
             EnhanceIdleSection(
                 candidates: controller.localCandidateCount.map {
-                    $0 > 0 ? L10n.enhanceFoodsCandidates($0) : L10n.enhanceFoodsNone
+                    $0 > 0 ? L10n.enhanceFoodsCandidates($0) : L10n.enhanceFoodsNone(genericFoods: false)
                 },
                 isLoading: controller.localCandidateCount == nil && !controller.loadFailed,
                 summary: Self.sweepSummary(sweep),

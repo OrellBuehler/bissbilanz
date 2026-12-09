@@ -23,6 +23,10 @@ final class FoodRepository {
     /// Called with the days whose entries a food edit rewrote, so Health and Spotlight follow
     /// them as they follow an entry edit (`EntryRepository.entriesChanged`).
     @ObservationIgnored var onEntriesRewritten: ((Set<String>) -> Void)?
+    /// Until when the server's rate limit holds back Swiss searches.
+    @ObservationIgnored var swissSearchPausedUntil: Date?
+    /// The Swiss adoption under way per Swiss food id.
+    @ObservationIgnored private var swissAdoptions: [String: Task<Food, Error>] = [:]
 
     init(
         context: ModelContext,
@@ -185,57 +189,16 @@ final class FoodRepository {
             .map(\.key)
     }
 
-    /// Rank name matches ahead of label matches ahead of brand-only matches;
-    /// each tier stays alphabetical. Same tiers as the server's search: name,
-    /// then English label, then brand. The query is folded exactly like a
-    /// stored label, so "Breads" meets a food labelled "bread" whatever
-    /// language its name is in.
-    ///
-    /// Backs offline search, Local-mode search, and the on-device meal
-    /// estimator's `searchLocalFoods` tool (once per item while the model
-    /// waits), so it must stay cheap on a catalog of 100k foods: the name and
-    /// brand tiers are `fetchLimit`-bounded predicate fetches, and the label
-    /// tier — a predicate cannot reach into `labels` — only runs when the name
-    /// tier left room, over just the id and labels columns.
+    /// The store's matches (`LocalFoodSearch`): offline search, Local-mode
+    /// search and the on-device meal estimator.
     func searchLocal(_ query: String, limit: Int = 50) -> [Food] {
-        guard limit > 0, !query.isEmpty else { return [] }
-        var nameDescriptor = FetchDescriptor<LocalFood>(
-            predicate: #Predicate { $0.name.localizedStandardContains(query) },
-            sortBy: [SortDescriptor(\.name)]
-        )
-        nameDescriptor.fetchLimit = limit
-        var rows = fetchRows(nameDescriptor)
-        if rows.count < limit, let label = LabelNormalizer.normalize(query) {
-            let matched = Set(rows.map(\.id))
-            let labelIds = labelMatchIds(label, excluding: matched, limit: limit - rows.count)
-            rows += fetchRows(FetchDescriptor<LocalFood>(
-                predicate: #Predicate { labelIds.contains($0.id) },
-                sortBy: [SortDescriptor(\.name)]
-            ))
-        }
-        if rows.count < limit {
-            var brandDescriptor = FetchDescriptor<LocalFood>(
-                predicate: #Predicate {
-                    !$0.name.localizedStandardContains(query) && $0.brand?.localizedStandardContains(query) == true
-                },
-                sortBy: [SortDescriptor(\.name)]
-            )
-            brandDescriptor.fetchLimit = limit
-            let labeled = Set(rows.map(\.id))
-            rows += fetchRows(brandDescriptor).filter { !labeled.contains($0.id) }
-        }
-        return rows.prefix(limit).compactMap { $0.toFood() }
+        LocalFoodSearch.search(query, limit: limit, in: context)
     }
 
-    private func labelMatchIds(_ label: String, excluding: Set<String>, limit: Int) -> [String] {
-        var descriptor = FetchDescriptor<LocalFood>(sortBy: [SortDescriptor(\.name)])
-        descriptor.propertiesToFetch = [\.id, \.labels]
-        var ids: [String] = []
-        for row in fetchRows(descriptor) where row.labels.contains(label) && !excluding.contains(row.id) {
-            ids.append(row.id)
-            if ids.count == limit { break }
-        }
-        return ids
+    /// The same matches read on a background context, for the search field,
+    /// which asks on every pause in typing.
+    func searchStore(_ query: String, limit: Int = 50) async -> [Food] {
+        await LocalFoodSearchReader.search(container: context.container, query: query, limit: limit)
     }
 
     private func fetchRows(_ descriptor: FetchDescriptor<LocalFood>) -> [LocalFood] {
@@ -501,6 +464,16 @@ final class FoodRepository {
     /// and the local store answers offline and in Local mode.
     func searchFoods(query: String) async -> [Food] {
         guard !appMode.isLocal else { return searchLocal(query) }
+        if let results = await searchServerFoods(query: query) {
+            return results
+        }
+        return searchLocal(query)
+    }
+
+    /// The server's matches, stored as they arrive; nil when it could not
+    /// answer, for a caller that already holds the store's matches.
+    func searchServerFoods(query: String) async -> [Food]? {
+        guard !appMode.isLocal else { return nil }
         do {
             let results = try await api.searchFoods(query: query)
             let pendingIds = syncManager.pendingAffectedIds(table: "foods")
@@ -511,7 +484,7 @@ final class FoodRepository {
             return results
         } catch {
             ErrorReporter.captureWarning("Food search failed, falling back to local", context: ["reason": ErrorReporter.reason(for: error)])
-            return searchLocal(query)
+            return nil
         }
     }
 
@@ -556,6 +529,81 @@ final class FoodRepository {
         case .notFound:
             return nil
         }
+    }
+
+    /// The Swiss database's foods for a search, in the server's order, minus
+    /// those the store already holds under the same name (an adopted copy keeps
+    /// it). Server-only and never throws: Local mode, a server without the
+    /// route and a request the device or session explains (offline, timeout,
+    /// signed out) leave the group out; an outage, the rate limit or an
+    /// unreadable answer is a quiet `.unavailable`, and a failure nothing
+    /// explains is reported too. After the rate limit no search is sent until
+    /// its `Retry-After` has passed.
+    func searchSwissFoods(query: String, language: String) async -> SwissFoodSearchOutcome {
+        guard !appMode.isLocal else { return .absent }
+        if let swissSearchPausedUntil, swissSearchPausedUntil > Date() {
+            return .unavailable
+        }
+        let response: SwissFoodSearchResponse
+        do {
+            response = try await api.searchSwissFoods(query: query, language: language)
+        } catch let failure as SwissFoodFailure {
+            if case let .rateLimited(retryAfter) = failure {
+                swissSearchPausedUntil = Date().addingTimeInterval(retryAfter)
+            }
+            return failure == .notFound ? .absent : .unavailable
+        } catch {
+            let reason = ErrorReporter.reason(for: error)
+            if ErrorReporter.isExpectedFailureReason(reason) { return .absent }
+            if SwissFoodFailure.needsReport(error) {
+                ErrorReporter.captureWarning("Swiss food search failed", context: ["reason": reason])
+            }
+            return .unavailable
+        }
+        let outcome = SwissFoodSearchOutcome(response)
+        guard case let .found(products) = outcome else { return outcome }
+        let stored = storedFoodNames(products.map(\.name))
+        return .found(products.filter { !stored.contains($0.name) })
+    }
+
+    /// Makes a Swiss food the user's own with one request: the server copies
+    /// it (or returns the copy the user already has) and the copy joins the
+    /// store like a pulled food, so nothing is queued and no temporary id is
+    /// minted. A copy with changes still waiting to upload stays as stored; a
+    /// copy whose delete is still waiting is not brought back. One request per
+    /// food at a time: a second caller (a double tap, Log food opened again)
+    /// waits for the running one, since the server's find-or-create could
+    /// otherwise make two copies.
+    func adoptSwissFood(_ product: SwissFoodProduct) async throws -> Food {
+        if let running = swissAdoptions[product.id] {
+            return try await running.value
+        }
+        let adoption = Task { try await self.storeSwissFood(product) }
+        swissAdoptions[product.id] = adoption
+        defer { swissAdoptions[product.id] = nil }
+        return try await adoption.value
+    }
+
+    private func storeSwissFood(_ product: SwissFoodProduct) async throws -> Food {
+        let adopted = try await api.saveSwissFood(id: product.id, language: product.language)
+        if syncManager.pendingAffectedIds(table: "foods").contains(adopted.id) {
+            guard let stored = food(id: adopted.id) else {
+                syncManager.scheduleDrain()
+                throw SwissFoodFailure.deletePending
+            }
+            return stored
+        }
+        upsert(adopted)
+        save()
+        return adopted
+    }
+
+    /// Which of `names` a stored food carries exactly.
+    private func storedFoodNames(_ names: [String]) -> Set<String> {
+        guard !names.isEmpty else { return [] }
+        var descriptor = FetchDescriptor<LocalFood>(predicate: #Predicate { names.contains($0.name) })
+        descriptor.propertiesToFetch = [\.name]
+        return Set(fetchRows(descriptor).map(\.name))
     }
 
     /// Resolves a scanned barcode: the user's own food, else a food created

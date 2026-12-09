@@ -1,0 +1,22 @@
+{
+	"results": [
+		{
+			"brand": "sample-brand",
+			"calories": 450,
+			"carbs": 50,
+			"category": null,
+			"fat": 15,
+			"fiber": 8,
+			"generic": true,
+			"id": "sample-id",
+			"language": "sample-language",
+			"name": "sample-name",
+			"protein": 30,
+			"servingSize": 100,
+			"servingUnit": "sample-servingUnit",
+			"sourceName": "sample-sourceName",
+			"sourceUrl": "sample-sourceUrl"
+		}
+	],
+	"unavailable": true
+}

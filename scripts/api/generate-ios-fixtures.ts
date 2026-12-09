@@ -93,6 +93,7 @@ const SCHEMA_NAMES: string[] = [
 	'AiTaskPhotoResponse',
 	'McpStatusResponse',
 	'OpenFoodFactsSearchResponse',
+	'SwissFoodSearchResponse',
 	'FoodUsageResponse',
 	'RecipeUsageResponse',
 	'ChatConversationsResponse',

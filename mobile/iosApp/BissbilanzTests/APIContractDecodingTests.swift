@@ -104,6 +104,8 @@ struct APIContractDecodingTests {
         entry("AiTaskPhotoResponse", AiTaskPhotoResponse.self),
         entry("McpStatusResponse", McpStatusResponse.self),
         entry("OpenFoodFactsSearchResponse", BissbilanzAPI.OpenFoodFactsSearchResponse.self),
+        // `POST /api/swiss-foods/{id}/save` answers a `FoodResponse`, mapped above.
+        entry("SwissFoodSearchResponse", SwissFoodSearchResponse.self),
         entry("FoodUsageResponse", WhereUsed.self),
         entry("RecipeUsageResponse", WhereUsed.self),
         entry("ChatConversationsResponse", ChatConversationsResponse.self),

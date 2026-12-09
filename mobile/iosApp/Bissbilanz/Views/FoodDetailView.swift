@@ -48,12 +48,6 @@ struct FoodDetailView: View {
     @State private var mergeTarget: Food?
     @State private var mergeCandidates: FoodMergeCandidates?
 
-    /// The half-serving nudge of the amount stepper and its bounds (as on
-    /// Android); a typed amount may be any positive one up to the maximum.
-    private static let servingStep = 0.5
-    private static let servingRange = 0.5 ... 100.0
-    private static let typedRange = 0.01 ... 100.0
-
     /// The meal "Log to …" files under: the one the clock suggests.
     private var logMeal: String {
         MealTiming.mealForCurrentTime()
@@ -79,7 +73,14 @@ struct FoodDetailView: View {
         .keyboardDismissable()
         .safeAreaInset(edge: .bottom) {
             if let food, !isLoading, error == nil {
-                logBar(food)
+                FoodDetailLogBar(
+                    food: food,
+                    servings: $servings,
+                    title: L10n.ledgerLogToMeal(L10n.mealName(logMeal)),
+                    isLogging: isLogging
+                ) {
+                    Task { await logNow(food) }
+                }
             }
         }
         .navigationTitle("")
@@ -225,43 +226,7 @@ struct FoodDetailView: View {
         )
     }
 
-    // MARK: - Bottom bar
-
-    private func amountText(_ food: Food) -> String {
-        "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
-    }
-
-    private func logBar(_ food: Food) -> some View {
-        LedgerBottomBar {
-            LedgerStepper(
-                value: amountText(food),
-                accessibilityLabel: L10n.ledgerAmount,
-                canDecrement: servings > Self.servingRange.lowerBound,
-                canIncrement: servings < Self.servingRange.upperBound,
-                height: Ledger.Metric.largeControlHeight,
-                onDecrement: { stepServings(by: -Self.servingStep) },
-                onIncrement: { stepServings(by: Self.servingStep) },
-                entry: LedgerStepperEntry(
-                    number: MacroFormat.nutrient(food.servingSize * servings),
-                    suffix: food.servingUnit.displayName
-                ) { amount in
-                    guard food.servingSize > 0 else { return }
-                    servings = min(max(amount / food.servingSize, Self.typedRange.lowerBound), Self.typedRange.upperBound)
-                }
-            )
-            Button(L10n.ledgerLogToMeal(L10n.mealName(logMeal))) {
-                Task { await logNow(food) }
-            }
-            .buttonStyle(.ledgerPrimaryWide)
-            .controlSize(.large)
-            .disabled(isLogging)
-        }
-    }
-
-    private func stepServings(by delta: Double) {
-        let next = ((servings + delta) / Self.servingStep).rounded() * Self.servingStep
-        servings = min(max(next, Self.servingRange.lowerBound), Self.servingRange.upperBound)
-    }
+    // MARK: - Logging
 
     private func logNow(_ food: Food) async {
         guard !isLogging else { return }
@@ -440,12 +405,60 @@ private struct FoodDetailActions: View {
     }
 }
 
+/// The amount stepper beside the log button, the bottom bar of a food's page.
+struct FoodDetailLogBar: View {
+    let food: Food
+    @Binding var servings: Double
+    let title: String
+    let isLogging: Bool
+    let onLog: () -> Void
+
+    /// The half-serving nudge of the amount stepper and its bounds (as on
+    /// Android); a typed amount may be any positive one up to the maximum.
+    private static let servingStep = 0.5
+    private static let servingRange = 0.5 ... 100.0
+    private static let typedRange = 0.01 ... 100.0
+
+    var body: some View {
+        LedgerBottomBar {
+            LedgerStepper(
+                value: "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)",
+                accessibilityLabel: L10n.ledgerAmount,
+                canDecrement: servings > Self.servingRange.lowerBound,
+                canIncrement: servings < Self.servingRange.upperBound,
+                height: Ledger.Metric.largeControlHeight,
+                onDecrement: { step(by: -Self.servingStep) },
+                onIncrement: { step(by: Self.servingStep) },
+                entry: LedgerStepperEntry(
+                    number: MacroFormat.nutrient(food.servingSize * servings),
+                    suffix: food.servingUnit.displayName
+                ) { amount in
+                    guard food.servingSize > 0 else { return }
+                    servings = min(max(amount / food.servingSize, Self.typedRange.lowerBound), Self.typedRange.upperBound)
+                }
+            )
+            Button(title, action: onLog)
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
+                .disabled(isLogging)
+        }
+    }
+
+    private func step(by delta: Double) {
+        let next = ((servings + delta) / Self.servingStep).rounded() * Self.servingStep
+        servings = min(max(next, Self.servingRange.lowerBound), Self.servingRange.upperBound)
+    }
+}
+
 /// The scrolling page: eyebrow (brand and amount) over the name, the calorie
-/// figure, the macro split and columns, then the nutrient ledgers.
-private struct FoodDetailContent<Header: View>: View {
+/// figure, the macro split and columns, then the nutrient ledgers. Values of
+/// the Swiss Food Composition Database name it under the figures, not in the
+/// eyebrow.
+struct FoodDetailContent<Header: View>: View {
     let food: Food
     let servings: Double
     let showsHeader: Bool
+    var sourceURL = SwissFoodSource.defaultURL
     @ViewBuilder let header: () -> Header
 
     var body: some View {
@@ -456,6 +469,13 @@ private struct FoodDetailContent<Header: View>: View {
                         .padding(.top, 8)
                 }
                 FoodDetailHeadline(food: food, servings: servings)
+                if let source = SwissFoodSource.source(of: food) {
+                    SwissFoodAttribution(
+                        source: source,
+                        url: sourceURL,
+                        perHundredGrams: SwissFoodSource.isPerHundredGrams(food)
+                    )
+                }
                 FoodDetailLedgers(food: food, servings: servings)
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
@@ -471,9 +491,12 @@ private struct FoodDetailHeadline: View {
 
     @ScaledMetric(relativeTo: .title) private var imageSize: CGFloat = 64
 
+    /// A brand that names the Swiss Food Composition Database is left out:
+    /// the attribution under the figures names it, with its link.
     private var eyebrow: String {
         let amount = "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
-        return [food.brand, L10n.ledgerPerAmount(amount)]
+        let brand = SwissFoodSource.source(of: food) == nil ? food.brand : nil
+        return [brand, L10n.ledgerPerAmount(amount)]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " \u{00B7} ")
