@@ -2,7 +2,10 @@ package com.bissbilanz.android.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.test.core.app.ApplicationProvider
+import com.bissbilanz.android.R
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -93,5 +96,25 @@ class AppLanguageTest {
         AppLanguage.apply(context, AppLanguage.SYSTEM)
 
         assertEquals(context, AppLanguage.localized(context))
+    }
+
+    @Test
+    fun contentFollowsTheLanguageTheAppsStringsResolvedTo() {
+        assertEquals("en", AppLanguage.contentLanguage(context))
+        assertEquals("de", AppLanguage.contentLanguage(withLocales("de-CH")))
+        assertEquals("en", AppLanguage.contentLanguage(withLocales("fr")))
+        withLocales("fr", "de").let { screen ->
+            val german = screen.getString(R.string.food_search_swiss_section) == "Schweizer Nährwertdatenbank"
+            assertEquals(if (german) "de" else "en", AppLanguage.contentLanguage(screen))
+        }
+
+        AppLanguage.apply(context, "de")
+        assertEquals("de", AppLanguage.contentLanguage(context))
+    }
+
+    private fun withLocales(vararg tags: String): Context {
+        val config = Configuration(context.resources.configuration)
+        config.setLocales(LocaleList.forLanguageTags(tags.joinToString(",")))
+        return context.createConfigurationContext(config)
     }
 }

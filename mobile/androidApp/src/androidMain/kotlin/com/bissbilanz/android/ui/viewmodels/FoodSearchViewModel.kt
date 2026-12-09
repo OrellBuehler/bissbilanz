@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.FoodPackageEvents
+import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.components.MealLogDetails
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.model.Food
 import com.bissbilanz.repository.EntryRepository
@@ -23,6 +25,7 @@ class FoodSearchViewModel(
     private val foodRepo: FoodRepository,
     private val entryRepo: EntryRepository,
     private val errorReporter: ErrorReporter,
+    contentLanguage: ContentLanguage,
 ) : ViewModel() {
     val recentFoods: StateFlow<List<Food>> = foodRepo.recentFoods
 
@@ -48,9 +51,15 @@ class FoodSearchViewModel(
 
     /**
      * False for pickers whose result must already be one of the user's own foods
-     * (merge keeper, package mapping): an Open Food Facts hit would create a food.
+     * (merge keeper, package mapping): an Open Food Facts or Swiss hit would create a food.
      */
     var openFoodFactsFallback = true
+
+    /**
+     * True for the picker, whose Recent and Favorites tabs filter their own lists: only All shows
+     * the search's hits. The Foods screen shows them on every tab.
+     */
+    var hitsOnAllTabOnly = false
 
     private val _selectedTab = MutableStateFlow(0)
     val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
@@ -58,13 +67,16 @@ class FoodSearchViewModel(
     private val _snackbarMessage = MutableStateFlow<UiMessage?>(null)
     val snackbarMessage: StateFlow<UiMessage?> = _snackbarMessage.asStateFlow()
 
-    private val search = FoodSearch(viewModelScope, foodRepo, errorReporter) { _snackbarMessage.value = it }
+    private val search = FoodSearch(viewModelScope, foodRepo, errorReporter, contentLanguage::current) { _snackbarMessage.value = it }
     val query: StateFlow<String> = search.query
     val searchResults: StateFlow<List<Food>> = search.results
     val isSearching: StateFlow<Boolean> = search.isSearching
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = search.offResults
     val isSearchingOff: StateFlow<Boolean> = search.isSearchingOff
     val isResolvingOff: StateFlow<Boolean> = search.isResolvingOff
+    val swissResults: StateFlow<List<SwissFoodProduct>> = search.swissResults
+    val isSearchingSwiss: StateFlow<Boolean> = search.isSearchingSwiss
+    val resolvingSwissId: StateFlow<String?> = search.resolvingSwissId
 
     init {
         loadAllFoods()
@@ -148,7 +160,15 @@ class FoodSearchViewModel(
         _isLoadingMore.value = false
     }
 
-    fun updateQuery(newQuery: String) = search.update(newQuery, openFoodFacts = openFoodFactsFallback)
+    /** The Swiss Food Composition Database is asked like on the web's Foods page: when the own foods are few. */
+    fun updateQuery(newQuery: String) {
+        val shown = !hitsOnAllTabOnly || _selectedTab.value == TAB_ALL
+        search.update(
+            newQuery,
+            openFoodFacts = openFoodFactsFallback,
+            swiss = if (openFoodFactsFallback && shown) SwissSearch.WHEN_SPARSE else SwissSearch.NONE,
+        )
+    }
 
     /** Back to an empty search on the All tab, for a picker sheet reopened on a kept instance. */
     fun resetSearch() {
@@ -159,6 +179,10 @@ class FoodSearchViewModel(
 
     fun selectTab(index: Int) {
         _selectedTab.value = index
+        val query = search.query.value
+        if (index == TAB_ALL && hitsOnAllTabOnly && openFoodFactsFallback && query.trim().length >= 2 && !search.swissConsidered(query)) {
+            updateQuery(query)
+        }
         if (index == TAB_ALL && _allFoods.value.isEmpty() && !_isLoadingMore.value) loadAllFoods()
     }
 
@@ -219,6 +243,11 @@ class FoodSearchViewModel(
         product: OpenFoodFactsProduct,
         onResolved: (Food) -> Unit,
     ) = search.selectOffProduct(product, onResolved)
+
+    fun selectSwissProduct(
+        product: SwissFoodProduct,
+        onResolved: (Food) -> Unit,
+    ) = search.selectSwissProduct(product, onResolved)
 
     fun clearSnackbar() {
         _snackbarMessage.value = null

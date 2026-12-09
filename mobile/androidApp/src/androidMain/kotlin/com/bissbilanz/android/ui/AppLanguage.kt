@@ -8,7 +8,13 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import com.bissbilanz.android.R
 import java.util.Locale
+
+/** The language server-translated content is asked in: `de` or `en`, whichever the app's strings are in. */
+fun interface ContentLanguage {
+    fun current(): String
+}
 
 /**
  * The in-app language override, matching the English/Deutsch picker iOS carries in
@@ -42,6 +48,12 @@ object AppLanguage {
      * `attachBaseContext` — before any override has been applied.
      */
     private val deviceDefaultLocale: Locale by lazy { Locale.getDefault() }
+
+    /**
+     * The language the app's own strings resolved to, so server content matches the screen even
+     * when the device lists a language the app lacks first (French, then German: German).
+     */
+    fun contentLanguage(context: Context): String = localized(context).getString(R.string.content_language)
 
     fun stored(context: Context): String {
         val tag =

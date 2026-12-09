@@ -1,19 +1,26 @@
 package com.bissbilanz.android.ui.components
 
 import android.app.Application
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.bissbilanz.ErrorReporter
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.repository.EntryRepository
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.FoodsPage
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
@@ -26,7 +33,9 @@ import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -37,6 +46,8 @@ class FoodPickerSheetTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private lateinit var foodRepo: FoodRepository
 
     private fun food(
         id: String,
@@ -63,7 +74,7 @@ class FoodPickerSheetTest {
 
     @Before
     fun setup() {
-        val foodRepo: FoodRepository =
+        foodRepo =
             mockk(relaxed = true) {
                 every { recentFoods } returns MutableStateFlow(emptyList())
                 every { favorites() } returns flowOf(emptyList())
@@ -75,7 +86,7 @@ class FoodPickerSheetTest {
         startKoin {
             modules(
                 module {
-                    viewModel { FoodSearchViewModel(foodRepo, entryRepo, errorReporter) }
+                    viewModel { FoodSearchViewModel(foodRepo, entryRepo, errorReporter) { "en" } }
                 },
             )
         }
@@ -120,6 +131,70 @@ class FoodPickerSheetTest {
         composeTestRule.waitForIdle()
 
         assertNull(picked)
+    }
+
+    /** The search waits out its debounce on the main looper, whose clock Robolectric only moves when asked. */
+    private fun searchSettles() {
+        composeTestRule.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun aSwissHitIsShownWithItsSourceAndAdoptedWhenPicked() {
+        coEvery { foodRepo.searchSwissFoods("apple", any()) } returns listOf(swissProduct())
+        coEvery { foodRepo.adoptSwissFood("290", "en") } returns food("swiss", "Apple, raw")
+        var picked: Food? = null
+        composeTestRule.setContent {
+            FoodPickerSheet(title = "Pick food", initialQuery = "apple", onDismiss = {}, onFoodSelected = { picked = it })
+        }
+        searchSettles()
+
+        composeTestRule.onNodeWithText("naehrwertdaten.ch", substring = true).assertExists()
+        composeTestRule.onNodeWithText("Apple, raw").performClick()
+        searchSettles()
+
+        assertEquals("swiss", picked?.id)
+    }
+
+    @Test
+    fun whileAHitIsAdoptedItShowsSoAndNoHitCanBePicked() {
+        coEvery { foodRepo.searchSwissFoods("apple", any()) } returns
+            listOf(swissProduct(), swissProduct(id = "291", name = "Apple, dried"))
+        val gate = CompletableDeferred<Food?>()
+        coEvery { foodRepo.adoptSwissFood("290", "en") } coAnswers { gate.await() }
+        var picked: Food? = null
+        composeTestRule.setContent {
+            FoodPickerSheet(title = "Pick food", initialQuery = "apple", onDismiss = {}, onFoodSelected = { picked = it })
+        }
+        searchSettles()
+
+        composeTestRule.onNodeWithText("Apple, raw").performClick()
+        searchSettles()
+
+        composeTestRule.onNodeWithContentDescription("Adding Apple, raw…").assertExists()
+        composeTestRule.onNodeWithText("Apple, raw").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Apple, dried").assertIsNotEnabled()
+
+        gate.complete(food("swiss", "Apple, raw"))
+        searchSettles()
+
+        assertEquals("swiss", picked?.id)
+        composeTestRule.onNodeWithContentDescription("Adding Apple, raw…").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Apple, dried").assertIsEnabled()
+    }
+
+    @Test
+    fun aPickerThatOnlyTakesOwnFoodsNeverAsksTheSwissDatabase() {
+        coEvery { foodRepo.searchSwissFoods(any(), any()) } returns listOf(swissProduct())
+        composeTestRule.setContent {
+            FoodPickerSheet(title = "Pick food", initialQuery = "apple", allowOpenFoodFacts = false, onDismiss = {}, onFoodSelected = {})
+        }
+        searchSettles()
+
+        composeTestRule.onNodeWithText("Apple, raw").assertDoesNotExist()
+        coVerify { foodRepo.searchFoods("apple") }
+        coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
     }
 
     @Test

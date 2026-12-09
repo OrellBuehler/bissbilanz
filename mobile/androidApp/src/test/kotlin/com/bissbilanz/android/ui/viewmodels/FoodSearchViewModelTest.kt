@@ -2,6 +2,7 @@ package com.bissbilanz.android.ui.viewmodels
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.repository.EntryRepository
@@ -52,7 +53,7 @@ class FoodSearchViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = FoodSearchViewModel(foodRepo, entryRepo, errorReporter)
+    private fun viewModel() = FoodSearchViewModel(foodRepo, entryRepo, errorReporter) { "en" }
 
     private fun testFood(id: String = "food-1") =
         Food(
@@ -99,6 +100,86 @@ class FoodSearchViewModelTest {
 
             coVerify(exactly = 0) { foodRepo.searchOpenFoodFacts(any()) }
             assertEquals(emptyList(), vm.offResults.value)
+        }
+
+    @Test
+    fun theSwissDatabaseIsOnlyAskedWhenOwnFoodsAreFewLikeOnTheWeb() =
+        runTest {
+            coEvery { foodRepo.searchFoods("apple") } returns (1..5).map { testFood("food-$it") }
+
+            val vm = viewModel()
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), vm.swissResults.value)
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+        }
+
+    @Test
+    fun thePickerAsksTheSwissDatabaseOnlyOnTheTabThatShowsIt() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.hitsOnAllTabOnly = true
+            vm.selectTab(FoodSearchViewModel.TAB_RECENT)
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+
+            vm.selectTab(FoodSearchViewModel.TAB_ALL)
+            advanceUntilIdle()
+
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+            vm.selectTab(FoodSearchViewModel.TAB_RECENT)
+            vm.selectTab(FoodSearchViewModel.TAB_ALL)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { foodRepo.searchSwissFoods(any(), any()) }
+        }
+
+    @Test
+    fun theFoodsScreenShowsSearchHitsOnEveryTab() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("apple", "en") } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.selectTab(FoodSearchViewModel.TAB_FAVORITES)
+            vm.updateQuery("apple")
+            advanceUntilIdle()
+
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+        }
+
+    @Test
+    fun theSwissDatabaseIsSearchedUnlessOnlyOwnFoodsMayBePicked() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("ap", any()) } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.updateQuery("ap")
+            advanceUntilIdle()
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+
+            vm.openFoodFactsFallback = false
+            vm.updateQuery("app")
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), vm.swissResults.value)
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods("app", any()) }
+        }
+
+    @Test
+    fun pickingASwissHitHandsOverTheAdoptedFood() =
+        runTest {
+            coEvery { foodRepo.adoptSwissFood("290", "en") } returns testFood("swiss")
+
+            val vm = viewModel()
+            var picked: Food? = null
+            vm.selectSwissProduct(swissProduct()) { picked = it }
+            advanceUntilIdle()
+
+            assertEquals("swiss", picked?.id)
+            assertNull(vm.resolvingSwissId.value)
         }
 
     @Test
