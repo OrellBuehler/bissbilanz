@@ -905,8 +905,18 @@ class LocalDataMigrator(
         val prefs = json.decodePreferencesOrNull(row.jsonData) ?: return done
         progress(done, total, STEP_PREFERENCES)
         api.updatePreferences(prefs.toPreferencesUpdate())
+        prefs.toReferencesUpdate()?.let { uploadReferences(it) }
         progress(++done, total, STEP_PREFERENCES)
         return done
+    }
+
+    private suspend fun uploadReferences(update: PreferencesUpdate) {
+        try {
+            api.updatePreferences(update)
+        } catch (e: ApiException) {
+            if (e.statusCode != HTTP_STATUS_BAD_REQUEST) throw e
+            errorReporter.captureException(IllegalStateException("Nutrient reference values rejected on sign-in", e))
+        }
     }
 
     private suspend fun uploadDayProperties(
@@ -1148,11 +1158,6 @@ class LocalDataMigrator(
             activityGoalAdjustment = activityGoalAdjustment,
             activityCreditPercent = activityCreditPercent,
             todayHeroFigure = PreferencesUpdate.TodayHeroFigure.entries.firstOrNull { it.value == todayHeroFigure },
-            nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.entries.firstOrNull { it.value == nutrientReferenceSet },
-            customNutrientReferences =
-                customNutrientReferences
-                    ?.filter { (key, value) -> customReferenceValue(key, value) != null }
-                    ?.takeIf { it.isNotEmpty() },
             pinnedInsights =
                 pinnedInsights
                     ?.mapNotNull { value -> PreferencesUpdate.PinnedInsights.entries.firstOrNull { it.value == value } }
@@ -1163,10 +1168,21 @@ class LocalDataMigrator(
             aiTaskAutoLog = aiTaskAutoLog,
         )
 
+    private fun Preferences.toReferencesUpdate(): PreferencesUpdate? {
+        val set = PreferencesUpdate.NutrientReferenceSet.entries.firstOrNull { it.value == nutrientReferenceSet }
+        val custom =
+            customNutrientReferences
+                ?.filter { (key, value) -> customReferenceValue(key, value) != null }
+                ?.takeIf { it.isNotEmpty() }
+        if (set == null && custom == null) return null
+        return PreferencesUpdate(nutrientReferenceSet = set, customNutrientReferences = custom)
+    }
+
     companion object {
         private const val NORMALIZED_MARKER = "migration_normalized"
         private const val MIGRATION_ID_MARKER = "migration_id"
         private const val HTTP_STATUS_CONFLICT = 409
+        private const val HTTP_STATUS_BAD_REQUEST = 400
 
         const val STEP_PREPARE = "prepare"
         const val STEP_FOODS = "foods"
