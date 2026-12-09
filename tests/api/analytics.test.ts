@@ -500,5 +500,45 @@ describe('api/analytics', () => {
 			expect(data.referenceSet).toBe('ch');
 			expect(data.biologicalSexSource).toBe('preference');
 		});
+
+		test('names the estimated niacin equivalents beside the logged niacin', async () => {
+			mockNutrientGapsReport = {
+				...mockNutrientGapsReport,
+				referenceSet: 'us',
+				nutrients: [
+					{
+						key: 'vitaminB3',
+						label: 'Niacin (B3)',
+						unit: 'mg',
+						avgIntake: 14,
+						assessedIntake: 29,
+						intakeBasis: 'niacin_equivalents',
+						daysMeasured: 20,
+						coverageAvg: 0.9,
+						target: 16,
+						targetLow: 14,
+						targetHigh: 16,
+						referenceType: 'rda',
+						referenceSource: 'iom',
+						referenceSet: 'us',
+						pct: 181.25,
+						pctLow: 207.14,
+						pctHigh: 181.25,
+						verdict: 'likely_adequate',
+						deficitPerDay: 0,
+						topContributors: []
+					}
+				]
+			};
+			const response = await nutrientGapsModule.GET(createMockEvent({ user: TEST_USER }));
+			await expectResponseContract('GET', '/api/analytics/nutrient-gaps', response);
+			const data = await response.json();
+			expect(response.status).toBe(200);
+			expect(data.nutrients[0]).toMatchObject({
+				avgIntake: 14,
+				assessedIntake: 29,
+				intakeBasis: 'niacin_equivalents'
+			});
+		});
 	});
 });

@@ -1997,6 +1997,21 @@ describe('MCP handlers', () => {
 			});
 			expect(result.error).toContain('exceeds maximum');
 		});
+
+		test('assesses niacin as estimated niacin equivalents and keeps the logged niacin', async () => {
+			mockBiologicalSex = 'male';
+			mockRdaEntries = [{ ...entryDay('2026-02-09', { vitaminB3: 12, iron: 9 }), protein: 60 }];
+			const result: any = await handleGetNutrientGaps(TEST_USER.id, {});
+			const niacin = result.nutrients.find((n: any) => n.key === 'vitaminB3');
+			const iron = result.nutrients.find((n: any) => n.key === 'iron');
+			expect(niacin).toMatchObject({
+				avgIntake: 12,
+				assessedIntake: 22,
+				intakeBasis: 'niacin_equivalents',
+				verdict: 'likely_adequate'
+			});
+			expect(iron).not.toHaveProperty('intakeBasis');
+		});
 	});
 
 	describe('handleFindNutrientSources', () => {
@@ -2075,6 +2090,59 @@ describe('MCP handlers', () => {
 			expect(result.candidates).toEqual([]);
 			expect(result.referenceSet).toBe('us');
 			expect(result.notes[0]).toContain('nothing to close');
+		});
+
+		test('says that niacin is a shortfall in niacin equivalents ranked by preformed niacin', async () => {
+			mockBiologicalSex = 'male';
+			mockRdaEntries = [
+				{
+					date: '2026-02-09',
+					mealType: 'Dinner',
+					eatenAt: '2026-02-09T18:00:00.000Z',
+					foodId: 'f1',
+					recipeId: null,
+					foodName: 'Rice',
+					calories: 500,
+					protein: 12,
+					servings: 1,
+					nutrients: { vitaminB3: 3 }
+				}
+			];
+			mockNutrientCandidates = [
+				candidate('Bread', { vitaminB3: 1 }),
+				candidate('Peanuts', { vitaminB3: 8 })
+			];
+			const result: any = await handleFindNutrientSources(TEST_USER.id, {
+				nutrients: ['vitaminB3']
+			});
+			expect(result.nutrients[0].deficitPerDay).toBeCloseTo(16 - 5, 9);
+			expect(result.candidates[0].name).toBe('Peanuts');
+			expect(result.candidates[0].perNutrient[0].amountPerServing).toBe(8);
+			expect(result.notes.join(' ')).toContain('niacin equivalents');
+			expect(result.notes.join(' ')).toContain('preformed niacin');
+		});
+
+		test('leaves the niacin note out for other nutrients', async () => {
+			mockBiologicalSex = 'male';
+			mockRdaEntries = [
+				{
+					date: '2026-02-09',
+					mealType: 'Dinner',
+					eatenAt: '2026-02-09T18:00:00.000Z',
+					foodId: 'f1',
+					recipeId: null,
+					foodName: 'Rice',
+					calories: 500,
+					protein: 12,
+					servings: 1,
+					nutrients: { vitaminC: 5, vitaminB3: 3 }
+				}
+			];
+			mockNutrientCandidates = [candidate('Pepper', { vitaminC: 60 })];
+			const result: any = await handleFindNutrientSources(TEST_USER.id, {
+				nutrients: ['vitaminC']
+			});
+			expect(result.notes.join(' ')).not.toContain('niacin');
 		});
 
 		test('warns that catalog results are not in the database yet', async () => {
@@ -2178,6 +2246,57 @@ describe('MCP handlers', () => {
 			expect(result.gaps.referenceSet).toBe('us');
 			expect(result.notes.join(' ')).toContain('unknown, not adequate');
 			expect(JSON.stringify(result).length).toBeLessThan(40_000);
+		});
+
+		test('names the estimate behind a niacin priority gap', async () => {
+			mockBiologicalSex = 'male';
+			mockDailyNutrients = [];
+			mockRdaEntries = [
+				{
+					date: '2026-02-09',
+					mealType: 'Dinner',
+					eatenAt: '2026-02-09T19:00:00.000Z',
+					foodId: 'f1',
+					recipeId: null,
+					foodName: 'Rice',
+					calories: 2000,
+					protein: 12,
+					servings: 1,
+					nutrients: { vitaminB3: 3, vitaminC: 1 }
+				}
+			];
+			const result: any = await handleGetMealPlanContext(TEST_USER.id, {});
+			const niacin = result.gaps.priority.find((g: any) => g.key === 'vitaminB3');
+			const vitaminC = result.gaps.priority.find((g: any) => g.key === 'vitaminC');
+			expect(niacin).toMatchObject({
+				avgIntake: 3,
+				assessedIntake: 5,
+				intakeBasis: 'niacin_equivalents'
+			});
+			expect(vitaminC).not.toHaveProperty('intakeBasis');
+			expect(result.notes.join(' ')).toContain('niacin equivalents');
+		});
+
+		test('leaves the niacin note out when niacin is not a priority gap', async () => {
+			mockBiologicalSex = 'male';
+			mockDailyNutrients = [];
+			mockRdaEntries = [
+				{
+					date: '2026-02-09',
+					mealType: 'Dinner',
+					eatenAt: '2026-02-09T19:00:00.000Z',
+					foodId: 'f1',
+					recipeId: null,
+					foodName: 'Salmon',
+					calories: 2000,
+					protein: 100,
+					servings: 1,
+					nutrients: { vitaminB3: 30, vitaminC: 1 }
+				}
+			];
+			const result: any = await handleGetMealPlanContext(TEST_USER.id, {});
+			expect(result.gaps.priority.some((g: any) => g.key === 'vitaminB3')).toBe(false);
+			expect(result.notes.join(' ')).not.toContain('niacin');
 		});
 
 		test('caps the priority gap list', async () => {

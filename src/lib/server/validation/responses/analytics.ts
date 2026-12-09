@@ -1,5 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { NIACIN_EQUIVALENTS_BASIS } from '$lib/analytics/niacin-equivalents';
 import { NUTRIENT_REFERENCE_SETS } from '$lib/analytics/nutrient-reference-sets';
 
 const dailyWeightFoodSchema = z
@@ -133,7 +134,22 @@ const nutrientGapSchema = z
 		key: z.string(),
 		label: z.string(),
 		unit: z.string(),
-		avgIntake: z.number(),
+		avgIntake: z.number().meta({
+			description:
+				'The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake.'
+		}),
+		assessedIntake: z.number().optional().meta({
+			description:
+				'Present only where pct, verdict and deficitPerDay were computed from an estimate instead of avgIntake: for niacin (vitaminB3), the mean estimated niacin equivalents (NE) per measured day, in unit (niacin + protein in g / 6). Both reference tables are in niacin equivalents. A day with no niacin data is not measured, whatever its protein. topContributors still rank foods by preformed niacin.'
+		}),
+		intakeBasis: z
+			.string()
+			.optional()
+			.meta({
+				description:
+					"What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.",
+				'x-extensible-enum': [NIACIN_EQUIVALENTS_BASIS]
+			}),
 		daysMeasured: z.number(),
 		coverageAvg: z.number(),
 		target: z.number(),

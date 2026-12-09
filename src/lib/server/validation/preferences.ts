@@ -105,7 +105,7 @@ export const preferencesUpdateSchema = z
 		}),
 		customNutrientReferences: customNutrientReferencesSchema.nullable().optional().meta({
 			description:
-				"The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Replaces the whole stored map; null clears it. The map is kept when another set is chosen."
+				"The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Niacin (vitaminB3) is an amount of niacin equivalents (mg NE), compared with the intake estimated as niacin plus protein in g / 6. Replaces the whole stored map; null clears it. The map is kept when another set is chosen."
 		}),
 		// Who resolves queued AI tasks — the MCP assistant, the user's iPhone, or
 		// server-side Claude. 'claude' is accepted whether or not it is available.

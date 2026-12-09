@@ -93,3 +93,15 @@ the US row). Which table a user is measured against is decided by
 `nutrientReferenceTable` (`src/lib/analytics/nutrient-reference-sets.ts`,
 `analytics/NutrientReferenceSets.kt`), pinned by
 `tests/fixtures/shared/nutrient-references.json`.
+
+Niacin (`vitaminB3`) is the one nutrient whose reference values (both tables, and a
+custom value) are in other units than the stored amount: niacin equivalents (NE), while
+a food stores preformed niacin only. Where intake is measured against the table, it is
+estimated as niacin (mg) + protein (g) / 6 (60 mg tryptophan = 1 mg NE, protein about
+1 % tryptophan): `referenceIntake` in `src/lib/analytics/niacin-equivalents.ts`, used by
+the server's nutrient gap report, pinned by the `referenceIntake` cases of
+`tests/fixtures/shared/nutrient-references.json`. A day with no niacin data stays
+unmeasured; it never becomes protein / 6 alone. There is no Kotlin or Swift counterpart:
+the mobile adequacy card has no niacin row (`computeNutrientAdequacy` lists seven
+nutrients and the daily totals carry no niacin), and `InsightsComputerTest` fails when
+one is added without porting the rule.

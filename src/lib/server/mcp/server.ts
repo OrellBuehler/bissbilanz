@@ -1242,6 +1242,10 @@ export function createMcpServer(userId: string): McpServer {
 				'`referenceSet` is the user\u2019s reference values ("us", "ch" Swiss FSVO, "custom" their own); a row\u2019s ' +
 				'`referenceSet` is its source (US where the set has none, null for a goal). Swiss EARs are EFSA ARs (none for ' +
 				'vitamin D, iodine, thiamin, niacin: "uncertain" below them); custom values read as an AI (sodium: a ceiling). ' +
+				'Niacin (vitaminB3) is assessed as estimated niacin equivalents (niacin + protein in g / 6), because every ' +
+				'reference set is in niacin equivalents, custom values included: its row keeps `avgIntake` as the logged ' +
+				'niacin and adds `assessedIntake` and `intakeBasis: "niacin_equivalents"`, and `pct`, `verdict` and ' +
+				'`deficitPerDay` come from `assessedIntake`. A day with no niacin data stays unmeasured, whatever its protein. ' +
 				'IMPORTANT: nutrients in `unmeasured` are NOT adequate — nothing the user logged carried a value for them ' +
 				'("no_data") or too little of the day did ("low_coverage"). Never report those as fine. ' +
 				'A day whose coverage falls below the threshold is dropped rather than counted as a zero. ' +
@@ -1300,7 +1304,8 @@ export function createMcpServer(userId: string): McpServer {
 				'often logged; at most 1.35) and 0.9 for catalog results, so a food they already eat wins a close call. ' +
 				'Every candidate carries its own numbers — amount per serving, percent of the gap, servings and calories to ' +
 				'close it, and a `practical` flag — so explain a pick from those rather than from the score. ' +
-				'Deficits default to a fresh 30-day gap report. Set `catalogQuery` to also search the base food catalog by ' +
+				'Deficits default to a fresh 30-day gap report; the niacin (vitaminB3) deficit is in estimated niacin ' +
+				'equivalents, while its candidates are ranked by their preformed niacin per serving. Set `catalogQuery` to also search the base food catalog by ' +
 				'name; those results are not in the user\u2019s database yet and need create_food first.',
 			inputSchema: {
 				nutrients: z
@@ -1371,7 +1376,7 @@ export function createMcpServer(userId: string): McpServer {
 			outputSchema: TOOL_OUTPUT.get_meal_plan_context,
 			description:
 				'Everything needed to build a meal plan in one call: goals, maintenance calories, latest weight, the ' +
-				'priority nutrient gaps, eating-pattern summary, per-meal-slot calorie split, favourites, most-logged ' +
+				'priority nutrient gaps (niacin as estimated niacin equivalents, see get_nutrient_gaps), eating-pattern summary, per-meal-slot calorie split, favourites, most-logged ' +
 				'foods, recipes with per-serving macros, and the available meal types. Start here before planning, then ' +
 				'use find_nutrient_sources for the specific gaps worth closing. Capped for context size: recipes carry ' +
 				'per-serving macros only and there are no per-day series.',
@@ -1996,7 +2001,7 @@ export function createMcpServer(userId: string): McpServer {
 				nutrientReferenceSet:
 					'Nutrient reference values: "us" (default), "ch" (Swiss FSVO) or "custom" (customNutrientReferences)',
 				customNutrientReferences:
-					'Own values for "custom": { nutrientKey: amount in the unit get_nutrient_gaps reports }. Replaces the whole map (send every value to keep); null clears it'
+					'Own values for "custom": { nutrientKey: amount in the unit get_nutrient_gaps reports; niacin (vitaminB3) in mg of niacin equivalents }. Replaces the whole map (send every value to keep); null clears it'
 			}),
 			annotations: UPDATE
 		},
