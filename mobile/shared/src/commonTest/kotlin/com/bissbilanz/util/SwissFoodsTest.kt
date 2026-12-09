@@ -70,6 +70,20 @@ class SwissFoodsTest {
     }
 
     @Test
+    fun anAmountPickedOnTheDatabaseFoodIsLoggedInServingsOfTheUsersCopy() {
+        val product = TestFixtures.swissProduct()
+        val kept = product.asFood().copy(id = "f9")
+        val larger = kept.copy(servingSize = 150.0)
+        val otherUnit = kept.copy(servingSize = 1.0, servingUnit = Food.ServingUnit.ml)
+        val empty = kept.copy(servingSize = 0.0)
+
+        assertEquals(1.5, swissServings(1.5, product, kept))
+        assertEquals(1.0, swissServings(1.5, product, larger), 1e-9)
+        assertEquals(2.0, swissServings(2.0, product, otherUnit))
+        assertEquals(2.0, swissServings(2.0, product, empty))
+    }
+
+    @Test
     fun anUnknownServingUnitFallsBackToGrams() {
         val product = TestFixtures.swissProduct().copy(servingUnit = "portion")
 

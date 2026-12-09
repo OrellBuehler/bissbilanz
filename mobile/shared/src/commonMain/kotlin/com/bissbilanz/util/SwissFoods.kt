@@ -10,6 +10,15 @@ val SWISS_SOURCE_NAMES = setOf("Swiss Food Composition Database, FSVO", "Schweiz
 
 fun isSwissSource(brand: String?): Boolean = brand in SWISS_SOURCE_NAMES
 
+fun swissServings(
+    servings: Double,
+    product: SwissFoodProduct,
+    copy: Food,
+): Double {
+    if (copy.servingUnit.value != product.servingUnit || copy.servingSize <= 0 || copy.servingSize == product.servingSize) return servings
+    return servings * product.servingSize / copy.servingSize
+}
+
 /** The product as a food to show or to prefill the food form with; never stored, its id is not a food id. */
 fun SwissFoodProduct.asFood(): Food =
     Food(
