@@ -2,36 +2,46 @@ import Foundation
 import SwiftData
 
 /// The store's food search: name matches ahead of label matches ahead of
-/// brand-only matches; each tier stays alphabetical. Same tiers as the
-/// server's search: name, then English label, then brand. The query is folded
-/// exactly like a stored label, so "Breads" meets a food labelled "bread"
-/// whatever language its name is in.
+/// brand-only matches. Same tiers as the server's search: name, then English
+/// label, then brand. Within the name tier the names that start with the query
+/// come first, as in the web's local search, so "Ei" leads a search for "ei";
+/// otherwise each tier stays alphabetical. The query is folded exactly like a
+/// stored label, so "Breads" meets a food labelled "bread" whatever language
+/// its name is in.
 ///
 /// Backs the food search field (through `LocalFoodSearchReader`, off the main
 /// actor), offline and Local-mode search, and the on-device meal estimator's
 /// `searchLocalFoods` tool (once per item while the model waits), so it must
 /// stay cheap on a catalog of 100k foods: the name and brand tiers are
-/// `fetchLimit`-bounded predicate fetches, and the label tier — a predicate
-/// cannot reach into `labels` — only runs when the name tier left room, over
-/// just the id and labels columns.
+/// `fetchLimit`-bounded predicate fetches, the "starts with" order is one pass
+/// over the name tier's rows (so a name starting with the query past the first
+/// `limit` alphabetical name matches is not reached), and the label tier — a
+/// predicate cannot reach into `labels` — only runs when the name tier left
+/// room, over just the id and labels columns. A cancelled search stops at its
+/// next step and returns nothing: the search field cancels it on every
+/// keystroke.
 enum LocalFoodSearch {
     static func search(_ query: String, limit: Int, in context: ModelContext) -> [Food] {
-        guard limit > 0, !query.isEmpty else { return [] }
+        guard limit > 0, !query.isEmpty, !Task.isCancelled else { return [] }
         var nameDescriptor = FetchDescriptor<LocalFood>(
             predicate: #Predicate { $0.name.localizedStandardContains(query) },
             sortBy: [SortDescriptor(\.name)]
         )
         nameDescriptor.fetchLimit = limit
-        var rows = fetchRows(nameDescriptor, in: context)
+        var rows = startingWithQueryFirst(fetchRows(nameDescriptor, in: context), query: query)
         if rows.count < limit, let label = LabelNormalizer.normalize(query) {
+            guard !Task.isCancelled else { return [] }
             let matched = Set(rows.map(\.id))
-            let labelIds = labelMatchIds(label, excluding: matched, limit: limit - rows.count, in: context)
+            guard let labelIds = labelMatchIds(label, excluding: matched, limit: limit - rows.count, in: context) else {
+                return []
+            }
             rows += fetchRows(FetchDescriptor<LocalFood>(
                 predicate: #Predicate { labelIds.contains($0.id) },
                 sortBy: [SortDescriptor(\.name)]
             ), in: context)
         }
         if rows.count < limit {
+            guard !Task.isCancelled else { return [] }
             var brandDescriptor = FetchDescriptor<LocalFood>(
                 predicate: #Predicate {
                     !$0.name.localizedStandardContains(query) && $0.brand?.localizedStandardContains(query) == true
@@ -42,19 +52,44 @@ enum LocalFoodSearch {
             let labeled = Set(rows.map(\.id))
             rows += fetchRows(brandDescriptor, in: context).filter { !labeled.contains($0.id) }
         }
+        guard !Task.isCancelled else { return [] }
         return rows.prefix(limit).compactMap { $0.toFood() }
     }
 
+    /// The name tier with the names that start with the query first, each
+    /// part in the order it came: one pass over the rows already matched.
+    /// Compared like `localizedStandardContains`: ignoring case and accents.
+    private static func startingWithQueryFirst(_ rows: [LocalFood], query: String) -> [LocalFood] {
+        var leading: [LocalFood] = []
+        var rest: [LocalFood] = []
+        for row in rows {
+            if startsWith(row.name, query: query) {
+                leading.append(row)
+            } else {
+                rest.append(row)
+            }
+        }
+        return leading + rest
+    }
+
+    static func startsWith(_ name: String, query: String) -> Bool {
+        name.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+    }
+
+    /// Nil once the search is cancelled: the loop reads every food's labels
+    /// when few names match, the longest step on a large catalog.
     private static func labelMatchIds(
         _ label: String,
         excluding: Set<String>,
         limit: Int,
         in context: ModelContext
-    ) -> [String] {
+    ) -> [String]? {
         var descriptor = FetchDescriptor<LocalFood>(sortBy: [SortDescriptor(\.name)])
         descriptor.propertiesToFetch = [\.id, \.labels]
         var ids: [String] = []
-        for row in fetchRows(descriptor, in: context) where row.labels.contains(label) && !excluding.contains(row.id) {
+        for row in fetchRows(descriptor, in: context) {
+            if Task.isCancelled { return nil }
+            guard row.labels.contains(label), !excluding.contains(row.id) else { continue }
             ids.append(row.id)
             if ids.count == limit { break }
         }
@@ -78,11 +113,20 @@ enum LocalFoodSearch {
 @ModelActor
 actor LocalFoodSearchReader {
     /// Detached so the actor, and with it every fetch, is created off the
-    /// main actor (see `RecentFoodsReader`).
+    /// main actor (see `RecentFoodsReader`). A detached task does not inherit
+    /// the caller's cancellation, so it is handed on: the scan of a query the
+    /// user has typed past stops at its next step instead of running beside
+    /// the next one.
     static func search(container: ModelContainer, query: String, limit: Int) async -> [Food] {
-        await Task.detached(priority: .userInitiated) {
+        guard !Task.isCancelled else { return [] }
+        let scan = Task.detached(priority: .userInitiated) {
             await LocalFoodSearchReader(modelContainer: container).search(query, limit: limit)
-        }.value
+        }
+        return await withTaskCancellationHandler {
+            await scan.value
+        } onCancel: {
+            scan.cancel()
+        }
     }
 
     func search(_ query: String, limit: Int) -> [Food] {

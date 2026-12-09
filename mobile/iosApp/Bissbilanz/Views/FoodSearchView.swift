@@ -78,6 +78,7 @@ struct FoodSearchView: View {
     @State private var showQuickEntry = false
     @State private var showAIMeal = false
     @State private var searchTask: Task<Void, Never>?
+    @State private var ownSearch = OwnFoodSearch()
     @State private var errorMessage: String?
     @State private var toastMessage: String?
     /// Multi-select for merging or sharing: checkmarks on the left of every
@@ -235,10 +236,14 @@ struct FoodSearchView: View {
             }
             expandedFoodId = nil
             searchedQuery = nil
-            searchTask?.cancel()
+            let previous = searchTask
+            previous?.cancel()
             swissTask?.cancel()
             searchTask = Task {
                 try? await Task.sleep(nanoseconds: 300_000_000)
+                // The cancelled search stops at its store scan's next step;
+                // waiting for it keeps two scans from running at once.
+                await previous?.value
                 guard !Task.isCancelled else { return }
                 await search(newValue)
             }
@@ -1144,13 +1149,17 @@ struct FoodSearchView: View {
     /// fallback or an empty array — so a superseded search used to clear the
     /// list and stop the spinner while the current one was still running (the
     /// "No results" flash mid-typing). Only the search for the query still in
-    /// the field writes back.
+    /// the field writes back (`OwnFoodSearch`).
     ///
-    /// The user's own foods come from the store (read off the main actor) and
-    /// never wait for the network; the server's answer only adds foods the
-    /// store does not hold yet, below them, so the Swiss group, asked beside
-    /// it, never lands above an own food still on its way. The store's count
-    /// also decides whether the Foods tab asks the Swiss database at all.
+    /// The user's own foods: the store's rows (read off the main actor) show
+    /// as soon as they are read and never wait for the network; the server,
+    /// asked at the same time, then gives the list its order and drops what
+    /// was deleted, merged or changed elsewhere, keeping the device's rows
+    /// still waiting to upload (`FoodRepository.ownSearchResults`). The Swiss
+    /// group is asked only once the store's rows show, below them, so it never
+    /// lands above an own food still on its way; the Foods tab asks it below
+    /// five own matches, counting the store's rows first and, when they held
+    /// it back, the server's (`swiss.requested`: never twice for one query).
     private func search(_ query: String) async {
         guard query.count >= 2 else {
             searchResults = []
@@ -1163,19 +1172,21 @@ struct FoodSearchView: View {
             return
         }
         isSearching = true
-        let local = await foodRepository.searchStore(query)
-        guard !Task.isCancelled, query == self.query else { return }
-        searchResults = local
-        searchedQuery = query
-        searchSwiss(query, ownCount: local.count)
-        var results = local
-        if !appMode.isLocal {
-            let server = await foodRepository.searchServerFoods(query: query)
-            guard !Task.isCancelled, query == self.query else { return }
-            if let server {
-                results = FoodSearchMerge.own(local: local, server: server)
-                searchResults = results
+        let repository = foodRepository
+        guard let results = await ownSearch.run(
+            device: { await repository.searchStore(query) },
+            server: { await repository.searchServerFoods(query: query) },
+            isCurrent: { query == self.query },
+            merge: { repository.ownSearchResults(device: $0, server: $1) },
+            show: { found in
+                searchResults = found
+                searchedQuery = query
+                searchSwiss(query, ownCount: found.count)
             }
+        ) else { return }
+        searchResults = results
+        if swiss.requested != query {
+            searchSwiss(query, ownCount: results.count)
         }
         isSearching = false
         // Mirrors the web FoodPicker: only fall back to Open Food Facts when
@@ -1212,6 +1223,7 @@ struct FoodSearchView: View {
         let language = SwissFoodSource.language(L10n.currentLocale)
         let repository = foodRepository
         let results = swiss
+        results.markRequested(query)
         swissTask = Task {
             await results.load(for: query) { await repository.searchSwissFoods(query: query, language: language) }
         }
