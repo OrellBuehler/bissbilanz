@@ -705,12 +705,17 @@ class LocalDataMigratorTest {
         }
 
     @Test
-    fun anyOtherFailureOfTheReferencePatchStillFailsTheSignIn() =
+    fun aServerErrorOnTheReferencePatchStillFailsTheSignIn() = assertReferencePatchFailureFailsTheSignIn(503)
+
+    @Test
+    fun anotherClientErrorOnTheReferencePatchStillFailsTheSignIn() = assertReferencePatchFailureFailsTheSignIn(409)
+
+    private fun assertReferencePatchFailureFailsTheSignIn(status: Int) =
         runTest {
             queries.insertPreferences(json.encodeToString(preferences().copy(nutrientReferenceSet = "ch")))
             insertDayProperties()
             stubHappyApi()
-            val failure = ApiException("PATCH /api/preferences failed: HTTP 503", statusCode = 503)
+            val failure = ApiException("PATCH /api/preferences failed: HTTP $status", statusCode = status)
             coEvery { api.updatePreferences(any()) } returns preferences() andThenThrows failure
 
             migrator.migrate()
