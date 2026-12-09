@@ -4,15 +4,32 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import * as Command from '$lib/components/ui/command/index.js';
+	import { toast } from 'svelte-sonner';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import NumText from '$lib/components/ledger/NumText.svelte';
+	import { macroLine } from '$lib/components/ledger/MacroLine.svelte';
 	import { servingUnitValues, unitDimension, type ServingUnit } from '$lib/units';
 	import { liveQuery } from 'dexie';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { foodService } from '$lib/services/food-service.svelte';
 	import type { DexieFood } from '$lib/db/types';
 	import { cn } from '$lib/utils';
+	import { formatKcal } from '$lib/utils/number';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import {
+		NO_EXTERNAL_HITS,
+		adoptPick,
+		externalTerm,
+		offeredSwiss,
+		pickKey,
+		startExternalSearch,
+		type ExternalPick
+	} from './ingredient-sources';
+
+	type FoodOption = Pick<DexieFood, 'name' | 'brand' | 'protein' | 'carbs' | 'fat' | 'calories'>;
 
 	const unitLabels: Record<string, () => string> = {
 		g: () => m.food_form_unit_g(),
@@ -54,15 +71,65 @@
 		[] as DexieFood[]
 	);
 
-	const handleFoodChange = (value: string) => {
-		ingredient.foodId = value;
-		const food = foodResults.value.find((f) => f.id === value);
-		if (food?.servingUnit) {
-			ingredient.servingUnit = food.servingUnit;
+	const ownCount = $derived(foodResults.value.length);
+	let external = $state.raw(NO_EXTERNAL_HITS);
+	let adoptingKey = $state<string | null>(null);
+
+	// Swiss and Open Food Facts hits follow the own foods while those are few, once
+	// the own results for the query are in; offline there is nothing to ask.
+	$effect(() => {
+		if (foodResults.loading) return;
+		const term = foodPickerOpen ? externalTerm(foodQuery, ownCount, navigator.onLine) : null;
+		if (term === null) {
+			external = NO_EXTERNAL_HITS;
+			return;
+		}
+		return startExternalSearch(term, getLocale(), (hits) => (external = hits));
+	});
+
+	const swissOffered = $derived(offeredSwiss(external.swiss, foodResults.value));
+	const blocked = (key: string | null) => adoptingKey !== null && adoptingKey !== key;
+
+	const selectFood = (id: string, servingUnit?: string | null) => {
+		ingredient.foodId = id;
+		if (servingUnit) {
+			ingredient.servingUnit = servingUnit;
 		}
 		foodPickerOpen = false;
 		foodQuery = '';
 	};
+
+	const handleFoodChange = (value: string) => {
+		selectFood(value, foodResults.value.find((f) => f.id === value)?.servingUnit);
+	};
+
+	const adopt = async (pick: ExternalPick) => {
+		if (adoptingKey !== null) return;
+		adoptingKey = pickKey(pick);
+		try {
+			const food = await adoptPick(pick, getLocale());
+			if (food) selectFood(food.id, food.servingUnit);
+			else
+				toast.error(
+					pick.kind === 'swiss' ? m.add_food_swiss_add_failed() : m.add_food_off_add_failed()
+				);
+		} finally {
+			adoptingKey = null;
+		}
+	};
+
+	const stopEnter = (e: KeyboardEvent) => {
+		if (e.key === 'Enter') e.stopPropagation();
+	};
+
+	const showEmpty = $derived(
+		!foodResults.loading &&
+			ownCount === 0 &&
+			swissOffered.length === 0 &&
+			external.off.length === 0 &&
+			!external.swissLoading &&
+			!external.offLoading
+	);
 
 	const selectedFood = $derived(selectedMatches.value[0]);
 
@@ -78,6 +145,24 @@
 
 	const label = $derived(selectedFood?.name || m.ledger_day_ingredient_n({ n: index }));
 </script>
+
+{#snippet option(food: FoodOption, withBrand: boolean, busy = false)}
+	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+		<span class="type-body-dense break-words text-ink">{food.name}</span>
+		<span class="flex min-w-0 items-baseline text-ink-secondary">
+			{#if withBrand && food.brand}
+				<span class="type-label min-w-0 truncate">{food.brand}</span>
+				<span class="type-meta shrink-0 whitespace-pre">{` · ${macroLine(food)}`}</span>
+			{:else}
+				<span class="type-meta truncate">{macroLine(food)}</span>
+			{/if}
+		</span>
+	</span>
+	<span class="type-row-value shrink-0 text-ink">{formatKcal(food.calories)}</span>
+	{#if busy}
+		<LoaderCircle class="size-4 animate-spin text-ledger-accent" />
+	{/if}
+{/snippet}
 
 <!-- A ledger row: the food on the left (opens the picker), amount and unit fields, remove. -->
 <div class="flex min-h-15 min-w-0 items-center gap-2 border-b border-hairline py-2">
@@ -110,14 +195,74 @@
 			<Command.Root shouldFilter={false}>
 				<Command.Input placeholder={m.add_food_search_placeholder()} bind:value={foodQuery} />
 				<Command.List>
-					<Command.Empty>{m.recipe_form_no_foods()}</Command.Empty>
+					{#if showEmpty}
+						<Command.Empty forceMount>{m.recipe_form_no_foods()}</Command.Empty>
+					{/if}
 					<Command.Group>
 						{#each foodResults.value as food (food.id)}
-							<Command.Item value={food.id} onSelect={() => handleFoodChange(food.id)}>
-								{food.name}
+							<Command.Item
+								value={food.id}
+								disabled={blocked(null)}
+								onSelect={() => handleFoodChange(food.id)}
+							>
+								{@render option(food, true)}
 							</Command.Item>
 						{/each}
 					</Command.Group>
+					{#if external.swissLoading || swissOffered.length > 0}
+						<Command.Group heading={m.add_food_swiss_section()}>
+							{#if external.swissLoading}
+								<p class="type-label px-2 py-3 text-ink-secondary" aria-live="polite">
+									{m.add_food_swiss_searching()}
+								</p>
+							{:else}
+								{#each swissOffered as product (product.id)}
+									{@const pick = { kind: 'swiss', product } as const}
+									<Command.Item
+										value={pickKey(pick)}
+										disabled={blocked(pickKey(pick))}
+										aria-busy={adoptingKey === pickKey(pick)}
+										onSelect={() => adopt(pick)}
+									>
+										{@render option(product, false, adoptingKey === pickKey(pick))}
+									</Command.Item>
+								{/each}
+								<p class="type-label px-2 py-3 text-ink-secondary">
+									<NumText
+										text={m.add_food_swiss_source({ source: swissOffered[0]!.sourceName })}
+									/>
+									<a
+										href={swissOffered[0]!.sourceUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="font-medium text-ledger-accent hover:underline"
+										onkeydown={stopEnter}>naehrwertdaten.ch</a
+									>
+								</p>
+							{/if}
+						</Command.Group>
+					{/if}
+					{#if external.offLoading || external.off.length > 0}
+						<Command.Group heading={m.add_food_off_section()}>
+							{#if external.offLoading}
+								<p class="type-label px-2 py-3 text-ink-secondary" aria-live="polite">
+									{m.add_food_off_searching()}
+								</p>
+							{:else}
+								{#each external.off as product (product.barcode)}
+									{@const pick = { kind: 'off', product } as const}
+									<Command.Item
+										value={pickKey(pick)}
+										disabled={blocked(pickKey(pick))}
+										aria-busy={adoptingKey === pickKey(pick)}
+										onSelect={() => adopt(pick)}
+									>
+										{@render option(product, true, adoptingKey === pickKey(pick))}
+									</Command.Item>
+								{/each}
+							{/if}
+						</Command.Group>
+					{/if}
 				</Command.List>
 			</Command.Root>
 		</Popover.Content>
