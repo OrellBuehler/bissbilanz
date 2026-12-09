@@ -35,6 +35,8 @@ import com.bissbilanz.android.sync.AndroidLocalPhotoReader
 import com.bissbilanz.android.sync.AndroidPhotoLocalizer
 import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.android.tips.TipStore
+import com.bissbilanz.android.ui.AppLanguage
+import com.bissbilanz.android.ui.ContentLanguage
 import com.bissbilanz.android.ui.viewmodels.AddFoodViewModel
 import com.bissbilanz.android.ui.viewmodels.AiTasksViewModel
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
@@ -99,6 +101,7 @@ internal val appModule =
         single { PlainStorage(androidContext()) }
         single { DatabaseDriverFactory(androidContext()) }
         single { ConnectivityProvider(androidContext()) }
+        single { ContentLanguage { AppLanguage.contentLanguage(androidContext()) } }
         single<ErrorReporter> { SentryErrorReporter() }
         // Outlives every screen: the account downgrade must not be
         // cancelled halfway through by the user leaving Settings.
@@ -237,6 +240,6 @@ internal val appModule =
         viewModelOf(::SleepViewModel)
         viewModelOf(::RemindersViewModel)
         viewModelOf(::SettingsViewModel)
-        viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModelOf(::MigrationViewModel)
     }

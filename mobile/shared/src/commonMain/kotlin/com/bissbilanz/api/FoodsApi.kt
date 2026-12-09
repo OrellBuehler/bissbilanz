@@ -27,6 +27,7 @@ import com.bissbilanz.api.generated.model.OpenFoodFactsResponse
 import com.bissbilanz.api.generated.model.OpenFoodFactsSearchResponse
 import com.bissbilanz.api.generated.model.RecipeCreate
 import com.bissbilanz.api.generated.model.RecipeUpdate
+import com.bissbilanz.api.generated.model.SwissFoodSearchResponse
 import com.bissbilanz.util.encodePartialUpdate
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -310,6 +311,24 @@ interface FoodsApi : ApiTransport {
                 parameter("limit", limit)
             }
         return response.results
+    }
+
+    suspend fun searchSwissFoods(
+        query: String,
+        lang: String,
+    ): SwissFoodSearchResponse =
+        get("/api/swiss-foods/search") {
+            parameter("q", query)
+            parameter("lang", lang)
+        }
+
+    /** 201 for a new copy, 200 for the copy the user already has: either way the food to use. */
+    suspend fun saveSwissFood(
+        id: String,
+        lang: String,
+    ): Food {
+        val response: FoodResponse = post("/api/swiss-foods/$id/save", mapOf<String, String>()) { parameter("lang", lang) }
+        return response.food
     }
 
     suspend fun getFoodBrands(): List<FoodBrandStat> {

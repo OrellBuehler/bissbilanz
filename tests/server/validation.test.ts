@@ -196,6 +196,17 @@ describe('validation schemas', () => {
 		expect(preferencesUpdateSchema.safeParse({ customNutrientReferences: {} }).success).toBe(true);
 	});
 
+	test('preferencesUpdateSchema accepts the shown maximum of a custom reference', () => {
+		expect(
+			preferencesUpdateSchema.safeParse({ customNutrientReferences: { manganese: 230 } }).success
+		).toBe(true);
+		const over = preferencesUpdateSchema.safeParse({
+			customNutrientReferences: { manganese: 230.01 }
+		});
+		expect(over.success).toBe(false);
+		if (!over.success) expect(over.error.issues[0].message).toBe('At most 230');
+	});
+
 	test.each([
 		['an unknown key', { unobtainium: 5 }, 'unobtainium'],
 		['a negative value', { iron: -1 }, 'iron'],

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { adequacyRowLabel, adequacyVerdictLabel } from '../adequacy';
+import { adequacyRowLabel, adequacyVerdictLabel, referenceDependsOnSex } from '../adequacy';
+import { computeOmegaRatio } from '$lib/analytics/food-quality';
+import { nutrientReferenceTable } from '$lib/analytics/nutrient-reference-sets';
 
 const row = (overrides: Partial<Parameters<typeof adequacyRowLabel>[0]> = {}) => ({
 	verdict: 'likely_adequate' as const,
@@ -68,5 +70,26 @@ describe('adequacy row labels', () => {
 		] as const) {
 			expect(adequacyVerdictLabel(row({ verdict })).length, verdict).toBeGreaterThan(0);
 		}
+	});
+});
+
+describe('set-your-sex note', () => {
+	const days = [{ date: '2026-12-01', omega3: 1.5, omega6: 14, calories: 2000 }];
+	const omega = (sex: 'male' | 'female' | null, custom: Record<string, number> | null) => {
+		const r = computeOmegaRatio(days, sex, 0, nutrientReferenceTable('custom', custom));
+		return [r.omega3Adequacy, r.omega6Adequacy] as const;
+	};
+
+	it('shows while either omega row depends on the sex', () => {
+		expect(referenceDependsOnSex(...omega(null, null))).toBe(true);
+		const [omega3, omega6] = omega(null, { omega3: 2 });
+		expect(referenceDependsOnSex(omega3)).toBe(false);
+		expect(referenceDependsOnSex(omega3, omega6)).toBe(true);
+	});
+
+	it('is gone once the sex is set or both rows are custom', () => {
+		expect(referenceDependsOnSex(...omega('female', { omega3: 2 }))).toBe(false);
+		expect(referenceDependsOnSex(...omega(null, { omega3: 2, omega6: 14 }))).toBe(false);
+		expect(referenceDependsOnSex(null, undefined)).toBe(false);
 	});
 });

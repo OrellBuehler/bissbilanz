@@ -335,6 +335,19 @@ class EnhanceFoodsViewModelTest {
         }
 
     @Test
+    fun aServerThatSplitsTheCandidatesNeedsNoLookForBarcodeFoods() =
+        runTest {
+            coEvery { foodRepo.foodEnrichmentStatus() } returns
+                FoodEnrichmentStatusResponse(candidates = 0, job = null, barcodeCandidates = 0, swissCandidates = 0)
+            coEvery { foodRepo.hasBarcodeFoods() } returns false
+
+            showScreen()
+
+            assertTrue(viewModel.state.value.hasBarcodeFoods)
+            coVerify(exactly = 0) { foodRepo.hasBarcodeFoods() }
+        }
+
+    @Test
     fun stoppingCancelsTheRunAndRefreshesTheFoods() =
         runTest {
             coEvery { foodRepo.foodEnrichmentStatus() } returns running

@@ -22,7 +22,9 @@ export function nutrientReferenceSet(value: unknown): NutrientReferenceSet {
 
 export function customReferenceMax(nutrientKey: string): number | null {
 	const us = US_BY_KEY.get(nutrientKey);
-	return us ? Math.max(us.rdaMale, us.rdaFemale) * CUSTOM_REFERENCE_MAX_FACTOR : null;
+	if (!us) return null;
+	const max = Math.max(us.rdaMale, us.rdaFemale) * CUSTOM_REFERENCE_MAX_FACTOR;
+	return Math.round(max * 100) / 100;
 }
 
 export function customReferenceValue(nutrientKey: string, value: unknown): number | null {

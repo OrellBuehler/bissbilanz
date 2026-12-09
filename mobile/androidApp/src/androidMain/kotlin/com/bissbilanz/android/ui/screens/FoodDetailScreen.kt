@@ -68,6 +68,7 @@ import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.SectionHeader
 import com.bissbilanz.android.ui.components.SplitSegment
 import com.bissbilanz.android.ui.components.Stepper
+import com.bissbilanz.android.ui.components.SwissFoodAttribution
 import com.bissbilanz.android.ui.components.TopBarCloseAction
 import com.bissbilanz.android.ui.components.WhereUsedSheet
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
@@ -87,7 +88,9 @@ import com.bissbilanz.repository.FoodEnrichmentException
 import com.bissbilanz.repository.FoodMergeUnavailableException
 import com.bissbilanz.repository.FoodRepository
 import com.bissbilanz.repository.PreferencesRepository
+import com.bissbilanz.util.SWISS_SOURCE_URL
 import com.bissbilanz.util.formatAsInt
+import com.bissbilanz.util.isSwissSource
 import com.bissbilanz.util.mealForCurrentTime
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.launch
@@ -560,6 +563,17 @@ fun FoodDetailScreen(
                         ExtendedNutrientSections(food = f, visibleNutrients = visibleNutrients, servings = servings)
 
                         FoodQualityCard(f)
+
+                        if (isSwissSource(f.brand)) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            SwissFoodAttribution(
+                                stringResource(
+                                    R.string.food_search_swiss_values_from,
+                                    stringResource(R.string.food_search_swiss_source_name),
+                                ),
+                                SWISS_SOURCE_URL,
+                            )
+                        }
                     }
                 }
             }

@@ -69,17 +69,20 @@ import com.bissbilanz.android.ui.components.MealPickerMacros
 import com.bissbilanz.android.ui.components.MealPickerSheet
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
 import com.bissbilanz.android.ui.components.RecipeEditSheet
+import com.bissbilanz.android.ui.components.SwissFoodListItem
 import com.bissbilanz.android.ui.components.UnderlineTabs
 import com.bissbilanz.android.ui.components.ledgerMenuItemColors
 import com.bissbilanz.android.ui.components.macroLine
 import com.bissbilanz.android.ui.components.openFoodFactsSection
 import com.bissbilanz.android.ui.components.rememberJsonStateSaver
+import com.bissbilanz.android.ui.components.swissFoodsSection
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.android.ui.viewmodels.FoodPackageViewModel
 import com.bissbilanz.android.ui.viewmodels.FoodSearchViewModel
 import com.bissbilanz.android.ui.viewmodels.UiMessageSnackbar
+import com.bissbilanz.api.generated.model.SwissFoodProduct
 import com.bissbilanz.model.Food
 import com.bissbilanz.util.formatAsInt
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -109,12 +112,15 @@ fun FoodSearchScreen(
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
+    val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
+    val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = rememberHaptic()
     var foodToLog by rememberSaveable(stateSaver = rememberJsonStateSaver<Food>()) { mutableStateOf<Food?>(null) }
     var showCreateFoodSheet by rememberSaveable { mutableStateOf(false) }
+    var swissToAdd by rememberSaveable(stateSaver = rememberJsonStateSaver<SwissFoodProduct>()) { mutableStateOf<SwissFoodProduct?>(null) }
     var showCreateRecipeSheet by rememberSaveable { mutableStateOf(false) }
     var showCreateMenu by remember { mutableStateOf(false) }
     var foodToEditId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -174,6 +180,20 @@ fun FoodSearchScreen(
             onSaved = {
                 showCreateFoodSheet = false
                 viewModel.refresh()
+            },
+        )
+    }
+
+    // Saved only when the form is: the source stays its brand, which is how an adopted food keeps it.
+    swissToAdd?.let { product ->
+        FoodEditSheet(
+            foodId = null,
+            swissPrefill = product,
+            onDismiss = { swissToAdd = null },
+            onSaved = {
+                swissToAdd = null
+                viewModel.refresh()
+                viewModel.updateQuery(viewModel.query.value)
             },
         )
     }
@@ -330,9 +350,10 @@ fun FoodSearchScreen(
 
                 if (query.length >= 2) {
                     Spacer(modifier = Modifier.height(Dimens.HeaderGap - 2.dp))
-                    if (isSearching && searchResults.isEmpty() && offResults.isEmpty()) {
+                    val external = swissResults.isNotEmpty() || offResults.isNotEmpty()
+                    if (isSearching && searchResults.isEmpty() && !external) {
                         LedgerLoadingRow()
-                    } else if (!isSearching && searchResults.isEmpty() && offResults.isEmpty() && !isSearchingOff) {
+                    } else if (!isSearching && searchResults.isEmpty() && !external && !isSearchingOff && !isSearchingSwiss) {
                         PullableEmptyState(stringResource(R.string.food_search_no_results, query))
                     } else {
                         Box(modifier = Modifier.fillMaxWidth().height(2.dp)) {
@@ -340,6 +361,9 @@ fun FoodSearchScreen(
                         }
                         LazyColumn(state = searchListState, contentPadding = listPadding) {
                             foodRows(searchResults)
+                            swissFoodsSection(swissResults, isSearchingSwiss) { product ->
+                                SwissFoodListItem(product = product, onClick = { swissToAdd = product })
+                            }
                             // An Open Food Facts hit is copied into the user's database on
                             // tap and then opened like any own food, mirroring the scanner.
                             openFoodFactsSection(

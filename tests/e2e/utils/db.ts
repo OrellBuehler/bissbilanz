@@ -172,6 +172,24 @@ export async function listEntryNames(date: string) {
 	}
 }
 
+const FOOD_LONG_BRAND = '00000000-0000-4000-8000-000000000107';
+export const LONG_BRAND_FOOD_NAME = 'Wholemeal bread with sunflower and pumpkin seeds, toasted';
+
+export async function seedLongBrandFood() {
+	const client = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+	try {
+		await drizzle(client)
+			.insert(foods)
+			.values({
+				...food(FOOD_LONG_BRAND, LONG_BRAND_FOOD_NAME, 262, 9.6, 42, 5.4, 6.8),
+				brand: 'Swiss Food Composition Database, FSVO'
+			})
+			.onConflictDoNothing();
+	} finally {
+		await client.end();
+	}
+}
+
 const FOOD_CALCIUM = '00000000-0000-4000-8000-000000000106';
 
 // Two servings a day of a food carrying calcium, eaten at 08:00 UTC on each date.

@@ -1,9 +1,14 @@
 # Bissbilanz Food Package Crawler
 
 Offline tool that builds **`.bissbilanz` food packages** from public food sources. It is
-**not part of the SvelteKit app**, its build, or `bun run security` scope — nothing under
-`src/` imports it at runtime (tests import the app's package reader to prove the output is
-readable).
+**not part of the SvelteKit app** or its build — nothing under `src/` imports it at runtime
+(tests import the app's package reader to prove the output is readable). Its `bun.lock` is
+still scanned by Trivy in `bun run security`.
+
+`overrides.unzipper` lifts the `unzipper ^0.10` that `exceljs` 4.4.0 asks for to the patched
+0.12 line (CVE-2026-59972, Zip Slip in `Extract`; no patched 0.10 exists). `exceljs` only uses
+unzipper's `Parse` in its streaming reader; the BLV adapter reads with `xlsx.readFile`/`load`,
+which go through JSZip. Drop the override once `exceljs` depends on a patched unzipper.
 
 Each run writes **one big package per source** (never split), with the product photos embedded.
 Packages of 30k–100k foods and 0.5–2 GB are expected. The phone apps import these packages

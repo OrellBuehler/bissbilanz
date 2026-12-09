@@ -12,10 +12,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.db.SqlDriver
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.images.FoodImageUploader
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.OpenFoodFactsClient
 import com.bissbilanz.api.generated.model.Food
+import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.mode.AppModeManager
@@ -42,6 +44,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The edit sheet's save diffs the form against the food it was filled from, never against
@@ -180,6 +183,36 @@ class FoodEditSheetSaveTest {
         save { saved }
 
         assertEquals(listOf(emptyList()), queuedEdits().map { it.clearedKeys })
+        assertEquals(emptyList(), reported)
+    }
+
+    @Test
+    fun aSwissHitPrefillsTheFormWithItsSourceAndOnlySavingCreatesTheFood() {
+        var saved = false
+        composeTestRule.setContent {
+            BissbilanzTheme { FoodEditSheet(null, onDismiss = {}, onSaved = { saved = true }, swissPrefill = swissProduct()) }
+        }
+        composeTestRule.waitUntil(TIMEOUT_MS) { formShows("Apple, raw") }
+
+        assertTrue(formShows("Swiss Food Composition Database, FSVO"))
+        assertTrue(composeTestRule.onAllNodes(hasText("naehrwertdaten.ch", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(emptyList(), runBlocking { syncQueue.all() })
+
+        save { saved }
+
+        val created =
+            runBlocking { syncQueue.all() }
+                .map { it.operation }
+                .filterIsInstance<SyncOperation.CreateFood>()
+                .single()
+                .let { json.decodeFromString<FoodCreate>(it.body) }
+        assertEquals("Apple, raw", created.name)
+        assertEquals("Swiss Food Composition Database, FSVO", created.brand)
+        assertEquals(100.0, created.servingSize)
+        assertEquals(52.0, created.calories)
+        assertEquals(7.0, created.vitaminC)
+        assertEquals(119.0, created.potassium)
+        assertEquals(85.6, created.water)
         assertEquals(emptyList(), reported)
     }
 

@@ -3,6 +3,7 @@ package com.bissbilanz.android.ui.viewmodels
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.analytics.BudgetMacro
 import com.bissbilanz.android.R
+import com.bissbilanz.android.ui.swissProduct
 import com.bissbilanz.api.generated.model.Food
 import com.bissbilanz.api.generated.model.OpenFoodFactsProduct
 import com.bissbilanz.model.Entry
@@ -79,7 +80,8 @@ class AddFoodViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo, testDispatcher)
+    private fun viewModel() =
+        AddFoodViewModel(foodRepo, recipeRepo, entryRepo, prefsRepo, errorReporter, goalsRepo, { "en" }, testDispatcher)
 
     private fun testFood(id: String = "food-1") =
         Food(
@@ -204,6 +206,46 @@ class AddFoodViewModelTest {
 
             assertNull(resolved)
             assertEquals(UiMessage(R.string.food_search_off_add_failed), vm.snackbarMessage.value)
+        }
+
+    @Test
+    fun logFoodAlwaysAsksTheSwissDatabaseAndAdoptsAPickedHit() =
+        runTest {
+            coEvery { foodRepo.searchFoods("ap") } returns (1..5).map { testFood("food-$it") }
+            coEvery { foodRepo.searchSwissFoods("ap", any()) } returns listOf(swissProduct())
+            coEvery { foodRepo.adoptSwissFood("290", "en") } returns testFood("swiss")
+
+            val vm = viewModel()
+            vm.updateQuery("ap")
+            advanceUntilIdle()
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+
+            var resolved: Food? = null
+            vm.selectSwissProduct(vm.swissResults.value.single()) { resolved = it }
+            advanceUntilIdle()
+
+            assertEquals("swiss", resolved?.id)
+            assertEquals(emptyList(), vm.swissResults.value)
+            assertNull(vm.resolvingSwissId.value)
+        }
+
+    @Test
+    fun aQueryTypedOnTheRecipesTabAsksTheSwissDatabaseOnlyOnceAllFoodsShows() =
+        runTest {
+            coEvery { foodRepo.searchSwissFoods("rice", "en") } returns listOf(swissProduct())
+
+            val vm = viewModel()
+            vm.updateQuery("rice", swiss = false)
+            advanceUntilIdle()
+            coVerify(exactly = 0) { foodRepo.searchSwissFoods(any(), any()) }
+
+            vm.showSwissGroup()
+            advanceUntilIdle()
+            vm.showSwissGroup()
+            advanceUntilIdle()
+
+            assertEquals(listOf("290"), vm.swissResults.value.map { it.id })
+            coVerify(exactly = 1) { foodRepo.searchSwissFoods("rice", "en") }
         }
 
     @Test
