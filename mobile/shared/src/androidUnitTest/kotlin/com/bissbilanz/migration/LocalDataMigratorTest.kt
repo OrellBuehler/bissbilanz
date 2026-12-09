@@ -1,6 +1,7 @@
 package com.bissbilanz.migration
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.DayProperties
@@ -60,6 +61,13 @@ class LocalDataMigratorTest {
     private lateinit var syncQueue: SyncQueue
     private lateinit var migrator: LocalDataMigrator
     private val json = Json { ignoreUnknownKeys = true }
+    private val reported = mutableListOf<Throwable>()
+    private val reporter =
+        object : ErrorReporter {
+            override fun captureException(e: Throwable) {
+                reported += e
+            }
+        }
 
     private val queries get() = db.userDataDatabaseQueries
     private val cacheQueries get() = cacheDb.bissbilanzDatabaseQueries
@@ -86,7 +94,7 @@ class LocalDataMigratorTest {
         json,
         appMode,
         syncQueue,
-        NoopErrorReporter(),
+        reporter,
         LocalDataWiper(userDb, cacheDb, syncQueue),
         localPhotoReader,
     )
@@ -569,20 +577,22 @@ class LocalDataMigratorTest {
         runTest {
             insertPreferences()
             stubHappyApi()
-            val sent = slot<PreferencesUpdate>()
+            val sent = mutableListOf<PreferencesUpdate>()
             coEvery { api.updatePreferences(capture(sent)) } returns preferences()
 
             migrator.migrate()
 
-            assertNull(sent.captured.nutrientReferenceSet)
-            assertNull(sent.captured.customNutrientReferences)
-            val body = json.encodeToString(sent.captured)
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            val update = sent.single()
+            assertNull(update.nutrientReferenceSet)
+            assertNull(update.customNutrientReferences)
+            val body = json.encodeToString(update)
             assertFalse(body.contains("nutrientReferenceSet"))
             assertFalse(body.contains("customNutrientReferences"))
         }
 
     @Test
-    fun migrateSendsLocallyChosenReferenceValues() =
+    fun migrateSendsLocallyChosenReferenceValuesInAPatchOfTheirOwn() =
         runTest {
             queries.insertPreferences(
                 json.encodeToString(
@@ -593,13 +603,22 @@ class LocalDataMigratorTest {
                 ),
             )
             stubHappyApi()
-            val sent = slot<PreferencesUpdate>()
+            val sent = mutableListOf<PreferencesUpdate>()
             coEvery { api.updatePreferences(capture(sent)) } returns preferences()
 
             migrator.migrate()
 
-            assertEquals(PreferencesUpdate.NutrientReferenceSet.custom, sent.captured.nutrientReferenceSet)
-            assertEquals(mapOf("vitaminD" to 20.0, "iron" to 14.0), sent.captured.customNutrientReferences)
+            assertEquals(2, sent.size)
+            assertNull(sent[0].nutrientReferenceSet)
+            assertNull(sent[0].customNutrientReferences)
+            assertEquals(false, sent[0].showSupplementsWidget)
+            assertEquals(
+                PreferencesUpdate(
+                    nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.custom,
+                    customNutrientReferences = mapOf("vitaminD" to 20.0, "iron" to 14.0),
+                ),
+                sent[1],
+            )
         }
 
     @Test
@@ -614,29 +633,95 @@ class LocalDataMigratorTest {
                 ),
             )
             stubHappyApi()
-            val sent = slot<PreferencesUpdate>()
+            val sent = mutableListOf<PreferencesUpdate>()
             coEvery { api.updatePreferences(capture(sent)) } returns preferences()
 
             migrator.migrate()
 
-            assertEquals(PreferencesUpdate.NutrientReferenceSet.ch, sent.captured.nutrientReferenceSet)
-            assertEquals(mapOf("vitaminD" to 20.0), sent.captured.customNutrientReferences)
+            assertEquals(
+                PreferencesUpdate(
+                    nutrientReferenceSet = PreferencesUpdate.NutrientReferenceSet.ch,
+                    customNutrientReferences = mapOf("vitaminD" to 20.0),
+                ),
+                sent.last(),
+            )
         }
 
     @Test
-    fun migrateLeavesAReferenceSetThisBuildDoesNotKnowAndOnlyUnusableValuesOut() =
+    fun migrateSendsOnlyTheReferenceValuesThatWereSet() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(preferences().copy(nutrientReferenceSet = "CH", customNutrientReferences = mapOf("iron" to 14.0))),
+            )
+            stubHappyApi()
+            val sent = mutableListOf<PreferencesUpdate>()
+            coEvery { api.updatePreferences(capture(sent)) } returns preferences()
+
+            migrator.migrate()
+
+            assertEquals(PreferencesUpdate(customNutrientReferences = mapOf("iron" to 14.0)), sent.last())
+            assertFalse(json.encodeToString(sent.last()).contains("nutrientReferenceSet"))
+        }
+
+    @Test
+    fun migrateSendsNoReferencePatchForAnUnknownSetAndOnlyUnusableValues() =
         runTest {
             queries.insertPreferences(
                 json.encodeToString(preferences().copy(nutrientReferenceSet = "CH", customNutrientReferences = mapOf("iron" to -1.0))),
             )
             stubHappyApi()
-            val sent = slot<PreferencesUpdate>()
+            val sent = mutableListOf<PreferencesUpdate>()
             coEvery { api.updatePreferences(capture(sent)) } returns preferences()
 
             migrator.migrate()
 
-            assertNull(sent.captured.nutrientReferenceSet)
-            assertNull(sent.captured.customNutrientReferences)
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            val update = sent.single()
+            assertNull(update.nutrientReferenceSet)
+            assertNull(update.customNutrientReferences)
+        }
+
+    @Test
+    fun aServerWithoutReferenceValuesRefusingThemDoesNotFailTheSignIn() =
+        runTest {
+            queries.insertPreferences(
+                json.encodeToString(preferences().copy(nutrientReferenceSet = "ch", customNutrientReferences = mapOf("vitaminD" to 20.0))),
+            )
+            insertDayProperties()
+            stubHappyApi()
+            val refused = ApiException("PATCH /api/preferences failed: HTTP 400", statusCode = 400)
+            coEvery { api.updatePreferences(any()) } returns preferences() andThenThrows refused
+
+            migrator.migrate()
+
+            assertEquals(MigrationState.Completed, migrator.state.value)
+            assertEquals(AppMode.SYNCED, appMode.mode.value)
+            coVerifyOrder {
+                api.updatePreferences(any())
+                api.updatePreferences(any())
+                api.setDayProperties("2024-01-15", true)
+            }
+            assertEquals(refused, reported.single().cause)
+        }
+
+    @Test
+    fun anyOtherFailureOfTheReferencePatchStillFailsTheSignIn() =
+        runTest {
+            queries.insertPreferences(json.encodeToString(preferences().copy(nutrientReferenceSet = "ch")))
+            insertDayProperties()
+            stubHappyApi()
+            val failure = ApiException("PATCH /api/preferences failed: HTTP 503", statusCode = 503)
+            coEvery { api.updatePreferences(any()) } returns preferences() andThenThrows failure
+
+            migrator.migrate()
+
+            val state = migrator.state.value
+            assertIs<MigrationState.Failed>(state)
+            assertEquals(failure.message, state.message)
+            assertEquals(AppMode.LOCAL, appMode.mode.value)
+            coVerify(exactly = 2) { api.updatePreferences(any()) }
+            coVerify(exactly = 0) { api.setDayProperties(any(), any()) }
+            assertEquals(listOf<Throwable>(failure), reported)
         }
 
     // -------------------------------------------------------------------------------
