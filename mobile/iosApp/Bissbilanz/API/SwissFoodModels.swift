@@ -47,8 +47,8 @@ enum SwissFoodSource {
 
     /// Whether a food search asks the database: never in Local mode or
     /// offline, only for a query the server searches and only on the tab that
-    /// shows the group (All); then Log food always, the Foods tab only below
-    /// `catalogThreshold` own matches.
+    /// shows the group (All); then as `listsGroup` decides for the own foods
+    /// the search lists.
     static func shouldSearch(
         query: String,
         isLocalMode: Bool,
@@ -58,7 +58,14 @@ enum SwissFoodSource {
         ownMatches: Int
     ) -> Bool {
         guard !isLocalMode, isOnline, showsGroup, isSearchable(query) else { return false }
-        return isLogMode || ownMatches < catalogThreshold
+        return listsGroup(isLogMode: isLogMode, ownListed: ownMatches)
+    }
+
+    /// Whether the group goes under the own foods listed: always in Log food,
+    /// on the Foods tab only below `catalogThreshold` of them, so rows added
+    /// to the list after the database was asked hide it again.
+    static func listsGroup(isLogMode: Bool, ownListed: Int) -> Bool {
+        isLogMode || ownListed < catalogThreshold
     }
 
     /// The servings of the user's copy that hold the amount picked on the

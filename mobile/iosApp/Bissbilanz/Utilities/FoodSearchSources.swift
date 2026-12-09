@@ -1,49 +1,48 @@
 import Foundation
 import Observation
 
-/// The order of a food search: the user's own foods first (the store's rows at
-/// once, then the server's answer), then the Swiss Food Composition Database,
-/// then Open Food Facts.
+/// The order of a food search: the user's own foods first, then the Swiss Food
+/// Composition Database, then Open Food Facts.
 enum FoodSearchMerge {
-    /// The user's own foods of a search. Without the server's answer (offline,
-    /// an error, Local mode) the store's rows stand. With it, the server's rows
-    /// in its order (match tier, then similarity, so "Ei" leads a search for
-    /// "ei"), each one that still waits to upload (`backlog`) as this device
-    /// holds it (`stored`, else the store's row), and left out when the device
-    /// holds none: its delete waits to upload. Then the store's rows the server
-    /// cannot know yet (a temporary id, a queued write, an import the bulk
-    /// upload has not delivered), in the store's order: below the server's
-    /// rows, since the server could not rank them, and so the server's ranking
-    /// stays as it answered. Every other store row is dropped: the server no
-    /// longer has it (deleted or merged elsewhere) or it no longer matches
-    /// (edited elsewhere). Ids compare case-insensitively, as `pruneMissing`
-    /// does.
-    static func own(
-        device: [Food],
-        server: [Food]?,
-        backlog: FoodUploadBacklog,
-        stored: [Food] = []
-    ) -> [Food] {
-        guard let server else { return device }
+    /// The server's answer as a signed-in search lists it, in its order (match
+    /// tier, then similarity, so "Ei" leads a search for "ei"): a row with a
+    /// change still waiting to upload (`backlog`) as this device holds it
+    /// (`stored`), and left out when the device holds none: its delete waits
+    /// to upload. Ids compare case-insensitively, as `pruneMissing` does.
+    static func listed(_ server: [Food], backlog: FoodUploadBacklog, stored: [Food] = []) -> [Food] {
         var copies: [String: Food] = [:]
-        for food in device + stored {
+        for food in stored {
             copies[food.id.lowercased()] = food
         }
         var seen = Set<String>()
-        var merged: [Food] = []
-        for food in server {
-            let key = food.id.lowercased()
-            guard seen.insert(key).inserted else { continue }
+        var listed: [Food] = []
+        for food in server where seen.insert(food.id.lowercased()).inserted {
             if !backlog.awaitsUpload(food.id) {
-                merged.append(food)
-            } else if let copy = copies[key] {
-                merged.append(copy)
+                listed.append(food)
+            } else if let copy = copies[food.id.lowercased()] {
+                listed.append(copy)
             }
         }
-        for food in device where backlog.awaitsUpload(food.id) && seen.insert(food.id.lowercased()).inserted {
-            merged.append(food)
-        }
-        return merged
+        return listed
+    }
+
+    /// The store's rows a signed-in search adds below the server's: those
+    /// still waiting to upload when the store was read (`backlog`, judged by
+    /// the id the row had then, so a create that uploads while the server is
+    /// asked still counts), as the device holds them now (`current`: under the
+    /// server's id once that create uploaded, nil once deleted), unless the
+    /// list holds them already. In the store's order: the server could not
+    /// rank them.
+    static func waiting(
+        _ device: [Food],
+        listed: [Food],
+        backlog: FoodUploadBacklog,
+        current: (Food) -> Food?
+    ) -> [Food] {
+        var seen = Set(listed.map { $0.id.lowercased() })
+        return device.filter { backlog.awaitsUpload($0.id) }
+            .compactMap(current)
+            .filter { seen.insert($0.id.lowercased()).inserted }
     }
 
     /// The Swiss foods worth a row: none named like an own food listed above.
@@ -53,35 +52,76 @@ enum FoodSearchMerge {
     }
 }
 
-/// One search of the user's own foods. The server is asked at once, beside the
-/// store's scan rather than after it; the store's rows go to `show` as soon as
-/// they are read (instant, and all there is offline and in Local mode), and the
-/// server's answer, when there is one, is merged with them (`merge`, see
-/// `FoodSearchMerge.own`) into the result. Only the latest search counts: one
-/// that a newer `run` replaced, that was cancelled by more typing or whose
-/// query has left the field (`isCurrent`) shows nothing and answers nil, so a
-/// late answer never replaces the list of the query in the field.
+/// One search of the user's own foods. Signed in and online, the server's
+/// answer is the list (`listed`): it is asked at once and waits for no store
+/// scan, and until it answers the previous list stays up with the loading
+/// state. The store is read beside it (`device`) only for the rows the server
+/// cannot know yet (`waiting`), which go below the server's rows: with them
+/// when the scan ended first, else appended once it ends (`append`), so no row
+/// moves once shown. Offline and in Local mode (`server` nil, decided before
+/// the search starts) and when the server fails, the store's rows are the
+/// list. `list` runs once per search. Only the latest search writes: one that
+/// a newer `run` replaced, that more typing cancelled (which also stops its
+/// scan) or whose query left the field (`isCurrent`) shows nothing.
 @MainActor
 final class OwnFoodSearch {
     private var latest = 0
 
     func run(
-        device: @MainActor () async -> [Food],
-        server: @escaping @Sendable () async -> [Food]?,
+        server: (@Sendable () async -> [Food]?)?,
+        device: @escaping @Sendable () async -> [Food],
         isCurrent: @MainActor () -> Bool,
-        merge: @MainActor ([Food], [Food]) -> [Food],
-        show: @MainActor ([Food]) -> Void
-    ) async -> [Food]? {
+        listed: @MainActor ([Food]) -> [Food],
+        waiting: @MainActor (_ device: [Food], _ listed: [Food]) -> [Food],
+        list: @MainActor ([Food]) -> Void,
+        append: @MainActor ([Food]) -> Void
+    ) async {
         latest += 1
         let request = latest
-        async let answer = server()
-        let found = await device()
-        guard request == latest, !Task.isCancelled, isCurrent() else { return nil }
-        show(found)
-        let answered = await answer
-        guard request == latest, !Task.isCancelled, isCurrent() else { return nil }
-        guard let answered else { return found }
-        return merge(found, answered)
+        guard let server else {
+            let found = await device()
+            if isLatest(request, isCurrent) {
+                list(found)
+            }
+            return
+        }
+        let scan = OwnFoodScan()
+        async let scanned: Void = scan.read(device)
+        let answer = await server()
+        guard isLatest(request, isCurrent) else { return }
+        guard let answer else {
+            await scanned
+            if isLatest(request, isCurrent) {
+                list(scan.rows ?? [])
+            }
+            return
+        }
+        let rows = listed(answer)
+        if let found = scan.rows {
+            list(rows + waiting(found, rows))
+            return
+        }
+        list(rows)
+        await scanned
+        guard isLatest(request, isCurrent) else { return }
+        let added = waiting(scan.rows ?? [], rows)
+        if !added.isEmpty {
+            append(added)
+        }
+    }
+
+    private func isLatest(_ request: Int, _ isCurrent: @MainActor () -> Bool) -> Bool {
+        request == latest && !Task.isCancelled && isCurrent()
+    }
+}
+
+/// The store's rows of one search, once its scan has ended.
+@MainActor
+private final class OwnFoodScan {
+    private(set) var rows: [Food]?
+
+    func read(_ device: @Sendable () async -> [Food]) async {
+        rows = await device()
     }
 }
 
@@ -97,20 +137,10 @@ final class SwissFoodResults {
     /// The query `outcome` answers; nil once cleared.
     private(set) var query: String?
     private(set) var isLoading = false
-    /// The query the database was last asked for, until `clear`. Marked the
-    /// moment a search decides to ask (`markRequested`), before the task that
-    /// loads it first runs, so a search of the own foods asks once per query:
-    /// with the store's count of own matches or, when that held it back, the
-    /// server's.
-    @ObservationIgnored private(set) var requested: String?
     @ObservationIgnored private var latest = 0
 
     var products: [SwissFoodProduct] {
         outcome.products
-    }
-
-    func markRequested(_ query: String) {
-        requested = query
     }
 
     func load(for query: String, _ search: @MainActor () async -> SwissFoodSearchOutcome) async {
@@ -129,7 +159,6 @@ final class SwissFoodResults {
         latest += 1
         outcome = .absent
         query = nil
-        requested = nil
         isLoading = false
     }
 
