@@ -169,6 +169,10 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
 			`CLAUDE_MAX_WEB_FETCHES must be a whole number between 0 and ${CLAUDE_MAX_WEB_FETCHES_LIMIT}`
 		);
 	}
+	const swissFoods = env.SWISS_FOOD_DATABASE_ENABLED?.trim();
+	if (swissFoods && !/^(true|false)$/i.test(swissFoods)) {
+		problems.push('SWISS_FOOD_DATABASE_ENABLED must be true or false');
+	}
 	if (env.TEST_MODE === 'true') {
 		if (env.NODE_ENV === 'production') problems.push('TEST_MODE must not be enabled in production');
 		if (!env.TEST_AUTH_TOKEN?.trim())
@@ -262,6 +266,11 @@ export const config = {
 	},
 	fdc: {
 		apiKey: process.env.FDC_API_KEY?.trim() || undefined
+	},
+	// Swiss Food Composition Database: on unless switched off, which stops every
+	// call to its API as an outage would.
+	swissFoods: {
+		enabled: process.env.SWISS_FOOD_DATABASE_ENABLED?.trim().toLowerCase() !== 'false'
 	},
 	testMode: process.env.TEST_MODE === 'true',
 	testAuthToken: process.env.TEST_AUTH_TOKEN,

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/sveltekit';
 import { z } from 'zod';
+import { config } from '$lib/server/env';
 import { RateLimitError, noteRateLimited } from '$lib/server/errors';
 import { parseRetryAfter } from '$lib/server/openfoodfacts';
 import { rateLimit } from '$lib/server/rate-limit';
@@ -15,7 +16,7 @@ import {
 
 export const SWISS_API_BASE =
 	'https://api.webapp.prod.blv.foodcase-services.com/BLV_WebApp_WS/webresources/BLV-api';
-const USER_AGENT = 'Bissbilanz/1.0 (https://github.com/bissbilanz)';
+const USER_AGENT = 'Bissbilanz/1.0 (https://github.com/OrellBuehler/bissbilanz)';
 const REQUEST_TIMEOUT_MS = 10_000;
 // The API sorts matches by name; the full list of a short query stays a few
 // hundred small rows, which the caller ranks itself.
@@ -23,8 +24,9 @@ const LIST_LIMIT = 1000;
 const HOUR_MS = 60 * 60_000;
 // Every request this server sends, whoever caused it.
 const GLOBAL_REQUESTS_PER_HOUR = 2000;
-// After a 429, a 5xx or no answer, nothing is sent until the cooldown is over;
-// it doubles with every failure in a row.
+// After a 429, a 5xx, a 403, no answer or one it cannot read (not JSON, another
+// shape, a search that is gone), nothing is sent until the cooldown is over; it
+// doubles with every failure in a row. Switched off, the client stays in it.
 const BASE_COOLDOWN_MS = 15_000;
 const MAX_COOLDOWN_MS = 15 * 60_000;
 
@@ -55,7 +57,7 @@ export type SwissFoodClient = {
 	dbidForFood(foodId: number, signal?: AbortSignal): Promise<number | null>;
 };
 
-type ClientOptions = { fetch?: typeof fetch; now?: () => number };
+type ClientOptions = { fetch?: typeof fetch; now?: () => number; enabled?: boolean };
 
 const versionSchema = z.object({ versiontext: z.string().min(1) });
 const dbidSchema = z.union([z.number().int(), z.array(z.number().int()).min(1)]);
@@ -63,6 +65,7 @@ const dbidSchema = z.union([z.number().int(), z.array(z.number().int()).min(1)])
 export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodClient {
 	const doFetch = options.fetch ?? ((input, init) => fetch(input, init));
 	const now = options.now ?? Date.now;
+	const enabled = () => options.enabled ?? config.swissFoods.enabled;
 	let blockedUntil = 0;
 	let failures = 0;
 	const reported = new Set<string>();
@@ -74,6 +77,11 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 		blockedUntil = Math.max(blockedUntil, now() + Math.max(backoff, requested));
 	}
 
+	const answered = <T>(value: T): T => {
+		failures = 0;
+		return value;
+	};
+
 	function reportOnce(signature: string, report: () => void) {
 		if (reported.has(signature)) return;
 		reported.add(signature);
@@ -81,7 +89,7 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 	}
 
 	async function request(path: string, signal?: AbortSignal): Promise<unknown> {
-		if (now() < blockedUntil) throw new SwissFoodDatabaseError('unavailable');
+		if (!enabled() || now() < blockedUntil) throw new SwissFoodDatabaseError('unavailable');
 		try {
 			rateLimit('swiss-food-api', GLOBAL_REQUESTS_PER_HOUR, HOUR_MS);
 		} catch (error) {
@@ -109,13 +117,13 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 			throw new SwissFoodDatabaseError('unavailable');
 		}
 
-		if (response.status === 404) {
-			failures = 0;
-			return null;
-		}
+		if (response.status === 404) return null;
 		if (!response.ok) {
-			if (response.status === 429 || response.status >= 500) {
+			const throttled = response.status === 429 || response.status >= 500;
+			if (throttled || response.status === 403) {
 				coolDown(parseRetryAfter(response.headers.get('retry-after')));
+			}
+			if (throttled) {
 				Sentry.addBreadcrumb({
 					category: 'swiss-foods',
 					level: 'warning',
@@ -134,11 +142,10 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 		}
 
 		try {
-			const body = await response.json();
-			failures = 0;
-			return body;
+			return await response.json();
 		} catch (error) {
 			if (signal?.aborted) throw error;
+			coolDown(null);
 			reportOnce('json', () =>
 				Sentry.captureException(error, { tags: { job: 'swiss-foods' }, extra: { path } })
 			);
@@ -150,6 +157,7 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 		error.issues.slice(0, 5).map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.code}`);
 
 	function drift(path: string, issues: string[]): never {
+		coolDown(null);
 		reportOnce(`drift:${path.split('?')[0]?.replace(/\d+/g, ':id')}:${issues.join('|')}`, () =>
 			Sentry.captureMessage('Swiss Food Composition Database answered in an unexpected shape', {
 				level: 'warning',
@@ -190,6 +198,7 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 			const body = await request(path, signal);
 			// No match is an empty list; a 404 means the search itself is gone.
 			if (body === null) {
+				coolDown(null);
 				reportOnce('status:404:/foods', () =>
 					Sentry.captureException(
 						new Error('Swiss Food Composition Database answered 404 to a search'),
@@ -198,25 +207,25 @@ export function createSwissFoodClient(options: ClientOptions = {}): SwissFoodCli
 				);
 				throw new SwissFoodDatabaseError('unavailable');
 			}
-			return toSearchHits(listRows(body, path));
+			return answered(toSearchHits(listRows(body, path)));
 		},
 		async foodDetail(dbid, lang, signal) {
 			const path = `/food/${dbid}?lang=${lang}`;
 			const body = await request(path, signal);
-			return body === null ? null : mapSwissDetail(parse(swissDetailSchema, body, path));
+			return answered(body === null ? null : mapSwissDetail(parse(swissDetailSchema, body, path)));
 		},
 		async dbVersion(signal) {
 			const path = '/versiondb';
 			const body = await request(path, signal);
 			if (body === null) throw new SwissFoodDatabaseError('unavailable');
-			return parse(versionSchema, body, path).versiontext.trim();
+			return answered(parse(versionSchema, body, path).versiontext.trim());
 		},
 		async dbidForFood(foodId, signal) {
 			const path = `/fooddbid/${foodId}`;
 			const body = await request(path, signal);
-			if (body === null) return null;
+			if (body === null) return answered(null);
 			const dbid = parse(dbidSchema, body, path);
-			return Array.isArray(dbid) ? dbid[0]! : dbid;
+			return answered(Array.isArray(dbid) ? dbid[0]! : dbid);
 		}
 	};
 }
