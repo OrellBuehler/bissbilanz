@@ -72,8 +72,8 @@ private struct SettingsAccountStatusRows: View {
     }
 }
 
-/// Reference intakes for the nutrient-gap analytics differ by sex; the "why"
-/// sits under the group.
+/// The biological sex (reference intakes differ by sex; the "why" sits under
+/// its label) and the reference values the nutrient insights compare with.
 struct SettingsBiologicalSexSection: View {
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Binding var preferences: Preferences
@@ -87,12 +87,18 @@ struct SettingsBiologicalSexSection: View {
     }
 
     var body: some View {
-        LedgerFormSection(L10n.ledgerSettingsProfile, footer: L10n.biologicalSexHint, endsOnRow: true) {
-            LedgerChoiceRow(L10n.biologicalSex, selection: biologicalSexBinding, valueLabel: valueLabel) {
+        LedgerFormSection(L10n.ledgerSettingsProfile, endsOnRow: true) {
+            LedgerChoiceRow(
+                L10n.biologicalSex,
+                supportingText: L10n.biologicalSexHint,
+                selection: biologicalSexBinding,
+                valueLabel: valueLabel
+            ) {
                 Text(L10n.biologicalSexNotSet).tag("")
                 Text(L10n.biologicalSexMale).tag("male")
                 Text(L10n.biologicalSexFemale).tag("female")
             }
+            SettingsNutrientReferenceRows(preferences: $preferences)
         }
     }
 

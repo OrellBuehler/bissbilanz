@@ -40,4 +40,15 @@ struct MacroFormatTests {
         #expect(MacroFormat.nutrient(2001, locale: german) == "2001")
         #expect(MacroFormat.kcal(2001.4) == "2001")
     }
+
+    @Test("Grams keep one decimal under 10 and none from 10, as the web's formatGrams")
+    func grams() {
+        #expect(MacroFormat.grams(1.187_317_2, locale: english) == "1.2")
+        #expect(MacroFormat.grams(1.187_317_2, locale: german) == "1,2")
+        #expect(MacroFormat.grams(2, locale: english) == "2")
+        #expect(MacroFormat.grams(9.96, locale: english) == "10")
+        #expect(MacroFormat.grams(10.4, locale: english) == "10")
+        #expect(MacroFormat.grams(23.7, locale: german) == "24")
+        #expect(MacroFormat.grams(0.04, locale: english) == "0")
+    }
 }

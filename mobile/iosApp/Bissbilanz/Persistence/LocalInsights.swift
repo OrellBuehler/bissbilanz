@@ -35,6 +35,8 @@ enum LocalInsights {
         startDate: String,
         endDate: String,
         biologicalSex: String?,
+        nutrientReferenceSet: String? = nil,
+        customNutrientReferences: [String: Double]? = nil,
         timeZoneId: String = TimeZone.current.identifier
     ) -> InsightsBundle? {
         // dayDistance answers .max for a date it cannot parse.
@@ -65,7 +67,7 @@ enum LocalInsights {
         let recipes = recipeInputs(context: context)
 
         return InsightsComputerKt.computeInsights(
-            input: InsightsComputerKt.defaultInsightsInput(
+            input: InsightsComputerKt.defaultInsightsInputWithReferences(
                 entries: entries,
                 foods: foodInputs(context: context),
                 recipes: recipes,
@@ -86,7 +88,9 @@ enum LocalInsights {
                 timeZoneId: timeZoneId,
                 endDate: endDate,
                 rangeDays: Int32(rangeDays),
-                biologicalSex: biologicalSex
+                biologicalSex: biologicalSex,
+                nutrientReferenceSet: nutrientReferenceSet,
+                customNutrientReferences: NutrientReferenceValues.boxed(customNutrientReferences)
             )
         )
     }

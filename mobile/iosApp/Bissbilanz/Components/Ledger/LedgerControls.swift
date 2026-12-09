@@ -125,6 +125,7 @@ extension View {
 /// The chrome of an outlined field, usable around any input.
 struct LedgerFieldChrome<Content: View>: View {
     var systemImage: String?
+    var stroke: Color = Ledger.ink
     @ViewBuilder let content: Content
 
     @Environment(\.controlSize) private var controlSize
@@ -153,7 +154,7 @@ struct LedgerFieldChrome<Content: View>: View {
         .background(Ledger.ground, in: RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Ledger.Radius.control, style: .continuous)
-                .strokeBorder(Ledger.ink, lineWidth: Ledger.Metric.rule)
+                .strokeBorder(stroke, lineWidth: Ledger.Metric.rule)
         }
     }
 }

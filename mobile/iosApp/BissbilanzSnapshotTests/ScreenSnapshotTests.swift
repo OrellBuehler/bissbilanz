@@ -66,6 +66,18 @@ extension SnapshotTests {
             try await snapshotScreen(locale: .de, styles: [.light], whole: true) { SettingsView() }
         }
 
+        @Test func referenceValues() async throws {
+            try await snapshotScreen { ReferenceValueRowsHost() }
+        }
+
+        @Test func referenceEditor() async throws {
+            try await snapshotScreen(whole: true) { ReferenceEditorHost() }
+        }
+
+        @Test func referenceEditorGerman() async throws {
+            try await snapshotScreen(locale: .de, styles: [.light]) { ReferenceEditorHost() }
+        }
+
         /// A fresh seeded app per image, so nothing one render changed carries
         /// over into the next.
         private func snapshotScreen<Content: View>(
@@ -113,5 +125,49 @@ private struct LogFoodSheetHost: View {
                 }
                 .ledgerSheet()
             }
+    }
+}
+
+private struct ReferenceValueRowsHost: View {
+    @State private var swiss = ReferenceValueRowsHost.preferences(set: "ch", custom: nil)
+    @State private var custom = ReferenceValueRowsHost.preferences(
+        set: "custom",
+        custom: ["sodium": 1500, "vitaminD": 20, "iron": 0]
+    )
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SettingsMetric.groupGap) {
+                LedgerFormSection(L10n.ledgerSettingsProfile, endsOnRow: true) {
+                    SettingsNutrientReferenceRows(preferences: $swiss)
+                }
+                LedgerFormSection(L10n.ledgerSettingsProfile, endsOnRow: true) {
+                    SettingsNutrientReferenceRows(preferences: $custom)
+                }
+            }
+            .padding(.horizontal, Ledger.Metric.screenPadding)
+            .padding(.top, 8)
+        }
+        .ledgerScreenBackground()
+    }
+
+    nonisolated static func preferences(set: String, custom: [String: Double]?) -> Preferences {
+        var preferences = Preferences.defaults
+        preferences.nutrientReferenceSet = set
+        preferences.customNutrientReferences = custom
+        return preferences
+    }
+}
+
+private struct ReferenceEditorHost: View {
+    @State private var preferences = ReferenceValueRowsHost.preferences(set: "custom", custom: ["sodium": 1500])
+
+    var body: some View {
+        NutrientReferenceEditor(
+            preferences: $preferences,
+            draft: NutrientReferenceDraft(
+                texts: ["vitaminC": "120", "vitaminD": "2000", "sodium": "1500", "copper": "0.5"]
+            )
+        )
     }
 }

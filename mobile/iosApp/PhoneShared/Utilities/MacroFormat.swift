@@ -54,6 +54,10 @@ enum MacroFormat {
         decimal(value == value.rounded() ? String(Int(value)) : String(value), locale: locale)
     }
 
+    static func grams(_ value: Double, locale: Locale = DateFormatting.numberLocale) -> String {
+        editable(abs(value) < 10 ? (value * 10).rounded() / 10 : value.rounded(), locale: locale)
+    }
+
     /// `text`, formatted with a point, with the locale's decimal separator.
     private static func decimal(_ text: String, locale: Locale) -> String {
         let separator = locale.decimalSeparator ?? "."

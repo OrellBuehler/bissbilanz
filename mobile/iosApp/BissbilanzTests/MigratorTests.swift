@@ -49,6 +49,16 @@ struct MigratorTests {
         try harness.context.save()
     }
 
+    private static let preferencesJSON = """
+    {"preferences": {
+        "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
+        "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
+        "showSleepWidget": true,
+        "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
+        "favoriteMealAssignmentMode": "time_based", "visibleNutrients": []
+    }}
+    """
+
     private func stubAllCreates(_ harness: RepositoryHarness) {
         harness.stub("POST", "/api/foods", json: """
         {"food": {
@@ -75,15 +85,7 @@ struct MigratorTests {
         {"log": {"supplementId": "s-server", "date": "2026-06-01", "takenAt": "2026-06-01T08:00:00Z", "entryIds": []}}
         """)
         harness.stub("POST", "/api/goals", json: "{}")
-        harness.stub("PATCH", "/api/preferences", json: """
-        {"preferences": {
-            "showChartWidget": true, "showFavoritesWidget": true, "showSupplementsWidget": true,
-            "showWeightWidget": true, "showMealBreakdownWidget": true, "showTopFoodsWidget": true,
-            "showSleepWidget": true,
-            "widgetOrder": [], "startPage": "dashboard", "favoriteTapAction": "instant",
-            "favoriteMealAssignmentMode": "time_based", "visibleNutrients": []
-        }}
-        """)
+        harness.stub("PATCH", "/api/preferences", json: Self.preferencesJSON)
         harness.stub("PUT", "/api/day-properties", json: """
         {"properties": {"date": "2026-06-01", "isFastingDay": true}}
         """)
@@ -212,6 +214,110 @@ struct MigratorTests {
         let body = try #require(harness.recordedBodies("PATCH", "/api/preferences").first)
         let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(sent["todayHeroFigure"] as? String == "budget")
+    }
+
+    @Test("First sign-in sends the reference values only when they were set on the device")
+    func preferencesUploadSendsNutrientReferencesOnlyWhenSet() throws {
+        var chosen = Preferences.defaults
+        chosen.nutrientReferenceSet = "custom"
+        chosen.customNutrientReferences = ["sodium": 1500, "iron": -1, "unknownKey": 5, "vitaminC": 1_000_000]
+        let update = try #require(LocalDataMigrator.referencesUpdate(from: chosen))
+        #expect(update.nutrientReferenceSet == "custom")
+        #expect(update.customNutrientReferences == .some(["sodium": 1500]))
+        let main = try #require(
+            JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(LocalDataMigrator.preferencesUpdate(from: chosen))
+            ) as? [String: Any]
+        )
+        #expect(main["nutrientReferenceSet"] == nil)
+        #expect(main["customNutrientReferences"] == nil)
+
+        #expect(LocalDataMigrator.referencesUpdate(from: .defaults) == nil)
+
+        var unknown = Preferences.defaults
+        unknown.nutrientReferenceSet = "CH"
+        unknown.customNutrientReferences = ["iron": 0]
+        #expect(LocalDataMigrator.referencesUpdate(from: unknown) == nil)
+
+        var customOnly = Preferences.defaults
+        customOnly.customNutrientReferences = ["iron": 12]
+        let values = try #require(LocalDataMigrator.referencesUpdate(from: customOnly))
+        #expect(values.nutrientReferenceSet == nil)
+        #expect(values.customNutrientReferences == .some(["iron": 12]))
+    }
+
+    @Test("The migration sends the device's reference values in a PATCH after the other preferences")
+    func migrateUploadsNutrientReferences() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        preferences.nutrientReferenceSet = "ch"
+        preferences.customNutrientReferences = ["vitaminD": 20]
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let bodies = harness.recordedBodies("PATCH", "/api/preferences")
+        #expect(bodies.count == 2)
+        let main = try #require(JSONSerialization.jsonObject(with: bodies[0]) as? [String: Any])
+        #expect(main["nutrientReferenceSet"] == nil)
+        #expect(main["customNutrientReferences"] == nil)
+        #expect(main["startPage"] != nil)
+        let sent = try #require(JSONSerialization.jsonObject(with: bodies[1]) as? [String: Any])
+        #expect(Set(sent.keys) == ["nutrientReferenceSet", "customNutrientReferences"])
+        #expect(sent["nutrientReferenceSet"] as? String == "ch")
+        #expect(sent["customNutrientReferences"] as? [String: Double] == ["vitaminD": 20])
+    }
+
+    @Test("A server that rejects the reference values does not fail the migration")
+    func migrateSurvivesRejectedNutrientReferences() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        try seedLocalData(harness)
+        var preferences = Preferences.defaults
+        preferences.nutrientReferenceSet = "custom"
+        preferences.customNutrientReferences = ["sodium": 1500]
+        for row in try harness.context.fetch(FetchDescriptor<LocalPreferences>()) {
+            harness.context.delete(row)
+        }
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+        let rejection = #"{"error": "Unrecognized key(s) in object: 'nutrientReferenceSet'"}"#
+        harness.stubSequence("PATCH", "/api/preferences", [
+            (status: 200, json: Self.preferencesJSON, headers: [:]),
+            (status: 400, json: rejection, headers: [:]),
+        ])
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        #expect(harness.appMode.mode == .synced)
+        #expect(harness.recordedBodies("PATCH", "/api/preferences").count == 2)
+        #expect(harness.recordedRequests.last == "PUT /api/day-properties")
+    }
+
+    @Test("Any other failure of the reference values PATCH still fails the migration")
+    func migrateFailsOnReferenceServerError() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        var preferences = Preferences.defaults
+        preferences.nutrientReferenceSet = "ch"
+        harness.context.insert(LocalPreferences(preferences: preferences))
+        try harness.context.save()
+        stubAllCreates(harness)
+        harness.stubSequence("PATCH", "/api/preferences", [
+            (status: 200, json: Self.preferencesJSON, headers: [:]),
+            (status: 500, json: #"{"error": "boom"}"#, headers: [:]),
+        ])
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state != .completed)
+        #expect(harness.appMode.mode == .local)
     }
 
     @Test("Non-temp leftovers are normalized to temp ids and uploaded")

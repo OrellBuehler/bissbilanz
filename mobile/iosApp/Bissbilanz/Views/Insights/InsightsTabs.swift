@@ -8,10 +8,11 @@ struct NutritionInsightsTab: View {
     let bundle: InsightsBundle
     /// The selected range; a card says when its data covers a different period.
     let rangeDays: Int
+    let references: NutrientReferenceBasis
 
     var body: some View {
         NOVAScoreCard(result: bundle.nova)
-        OmegaRatioCard(result: bundle.omega)
+        OmegaRatioCard(result: bundle.omega, references: references)
         DIIScoreCard(result: bundle.dii)
         TEFCard(result: bundle.tef)
         ProteinDistributionCard(result: bundle.proteinDistribution)
@@ -26,6 +27,7 @@ struct NutritionInsightsTab: View {
 struct WeightInsightsTab: View {
     let bundle: InsightsBundle
     let rangeDays: Int
+    let references: NutrientReferenceBasis
 
     var body: some View {
         AdaptiveTDEECard(result: bundle.tdee, rangeDays: rangeDays)
@@ -35,7 +37,12 @@ struct WeightInsightsTab: View {
         CaloricLagCard(result: bundle.caloricLag, rangeDays: rangeDays)
         MacroImpactCard(correlations: bundle.macroImpact, rangeDays: rangeDays)
         MealTimingWeightCard(summary: bundle.mealTiming)
-        NutrientAdequacyCard(items: bundle.nutrientAdequacy, days: Int(bundle.nutrientAdequacyDays))
+        NutrientAdequacyCard(
+            items: bundle.nutrientAdequacy,
+            days: Int(bundle.nutrientAdequacyDays),
+            references: references,
+            biologicalSex: bundle.biologicalSex
+        )
     }
 }
 

@@ -79,6 +79,8 @@ struct Preferences: Codable, Equatable {
     /// string read through `TodayHeroFigure(stored:)`. Nil on a cached row or
     /// an older server that predates it, which reads as `remaining`.
     var todayHeroFigure: String? = nil
+    var nutrientReferenceSet: String? = nil
+    var customNutrientReferences: [String: Double]? = nil
 
     static let aiTaskProcessorAssistant = "assistant"
     static let aiTaskProcessorDevice = "device"
@@ -130,7 +132,9 @@ struct Preferences: Codable, Equatable {
         aiTaskProcessor: aiTaskProcessorAssistant,
         aiTaskAutoLog: false,
         aiTaskProcessorKind: nil,
-        todayHeroFigure: nil
+        todayHeroFigure: nil,
+        nutrientReferenceSet: nil,
+        customNutrientReferences: nil
     )
 }
 
@@ -143,6 +147,48 @@ enum TodayHeroFigure: String, CaseIterable, Sendable {
 
     init(stored: String?) {
         self = stored.flatMap(Self.init(rawValue:)) ?? .remaining
+    }
+}
+
+enum NutrientReferenceSet: String, CaseIterable, Sendable {
+    case us
+    case ch
+    case custom
+
+    init(stored: String?) {
+        self = stored.flatMap(Self.init(rawValue:)) ?? .us
+    }
+}
+
+struct LenientNumberMap: Decodable {
+    let values: [String: Double]
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+
+        init(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue _: Int) {
+            return nil
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        var values: [String: Double] = [:]
+        for key in container.allKeys {
+            if let value = try? container.decode(Double.self, forKey: key), value.isFinite {
+                values[key.stringValue] = value
+            }
+        }
+        self.values = values
+    }
+
+    static func decode<K: CodingKey>(_ container: KeyedDecodingContainer<K>, forKey key: K) -> [String: Double]? {
+        (try? container.decodeIfPresent(LenientNumberMap.self, forKey: key))?.values
     }
 }
 
@@ -161,6 +207,7 @@ extension Preferences {
         case visibleNutrients, biologicalSex, locale, timeZone, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, aiTaskProcessorKind, todayHeroFigure
+        case nutrientReferenceSet, customNutrientReferences
     }
 
     init(from decoder: Decoder) throws {
@@ -198,6 +245,8 @@ extension Preferences {
         aiTaskAutoLog = try container.decodeIfPresent(Bool.self, forKey: .aiTaskAutoLog) ?? false
         aiTaskProcessorKind = try container.decodeIfPresent(String.self, forKey: .aiTaskProcessorKind)
         todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
+        nutrientReferenceSet = try? container.decodeIfPresent(String.self, forKey: .nutrientReferenceSet)
+        customNutrientReferences = LenientNumberMap.decode(container, forKey: .customNutrientReferences)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -230,6 +279,8 @@ extension Preferences {
         try container.encode(aiTaskAutoLog, forKey: .aiTaskAutoLog)
         try container.encodeIfPresent(aiTaskProcessorKind, forKey: .aiTaskProcessorKind)
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
+        try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
+        try container.encodeIfPresent(customNutrientReferences, forKey: .customNutrientReferences)
     }
 }
 
@@ -340,6 +391,8 @@ struct PreferencesUpdate: Codable {
     var aiTaskProcessor: String?
     var aiTaskAutoLog: Bool?
     var todayHeroFigure: String?
+    var nutrientReferenceSet: String?
+    var customNutrientReferences: [String: Double]??
 }
 
 /// Declared in an extension so the memberwise initializer survives.
@@ -353,6 +406,7 @@ extension PreferencesUpdate {
         case visibleNutrients, biologicalSex, locale, timeZone, favoriteMealTimeframes, waterGoalMl
         case activityGoalAdjustment, activityCreditPercent
         case aiTaskProcessor, aiTaskAutoLog, todayHeroFigure
+        case nutrientReferenceSet, customNutrientReferences
     }
 
     init(from decoder: Decoder) throws {
@@ -388,6 +442,11 @@ extension PreferencesUpdate {
         aiTaskProcessor = try container.decodeIfPresent(String.self, forKey: .aiTaskProcessor)
         aiTaskAutoLog = try container.decodeIfPresent(Bool.self, forKey: .aiTaskAutoLog)
         todayHeroFigure = try container.decodeIfPresent(String.self, forKey: .todayHeroFigure)
+        nutrientReferenceSet = try container.decodeIfPresent(String.self, forKey: .nutrientReferenceSet)
+        customNutrientReferences = try container.decodeNullable(
+            [String: Double].self,
+            forKey: .customNutrientReferences
+        )
     }
 
     func encode(to encoder: Encoder) throws {
@@ -420,6 +479,8 @@ extension PreferencesUpdate {
         try container.encodeIfPresent(aiTaskProcessor, forKey: .aiTaskProcessor)
         try container.encodeIfPresent(aiTaskAutoLog, forKey: .aiTaskAutoLog)
         try container.encodeIfPresent(todayHeroFigure, forKey: .todayHeroFigure)
+        try container.encodeIfPresent(nutrientReferenceSet, forKey: .nutrientReferenceSet)
+        try container.encodeNullable(customNutrientReferences, forKey: .customNutrientReferences)
     }
 }
 

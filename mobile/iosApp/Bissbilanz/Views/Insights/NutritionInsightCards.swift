@@ -130,6 +130,7 @@ private struct NOVASplit: View {
 /// itself is not judged, with its sources.
 struct OmegaRatioCard: View {
     let result: OmegaResult
+    let references: NutrientReferenceBasis
 
     /// Below the normal threshold but at or above the rough floor: shown as a rough estimate.
     private var isRough: Bool {
@@ -151,7 +152,7 @@ struct OmegaRatioCard: View {
                     message: L10n.insightsNeedsOmegaDays(Int(GeneratedAnalyticsConstantsKt.INSIGHT_ROUGH_MIN_DAYS))
                 )
             } else {
-                OmegaRatioBody(result: result)
+                OmegaRatioBody(result: result, references: references)
                 if isRough { InsightRoughNote(text: L10n.insightsRoughDays(Int(result.sampleSize))) }
             }
         }
@@ -161,11 +162,19 @@ struct OmegaRatioCard: View {
 
 private struct OmegaRatioBody: View {
     let result: OmegaResult
+    let references: NutrientReferenceBasis
+
+    private var sources: String {
+        switch references.set {
+        case .us: L10n.insightsOmegaSources
+        case .ch: L10n.ledgerInsightsOmegaSourcesCh
+        case .custom: L10n.ledgerInsightsOmegaSourcesCustom
+        }
+    }
 
     /// Only while the biological sex is unset do the two references differ.
     private var sexUnknown: Bool {
-        guard let omega3 = result.omega3Adequacy else { return false }
-        return omega3.targetLow != omega3.targetHigh
+        NutrientAdequacyText.dependsOnSex(result.omega3Adequacy, result.omega6Adequacy)
     }
 
     var body: some View {
@@ -176,10 +185,20 @@ private struct OmegaRatioBody: View {
             )
             VStack(alignment: .leading, spacing: 0) {
                 if let omega3 = result.omega3Adequacy {
-                    OmegaAdequacyRow(label: L10n.nutrientOmega3, intake: result.avgOmega3, adequacy: omega3)
+                    OmegaAdequacyRow(
+                        label: L10n.nutrientOmega3,
+                        intake: result.avgOmega3,
+                        adequacy: omega3,
+                        isCustom: references.source(of: "omega3") == .custom
+                    )
                 }
                 if let omega6 = result.omega6Adequacy {
-                    OmegaAdequacyRow(label: L10n.nutrientOmega6, intake: result.avgOmega6, adequacy: omega6)
+                    OmegaAdequacyRow(
+                        label: L10n.nutrientOmega6,
+                        intake: result.avgOmega6,
+                        adequacy: omega6,
+                        isCustom: references.source(of: "omega6") == .custom
+                    )
                 }
             }
             .ledgerHidingLastDivider()
@@ -188,7 +207,7 @@ private struct OmegaRatioBody: View {
             }
             InsightFootnote(text: L10n.insightsOmegaNote)
             InsightFootnote(text: L10n.insightsOmegaLimitation)
-            Text(L10n.insightsOmegaSources)
+            Text(sources)
                 .ledgerType(.caption)
                 .foregroundStyle(Ledger.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -205,16 +224,26 @@ private struct OmegaAdequacyRow: View {
     let label: String
     let intake: Double
     let adequacy: AdequacyAssessment
+    let isCustom: Bool
+
+    private var amount: String {
+        if adequacy.targetLow != adequacy.targetHigh {
+            return "\(MacroFormat.grams(adequacy.targetLow))\u{2013}\(MacroFormat.grams(adequacy.targetHigh)) g"
+        }
+        return "\(MacroFormat.grams(adequacy.target)) g"
+    }
 
     private var reference: String {
-        if adequacy.targetLow != adequacy.targetHigh {
-            return "\(MacroFormat.editable(adequacy.targetLow))\u{2013}\(MacroFormat.editable(adequacy.targetHigh)) g"
-        }
-        return "\(MacroFormat.editable(adequacy.target)) g"
+        isCustom ? L10n.ledgerInsightsReferenceCustom(amount) : L10n.insightsOmegaReference(amount)
     }
 
     private var verdictLabel: String {
-        switch adequacy.verdict {
+        if isCustom {
+            return adequacy.verdict == "likely_adequate"
+                ? L10n.ledgerInsightsAdequacyMeetsCustom
+                : L10n.ledgerInsightsAdequacyBelowCustom
+        }
+        return switch adequacy.verdict {
         case "likely_adequate": L10n.insightsAdequacyLikelyAdequate
         case "depends_on_sex": L10n.insightsAdequacyDependsOnSex
         default: L10n.insightsAdequacyNoConclusion
@@ -232,7 +261,7 @@ private struct OmegaAdequacyRow: View {
     var body: some View {
         InsightBarRow(
             label: label,
-            suffix: L10n.insightsOmegaReference(reference),
+            suffix: reference,
             value: L10n.insightsGramsPerDay(intake.rounded1),
             progress: min(max(adequacy.pct / 100, 0), 1),
             tint: adequacy.verdict == "no_conclusion" ? Ledger.tertiary : Ledger.ink,
