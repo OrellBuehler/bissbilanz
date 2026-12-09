@@ -84,6 +84,7 @@ import com.bissbilanz.model.Recipe
 import com.bissbilanz.util.asFood
 import com.bissbilanz.util.formatAsInt
 import com.bissbilanz.util.mealTypes
+import com.bissbilanz.util.swissServings
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import com.bissbilanz.util.toNutrientDoubles
 import kotlinx.datetime.LocalDate
@@ -702,7 +703,7 @@ private fun SearchResults(
                     // A Swiss hit becomes one of the user's foods only when it is added.
                     swissFoodsSection(swissResults, isSearchingSwiss) { product ->
                         SwissPick(product, picker, resolvingId = resolvingSwissId) { servings ->
-                            viewModel.selectSwissProduct(product) { food -> picker.log.food(food, servings) }
+                            viewModel.selectSwissProduct(product) { food -> picker.log.food(food, swissServings(servings, product, food)) }
                         }
                     }
                     openFoodFactsSection(
