@@ -84,7 +84,9 @@ jobs:
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
 
+      # A hang fails here, which still uploads the images, instead of the job.
       - name: Compare against the recorded snapshots
+        timeout-minutes: 60
         env:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '1'
