@@ -210,4 +210,18 @@ enum SwissFoodFailure: Error, Equatable {
         if let apiError = error as? APIError, case .decodingError = apiError { return false }
         return !ErrorReporter.isExpectedFailureReason(ErrorReporter.reason(for: error))
     }
+
+    /// What to tell the user about an adoption that failed, after it left a breadcrumb and, when
+    /// nothing explains it, a warning.
+    static func adoptionMessage(for error: Error) -> String {
+        let reason = ErrorReporter.reason(for: error)
+        ErrorReporter.addBreadcrumb("Swiss food adoption failed", category: "swiss-foods", data: ["reason": reason])
+        if needsReport(error) {
+            ErrorReporter.captureWarning("Swiss food adoption failed", context: ["reason": reason])
+        }
+        if let failure = error as? SwissFoodFailure, failure == .deletePending {
+            return L10n.swissFoodsDeletePending
+        }
+        return L10n.swissFoodsAddFailed
+    }
 }

@@ -1288,15 +1288,7 @@ struct FoodSearchView: View {
         do {
             food = try await foodRepository.adoptSwissFood(product)
         } catch {
-            let reason = ErrorReporter.reason(for: error)
-            ErrorReporter.addBreadcrumb("Swiss food adoption failed", category: "swiss-foods", data: ["reason": reason])
-            if SwissFoodFailure.needsReport(error) {
-                ErrorReporter.captureWarning("Swiss food adoption failed", context: ["reason": reason])
-            }
-            if let failure = error as? SwissFoodFailure, failure == .deletePending {
-                return L10n.swissFoodsDeletePending
-            }
-            return L10n.swissFoodsAddFailed
+            return SwissFoodFailure.adoptionMessage(for: error)
         }
         swissFoodAdopted(food)
         do {

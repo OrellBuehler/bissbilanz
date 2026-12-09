@@ -126,13 +126,17 @@ struct FoodDetailView: View {
             mergeTarget = nil
         }) {
             NavigationStack {
-                FoodPicker(onPicked: { picked in mergeTarget = picked }, excludingIds: [food?.id ?? foodId])
-                    .ledgerToolbarItems {
-                        Button(L10n.close) { showMergePicker = false }
-                            .buttonStyle(.ledgerQuiet)
-                    } trailing: {
-                        EmptyView()
-                    }
+                FoodPicker(
+                    onPicked: { picked in mergeTarget = picked },
+                    excludingIds: [food?.id ?? foodId],
+                    allowsOpenFoodFacts: false
+                )
+                .ledgerToolbarItems {
+                    Button(L10n.close) { showMergePicker = false }
+                        .buttonStyle(.ledgerQuiet)
+                } trailing: {
+                    EmptyView()
+                }
             }
             .ledgerSheet()
         }
