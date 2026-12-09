@@ -24,7 +24,9 @@ final class OfflineURLProtocol: URLProtocol {
 
 /// The app's object graph as `BissbilanzApp` builds it, in Local mode on an
 /// in-memory store seeded with the store screenshot demo data, with the clock
-/// pinned to `SnapshotEnvironment.now`.
+/// pinned to `SnapshotEnvironment.now`. A screen that only an account shows
+/// runs in Synced mode on the same store, its few server answers given by
+/// `urlProtocol`.
 @MainActor
 final class SnapshotApp {
     /// Kept for the whole run: a debounced write still pending when a test
@@ -64,7 +66,11 @@ final class SnapshotApp {
     private let chatStore: ChatStore
     private let logLauncher = LogFoodLauncher()
 
-    init(locale: AppLocale = .en) throws {
+    init(
+        locale: AppLocale = .en,
+        mode: AppMode = .local,
+        urlProtocol: URLProtocol.Type = OfflineURLProtocol.self
+    ) throws {
         AppClock.pinned = SnapshotEnvironment.now
         L10n.currentLocale = locale
         TipSettings.isEnabled = false
@@ -85,7 +91,7 @@ final class SnapshotApp {
             throw CocoaError(.featureUnsupported)
         }
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [OfflineURLProtocol.self]
+        configuration.protocolClasses = [urlProtocol]
         let session = URLSession(configuration: configuration)
         let baseURL = "https://snapshot.invalid"
         authManager = AuthManager(
@@ -96,7 +102,7 @@ final class SnapshotApp {
         )
         api = BissbilanzAPI(baseURL: baseURL, authManager: authManager, session: session, updateGate: updateGate)
         appMode = AppModeManager(defaults: defaults)
-        appMode.setMode(.local)
+        appMode.setMode(mode)
         syncManager = SyncManager(context: context, api: api, appMode: appMode, connectivity: connectivity)
         syncManager.autoDrain = false
         bulkUploadManager = BulkUploadManager(

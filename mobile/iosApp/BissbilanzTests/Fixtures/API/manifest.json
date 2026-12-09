@@ -907,6 +907,18 @@
 				}
 			]
 		},
+		"SwissFoodSearchResponse": {
+			"enumVariants": [],
+			"full": "SwissFoodSearchResponse.full.json",
+			"minimal": "SwissFoodSearchResponse.minimal.json",
+			"operations": [
+				{
+					"method": "GET",
+					"operationId": "searchSwissFoods",
+					"path": "/api/swiss-foods/search"
+				}
+			]
+		},
 		"TopFoodsResponse": {
 			"enumVariants": [],
 			"full": "TopFoodsResponse.full.json",
