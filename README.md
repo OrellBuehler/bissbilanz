@@ -204,6 +204,11 @@ app's bundle id) together. Unset, the server sends nothing and logs that once at
 widgets still fetch the day themselves on their own refresh. Deploy the server before the iOS
 build that registers widgets.
 
+The Swiss Food Composition Database (naehrwertdaten.ch) needs no key and is on by default. Set
+`SWISS_FOOD_DATABASE_ENABLED=false` and restart to stop every call to its API without a new
+release: searches, Enhance Foods and the AI tools then treat it as unavailable and answer from the
+server's cache where they can.
+
 Android:
 
 ```bash

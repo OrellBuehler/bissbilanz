@@ -3,11 +3,13 @@ import type { SwissSearchHit } from '$lib/server/schema';
 
 const h = vi.hoisted(() => ({
 	captureException: vi.fn(),
+	captureMessage: vi.fn(),
 	addBreadcrumb: vi.fn()
 }));
 
 vi.mock('@sentry/sveltekit', () => ({
 	captureException: h.captureException,
+	captureMessage: h.captureMessage,
 	addBreadcrumb: h.addBreadcrumb
 }));
 vi.mock('$lib/server/db', () => ({ getDB: vi.fn() }));
@@ -22,6 +24,7 @@ const {
 	swissLang,
 	toSwissFoodProduct
 } = await import('$lib/server/swiss-foods');
+const { createSwissFoodClient } = await import('$lib/server/swiss-foods/client');
 type Stored = import('$lib/server/swiss-foods').StoredSwissFood;
 type Store = import('$lib/server/swiss-foods/store').SwissFoodStore;
 type Search = import('$lib/server/swiss-foods/store').StoredSwissSearch;
@@ -570,6 +573,73 @@ describe('get', () => {
 		await expect(service.get(2, 'de', { userId })).rejects.toMatchObject({
 			reason: 'unavailable'
 		});
+	});
+});
+
+describe('switched off', () => {
+	function switchedOff() {
+		const fetch = vi.fn();
+		const memory = memoryStore();
+		const client = createSwissFoodClient({
+			fetch: fetch as unknown as typeof globalThis.fetch,
+			now: () => clock,
+			enabled: false
+		});
+		const service = createSwissFoodService({ client, store: memory.store, now: () => clock });
+		return { fetch, service, ...memory, userId: nextUser() };
+	}
+
+	const cache = (memory: ReturnType<typeof switchedOff>, fetchedAt: Date) => {
+		memory.searches.set('de:apfel', {
+			query: 'apfel',
+			lang: 'de',
+			results: [hit(1, 'Apfel, roh')],
+			dbVersion: 'V 7.1',
+			fetchedAt
+		});
+		memory.foods.set('de:1', {
+			...record(1, 'Apfel, roh'),
+			lang: 'de',
+			dbVersion: 'V 7.1',
+			fetchedAt
+		});
+	};
+
+	const backgroundWork = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	test('nothing cached: no request at all, no results, flagged unavailable, nothing reported', async () => {
+		const { fetch, service, userId } = switchedOff();
+		expect(await service.search('apfel', 'de', { userId })).toEqual({
+			foods: [],
+			unavailable: true
+		});
+		expect(await service.hits('apfel', 'de', { userId })).toEqual({ hits: [], unavailable: true });
+		await expect(service.get(1, 'de', { userId })).rejects.toMatchObject({
+			reason: 'unavailable'
+		});
+		await backgroundWork();
+		expect(fetch).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
+		expect(h.captureMessage).not.toHaveBeenCalled();
+	});
+
+	test('the cache still answers: a stale entry is served and flagged, as during an outage', async () => {
+		const memory = switchedOff();
+		const { fetch, service, userId } = memory;
+		cache(memory, new Date(clock - SWISS_CACHE_TTL_MS));
+		const stale = await service.search('apfel', 'de', { userId });
+		expect(stale.foods.map((food) => food.name)).toEqual(['Apfel, roh']);
+		expect(stale.unavailable).toBe(true);
+		expect(await service.get(1, 'de', { userId })).toMatchObject({ foodId: 1, lang: 'de' });
+
+		cache(memory, new Date(clock));
+		expect(await service.search('apfel', 'de', { userId })).toMatchObject({
+			foods: [{ foodId: 1 }],
+			unavailable: false
+		});
+		await backgroundWork();
+		expect(fetch).not.toHaveBeenCalled();
+		expect(h.captureException).not.toHaveBeenCalled();
 	});
 });
 

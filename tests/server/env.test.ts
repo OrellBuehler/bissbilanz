@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { parseDatabaseConfig, validateEnv } from '../../src/lib/server/env';
 
 describe('parseDatabaseConfig', () => {
@@ -142,5 +142,39 @@ describe('validateEnv', () => {
 				'APNS_BUNDLE_ID must be the iOS app bundle id, such as com.example.app'
 			]);
 		});
+	});
+
+	describe('Swiss Food Composition Database switch', () => {
+		test.each(['', ' ', 'true', 'false', 'FALSE', ' True '])('accepts %j', (value) => {
+			expect(validateEnv({ ...validEnv, SWISS_FOOD_DATABASE_ENABLED: value })).toEqual([]);
+		});
+
+		test.each(['0', 'off', 'no', 'disabled'])('rejects %j instead of staying on', (value) => {
+			expect(validateEnv({ ...validEnv, SWISS_FOOD_DATABASE_ENABLED: value })).toEqual([
+				'SWISS_FOOD_DATABASE_ENABLED must be true or false'
+			]);
+		});
+	});
+});
+
+describe('Swiss Food Composition Database config', () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.resetModules();
+	});
+
+	const enabledWith = async (value: string | undefined) => {
+		vi.resetModules();
+		vi.stubEnv('SWISS_FOOD_DATABASE_ENABLED', value);
+		const { config } = await import('../../src/lib/server/env');
+		return config.swissFoods.enabled;
+	};
+
+	test('on unless set to false', async () => {
+		expect(await enabledWith(undefined)).toBe(true);
+		expect(await enabledWith('')).toBe(true);
+		expect(await enabledWith('true')).toBe(true);
+		expect(await enabledWith('false')).toBe(false);
+		expect(await enabledWith(' FALSE ')).toBe(false);
 	});
 });
