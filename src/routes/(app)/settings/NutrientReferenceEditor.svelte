@@ -7,6 +7,7 @@
 	import { toast } from 'svelte-sonner';
 	import * as Sentry from '@sentry/sveltekit';
 	import { RDA_VALUES } from '$lib/analytics/rda';
+	import { NIACIN_KEY } from '$lib/analytics/niacin-equivalents';
 	import {
 		customReferenceMax,
 		customReferencesPayload,
@@ -38,6 +39,9 @@
 		const def = NUTRIENT_BY_KEY.get(key);
 		return def ? nutrientName(def) : fallback;
 	};
+
+	const unitOf = (entry: { nutrientKey: string; unit: string }) =>
+		entry.nutrientKey === NIACIN_KEY ? `${entry.unit} NE` : entry.unit;
 
 	const savedCount = $derived(
 		Object.values(storedCustomReferences(saved)).filter((value) => value !== null).length
@@ -113,7 +117,7 @@
 			<FieldRow
 				id={`custom-reference-${entry.nutrientKey}`}
 				label={name(entry.nutrientKey, entry.label)}
-				unit={entry.unit}
+				unit={unitOf(entry)}
 				hint={entry.per1000Kcal === null
 					? undefined
 					: m.ledger_settings_custom_references_per_energy({
@@ -142,7 +146,7 @@
 						m.ledger_settings_custom_references_invalid({
 							name: name(invalid.nutrientKey, invalid.label),
 							max,
-							unit: invalid.unit
+							unit: unitOf(invalid)
 						})}
 					value={customReferenceMax(invalid.nutrientKey) ?? 0}
 				/>

@@ -2414,7 +2414,7 @@ export interface components {
 			 * @enum {string}
 			 */
 			nutrientReferenceSet?: 'us' | 'ch' | 'custom';
-			/** @description The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Replaces the whole stored map; null clears it. The map is kept when another set is chosen. */
+			/** @description The user's own reference values, used while nutrientReferenceSet is 'custom': nutrient key (a key of the reference table, e.g. 'vitaminD', 'iron', 'fiber') to a positive amount in that nutrient's unit (g, mg or µg, as the nutrient gaps report names it), the same for both sexes, at most 100 times the larger US value. Niacin (vitaminB3) is an amount of niacin equivalents (mg NE), compared with the intake estimated as niacin plus protein in g / 6. Replaces the whole stored map; null clears it. The map is kept when another set is chosen. */
 			customNutrientReferences?: {
 				[key: string]: number;
 			} | null;
@@ -3610,7 +3610,7 @@ export interface components {
 			todayHeroFigure?: string;
 			/** @description The micronutrient reference values: 'us' (US Dietary Reference Intakes), 'ch' (Swiss FSVO values, US where none) or 'custom' (customNutrientReferences, US where none). The server always sends it; treat an absent or unknown value as 'us'. */
 			nutrientReferenceSet?: string;
-			/** @description The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom'. Kept while another set is chosen. Ignore keys you do not know. */
+			/** @description The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom' (niacin, vitaminB3, in mg of niacin equivalents). Kept while another set is chosen. Ignore keys you do not know. */
 			customNutrientReferences?: {
 				[key: string]: number;
 			} | null;
@@ -4116,7 +4116,12 @@ export interface components {
 			key: string;
 			label: string;
 			unit: string;
+			/** @description The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake. */
 			avgIntake: number;
+			/** @description Present only where pct, verdict and deficitPerDay were computed from an estimate instead of avgIntake: for niacin (vitaminB3), the mean estimated niacin equivalents (NE) per measured day, in unit (niacin + protein in g / 6). Both reference tables are in niacin equivalents. A day with no niacin data is not measured, whatever its protein. topContributors still rank foods by preformed niacin. */
+			assessedIntake?: number;
+			/** @description What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one. */
+			intakeBasis?: string;
 			daysMeasured: number;
 			coverageAvg: number;
 			target: number;

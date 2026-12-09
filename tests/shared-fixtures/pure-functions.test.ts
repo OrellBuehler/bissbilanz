@@ -17,6 +17,7 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import { referenceIntake } from '$lib/analytics/niacin-equivalents';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
 	customReferencesPayload,
@@ -132,6 +133,8 @@ function run(c: FixtureCase): unknown {
 			return customReferencesPayload(i.values, i.sex);
 		case 'sodiumCeilingMg':
 			return sodiumCeilingMg(i.set, i.custom);
+		case 'referenceIntake':
+			return referenceIntake(i.nutrientKey, i.amount, i.protein);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}

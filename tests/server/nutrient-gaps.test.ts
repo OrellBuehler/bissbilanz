@@ -148,6 +148,127 @@ describe('buildNutrientGapReport', () => {
 		expect(report.daysLogged).toBe(0);
 	});
 
+	describe('niacin equivalents', () => {
+		const niacin = (value: number | null, protein: number, overrides = {}) =>
+			entry('2026-02-01', { vitaminB3: value }, { protein, ...overrides });
+
+		test('judges niacin as niacin plus a sixth of the protein, keeping the logged niacin', () => {
+			const report = build([niacin(14, 90)]);
+			expect(rowFor(report, 'vitaminB3')).toMatchObject({
+				avgIntake: 14,
+				assessedIntake: 29,
+				intakeBasis: 'niacin_equivalents',
+				target: 16,
+				verdict: 'likely_adequate',
+				deficitPerDay: 0
+			});
+			expect(rowFor(report, 'vitaminB3')?.pct).toBeCloseTo((29 / 16) * 100, 9);
+		});
+
+		test('the same niacin alone would have been uncertain', () => {
+			const report = build([niacin(14, 0)]);
+			expect(rowFor(report, 'vitaminB3')).toMatchObject({
+				avgIntake: 14,
+				assessedIntake: 14,
+				verdict: 'uncertain',
+				deficitPerDay: 2
+			});
+		});
+
+		test('a low niacin and protein intake is still likely inadequate, by the estimate', () => {
+			const report = build([niacin(5, 12)]);
+			expect(rowFor(report, 'vitaminB3')).toMatchObject({
+				assessedIntake: 7,
+				verdict: 'likely_inadequate',
+				deficitPerDay: 9
+			});
+		});
+
+		test('adds the protein of every entry of the day', () => {
+			const report = build([
+				niacin(5, 20),
+				niacin(5, 40, { foodId: 'food-2', foodName: 'Chicken' })
+			]);
+			expect(rowFor(report, 'vitaminB3')).toMatchObject({ avgIntake: 10, assessedIntake: 20 });
+		});
+
+		test('averages the estimate over the measured days only', () => {
+			const report = build([
+				entry('2026-02-01', { vitaminB3: 10 }, { protein: 60 }),
+				entry('2026-02-02', { vitaminB3: null }, { protein: 120 }),
+				entry('2026-02-03', { vitaminB3: 4 }, { protein: 0 })
+			]);
+			const row = rowFor(report, 'vitaminB3');
+			expect(row?.daysMeasured).toBe(2);
+			expect(row?.avgIntake).toBe(7);
+			expect(row?.assessedIntake).toBe(12);
+		});
+
+		test('no niacin data at all stays no_data, however much protein was eaten', () => {
+			const report = build([niacin(null, 150)]);
+			expect(rowFor(report, 'vitaminB3')).toBeUndefined();
+			expect(report.unmeasured.find((row) => row.key === 'vitaminB3')?.reason).toBe('no_data');
+		});
+
+		test('a day with too little niacin coverage stays low_coverage, however much protein', () => {
+			const report = build([
+				niacin(6, 10),
+				niacin(null, 140, { foodId: 'food-2', foodName: 'Steak', calories: 1500 })
+			]);
+			expect(rowFor(report, 'vitaminB3')).toBeUndefined();
+			expect(report.unmeasured.find((row) => row.key === 'vitaminB3')?.reason).toBe('low_coverage');
+		});
+
+		test('compares niacin with the Swiss value scaled by the energy eaten', () => {
+			const report = build([niacin(5, 60, { calories: 2000 })], { referenceSet: 'ch' });
+			const row = rowFor(report, 'vitaminB3');
+			expect(row?.target).toBeCloseTo(13.3888, 9);
+			expect(row).toMatchObject({
+				assessedIntake: 15,
+				referenceSet: 'ch',
+				verdict: 'likely_adequate'
+			});
+		});
+
+		test('compares a custom niacin value with the same estimate', () => {
+			const report = build([niacin(10, 60)], {
+				referenceSet: 'custom',
+				customReferences: { vitaminB3: 20 }
+			});
+			expect(rowFor(report, 'vitaminB3')).toMatchObject({
+				avgIntake: 10,
+				assessedIntake: 20,
+				intakeBasis: 'niacin_equivalents',
+				target: 20,
+				referenceSet: 'custom',
+				verdict: 'likely_adequate',
+				deficitPerDay: 0
+			});
+			expect(rowFor(report, 'vitaminB3')?.pct).toBeCloseTo(100, 9);
+		});
+
+		test('ranks the contributors by the preformed niacin they supplied', () => {
+			const report = build([
+				niacin(2, 80, { foodName: 'Chicken' }),
+				niacin(6, 5, { foodId: 'food-2', foodName: 'Peanuts' })
+			]);
+			const contributors = rowFor(report, 'vitaminB3')?.topContributors ?? [];
+			expect(contributors.map((c) => c.name)).toEqual(['Peanuts', 'Chicken']);
+			expect(contributors[0].totalAmount).toBe(6);
+		});
+
+		test('leaves every other row without an estimate', () => {
+			const report = build([niacin(14, 90)]);
+			const iron = entry('2026-02-01', { iron: 9 }, { protein: 90 });
+			const other = rowFor(build([iron]), 'iron');
+			expect(other).toBeDefined();
+			expect(other).not.toHaveProperty('assessedIntake');
+			expect(other).not.toHaveProperty('intakeBasis');
+			expect(other?.avgIntake).toBe(9);
+			expect(report.nutrients.filter((row) => 'intakeBasis' in row)).toHaveLength(1);
+		});
+	});
+
 	describe('reference sets', () => {
 		test('defaults to the US table and names it on the report and every row', () => {
 			const report = build([entry('2026-02-01', { vitaminC: 80 })]);

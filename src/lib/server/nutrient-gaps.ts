@@ -7,6 +7,11 @@ import {
 } from '$lib/analytics/nutrient-reference';
 import type { ReferenceType } from '$lib/analytics/constants.generated';
 import {
+	NIACIN_EQUIVALENTS_BASIS,
+	NIACIN_KEY,
+	referenceIntake
+} from '$lib/analytics/niacin-equivalents';
+import {
 	nutrientReferenceSet,
 	nutrientReferenceTable,
 	type NutrientReferenceSet
@@ -35,7 +40,11 @@ export type NutrientGapRow = {
 	key: string;
 	label: string;
 	unit: string;
+	/** The mean amount logged. Niacin is preformed niacin; the verdict used `assessedIntake`. */
 	avgIntake: number;
+	/** Set where the verdict, `pct` and `deficitPerDay` come from an estimate rather than `avgIntake`. */
+	assessedIntake?: number;
+	intakeBasis?: typeof NIACIN_EQUIVALENTS_BASIS;
 	daysMeasured: number;
 	coverageAvg: number;
 	target: number;
@@ -157,11 +166,12 @@ const toDailyAggregates = (entries: RdaNutrientEntry[]) =>
 		entries.map((entry) => ({
 			date: entry.date,
 			calories: entry.calories,
+			protein: entry.protein,
 			...entry.nutrients
 		})) as unknown as ({ date: string; calories: number } & Partial<
 			Record<string, number | null>
 		>)[],
-		RDA_VALUES.map((rda) => rda.nutrientKey)
+		[...RDA_VALUES.map((rda) => rda.nutrientKey), 'protein']
 	);
 
 export function buildNutrientGapReport(args: {
@@ -188,16 +198,21 @@ export function buildNutrientGapReport(args: {
 		// Fiber is a non-null core macro, so it is never gated: every logged day carries it.
 		const gated = key === 'fiber';
 		const measured: number[] = [];
+		const assessedDays: number[] = [];
 		const coverages: number[] = [];
 		let seenAny = false;
 
 		for (const day of days) {
 			const value = day.values[key];
+			const assessed = referenceIntake(key, value, day.values.protein ?? 0);
 			const coverage = day.coverage[key] ?? 0;
-			if (typeof value !== 'number') continue;
+			if (typeof value !== 'number' || assessed === null) continue;
 			seenAny = true;
 			coverages.push(coverage);
-			if (gated || coverage >= minCoverage) measured.push(value);
+			if (gated || coverage >= minCoverage) {
+				measured.push(value);
+				assessedDays.push(assessed);
+			}
 		}
 
 		const coverageAvg = mean(coverages);
@@ -213,14 +228,15 @@ export function buildNutrientGapReport(args: {
 		}
 
 		const avgIntake = mean(measured);
+		const assessedIntake = mean(assessedDays);
 		const override = goalOverrideFor(key, goals);
 
 		let assessment;
 		let referenceSource: 'iom' | 'user_goal';
 		if (override !== null) {
 			const type: ReferenceType = key === 'sodium' ? 'cdrr' : 'ai';
-			const verdict = verdictFor(avgIntake, { target: override, ear: null, type });
-			const pct = override > 0 ? (avgIntake / override) * 100 : 0;
+			const verdict = verdictFor(assessedIntake, { target: override, ear: null, type });
+			const pct = override > 0 ? (assessedIntake / override) * 100 : 0;
 			assessment = {
 				verdict,
 				pct,
@@ -233,7 +249,7 @@ export function buildNutrientGapReport(args: {
 			};
 			referenceSource = 'user_goal';
 		} else {
-			assessment = assessAdequacy(rda, avgIntake, sex, avgCalories);
+			assessment = assessAdequacy(rda, assessedIntake, sex, avgCalories);
 			referenceSource = 'iom';
 		}
 		const rowSet = referenceSource === 'user_goal' ? null : rda.source;
@@ -241,14 +257,15 @@ export function buildNutrientGapReport(args: {
 		// A ceiling is missed by going over it, everything else by falling short.
 		const deficitPerDay =
 			assessment.type === 'cdrr'
-				? Math.max(0, avgIntake - assessment.target)
-				: Math.max(0, assessment.target - avgIntake);
+				? Math.max(0, assessedIntake - assessment.target)
+				: Math.max(0, assessment.target - assessedIntake);
 
 		nutrients.push({
 			key,
 			label: rda.label,
 			unit: rda.unit,
 			avgIntake,
+			...(key === NIACIN_KEY && { assessedIntake, intakeBasis: NIACIN_EQUIVALENTS_BASIS }),
 			daysMeasured: measured.length,
 			coverageAvg,
 			target: assessment.target,

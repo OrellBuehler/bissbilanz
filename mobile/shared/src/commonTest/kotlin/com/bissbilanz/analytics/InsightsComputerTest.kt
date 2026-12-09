@@ -284,6 +284,7 @@ class InsightsComputerTest {
         assertEquals(
             setOf("vitaminC", "vitaminD", "vitaminE", "sodium", "omega3", "omega6", "fiber"),
             items.map { it.rda.nutrientKey }.toSet(),
+            "niacin joins the card only with the niacin equivalents rule (referenceIntake in tests/fixtures/shared/nutrient-references.json)",
         )
 
         val fiber = items.first { it.rda.nutrientKey == "fiber" }

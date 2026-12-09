@@ -26,7 +26,7 @@ import kotlinx.serialization.encoding.*
  * @param key
  * @param label
  * @param unit
- * @param avgIntake
+ * @param avgIntake The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake.
  * @param daysMeasured
  * @param coverageAvg
  * @param target
@@ -40,6 +40,8 @@ import kotlinx.serialization.encoding.*
  * @param verdict
  * @param deficitPerDay
  * @param topContributors
+ * @param assessedIntake Present only where pct, verdict and deficitPerDay were computed from an estimate instead of avgIntake: for niacin (vitaminB3), the mean estimated niacin equivalents (NE) per measured day, in unit (niacin + protein in g / 6). Both reference tables are in niacin equivalents. A day with no niacin data is not measured, whatever its protein. topContributors still rank foods by preformed niacin.
+ * @param intakeBasis What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.
  * @param referenceSet The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
  */
 @Serializable
@@ -47,6 +49,7 @@ data class NutrientGap(
     @SerialName(value = "key") @Required val key: kotlin.String,
     @SerialName(value = "label") @Required val label: kotlin.String,
     @SerialName(value = "unit") @Required val unit: kotlin.String,
+    // The mean amount logged per measured day, in unit. For niacin (vitaminB3) that is preformed niacin; see assessedIntake.
     @SerialName(value = "avgIntake") @Required val avgIntake: kotlin.Double,
     @SerialName(value = "daysMeasured") @Required val daysMeasured: kotlin.Double,
     @SerialName(value = "coverageAvg") @Required val coverageAvg: kotlin.Double,
@@ -62,6 +65,10 @@ data class NutrientGap(
     @SerialName(value = "verdict") @Required val verdict: NutrientGap.Verdict,
     @SerialName(value = "deficitPerDay") @Required val deficitPerDay: kotlin.Double,
     @SerialName(value = "topContributors") @Required val topContributors: kotlin.collections.List<NutrientContributor>,
+    // Present only where pct, verdict and deficitPerDay were computed from an estimate instead of avgIntake: for niacin (vitaminB3), the mean estimated niacin equivalents (NE) per measured day, in unit (niacin + protein in g / 6). Both reference tables are in niacin equivalents. A day with no niacin data is not measured, whatever its protein. topContributors still rank foods by preformed niacin.
+    @SerialName(value = "assessedIntake") val assessedIntake: kotlin.Double? = null,
+    // What assessedIntake is: 'niacin_equivalents'. Absent when the verdict used avgIntake. Treat an unknown value like an absent one.
+    @SerialName(value = "intakeBasis") val intakeBasis: kotlin.String? = null,
     // The reference set the target came from: 'us', 'ch' or 'custom'. Can differ from the report's referenceSet where that set has no value for the nutrient (it falls back to 'us'). Null when the target is the user's goal. Treat an unknown value like 'us'.
     @SerialName(value = "referenceSet") val referenceSet: kotlin.String? = null,
 ) {

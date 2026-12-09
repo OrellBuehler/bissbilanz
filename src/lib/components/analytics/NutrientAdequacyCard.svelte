@@ -2,8 +2,10 @@
 	import InsightCard from './InsightCard.svelte';
 	import { cardEstimate } from '$lib/insights/estimate';
 	import InsightBarRow from '$lib/components/insights/InsightBarRow.svelte';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { getConfidenceLevel } from '$lib/analytics/correlation';
 	import type { AdequacyVerdict } from '$lib/analytics/nutrient-reference';
+	import { NIACIN_EQUIVALENTS_BASIS } from '$lib/analytics/niacin-equivalents';
 	import { nutrientReferenceSet } from '$lib/analytics/nutrient-reference-sets';
 	import { adequacyRowLabel } from '$lib/insights/adequacy';
 	import { NUTRIENT_BY_KEY } from '$lib/nutrients';
@@ -13,6 +15,7 @@
 	import { formatNumber } from '$lib/utils/number';
 
 	type NutrientGapsReport = components['schemas']['NutrientGapsResponse'];
+	type NutrientGap = components['schemas']['NutrientGap'];
 
 	type Props = {
 		report: NutrientGapsReport | null;
@@ -35,6 +38,16 @@
 	const adequate = $derived(nutrients.filter((n) => n.verdict === 'likely_adequate').length);
 
 	const round = (value: number) => formatNumber(Math.round(value * 10) / 10);
+
+	const niacinEstimated = $derived(
+		nutrients.some((n) => n.intakeBasis === NIACIN_EQUIVALENTS_BASIS)
+	);
+
+	// The verdict of a niacin row rests on its estimated niacin equivalents, so that is the figure shown.
+	const intakeText = (n: NutrientGap) =>
+		n.intakeBasis === NIACIN_EQUIVALENTS_BASIS
+			? `${round(n.assessedIntake ?? n.avgIntake)} ${n.unit} NE`
+			: `${round(n.avgIntake)} ${n.unit}`;
 
 	// The server labels are English-only; the app's own nutrient names follow the locale.
 	const displayName = (n: { key: string; label: string }) => {
@@ -101,9 +114,9 @@
 							fillClass={nutrient.verdict === 'no_conclusion' ? 'bg-ink-tertiary' : 'bg-ink'}
 							barText={text}
 							captionStyle="label"
-							caption="{adequacyRowLabel(nutrient, referenceSet)} · {round(
-								nutrient.avgIntake
-							)} {nutrient.unit} · {m.analytics_adequacy_days({
+							caption="{adequacyRowLabel(nutrient, referenceSet)} · {intakeText(
+								nutrient
+							)} · {m.analytics_adequacy_days({
 								days: nutrient.daysMeasured.toString()
 							})}"
 						/>
@@ -128,6 +141,11 @@
 			{/if}
 
 			<p class="type-label text-ink-secondary">{basis}</p>
+			{#if niacinEstimated}
+				<p class="type-label text-ink-secondary">
+					<NumText text={m.ledger_insights_adequacy_niacin_note()} />
+				</p>
+			{/if}
 			{#if sex === null}
 				<p class="type-label text-ink-secondary">{m.analytics_adequacy_set_sex()}</p>
 			{/if}

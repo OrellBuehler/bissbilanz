@@ -45,6 +45,20 @@ describe('nutrient insight cards follow the reference set', () => {
 		expect(source).toContain('adequacyRowLabel(nutrient, referenceSet)');
 	});
 
+	test('nutrient adequacy shows the estimated niacin equivalents and says so', () => {
+		const source = read('src/lib/components/analytics/NutrientAdequacyCard.svelte');
+		expect(source).toContain('n.intakeBasis === NIACIN_EQUIVALENTS_BASIS');
+		expect(source).toContain('round(n.assessedIntake ?? n.avgIntake)} ${n.unit} NE');
+		expect(source).toContain('m.ledger_insights_adequacy_niacin_note()');
+	});
+
+	test('the custom editor names the niacin reference in niacin equivalents', () => {
+		const source = read('src/routes/(app)/settings/NutrientReferenceEditor.svelte');
+		expect(source).toContain('entry.nutrientKey === NIACIN_KEY ? `${entry.unit} NE` : entry.unit');
+		expect(source).toContain('unit={unitOf(entry)}');
+		expect(source).toContain('unit: unitOf(invalid)');
+	});
+
 	test('the custom editor saves values that differ from the US fallback and explains them', () => {
 		const source = read('src/routes/(app)/settings/NutrientReferenceEditor.svelte');
 		expect(source).toContain('onSave(customReferencesPayload(values, sex))');

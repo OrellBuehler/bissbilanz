@@ -1,12 +1,13 @@
 {
-	"$comment": "The active micronutrient reference table for the nutrientReferenceSet and customNutrientReferences preferences (rule in CLAUDE.md, 'Nutrient reference values'). nutrientReferenceSet matches 'us' | 'ch' | 'custom' exactly; anything else (other casing, the empty string, null, a future value) reads as 'us'. 'ch' takes the Swiss entry (SWISS_REFERENCE_VALUES, generated from analytics-parity/constants.json rdaCh) where there is one and the US entry elsewhere (chromium). 'custom' takes the user's value where it is a finite number above 0 and at most 100 times the larger US value (the bound rounded half up to two decimals, so float noise never cuts it: manganese 2.3 mg allows 230); any other value or key is ignored and the US entry is used. A custom entry is the same for both sexes, has no EAR and no per-1000-kcal scaling, and reads as an AI ('cdrr' for sodium). nutrientReference resolves the table and then runs assessAdequacy on the entry: input.sex is 'male', 'female' or null, input.avgCalories the mean daily calories (or null); expected.source is the set the entry came from. referenceValues is what the settings editor's 'Copy from' fills in: the fixed value for the sex, or with the sex unset the stricter one (the higher; the lower for a ceiling); expected names only the keys a case checks. customReferencesPayload is what the editor saves: the filled fields of a known key whose value differs from the US one the field falls back to (referenceValues('us', sex)), so a copied or retyped US value keeps the US reference; null when none is left (a null in expected means the key is absent). sodiumCeilingMg is the sodium ceiling of the active table, the line the sodium and weight insight counts days above (the stricter value when the sexes differ). See tests/fixtures/shared/README.md.",
+	"$comment": "The active micronutrient reference table for the nutrientReferenceSet and customNutrientReferences preferences (rule in CLAUDE.md, 'Nutrient reference values'). nutrientReferenceSet matches 'us' | 'ch' | 'custom' exactly; anything else (other casing, the empty string, null, a future value) reads as 'us'. 'ch' takes the Swiss entry (SWISS_REFERENCE_VALUES, generated from analytics-parity/constants.json rdaCh) where there is one and the US entry elsewhere (chromium). 'custom' takes the user's value where it is a finite number above 0 and at most 100 times the larger US value (the bound rounded half up to two decimals, so float noise never cuts it: manganese 2.3 mg allows 230); any other value or key is ignored and the US entry is used. A custom entry is the same for both sexes, has no EAR and no per-1000-kcal scaling, and reads as an AI ('cdrr' for sodium). nutrientReference resolves the table and then runs assessAdequacy on the entry: input.sex is 'male', 'female' or null, input.avgCalories the mean daily calories (or null); expected.source is the set the entry came from. referenceValues is what the settings editor's 'Copy from' fills in: the fixed value for the sex, or with the sex unset the stricter one (the higher; the lower for a ceiling); expected names only the keys a case checks. customReferencesPayload is what the editor saves: the filled fields of a known key whose value differs from the US one the field falls back to (referenceValues('us', sex)), so a copied or retyped US value keeps the US reference; null when none is left (a null in expected means the key is absent). sodiumCeilingMg is the sodium ceiling of the active table, the line the sodium and weight insight counts days above (the stricter value when the sexes differ). referenceIntake is the intake a reference value is compared with: the amount itself, except niacin (vitaminB3), which both reference tables give in niacin equivalents (NE) while a food stores preformed niacin only, so it is estimated as niacin (mg) + protein (g) / 6 (60 mg tryptophan = 1 mg NE, protein about 1 % tryptophan); a custom value for niacin is compared the same way. A missing amount (nothing measured) stays missing, never protein / 6 alone; a measured 0 is data. Only the web implements it: no Kotlin or Swift code compares niacin with a reference (the mobile adequacy card has no niacin row), and a Kotlin test fails when one is added without porting this rule. See tests/fixtures/shared/README.md.",
 	"tolerance": 1e-9,
 	"implementations": {
 		"nutrientReference": ["web", "kotlin", "swift"],
 		"nutrientReferenceSet": ["web", "kotlin", "swift"],
 		"referenceValues": ["web", "kotlin", "swift"],
 		"customReferencesPayload": ["web", "kotlin", "swift"],
-		"sodiumCeilingMg": ["web", "kotlin", "swift"]
+		"sodiumCeilingMg": ["web", "kotlin", "swift"],
+		"referenceIntake": ["web"]
 	},
 	"cases": [
 		{
@@ -632,6 +633,76 @@
 			"name": "custom_without_sodium_is_us",
 			"input": { "set": "custom", "custom": { "iron": 18 } },
 			"expected": 2300
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "niacin_adds_a_sixth_of_the_protein",
+			"input": {
+				"nutrientKey": "vitaminB3",
+				"amount": 14,
+				"protein": 90
+			},
+			"expected": 29
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "niacin_without_protein_is_the_niacin",
+			"input": {
+				"nutrientKey": "vitaminB3",
+				"amount": 14,
+				"protein": 0
+			},
+			"expected": 14
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "niacin_measured_zero_is_protein_over_six",
+			"input": {
+				"nutrientKey": "vitaminB3",
+				"amount": 0,
+				"protein": 60
+			},
+			"expected": 10
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "niacin_fractional_amounts",
+			"input": {
+				"nutrientKey": "vitaminB3",
+				"amount": 8.2,
+				"protein": 75.6
+			},
+			"expected": 20.8
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "niacin_missing_stays_missing_whatever_the_protein",
+			"input": {
+				"nutrientKey": "vitaminB3",
+				"amount": null,
+				"protein": 90
+			},
+			"expected": null
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "other_nutrients_ignore_the_protein",
+			"input": {
+				"nutrientKey": "iron",
+				"amount": 9,
+				"protein": 90
+			},
+			"expected": 9
+		},
+		{
+			"fn": "referenceIntake",
+			"name": "other_missing_nutrient_stays_missing",
+			"input": {
+				"nutrientKey": "iron",
+				"amount": null,
+				"protein": 90
+			},
+			"expected": null
 		}
 	]
 }

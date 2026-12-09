@@ -11,6 +11,7 @@
 import { shiftDate } from '$lib/utils/dates';
 import { buildMaintenanceReport } from '$lib/utils/maintenance';
 import { MIN_NUTRIENT_COVERAGE } from '$lib/analytics/constants.generated';
+import { NIACIN_KEY } from '$lib/analytics/niacin-equivalents';
 import { RDA_VALUES } from '$lib/analytics/rda';
 import { buildNutrientGapReport, type NutrientGapRow } from '$lib/server/nutrient-gaps';
 import { scoreNutrientCandidates, type NutrientGapInput } from '$lib/server/nutrient-scoring';
@@ -1261,6 +1262,10 @@ export function createHandlers(d: HandlerDeps) {
 		}
 	};
 
+	const NIACIN_INTAKE_NOTE =
+		'Niacin (vitaminB3) is judged as estimated niacin equivalents (niacin + protein in g / 6), as both reference tables are in niacin equivalents: avgIntake is the logged niacin, assessedIntake the estimate that pct, verdict and deficitPerDay come from.';
+	const NIACIN_SOURCES_NOTE =
+		'Niacin (vitaminB3): the shortfall is in estimated niacin equivalents (niacin + protein in g / 6), but candidates are ranked by their preformed niacin per serving, so protein-rich foods close more of it than their amount shows.';
 	const RDA_KEY_SET = new Set(RDA_VALUES.map((rda) => rda.nutrientKey));
 	const DEFAULT_GAP_WINDOW_DAYS = 30;
 
@@ -1432,6 +1437,9 @@ export function createHandlers(d: HandlerDeps) {
 			}).slice(0, args.limit ?? 10);
 
 			const notes: string[] = [];
+			if (targeted.some((gap) => gap.key === NIACIN_KEY)) {
+				notes.push(NIACIN_SOURCES_NOTE);
+			}
 			if (scored.some((candidate) => candidate.kind === 'catalog')) {
 				notes.push(
 					'Catalog results are not in the user\u2019s food database yet — create them with create_food before logging.'
@@ -1552,6 +1560,10 @@ export function createHandlers(d: HandlerDeps) {
 
 			const trim = (name: string) => (name.length > 80 ? `${name.slice(0, 77)}...` : name);
 
+			const priorityGaps = report.nutrients
+				.filter((row) => row.verdict !== 'likely_adequate')
+				.slice(0, maxGapNutrients);
+
 			return {
 				today: window.endDate,
 				timeZone,
@@ -1563,19 +1575,20 @@ export function createHandlers(d: HandlerDeps) {
 				gaps: {
 					window: { startDate: window.startDate, endDate: window.endDate, days: report.days },
 					referenceSet: report.referenceSet,
-					priority: report.nutrients
-						.filter((row) => row.verdict !== 'likely_adequate')
-						.slice(0, maxGapNutrients)
-						.map((row) => ({
-							key: row.key,
-							label: row.label,
-							unit: row.unit,
-							avgIntake: row.avgIntake,
-							target: row.target,
-							pct: row.pct,
-							verdict: row.verdict,
-							deficitPerDay: row.deficitPerDay
-						})),
+					priority: priorityGaps.map((row) => ({
+						key: row.key,
+						label: row.label,
+						unit: row.unit,
+						avgIntake: row.avgIntake,
+						...(row.intakeBasis && {
+							assessedIntake: row.assessedIntake,
+							intakeBasis: row.intakeBasis
+						}),
+						target: row.target,
+						pct: row.pct,
+						verdict: row.verdict,
+						deficitPerDay: row.deficitPerDay
+					})),
 					unmeasuredKeys: report.unmeasured.map((row) => row.key),
 					adequateCount: report.summary.likelyAdequate
 				},
@@ -1626,7 +1639,8 @@ export function createHandlers(d: HandlerDeps) {
 				mealTypes,
 				notes: [
 					`${report.unmeasured.length} of ${RDA_VALUES.length} reference nutrients have no usable data — treat them as unknown, not adequate.`,
-					'Recipes carry per-serving macros only; call get_recipe for ingredients.'
+					'Recipes carry per-serving macros only; call get_recipe for ingredients.',
+					...(priorityGaps.some((row) => row.intakeBasis) ? [NIACIN_INTAKE_NOTE] : [])
 				]
 			};
 		} catch (e) {

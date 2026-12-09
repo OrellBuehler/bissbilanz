@@ -63,7 +63,7 @@ const preferencesSchema = z
 			.optional(),
 		customNutrientReferences: z.record(z.string(), z.number()).nullable().optional().meta({
 			description:
-				"The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom'. Kept while another set is chosen. Ignore keys you do not know."
+				"The user's own reference values (nutrient key to an amount in the nutrient's unit), used while nutrientReferenceSet is 'custom' (niacin, vitaminB3, in mg of niacin equivalents). Kept while another set is chosen. Ignore keys you do not know."
 		}),
 		// Never 'claude': a stored claude choice reads as 'assistant' here so
 		// shipped clients keep decoding. Read aiTaskProcessorKind for the real value.
