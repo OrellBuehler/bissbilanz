@@ -52,6 +52,66 @@ enum FoodSearchMerge {
     }
 }
 
+/// The sources of the food picker (a recipe's ingredient, a food's merge target, a food package's
+/// mapping), asked as Android's picker asks them (`FoodSearch.update`): the user's own foods, then
+/// the Swiss Food Composition Database, then Open Food Facts. The other two only when the picker
+/// allows them (a hit is copied into the user's own foods before it is picked, which a merge
+/// target or a package mapping cannot take) and the own foods found are few, `sparseThreshold`
+/// counted on everything the search found, before the picker leaves any out.
+enum FoodPickerSources {
+    typealias OpenFoodFactsHit = BissbilanzAPI.OpenFoodFactsSearchHit
+
+    static let sparseThreshold = SwissFoodSource.catalogThreshold
+
+    static func asksOpenFoodFacts(allowsExternal: Bool, ownMatches: Int) -> Bool {
+        allowsExternal && ownMatches < sparseThreshold
+    }
+
+    /// The Swiss group's own conditions as the Foods tab has them: signed in and online, for a
+    /// query the server searches.
+    static func asksSwiss(
+        allowsExternal: Bool,
+        query: String,
+        isLocalMode: Bool,
+        isOnline: Bool,
+        ownMatches: Int
+    ) -> Bool {
+        allowsExternal && SwissFoodSource.shouldSearch(
+            query: query,
+            isLocalMode: isLocalMode,
+            isOnline: isOnline,
+            isLogMode: false,
+            showsGroup: true,
+            ownMatches: ownMatches
+        )
+    }
+
+    /// The own foods the picker lists, each once (ids compare case-insensitively, as
+    /// `FoodSearchMerge.listed` does), without the excluded ones and, when `dimension` is set,
+    /// those measured in the other dimension.
+    static func pickable(_ foods: [Food], excluding: Set<String>, dimension: ServingUnit.Dimension?) -> [Food] {
+        var seen = Set<String>()
+        return foods.filter { food in
+            guard !excluding.contains(food.id), dimension == nil || food.servingUnit.dimension == dimension else {
+                return false
+            }
+            return seen.insert(food.id.lowercased()).inserted
+        }
+    }
+
+    /// The Swiss foods worth a row: each once, none named like an own food listed above.
+    static func swiss(_ products: [SwissFoodProduct], own: [Food]) -> [SwissFoodProduct] {
+        var seen = Set<String>()
+        return FoodSearchMerge.swiss(products, own: own).filter { seen.insert($0.id).inserted }
+    }
+
+    /// The Open Food Facts hits worth a row: each barcode once.
+    static func openFoodFacts(_ hits: [OpenFoodFactsHit]) -> [OpenFoodFactsHit] {
+        var seen = Set<String>()
+        return hits.filter { seen.insert($0.barcode).inserted }
+    }
+}
+
 /// One search of the user's own foods. Signed in and online, the server's
 /// answer is the list (`listed`): it is asked at once and waits for no store
 /// scan, and until it answers the previous list stays up with the loading
