@@ -115,6 +115,11 @@ struct NutrientReferenceTests {
         #expect(NutrientReferenceDraft(texts: ["iron": "-4"]).invalidField(in: fields)?.key == "iron")
         #expect(NutrientReferenceDraft(texts: ["vitaminC": "9001"]).invalidField(in: fields)?.key == "vitaminC")
         #expect(NutrientReferenceDraft(texts: ["vitaminC": "9000"]).invalidField(in: fields) == nil)
+        #expect(fields.first { $0.key == "manganese" }?.max == 230)
+        #expect(NutrientReferenceValues.usableValue("manganese", 230) == 230)
+        #expect(NutrientReferenceValues.usableValue("manganese", 230.01) == nil)
+        #expect(NutrientReferenceDraft(texts: ["manganese": "230"]).invalidField(in: fields) == nil)
+        #expect(NutrientReferenceDraft(texts: ["manganese": "230.01"]).invalidField(in: fields)?.key == "manganese")
         #expect(
             NutrientReferenceDraft(texts: ["sodium": "x", "vitaminA": "0"]).invalidField(in: fields)?.key == "vitaminA"
         )
