@@ -78,6 +78,8 @@ struct FoodSearchView: View {
     @State private var showQuickEntry = false
     @State private var showAIMeal = false
     @State private var searchTask: Task<Void, Never>?
+    @State private var offTask: Task<Void, Never>?
+    @State private var ownSearch = OwnFoodSearch()
     @State private var errorMessage: String?
     @State private var toastMessage: String?
     /// Multi-select for merging or sharing: checkmarks on the left of every
@@ -237,6 +239,7 @@ struct FoodSearchView: View {
             searchedQuery = nil
             searchTask?.cancel()
             swissTask?.cancel()
+            offTask?.cancel()
             searchTask = Task {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 guard !Task.isCancelled else { return }
@@ -449,7 +452,8 @@ struct FoodSearchView: View {
     /// users with thousands of foods.
     @ViewBuilder
     private var allTab: some View {
-        let swissShown = isSelecting ? [] : FoodSearchMerge.swiss(swiss.products, own: searchResults)
+        let listsSwiss = !isSelecting && SwissFoodSource.listsGroup(isLogMode: isLogMode, ownListed: searchResults.count)
+        let swissShown = listsSwiss ? FoodSearchMerge.swiss(swiss.products, own: searchResults) : []
         if query.count < 2 {
             let items = allFoods.filter { matches($0) }
             if items.isEmpty, matchingRecipes.isEmpty {
@@ -480,7 +484,7 @@ struct FoodSearchView: View {
             // loads, so the list isn't torn down under a finger mid-typing.
             LoadingView(message: L10n.loading)
         } else if searchResults.isEmpty, offResults.isEmpty, matchingRecipes.isEmpty, swissShown.isEmpty,
-                  !isSearchingOff, isSelecting || !swiss.isLoading
+                  !isSearchingOff, !listsSwiss || !swiss.isLoading
         {
             noResultsState
         } else {
@@ -491,7 +495,7 @@ struct FoodSearchView: View {
                 recipeResults
                 // Like Open Food Facts below: not the user's own yet, so
                 // nothing to select or merge.
-                if !isSelecting {
+                if listsSwiss {
                     swissSection(swissShown)
                 }
                 // Open Food Facts hits aren't in the user's database yet,
@@ -1144,13 +1148,14 @@ struct FoodSearchView: View {
     /// fallback or an empty array — so a superseded search used to clear the
     /// list and stop the spinner while the current one was still running (the
     /// "No results" flash mid-typing). Only the search for the query still in
-    /// the field writes back.
+    /// the field writes back (`OwnFoodSearch`).
     ///
-    /// The user's own foods come from the store (read off the main actor) and
-    /// never wait for the network; the server's answer only adds foods the
-    /// store does not hold yet, below them, so the Swiss group, asked beside
-    /// it, never lands above an own food still on its way. The store's count
-    /// also decides whether the Foods tab asks the Swiss database at all.
+    /// Signed in and online, the server's answer is the list of own foods, as
+    /// on Android: until it is in, the previous list stays up with the loading
+    /// state. The store is read beside it (off the main actor) only for the
+    /// rows still waiting to upload, which go below the server's
+    /// (`FoodRepository.listedServerFoods`, `waitingStoreFoods`). Offline, in
+    /// Local mode and when the server fails, the store's rows are the list.
     private func search(_ query: String) async {
         guard query.count >= 2 else {
             searchResults = []
@@ -1159,38 +1164,56 @@ struct FoodSearchView: View {
             // below the minimum length has to.
             isSearching = false
             isSearchingOff = false
+            offTask?.cancel()
             swiss.clear()
             return
         }
         isSearching = true
-        let local = await foodRepository.searchStore(query)
-        guard !Task.isCancelled, query == self.query else { return }
-        searchResults = local
-        searchedQuery = query
-        searchSwiss(query, ownCount: local.count)
-        var results = local
-        if !appMode.isLocal {
-            let server = await foodRepository.searchServerFoods(query: query)
-            guard !Task.isCancelled, query == self.query else { return }
-            if let server {
-                results = FoodSearchMerge.own(local: local, server: server)
-                searchResults = results
-            }
+        let repository = foodRepository
+        let queued = repository.queuedFoodIds()
+        var server: (@Sendable () async -> [Food]?)?
+        if !appMode.isLocal, connectivity.isOnline {
+            server = { await repository.searchServerFoods(query: query) }
         }
+        await ownSearch.run(
+            server: server,
+            device: { await repository.searchStore(query) },
+            isCurrent: { query == self.query },
+            listed: { repository.listedServerFoods($0, queuedBefore: queued) },
+            waiting: { repository.waitingStoreFoods($0, listed: $1, queuedBefore: queued) },
+            list: { listOwnFoods($0, for: query) },
+            append: { searchResults += $0 }
+        )
+    }
+
+    /// The own foods of the search for `query`, set once per search. The Swiss
+    /// group and the Open Food Facts fallback are asked here, once, on the
+    /// count of own foods it lists; their answers go below them.
+    private func listOwnFoods(_ foods: [Food], for query: String) {
+        searchResults = foods
+        searchedQuery = query
         isSearching = false
-        // Mirrors the web FoodPicker: only fall back to Open Food Facts when
-        // the user's own database has few matches.
-        guard results.count < Self.offFallbackThreshold else {
-            offResults = []
+        searchSwiss(query, ownCount: foods.count)
+        searchOpenFoodFactsFallback(query, ownCount: foods.count)
+    }
+
+    /// Mirrors the web FoodPicker: only fall back to Open Food Facts when the
+    /// user's own database has few matches.
+    private func searchOpenFoodFactsFallback(_ query: String, ownCount: Int) {
+        offTask?.cancel()
+        offResults = []
+        guard ownCount < Self.offFallbackThreshold else {
             isSearchingOff = false
             return
         }
         isSearchingOff = true
-        offResults = []
-        let hits = await foodRepository.searchOpenFoodFacts(query: query)
-        guard !Task.isCancelled, query == self.query else { return }
-        offResults = hits
-        isSearchingOff = false
+        let repository = foodRepository
+        offTask = Task {
+            let hits = await repository.searchOpenFoodFacts(query: query)
+            guard !Task.isCancelled, query == self.query else { return }
+            offResults = hits
+            isSearchingOff = false
+        }
     }
 
     private static let offFallbackThreshold = 5

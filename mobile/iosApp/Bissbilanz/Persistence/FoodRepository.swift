@@ -196,9 +196,10 @@ final class FoodRepository {
     }
 
     /// The same matches read on a background context, for the search field,
-    /// which asks on every pause in typing.
+    /// which asks on every pause in typing; cancelling the caller stops the
+    /// scan at its next step.
     func searchStore(_ query: String, limit: Int = 50) async -> [Food] {
-        await LocalFoodSearchReader.search(container: context.container, query: query, limit: limit)
+        await LocalFoodSearchReader.shared.search(container: context.container, query: query, limit: limit)
     }
 
     private func fetchRows(_ descriptor: FetchDescriptor<LocalFood>) -> [LocalFood] {
@@ -389,17 +390,14 @@ final class FoodRepository {
     /// case-insensitively: the server's are lowercase UUIDs. Only rows that
     /// were already local before the request went out are candidates (one
     /// created or drained while it was in flight is not in the response yet),
-    /// and rows with a queued write, or a `temp_` id awaiting its create, stay — as do
-    /// imported foods whose bulk upload is not done, which the server has never heard of.
+    /// and rows still waiting to upload (`FoodUploadBacklog`) stay.
     private func pruneMissing() async throws {
         let before = localFoodIds()
         let serverIds = Set(try await api.getFoodIds().map { $0.lowercased() })
         try Task.checkCancellation()
-        var pendingIds = Set(syncManager.pendingAffectedIds(table: "foods").map { $0.lowercased() })
-        pendingIds.formUnion(try bulkUploadFoodIds())
+        let backlog = try uploadBacklog()
         let orphans = before.filter { id in
-            let folded = id.lowercased()
-            return !LocalStore.isTempId(id) && !serverIds.contains(folded) && !pendingIds.contains(folded)
+            !backlog.awaitsUpload(id) && !serverIds.contains(id.lowercased())
         }
         for chunk in orphans.chunked(into: 500) {
             let rows = (try? context.fetch(FetchDescriptor<LocalFood>(
@@ -413,12 +411,21 @@ final class FoodRepository {
         defaults.set(Date().timeIntervalSince1970, forKey: FoodMirrorState.prunedAtKey)
     }
 
-    /// Foods an import handed to the bulk upload and the server has not confirmed (pending or
-    /// parked), lowercased. A read that fails throws: guessing "none" would let a prune delete them.
-    private func bulkUploadFoodIds() throws -> Set<String> {
+    /// What still waits to upload: every queued write (and those queued earlier, `queuedBefore`),
+    /// and the foods an import handed to the bulk upload that the server has not confirmed
+    /// (pending or parked) — all of them, or only those among `ids`, so a search does not read
+    /// the jobs of a whole package. A read that fails throws: guessing "none" would let a prune
+    /// delete those foods.
+    private func uploadBacklog(among ids: [String]? = nil, queuedBefore: Set<String> = []) throws -> FoodUploadBacklog {
+        var waiting = queuedBefore.union(queuedFoodIds())
         var descriptor = FetchDescriptor<BulkUploadJob>()
+        if let ids {
+            let keys = Array(Set(ids + ids.map { $0.lowercased() }))
+            descriptor.predicate = #Predicate<BulkUploadJob> { keys.contains($0.foodId) }
+        }
         descriptor.propertiesToFetch = [\.foodId]
-        return Set(try context.fetch(descriptor).map { $0.foodId.lowercased() })
+        waiting.formUnion(try context.fetch(descriptor).map(\.foodId))
+        return FoodUploadBacklog(waiting)
     }
 
     private func hasBulkUploadJob(foodId: String) throws -> Bool {
@@ -471,7 +478,8 @@ final class FoodRepository {
     }
 
     /// The server's matches, stored as they arrive; nil when it could not
-    /// answer, for a caller that already holds the store's matches.
+    /// answer (and in Local mode), so the caller can fall back to the store's
+    /// matches.
     func searchServerFoods(query: String) async -> [Food]? {
         guard !appMode.isLocal else { return nil }
         do {
@@ -485,6 +493,40 @@ final class FoodRepository {
         } catch {
             ErrorReporter.captureWarning("Food search failed, falling back to local", context: ["reason": ErrorReporter.reason(for: error)])
             return nil
+        }
+    }
+
+    /// The foods with a write queued for the server. A search reads them before it asks the
+    /// server and counts them with those queued when the answer is in: a write that drains
+    /// meanwhile may have reached the server after it answered.
+    func queuedFoodIds() -> Set<String> {
+        syncManager.pendingAffectedIds(table: "foods")
+    }
+
+    /// The server's answer as a signed-in search lists it (`FoodSearchMerge.listed`): a row with
+    /// a write queued before the server was asked (`queuedBefore`) or since as the store holds
+    /// it, and left out once deleted here.
+    func listedServerFoods(_ server: [Food], queuedBefore: Set<String>) -> [Food] {
+        let backlog = FoodUploadBacklog(queuedBefore.union(queuedFoodIds()))
+        let stored = server.filter { backlog.awaitsUpload($0.id) }.compactMap { food(id: $0.id) }
+        return FoodSearchMerge.listed(server, backlog: backlog, stored: stored)
+    }
+
+    /// The store's rows a signed-in search adds below the server's (`FoodSearchMerge.waiting`):
+    /// a `temp_` id, a write queued before the server was asked or since, an import the bulk
+    /// upload has not delivered (jobs read for the scanned rows only, at most a search's 50). A
+    /// row whose create uploaded meanwhile shows under its server id. When the bulk upload
+    /// cannot be read, the failure is reported and its imports are not added.
+    func waitingStoreFoods(_ device: [Food], listed: [Food], queuedBefore: Set<String>) -> [Food] {
+        let backlog: FoodUploadBacklog
+        do {
+            backlog = try uploadBacklog(among: device.map(\.id), queuedBefore: queuedBefore)
+        } catch {
+            ErrorReporter.capture(error, context: ["operation": "FoodRepository.waitingStoreFoods"])
+            backlog = FoodUploadBacklog(queuedBefore.union(queuedFoodIds()))
+        }
+        return FoodSearchMerge.waiting(device, listed: listed, backlog: backlog) { row in
+            TempIdMap.lookup(row.id) == nil ? row : food(id: row.id)
         }
     }
 
@@ -1188,5 +1230,22 @@ enum FoodMirrorState {
     static func reset(_ defaults: UserDefaults) {
         defaults.removeObject(forKey: checkpointKey)
         defaults.removeObject(forKey: prunedAtKey)
+    }
+}
+
+/// The foods whose latest state only this device holds: a `temp_` id waiting for its create,
+/// a queued write (`SyncManager.pendingAffectedIds`), or an import the bulk upload has not
+/// delivered. The server has never heard of them or holds an older version, so a mirror's prune
+/// keeps their rows and a search shows the device's copy of them. Ids compare case-insensitively:
+/// the server's are lowercase UUIDs.
+struct FoodUploadBacklog {
+    private let ids: Set<String>
+
+    init(_ ids: Set<String> = []) {
+        self.ids = Set(ids.map { $0.lowercased() })
+    }
+
+    func awaitsUpload(_ id: String) -> Bool {
+        LocalStore.isTempId(id) || ids.contains(id.lowercased())
     }
 }

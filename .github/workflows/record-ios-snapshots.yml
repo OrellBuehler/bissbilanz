@@ -30,7 +30,11 @@ permissions:
 jobs:
   record:
     runs-on: xcode-27
-    timeout-minutes: 60
+    # About 70 minutes with 32 tests: setup 5, the test build 25, the recording
+    # run 4, the comparing run over 30 (erasing, booting and starting on the
+    # fresh simulator 8 to 10, then three runs of about 7). At 60 the job
+    # stopped in the comparing run and never committed the images.
+    timeout-minutes: 120
     permissions:
       contents: write
     defaults:
@@ -80,7 +84,9 @@ jobs:
           SNAPSHOT_RESULT: ${{ runner.temp }}/RecordResults.xcresult
         run: ../scripts/ios/snapshot-tests.sh "$MODE"
 
+      # A hang fails here, which still uploads the images, instead of the job.
       - name: Compare against the recorded snapshots
+        timeout-minutes: 60
         env:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '1'

@@ -221,21 +221,6 @@ struct SwissFoodTests {
 
     // MARK: - Order
 
-    @Test("Own foods keep the store's order; the server only adds what the store lacks")
-    func ownFoodsMerge() throws {
-        let harness = try RepositoryHarness()
-        let apple = try harness.food(id: "a", name: "Apple")
-        let stored = try harness.food(id: "b", name: "Apple pie")
-        let serverCopy = try JSONPatch.merged(Food.self, base: stored, patch: ["calories": 999])
-        let serverOnly = try harness.food(id: "c", name: "Apple cake")
-
-        let merged = FoodSearchMerge.own(local: [apple, stored], server: [serverCopy, serverOnly, apple])
-
-        #expect(merged.map(\.id) == ["a", "b", "c"])
-        #expect(merged[1].calories == stored.calories)
-        #expect(FoodSearchMerge.own(local: [], server: [serverOnly]).map(\.id) == ["c"])
-    }
-
     @Test("A Swiss result named like a listed own food is left out, whatever the case")
     func swissDedupe() throws {
         let harness = try RepositoryHarness()
