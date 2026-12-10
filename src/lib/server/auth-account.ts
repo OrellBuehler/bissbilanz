@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { getDB, identities, users } from './db';
 import type { ProviderId, ProviderProfile } from './auth-providers';
 import type { User } from './db';
+import { config } from './env';
 
 /**
  * Only claims the provider actually returned are written back. Providers differ in
@@ -21,6 +22,31 @@ export class IdentityConflictError extends Error {
 		super('This account is already connected to another user');
 		this.name = 'IdentityConflictError';
 	}
+}
+
+export class SignupClosedError extends Error {
+	constructor() {
+		super('This server does not accept new accounts for this email');
+		this.name = 'SignupClosedError';
+	}
+}
+
+/**
+ * SIGNUP_ALLOWED_EMAILS gate for creating an account. Without a list everyone may
+ * sign up; with one, the provider must vouch for an address that is listed itself
+ * or whose domain is listed as `@domain`.
+ */
+export function isSignupAllowed(
+	profile: Pick<ProviderProfile, 'email' | 'emailVerified'>,
+	allowlist: string[] | null
+): boolean {
+	if (!allowlist) return true;
+	const email = profile.email?.trim().toLowerCase();
+	if (!email || profile.emailVerified !== true) return false;
+	const at = email.lastIndexOf('@');
+	if (at <= 0) return false;
+	const domain = email.slice(at);
+	return allowlist.some((entry) => entry === email || entry === domain);
 }
 
 export class LastIdentityError extends Error {
@@ -80,6 +106,7 @@ export async function findOrCreateUserByIdentity(
 				.where(eq(users.id, user.id))
 				.returning();
 		} else {
+			if (!isSignupAllowed(profile, config.signup.allowedEmails)) throw new SignupClosedError();
 			[user] = await tx
 				.insert(users)
 				.values({

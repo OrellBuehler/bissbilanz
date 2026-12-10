@@ -2568,6 +2568,7 @@ export interface components {
 		};
 		AuthProvidersResponse: {
 			providers: string[];
+			nativeProviders?: string[];
 		};
 		MobileTokenResponse: {
 			access_token: string;
@@ -2578,6 +2579,11 @@ export interface components {
 		};
 		MessageErrorResponse: {
 			message: string;
+		};
+		SignupClosedResponse: {
+			error: string;
+			/** @constant */
+			code: 'signup_closed';
 		};
 		GoalsResponse: {
 			goals: components['schemas']['Goals'] | null;
@@ -4741,6 +4747,15 @@ export interface components {
 				'application/json': components['schemas']['MessageErrorResponse'];
 			};
 		};
+		/** @description The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed) */
+		AuthSignupClosedResponse: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content: {
+				'application/json': components['schemas']['SignupClosedResponse'];
+			};
+		};
 		/** @description Not found */
 		AuthNotFoundResponse: {
 			headers: {
@@ -4892,6 +4907,7 @@ export interface operations {
 			};
 			400: components['responses']['AuthBadRequestResponse'];
 			401: components['responses']['AuthUnauthorizedResponse'];
+			403: components['responses']['AuthSignupClosedResponse'];
 			404: components['responses']['AuthNotFoundResponse'];
 			429: components['responses']['AuthRateLimitedResponse'];
 		};

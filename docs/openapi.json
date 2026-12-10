@@ -108,6 +108,9 @@
 					"401": {
 						"$ref": "#/components/responses/AuthUnauthorizedResponse"
 					},
+					"403": {
+						"$ref": "#/components/responses/AuthSignupClosedResponse"
+					},
 					"404": {
 						"$ref": "#/components/responses/AuthNotFoundResponse"
 					},
@@ -10879,6 +10882,12 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"nativeProviders": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["providers"],
@@ -10912,6 +10921,20 @@
 					}
 				},
 				"required": ["message"],
+				"additionalProperties": false
+			},
+			"SignupClosedResponse": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "string"
+					},
+					"code": {
+						"type": "string",
+						"const": "signup_closed"
+					}
+				},
+				"required": ["error", "code"],
 				"additionalProperties": false
 			},
 			"GoalsResponse": {
@@ -19240,6 +19263,16 @@
 					"application/json": {
 						"schema": {
 							"$ref": "#/components/schemas/MessageErrorResponse"
+						}
+					}
+				}
+			},
+			"AuthSignupClosedResponse": {
+				"description": "The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed)",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "#/components/schemas/SignupClosedResponse"
 						}
 					}
 				}

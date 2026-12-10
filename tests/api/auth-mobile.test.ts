@@ -202,13 +202,9 @@ describe('POST /api/auth/mobile/token', () => {
 	});
 });
 
+const mockApple = vi.hoisted(() => ({ bundleId: 'com.bissbilanz.ios' as string | undefined }));
 vi.mock('$lib/server/env', () => ({
-	config: { apple: { bundleId: 'com.bissbilanz.ios' } }
-}));
-
-let mockAppleConfig: unknown = { servicesId: 's', teamId: 't', keyId: 'k', privateKey: 'p' };
-vi.mock('$lib/server/apple-secret', () => ({
-	appleConfig: () => mockAppleConfig
+	config: { apple: mockApple }
 }));
 
 vi.mock('$lib/server/auth-account', () => ({
@@ -233,7 +229,7 @@ const appleEvent = (body: unknown) =>
 describe('POST /api/auth/mobile/apple', () => {
 	beforeEach(() => {
 		rateLimitError = null;
-		mockAppleConfig = { servicesId: 's', teamId: 't', keyId: 'k', privateKey: 'p' };
+		mockApple.bundleId = 'com.bissbilanz.ios';
 		verifyIdToken.mockReset();
 		sentry.captureException.mockClear();
 	});
@@ -267,10 +263,11 @@ describe('POST /api/auth/mobile/apple', () => {
 	});
 
 	test('returns 404 when Sign in with Apple is not configured', async () => {
-		mockAppleConfig = null;
+		mockApple.bundleId = undefined;
 		const response = await callRoute(applePOST, appleEvent({ identity_token: 'jwt', nonce: 'n' }));
 		await expectResponseContract('POST', '/api/auth/mobile/apple', response);
 		expect(response.status).toBe(404);
+		mockApple.bundleId = 'com.bissbilanz.ios';
 	});
 
 	test('rejects once the rate limit is exceeded', async () => {

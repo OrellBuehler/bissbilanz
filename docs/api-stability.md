@@ -13,6 +13,7 @@ New features must not break any client that is still in use. This document is th
 | Offline queues (all clients) | Mutations recorded by an old build are replayed later, possibly after a server upgrade. Request schemas must keep accepting old payloads.                                         |
 | Web PWA                      | Deployed with the server, but the service worker can keep serving an old bundle, and its Dexie queue replays old mutations too.                                                   |
 | MCP clients (claude.ai, …)   | Rediscover tools on connect, but users' prompts and saved instructions name tools and parameters.                                                                                 |
+| Self-hosted servers          | The store apps also sign in to servers other people run ([self-hosting](self-hosting.md)), which may lag several releases behind. A new app build can meet an old server.         |
 
 ## Versioning strategy
 
@@ -85,6 +86,18 @@ shows no traffic below the version that adopted the replacement, raise the minim
 remove the old shape afterwards.
 
 Raise a minimum only in a reviewed PR, and only to a version that is live in both stores.
+
+## Minimum server version for the apps
+
+The apps can be pointed at a self-hosted server, so the server they talk to is not always
+the newest. They read `version` from `GET /api/health` when the user picks a custom server
+and on start, and refuse a server older than `MIN_SERVER_VERSION` (Kotlin `ServerUrl`,
+Swift `ServerUrl`; the rule is pinned by `tests/fixtures/shared/server-url.json`). The
+official server is never checked. An app release that starts depending on a route or field
+added after the current minimum, without falling back when it is missing, raises
+`MIN_SERVER_VERSION` in both apps to the release that added it and updates
+[self-hosting](self-hosting.md). Prefer a fallback (treat a 404 or a missing field as
+"not available on this server") so the minimum moves rarely.
 
 ## Database migrations follow the same pattern
 

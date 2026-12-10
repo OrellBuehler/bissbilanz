@@ -1,0 +1,39 @@
+# Bissbilanz with its own Postgres. Put a TLS-terminating reverse proxy (Caddy,
+# Traefik, nginx) in front of port 3000: the apps only talk to https servers.
+#
+# Copy this file and env.example (renamed to .env) into a folder of their own,
+# fill in .env, then run `docker compose up -d` there.
+services:
+  app:
+    image: ghcr.io/orellbuehler/bissbilanz:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://bissbilanz:${POSTGRES_PASSWORD}@db:5432/bissbilanz
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      # Food, recipe and meal photos live only here, not in the database.
+      - uploads:/app/uploads
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bissbilanz
+      POSTGRES_DB: bissbilanz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bissbilanz -d bissbilanz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  uploads:
+  db:

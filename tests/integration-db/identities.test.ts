@@ -132,6 +132,64 @@ describe('findOrCreateUserByIdentity', () => {
 	});
 });
 
+describe('SIGNUP_ALLOWED_EMAILS', () => {
+	const withAllowlist = async (list: string[] | null, run: () => Promise<void>) => {
+		const { config } = await import('$lib/server/env');
+		const previous = config.signup.allowedEmails;
+		config.signup.allowedEmails = list;
+		try {
+			await run();
+		} finally {
+			config.signup.allowedEmails = previous;
+		}
+	};
+
+	it('refuses a new account outside the list and writes nothing', async () => {
+		const { findOrCreateUserByIdentity, SignupClosedError } = await account();
+		const db = getTestDB(dbUrl);
+		await withAllowlist(['@example.com'], async () => {
+			await expect(
+				findOrCreateUserByIdentity(
+					'google',
+					{ sub: 'g-out', email: 'eve@other.com', emailVerified: true },
+					'en'
+				)
+			).rejects.toBeInstanceOf(SignupClosedError);
+		});
+		expect(await db.select().from(users)).toHaveLength(0);
+		expect(await db.select().from(identities)).toHaveLength(0);
+	});
+
+	it('admits a verified address of a listed domain', async () => {
+		const { findOrCreateUserByIdentity } = await account();
+		await withAllowlist(['@example.com'], async () => {
+			const user = await findOrCreateUserByIdentity(
+				'google',
+				{ sub: 'g-in', email: 'Ada@Example.com', emailVerified: true },
+				'en'
+			);
+			expect(user.email).toBe('Ada@Example.com');
+		});
+	});
+
+	it('keeps signing in accounts that exist already', async () => {
+		const { findOrCreateUserByIdentity } = await account();
+		const existing = await findOrCreateUserByIdentity(
+			'google',
+			{ sub: 'g-old', email: 'old@other.com' },
+			'en'
+		);
+		await withAllowlist(['@example.com'], async () => {
+			const again = await findOrCreateUserByIdentity(
+				'google',
+				{ sub: 'g-old', email: 'old@other.com' },
+				'en'
+			);
+			expect(again.id).toBe(existing.id);
+		});
+	});
+});
+
 describe('account deletion', () => {
 	it('takes the identities with it, so the same provider can sign up again', async () => {
 		const { findOrCreateUserByIdentity } = await account();

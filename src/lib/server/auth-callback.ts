@@ -5,7 +5,12 @@ import { config } from './env';
 import { getProvider, type ProviderConfig, type ProviderProfile } from './auth-providers';
 import { exchangeCodeForTokens, fetchUserInfo, type TokenResponse } from './oidc';
 import { verifyIdToken } from './oidc-jwt';
-import { findOrCreateUserByIdentity, linkIdentity, IdentityConflictError } from './auth-account';
+import {
+	findOrCreateUserByIdentity,
+	linkIdentity,
+	IdentityConflictError,
+	SignupClosedError
+} from './auth-account';
 import { createSession } from './session';
 import { assertState } from './oidc-validate';
 import { rateLimit } from './rate-limit';
@@ -83,6 +88,29 @@ export async function resolveProviderProfile(input: {
 export function detectLocale(request: Request): string {
 	const browserLocale = extractLocaleFromHeader(request);
 	return isLocale(browserLocale) ? browserLocale : 'en';
+}
+
+const SIGNUP_CLOSED = 'signup_closed';
+
+/** A sign-in that would create an account SIGNUP_ALLOWED_EMAILS does not allow. */
+async function webSignIn(
+	providerId: ProviderConfig['id'],
+	profile: ProviderProfile,
+	locale: string
+): Promise<Awaited<ReturnType<typeof findOrCreateUserByIdentity>>> {
+	try {
+		return await findOrCreateUserByIdentity(providerId, profile, locale);
+	} catch (e) {
+		if (e instanceof SignupClosedError) {
+			throw redirect(
+				303,
+				localizeHref(`/login?error=${SIGNUP_CLOSED}`, {
+					locale: isLocale(locale) ? locale : baseLocale
+				})
+			);
+		}
+		throw e;
+	}
 }
 
 /** Today in the user's language: a German account lands on /de/home. */
@@ -188,7 +216,7 @@ export async function handleWebCallback(input: {
 		return completeLink(transaction, provider, profile);
 	}
 
-	const user = await findOrCreateUserByIdentity(provider.id, profile, detectLocale(input.request));
+	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
 
 	await startSession({
 		userId: user.id,
@@ -262,7 +290,7 @@ export async function handleFormPostCallback(input: {
 		return completeLink(transaction, provider, profile);
 	}
 
-	const user = await findOrCreateUserByIdentity(provider.id, profile, detectLocale(input.request));
+	const user = await webSignIn(provider.id, profile, detectLocale(input.request));
 
 	await startSession({
 		userId: user.id,
@@ -310,7 +338,19 @@ export async function handleMobileCallback(input: {
 		expectedNonce: pending.nonce
 	});
 
-	const user = await findOrCreateUserByIdentity(provider.id, profile, 'en');
+	let user;
+	try {
+		user = await findOrCreateUserByIdentity(provider.id, profile, 'en');
+	} catch (e) {
+		if (e instanceof SignupClosedError) {
+			throw redirect(
+				302,
+				`bissbilanz://oauth/callback?error=${SIGNUP_CLOSED}&state=${encodeURIComponent(input.state)}`,
+				{ external: true }
+			);
+		}
+		throw e;
+	}
 	const oneTimeCode = createOneTimeCode(user.id, pending.appCodeChallenge);
 
 	throw redirect(
