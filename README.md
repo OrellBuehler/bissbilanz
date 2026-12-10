@@ -7,15 +7,19 @@
 ### Know every bite. Own every goal.
 
 A calorie and macro tracker for **web, Android and iPhone** — barcode scanning, on-device
-nutrition-label OCR, offline-first sync, and a food log you can hand to an AI agent.
+nutrition-label OCR, offline-first sync, an assistant you can just tell what you ate, and a
+food log you can hand to any AI agent.
 
-**[Open the web app](https://bissbilanz.orellbuehler.ch/) · [Join the iOS beta](https://testflight.apple.com/join/e5Y3scbW) · [Join the Android beta](https://play.google.com/apps/testing/com.bissbilanz.android)**
+**[Open the web app](https://bissbilanz.orellbuehler.ch/) · [Download on the App Store](https://apps.apple.com/app/id6780591258) · [Join the Android beta](https://play.google.com/apps/testing/com.bissbilanz.android)**
+
+Want new features before they ship? Join the [iOS TestFlight beta](https://testflight.apple.com/join/e5Y3scbW).
 
 [![Release](https://img.shields.io/github/v/release/OrellBuehler/bissbilanz?style=flat-square&color=3b82f6)](https://github.com/OrellBuehler/bissbilanz/releases)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/OrellBuehler/bissbilanz/codeql.yml?branch=main&style=flat-square&label=codeql)](https://github.com/OrellBuehler/bissbilanz/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey?style=flat-square)](LICENSE)
 [![Web](https://img.shields.io/badge/web-PWA-4b32c3?style=flat-square)](https://bissbilanz.orellbuehler.ch/)
-[![iOS](https://img.shields.io/badge/iOS-TestFlight-000000?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/e5Y3scbW)
+[![App Store](https://img.shields.io/badge/iOS-App%20Store-000000?style=flat-square&logo=apple&logoColor=white)](https://apps.apple.com/app/id6780591258)
+[![TestFlight](https://img.shields.io/badge/iOS-TestFlight-0d96f6?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/e5Y3scbW)
 [![Android](https://img.shields.io/badge/Android-Play%20beta-3ddc84?style=flat-square&logo=android&logoColor=white)](https://play.google.com/apps/testing/com.bissbilanz.android)
 
 </div>
@@ -27,7 +31,7 @@ nutrition-label OCR, offline-first sync, and a food log you can hand to an AI ag
 |                             |                                                                                                                                                                                                                                                                                                          |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🌐 **Web**                  | **[bissbilanz.orellbuehler.ch](https://bissbilanz.orellbuehler.ch/)** — installable PWA, works offline                                                                                                                                                                                                   |
-| 🍎 **iPhone / Apple Watch** | **[TestFlight beta](https://testflight.apple.com/join/e5Y3scbW)** — widgets, watch app, Apple Health, fasting Live Activity                                                                                                                                                                              |
+| 🍎 **iPhone / Apple Watch** | **[App Store](https://apps.apple.com/app/id6780591258)** — widgets, watch app, Apple Health, fasting Live Activity; [TestFlight](https://testflight.apple.com/join/e5Y3scbW) for new features first                                                                                                      |
 | 🤖 **Android / Wear OS**    | **[Google Play beta](https://play.google.com/apps/testing/com.bissbilanz.android)** — join the [tester group](https://groups.google.com/g/bissbilanz-test), opt in, then [install from Play](https://play.google.com/store/apps/details?id=com.bissbilanz.android); Wear OS app, Health Connect, widgets |
 
 Free, no ads, no tracking SDKs, no data selling. Try the mobile apps without an account at
@@ -36,8 +40,11 @@ later sign in.
 
 ## What makes it different
 
+**Talk to it.** Every app has an assistant chat: describe a meal, send a photo or dictate
+it, and it logs the food, creates what's missing and answers questions about your diary.
+
 **Your food log is an MCP server.** Connect Claude, ChatGPT or any MCP client and just say
-what you ate. **73 tools** cover logging, foods, recipes, goals, weight, sleep,
+what you ate. **91 tools** cover logging, foods, recipes, goals, weight, sleep,
 supplements, analytics and the AI task queue — OAuth-protected, so the agent only ever sees your data.
 
 **On-device label OCR and photo cut-outs.** No barcode? Point the camera at the nutrition table. A shared
@@ -52,7 +59,8 @@ idempotency keys and last-write-wins conflict resolution. Log on a plane; it rec
 when you land.
 
 **43 extended nutrients.** Beyond calories and the five macros — vitamins, minerals,
-amino acids — sourced from Open Food Facts and your own database.
+amino acids — sourced from the Swiss Food Composition Database, Open Food Facts and your
+own database, and measured against US, Swiss or your own reference values.
 
 **Actually native.** Not a wrapped web view: Jetpack Compose on Android, SwiftUI on
 iPhone, plus a Wear OS app, an Apple Watch app, home- and lock-screen widgets, and
@@ -63,11 +71,12 @@ Health Connect / Apple Health integration.
 |                 |                                                                                                                                                                            |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Track**       | Calories, protein, carbs, fat, fiber + 43 extended nutrients, per meal and per day                                                                                         |
-| **Log fast**    | Barcode scanner, camera label OCR, food photos with on-device background removal, favorites, recent foods, one-tap widgets                                                 |
+| **Log fast**    | Barcode scanner, camera label OCR, food photos with on-device background removal, favorites, recent foods, "fits what's left" suggestions, one-tap widgets                 |
+| **Food data**   | Your own foods first, then the Swiss Food Composition Database (FSVO), a base catalog and Open Food Facts                                                                  |
 | **Recipes**     | Multi-ingredient recipes with automatic per-serving nutrition, cooking steps with a hands-free cooking mode, logging by cooked weight                                      |
 | **Beyond food** | Weight trend, sleep, water intake, activity calories, supplements, fasting timer with Live Activity, meal/weight/sleep reminders                                           |
-| **Insights**    | Maintenance-calorie estimate from weight trend + intake, streaks, meal timing, food diversity, sleep/food correlation, customizable dashboard layout                       |
-| **AI**          | Natural-language logging via MCP, an agent task queue in both mobile apps, on-device meal estimation and task processing on iOS                                            |
+| **Insights**    | Maintenance-calorie estimate from weight trend + intake, nutrient adequacy, streaks, meal timing, food diversity, sleep/food correlation, a choice of Today's big number   |
+| **AI**          | Assistant chat on every platform, logging via MCP, Siri and Android App Functions, an agent task queue, on-device meal estimation on iOS                                   |
 | **Sync**        | Web, Android, iOS and watch stay in sync; conflict-safe and offline-tolerant                                                                                               |
 | **Accounts**    | Infomaniak, Google or Apple sign-in — or no account at all on mobile                                                                                                       |
 | **Your data**   | Export everything to a portable archive; import it back, bulk-import foods/weight/sleep from CSV, share foods and recipes as `.bissbilanz` packages, merge duplicate foods |
@@ -80,6 +89,7 @@ flowchart LR
     API["SvelteKit API on Bun<br/>Zod-validated · OpenAPI-generated clients"]
     DB[("PostgreSQL<br/>Drizzle ORM")]
     OFF["Open Food Facts"]
+    SFD["Swiss Food<br/>Composition Database"]
 
     subgraph Clients
         direction TB
@@ -96,6 +106,7 @@ flowchart LR
     C -- "/api/mcp (OAuth)" --> API
     API --> DB
     API --> OFF
+    API --> SFD
 ```
 
 The Zod validation schemas are the single source of truth: `bun run api:generate` emits
@@ -126,7 +137,7 @@ Then:
 > and 89 / 160 g protein for the day.
 
 Anything the app can do, the agent can do: `log_food`, `search_foods`, `create_recipe`,
-`get_daily_status`, `log_weight`, `get_streaks`, `get_sleep_food_correlation` and 66 more — see [docs/mcp.md](docs/mcp.md) for the full tool, prompt and resource list and how to connect each client.
+`get_daily_status`, `log_weight`, `get_streaks`, `get_sleep_food_correlation` and 84 more — see [docs/mcp.md](docs/mcp.md) for the full tool, prompt and resource list and how to connect each client.
 
 An agent can also label the food database — `list_unlabeled_foods` plus `set_food_labels_batch`
 gives every food the plain English nouns a camera would call it. Labels are a search tier
@@ -237,5 +248,5 @@ noncommercial purpose. Commercial use requires a separate license.
 ---
 
 <div align="center">
-<sub>Built by <a href="https://github.com/OrellBuehler">Orell Bühler</a> · nutrition data from <a href="https://world.openfoodfacts.org/">Open Food Facts</a></sub>
+<sub>Built by <a href="https://github.com/OrellBuehler">Orell Bühler</a> · nutrition data from <a href="https://world.openfoodfacts.org/">Open Food Facts</a> and the <a href="https://naehrwertdaten.ch/">Swiss Food Composition Database, FSVO</a></sub>
 </div>
