@@ -33,7 +33,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.bissbilanz.ErrorReporter
-import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.android.ui.components.AppSnackbarHost
@@ -50,6 +49,7 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.util.AssistantLinks
 import com.bissbilanz.android.util.QrCodeImage
 import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.server.ServerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -67,8 +67,9 @@ fun ConnectAssistantScreen(navController: NavController) {
     val connectionStore: McpConnectionStore = koinInject()
     val connection by connectionStore.state.collectAsStateWithLifecycle()
 
-    val serverUrl = AssistantLinks.serverUrl(BuildConfig.BASE_URL)
-    val claudeInstallLink = AssistantLinks.claudeInstallLink(BuildConfig.BASE_URL)
+    val serverConfig: ServerConfig = koinInject()
+    val serverUrl = AssistantLinks.serverUrl(serverConfig.current)
+    val claudeInstallLink = AssistantLinks.claudeInstallLink(serverConfig.current)
     val claudeCodeCommand = "claude mcp add --transport http bissbilanz $serverUrl"
 
     fun copyToClipboard(text: String) {

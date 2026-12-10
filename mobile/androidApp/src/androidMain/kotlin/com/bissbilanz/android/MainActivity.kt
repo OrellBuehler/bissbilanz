@@ -25,6 +25,7 @@ import com.bissbilanz.android.reminders.RescheduleRemindersWorker
 import com.bissbilanz.android.ui.AppLanguage
 import com.bissbilanz.android.ui.BissbilanzApp
 import com.bissbilanz.android.ui.components.mealTypeDisplayName
+import com.bissbilanz.android.ui.screens.loginErrorMessageRes
 import com.bissbilanz.android.util.readChatPhoto
 import com.bissbilanz.android.widget.AssistantFoodLogger
 import com.bissbilanz.auth.AuthManager
@@ -137,10 +138,14 @@ class MainActivity : ComponentActivity() {
                 Log.w("MainActivity", "OAuth state validation failed, ignoring callback")
                 return
             }
-            // No code (e.g. error=access_denied): the attempt is over, drop its verifier.
+            // No code (error=access_denied, error=signup_closed from a server that refuses new
+            // accounts, ...): the attempt is over, drop its verifier and say why when it was a failure.
             val code =
                 uri.getQueryParameter("code") ?: run {
                     authManager.clearPendingLogin()
+                    loginErrorMessageRes(uri.getQueryParameter("error"))?.let {
+                        Toast.makeText(this, getString(it), Toast.LENGTH_LONG).show()
+                    }
                     return
                 }
             // Resolved here: this activity's context carries the in-app language below API 33.

@@ -2,6 +2,7 @@ package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.createHttpEngine
+import com.bissbilanz.server.ServerConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -22,7 +23,7 @@ import kotlinx.serialization.json.Json
  * each); this class owns the HTTP client and mixes them together.
  */
 class BissbilanzApi(
-    override val baseUrl: String,
+    private val serverConfig: ServerConfig,
     authManager: AuthManager,
     override val json: Json =
         Json {
@@ -50,6 +51,8 @@ class BissbilanzApi(
     ImagesApi,
     FoodPackageApi,
     ChatApi {
+    override val baseUrl: String get() = serverConfig.current
+
     override val client =
         HttpClient(engine) {
             install(ContentNegotiation) {
@@ -59,7 +62,7 @@ class BissbilanzApi(
                 requestTimeoutMillis = 30_000
                 connectTimeoutMillis = 10_000
             }
-            installUpdateGate(baseUrl, updateGate)
+            installUpdateGate({ serverConfig.current }, updateGate)
             install(Auth) {
                 bearer {
                     loadTokens {
@@ -76,12 +79,12 @@ class BissbilanzApi(
                         BearerTokens(token, "")
                     }
                     sendWithoutRequest { request ->
-                        request.url.host == Url(baseUrl).host
+                        request.url.host == Url(serverConfig.current).host
                     }
                 }
             }
             defaultRequest {
-                url(baseUrl)
+                url(serverConfig.current)
                 contentType(ContentType.Application.Json)
             }
         }

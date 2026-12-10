@@ -30,6 +30,9 @@ import com.bissbilanz.api.generated.model.MacroSummary
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.RecipeIngredient
 import com.bissbilanz.label.NutritionLabelParser
+import com.bissbilanz.server.ServerUrl
+import com.bissbilanz.server.ServerUrlResult
+import com.bissbilanz.server.serverVersionSupported
 import com.bissbilanz.util.RecipeScaleMode
 import com.bissbilanz.util.caloriesPerHundredGrams
 import com.bissbilanz.util.computeRecipePerServingMacros
@@ -63,7 +66,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,server-url}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -85,6 +88,9 @@ class SharedFixturesTest {
 
     @Test
     fun nutrientReferencesFixture() = runFixture("nutrient-references.json", ::runNutrientReferences)
+
+    @Test
+    fun serverUrlFixture() = runFixture("server-url.json", ::runServerUrl)
 
     @Test
     fun generatedGoalRules() = runFixture("generated-goal-rules.json", ::runGoalRules)
@@ -216,6 +222,21 @@ class SharedFixturesTest {
                 val custom = (i["custom"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.double }
                 JsonPrimitive(sodiumCeilingMg(i.stringOrNull("set"), custom))
             }
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    private fun runServerUrl(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "serverUrl" ->
+                when (val result = ServerUrl.normalize(i.string("text"), i.getValue("allowHttp").jsonPrimitive.booleanOrNull!!)) {
+                    is ServerUrlResult.Accepted -> buildJsonObject { put("url", result.url) }
+                    is ServerUrlResult.Rejected -> buildJsonObject { put("error", result.error.name.lowercase()) }
+                }
+
+            "serverVersionSupported" -> JsonPrimitive(serverVersionSupported(i.string("version"), i.string("minimum")))
 
             else -> error("no Kotlin harness for fn ${case.fn}")
         }

@@ -1,6 +1,7 @@
 package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
@@ -54,7 +55,7 @@ class BissbilanzApiClaudeTest {
         status: HttpStatusCode,
         body: String,
     ) = BissbilanzApi(
-        baseUrl = "https://api.example.com",
+        serverConfig = fixedServerConfig("https://api.example.com"),
         authManager = authManager,
         clientPlatform = "android",
         clientVersion = "1.53.0",

@@ -18,6 +18,7 @@ import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.screens.LoginScreen
 import com.bissbilanz.android.ui.screens.MigrationScreen
+import com.bissbilanz.android.ui.screens.ServerTooOldScreen
 import com.bissbilanz.android.ui.screens.UpdateRequiredScreen
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.theme.Ledger
@@ -28,6 +29,8 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.AuthState
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.server.ServerConfig
+import com.bissbilanz.server.ServerVersionGate
 import io.sentry.Sentry
 import io.sentry.protocol.User
 import kotlinx.coroutines.flow.filterNotNull
@@ -78,9 +81,20 @@ fun BissbilanzApp() {
     val authState by authManager.authState.collectAsStateWithLifecycle()
     val mode by appModeManager.mode.collectAsStateWithLifecycle()
     val updateRequired by updateGate.state.collectAsStateWithLifecycle()
+    val serverConfig: ServerConfig = koinInject()
+    val serverVersionGate: ServerVersionGate = koinInject()
+    val serverUrl by serverConfig.flow.collectAsStateWithLifecycle()
+    val serverTooOld by serverVersionGate.tooOld.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         authManager.initialize()
+    }
+
+    var retryServerCheck by remember { mutableIntStateOf(0) }
+
+    // Only a custom server is asked; the default server is never checked here.
+    LaunchedEffect(serverUrl, retryServerCheck) {
+        serverVersionGate.refresh()
     }
 
     LaunchedEffect(authState) {
@@ -123,10 +137,13 @@ fun BissbilanzApp() {
 
     BissbilanzTheme(darkTheme = darkTheme) {
         val requiredUpdate = updateRequired
+        val oldServer = serverTooOld
         if (requiredUpdate != null) {
             // Ahead of auth/navigation: no route stays reachable if it would just
             // fail against the server again.
             UpdateRequiredScreen(requiredUpdate)
+        } else if (oldServer != null) {
+            ServerTooOldScreen(oldServer, onRetry = { retryServerCheck++ })
         } else {
             when (destination) {
                 RootDestination.Loading -> {

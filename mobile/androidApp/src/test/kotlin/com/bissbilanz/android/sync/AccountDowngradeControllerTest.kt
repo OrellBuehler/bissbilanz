@@ -111,4 +111,109 @@ class AccountDowngradeControllerTest {
             assertEquals(AccountDowngradeController.State.Done, controller.state.value)
             coVerify(exactly = 1) { downgrader.finalize() }
         }
+
+    @Test
+    fun movingWithoutDeletingDownloadsThenLetsGoOfTheAccountAndNeverDeletesIt() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 0L
+            coEvery { downgrader.parkedOps() } returns 0L
+
+            controller.startMove(deleteAccount = false)
+
+            assertEquals(AccountDowngradeController.State.Done, controller.state.value)
+            assertEquals(AccountDowngradeController.Purpose.Move, controller.purpose.value)
+            coVerifyOrder {
+                downgrader.downloadAll(any())
+                downgrader.detach()
+                mcpConnectionStore.clear()
+                preferencesRepository.clearClaudeCapability()
+            }
+            coVerify(exactly = 0) { downgrader.finalize() }
+        }
+
+    @Test
+    fun movingAndDeletingTakesTheExistingFinalizePath() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 0L
+            coEvery { downgrader.parkedOps() } returns 0L
+
+            controller.startMove(deleteAccount = true)
+
+            assertEquals(AccountDowngradeController.State.Done, controller.state.value)
+            coVerifyOrder {
+                downgrader.downloadAll(any())
+                downgrader.finalize()
+            }
+            coVerify(exactly = 0) { downgrader.detach() }
+        }
+
+    @Test
+    fun movingIsRefusedWhileChangesAreStillPendingAndCanBeRetried() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 2L
+            coEvery { downgrader.parkedOps() } returns 0L
+
+            controller.startMove(deleteAccount = false)
+
+            assertEquals(
+                AccountDowngradeController.State.Failed(R.string.settings_move_error_pending),
+                controller.state.value,
+            )
+            coVerify(exactly = 0) { downgrader.downloadAll(any()) }
+            coVerify(exactly = 0) { downgrader.detach() }
+
+            coEvery { downgrader.pendingOps() } returns 0L
+            controller.startMove(deleteAccount = false)
+
+            assertEquals(AccountDowngradeController.State.Done, controller.state.value)
+            coVerify(exactly = 1) { downgrader.detach() }
+        }
+
+    @Test
+    fun movingIsRefusedWhileChangesAreParked() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 0L
+            coEvery { downgrader.parkedOps() } returns 1L
+
+            controller.startMove(deleteAccount = true)
+
+            assertEquals(
+                AccountDowngradeController.State.Failed(R.string.settings_downgrade_error_parked),
+                controller.state.value,
+            )
+            coVerify(exactly = 0) { downgrader.finalize() }
+        }
+
+    @Test
+    fun aFailedDownloadLeavesTheAccountAndTheSessionAlone() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 0L
+            coEvery { downgrader.parkedOps() } returns 0L
+            coEvery { downgrader.downloadAll(any()) } throws java.io.IOException("offline")
+
+            controller.startMove(deleteAccount = true)
+
+            assertEquals(
+                AccountDowngradeController.State.Failed(R.string.settings_move_error_failed),
+                controller.state.value,
+            )
+            coVerify(exactly = 0) { downgrader.finalize() }
+            coVerify(exactly = 0) { downgrader.detach() }
+        }
+
+    @Test
+    fun theDowngradeKeepsItsOwnPurposeAndFailureMessage() =
+        runTest {
+            coEvery { downgrader.pendingOps() } returns 0L
+            coEvery { downgrader.parkedOps() } returns 0L
+            coEvery { downgrader.downloadAll(any()) } throws java.io.IOException("offline")
+
+            controller.start()
+
+            assertEquals(AccountDowngradeController.Purpose.Downgrade, controller.purpose.value)
+            assertEquals(
+                AccountDowngradeController.State.Failed(R.string.settings_downgrade_error_failed),
+                controller.state.value,
+            )
+        }
 }

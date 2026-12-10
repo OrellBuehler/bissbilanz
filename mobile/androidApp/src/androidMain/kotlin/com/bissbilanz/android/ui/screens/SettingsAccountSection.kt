@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -17,11 +18,14 @@ import com.bissbilanz.android.BuildConfig
 import com.bissbilanz.android.R
 import com.bissbilanz.android.sync.AccountDowngradeController
 import com.bissbilanz.android.tips.openHelp
+import com.bissbilanz.android.ui.components.CheckboxRow
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
+import com.bissbilanz.android.ui.components.LedgerBottomSheet
 import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LedgerSheetContent
 import com.bissbilanz.android.ui.components.LedgerTextField
 import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PrimaryButton
@@ -29,9 +33,11 @@ import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.components.SettingActionRow
 import com.bissbilanz.android.ui.components.SettingCaption
 import com.bissbilanz.android.ui.components.SettingNavRow
+import com.bissbilanz.android.ui.components.SettingValueRow
 import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.auth.AuthState
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AccountSection(
@@ -41,12 +47,21 @@ internal fun AccountSection(
     pendingSyncCount: Long,
     exportingData: Boolean,
     signOutEnabled: Boolean,
+    serverHost: String,
+    serverEditable: Boolean,
+    onServer: () -> Unit,
+    onMoveServer: () -> Unit,
     onSignIn: () -> Unit,
     onExportData: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
     SettingsSection(stringResource(R.string.settings_account)) {
+        if (serverEditable) {
+            SettingNavRow(label = stringResource(R.string.server_label), onClick = onServer, value = serverHost)
+        } else {
+            SettingValueRow(label = stringResource(R.string.server_label), value = serverHost)
+        }
         if (isLocalMode) {
             SettingCaption(stringResource(R.string.settings_local_mode_desc), Modifier.padding(top = 10.dp, bottom = 12.dp))
             PrimaryButton(
@@ -91,6 +106,13 @@ internal fun AccountSection(
                 onClick = onExportData,
                 busy = exportingData,
             )
+            if (authState is AuthState.Authenticated || authState is AuthState.Refreshing) {
+                SettingActionRow(
+                    label = stringResource(R.string.settings_move_action),
+                    onClick = onMoveServer,
+                    enabled = signOutEnabled,
+                )
+            }
             SettingActionRow(
                 label = stringResource(R.string.settings_sign_out),
                 onClick = onSignOut,
@@ -283,6 +305,97 @@ internal fun DowngradeDialog(
                         ),
                     )
                 }
+        }
+    }
+}
+
+/**
+ * Moving the account to another server: explains the steps, optionally deletes the account on the
+ * old server ([serverHost]) once the data is on the device, and, when done, hands over to the
+ * server sheet. Cannot be closed while the move runs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MoveServerSheet(
+    state: AccountDowngradeController.State,
+    serverHost: String,
+    onConfirm: (deleteOldAccount: Boolean) -> Unit,
+    onChooseServer: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var deleteOldAccount by rememberSaveable { mutableStateOf(false) }
+    val running = state.isInProgress
+    val done = state == AccountDowngradeController.State.Done
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    fun dismiss() {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onClose() }
+    }
+
+    LedgerBottomSheet(
+        onDismissRequest = { if (!running) onClose() },
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !running, shouldDismissOnClickOutside = !running),
+    ) {
+        LedgerSheetContent(
+            title = stringResource(R.string.settings_move_title),
+            onClose = { dismiss() },
+            closeEnabled = !running,
+            contentSpacing = 14.dp,
+            bottomBar =
+                if (running) {
+                    null
+                } else {
+                    {
+                        if (done) {
+                            PrimaryButton(
+                                text = stringResource(R.string.settings_move_choose_server),
+                                onClick = onChooseServer,
+                                large = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            PrimaryButton(
+                                text = stringResource(R.string.settings_move_confirm),
+                                onClick = { onConfirm(deleteOldAccount) },
+                                large = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                },
+        ) {
+            when {
+                done -> Text(stringResource(R.string.settings_move_done), style = Ledger.type.body, color = Ledger.colors.ink)
+                running ->
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        InlineSpinner(color = Ledger.colors.ink)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            stringResource(
+                                when (state) {
+                                    AccountDowngradeController.State.Syncing -> R.string.settings_downgrade_progress_sync
+                                    AccountDowngradeController.State.Deleting -> R.string.settings_downgrade_progress_delete
+                                    else -> R.string.settings_downgrade_progress_download
+                                },
+                            ),
+                            style = Ledger.type.body,
+                            color = Ledger.colors.ink,
+                        )
+                    }
+                else -> {
+                    Text(stringResource(R.string.settings_move_message, serverHost), style = Ledger.type.body, color = Ledger.colors.ink)
+                    CheckboxRow(
+                        label = stringResource(R.string.settings_move_delete_account, serverHost),
+                        checked = deleteOldAccount,
+                        onCheckedChange = { deleteOldAccount = it },
+                    )
+                    if (state is AccountDowngradeController.State.Failed) {
+                        Text(stringResource(state.messageRes), style = Ledger.type.label, color = Ledger.colors.destructive)
+                    }
+                }
+            }
         }
     }
 }

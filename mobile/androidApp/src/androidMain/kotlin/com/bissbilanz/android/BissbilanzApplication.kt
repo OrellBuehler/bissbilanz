@@ -48,6 +48,7 @@ import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
 import com.bissbilanz.repository.FoodRepository
+import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.util.Failures
 import io.sentry.android.core.SentryAndroid
@@ -404,6 +405,7 @@ class BissbilanzApplication :
             org.koin.java.KoinJavaComponent
                 .getKoin()
         val authManager = koin.get<AuthManager>()
+        val serverConfig = koin.get<ServerConfig>()
         return ImageLoader
             .Builder(context)
             .components {
@@ -413,7 +415,7 @@ class BissbilanzApplication :
                             OkHttpClient
                                 .Builder()
                                 .addInterceptor(
-                                    ApiHostAuthInterceptor(BuildConfig.BASE_URL) { authManager.getAccessToken() },
+                                    ApiHostAuthInterceptor({ serverConfig.current }) { authManager.getAccessToken() },
                                 ).build()
                         },
                     ),

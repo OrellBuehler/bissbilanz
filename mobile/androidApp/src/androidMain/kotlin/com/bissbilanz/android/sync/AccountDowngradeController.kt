@@ -48,24 +48,48 @@ class AccountDowngradeController(
         ) : State
     }
 
+    /** Why the run was started: leaving for local-only, or moving to another server. */
+    enum class Purpose { Downgrade, Move }
+
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun start() {
+    private val _purpose = MutableStateFlow(Purpose.Downgrade)
+    val purpose: StateFlow<Purpose> = _purpose.asStateFlow()
+
+    /** The account downgrade: download everything, delete the account, go local. */
+    fun start() = begin(Purpose.Downgrade, deleteAccount = true)
+
+    /**
+     * Moving to another server: the same download, then the account is deleted only with
+     * [deleteAccount]; otherwise this device just lets go of it. Either way the app ends in Local
+     * mode with all data, ready to sign in on the new server.
+     */
+    fun startMove(deleteAccount: Boolean) = begin(Purpose.Move, deleteAccount)
+
+    private fun begin(
+        purpose: Purpose,
+        deleteAccount: Boolean,
+    ) {
         val current = _state.value
         if (current != State.Idle && current !is State.Failed) return
+        _purpose.value = purpose
         _state.value = State.Syncing
         scope.launch {
             try {
-                val blocked = drainSyncQueue()
+                val blocked = drainSyncQueue(purpose)
                 if (blocked != null) {
                     _state.value = State.Failed(blocked)
                     return@launch
                 }
                 _state.value = State.Downloading
                 accountDowngrader.downloadAll()
-                _state.value = State.Deleting
-                accountDowngrader.finalize()
+                if (deleteAccount) {
+                    _state.value = State.Deleting
+                    accountDowngrader.finalize()
+                } else {
+                    accountDowngrader.detach()
+                }
                 // The account is gone, so its connected assistants are too; the local
                 // database stays, which is why this is not left to LocalDataWiper.
                 mcpConnectionStore.clear()
@@ -74,7 +98,10 @@ class AccountDowngradeController(
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 errorReporter.captureException(e)
-                _state.value = State.Failed(R.string.settings_downgrade_error_failed)
+                _state.value =
+                    State.Failed(
+                        if (purpose == Purpose.Move) R.string.settings_move_error_failed else R.string.settings_downgrade_error_failed,
+                    )
             }
         }
     }
@@ -92,14 +119,16 @@ class AccountDowngradeController(
      * Parked changes are never uploaded and finalize() deletes the queue, so they block
      * the downgrade instead of counting as drained.
      */
-    private suspend fun drainSyncQueue(): Int? {
+    private suspend fun drainSyncQueue(purpose: Purpose): Int? {
         if (accountDowngrader.parkedOps() > 0L) return R.string.settings_downgrade_error_parked
         var pending = accountDowngrader.pendingOps()
         while (pending > 0L) {
             syncManager.syncPendingQueue()
             if (accountDowngrader.parkedOps() > 0L) return R.string.settings_downgrade_error_parked
             val remaining = accountDowngrader.pendingOps()
-            if (remaining >= pending) return R.string.settings_downgrade_error_pending
+            if (remaining >= pending) {
+                return if (purpose == Purpose.Move) R.string.settings_move_error_pending else R.string.settings_downgrade_error_pending
+            }
             pending = remaining
         }
         return null

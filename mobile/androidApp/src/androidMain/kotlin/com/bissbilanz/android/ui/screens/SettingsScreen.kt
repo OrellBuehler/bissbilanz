@@ -27,6 +27,7 @@ import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.LedgerAlertDialog
 import com.bissbilanz.android.ui.components.PullToRefreshWrapper
+import com.bissbilanz.android.ui.components.ServerSheet
 import com.bissbilanz.android.ui.components.SettingNavRow
 import com.bissbilanz.android.ui.components.SettingsSection
 import com.bissbilanz.android.ui.theme.Dimens
@@ -39,6 +40,8 @@ import com.bissbilanz.auth.AuthState
 import com.bissbilanz.foodpackage.BulkUploadCounts
 import com.bissbilanz.foodpackage.BulkUploadStore
 import com.bissbilanz.mode.AppMode
+import com.bissbilanz.server.ServerConfig
+import com.bissbilanz.server.ServerUrl
 import com.bissbilanz.sync.SyncManager
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -74,12 +77,18 @@ fun SettingsScreen(navController: NavController) {
     var showDeleteAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showDowngradeDialog by rememberSaveable { mutableStateOf(false) }
     var showSignInDialog by rememberSaveable { mutableStateOf(false) }
+    var showMoveSheet by rememberSaveable { mutableStateOf(false) }
+    var showServerSheet by rememberSaveable { mutableStateOf(false) }
+    val serverConfig: ServerConfig = koinInject()
+    val serverUrl by serverConfig.flow.collectAsStateWithLifecycle()
+    val serverHost = ServerUrl.hostOf(serverUrl)
     // Only fetched while a sign-in button is on screen.
     val needsSignIn = isLocalMode || (authState !is AuthState.Authenticated && authState !is AuthState.Refreshing)
-    val enabledProviders by produceState(defaultEnabledProviders, needsSignIn) {
+    val enabledProviders by produceState(defaultEnabledProviders, needsSignIn, serverUrl) {
         if (needsSignIn) authManager.fetchLoginProviders()?.let { value = it }
     }
     val downgradeState by viewModel.downgradeState.collectAsStateWithLifecycle()
+    val runPurpose by viewModel.runPurpose.collectAsStateWithLifecycle()
     val downgradeRunning = downgradeState.isInProgress
     var editedNutrients by remember { mutableStateOf<Set<String>?>(null) }
     var nutrientsDirty by remember { mutableStateOf(false) }
@@ -169,7 +178,9 @@ fun SettingsScreen(navController: NavController) {
 
     // Kept up while a downgrade runs or has just finished even if the flag was lost: the
     // controller outlives this screen, and Sign out must not be reachable mid-downgrade.
-    if (showDowngradeDialog || downgradeRunning || downgradeState == AccountDowngradeController.State.Done) {
+    val downgradeRun = runPurpose == AccountDowngradeController.Purpose.Downgrade
+    val moveRun = runPurpose == AccountDowngradeController.Purpose.Move
+    if (showDowngradeDialog || (downgradeRun && (downgradeRunning || downgradeState == AccountDowngradeController.State.Done))) {
         DowngradeDialog(
             downgradeState = downgradeState,
             onConfirm = { viewModel.downgradeToLocal() },
@@ -178,6 +189,27 @@ fun SettingsScreen(navController: NavController) {
                 viewModel.resetDowngrade()
             },
         )
+    }
+
+    if (showMoveSheet || (moveRun && (downgradeRunning || downgradeState == AccountDowngradeController.State.Done))) {
+        MoveServerSheet(
+            state = if (moveRun) downgradeState else AccountDowngradeController.State.Idle,
+            serverHost = serverHost,
+            onConfirm = { deleteOldAccount -> viewModel.moveToAnotherServer(deleteOldAccount) },
+            onChooseServer = {
+                showMoveSheet = false
+                viewModel.resetDowngrade()
+                showServerSheet = true
+            },
+            onClose = {
+                showMoveSheet = false
+                viewModel.resetDowngrade()
+            },
+        )
+    }
+
+    if (showServerSheet) {
+        ServerSheet(onDismiss = { showServerSheet = false })
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -293,6 +325,10 @@ fun SettingsScreen(navController: NavController) {
                     pendingSyncCount = pendingSyncCount,
                     exportingData = exportingData,
                     signOutEnabled = !downgradeRunning,
+                    serverHost = serverHost,
+                    serverEditable = isLocalMode && serverConfig.canChange,
+                    onServer = { showServerSheet = true },
+                    onMoveServer = { showMoveSheet = true },
                     onSignIn = {
                         val visible = visibleLoginProviders(enabledProviders)
                         if (visible.size == 1) {

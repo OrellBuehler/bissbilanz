@@ -1,6 +1,7 @@
 package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.*
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.*
@@ -29,7 +30,7 @@ class BissbilanzApiClientVersionTest {
                 respond(content = "test-bytes", status = status, headers = headers)
             }
         return BissbilanzApi(
-            baseUrl = "https://api.example.com",
+            serverConfig = fixedServerConfig("https://api.example.com"),
             authManager = authManager,
             clientPlatform = "android",
             clientVersion = "1.53.0",

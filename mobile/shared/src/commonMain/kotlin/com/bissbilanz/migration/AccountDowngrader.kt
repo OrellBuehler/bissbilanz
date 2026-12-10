@@ -111,6 +111,19 @@ class AccountDowngrader(
      */
     suspend fun finalize() {
         api.deleteAccount()
+        leaveAccount()
+    }
+
+    /**
+     * [finalize] without the delete: the account stays on its server, this device lets go of it
+     * (queue and sign-in cleared, mode [AppMode.LOCAL]) and keeps the downloaded data. For moving
+     * to another server; the same ordering rules apply as for [finalize].
+     */
+    suspend fun detach() {
+        leaveAccount()
+    }
+
+    private suspend fun leaveAccount() {
         try {
             syncQueue.clear()
             // The account is gone: foods still waiting to be uploaded stay as local foods, but

@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.bissbilanz.android.ui.theme.Dimens
@@ -129,6 +131,36 @@ fun SettingNavRow(
             } else {
                 Icon(trailingIcon, contentDescription = null, tint = Ledger.colors.tertiary, modifier = Modifier.size(18.dp))
             }
+        }
+        if (divider) HairlineRule()
+    }
+}
+
+/** A row that only shows a value (no action): label left, a mono [value] right that wraps instead of squeezing the label. */
+@Composable
+fun SettingValueRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    divider: Boolean = true,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = SettingRowMinHeight).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingLabel(label, supportingText)
+            Text(
+                value,
+                style = Ledger.type.rowValueLarge,
+                color = Ledger.colors.secondary,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
         if (divider) HairlineRule()
     }
