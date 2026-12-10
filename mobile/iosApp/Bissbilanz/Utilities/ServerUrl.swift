@@ -80,12 +80,17 @@ enum ServerUrl {
     }
 
     private static func isSchemeName(_ text: String) -> Bool {
-        !text.isEmpty && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == ".") }
+        !text.isEmpty && text.allSatisfy { isNameCharacter($0, extra: "+-.") }
     }
 
     private static func isHostName(_ host: String) -> Bool {
         guard !host.isEmpty, !host.hasPrefix("."), !host.hasSuffix(".") else { return false }
-        return host.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == "_") }
+        return host.allSatisfy { isNameCharacter($0, extra: ".-_") }
+    }
+
+    private static func isNameCharacter(_ character: Character, extra: String) -> Bool {
+        guard character.isASCII else { return false }
+        return character.isLetter || character.isNumber || extra.contains(character)
     }
 
     private static func parts(of version: String) -> [Int]? {
