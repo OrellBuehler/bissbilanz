@@ -17,6 +17,7 @@ struct SettingsAccountActionsSection: View {
     @Environment(AiTaskStore.self) private var aiTaskStore
     @Environment(PreferencesRepository.self) private var preferencesRepository
     @Binding var errorMessage: String?
+    @Binding var showMoveServer: Bool
 
     @State private var showLogoutConfirmation = false
     @State private var showDeleteAccountConfirmation = false
@@ -31,7 +32,11 @@ struct SettingsAccountActionsSection: View {
     var body: some View {
         if !appModeManager.isLocal {
             LedgerFormSection(L10n.account, endsOnRow: true) {
+                LedgerValueRow(label: L10n.serverLabel, value: ServerUrl.displayName(api.baseURL), isNumeric: false)
                 exportButton
+                SettingActionRow(L10n.moveServer, systemImage: "chevron.right") {
+                    showMoveServer = true
+                }
                 signOutButton
                 deleteAccountButton
             }

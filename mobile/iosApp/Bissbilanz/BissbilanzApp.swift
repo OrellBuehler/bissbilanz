@@ -65,6 +65,7 @@ struct BissbilanzApp: App {
     @State private var aiTaskProcessor: AiTaskProcessor
     @State private var chatStore: ChatStore
     @State private var widgetPushRegistrar: WidgetPushRegistrar
+    @State private var serverVersionMonitor: ServerVersionMonitor
     private let modelContainer: ModelContainer
     /// Set when the on-disk store could not be opened in Local mode. The app then
     /// shows `StoreUnavailableView` instead of running against the empty in-memory
@@ -349,6 +350,7 @@ struct BissbilanzApp: App {
         }
         auth.onSignIn = { widgetPush.signedIn() }
         _widgetPushRegistrar = State(wrappedValue: widgetPush)
+        _serverVersionMonitor = State(wrappedValue: ServerVersionMonitor())
 
         let router = DeepLinkRouter()
         #if DEBUG
@@ -601,6 +603,7 @@ struct BissbilanzApp: App {
             .environment(mcpConnectionStatus)
             .environment(aiTaskProcessor)
             .environment(chatStore)
+            .environment(serverVersionMonitor)
             .modelContainer(modelContainer)
             .onOpenURL { url in
                 if url.isFileURL {
@@ -615,6 +618,11 @@ struct BissbilanzApp: App {
                         await authManager.handleCallback(url: url)
                     }
                 }
+            }
+            // A self-hosted server older than this app supports gets a notice;
+            // the official server is never asked.
+            .task(id: authManager.baseURL) {
+                await serverVersionMonitor.check(baseURL: authManager.baseURL)
             }
             // Existing installs and fresh logins that never chose a mode
             // default to Synced (mirrors the Android root).

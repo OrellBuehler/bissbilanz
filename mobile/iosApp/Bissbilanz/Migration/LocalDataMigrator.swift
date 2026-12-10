@@ -51,8 +51,10 @@ enum MigrationState: Equatable {
 /// 1. Defensively clear the sync queue (it must already be empty in Local mode;
 ///    queued ops would double-apply what this migrator uploads from the store).
 /// 2. Normalize: every local row whose id does NOT start with `temp_` is
-///    re-keyed to a fresh `temp_` UUID (stale leftovers from an earlier synced
-///    session — logout does not wipe the store). References are rewritten with
+///    re-keyed to a fresh `temp_` UUID (a downloaded account, or leftovers of an
+///    earlier synced session: signing out from Settings wipes the store, but
+///    the downgrade and the move to another server log out without wiping it,
+///    and the store is the user's data). References are rewritten with
 ///    the row via `LocalRemap`. After this pass "`temp_` prefix == not yet
 ///    uploaded" holds, which makes a failed run resumable. Normalization runs
 ///    once per migration cycle — a UserDefaults marker skips it on retries so
