@@ -3,7 +3,7 @@ import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT } from '$app/env/public';
 import { sentryRelease } from '$lib/sentry-release';
 import { installServerFailureReporting } from '$lib/utils/server-failure';
-import { isClientNoise, scrubBreadcrumb } from '$lib/utils/sentry-scrub';
+import { isClientNoise, scrubBreadcrumb, THIRD_PARTY_SCRIPTS } from '$lib/utils/sentry-scrub';
 
 if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 	Sentry.init({
@@ -13,6 +13,7 @@ if (PUBLIC_SENTRY_DSN && PUBLIC_SENTRY_ENVIRONMENT) {
 		tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.2,
 		replaysSessionSampleRate: 0,
 		replaysOnErrorSampleRate: 1.0,
+		denyUrls: THIRD_PARTY_SCRIPTS,
 		beforeSendLog: (log) => (import.meta.env.DEV ? log : null),
 		beforeSend: (event, hint) =>
 			isClientNoise(hint.originalException, navigator.onLine) ? null : event,

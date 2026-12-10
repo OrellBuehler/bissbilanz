@@ -5,7 +5,8 @@ import {
 	maskPath,
 	routePattern,
 	scrubBreadcrumb,
-	scrubUrl
+	scrubUrl,
+	THIRD_PARTY_SCRIPTS
 } from '../../src/lib/utils/sentry-scrub';
 
 const ID = '3f2b1c4e-8a9d-4e6f-b1a2-c3d4e5f60718';
@@ -129,5 +130,18 @@ describe('isClientNoise', () => {
 		expect(isClientNoise('Failed to fetch', false)).toBe(false);
 		expect(isClientNoise(null, false)).toBe(false);
 		expect(isClientNoise(undefined, true)).toBe(false);
+	});
+});
+
+describe('THIRD_PARTY_SCRIPTS', () => {
+	const denied = (url: string) => THIRD_PARTY_SCRIPTS.some((pattern) => pattern.test(url));
+
+	test("drops errors thrown in Stripe's scripts", () => {
+		expect(denied('https://js.stripe.com/v3/buy-button.js')).toBe(true);
+	});
+
+	test('keeps errors thrown in our own code', () => {
+		expect(denied('https://bissbilanz.orellbuehler.ch/_app/immutable/chunks/app.js')).toBe(false);
+		expect(denied('https://example.com/?from=https://js.stripe.com/')).toBe(false);
 	});
 });
