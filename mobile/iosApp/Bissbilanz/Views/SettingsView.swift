@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var preferences: Preferences = .defaults
     @State private var mealTypes: [MealType] = []
     @State private var isEditingGoals = false
+    @State private var showMoveServer = false
     @State private var errorMessage: String?
     @State private var showHelpCenter = false
     @State private var screenshotRoute: SettingsScreenshotRoute?
@@ -41,7 +42,7 @@ struct SettingsView: View {
                     SettingsAiProcessingSection(preferences: $preferences)
                     SettingsFoodLabelsSection()
                     SettingsHelpSection(showHelpCenter: $showHelpCenter)
-                    SettingsAccountActionsSection(errorMessage: $errorMessage)
+                    SettingsAccountActionsSection(errorMessage: $errorMessage, showMoveServer: $showMoveServer)
                     SettingsSiriSection()
                     SettingsAboutSection()
                 }
@@ -62,6 +63,7 @@ struct SettingsView: View {
             .modifier(SettingsPresentations(
                 showHelpCenter: $showHelpCenter,
                 isEditingGoals: $isEditingGoals,
+                showMoveServer: $showMoveServer,
                 signInPrompt: $signInPrompt,
                 errorMessage: $errorMessage,
                 goals: $goals,
@@ -120,6 +122,7 @@ struct SettingsView: View {
 private struct SettingsPresentations: ViewModifier {
     @Binding var showHelpCenter: Bool
     @Binding var isEditingGoals: Bool
+    @Binding var showMoveServer: Bool
     @Binding var signInPrompt: SignInPrompt?
     @Binding var errorMessage: String?
     @Binding var goals: Goals
@@ -138,6 +141,10 @@ private struct SettingsPresentations: ViewModifier {
             }
             .sheet(item: $signInPrompt) { prompt in
                 SignInProviderSheet(prompt: prompt)
+                    .ledgerSheet()
+            }
+            .sheet(isPresented: $showMoveServer) {
+                SettingsMoveServerSheet()
                     .ledgerSheet()
             }
             .alert(

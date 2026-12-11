@@ -1,0 +1,159 @@
+{
+	"description": "Custom server URL entered in the mobile apps, and whether a server's /api/health version is new enough. serverUrl: input is the raw text and allowHttp (true only in debug builds); expected is { url } or { error } with error one of empty, invalid, insecure. Scheme and host are lowercased, a missing scheme becomes https, path, query and fragment are dropped, the default port of the scheme is dropped, userinfo is invalid. serverVersionSupported: a leading v is ignored, a pre-release or build suffix after the patch is ignored, a version that is not major.minor.patch (dev, empty, anything else) is supported, otherwise it is supported when it is at least minimum.",
+	"implementations": {
+		"serverUrl": ["kotlin", "swift"],
+		"serverVersionSupported": ["kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "serverUrl",
+			"name": "bare_host_gets_https",
+			"input": { "text": "food.example.com", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "whitespace_and_trailing_slash",
+			"input": { "text": "  https://food.example.com/  ", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "scheme_and_host_lowercased",
+			"input": { "text": "HTTPS://Food.Example.COM", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "custom_port_kept",
+			"input": { "text": "https://food.example.com:8443", "allowHttp": false },
+			"expected": { "url": "https://food.example.com:8443" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "default_https_port_dropped",
+			"input": { "text": "https://food.example.com:443/", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "path_query_fragment_dropped",
+			"input": { "text": "https://food.example.com/login?next=/today#top", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "bare_host_with_path",
+			"input": { "text": "food.example.com/today", "allowHttp": false },
+			"expected": { "url": "https://food.example.com" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "ip_address",
+			"input": { "text": "https://192.168.1.20:4000", "allowHttp": false },
+			"expected": { "url": "https://192.168.1.20:4000" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "http_refused_in_release",
+			"input": { "text": "http://food.example.com", "allowHttp": false },
+			"expected": { "error": "insecure" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "http_allowed_in_debug",
+			"input": { "text": "http://10.0.2.2:4000/", "allowHttp": true },
+			"expected": { "url": "http://10.0.2.2:4000" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "default_http_port_dropped_in_debug",
+			"input": { "text": "http://localhost:80", "allowHttp": true },
+			"expected": { "url": "http://localhost" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "empty",
+			"input": { "text": "   ", "allowHttp": false },
+			"expected": { "error": "empty" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "other_scheme",
+			"input": { "text": "ftp://food.example.com", "allowHttp": false },
+			"expected": { "error": "invalid" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "userinfo_refused",
+			"input": { "text": "https://me:secret@food.example.com", "allowHttp": false },
+			"expected": { "error": "invalid" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "no_host",
+			"input": { "text": "https://", "allowHttp": false },
+			"expected": { "error": "invalid" }
+		},
+		{
+			"fn": "serverUrl",
+			"name": "space_in_host",
+			"input": { "text": "https://food example.com", "allowHttp": false },
+			"expected": { "error": "invalid" }
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "equal",
+			"input": { "version": "2.3.0", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "tag_with_v",
+			"input": { "version": "v2.3.0", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "newer_minor",
+			"input": { "version": "v2.10.0", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "older_patch",
+			"input": { "version": "v2.2.9", "minimum": "2.3.0" },
+			"expected": false
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "older_major",
+			"input": { "version": "1.99.99", "minimum": "2.3.0" },
+			"expected": false
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "prerelease_suffix_ignored",
+			"input": { "version": "v2.3.0-rc.1", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "dev_build",
+			"input": { "version": "dev", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "unparseable",
+			"input": { "version": "main-abc123", "minimum": "2.3.0" },
+			"expected": true
+		},
+		{
+			"fn": "serverVersionSupported",
+			"name": "empty",
+			"input": { "version": "", "minimum": "2.3.0" },
+			"expected": true
+		}
+	]
+}

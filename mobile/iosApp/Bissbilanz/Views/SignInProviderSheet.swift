@@ -15,10 +15,21 @@ struct SignInProviderButtons: View {
     @State private var authSession: ASWebAuthenticationSession?
     @State private var appleRawNonce = ""
     @State private var appleErrorMessage: String?
-    @State private var enabledProviders = SignInProviderButtons.defaultEnabledProviders
+    @State private var fetchedProviders: Set<String>?
+    @State private var providersFailed = false
 
     init(prompt: SignInPrompt = .choose) {
         self.prompt = prompt
+    }
+
+    private var isCustomServer: Bool {
+        authManager.baseURL != BissbilanzAPI.defaultBaseURL
+    }
+
+    /// The official server's buttons until /api/auth/providers answers. A
+    /// self-hosted server has no known set, so it shows none until it does.
+    private var enabledProviders: Set<String> {
+        fetchedProviders ?? (isCustomServer ? [] : SignInProviderButtons.defaultEnabledProviders)
     }
 
     var body: some View {
@@ -54,12 +65,33 @@ struct SignInProviderButtons: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-        }
-        .task {
-            guard prompt.loadsEnabledProviders else { return }
-            if let providers = await authManager.fetchLoginProviders() {
-                enabledProviders = Set(providers)
+
+            if providersFailed, isCustomServer {
+                LedgerFormNote(L10n.serverProvidersFailed, tint: Ledger.destructive)
+                Button(L10n.serverProvidersRetry) {
+                    Task { await loadProviders() }
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+                .controlSize(.large)
             }
+
+            if authManager.signInFailure == .signupClosed {
+                LedgerFormNote(L10n.signInSignupClosed, tint: Ledger.destructive)
+            }
+        }
+        .task(id: authManager.baseURL) {
+            fetchedProviders = nil
+            await loadProviders()
+        }
+    }
+
+    private func loadProviders() async {
+        providersFailed = false
+        guard prompt.loadsEnabledProviders else { return }
+        if let providers = await authManager.fetchLoginProviders() {
+            fetchedProviders = Set(providers)
+        } else {
+            providersFailed = true
         }
     }
 
@@ -179,6 +211,9 @@ struct SignInProviderSheet: View {
                     .foregroundStyle(Ledger.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 SignInProviderButtons(prompt: prompt)
+                if authManager.accessToken == nil {
+                    ServerFooterRow()
+                }
             }
             .padding(.horizontal, Ledger.Metric.screenPadding)
             .padding(.top, 20)

@@ -439,6 +439,44 @@ struct SharedFixtureTests {
         return json
     }
 
+    // MARK: - Server address
+
+    @Test("Server addresses and versions match the shared fixtures")
+    func serverUrl() throws {
+        let failures = try SharedFixtures.check("server-url") { fixtureCase in
+            let input = fixtureCase.input
+            switch fixtureCase.fn {
+            case "serverUrl":
+                let result = ServerUrl.normalize(
+                    input["text"] as? String ?? "",
+                    allowHttp: input["allowHttp"] as? Bool ?? false
+                )
+                switch result {
+                case let .success(url): return ["url": url] as [String: Any]
+                case let .failure(error): return ["error": Self.serverUrlErrorName(error)] as [String: Any]
+                }
+            case "serverVersionSupported":
+                return ServerUrl.versionSupported(
+                    input["version"] as? String ?? "",
+                    minimum: input["minimum"] as? String ?? ""
+                )
+            default:
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+        }
+        let fixture = try SharedFixtures.load("server-url")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    private static func serverUrlErrorName(_ error: ServerUrlError) -> String {
+        switch error {
+        case .empty: "empty"
+        case .invalid: "invalid"
+        case .insecure: "insecure"
+        }
+    }
+
     // MARK: - Sync scenarios
 
     /// Every case queues a few changes, scripts the server's answers over the stubbed

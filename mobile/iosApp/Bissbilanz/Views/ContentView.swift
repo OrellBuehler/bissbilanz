@@ -333,6 +333,7 @@ struct ContentView: View {
     /// while there are no notices.
     private var tabChrome: some View {
         VStack(spacing: 0) {
+            ServerVersionBanner()
             BulkUploadBanner()
             SyncConflictBanner()
             if !isKeyboardVisible {

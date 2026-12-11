@@ -25,6 +25,7 @@ final class AccountDowngrader {
     private let syncManager: SyncManager
     private let authManager: AuthManager
     private let appModeManager: AppModeManager
+    private let defaults: UserDefaults
 
     private static let windowDays = 360
     /// Rows written between main-thread yields. The store replacement runs on
@@ -38,8 +39,10 @@ final class AccountDowngrader {
         context: ModelContext,
         syncManager: SyncManager,
         authManager: AuthManager,
-        appModeManager: AppModeManager
+        appModeManager: AppModeManager,
+        defaults: UserDefaults = .standard
     ) {
+        self.defaults = defaults
         self.api = api
         self.context = context
         self.syncManager = syncManager
@@ -48,6 +51,41 @@ final class AccountDowngrader {
     }
 
     func downgrade(onPhase: (Phase) -> Void) async throws {
+        try await download(onPhase: onPhase)
+        onPhase(.deleting)
+        try await finalizeDowngrade()
+    }
+
+    /// The first half of a move to another server: the same download, then the
+    /// session ends and the app is Local mode — with the account on the old
+    /// server deleted only when asked to. The data stays on the device either
+    /// way, and a sign-in on the new server uploads it through `LocalDataMigrator`.
+    func moveToLocal(deletingAccount: Bool, onPhase: (Phase) -> Void) async throws {
+        try await download(onPhase: onPhase)
+        if deletingAccount {
+            onPhase(.deleting)
+            try await finalizeDowngrade()
+        } else {
+            MovedFromServer.remember(ServerUrl.displayName(api.baseURL), in: defaults)
+            leaveServer()
+        }
+        Self.forgetServerScopedState(in: defaults)
+    }
+
+    /// What the app keeps per server next to the store: the food mirror's
+    /// checkpoint (the next server's older foods would never reach the mirror
+    /// behind the old server's), the bulk upload and enrichment bookkeeping and
+    /// the assistant capability. The store itself is the user's data and stays.
+    static func forgetServerScopedState(in defaults: UserDefaults) {
+        FoodMirrorState.reset(defaults)
+        BulkUploadState.reset(defaults)
+        FoodEnrichmentState.reset(defaults)
+        defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
+    }
+
+    /// Fills the local store with the complete account, or throws before
+    /// touching it.
+    private func download(onPhase: (Phase) -> Void) async throws {
         onPhase(.syncing)
         try await drainPendingQueue()
 
@@ -152,9 +190,6 @@ final class AccountDowngrader {
         }
         context.insert(LocalPreferences(preferences: preferences))
         try context.save()
-
-        onPhase(.deleting)
-        try await finalizeDowngrade()
     }
 
     /// Empties the sync queue, or throws. Parked changes block the downgrade:
@@ -190,6 +225,12 @@ final class AccountDowngrader {
     /// signing out and wiping the data this download just rescued.
     private func finalizeDowngrade() async throws {
         try await api.deleteAccount()
+        leaveServer()
+    }
+
+    /// Ends the session without wiping the store and switches to Local mode, in
+    /// the order `finalizeDowngrade` documents.
+    private func leaveServer() {
         syncManager.clearQueue()
         authManager.logout()
         appModeManager.setMode(.local)
