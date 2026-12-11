@@ -1179,8 +1179,8 @@ class LocalDataMigrator(
     }
 
     companion object {
-        private const val NORMALIZED_MARKER = "migration_normalized"
-        private const val MIGRATION_ID_MARKER = "migration_id"
+        internal const val NORMALIZED_MARKER = "migration_normalized"
+        internal const val MIGRATION_ID_MARKER = "migration_id"
         private const val HTTP_STATUS_CONFLICT = 409
         private const val HTTP_STATUS_BAD_REQUEST = 400
 

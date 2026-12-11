@@ -16,11 +16,9 @@ import okhttp3.Response
  * product thumbnail, so the host has to be checked explicitly.
  */
 class ApiHostAuthInterceptor(
-    baseUrl: String,
+    private val baseUrl: () -> String,
     private val token: suspend () -> String?,
 ) : Interceptor {
-    private val apiUrl: HttpUrl? = baseUrl.toHttpUrlOrNull()
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (!isApiHost(request.url)) return chain.proceed(request)
@@ -39,7 +37,7 @@ class ApiHostAuthInterceptor(
      * service is a different origin.
      */
     private fun isApiHost(url: HttpUrl): Boolean {
-        val api = apiUrl ?: return false
+        val api = baseUrl().toHttpUrlOrNull() ?: return false
         return url.scheme == api.scheme && url.host == api.host && url.port == api.port
     }
 }

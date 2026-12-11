@@ -335,7 +335,11 @@ class SettingsViewModel(
     // this screen, and its state must too.
     val downgradeState: StateFlow<AccountDowngradeController.State> = downgradeController.state
 
+    val runPurpose: StateFlow<AccountDowngradeController.Purpose> = downgradeController.purpose
+
     fun downgradeToLocal() = downgradeController.start()
+
+    fun moveToAnotherServer(deleteOldAccount: Boolean) = downgradeController.startMove(deleteOldAccount)
 
     fun resetDowngrade() = downgradeController.reset()
 

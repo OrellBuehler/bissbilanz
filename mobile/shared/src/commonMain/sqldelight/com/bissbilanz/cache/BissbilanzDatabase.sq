@@ -156,3 +156,8 @@ DELETE FROM SyncQueue;
 
 clearAllSyncMeta:
 DELETE FROM SyncMeta;
+
+-- Everything the server pulls left behind (checkpoints, last-synced times), except the two
+-- local-migration markers that are about the rows on the device, not about a server.
+clearServerSyncMeta:
+DELETE FROM SyncMeta WHERE entityType NOT IN (?, ?);

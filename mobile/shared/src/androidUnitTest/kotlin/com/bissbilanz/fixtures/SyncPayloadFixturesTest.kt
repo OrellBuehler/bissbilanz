@@ -32,6 +32,7 @@ import com.bissbilanz.api.generated.model.SupplementResponse
 import com.bissbilanz.api.generated.model.SupplementsListResponse
 import com.bissbilanz.api.generated.model.WeightEntriesResponse
 import com.bissbilanz.api.generated.model.WeightEntryResponse
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
@@ -69,7 +70,7 @@ import kotlin.test.fail
 class SyncPayloadFixturesTest {
     private val json =
         BissbilanzApi(
-            baseUrl = "https://api.example.com",
+            serverConfig = fixedServerConfig("https://api.example.com"),
             authManager = mockk(relaxed = true),
             engine = MockEngine { respondError(HttpStatusCode.NotFound) },
         ).json

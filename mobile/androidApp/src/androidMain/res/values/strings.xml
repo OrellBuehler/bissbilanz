@@ -1882,4 +1882,47 @@
     <string name="insights_range_7_short">7d</string>
     <string name="insights_range_30_short">30d</string>
     <string name="insights_range_90_short">90d</string>
+
+    <string name="server_label">Server</string>
+    <string name="server_sheet_title">Server</string>
+    <string name="server_sheet_description">Use your own Bissbilanz server instead of the default one. Your sign-in and your data belong to the server you pick.</string>
+    <string name="server_field_label">Server address</string>
+    <string name="server_field_placeholder">server.example.com</string>
+    <string name="server_check">Check</string>
+    <string name="server_checking">Checking…</string>
+    <string name="server_use">Use this server</string>
+    <string name="server_use_default">Use the default server</string>
+    <string name="server_result_server">Server</string>
+    <string name="server_result_version">Version</string>
+    <string name="server_result_sign_in">Sign-in</string>
+    <string name="server_version_unknown">Unknown</string>
+    <string name="server_locked">Sign out to change the server.</string>
+    <string name="server_error_empty">Enter the address of your server.</string>
+    <string name="server_error_invalid">That doesn\'t look like a server address.</string>
+    <string name="server_error_insecure">The address has to start with https://.</string>
+    <string name="server_error_unreachable">Couldn\'t reach this server. Check the address and your connection.</string>
+    <string name="server_error_not_bissbilanz">This address doesn\'t answer like a Bissbilanz server.</string>
+    <string name="server_error_too_old">This server runs v%1$s; this app needs v%2$s or newer.</string>
+    <string name="server_error_no_providers">This server has no sign-in providers set up.</string>
+    <string name="server_too_old_title">Server too old</string>
+    <string name="server_too_old_body">Your server runs v%1$s; this app needs v%2$s or newer.</string>
+    <string name="server_too_old_retry">Check again</string>
+    <string name="login_error_signup_closed">This server doesn\'t accept new accounts for this email.</string>
+    <string name="settings_server_account_caption">Your account lives on this server. To use another one, move your data first.</string>
+    <string name="settings_move_action">Move to another server</string>
+    <string name="settings_move_title">Move to another server</string>
+    <string name="settings_move_message">Your data is downloaded to this device and you are signed out of %1$s. Then you pick the new server and sign in there, which uploads your data to the new account.</string>
+    <string name="settings_move_delete_account">Delete my account on %1$s</string>
+    <string name="settings_move_confirm">Download &amp; move</string>
+    <string name="settings_move_done">Done. Your data is on this device. Pick the new server and sign in to upload it.</string>
+    <string name="settings_move_choose_server">Choose server</string>
+    <string name="settings_move_error_pending">Some changes haven\'t reached the server yet. Check your connection and tap Download &amp; move to retry the upload.</string>
+    <string name="settings_move_error_failed">Moving failed. Your account on the old server was not deleted.</string>
+
+    <string name="migration_moved_back_body">This is the server you moved your data away from, so it already holds a copy of everything on this device. Merging would add every item a second time.</string>
+    <string name="migration_use_server_data">Use the server\'s data</string>
+    <string name="settings_move_back_note">If you sign in to %1$s again later, choose its data instead of merging, or everything is added twice.</string>
+    <string name="server_error_redirects">This address redirects somewhere else. Enter the address it redirects to.</string>
+    <string name="server_providers_failed">Couldn\'t load the sign-in options from this server.</string>
+    <string name="server_too_old_open_settings">Open settings</string>
 </resources>

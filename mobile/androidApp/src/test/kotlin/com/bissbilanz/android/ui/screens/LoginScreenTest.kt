@@ -1,9 +1,11 @@
 package com.bissbilanz.android.ui.screens
 
+import com.bissbilanz.android.R
 import com.bissbilanz.mode.AppMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LoginScreenTest {
@@ -44,5 +46,23 @@ class LoginScreenTest {
         // The fallback shown while /api/auth/providers is loading or unreachable —
         // must never hide a provider that works in production.
         assertEquals(listOf("infomaniak", "google"), defaultEnabledProviders)
+    }
+
+    @Test
+    fun aClosedSignupHasItsOwnMessage() {
+        assertEquals(R.string.login_error_signup_closed, loginErrorMessageRes("signup_closed"))
+    }
+
+    @Test
+    fun anyOtherCallbackErrorStaysQuietAsBefore() {
+        assertNull(loginErrorMessageRes("server_error"))
+        assertNull(loginErrorMessageRes("SIGNUP_CLOSED"))
+    }
+
+    @Test
+    fun noErrorAndABackedOutProviderPageSayNothing() {
+        assertNull(loginErrorMessageRes(null))
+        assertNull(loginErrorMessageRes(""))
+        assertNull(loginErrorMessageRes("access_denied"))
     }
 }

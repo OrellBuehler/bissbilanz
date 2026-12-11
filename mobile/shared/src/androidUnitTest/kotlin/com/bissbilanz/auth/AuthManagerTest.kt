@@ -1,5 +1,6 @@
 package com.bissbilanz.auth
 
+import com.bissbilanz.test.fixedServerConfig
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -19,7 +20,7 @@ class AuthManagerTest {
         secureStorage = mockk(relaxed = true)
         authManager =
             AuthManager(
-                baseUrl = "https://test.example.com",
+                serverConfig = fixedServerConfig("https://test.example.com"),
                 secureStorage = secureStorage,
             )
     }

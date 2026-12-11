@@ -4,6 +4,7 @@ import com.bissbilanz.api.ApiException
 import com.bissbilanz.api.UpdateGate
 import com.bissbilanz.api.applyClientVersionHeaders
 import com.bissbilanz.api.installUpdateGate
+import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.util.Failures
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -52,7 +53,7 @@ data class LoginProvidersResponse(
 )
 
 class AuthManager(
-    private val baseUrl: String,
+    private val serverConfig: ServerConfig,
     private val secureStorage: SecureStorage,
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val clientPlatform: String = "android",
@@ -69,7 +70,7 @@ class AuthManager(
             install(ContentNegotiation) {
                 json(this@AuthManager.json)
             }
-            installUpdateGate(baseUrl, updateGate)
+            installUpdateGate({ serverConfig.current }, updateGate)
             defaultRequest {
                 applyClientVersionHeaders(clientPlatform, clientVersion)
             }
@@ -109,6 +110,9 @@ class AuthManager(
         _authState.value = if (token != null) AuthState.Authenticated else AuthState.Unauthenticated
     }
 
+    /** Whether a sign-in (an access or a refresh token) is stored for the current server. */
+    fun hasStoredTokens(): Boolean = secureStorage.load(KEY_ACCESS_TOKEN) != null || secureStorage.load(KEY_REFRESH_TOKEN) != null
+
     fun injectTestToken(token: String) {
         secureStorage.save(KEY_ACCESS_TOKEN, token)
         _authState.value = AuthState.Authenticated
@@ -124,14 +128,14 @@ class AuthManager(
         secureStorage.save(KEY_PENDING_STATE, state)
         secureStorage.save(KEY_PENDING_CODE_VERIFIER, verifier)
         val challenge = Pkce.challengeFor(verifier)
-        return "$baseUrl/api/auth/mobile/login?state=$state&provider=$provider" +
+        return "${serverConfig.current}/api/auth/mobile/login?state=$state&provider=$provider" +
             "&code_challenge=$challenge&code_challenge_method=S256"
     }
 
     /** Which sign-in providers the server has configured, or null when the request fails. */
     suspend fun fetchLoginProviders(): List<String>? =
         try {
-            val httpResponse = client.get("$baseUrl/api/auth/providers")
+            val httpResponse = client.get("${serverConfig.current}/api/auth/providers")
             // A proxy's 502 mid-deploy has no JSON body to read (BISSBILANZ-4N).
             if (!httpResponse.status.isSuccess()) throw httpResponse.failure("GET /api/auth/providers")
             val response: LoginProvidersResponse = httpResponse.body()
@@ -160,7 +164,7 @@ class AuthManager(
         secureStorage.delete(KEY_PENDING_CODE_VERIFIER)
         return try {
             val httpResponse =
-                client.post("$baseUrl/api/auth/mobile/token") {
+                client.post("${serverConfig.current}/api/auth/mobile/token") {
                     contentType(ContentType.Application.Json)
                     setBody(listOfNotNull("code" to code, codeVerifier?.let { "code_verifier" to it }).toMap())
                 }
@@ -198,7 +202,7 @@ class AuthManager(
             _authState.value = AuthState.Refreshing
             try {
                 val httpResponse =
-                    client.post("$baseUrl/api/auth/mobile/token") {
+                    client.post("${serverConfig.current}/api/auth/mobile/token") {
                         contentType(ContentType.Application.Json)
                         setBody(mapOf("refresh_token" to refreshToken))
                     }

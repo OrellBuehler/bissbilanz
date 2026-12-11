@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,13 +22,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.FullScreenState
+import com.bissbilanz.android.ui.components.LedgerNotice
+import com.bissbilanz.android.ui.components.LinkAction
+import com.bissbilanz.android.ui.components.NoticeTone
 import com.bissbilanz.android.ui.components.PrimaryButton
 import com.bissbilanz.android.ui.components.SecondaryButton
+import com.bissbilanz.android.ui.components.ServerFooterRow
+import com.bissbilanz.android.ui.components.ServerSheet
 import com.bissbilanz.android.ui.components.TertiaryButton
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.server.ServerConfig
+import com.bissbilanz.server.ServerUrl
+import org.koin.compose.koinInject
 
 /** Providers offered on the login screen, in display order. */
 val loginProviders =
@@ -68,6 +80,18 @@ fun launchLoginFlow(
  * the next sign-in.
  */
 fun showContinueWithoutAccount(mode: AppMode?): Boolean = mode != AppMode.SYNCED
+
+/**
+ * The message for an `error` the OAuth callback came back with. Only a server that refuses new
+ * accounts (`signup_closed`) is told to the user; every other error ends the attempt quietly,
+ * as it always did.
+ */
+fun loginErrorMessageRes(error: String?): Int? =
+    when {
+        error.isNullOrBlank() || error == "access_denied" -> null
+        error == "signup_closed" -> R.string.login_error_signup_closed
+        else -> null
+    }
 
 /** One full-width button per enabled provider, the first one solid ink, the rest outlined. */
 @Composable
@@ -119,8 +143,25 @@ fun LoginScreen(
 ) {
     val context = LocalContext.current
     val mode by appModeManager.mode.collectAsStateWithLifecycle()
-    val enabledProviders by produceState(defaultEnabledProviders, authManager) {
-        authManager.fetchLoginProviders()?.let { value = it }
+    val serverConfig: ServerConfig = koinInject()
+    val serverUrl by serverConfig.flow.collectAsStateWithLifecycle()
+    var showServerSheet by rememberSaveable { mutableStateOf(false) }
+    var providersRetry by rememberSaveable { mutableIntStateOf(0) }
+    // null: a custom server's sign-in options could not be loaded. The official server keeps
+    // its fallback; another server's options are never guessed from the official one's.
+    val enabledProviders: List<String>? by produceState<List<String>?>(
+        if (serverConfig.isCustom) emptyList() else defaultEnabledProviders,
+        authManager,
+        serverUrl,
+        providersRetry,
+    ) {
+        value = if (serverConfig.isCustom) emptyList() else defaultEnabledProviders
+        val fetched = authManager.fetchLoginProviders()
+        value = if (serverConfig.isCustom) fetched else fetched ?: defaultEnabledProviders
+    }
+
+    if (showServerSheet) {
+        ServerSheet(onDismiss = { showServerSheet = false })
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Ledger.colors.ground) {
@@ -130,7 +171,12 @@ fun LoginScreen(
             mark = { AppMark() },
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             actions = {
-                LoginProviderButtons(enabledProviders, onSelect = { provider ->
+                if (enabledProviders == null) {
+                    LedgerNotice(text = stringResource(R.string.server_providers_failed), tone = NoticeTone.Problem) {
+                        LinkAction(text = stringResource(R.string.action_retry), onClick = { providersRetry++ })
+                    }
+                }
+                LoginProviderButtons(enabledProviders.orEmpty(), onSelect = { provider ->
                     launchLoginFlow(context, authManager, provider)
                 }, large = true)
                 if (showContinueWithoutAccount(mode)) {
@@ -147,6 +193,7 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                ServerFooterRow(host = ServerUrl.hostOf(serverUrl), onClick = { showServerSheet = true })
             },
         )
     }

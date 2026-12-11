@@ -37,7 +37,7 @@ class ApiHostAuthInterceptorTest {
                         .build()
                 }
             }
-        ApiHostAuthInterceptor(base) { token }.intercept(chain)
+        ApiHostAuthInterceptor({ base }) { token }.intercept(chain)
         return seen?.header("Authorization")
     }
 
