@@ -166,7 +166,9 @@ docs/              generated OpenAPI spec, the MCP and Siri guides, import forma
 ## Development
 
 Requires [Bun](https://bun.sh), PostgreSQL, and OAuth credentials for at least one
-sign-in provider (see `.env.example`).
+sign-in provider (see `.env.example`). To run your own server for yourself or your
+family, see [Self-hosting](docs/self-hosting.md); the iOS and Android apps can sign in
+to it.
 
 ```bash
 bun install

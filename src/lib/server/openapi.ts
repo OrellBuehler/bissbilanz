@@ -204,6 +204,7 @@ import {
 } from './validation/responses/admin';
 import {
 	authProvidersResponseSchema,
+	signupClosedResponseSchema,
 	mobileTokenResponseSchema
 } from './validation/responses/auth';
 import { widgetInstallationUpsertSchema, widgetSummaryQuerySchema } from './validation/widgets';
@@ -319,6 +320,13 @@ const authRes404: ZodOpenApiResponseObject = {
 	content: { 'application/json': { schema: messageErrorResponseSchema } }
 };
 
+const authRes403SignupClosed: ZodOpenApiResponseObject = {
+	id: 'AuthSignupClosedResponse',
+	description:
+		'The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed)',
+	content: { 'application/json': { schema: signupClosedResponseSchema } }
+};
+
 const authRes429: ZodOpenApiResponseObject = {
 	id: 'AuthRateLimitedResponse',
 	description: 'Too many requests',
@@ -383,6 +391,7 @@ export const apiPaths = {
 				},
 				'400': authRes400,
 				'401': authRes401,
+				'403': authRes403SignupClosed,
 				'404': authRes404,
 				'429': authRes429
 			}

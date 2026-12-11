@@ -43,6 +43,7 @@ describe('claim mapping', () => {
 		expect(profile).toEqual({
 			sub: 'from-userinfo',
 			email: 'a@b.ch',
+			emailVerified: true,
 			name: 'Ada',
 			avatarUrl: 'https://img/x.png'
 		});
@@ -81,5 +82,38 @@ describe('claim mapping', () => {
 		expect(profile.email).toBeUndefined();
 		expect(profile.name).toBeUndefined();
 		expect(profile.avatarUrl).toBeUndefined();
+	});
+});
+
+describe('email verification claims', () => {
+	test('google passes email_verified through', () => {
+		expect(
+			providerDefs.google.mapClaims({ sub: 'g', email: 'a@b.c', email_verified: true })
+				.emailVerified
+		).toBe(true);
+		expect(
+			providerDefs.google.mapClaims({ sub: 'g', email: 'a@b.c', email_verified: false })
+				.emailVerified
+		).toBe(false);
+		expect(
+			providerDefs.google.mapClaims({ sub: 'g', email: 'a@b.c' }).emailVerified
+		).toBeUndefined();
+	});
+
+	test('apple sends the claim as a string', () => {
+		expect(
+			providerDefs.apple.mapClaims({ sub: 'a', email: 'a@b.c', email_verified: 'true' })
+				.emailVerified
+		).toBe(true);
+	});
+
+	test('infomaniak counts as verified unless it says otherwise', () => {
+		expect(providerDefs.infomaniak.mapClaims({ sub: 'i' }, { email: 'a@b.c' }).emailVerified).toBe(
+			true
+		);
+		expect(
+			providerDefs.infomaniak.mapClaims({ sub: 'i' }, { email: 'a@b.c', email_verified: false })
+				.emailVerified
+		).toBe(false);
 	});
 });

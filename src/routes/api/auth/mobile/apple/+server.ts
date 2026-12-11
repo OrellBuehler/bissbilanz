@@ -4,9 +4,8 @@ import { createHash } from 'node:crypto';
 import { JOSEError } from 'jose/errors';
 import { config } from '$lib/server/env';
 import { providerDefs } from '$lib/server/auth-providers';
-import { appleConfig } from '$lib/server/apple-secret';
 import { verifyIdToken } from '$lib/server/oidc-jwt';
-import { findOrCreateUserByIdentity } from '$lib/server/auth-account';
+import { findOrCreateUserByIdentity, SignupClosedError } from '$lib/server/auth-account';
 import { MOBILE_CLIENT_ID } from '$lib/server/mobile-auth';
 import { createAccessToken, ACCESS_TOKEN_LIFETIME_MS, FIRST_PARTY_SCOPES } from '$lib/server/oauth';
 import { rateLimit } from '$lib/server/rate-limit';
@@ -20,11 +19,13 @@ const EXPIRES_IN_SECONDS = ACCESS_TOKEN_LIFETIME_MS / 1000;
 /**
  * Native Sign in with Apple on iOS. The device completes the flow itself and hands
  * over the identity token, so there is no code to exchange — only a token to verify.
- * Its audience is the app's bundle id rather than the web Services ID.
+ * Its audience is the app's bundle id rather than the web Services ID. Verifying it
+ * needs Apple's public keys and the bundle id only, so APPLE_BUNDLE_ID alone enables
+ * this route, without the web flow's Services ID and signing key.
  */
 export const POST: RequestHandler = async (event) => {
 	const { request } = event;
-	if (!appleConfig() || !config.apple.bundleId) {
+	if (!config.apple.bundleId?.trim()) {
 		throw error(404, 'Sign in with Apple is not configured');
 	}
 
@@ -74,11 +75,19 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	// Apple only discloses the name on the very first authorization.
-	const user = await findOrCreateUserByIdentity(
-		'apple',
-		{ ...profile, name: profile.name ?? body.name },
-		'en'
-	);
+	let user;
+	try {
+		user = await findOrCreateUserByIdentity(
+			'apple',
+			{ ...profile, name: profile.name ?? body.name },
+			'en'
+		);
+	} catch (e) {
+		if (e instanceof SignupClosedError) {
+			return json({ error: e.message, code: 'signup_closed' }, { status: 403 });
+		}
+		throw e;
+	}
 
 	const { accessToken, refreshToken } = await createAccessToken(
 		user.id,

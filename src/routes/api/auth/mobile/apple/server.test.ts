@@ -1,17 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 
-vi.mock('$lib/server/env', () => ({
-	config: { apple: { bundleId: 'com.bissbilanz.ios' } }
-}));
-vi.mock('$lib/server/apple-secret', () => ({
-	appleConfig: () => ({ servicesId: 's', teamId: 't', keyId: 'k', privateKey: 'p' })
-}));
+const apple = vi.hoisted(() => ({ bundleId: 'com.bissbilanz.ios' as string | undefined }));
+vi.mock('$lib/server/env', () => ({ config: { apple } }));
+// A self-hosted server verifies native tokens without the web flow's Services ID and key.
+vi.mock('$lib/server/apple-secret', () => ({ appleConfig: () => null }));
 vi.mock('$lib/server/rate-limit', () => ({ rateLimit: vi.fn() }));
 vi.mock('$lib/server/client-ip', () => ({ getRequestIp: () => '127.0.0.1' }));
-vi.mock('$lib/server/auth-account', () => ({
-	findOrCreateUserByIdentity: vi.fn(async () => ({ id: 'u1' }))
-}));
+const findOrCreateUserByIdentity = vi.hoisted(() => vi.fn(async () => ({ id: 'u1' })));
+vi.mock('$lib/server/auth-account', async () => {
+	class SignupClosedError extends Error {}
+	return { findOrCreateUserByIdentity, SignupClosedError };
+});
 vi.mock('$lib/server/oauth', () => ({
 	createAccessToken: vi.fn(async () => ({ accessToken: 'at', refreshToken: 'rt' })),
 	FIRST_PARTY_SCOPES: ['mcp:access', 'account:manage'],
@@ -24,6 +24,7 @@ vi.mock('$lib/server/oidc-jwt', () => ({
 }));
 
 import { POST } from './+server';
+import { SignupClosedError } from '$lib/server/auth-account';
 
 const call = (body: unknown) =>
 	POST({
@@ -50,5 +51,37 @@ describe('POST /api/auth/mobile/apple', () => {
 			nonce: createHash('sha256').update(raw).digest('hex')
 		});
 		expect(await res.json()).toMatchObject({ access_token: 'at', refresh_token: 'rt' });
+	});
+
+	it('needs only APPLE_BUNDLE_ID, not the web Services ID and key', async () => {
+		verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub' });
+		const res = await call({ identity_token: 'jwt', nonce: 'n' });
+		expect(res.status).toBe(200);
+	});
+
+	it('is not found without APPLE_BUNDLE_ID', async () => {
+		apple.bundleId = undefined;
+		try {
+			await expect(call({ identity_token: 'jwt', nonce: 'n' })).rejects.toMatchObject({
+				status: 404
+			});
+		} finally {
+			apple.bundleId = 'com.bissbilanz.ios';
+		}
+	});
+
+	it('answers 403 signup_closed when the allowlist refuses a new account', async () => {
+		verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub', email: 'x@y.z' });
+		findOrCreateUserByIdentity.mockRejectedValueOnce(new SignupClosedError());
+		const res = await call({ identity_token: 'jwt', nonce: 'n' });
+		expect(res.status).toBe(403);
+		expect(await res.json()).toMatchObject({ code: 'signup_closed' });
+	});
+
+	it('lets other failures through', async () => {
+		verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub' });
+		const boom = new Error('db down');
+		findOrCreateUserByIdentity.mockRejectedValueOnce(boom);
+		await expect(call({ identity_token: 'jwt', nonce: 'n' })).rejects.toBe(boom);
 	});
 });

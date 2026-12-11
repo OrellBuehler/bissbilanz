@@ -1,0 +1,122 @@
+# Self-hosting
+
+Bissbilanz runs as one container next to a Postgres database. The web app works
+against any server, and the iOS and Android apps can sign in to yours: on their
+sign-in screen, tap **Server** and enter its address.
+
+## What you need
+
+- A machine with Docker and a domain name pointing at it.
+- A reverse proxy that terminates TLS (Caddy, Traefik, nginx). The apps only talk
+  to `https://` servers.
+- OAuth credentials for at least one sign-in provider: Google, Infomaniak, or
+  Apple (web). The server does not start without one. Sign in with Apple in the iOS
+  app needs no further credentials, see below.
+
+## Start it
+
+1. Copy [`self-hosting/compose.yml`](self-hosting/compose.yml) and
+   [`self-hosting/env.example`](self-hosting/env.example) into a folder, and rename
+   the second one to `.env`.
+2. Fill in `.env`: `POSTGRES_PASSWORD` (`openssl rand -hex 24`; it goes into a URL,
+   so avoid `@`, `/` and `:`), `SESSION_SECRET` (`openssl rand -base64 32`),
+   `PUBLIC_APP_URL` (your https address, no trailing slash) and a provider.
+   Anyone who can sign in with that provider gets an account unless you set
+   `SIGNUP_ALLOWED_EMAILS` (see [Who can sign up](#who-can-sign-up)).
+3. `docker compose up -d`. Migrations run when the container starts;
+   `curl https://<your domain>/api/health` answers `{"status":"ok","version":"…"}`.
+4. Point your reverse proxy at `127.0.0.1:3000`. Caddy:
+
+   ```
+   food.example.com {
+   	reverse_proxy 127.0.0.1:3000
+   	request_body {
+   		max_size 250MB
+   	}
+   }
+   ```
+
+   Food package imports are up to 200 MB, so allow large request bodies.
+
+## Sign-in providers
+
+Register both redirect URIs with each provider you use:
+
+| Provider   | Web                                                              | Apps                                               |
+| ---------- | ---------------------------------------------------------------- | -------------------------------------------------- |
+| Google     | `https://<domain>/api/auth/callback/google`                      | `https://<domain>/api/auth/mobile/callback/google` |
+| Infomaniak | `INFOMANIAK_REDIRECT_URI` (`https://<domain>/api/auth/callback`) | `https://<domain>/api/auth/mobile/callback`        |
+| Apple      | `https://<domain>/api/auth/callback/apple`                       | `https://<domain>/api/auth/mobile/callback/apple`  |
+
+The apps sign in through your server's own provider credentials: they open your
+server's sign-in page in the browser and come back to the app with a one-time code,
+so the apps need nothing from you.
+
+**Sign in with Apple in the iOS app** only needs `APPLE_BUNDLE_ID=com.bissbilanz.ios`.
+The phone signs in with Apple itself and the server checks Apple's signature for the
+official app; no Apple developer account is involved. Sign in with Apple on the web
+and on Android needs the full `APPLE_*` set from your own Apple developer account
+(the Android app uses the second Apple redirect URI above). `APPLE_BUNDLE_ID` alone
+does not count as a sign-in provider: the server still needs one web provider.
+
+## Who can sign up
+
+Anyone who can reach your server and sign in with a configured provider gets an
+account. To limit that, set `SIGNUP_ALLOWED_EMAILS` to addresses and domains:
+
+```
+SIGNUP_ALLOWED_EMAILS=me@example.com,@family.example
+```
+
+Only accounts that do not exist yet are checked, and only with an email address the
+provider has verified. Existing accounts keep signing in when you add or change the
+list. Sign in with Apple's "Hide My Email" gives a relay address
+(`…@privaterelay.appleid.com`) that matches neither an address nor your domain, so
+people who use it are refused unless you list that relay address.
+
+## Admin
+
+The admin page (`/admin`) controls the AI features. Make yourself an admin after your
+first sign-in:
+
+```bash
+docker compose exec db psql -U bissbilanz -c "UPDATE users SET is_admin = true WHERE email = 'me@example.com';"
+```
+
+## Optional features
+
+Everything below stays off until its variables are set; see the repository's
+[`.env.example`](../.env.example) for each one.
+
+| Feature                                | Variables                                        |
+| -------------------------------------- | ------------------------------------------------ |
+| AI tasks and the assistant chat        | `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`      |
+| Vitamins and minerals from USDA        | `FDC_API_KEY`                                    |
+| Reminders in the web app (Web Push)    | `VAPID_*`                                        |
+| MCP for Claude, ChatGPT and other apps | `MCP_ENDPOINT_ENABLED=true`                      |
+| Error reports                          | `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT` |
+
+Not available on a self-hosted server: **iOS widget push updates** (`APNS_*`). They
+need the app publisher's Apple key, so on your server the iOS widgets refresh on their
+own schedule and when the app is opened instead of right after a change on another
+device.
+
+## Updates
+
+`docker compose pull && docker compose up -d`. The image tag `latest` follows the
+releases; pin a version tag (`ghcr.io/orellbuehler/bissbilanz:v2.3.0`) if you prefer
+to update on your own schedule. Migrations only add to the schema, so a backup of
+the database volume before an update is enough to go back.
+
+The apps check your server's version when you choose it and on start: they need
+**v2.3.0 or newer**, and a newer app release may raise that. Keep the server at
+least as new as the apps your users run.
+
+## Moving between servers
+
+In the apps, **Settings › Account › Move to another server** downloads your data to
+the phone, signs out of the old server (optionally deleting the account there) and
+uploads everything to the new one when you sign in. On the web, **Settings › Export
+data** on one server and **Import data** on the other moves foods, recipes,
+supplements and the diary, but not goals, preferences or photos
+([import formats](import.md)).

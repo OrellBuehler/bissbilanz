@@ -8,6 +8,8 @@ export type ProviderId = (typeof providerIds)[number];
 export type ProviderProfile = {
 	sub: string;
 	email?: string;
+	/** Whether the provider vouches for `email`; only verified addresses pass SIGNUP_ALLOWED_EMAILS. */
+	emailVerified?: boolean;
 	name?: string;
 	avatarUrl?: string;
 };
@@ -41,6 +43,14 @@ export type ProviderConfig = ProviderDef & {
 const str = (value: unknown): string | undefined =>
 	typeof value === 'string' && value.length > 0 ? value : undefined;
 
+// Apple sends email_verified as the string "true"; the others as a boolean.
+const verified = (value: unknown): boolean | undefined =>
+	value === true || value === 'true'
+		? true
+		: value === false || value === 'false'
+			? false
+			: undefined;
+
 export const providerDefs: Record<ProviderId, ProviderDef> = {
 	infomaniak: {
 		id: 'infomaniak',
@@ -53,6 +63,9 @@ export const providerDefs: Record<ProviderId, ProviderDef> = {
 		mapClaims: (claims, userinfo) => ({
 			sub: str(userinfo?.sub) ?? str(claims.sub) ?? '',
 			email: str(userinfo?.email),
+			// Infomaniak confirms the address when the account is created and does not
+			// always send the claim, so only an explicit false counts as unverified.
+			emailVerified: verified(userinfo?.email_verified) ?? true,
 			name: str(userinfo?.name),
 			avatarUrl: str(userinfo?.picture)
 		})
@@ -67,6 +80,7 @@ export const providerDefs: Record<ProviderId, ProviderDef> = {
 		mapClaims: (claims) => ({
 			sub: str(claims.sub) ?? '',
 			email: str(claims.email),
+			emailVerified: verified(claims.email_verified),
 			name: str(claims.name),
 			avatarUrl: str(claims.picture)
 		})
@@ -83,7 +97,8 @@ export const providerDefs: Record<ProviderId, ProviderDef> = {
 		usesPkce: false,
 		mapClaims: (claims) => ({
 			sub: str(claims.sub) ?? '',
-			email: str(claims.email)
+			email: str(claims.email),
+			emailVerified: verified(claims.email_verified)
 			// Apple has no userinfo endpoint and never sends a picture. The name
 			// arrives once, in the callback form body, and is merged in there.
 		})
@@ -152,4 +167,17 @@ export function getProvider(id: string): ProviderConfig | null {
 
 export function enabledProviderIds(): ProviderId[] {
 	return providerIds.filter((id) => resolveCredentials(id) !== null);
+}
+
+/** The provider a login without `?provider=` uses: Infomaniak when configured, else the first one. */
+export function defaultProviderId(): ProviderId {
+	return providerIds.find((id) => resolveCredentials(id) !== null) ?? 'infomaniak';
+}
+
+/**
+ * Providers the iOS app can sign in with natively, which may differ from the web
+ * flows: Sign in with Apple only needs APPLE_BUNDLE_ID to verify the device's token.
+ */
+export function nativeProviderIds(): ProviderId[] {
+	return config.apple.bundleId?.trim() ? ['apple'] : [];
 }
