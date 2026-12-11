@@ -77,4 +77,11 @@ describe('POST /api/auth/mobile/apple', () => {
 		expect(res.status).toBe(403);
 		expect(await res.json()).toMatchObject({ code: 'signup_closed' });
 	});
+
+	it('lets other failures through', async () => {
+		verifyIdToken.mockResolvedValueOnce({ sub: 'apple-sub' });
+		const boom = new Error('db down');
+		findOrCreateUserByIdentity.mockRejectedValueOnce(boom);
+		await expect(call({ identity_token: 'jwt', nonce: 'n' })).rejects.toBe(boom);
+	});
 });

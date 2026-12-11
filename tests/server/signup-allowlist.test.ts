@@ -85,3 +85,12 @@ describe('validateEnv sign-in providers and allowlist', () => {
 		);
 	});
 });
+
+describe('SignupClosedError', () => {
+	test('names itself and says why', async () => {
+		const { SignupClosedError } = await import('../../src/lib/server/auth-account');
+		const e = new SignupClosedError();
+		expect(e.name).toBe('SignupClosedError');
+		expect(e.message).toMatch(/new accounts/);
+	});
+});
