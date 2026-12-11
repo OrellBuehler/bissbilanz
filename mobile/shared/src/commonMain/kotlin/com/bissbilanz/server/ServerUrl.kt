@@ -24,7 +24,7 @@ sealed interface ServerUrlResult {
 object ServerUrl {
     private val schemePrefix = Regex("^([A-Za-z][A-Za-z0-9+.-]*)://")
     private val hostName = Regex("^[\\p{L}\\p{N}]([\\p{L}\\p{N}.-]*[\\p{L}\\p{N}])?$")
-    private val ipv6Host = Regex("^\\[[0-9A-Fa-f:.]+]$")
+    private val ipv6Host = Regex("^\\[[0-9A-Fa-f:.]+\\]$")
 
     fun normalize(
         text: String,
