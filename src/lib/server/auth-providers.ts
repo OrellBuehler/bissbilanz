@@ -169,6 +169,11 @@ export function enabledProviderIds(): ProviderId[] {
 	return providerIds.filter((id) => resolveCredentials(id) !== null);
 }
 
+/** The provider a login without `?provider=` uses: Infomaniak when configured, else the first one. */
+export function defaultProviderId(): ProviderId {
+	return providerIds.find((id) => resolveCredentials(id) !== null) ?? 'infomaniak';
+}
+
 /**
  * Providers the iOS app can sign in with natively, which may differ from the web
  * flows: Sign in with Apple only needs APPLE_BUNDLE_ID to verify the device's token.

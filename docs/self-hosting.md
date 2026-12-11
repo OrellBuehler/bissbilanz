@@ -10,15 +10,19 @@ sign-in screen, tap **Server** and enter its address.
 - A reverse proxy that terminates TLS (Caddy, Traefik, nginx). The apps only talk
   to `https://` servers.
 - OAuth credentials for at least one sign-in provider: Google, Infomaniak, or
-  Apple (web). Sign in with Apple in the iOS app needs no credentials, see below.
+  Apple (web). The server does not start without one. Sign in with Apple in the iOS
+  app needs no further credentials, see below.
 
 ## Start it
 
 1. Copy [`self-hosting/compose.yml`](self-hosting/compose.yml) and
    [`self-hosting/env.example`](self-hosting/env.example) into a folder, and rename
    the second one to `.env`.
-2. Fill in `.env`: `POSTGRES_PASSWORD`, `SESSION_SECRET` (`openssl rand -base64 32`),
+2. Fill in `.env`: `POSTGRES_PASSWORD` (`openssl rand -hex 24`; it goes into a URL,
+   so avoid `@`, `/` and `:`), `SESSION_SECRET` (`openssl rand -base64 32`),
    `PUBLIC_APP_URL` (your https address, no trailing slash) and a provider.
+   Anyone who can sign in with that provider gets an account unless you set
+   `SIGNUP_ALLOWED_EMAILS` (see [Who can sign up](#who-can-sign-up)).
 3. `docker compose up -d`. Migrations run when the container starts;
    `curl https://<your domain>/api/health` answers `{"status":"ok","version":"…"}`.
 4. Point your reverse proxy at `127.0.0.1:3000`. Caddy:
@@ -42,7 +46,7 @@ Register both redirect URIs with each provider you use:
 | ---------- | ---------------------------------------------------------------- | -------------------------------------------------- |
 | Google     | `https://<domain>/api/auth/callback/google`                      | `https://<domain>/api/auth/mobile/callback/google` |
 | Infomaniak | `INFOMANIAK_REDIRECT_URI` (`https://<domain>/api/auth/callback`) | `https://<domain>/api/auth/mobile/callback`        |
-| Apple      | `https://<domain>/api/auth/callback/apple`                       | (the iOS app signs in natively, see below)         |
+| Apple      | `https://<domain>/api/auth/callback/apple`                       | `https://<domain>/api/auth/mobile/callback/apple`  |
 
 The apps sign in through your server's own provider credentials: they open your
 server's sign-in page in the browser and come back to the app with a one-time code,
@@ -51,7 +55,9 @@ so the apps need nothing from you.
 **Sign in with Apple in the iOS app** only needs `APPLE_BUNDLE_ID=com.bissbilanz.ios`.
 The phone signs in with Apple itself and the server checks Apple's signature for the
 official app; no Apple developer account is involved. Sign in with Apple on the web
-and on Android needs the full `APPLE_*` set from your own Apple developer account.
+and on Android needs the full `APPLE_*` set from your own Apple developer account
+(the Android app uses the second Apple redirect URI above). `APPLE_BUNDLE_ID` alone
+does not count as a sign-in provider: the server still needs one web provider.
 
 ## Who can sign up
 
@@ -64,7 +70,9 @@ SIGNUP_ALLOWED_EMAILS=me@example.com,@family.example
 
 Only accounts that do not exist yet are checked, and only with an email address the
 provider has verified. Existing accounts keep signing in when you add or change the
-list.
+list. Sign in with Apple's "Hide My Email" gives a relay address
+(`…@privaterelay.appleid.com`) that matches neither an address nor your domain, so
+people who use it are refused unless you list that relay address.
 
 ## Admin
 

@@ -56,8 +56,10 @@ export async function fetchUser(): Promise<void> {
 	}
 }
 
-export function login(provider = 'infomaniak'): void {
-	window.location.href = `/api/auth/login?provider=${encodeURIComponent(provider)}`;
+export function login(provider?: string): void {
+	window.location.href = provider
+		? `/api/auth/login?provider=${encodeURIComponent(provider)}`
+		: '/api/auth/login';
 }
 
 /**
