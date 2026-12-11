@@ -39,6 +39,7 @@
 	"ledger_day_taken_today": "heute genommen",
 	"ledger_day_todays_checklist": "Heutige Checkliste",
 	"ledger_day_nothing_due": "Heute ist nichts fällig",
+	"ledger_day_not_due_today": "Heute nicht fällig",
 	"ledger_day_activate": "{name} aktivieren",
 	"ledger_day_taken_of": "genommen, {taken} von {total}",
 	"ledger_day_period": "Zeitraum",

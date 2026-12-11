@@ -6,6 +6,7 @@
 	import SupplementForm from '$lib/components/supplements/SupplementForm.svelte';
 	import SupplementCheckRow from '$lib/components/supplements/SupplementCheckRow.svelte';
 	import { scheduleLabel, timeOfDayLabel } from '$lib/components/supplements/schedule-label';
+	import { isSupplementDueOnDay } from '$lib/utils/supplements';
 	import { ResponsiveModal } from '$lib/components/ui/responsive-modal/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -39,6 +40,7 @@
 	const supplements = $derived(allSupplements.value);
 	const checklist = $derived(checklistQuery.value);
 	const inactive = $derived(supplements.filter((s) => !s.isActive));
+	const notDue = $derived(supplements.filter((s) => s.isActive && !isSupplementDueOnDay(s, date)));
 	const takenCount = $derived(checklist.filter((c) => c.taken).length);
 
 	let showForm = $state(false);
@@ -194,6 +196,35 @@
 						</p>
 					{/each}
 				</LedgerSection>
+
+				{#if notDue.length > 0}
+					<LedgerSection title={m.ledger_day_not_due_today()} id="supplements-not-due">
+						{#each notDue as supplement (supplement.id)}
+							<LedgerRow
+								label={supplement.name}
+								caption={[
+									scheduleLabel(supplement.scheduleType, supplement.scheduleDays),
+									timeOfDayLabel(supplement.timeOfDay)
+								]
+									.filter(Boolean)
+									.join(' · ')}
+								labelSize="body"
+								class="min-h-15"
+							>
+								{#snippet trailing()}
+									<button
+										type="button"
+										class="flex size-11 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-raised hover:text-ink"
+										aria-label={m.ledger_day_edit_item({ name: supplement.name })}
+										onclick={() => openEdit(supplement)}
+									>
+										<Pencil class="size-[18px]" />
+									</button>
+								{/snippet}
+							</LedgerRow>
+						{/each}
+					</LedgerSection>
+				{/if}
 			</div>
 
 			{#if inactive.length > 0}

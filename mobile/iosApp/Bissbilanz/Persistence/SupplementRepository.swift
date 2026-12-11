@@ -40,8 +40,8 @@ final class SupplementRepository {
         return Set(rows.map(\.supplementId))
     }
 
-    /// Local approximation of the server checklist: all active supplements
-    /// with taken state from the cached logs (no schedule filtering).
+    /// Local copy of the server checklist: the active supplements due on `date`
+    /// (a weekly one only on its day), with taken state from the cached logs.
     func localChecklist(date: String) -> [SupplementChecklist] {
         let logs = fetchLogs(date: date)
         // LocalSupplementLog has no unique constraint (CloudKit can't enforce one), so
@@ -52,7 +52,7 @@ final class SupplementRepository {
             logs.map { ($0.supplementId, $0.takenAt) },
             uniquingKeysWith: { Swift.min($0, $1) }
         )
-        return supplements().filter(\.isActive).map { supplement in
+        return supplements().filter { $0.isActive && SupplementSchedule.isDue($0, onDay: date) }.map { supplement in
             SupplementChecklist(
                 supplement: supplement,
                 taken: takenAtById[supplement.id] != nil,

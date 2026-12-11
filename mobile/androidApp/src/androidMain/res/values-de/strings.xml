@@ -984,6 +984,7 @@
     <string name="supplements_update_failed">Nahrungsergänzungsmittel konnte nicht aktualisiert werden</string>
     <string name="supplements_empty">Noch keine Nahrungsergänzungsmittel.\nTippe auf +, um eines hinzuzufügen.</string>
     <string name="supplements_today_checklist">Heutige Checkliste</string>
+    <string name="supplements_not_due_today">Heute nicht fällig</string>
     <string name="supplements_taken_count">%1$d / %2$d genommen</string>
     <string name="supplements_inactive">Inaktiv</string>
     <string name="supplements_edit">Nahrungsergänzungsmittel bearbeiten</string>

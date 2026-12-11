@@ -353,6 +353,10 @@ extension L10n {
         localized("ledger_body_todays_checklist", en: "Today's checklist", de: "Checkliste für heute")
     }
 
+    static var ledgerBodyNotDueToday: String {
+        localized("ledger_body_not_due_today", en: "Not due today", de: "Heute nicht fällig")
+    }
+
     static func ledgerBodyIngredientCount(_ count: Int) -> String {
         localized("ledger_body_ingredient_count", en: "\(count) ingredients", de: "\(count) Zutaten")
     }

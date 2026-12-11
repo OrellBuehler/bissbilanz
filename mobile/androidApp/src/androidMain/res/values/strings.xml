@@ -986,6 +986,7 @@
     <string name="supplements_update_failed">Failed to update supplement</string>
     <string name="supplements_empty">No supplements yet.\nTap + to add a supplement.</string>
     <string name="supplements_today_checklist">Today\'s Checklist</string>
+    <string name="supplements_not_due_today">Not due today</string>
     <string name="supplements_taken_count">%1$d / %2$d taken</string>
     <string name="supplements_inactive">Inactive</string>
     <string name="supplements_edit">Edit supplement</string>
