@@ -15,8 +15,14 @@ struct SupplementsView: View {
     @State private var errorMessage: String?
     @State private var showsHistory = false
 
+    /// Today's checklist: the active supplements due today, as on Today.
     private var activeSupplements: [Supplement] {
-        supplements.filter(\.isActive)
+        supplements.filter { $0.isActive && SupplementSchedule.isDue($0, onDay: DateFormatting.today) }
+    }
+
+    /// Active, but scheduled for other days (a weekly one); listed so they stay editable.
+    private var notDueSupplements: [Supplement] {
+        supplements.filter { $0.isActive && !SupplementSchedule.isDue($0, onDay: DateFormatting.today) }
     }
 
     private var inactiveSupplements: [Supplement] {
@@ -50,13 +56,30 @@ struct SupplementsView: View {
                     }
                     .ledgerBlockRow()
                 } else {
-                    SupplementsHeadline(taken: loggedIds.count, total: activeSupplements.count)
+                    SupplementsHeadline(
+                        taken: activeSupplements.filter { loggedIds.contains($0.id) }.count,
+                        total: activeSupplements.count
+                    )
                         .ledgerBlockRow(top: isPresented ? 12 : 18)
                     if !activeSupplements.isEmpty {
                         LedgerSectionHeader(L10n.ledgerBodyTodaysChecklist)
                             .ledgerBlockRow(top: 28)
                         SupplementRows(
                             supplements: activeSupplements,
+                            loggedIds: loggedIds,
+                            expandedIds: $expandedIds,
+                            onToggle: { supplement, isTaken in
+                                Task { await toggleSupplement(supplement, isTaken: isTaken) }
+                            },
+                            onEdit: { editingSupplement = $0 },
+                            onDelete: { supplement in Task { await deleteSupplement(supplement) } }
+                        )
+                    }
+                    if !notDueSupplements.isEmpty {
+                        LedgerSectionHeader(L10n.ledgerBodyNotDueToday)
+                            .ledgerBlockRow(top: 28)
+                        SupplementRows(
+                            supplements: notDueSupplements,
                             loggedIds: loggedIds,
                             expandedIds: $expandedIds,
                             onToggle: { supplement, isTaken in

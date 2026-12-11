@@ -11,6 +11,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.DashboardWidgetsViewModel
+import com.bissbilanz.util.SupplementSchedule
+import kotlinx.datetime.LocalDate
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -19,11 +21,17 @@ fun SupplementsWidget(
     onViewAll: () -> Unit,
     viewModel: DashboardWidgetsViewModel = koinViewModel(),
 ) {
-    val supplements =
+    val active =
         viewModel.supplements
             .collectAsStateWithLifecycle()
             .value
             .orEmpty()
+    // Only the day's due ones, as the server's checklist: a weekly one shows on its day.
+    val supplements =
+        remember(active, date) {
+            val day = LocalDate.parse(date)
+            active.filter { SupplementSchedule.isDueOn(it, day) }
+        }
     val takenByDate by viewModel.takenByDate.collectAsStateWithLifecycle()
     val takenIds = takenByDate[date]
 
@@ -34,7 +42,7 @@ fun SupplementsWidget(
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.chart_supplements)) {
             Text(
-                stringResource(R.string.chart_supplements_taken, takenIds?.size ?: 0, supplements.size),
+                stringResource(R.string.chart_supplements_taken, supplements.count { takenIds?.contains(it.id) == true }, supplements.size),
                 style = Ledger.type.caption,
                 color = Ledger.colors.secondary,
                 maxLines = 1,

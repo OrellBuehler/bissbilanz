@@ -5,6 +5,7 @@ import { db } from '$lib/db';
 import type { DexieFood, DexieSupplement, DexieSupplementLog } from '$lib/db/types';
 import { api } from '$lib/api/client';
 import { withOfflineFallback } from './base';
+import { isSupplementDueOnDay } from '$lib/utils/supplements';
 import { entryService } from './entry-service.svelte';
 import type { paths } from '$lib/api/generated/schema';
 
@@ -39,7 +40,9 @@ function supplements(includeInactive?: boolean) {
 
 function checklist(date: string) {
 	return liveQuery(async () => {
-		const activeSups = await db.supplements.filter((s) => s.isActive === true).toArray();
+		const activeSups = await db.supplements
+			.filter((s) => s.isActive === true && isSupplementDueOnDay(s, date))
+			.toArray();
 		const logs = await db.supplementLogs.where('date').equals(date).toArray();
 		const logMap = new Map<string, DexieSupplementLog>();
 		for (const log of logs) {

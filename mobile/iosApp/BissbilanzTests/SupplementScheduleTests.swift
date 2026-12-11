@@ -90,6 +90,14 @@ struct SupplementScheduleTests {
         ))
     }
 
+    @Test("isDue(onDay:) reads the day string, so a Sunday-only supplement skips Thursday")
+    func dueOnDayString() {
+        let sundays = supplement(scheduleType: .weekly, scheduleDays: [0])
+        #expect(SupplementSchedule.isDue(sundays, onDay: "2026-12-13", calendar: calendar))
+        #expect(!SupplementSchedule.isDue(sundays, onDay: "2026-12-11", calendar: calendar))
+        #expect(SupplementSchedule.isDue(sundays, onDay: "not-a-day", calendar: calendar))
+    }
+
     @Test("specific_days is never due with no days set")
     func specificDaysEmpty() {
         #expect(!SupplementSchedule.isDue(

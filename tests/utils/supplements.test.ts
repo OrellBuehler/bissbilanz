@@ -1,5 +1,10 @@
 import { describe, test, expect } from 'vitest';
-import { isSupplementDue, formatSchedule, parseDosage } from '$lib/utils/supplements';
+import {
+	isSupplementDue,
+	isSupplementDueOnDay,
+	formatSchedule,
+	parseDosage
+} from '$lib/utils/supplements';
 
 describe('isSupplementDue', () => {
 	test('daily is always due', () => {
@@ -89,5 +94,40 @@ describe('formatSchedule', () => {
 
 	test('weekly with no days', () => {
 		expect(formatSchedule('weekly', [])).toBe('No days set');
+	});
+});
+
+describe('isSupplementDueOnDay', () => {
+	const weekly = { scheduleType: 'weekly', scheduleDays: [0], scheduleStartDate: '2026-12-10' };
+
+	test('a Sunday-only supplement is due on Sunday and not on Thursday', () => {
+		expect(isSupplementDueOnDay(weekly, '2026-12-13')).toBe(true);
+		expect(isSupplementDueOnDay(weekly, '2026-12-11')).toBe(false);
+	});
+
+	test('reads the day as a local calendar day', () => {
+		const twiceAWeek = {
+			scheduleType: 'specific_days',
+			scheduleDays: [1, 4],
+			scheduleStartDate: null
+		};
+		expect(isSupplementDueOnDay(twiceAWeek, '2026-12-14')).toBe(true);
+		expect(isSupplementDueOnDay(twiceAWeek, '2026-12-17')).toBe(true);
+		expect(isSupplementDueOnDay(twiceAWeek, '2026-12-15')).toBe(false);
+	});
+
+	test('every other day counts from the start date', () => {
+		const alternate = {
+			scheduleType: 'every_other_day',
+			scheduleDays: null,
+			scheduleStartDate: '2026-12-10'
+		};
+		expect(isSupplementDueOnDay(alternate, '2026-12-12')).toBe(true);
+		expect(isSupplementDueOnDay(alternate, '2026-12-11')).toBe(false);
+	});
+
+	test('daily is due every day', () => {
+		const daily = { scheduleType: 'daily', scheduleDays: null, scheduleStartDate: null };
+		expect(isSupplementDueOnDay(daily, '2026-12-11')).toBe(true);
 	});
 });

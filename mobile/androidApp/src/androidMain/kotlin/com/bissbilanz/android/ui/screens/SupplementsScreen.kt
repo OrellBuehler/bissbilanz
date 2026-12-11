@@ -63,9 +63,11 @@ import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.theme.rememberHaptic
 import com.bissbilanz.model.Supplement
 import com.bissbilanz.repository.SupplementRepository
+import com.bissbilanz.util.SupplementSchedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.koin.compose.koinInject
@@ -227,7 +229,9 @@ fun SupplementsScreen(
                         },
                     )
                 } else {
-                    val activeSupplements = supplements.filter { it.isActive }
+                    val todayDate = LocalDate.parse(today)
+                    val (activeSupplements, notDueSupplements) =
+                        supplements.filter { it.isActive }.partition { SupplementSchedule.isDueOn(it, todayDate) }
                     val takenCount = activeSupplements.count { it.id in takenIds }
 
                     LazyColumn(
@@ -306,6 +310,29 @@ fun SupplementsScreen(
                                     }
                                 },
                             )
+                        }
+
+                        if (notDueSupplements.isNotEmpty()) {
+                            item(key = "not-due-header") {
+                                SectionHeader(
+                                    stringResource(R.string.supplements_not_due_today),
+                                    modifier = Modifier.padding(top = Dimens.CardGap + 8.dp),
+                                )
+                            }
+                            itemsIndexed(notDueSupplements, key = { _, supplement -> supplement.id }) { index, supplement ->
+                                LedgerDetailRow(
+                                    title = supplement.name,
+                                    subtitle =
+                                        listOfNotNull(
+                                            scheduleDisplayName(supplement.scheduleType, supplement.scheduleDays),
+                                            supplement.timeOfDay?.let { timeOfDayDisplayName(it.value) },
+                                        ).joinToString(" · "),
+                                    onClick = { editingSupplementId = supplement.id },
+                                    onClickLabel = stringResource(R.string.supplements_edit),
+                                    modifier = Modifier.animateItem(),
+                                    divider = index != notDueSupplements.lastIndex,
+                                )
+                            }
                         }
 
                         val inactiveSupplements = supplements.filter { !it.isActive }

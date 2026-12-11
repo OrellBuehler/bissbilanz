@@ -34,6 +34,27 @@ export function isSupplementDue(
 }
 
 /**
+ * Whether a supplement is due on a calendar day ("YYYY-MM-DD"), read as that local day. The
+ * checklists on the device list only these, as the server's checklist does.
+ */
+export function isSupplementDueOnDay(
+	supplement: {
+		scheduleType: string;
+		scheduleDays: number[] | null;
+		scheduleStartDate: string | null;
+	},
+	day: string
+): boolean {
+	const [y, m, d] = day.split('-').map(Number);
+	return isSupplementDue(
+		supplement.scheduleType as ScheduleType,
+		supplement.scheduleDays,
+		supplement.scheduleStartDate,
+		new Date(y, m - 1, d)
+	);
+}
+
+/**
  * Parse "<number> <unit>" (e.g. "42 mg") out of an ingredient's `ingredientsText`.
  * Returns `parsed: true` only when the entire text matches that pattern so the
  * caller can preserve richer free-form labels (e.g. "5000 IU, sunflower oil")
