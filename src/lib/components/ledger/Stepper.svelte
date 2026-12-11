@@ -60,11 +60,24 @@
 		if (next !== value) onChange(next);
 	};
 
+	// A typed amount applies as it is typed, not on blur: the log or save button beside the
+	// stepper can be tapped while the field still has focus (iOS keeps it).
+	const apply = (text: string) => {
+		const parsed = parse(text);
+		if (!Number.isFinite(parsed) || parsed <= 0) return;
+		const next = clamp(parsed);
+		if (next !== value) onChange(next);
+	};
+
+	const type = (text: string) => {
+		draft = text;
+		apply(text);
+	};
+
 	const commit = () => {
 		if (draft === null) return;
-		const parsed = parse(draft);
+		apply(draft);
 		draft = null;
-		if (Number.isFinite(parsed) && parsed > 0) onChange(clamp(parsed));
 	};
 
 	const heightClass = $derived(size === 52 ? 'h-13 rounded-xl' : 'h-11 rounded-[10px]');
@@ -104,7 +117,7 @@
 				class="w-[5ch] min-w-0 bg-transparent text-right text-ink outline-none focus-visible:outline-none"
 				aria-label={valueText ? `${label}, ${valueText}` : label}
 				value={draft ?? format(value)}
-				oninput={(e) => (draft = (e.currentTarget as HTMLInputElement).value)}
+				oninput={(e) => type((e.currentTarget as HTMLInputElement).value)}
 				onblur={commit}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
