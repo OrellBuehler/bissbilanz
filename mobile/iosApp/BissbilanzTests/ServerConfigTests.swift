@@ -255,8 +255,10 @@ struct SignInRefusalTests {
             )
         }
 
-        func callback(_ query: String) throws -> URL {
-            try #require(URL(string: "bissbilanz://oauth/callback?\(query)"))
+        @discardableResult
+        func receive(_ query: String) async throws -> Bool {
+            let url = try #require(URL(string: "bissbilanz://oauth/callback?\(query)"))
+            return await auth.handleCallback(url: url)
         }
     }
 
@@ -265,13 +267,13 @@ struct SignInRefusalTests {
         let harness = Harness()
         let state = try harness.startSignIn()
 
-        let handled = await harness.auth.handleCallback(url: harness.callback("error=signup_closed&state=\(state)"))
+        let handled = try await harness.receive("error=signup_closed&state=\(state)")
 
         #expect(!handled)
         #expect(harness.auth.signInFailure == .signupClosed)
         #expect(harness.auth.authState == .unauthenticated)
 
-        let again = await harness.auth.handleCallback(url: harness.callback("code=abc&state=\(state)"))
+        let again = try await harness.receive("code=abc&state=\(state)")
         #expect(!again)
         #expect(StubURLProtocol.recordedRequests(baseURL: harness.base).isEmpty)
     }
@@ -281,7 +283,7 @@ struct SignInRefusalTests {
         let harness = Harness()
         let state = try harness.startSignIn()
 
-        _ = await harness.auth.handleCallback(url: harness.callback("error=access_denied&state=\(state)"))
+        _ = try await harness.receive("error=access_denied&state=\(state)")
 
         #expect(harness.auth.signInFailure == .failed)
     }
@@ -291,7 +293,7 @@ struct SignInRefusalTests {
         let harness = Harness()
         _ = try harness.startSignIn()
 
-        _ = await harness.auth.handleCallback(url: harness.callback("error=signup_closed&state=other"))
+        _ = try await harness.receive("error=signup_closed&state=other")
 
         #expect(harness.auth.signInFailure == nil)
     }
@@ -300,7 +302,7 @@ struct SignInRefusalTests {
     func startingClearsRefusal() async throws {
         let harness = Harness()
         let state = try harness.startSignIn()
-        _ = await harness.auth.handleCallback(url: harness.callback("error=signup_closed&state=\(state)"))
+        _ = try await harness.receive("error=signup_closed&state=\(state)")
 
         _ = try harness.startSignIn()
 
