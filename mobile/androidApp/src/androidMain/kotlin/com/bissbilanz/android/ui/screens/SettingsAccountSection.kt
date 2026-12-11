@@ -172,6 +172,9 @@ internal fun SignInProviderDialog(
         dismissButton = { DialogAction(stringResource(R.string.dialog_cancel), onDismiss, tone = DialogActionTone.Dismiss) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (visibleLoginProviders(enabledProviders).isEmpty()) {
+                Text(stringResource(R.string.server_providers_failed), style = Ledger.type.label, color = Ledger.colors.secondary)
+            }
             LoginProviderButtons(enabledProviders, onSelect)
         }
     }
@@ -391,6 +394,9 @@ internal fun MoveServerSheet(
                         checked = deleteOldAccount,
                         onCheckedChange = { deleteOldAccount = it },
                     )
+                    if (!deleteOldAccount) {
+                        SettingCaption(stringResource(R.string.settings_move_back_note, serverHost))
+                    }
                     if (state is AccountDowngradeController.State.Failed) {
                         Text(stringResource(state.messageRes), style = Ledger.type.label, color = Ledger.colors.destructive)
                     }

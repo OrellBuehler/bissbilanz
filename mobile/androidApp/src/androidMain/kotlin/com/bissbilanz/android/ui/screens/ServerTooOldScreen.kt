@@ -12,18 +12,21 @@ import androidx.compose.ui.res.stringResource
 import com.bissbilanz.android.R
 import com.bissbilanz.android.ui.components.FullScreenState
 import com.bissbilanz.android.ui.components.PrimaryButton
+import com.bissbilanz.android.ui.components.SecondaryButton
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.server.ServerCheckResult
 
 /**
- * Shown ahead of everything while the custom server this app is set to runs a version older than
+ * Shown to a signed-in user while the custom server this app is set to runs a version older than
  * the app supports. Only ever reached with a custom server; [onRetry] asks the server again, so a
- * server that was updated lets the app continue without a restart.
+ * server that was updated lets the app continue without a restart, and [onOpenSettings] lets the
+ * user into Settings (sign out, export, move to another server).
  */
 @Composable
 fun ServerTooOldScreen(
     tooOld: ServerCheckResult.TooOld,
     onRetry: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = Ledger.colors.ground) {
         FullScreenState(
@@ -35,6 +38,12 @@ fun ServerTooOldScreen(
                 PrimaryButton(
                     text = stringResource(R.string.server_too_old_retry),
                     onClick = onRetry,
+                    large = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SecondaryButton(
+                    text = stringResource(R.string.server_too_old_open_settings),
+                    onClick = onOpenSettings,
                     large = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -14,7 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.navigation.AppNavigation
+import com.bissbilanz.android.navigation.NavTabs
 import com.bissbilanz.android.navigation.PendingChatShare
+import com.bissbilanz.android.navigation.PendingNavigation
 import com.bissbilanz.android.ui.components.InlineSpinner
 import com.bissbilanz.android.ui.screens.LoginScreen
 import com.bissbilanz.android.ui.screens.MigrationScreen
@@ -27,6 +30,7 @@ import com.bissbilanz.android.ui.theme.isAppInDarkTheme
 import com.bissbilanz.api.UpdateGate
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.auth.AuthState
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.server.ServerConfig
@@ -72,6 +76,13 @@ fun resolveRootDestination(
         }
     }
 
+/**
+ * Whether a custom server older than the app supports stops the app: only for a user signed in
+ * to it. Signed out, a dead session and the login screen go through, so another server can be
+ * picked there.
+ */
+fun blocksOnOldServer(authState: AuthState): Boolean = authState is AuthState.Authenticated || authState is AuthState.Refreshing
+
 @Composable
 fun BissbilanzApp() {
     val authManager: AuthManager = koinInject()
@@ -83,6 +94,7 @@ fun BissbilanzApp() {
     val updateRequired by updateGate.state.collectAsStateWithLifecycle()
     val serverConfig: ServerConfig = koinInject()
     val serverVersionGate: ServerVersionGate = koinInject()
+    val movedFromServer: MovedFromServer = koinInject()
     val serverUrl by serverConfig.flow.collectAsStateWithLifecycle()
     val serverTooOld by serverVersionGate.tooOld.collectAsStateWithLifecycle()
 
@@ -90,7 +102,13 @@ fun BissbilanzApp() {
         authManager.initialize()
     }
 
+    // A finished sign-in ends what the note about a moved account was for.
+    LaunchedEffect(mode) {
+        if (mode == AppMode.SYNCED) movedFromServer.clear()
+    }
+
     var retryServerCheck by remember { mutableIntStateOf(0) }
+    var settingsOpenedOnOldServer by rememberSaveable(serverUrl) { mutableStateOf(false) }
 
     // Only a custom server is asked; the default server is never checked here.
     LaunchedEffect(serverUrl, retryServerCheck) {
@@ -142,8 +160,15 @@ fun BissbilanzApp() {
             // Ahead of auth/navigation: no route stays reachable if it would just
             // fail against the server again.
             UpdateRequiredScreen(requiredUpdate)
-        } else if (oldServer != null) {
-            ServerTooOldScreen(oldServer, onRetry = { retryServerCheck++ })
+        } else if (oldServer != null && blocksOnOldServer(authState) && !settingsOpenedOnOldServer) {
+            ServerTooOldScreen(
+                oldServer,
+                onRetry = { retryServerCheck++ },
+                onOpenSettings = {
+                    settingsOpenedOnOldServer = true
+                    PendingNavigation.request(NavTabs.SETTINGS)
+                },
+            )
         } else {
             when (destination) {
                 RootDestination.Loading -> {

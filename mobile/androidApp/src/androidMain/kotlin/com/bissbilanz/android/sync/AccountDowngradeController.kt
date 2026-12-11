@@ -5,7 +5,9 @@ import com.bissbilanz.ErrorReporter
 import com.bissbilanz.android.R
 import com.bissbilanz.android.aitasks.McpConnectionStore
 import com.bissbilanz.migration.AccountDowngrader
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.repository.PreferencesRepository
+import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.sync.SyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,8 @@ class AccountDowngradeController(
     private val scope: CoroutineScope,
     private val mcpConnectionStore: McpConnectionStore,
     private val preferencesRepository: PreferencesRepository,
+    private val movedFromServer: MovedFromServer,
+    private val serverConfig: ServerConfig,
 ) {
     sealed interface State {
         val isInProgress: Boolean get() = this == Syncing || this == Downloading || this == Deleting
@@ -89,6 +93,7 @@ class AccountDowngradeController(
                     accountDowngrader.finalize()
                 } else {
                     accountDowngrader.detach()
+                    movedFromServer.set(serverConfig.host)
                 }
                 // The account is gone, so its connected assistants are too; the local
                 // database stays, which is why this is not left to LocalDataWiper.

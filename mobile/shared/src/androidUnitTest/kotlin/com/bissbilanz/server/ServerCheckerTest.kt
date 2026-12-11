@@ -125,6 +125,44 @@ class ServerCheckerTest {
         }
 
     @Test
+    fun aRedirectIsNotFollowedAndSaysSo() =
+        runTest {
+            val checker =
+                checker {
+                    respond(
+                        "",
+                        HttpStatusCode.MovedPermanently,
+                        headersOf(HttpHeaders.Location, "https://elsewhere.example.com/api/health"),
+                    )
+                }
+            assertEquals(ServerCheckResult.Redirects, checker.check("https://food.example.com"))
+            assertEquals(1, requests.size)
+        }
+
+    @Test
+    fun aRedirectOnTheProvidersCallSaysSoToo() =
+        runTest {
+            val result =
+                checker { request ->
+                    if (request.url.encodedPath == "/api/health") {
+                        json("""{"status":"ok","version":"2.3.0"}""")
+                    } else {
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://elsewhere.example.com"))
+                    }
+                }.check("https://food.example.com")
+            assertEquals(ServerCheckResult.Redirects, result)
+        }
+
+    @Test
+    fun aProxyWithoutAServerBehindItIsUnreachableNotWrong() =
+        runTest {
+            for (status in listOf(HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable, HttpStatusCode.GatewayTimeout)) {
+                val result = checker { respond("<html>bad gateway</html>", status) }.check("https://food.example.com")
+                assertEquals(ServerCheckResult.Unreachable, result)
+            }
+        }
+
+    @Test
     fun aDegradedServerIsUnreachable() =
         runTest {
             val health = checker { json("""{"status":"degraded"}""", HttpStatusCode.ServiceUnavailable) }.health("https://food.example.com")

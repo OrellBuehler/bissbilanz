@@ -195,6 +195,7 @@ private fun ServerUrlError.messageRes(): Int =
 private fun ServerCheckResult.message(): String =
     when (this) {
         ServerCheckResult.Unreachable -> stringResource(R.string.server_error_unreachable)
+        ServerCheckResult.Redirects -> stringResource(R.string.server_error_redirects)
         is ServerCheckResult.NotBissbilanz -> stringResource(R.string.server_error_not_bissbilanz)
         ServerCheckResult.NoProviders -> stringResource(R.string.server_error_no_providers)
         is ServerCheckResult.TooOld -> stringResource(R.string.server_error_too_old, version.removePrefix("v"), minimum.removePrefix("v"))

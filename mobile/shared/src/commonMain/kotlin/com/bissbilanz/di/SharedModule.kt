@@ -8,6 +8,7 @@ import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.migration.LocalDataMigrator
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
 import com.bissbilanz.server.ServerChecker
@@ -47,6 +48,7 @@ val sharedModule =
         single { ServerChecker(json = get()) }
         single { ServerVersionGate(get(), get()) }
         single { AppModeManager(get<PlainStorage>()) }
+        single { MovedFromServer(get<PlainStorage>()) }
         // Two database files: bissbilanz.db (sync queue + server cache, excluded from
         // Android Auto Backup) and userdata.db (the user's data, included in backups).
         single { BissbilanzDatabase(get<DatabaseDriverFactory>().createDriver()) }

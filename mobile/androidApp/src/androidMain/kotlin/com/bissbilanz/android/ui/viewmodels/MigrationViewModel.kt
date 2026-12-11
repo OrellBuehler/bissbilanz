@@ -7,8 +7,10 @@ import com.bissbilanz.android.sync.RefreshManager
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.migration.MigrationState
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.server.ServerConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ sealed class MigrationUiState {
     /** The account already has data — the user must decide what to do with the local data. */
     data class Choice(
         val localItemCount: Int,
+        val movedBack: Boolean = false,
     ) : MigrationUiState()
 
     /** [step] is a stable key (see LocalDataMigrator.STEP_*). */
@@ -52,12 +55,15 @@ class MigrationViewModel(
     private val authManager: AuthManager,
     private val refreshManager: RefreshManager,
     private val errorReporter: ErrorReporter,
+    private val movedFromServer: MovedFromServer,
+    private val serverConfig: ServerConfig,
 ) : ViewModel() {
     private sealed class Phase {
         data object Deciding : Phase()
 
         data class Choice(
             val localItemCount: Int,
+            val movedBack: Boolean,
         ) : Phase()
 
         data object Migrating : Phase()
@@ -75,7 +81,7 @@ class MigrationViewModel(
                 }
 
                 is Phase.Choice -> {
-                    MigrationUiState.Choice(phase.localItemCount)
+                    MigrationUiState.Choice(phase.localItemCount, phase.movedBack)
                 }
 
                 is Phase.PreflightFailed -> {
@@ -117,7 +123,7 @@ class MigrationViewModel(
             }
             try {
                 if (migrator.serverHasData()) {
-                    phase.value = Phase.Choice(localItemCount)
+                    phase.value = Phase.Choice(localItemCount, movedFromServer.host == serverConfig.host)
                 } else {
                     startUpload()
                 }

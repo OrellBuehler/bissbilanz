@@ -1918,4 +1918,11 @@
     <string name="settings_move_choose_server">Choose server</string>
     <string name="settings_move_error_pending">Some changes haven\'t reached the server yet. Check your connection and tap Download &amp; move to retry the upload.</string>
     <string name="settings_move_error_failed">Moving failed. Your account on the old server was not deleted.</string>
+
+    <string name="migration_moved_back_body">This is the server you moved your data away from, so it already holds a copy of everything on this device. Merging would add every item a second time.</string>
+    <string name="migration_use_server_data">Use the server\'s data</string>
+    <string name="settings_move_back_note">If you sign in to %1$s again later, choose its data instead of merging, or everything is added twice.</string>
+    <string name="server_error_redirects">This address redirects somewhere else. Enter the address it redirects to.</string>
+    <string name="server_providers_failed">Couldn\'t load the sign-in options from this server.</string>
+    <string name="server_too_old_open_settings">Open settings</string>
 </resources>

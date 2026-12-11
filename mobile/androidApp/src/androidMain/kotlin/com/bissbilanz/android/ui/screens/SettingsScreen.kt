@@ -84,8 +84,18 @@ fun SettingsScreen(navController: NavController) {
     val serverHost = ServerUrl.hostOf(serverUrl)
     // Only fetched while a sign-in button is on screen.
     val needsSignIn = isLocalMode || (authState !is AuthState.Authenticated && authState !is AuthState.Refreshing)
-    val enabledProviders by produceState(defaultEnabledProviders, needsSignIn, serverUrl) {
-        if (needsSignIn) authManager.fetchLoginProviders()?.let { value = it }
+    var providersRetry by remember { mutableIntStateOf(0) }
+    val enabledProviders by produceState(
+        if (serverConfig.isCustom) emptyList() else defaultEnabledProviders,
+        needsSignIn,
+        serverUrl,
+        providersRetry,
+    ) {
+        value = if (serverConfig.isCustom) emptyList() else defaultEnabledProviders
+        if (needsSignIn) {
+            val fetched = authManager.fetchLoginProviders()
+            if (serverConfig.isCustom) value = fetched.orEmpty() else fetched?.let { value = it }
+        }
     }
     val downgradeState by viewModel.downgradeState.collectAsStateWithLifecycle()
     val runPurpose by viewModel.runPurpose.collectAsStateWithLifecycle()
@@ -331,6 +341,7 @@ fun SettingsScreen(navController: NavController) {
                     onMoveServer = { showMoveSheet = true },
                     onSignIn = {
                         val visible = visibleLoginProviders(enabledProviders)
+                        if (visible.isEmpty() && serverConfig.isCustom) providersRetry++
                         if (visible.size == 1) {
                             launchLoginFlow(context, authManager, visible.single().first)
                         } else {

@@ -4,6 +4,8 @@ import com.bissbilanz.auth.AuthState
 import com.bissbilanz.mode.AppMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RootDestinationTest {
     private val allModes = listOf(null, AppMode.LOCAL, AppMode.SYNCED)
@@ -73,5 +75,14 @@ class RootDestinationTest {
         allModes.forEach { mode ->
             assertEquals(RootDestination.App, resolveRootDestination(AuthState.SessionExpired, mode))
         }
+    }
+
+    @Test
+    fun anOldCustomServerOnlyStopsAUserSignedInToIt() {
+        assertTrue(blocksOnOldServer(AuthState.Authenticated))
+        assertTrue(blocksOnOldServer(AuthState.Refreshing))
+        assertFalse(blocksOnOldServer(AuthState.Unauthenticated))
+        assertFalse(blocksOnOldServer(AuthState.SessionExpired))
+        assertFalse(blocksOnOldServer(AuthState.Loading))
     }
 }

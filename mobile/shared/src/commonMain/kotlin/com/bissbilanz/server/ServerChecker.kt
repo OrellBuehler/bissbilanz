@@ -24,6 +24,8 @@ sealed interface ServerHealth {
 
     data object Unreachable : ServerHealth
 
+    data object Redirects : ServerHealth
+
     data class NotBissbilanz(
         val reason: String,
     ) : ServerHealth
@@ -37,6 +39,8 @@ sealed interface ServerCheckResult {
     ) : ServerCheckResult
 
     data object Unreachable : ServerCheckResult
+
+    data object Redirects : ServerCheckResult
 
     data class NotBissbilanz(
         val reason: String,
@@ -61,6 +65,7 @@ class ServerChecker(
 ) {
     private val client by lazy {
         HttpClient(engineFactory()) {
+            followRedirects = false
             install(HttpTimeout) {
                 requestTimeoutMillis = 15_000
                 connectTimeoutMillis = 10_000
@@ -77,6 +82,7 @@ class ServerChecker(
                 if (e is CancellationException) throw e
                 return ServerHealth.Unreachable
             }
+        statusProblem(response)?.let { return it }
         val body =
             when (val read = readObject(response)) {
                 is ObjectRead.Parsed -> read.value
@@ -96,6 +102,7 @@ class ServerChecker(
             when (val health = health(url)) {
                 is ServerHealth.Healthy -> health.version
                 ServerHealth.Unreachable -> return ServerCheckResult.Unreachable
+                ServerHealth.Redirects -> return ServerCheckResult.Redirects
                 is ServerHealth.NotBissbilanz -> return ServerCheckResult.NotBissbilanz(health.reason)
             }
         if (!serverVersionSupported(version, minimumVersion)) return ServerCheckResult.TooOld(version, minimumVersion)
@@ -106,6 +113,11 @@ class ServerChecker(
                 if (e is CancellationException) throw e
                 return ServerCheckResult.Unreachable
             }
+        when (statusProblem(response)) {
+            ServerHealth.Redirects -> return ServerCheckResult.Redirects
+            ServerHealth.Unreachable -> return ServerCheckResult.Unreachable
+            else -> Unit
+        }
         if (!response.status.isSuccess()) return ServerCheckResult.NotBissbilanz("providers: HTTP ${response.status.value}")
         val providers =
             try {
@@ -116,6 +128,14 @@ class ServerChecker(
         if (providers.isEmpty()) return ServerCheckResult.NoProviders
         return ServerCheckResult.Usable(ServerUrl.hostOf(url), version, providers)
     }
+
+    /** A redirect (the address is not the server's own) or a proxy that has no server behind it. */
+    private fun statusProblem(response: HttpResponse): ServerHealth? =
+        when (response.status.value) {
+            in 300..399 -> ServerHealth.Redirects
+            502, 503, 504 -> ServerHealth.Unreachable
+            else -> null
+        }
 
     private sealed interface ObjectRead {
         data class Parsed(

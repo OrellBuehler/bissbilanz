@@ -146,6 +146,7 @@ internal val appModule =
             AccountDowngrader(
                 api = get(),
                 db = get(),
+                cacheDb = get(),
                 syncQueue = get(),
                 authManager = get(),
                 appModeManager = get(),
@@ -161,6 +162,8 @@ internal val appModule =
                 scope = get(),
                 mcpConnectionStore = get(),
                 preferencesRepository = get(),
+                movedFromServer = get(),
+                serverConfig = get(),
             )
         }
         single { FastingSessionStore(androidContext(), get()) }

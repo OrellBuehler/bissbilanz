@@ -1916,4 +1916,11 @@
     <string name="settings_move_choose_server">Server wählen</string>
     <string name="settings_move_error_pending">Einige Änderungen haben den Server noch nicht erreicht. Prüfe deine Verbindung und tippe auf Laden &amp; umziehen, um den Upload zu wiederholen.</string>
     <string name="settings_move_error_failed">Der Umzug ist fehlgeschlagen. Dein Konto auf dem alten Server wurde nicht gelöscht.</string>
+
+    <string name="migration_moved_back_body">Das ist der Server, von dem du deine Daten weggezogen bist. Er hat bereits eine Kopie von allem auf diesem Gerät. Beim Zusammenführen würde jeder Eintrag ein zweites Mal hinzugefügt.</string>
+    <string name="migration_use_server_data">Daten des Servers verwenden</string>
+    <string name="settings_move_back_note">Wenn du dich später wieder auf %1$s anmeldest, wähle dessen Daten statt Zusammenführen, sonst wird alles doppelt hinzugefügt.</string>
+    <string name="server_error_redirects">Diese Adresse leitet woandershin weiter. Gib die Adresse ein, auf die sie weiterleitet.</string>
+    <string name="server_providers_failed">Die Anmeldeoptionen dieses Servers konnten nicht geladen werden.</string>
+    <string name="server_too_old_open_settings">Einstellungen öffnen</string>
 </resources>

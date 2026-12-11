@@ -6,8 +6,10 @@ import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.migration.MigrationPlan
 import com.bissbilanz.migration.MigrationState
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
+import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.storage.KeyValueStore
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -89,7 +91,11 @@ class MigrationViewModelTest {
             hasPreferences = false,
         )
 
-    private fun createViewModel() = MigrationViewModel(migrator, appModeManager, authManager, refreshManager, errorReporter)
+    private val movedFromServer = MovedFromServer(InMemoryKeyValueStore())
+    private val serverConfig = ServerConfig("https://bissbilanz.orellbuehler.ch", InMemoryKeyValueStore())
+
+    private fun createViewModel() =
+        MigrationViewModel(migrator, appModeManager, authManager, refreshManager, errorReporter, movedFromServer, serverConfig)
 
     @Test
     fun noLocalDataFlipsModeDirectlyWithoutMigrating() =
@@ -127,6 +133,37 @@ class MigrationViewModelTest {
             assertIs<MigrationUiState.Choice>(state)
             assertEquals(7, state.localItemCount)
             coVerify(exactly = 0) { migrator.migrate() }
+        }
+
+    @Test
+    fun signingInToTheServerTheDataWasMovedAwayFromWarnsAboutDuplicates() =
+        runTest {
+            every { migrator.plan() } returns plan(total = 7)
+            coEvery { migrator.serverHasData() } returns true
+            serverConfig.use("food.example.com")
+            movedFromServer.set("food.example.com")
+
+            val state = createViewModel().uiState.value
+
+            assertIs<MigrationUiState.Choice>(state)
+            assertEquals(true, state.movedBack)
+        }
+
+    @Test
+    fun anotherServerOrNoMoveShowsTheUsualChoice() =
+        runTest {
+            every { migrator.plan() } returns plan(total = 7)
+            coEvery { migrator.serverHasData() } returns true
+            movedFromServer.set("food.example.com")
+
+            val onOfficial = createViewModel().uiState.value
+            assertIs<MigrationUiState.Choice>(onOfficial)
+            assertEquals(false, onOfficial.movedBack)
+
+            serverConfig.use("other.example.com")
+            val onAnother = createViewModel().uiState.value
+            assertIs<MigrationUiState.Choice>(onAnother)
+            assertEquals(false, onAnother.movedBack)
         }
 
     @Test

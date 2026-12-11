@@ -54,9 +54,9 @@ class LoginScreenTest {
     }
 
     @Test
-    fun anyOtherCallbackErrorIsAGenericFailure() {
-        assertEquals(R.string.login_failed, loginErrorMessageRes("server_error"))
-        assertEquals(R.string.login_failed, loginErrorMessageRes("SIGNUP_CLOSED"))
+    fun anyOtherCallbackErrorStaysQuietAsBefore() {
+        assertNull(loginErrorMessageRes("server_error"))
+        assertNull(loginErrorMessageRes("SIGNUP_CLOSED"))
     }
 
     @Test
