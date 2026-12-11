@@ -13,10 +13,12 @@ enum ServerConfig {
     }
 
     static func baseURL(in defaults: UserDefaults = appGroupDefaults) -> String {
-        guard let stored = defaults.string(forKey: key), !stored.isEmpty else {
+        guard let stored = defaults.string(forKey: key), !stored.isEmpty,
+              case let .success(normalized) = ServerUrl.normalize(stored)
+        else {
             return BissbilanzAPI.defaultBaseURL
         }
-        return stored
+        return normalized
     }
 
     static func isCustom(in defaults: UserDefaults = appGroupDefaults) -> Bool {

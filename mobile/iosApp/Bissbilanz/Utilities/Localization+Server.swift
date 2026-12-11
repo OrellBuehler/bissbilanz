@@ -98,6 +98,18 @@ extension L10n {
         )
     }
 
+    static var serverErrorRedirects: String {
+        localized(
+            "server_error_redirects",
+            en: "This address redirects. Enter the address it redirects to.",
+            de: "Diese Adresse leitet weiter. Gib die Adresse ein, auf die sie weiterleitet."
+        )
+    }
+
+    static var serverProvidersRetry: String {
+        localized("server_providers_retry", en: "Try again", de: "Erneut versuchen")
+    }
+
     static var serverErrorNoProviders: String {
         localized(
             "server_error_no_providers",
@@ -142,14 +154,6 @@ extension L10n {
         )
     }
 
-    static var signInFailed: String {
-        localized(
-            "sign_in_failed",
-            en: "Sign-in failed. Please try again.",
-            de: "Anmeldung fehlgeschlagen. Bitte versuche es erneut."
-        )
-    }
-
     static var moveServer: String {
         localized("move_server", en: "Move to another server", de: "Auf einen anderen Server umziehen")
     }
@@ -158,10 +162,23 @@ extension L10n {
         localized(
             "move_server_message",
             en: "Your data is saved on this iPhone first. Then you sign in on the other server, and it receives "
-                + "everything. Until then the app works without an account, and if you cancel nothing is lost.",
+                + "everything. Until then the app works without an account, and if you cancel nothing is lost. "
+                + "If you keep your account here and later sign in to this server again, choose its data over "
+                + "uploading these: uploading would duplicate everything.",
             de: "Deine Daten werden zuerst auf diesem iPhone gesichert. Danach meldest du dich auf dem anderen "
                 + "Server an und er erhält alles. Bis dahin funktioniert die App ohne Konto, und wenn du abbrichst, "
-                + "geht nichts verloren."
+                + "geht nichts verloren. Behältst du dein Konto hier und meldest dich später wieder bei diesem "
+                + "Server an, wähle seine Daten statt dieser hochzuladen: Hochladen würde alles doppelt anlegen."
+        )
+    }
+
+    static var migrationChoiceMovedBack: String {
+        localized(
+            "migration_choice_moved_back",
+            en: "This data came from this same server, so uploading it would duplicate everything. "
+                + "We recommend starting fresh with the data on the server.",
+            de: "Diese Daten stammen von demselben Server, ein Hochladen würde alles doppelt anlegen. "
+                + "Wir empfehlen, mit den Daten auf dem Server neu zu starten."
         )
     }
 

@@ -13,6 +13,7 @@ struct SettingsMoveServerSheet: View {
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(SyncManager.self) private var syncManager
     @Environment(BulkUploadManager.self) private var bulkUploadManager
+    @Environment(PreferencesRepository.self) private var preferencesRepository
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
@@ -113,6 +114,8 @@ struct SettingsMoveServerSheet: View {
                 try await downgrader.moveToLocal(deletingAccount: deletesAccount) { step in
                     phase = step
                 }
+                bulkUploadManager.reset()
+                preferencesRepository.clearClaudeCapability()
                 hasMoved = true
             } catch let error as AccountDowngrader.DowngradeError {
                 ErrorReporter.captureWarning(

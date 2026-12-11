@@ -35,14 +35,8 @@ struct AuthTokenStorage: Sendable {
 enum SignInFailure: Equatable {
     /// The server's allow-list of e-mail addresses refused a new account.
     case signupClosed
-    /// The sign-in came back with an error the app has no particular words for.
-    case failed
 
     static let signupClosedCode = "signup_closed"
-
-    init(code: String?) {
-        self = code == Self.signupClosedCode ? .signupClosed : .failed
-    }
 }
 
 @MainActor
@@ -322,16 +316,17 @@ final class AuthManager {
         }
     }
 
-    /// The server's refusal in a callback (`?error=signup_closed&state=…`), only
-    /// when its state is the one of the sign-in this app started: anything else
-    /// that opens the `bissbilanz://` scheme is not an answer to it.
+    /// The closed-sign-up refusal in a callback (`?error=signup_closed&state=…`),
+    /// only when its state is the one of the sign-in this app started: anything
+    /// else that opens the `bissbilanz://` scheme is not an answer to it. Other
+    /// errors are left to the code path they always took.
     private func callbackFailure(url: URL) -> SignInFailure? {
         guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let code = items.first(where: { $0.name == "error" })?.value,
+              items.first(where: { $0.name == "error" })?.value == SignInFailure.signupClosedCode,
               let state = items.first(where: { $0.name == "state" })?.value,
               state == pendingState
         else { return nil }
-        return SignInFailure(code: code)
+        return .signupClosed
     }
 
     /// Native Sign in with Apple: the device already holds a verified identity token,

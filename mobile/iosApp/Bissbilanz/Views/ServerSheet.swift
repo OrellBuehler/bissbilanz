@@ -173,6 +173,7 @@ struct ServerSheet: View {
     private static func message(for error: ServerCheckError) -> String {
         switch error {
         case .unreachable: L10n.serverErrorUnreachable
+        case .redirects: L10n.serverErrorRedirects
         case .notBissbilanz: L10n.serverErrorNotBissbilanz
         case let .tooOld(found, minimum): L10n.serverErrorTooOld(found: found, minimum: minimum)
         case .noProviders: L10n.serverErrorNoProviders

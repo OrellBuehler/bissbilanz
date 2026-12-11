@@ -68,21 +68,30 @@ struct SignInProviderButtons: View {
 
             if providersFailed, isCustomServer {
                 LedgerFormNote(L10n.serverProvidersFailed, tint: Ledger.destructive)
+                Button(L10n.serverProvidersRetry) {
+                    Task { await loadProviders() }
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+                .controlSize(.large)
             }
 
-            if let failure = authManager.signInFailure {
-                LedgerFormNote(failure == .signupClosed ? L10n.signInSignupClosed : L10n.signInFailed, tint: Ledger.destructive)
+            if authManager.signInFailure == .signupClosed {
+                LedgerFormNote(L10n.signInSignupClosed, tint: Ledger.destructive)
             }
         }
         .task(id: authManager.baseURL) {
             fetchedProviders = nil
-            providersFailed = false
-            guard prompt.loadsEnabledProviders else { return }
-            if let providers = await authManager.fetchLoginProviders() {
-                fetchedProviders = Set(providers)
-            } else {
-                providersFailed = true
-            }
+            await loadProviders()
+        }
+    }
+
+    private func loadProviders() async {
+        providersFailed = false
+        guard prompt.loadsEnabledProviders else { return }
+        if let providers = await authManager.fetchLoginProviders() {
+            fetchedProviders = Set(providers)
+        } else {
+            providersFailed = true
         }
     }
 

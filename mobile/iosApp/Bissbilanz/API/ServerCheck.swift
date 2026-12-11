@@ -8,9 +8,23 @@ struct ServerCheckInfo: Equatable, Sendable {
 
 enum ServerCheckError: Error, Equatable, Sendable {
     case unreachable
+    case redirects
     case notBissbilanz
     case tooOld(found: String, minimum: String)
     case noProviders
+}
+
+/// Answers every redirect with "do not follow": the address the user types must
+/// be the server's own, not one that forwards to it.
+private final class RefuseRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest _: URLRequest
+    ) async -> URLRequest? {
+        nil
+    }
 }
 
 /// What the "Check" button of the server sheet asks a self-hosted server, and
@@ -85,8 +99,9 @@ enum ServerCheck {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         ClientVersionHeader.apply(to: &request)
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await session.data(for: request, delegate: RefuseRedirects())
             guard let http = response as? HTTPURLResponse else { return .failure(.unreachable) }
+            if (300 ..< 400).contains(http.statusCode) { return .failure(.redirects) }
             if http.statusCode >= 500 { return .failure(.unreachable) }
             guard (200 ..< 300).contains(http.statusCode) else { return .failure(.notBissbilanz) }
             return .success(data)

@@ -72,6 +72,15 @@ struct ServerConfigTests {
         #expect(ServerConfig.isCustom(in: defaults))
     }
 
+    @Test("A stored value that is not a valid address falls back to the default")
+    func invalidStoredValueFallsBack() throws {
+        let defaults = try serverTestDefaults()
+        defaults.set("not a url", forKey: ServerConfig.key)
+        #expect(ServerConfig.baseURL(in: defaults) == BissbilanzAPI.defaultBaseURL)
+        defaults.set("https://Food.Example.com/path", forKey: ServerConfig.key)
+        #expect(ServerConfig.baseURL(in: defaults) == "https://food.example.com")
+    }
+
     @Test("Going back to the default stores nothing")
     func defaultStoresNothing() throws {
         let defaults = try serverTestDefaults()
@@ -278,14 +287,16 @@ struct SignInRefusalTests {
         #expect(StubURLProtocol.recordedRequests(baseURL: harness.base).isEmpty)
     }
 
-    @Test("Any other error on the callback is a plain failure")
+    @Test("Any other error on the callback behaves as it always did")
     func otherErrorCallback() async throws {
         let harness = Harness()
         let state = try harness.startSignIn()
 
-        _ = try await harness.receive("error=access_denied&state=\(state)")
+        let handled = try await harness.receive("error=access_denied&state=\(state)")
 
-        #expect(harness.auth.signInFailure == .failed)
+        #expect(!handled)
+        #expect(harness.auth.signInFailure == nil)
+        #expect(StubURLProtocol.recordedRequests(baseURL: harness.base).isEmpty)
     }
 
     @Test("An error callback for a sign-in this app did not start is ignored")
@@ -401,6 +412,20 @@ struct ServerCheckTests {
         #expect(await ServerCheck.run(baseURL: degraded, session: serverStubSession()) == .failure(.unreachable))
     }
 
+    @Test("A redirect is refused, and a bad gateway is unreachable")
+    func redirectsAndGateways() async {
+        let moved = serverStubBase()
+        stubHealth(moved, status: 301, json: "{}")
+        let gateway = serverStubBase()
+        stubHealth(gateway, status: 502, json: "{}")
+        let timeout = serverStubBase()
+        stubHealth(timeout, status: 504, json: "{}")
+
+        #expect(await ServerCheck.run(baseURL: moved, session: serverStubSession()) == .failure(.redirects))
+        #expect(await ServerCheck.run(baseURL: gateway, session: serverStubSession()) == .failure(.unreachable))
+        #expect(await ServerCheck.run(baseURL: timeout, session: serverStubSession()) == .failure(.unreachable))
+    }
+
     @Test("Something else than a Bissbilanz server is recognised")
     func notBissbilanz() async {
         let page = serverStubBase()
@@ -479,5 +504,43 @@ struct ServerVersionMonitorTests {
         await monitor.check(baseURL: official)
 
         #expect(!monitor.showsNotice)
+    }
+}
+
+@Suite("Moving to another server")
+@MainActor
+struct MoveServerStateTests {
+    @Test("The server-scoped bookkeeping is forgotten, the rest of the defaults stay")
+    func forgetsServerScopedState() throws {
+        let defaults = try serverTestDefaults()
+        defaults.set("checkpoint", forKey: FoodMirrorState.checkpointKey)
+        defaults.set(Date(), forKey: FoodMirrorState.prunedAtKey)
+        defaults.set(42, forKey: BulkUploadState.totalKey)
+        defaults.set(true, forKey: BulkUploadState.pausedKey)
+        defaults.set(Data([1]), forKey: PreferencesRepository.claudeCapabilityKey)
+        defaults.set("kept", forKey: "unrelated")
+
+        AccountDowngrader.forgetServerScopedState(in: defaults)
+
+        #expect(defaults.object(forKey: FoodMirrorState.checkpointKey) == nil)
+        #expect(defaults.object(forKey: FoodMirrorState.prunedAtKey) == nil)
+        #expect(defaults.object(forKey: BulkUploadState.totalKey) == nil)
+        #expect(defaults.object(forKey: BulkUploadState.pausedKey) == nil)
+        #expect(defaults.object(forKey: PreferencesRepository.claudeCapabilityKey) == nil)
+        #expect(defaults.string(forKey: "unrelated") == "kept")
+    }
+
+    @Test("The server the data came from is remembered by host and matched against the new one")
+    func remembersTheSourceServer() throws {
+        let defaults = try serverTestDefaults()
+        #expect(!MovedFromServer.matches(baseURL: "https://food.example.com", in: defaults))
+
+        MovedFromServer.remember("food.example.com", in: defaults)
+
+        #expect(MovedFromServer.matches(baseURL: "https://food.example.com", in: defaults))
+        #expect(!MovedFromServer.matches(baseURL: "https://other.example.com", in: defaults))
+
+        MovedFromServer.forget(in: defaults)
+        #expect(!MovedFromServer.matches(baseURL: "https://food.example.com", in: defaults))
     }
 }

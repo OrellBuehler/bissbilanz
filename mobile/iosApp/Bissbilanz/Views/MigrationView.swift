@@ -8,6 +8,7 @@ struct MigrationView: View {
     @Environment(LocalDataMigrator.self) private var migrator
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(AuthManager.self) private var authManager
+    @Environment(BissbilanzAPI.self) private var api
 
     @State private var phase: Phase = .deciding
     @State private var showDiscardConfirmation = false
@@ -65,7 +66,9 @@ struct MigrationView: View {
     private func choiceState(localItemCount: Int) -> some View {
         LedgerFullScreenState(
             title: L10n.migrationAccountHasData,
-            message: L10n.migrationChoiceDescription
+            message: MovedFromServer.matches(baseURL: api.baseURL)
+                ? L10n.migrationChoiceMovedBack
+                : L10n.migrationChoiceDescription
         ) {
             LedgerAppMark()
         } actions: {
@@ -120,6 +123,7 @@ struct MigrationView: View {
         phase = .deciding
         let localItemCount = migrator.plan().total
         if localItemCount == 0 {
+            MovedFromServer.forget()
             appModeManager.setMode(.synced)
             return
         }

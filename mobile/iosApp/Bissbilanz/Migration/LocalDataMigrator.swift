@@ -156,6 +156,7 @@ final class LocalDataMigrator {
             done = try await uploadPreferences(done: done, total: total)
             _ = try await uploadDayProperties(done: done, total: total)
             defaults.removeObject(forKey: Self.normalizedMarkerKey)
+            MovedFromServer.forget(in: defaults)
             appMode.setMode(.synced)
             state = .completed
         } catch {
@@ -167,6 +168,7 @@ final class LocalDataMigrator {
     /// fresh"), then flips the mode to `.synced`.
     func discardLocalData() {
         wipeLocalData()
+        MovedFromServer.forget(in: defaults)
         appMode.setMode(.synced)
     }
 
@@ -195,6 +197,7 @@ final class LocalDataMigrator {
         // account's photos into the next.
         LocalImageStore.clear()
         defaults.removeObject(forKey: Self.normalizedMarkerKey)
+        MovedFromServer.forget(in: defaults)
         defaults.removeObject(forKey: PreferencesRepository.claudeCapabilityKey)
         FoodMirrorState.reset(defaults)
         BulkUploadState.reset(defaults)
