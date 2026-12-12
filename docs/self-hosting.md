@@ -54,7 +54,10 @@ so the apps need nothing from you.
 
 **Sign in with Apple in the iOS app** only needs `APPLE_BUNDLE_ID=com.bissbilanz.ios`.
 The phone signs in with Apple itself and the server checks Apple's signature for the
-official app; no Apple developer account is involved. Sign in with Apple on the web
+official app; no Apple developer account is involved. The app ties each sign-in to
+the address it was given, so that a token made for your server is of no use on any other;
+`PUBLIC_APP_URL` must therefore be the address people enter in the app (same scheme, host
+and port), or the server refuses the sign-in. Sign in with Apple on the web
 and on Android needs the full `APPLE_*` set from your own Apple developer account
 (the Android app uses the second Apple redirect URI above). `APPLE_BUNDLE_ID` alone
 does not count as a sign-in provider: the server still needs one web provider.

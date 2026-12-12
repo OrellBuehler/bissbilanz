@@ -13,6 +13,7 @@ import { rateLimitedResponse } from '$lib/server/errors';
 import type { RequestHandler } from './$types';
 import { getRequestIp } from '$lib/server/client-ip';
 import { appleSignInRequestSchema } from '$lib/server/validation/auth';
+import { boundAppleNonce, isOwnOrigin } from '$lib/server/apple-nonce';
 
 const EXPIRES_IN_SECONDS = ACCESS_TOKEN_LIFETIME_MS / 1000;
 
@@ -22,6 +23,10 @@ const EXPIRES_IN_SECONDS = ACCESS_TOKEN_LIFETIME_MS / 1000;
  * Its audience is the app's bundle id rather than the web Services ID. Verifying it
  * needs Apple's public keys and the bundle id only, so APPLE_BUNDLE_ID alone enables
  * this route, without the web flow's Services ID and signing key.
+ *
+ * Every server accepts that same audience, so the app binds the token to the server it
+ * signs in at (`server_origin`, see `boundAppleNonce`). The official server's sign-in
+ * sends none: its tokens only ever go to the official server.
  */
 export const POST: RequestHandler = async (event) => {
 	const { request } = event;
@@ -49,9 +54,16 @@ export const POST: RequestHandler = async (event) => {
 	}
 	const body = parsed.data;
 
+	if (body.server_origin !== undefined && !isOwnOrigin(body.server_origin, config.app.url)) {
+		throw error(401, 'This sign-in was made for another server address');
+	}
+
 	// The app hands Apple the SHA-256 of the raw nonce, and that hash is what Apple
 	// signs into the token's nonce claim — so hash the raw value before comparing.
-	const expectedNonce = createHash('sha256').update(body.nonce).digest('hex');
+	const expectedNonce =
+		body.server_origin === undefined
+			? createHash('sha256').update(body.nonce).digest('hex')
+			: boundAppleNonce(body.nonce, body.server_origin);
 
 	let claims;
 	try {

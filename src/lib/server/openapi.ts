@@ -379,7 +379,7 @@ export const apiPaths = {
 			tags: ['Auth'],
 			security: [],
 			description:
-				'Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange.',
+				"Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce.",
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: appleSignInRequestSchema } }
