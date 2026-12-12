@@ -90,6 +90,10 @@ class AuthManager(
     @Volatile
     private var pendingCodeVerifier: String? = null
 
+    /** Runs after the stored access token was deleted, so the client that cached it forgets it. */
+    @Volatile
+    var onTokensCleared: (() -> Unit)? = null
+
     companion object {
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
@@ -213,7 +217,7 @@ class AuthManager(
                 // A 5xx (server down, proxy 502) is transient: keep the tokens and let
                 // the next API call retry. Mirrors iosApp/API/AuthManager.performRefresh.
                 if (status == 400 || status == 401 || status == 403) {
-                    secureStorage.delete(KEY_ACCESS_TOKEN)
+                    deleteAccessToken()
                     secureStorage.delete(KEY_REFRESH_TOKEN)
                     clearRefreshBlock()
                     _authState.value = AuthState.SessionExpired
@@ -278,6 +282,11 @@ class AuthManager(
         refreshBlockedUntilMs = 0L
     }
 
+    private fun deleteAccessToken() {
+        secureStorage.delete(KEY_ACCESS_TOKEN)
+        onTokensCleared?.invoke()
+    }
+
     fun clearSessionExpired() {
         if (_authState.value is AuthState.SessionExpired) {
             _authState.value = AuthState.Unauthenticated
@@ -293,7 +302,7 @@ class AuthManager(
     }
 
     fun logout() {
-        secureStorage.delete(KEY_ACCESS_TOKEN)
+        deleteAccessToken()
         secureStorage.delete(KEY_REFRESH_TOKEN)
         clearPendingLogin()
         clearRefreshBlock()
