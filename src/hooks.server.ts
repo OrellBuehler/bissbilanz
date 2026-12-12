@@ -44,6 +44,7 @@ import {
 } from '$lib/server/client-version';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT } from '$app/env/public';
 import { sentryRelease } from '$lib/sentry-release';
+import { annotateRequestSpan, requestCredential } from '$lib/server/request-telemetry';
 
 // Both must be set: a DSN alone would make any local run of the built server
 // (default environment "production") report into the live Sentry project.
@@ -226,6 +227,17 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
+	if (pathname.startsWith('/api/')) {
+		annotateRequestSpan({
+			'auth.credential': requestCredential({
+				hasSession: Boolean(event.locals.session),
+				hasUser: Boolean(event.locals.user),
+				sentBearer: Boolean(event.request.headers.get('authorization')?.startsWith('Bearer ')),
+				sentSessionCookie: Boolean(sessionId)
+			})
+		});
+	}
+
 	// Protect all routes except public ones
 	const PUBLIC_PATHS = [
 		'/',
@@ -307,6 +319,7 @@ const clientVersionHandle: Handle = async ({ event, resolve }) => {
 
 	Sentry.setTag('client.platform', client.platform);
 	Sentry.setTag('client.version', client.version);
+	annotateRequestSpan({ 'client.platform': client.platform, 'client.version': client.version });
 	if (event.locals.user) recordClientVersion(client);
 
 	const minimum = requiredMinimum(client);
