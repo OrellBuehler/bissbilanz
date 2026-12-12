@@ -49,6 +49,13 @@ enum SupplementSchedule {
         )
     }
 
+    /// Whether a supplement is due on a calendar day ("YYYY-MM-DD"), read in `calendar`.
+    /// An unreadable day counts as due, so a bad value never hides a supplement.
+    static func isDue(_ supplement: Supplement, onDay day: String, calendar: Calendar = .current) -> Bool {
+        guard let date = parseDay(day, calendar: calendar) else { return true }
+        return isDue(supplement, on: date, calendar: calendar)
+    }
+
     /// Strictly parse an `HH:MM` wall-clock reminder time. Returns nil on anything else so a
     /// corrupted server value degrades to "no reminder" instead of crashing the scheduler.
     static func parseTime(_ hhmm: String) -> (hour: Int, minute: Int)? {

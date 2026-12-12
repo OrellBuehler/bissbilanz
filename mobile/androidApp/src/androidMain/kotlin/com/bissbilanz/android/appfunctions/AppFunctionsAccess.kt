@@ -76,7 +76,9 @@ class AppFunctionsAccess(
     /**
      * Sets every function, retrying while the platform refuses (it does until it has indexed the
      * app after an install or update). A newer state cancels this one; the lock keeps the two from
-     * interleaving. A batch that still fails after the last retry is reported once.
+     * interleaving. A batch that still fails after the last retry is reported once, unless every
+     * function is still unknown to the platform: indexing can take longer than the retries (Play's
+     * pre-launch emulators, BISSBILANZ-4V), and the next app start tries again.
      */
     private suspend fun apply(
         platform: Platform,
@@ -98,6 +100,10 @@ class AppFunctionsAccess(
             val wait = retryDelaysMs.getOrNull(attempt++)
             if (wait == null) {
                 val action = if (enabled) "enabled" else "disabled"
+                if (failures.all(::isNotIndexedYet)) {
+                    errorReporter.addBreadcrumb("App Functions not indexed yet, not $action", "app_functions")
+                    return@withLock
+                }
                 errorReporter.captureException(
                     IllegalStateException("${failures.size} of ${platform.ids.size} App Functions could not be $action", failures.first()),
                 )
@@ -130,6 +136,10 @@ class AppFunctionsAccess(
         val RETRY_DELAYS_MS = listOf(5_000L, 30_000L, 120_000L)
     }
 }
+
+/** The platform's answer for a function it has not indexed: "Function <id> does not exist". */
+internal fun isNotIndexedYet(failure: Throwable): Boolean =
+    failure is IllegalArgumentException && failure.message.orEmpty().endsWith("does not exist")
 
 /**
  * Whether the user has a diary the functions may use: Local mode, or signed in. The start-up
