@@ -260,6 +260,19 @@ export async function lookupProduct(barcode: string): Promise<OFFLookup> {
 export type ProductSearchResult = { products: OFFProduct[]; unavailable: boolean };
 
 /**
+ * The request ran out of time: our own abort, or a DNS lookup or connect that
+ * timed out before a request was sent (BISSBILANZ-4R).
+ */
+function isTimeout(err: unknown): boolean {
+	if (err instanceof DOMException && err.name === 'TimeoutError') return true;
+	if (!(err instanceof Error)) return false;
+	const code = (err as { code?: unknown }).code;
+	return /\bETIMEDOUT\b|\bETIMEOUT\b/.test(
+		`${typeof code === 'string' ? code : ''} ${err.message}`
+	);
+}
+
+/**
  * Text search that tells an empty result apart from Open Food Facts not answering
  * (timeout, network error, non-2xx), so a caller does not read an outage as "no such
  * product".
@@ -299,7 +312,7 @@ export async function searchProductsResult(
 	} catch (err) {
 		// Their search endpoint is slow often enough that a timeout is expected; the
 		// caller is told, so it only leaves a breadcrumb (BISSBILANZ-3R).
-		if (err instanceof DOMException && err.name === 'TimeoutError') {
+		if (isTimeout(err)) {
 			Sentry.addBreadcrumb({
 				category: 'openfoodfacts',
 				level: 'warning',
