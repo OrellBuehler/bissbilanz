@@ -259,7 +259,9 @@ struct LedgerStepper: View {
 
 /// The typed value of a `LedgerStepper`: the number in a decimal field, the
 /// unit after it. The field follows the stepper while it is not being edited
-/// and commits a positive amount when editing ends.
+/// and commits every positive amount as it is typed: the decimal pad has no
+/// return key, and tapping the log or save button beside it does not end
+/// editing first, so a commit on leaving the field came after the action.
 private struct LedgerStepperField: View {
     let entry: LedgerStepperEntry
     let accessibilityLabel: String
@@ -292,12 +294,12 @@ private struct LedgerStepperField: View {
             // Rewriting the field mid-typing would fight the cursor.
             if !isFocused { text = number }
         }
+        .onChange(of: text) { _, typed in
+            guard isFocused, let amount = Double.parseUserInput(typed), amount > 0 else { return }
+            entry.onCommit(amount)
+        }
         .onChange(of: isFocused) { _, focused in
-            guard !focused else { return }
-            if let amount = Double.parseUserInput(text), amount > 0 {
-                entry.onCommit(amount)
-            }
-            text = entry.number
+            if !focused { text = entry.number }
         }
     }
 }
