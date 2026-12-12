@@ -1485,6 +1485,7 @@ private struct FoodPickerExpandedRow: View {
 
     private static let step = 0.25
     private static let range = 0.25 ... 100.0
+    private static let typedRange = 0.01 ... 100.0
 
     private var amount: String {
         "\(MacroFormat.nutrient(food.servingSize * servings)) \(food.servingUnit.displayName)"
@@ -1541,7 +1542,10 @@ private struct FoodPickerExpandedRow: View {
                     canDecrement: servings > Self.range.lowerBound,
                     canIncrement: servings < Self.range.upperBound,
                     onDecrement: { step(by: -Self.step) },
-                    onIncrement: { step(by: Self.step) }
+                    onIncrement: { step(by: Self.step) },
+                    entry: LedgerStepperEntry(number: MacroFormat.servings(servings), suffix: "\u{00D7}") { amount in
+                        servings = min(max(amount, Self.typedRange.lowerBound), Self.typedRange.upperBound)
+                    }
                 )
                 Button(L10n.ledgerAddAmount(amount), action: onAdd)
                     .buttonStyle(.ledgerPrimaryWide)
