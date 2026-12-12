@@ -39,12 +39,13 @@ class AppFunctionsAccessTest {
     private val diary = MutableStateFlow(true)
     private val calls = mutableListOf<Pair<String, Boolean>>()
     private var failuresLeft = 0
+    private var failure: (String) -> Exception = { IllegalStateException("binder died") }
 
     private val platform =
         AppFunctionsAccess.Platform(listOf("a", "b")) { id, enabled ->
             if (failuresLeft > 0) {
                 failuresLeft--
-                throw IllegalArgumentException("not indexed yet")
+                throw failure(id)
             }
             calls += id to enabled
         }
@@ -135,7 +136,31 @@ class AppFunctionsAccessTest {
             val report = slot<Throwable>()
             verify(exactly = 1) { reporter.captureException(capture(report)) }
             assertTrue("2 of 2" in report.captured.message.orEmpty())
-            assertTrue(report.captured.cause is IllegalArgumentException)
+            assertTrue(report.captured.cause is IllegalStateException)
+        }
+
+    @Test
+    fun functionsStillUnknownAfterTheLastRetryAreNotReported() =
+        runTest {
+            failure = { IllegalArgumentException("Function $it does not exist") }
+            failuresLeft = Int.MAX_VALUE
+            access()
+            settle()
+
+            assertEquals(emptyMap(), states())
+            verify(exactly = 0) { reporter.captureException(any()) }
+            verify(exactly = 1) { reporter.addBreadcrumb(any(), "app_functions") }
+        }
+
+    @Test
+    fun aMixOfUnknownAndOtherFailuresIsStillReported() =
+        runTest {
+            failure = { if (it == "a") IllegalArgumentException("Function a does not exist") else IllegalStateException("binder died") }
+            failuresLeft = Int.MAX_VALUE
+            access()
+            settle()
+
+            verify(exactly = 1) { reporter.captureException(any()) }
         }
 
     @Test

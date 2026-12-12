@@ -75,3 +75,9 @@ function isNetworkError(error: unknown): boolean {
 export function isClientNoise(error: unknown, online: boolean): boolean {
 	return isAbortError(error) || (!online && isNetworkError(error));
 }
+
+/**
+ * Scripts of other services the pages embed. An error thrown inside one is theirs: Stripe's buy
+ * button reads every window message as its own and throws on anyone else's (BISSBILANZ-4T).
+ */
+export const THIRD_PARTY_SCRIPTS = [/^https:\/\/js\.stripe\.com\//];
