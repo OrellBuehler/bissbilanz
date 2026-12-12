@@ -107,9 +107,10 @@ device.
 ## Updates
 
 `docker compose pull && docker compose up -d`. The image tag `latest` follows the
-releases; pin a version tag (`ghcr.io/orellbuehler/bissbilanz:v2.3.0`) if you prefer
-to update on your own schedule. Migrations only add to the schema, so a backup of
-the database volume before an update is enough to go back.
+releases; pin a version tag (`ghcr.io/orellbuehler/bissbilanz:2.3.0`, the release
+number without the `v`) if you prefer to update on your own schedule. Migrations only
+add to the schema, so a backup of the database volume before an update is enough to
+go back.
 
 The apps check your server's version when you choose it and on start: they need
 **v2.3.0 or newer**, and a newer app release may raise that. Keep the server at
