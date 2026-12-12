@@ -124,10 +124,10 @@
 **Pool Configuration:**
 
 - MAX: 10 connections (DATABASE_POOL_MAX)
-- Idle Timeout: 30 seconds (DATABASE_IDLE_TIMEOUT_SECONDS)
+- Idle Timeout: 300 seconds (DATABASE_IDLE_TIMEOUT_SECONDS)
 - Connect Timeout: 10 seconds (DATABASE_CONNECT_TIMEOUT_SECONDS)
 - Statement Timeout: 30 seconds (DATABASE_STATEMENT_TIMEOUT_MS)
-- Max Lifetime: 300 seconds (DATABASE_MAX_LIFETIME_SECONDS)
+- Max Lifetime: 1800 seconds (DATABASE_MAX_LIFETIME_SECONDS)
 
 ## Authentication & Security
 
@@ -165,10 +165,10 @@
 - `INFOMANIAK_REDIRECT_URI` - OAuth callback URL
 - `DATABASE_URL` - PostgreSQL connection string
 - `DATABASE_POOL_MAX` - Max pool connections (default: 10)
-- `DATABASE_IDLE_TIMEOUT_SECONDS` - Idle timeout (default: 30)
+- `DATABASE_IDLE_TIMEOUT_SECONDS` - Idle timeout (default: 300)
 - `DATABASE_CONNECT_TIMEOUT_SECONDS` - Connect timeout (default: 10)
 - `DATABASE_STATEMENT_TIMEOUT_MS` - Query timeout (default: 30000)
-- `DATABASE_MAX_LIFETIME_SECONDS` - Connection lifetime (default: 300)
+- `DATABASE_MAX_LIFETIME_SECONDS` - Connection lifetime (default: 1800)
 - `DATABASE_APPLICATION_NAME` - App identifier in logs (default: "bissbilanz")
 - `SESSION_SECRET` - Session encryption key (32 bytes base64)
 - `PUBLIC_APP_URL` - Application base URL (e.g., http://localhost:4000)
