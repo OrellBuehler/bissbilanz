@@ -1,0 +1,53 @@
+{
+	"description": "The nonce the iOS app hands Apple for native Sign in with Apple at a self-hosted server, and what the server expects in the identity token when the request carries server_origin. appleBoundNonce: input is the rawNonce the app made up and the serverOrigin it signs in at (the app's normalized server address: scheme, host and a non-default port); expected is the lowercase hex SHA-256 over the bytes 0xff, the UTF-8 of serverOrigin, 0x00 and the UTF-8 of rawNonce. The same raw nonce gives a different value for every address, and none of them equals the plain SHA-256 of a raw nonce that the official server's sign-in uses.",
+	"implementations": {
+		"appleBoundNonce": ["web", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "appleBoundNonce",
+			"name": "address_and_nonce",
+			"input": {
+				"rawNonce": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+				"serverOrigin": "https://food.example.com"
+			},
+			"expected": "b1da5f30b74184ff6c65254961bda417cac6b3f1444e223d47987aa0eb9421d1"
+		},
+		{
+			"fn": "appleBoundNonce",
+			"name": "a_port_is_part_of_the_address",
+			"input": {
+				"rawNonce": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+				"serverOrigin": "https://food.example.com:8443"
+			},
+			"expected": "a04dd867f34cc3354fa5df600b20d0af196ef85fddc694132b6efafcd9ee2e2b"
+		},
+		{
+			"fn": "appleBoundNonce",
+			"name": "another_server_same_nonce",
+			"input": {
+				"rawNonce": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+				"serverOrigin": "https://other.example.org"
+			},
+			"expected": "e81cf8f80d056930c47577786842010554e97b61d9b658f9d978fb367965fe77"
+		},
+		{
+			"fn": "appleBoundNonce",
+			"name": "same_server_another_nonce",
+			"input": {
+				"rawNonce": "a3f1c29e5b7d48061f2e3d4c5b6a79880112233445566778899aabbccddeeff0",
+				"serverOrigin": "https://food.example.com"
+			},
+			"expected": "d0657332bd45c3b2a326c1fe4c89d3260453bf30fa4cf597554c4e53e91940b0"
+		},
+		{
+			"fn": "appleBoundNonce",
+			"name": "a_host_outside_ascii_is_hashed_as_utf8",
+			"input": {
+				"rawNonce": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+				"serverOrigin": "https://bücher.example"
+			},
+			"expected": "46eff99e686b2a8ef1431f910d2c28f492abbe65d9cc3f72e8879e31aa9ef798"
+		}
+	]
+}

@@ -477,6 +477,27 @@ struct SharedFixtureTests {
         }
     }
 
+    // MARK: - Sign in with Apple
+
+    @Test("The server-bound Apple nonce matches the shared fixtures")
+    func appleBoundNonce() throws {
+        let failures = try SharedFixtures.check("apple-nonce") { fixtureCase in
+            let input = fixtureCase.input
+            switch fixtureCase.fn {
+            case "appleBoundNonce":
+                return AuthManager.appleNonce(
+                    rawNonce: input["rawNonce"] as? String ?? "",
+                    boundTo: input["serverOrigin"] as? String ?? ""
+                )
+            default:
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+        }
+        let fixture = try SharedFixtures.load("apple-nonce")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
     // MARK: - Sync scenarios
 
     /// Every case queues a few changes, scripts the server's answers over the stubbed

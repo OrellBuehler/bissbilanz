@@ -39,14 +39,17 @@ struct SignInProviderButtons: View {
             }
 
             if prompt.showsApple(enabled: enabledProviders) {
+                // A self-hosted server gets a token bound to its address; nil for
+                // the official server (`AuthManager.appleNonce`).
+                let nonceOrigin = authManager.appleNonceOrigin
                 SignInWithAppleButton(.signIn) { request in
                     request.requestedScopes = [.fullName, .email]
-                    // Apple embeds the SHA256 of this in the identity token; the raw
+                    // Apple embeds the hash of this in the identity token; the raw
                     // value travels separately so the server can compare the two.
                     appleErrorMessage = nil
                     let nonce = Self.randomNonce()
                     appleRawNonce = nonce
-                    request.nonce = Self.sha256(nonce)
+                    request.nonce = AuthManager.appleNonce(rawNonce: nonce, boundTo: nonceOrigin)
                 } onCompletion: { result in
                     handleAppleCompletion(result)
                 }
@@ -170,12 +173,6 @@ struct SignInProviderButtons: View {
         var bytes = [UInt8](repeating: 0, count: length)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         return bytes.map { String(format: "%02x", $0) }.joined()
-    }
-
-    private static func sha256(_ input: String) -> String {
-        SHA256.hash(data: Data(input.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
     }
 }
 

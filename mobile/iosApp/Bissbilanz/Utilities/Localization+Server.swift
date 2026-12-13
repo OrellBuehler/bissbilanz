@@ -182,6 +182,10 @@ extension L10n {
         )
     }
 
+    static var migrationUseServerData: String {
+        localized("migration_use_server_data", en: "Use the server's data", de: "Daten des Servers verwenden")
+    }
+
     static func moveServerDeleteAccount(_ host: String) -> String {
         localized(
             "move_server_delete_account",

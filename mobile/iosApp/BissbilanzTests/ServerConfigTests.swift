@@ -50,6 +50,9 @@ private func serverStubBase() -> String {
     "https://stub-server-\(UUID().uuidString.lowercased()).local"
 }
 
+private let serverTestTokenResponse =
+    #"{"access_token":"new-access","refresh_token":"new-refresh","token_type":"Bearer","expires_in":3600}"#
+
 @Suite("Server configuration")
 struct ServerConfigTests {
     @Test("The official server's address is pinned, without a trailing slash")
@@ -191,6 +194,131 @@ struct AuthManagerServerTests {
 
         #expect(await auth.handleCallback(url: callback) == false)
         #expect(StubURLProtocol.recordedRequests(baseURL: oldBase).isEmpty)
+    }
+
+    @Test("After a reinstall the tokens of a self-hosted server go back to that server")
+    func reinstallKeepsTheTokensServer() throws {
+        let tokens = ServerTestTokens(access: "a", refresh: "r")
+        tokens[AuthManager.tokenServerKey] = "https://food.example.com"
+        let defaults = try serverTestDefaults()
+
+        let auth = AuthManager(tokenStorage: tokens.asStorage, serverDefaults: defaults)
+        let api = BissbilanzAPI(authManager: auth)
+
+        #expect(auth.baseURL == "https://food.example.com")
+        #expect(api.baseURL == "https://food.example.com")
+        #expect(ServerConfig.baseURL(in: defaults) == "https://food.example.com")
+    }
+
+    @Test("Tokens without a recorded server stay with the configured one")
+    func tokensWithoutRecordedServerStay() throws {
+        let official = try serverTestDefaults()
+        let selfHosted = try serverTestDefaults()
+        ServerConfig.set("https://food.example.com", in: selfHosted)
+
+        let onOfficial = AuthManager(tokenStorage: ServerTestTokens(access: "a", refresh: "r").asStorage, serverDefaults: official)
+        let onSelfHosted = AuthManager(tokenStorage: ServerTestTokens(refresh: "r").asStorage, serverDefaults: selfHosted)
+
+        #expect(onOfficial.baseURL == BissbilanzAPI.defaultBaseURL)
+        #expect(official.string(forKey: ServerConfig.key) == nil)
+        #expect(onSelfHosted.baseURL == "https://food.example.com")
+    }
+
+    @Test("A recorded server decides nothing without tokens, or when it is not an address")
+    func recordedServerAloneDecidesNothing() throws {
+        let withoutTokens = ServerTestTokens()
+        withoutTokens[AuthManager.tokenServerKey] = "https://food.example.com"
+        let unusable = ServerTestTokens(access: "a", refresh: "r")
+        unusable[AuthManager.tokenServerKey] = "not a url"
+        let first = try serverTestDefaults()
+        let second = try serverTestDefaults()
+
+        #expect(AuthManager(tokenStorage: withoutTokens.asStorage, serverDefaults: first).baseURL == BissbilanzAPI.defaultBaseURL)
+        #expect(AuthManager(tokenStorage: unusable.asStorage, serverDefaults: second).baseURL == BissbilanzAPI.defaultBaseURL)
+        #expect(first.string(forKey: ServerConfig.key) == nil)
+        #expect(second.string(forKey: ServerConfig.key) == nil)
+    }
+
+    @Test("Signing in at a self-hosted server records it, signing out forgets it")
+    func signInRecordsTheServer() async {
+        let base = serverStubBase()
+        let tokens = ServerTestTokens()
+        let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: tokens.asStorage)
+        StubURLProtocol.stub("POST", "\(base)/api/auth/mobile/apple", json: serverTestTokenResponse)
+
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil))
+        #expect(tokens[AuthManager.tokenServerKey] == base)
+
+        auth.logout()
+        #expect(tokens[AuthManager.tokenServerKey] == nil)
+    }
+
+    @Test("A web sign-in at a self-hosted server records it too")
+    func webSignInRecordsTheServer() async throws {
+        let base = serverStubBase()
+        let tokens = ServerTestTokens()
+        let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: tokens.asStorage)
+        StubURLProtocol.stub("POST", "\(base)/api/auth/mobile/token", json: serverTestTokenResponse)
+        let loginURL = try #require(auth.buildLoginURL(provider: "google"))
+        let state = try #require(
+            URLComponents(url: loginURL, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value
+        )
+        let callback = try #require(URL(string: "bissbilanz://oauth/callback?code=abc&state=\(state)"))
+
+        #expect(await auth.handleCallback(url: callback))
+        #expect(tokens[AuthManager.tokenServerKey] == base)
+    }
+}
+
+@Suite("Sign in with Apple and the server")
+@MainActor
+struct AppleSignInServerTests {
+    private func sentBody(_ url: String) throws -> [String: String] {
+        let body = try #require(StubURLProtocol.recordedBodies("POST", url).last)
+        return try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
+    }
+
+    @Test("At the official server the sign-in is sent as it always was")
+    func officialSignInIsUnchanged() async throws {
+        let tokens = ServerTestTokens()
+        tokens[AuthManager.tokenServerKey] = "https://food.example.com"
+        let defaults = try serverTestDefaults()
+        let auth = AuthManager(session: serverStubSession(), tokenStorage: tokens.asStorage, serverDefaults: defaults)
+        let url = "\(BissbilanzAPI.defaultBaseURL)/api/auth/mobile/apple"
+        StubURLProtocol.stub("POST", url, json: serverTestTokenResponse)
+
+        #expect(auth.appleNonceOrigin == nil)
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: nil))
+
+        let sent = try sentBody(url)
+        #expect(sent == ["identity_token": "token", "nonce": "raw"])
+        #expect(tokens[AuthManager.tokenServerKey] == nil)
+    }
+
+    @Test("At a self-hosted server the sign-in names the address its token is bound to")
+    func selfHostedSignInNamesTheServer() async throws {
+        let base = serverStubBase()
+        let auth = AuthManager(baseURL: base, session: serverStubSession(), tokenStorage: ServerTestTokens().asStorage)
+        let url = "\(base)/api/auth/mobile/apple"
+        StubURLProtocol.stub("POST", url, json: serverTestTokenResponse)
+
+        #expect(auth.appleNonceOrigin == base)
+        #expect(await auth.signInWithApple(identityToken: "token", nonce: "raw", name: "Ada"))
+
+        let sent = try sentBody(url)
+        #expect(sent == ["identity_token": "token", "nonce": "raw", "name": "Ada", "server_origin": base])
+    }
+
+    @Test("Without a server the nonce is the plain SHA-256, and a bound one never equals it")
+    func unboundNonceIsThePlainHash() {
+        let plain = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+        #expect(AuthManager.appleNonce(rawNonce: "abc", boundTo: nil) == plain)
+        #expect(AuthManager.appleNonce(rawNonce: "abc", boundTo: "https://food.example.com") != plain)
+        #expect(
+            AuthManager.appleNonce(rawNonce: "abc", boundTo: "https://food.example.com")
+                != AuthManager.appleNonce(rawNonce: "abc", boundTo: "https://other.example.org")
+        )
     }
 }
 
@@ -377,6 +505,31 @@ struct ServerCheckTests {
         let result = await ServerCheck.run(baseURL: base, session: serverStubSession())
 
         #expect(result == .failure(.tooOld(found: "2.2.0", minimum: "2.3.0")))
+    }
+
+    @Test("The official server's address is not held to the minimum version")
+    func officialAddressSkipsTheMinimum() async {
+        let base = serverStubBase()
+        stubHealth(base, json: #"{"status":"ok","version":"2.2.2"}"#)
+        stubProviders(base, json: #"{"providers":["infomaniak","google","apple"]}"#)
+
+        let asOfficial = await ServerCheck.run(baseURL: base, session: serverStubSession(), defaultBaseURL: base)
+        let asSelfHosted = await ServerCheck.run(baseURL: base, session: serverStubSession())
+
+        #expect(asOfficial == .success(ServerCheckInfo(version: "2.2.2", providers: ["infomaniak", "google", "apple"])))
+        #expect(asSelfHosted == .failure(.tooOld(found: "2.2.2", minimum: "2.3.0")))
+    }
+
+    @Test("The official server's address must still answer and offer a sign-in")
+    func officialAddressIsStillChecked() async {
+        let down = serverStubBase()
+        stubHealth(down, status: 503, json: #"{"status":"degraded"}"#)
+        let closed = serverStubBase()
+        stubHealth(closed, json: #"{"status":"ok","version":"2.2.2"}"#)
+        stubProviders(closed, json: #"{"providers":[]}"#)
+
+        #expect(await ServerCheck.run(baseURL: down, session: serverStubSession(), defaultBaseURL: down) == .failure(.unreachable))
+        #expect(await ServerCheck.run(baseURL: closed, session: serverStubSession(), defaultBaseURL: closed) == .failure(.noProviders))
     }
 
     @Test("A server that answers without a usable version is accepted")

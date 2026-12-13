@@ -27,8 +27,10 @@ private final class RefuseRedirects: NSObject, URLSessionTaskDelegate, @unchecke
     }
 }
 
-/// What the "Check" button of the server sheet asks a self-hosted server, and
-/// what the launch-time notice asks of it. Never used for the official server.
+/// What the "Check" button of the server sheet asks a server, and what the
+/// launch-time notice asks of a self-hosted one. The minimum version is for
+/// self-hosted servers: the official address passes whatever version it reports,
+/// as it does when the app simply uses it.
 enum ServerCheck {
     private struct HealthResponse: Decodable {
         let status: String
@@ -37,9 +39,13 @@ enum ServerCheck {
 
     /// `/api/health` answers with a supported version, and `/api/auth/providers`
     /// names at least one way to sign in (native providers included).
-    static func run(baseURL: String, session: URLSession = .shared) async -> Result<ServerCheckInfo, ServerCheckError> {
+    static func run(
+        baseURL: String,
+        session: URLSession = .shared,
+        defaultBaseURL: String = BissbilanzAPI.defaultBaseURL
+    ) async -> Result<ServerCheckInfo, ServerCheckError> {
         let version: String?
-        switch await fetchVersion(baseURL: baseURL, session: session) {
+        switch await fetchVersion(baseURL: baseURL, session: session, enforceMinimum: baseURL != defaultBaseURL) {
         case let .success(found): version = found
         case let .failure(error): return .failure(error)
         }
@@ -64,8 +70,12 @@ enum ServerCheck {
     }
 
     /// Only the health check: the server's version, or why there is none, and
-    /// `.tooOld` when this app does not support it.
-    static func fetchVersion(baseURL: String, session: URLSession = .shared) async -> Result<String?, ServerCheckError> {
+    /// `.tooOld` when this app does not support it (unless `enforceMinimum` is off).
+    static func fetchVersion(
+        baseURL: String,
+        session: URLSession = .shared,
+        enforceMinimum: Bool = true
+    ) async -> Result<String?, ServerCheckError> {
         switch await fetch(baseURL: baseURL, path: "/api/health", session: session) {
         case let .failure(error):
             return .failure(error)
@@ -83,7 +93,8 @@ enum ServerCheck {
                 return .failure(.notBissbilanz)
             }
             guard health.status == "ok" else { return .failure(.notBissbilanz) }
-            if let version = health.version,
+            if enforceMinimum,
+               let version = health.version,
                !ServerUrl.versionSupported(version, minimum: ServerUrl.minServerVersion)
             {
                 return .failure(.tooOld(found: version, minimum: ServerUrl.minServerVersion))

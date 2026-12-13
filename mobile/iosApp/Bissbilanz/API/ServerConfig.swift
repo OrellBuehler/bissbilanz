@@ -3,8 +3,10 @@ import Foundation
 /// Which server the app talks to. Nothing is stored for the official server:
 /// the base URL is then exactly `BissbilanzAPI.defaultBaseURL`, which is what
 /// keeps an existing install (keychain tokens, the widgets' credential)
-/// untouched. A self-hosted server's address is kept in the App Group, where
-/// the extensions can read it too.
+/// untouched. A self-hosted server's address is kept in the App Group's
+/// defaults; only the app reads it. Those defaults are gone after a reinstall
+/// while the keychain is not, so a sign-in at a self-hosted server also keeps
+/// the address next to its tokens (`AuthManager.tokenServerKey`).
 enum ServerConfig {
     static let key = "server_base_url"
 
