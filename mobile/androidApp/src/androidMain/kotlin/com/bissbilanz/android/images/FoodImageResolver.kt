@@ -2,6 +2,7 @@ package com.bissbilanz.android.images
 
 import android.content.Context
 import com.bissbilanz.api.BissbilanzApi
+import com.bissbilanz.server.ServerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,7 @@ import java.io.File
 class FoodImageResolver(
     private val context: Context,
     private val api: BissbilanzApi,
-    private val baseUrl: String,
+    private val serverConfig: ServerConfig,
 ) {
     private val downloads = mutableMapOf<String, Mutex>()
     private val downloadsLock = Mutex()
@@ -40,7 +41,7 @@ class FoodImageResolver(
         if (!imageUrl.startsWith("/")) return imageUrl
 
         LocalImageStore.cachedFile(context, imageUrl)?.let { return it }
-        return cache(imageUrl) ?: "$baseUrl$imageUrl"
+        return cache(imageUrl) ?: "${serverConfig.current}$imageUrl"
     }
 
     private suspend fun cache(imageUrl: String): File? {

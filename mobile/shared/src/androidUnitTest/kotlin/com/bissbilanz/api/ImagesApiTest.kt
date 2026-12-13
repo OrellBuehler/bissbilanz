@@ -1,6 +1,7 @@
 package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -31,7 +32,7 @@ class ImagesApiTest {
         onRequest: suspend (HttpRequestData) -> Unit = {},
     ): BissbilanzApi =
         BissbilanzApi(
-            baseUrl = "https://api.example.com",
+            serverConfig = fixedServerConfig("https://api.example.com"),
             authManager = authManager,
             engine =
                 MockEngine { request ->

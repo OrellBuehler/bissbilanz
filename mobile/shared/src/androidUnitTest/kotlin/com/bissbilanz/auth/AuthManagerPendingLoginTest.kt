@@ -1,5 +1,6 @@
 package com.bissbilanz.auth
 
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -35,7 +36,7 @@ class AuthManagerPendingLoginTest {
 
     private fun manager() =
         AuthManager(
-            baseUrl = "https://test.example.com",
+            serverConfig = fixedServerConfig("https://test.example.com"),
             secureStorage = secureStorage,
             engine =
                 MockEngine { request ->

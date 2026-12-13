@@ -118,6 +118,8 @@ class SettingsViewModelTest {
                 scope = CoroutineScope(testDispatcher),
                 mcpConnectionStore = mockk(relaxed = true),
                 preferencesRepository = mockk(relaxed = true),
+                movedFromServer = mockk(relaxed = true),
+                serverConfig = mockk(relaxed = true),
             ),
         )
 

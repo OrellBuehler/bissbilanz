@@ -4,6 +4,7 @@ import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.EntryUpdate
 import com.bissbilanz.api.generated.model.FoodCreate
+import com.bissbilanz.test.fixedServerConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.content.TextContent
@@ -43,7 +44,7 @@ class SyncRequestFixturesTest {
 
     private val api =
         BissbilanzApi(
-            baseUrl = "https://api.example.com",
+            serverConfig = fixedServerConfig("https://api.example.com"),
             authManager = mockk(relaxed = true),
             engine =
                 MockEngine { request ->

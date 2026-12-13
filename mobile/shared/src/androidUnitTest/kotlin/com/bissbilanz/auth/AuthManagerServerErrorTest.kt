@@ -2,6 +2,7 @@ package com.bissbilanz.auth
 
 import com.bissbilanz.ErrorReporter
 import com.bissbilanz.api.ApiException
+import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.util.Failures
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -53,7 +54,7 @@ class AuthManagerServerErrorTest {
 
     private fun manager(handler: suspend MockRequestHandleScope.() -> HttpResponseData) =
         AuthManager(
-            baseUrl = "https://test.example.com",
+            serverConfig = fixedServerConfig("https://test.example.com"),
             secureStorage = secureStorage,
             engine = MockEngine { handler() },
         )

@@ -8,8 +8,11 @@ import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.cache.DatabaseDriverFactory
 import com.bissbilanz.cache.LocalDataWiper
 import com.bissbilanz.migration.LocalDataMigrator
+import com.bissbilanz.migration.MovedFromServer
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
+import com.bissbilanz.server.ServerChecker
+import com.bissbilanz.server.ServerVersionGate
 import com.bissbilanz.storage.PlainStorage
 import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.sync.SyncQueue
@@ -23,7 +26,7 @@ val sharedModule =
         single { UpdateGate() }
         single {
             AuthManager(
-                baseUrl = get(named("baseUrl")),
+                serverConfig = get(),
                 secureStorage = get(),
                 json = get(),
                 clientPlatform = get(named("clientPlatform")),
@@ -33,7 +36,7 @@ val sharedModule =
         }
         single {
             BissbilanzApi(
-                baseUrl = get(named("baseUrl")),
+                serverConfig = get(),
                 authManager = get(),
                 json = get(),
                 clientPlatform = get(named("clientPlatform")),
@@ -42,7 +45,10 @@ val sharedModule =
             )
         }
         single { OpenFoodFactsClient(json = get()) }
+        single { ServerChecker(json = get()) }
+        single { ServerVersionGate(get(), get()) }
         single { AppModeManager(get<PlainStorage>()) }
+        single { MovedFromServer(get<PlainStorage>()) }
         // Two database files: bissbilanz.db (sync queue + server cache, excluded from
         // Android Auto Backup) and userdata.db (the user's data, included in backups).
         single { BissbilanzDatabase(get<DatabaseDriverFactory>().createDriver()) }
