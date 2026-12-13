@@ -26,7 +26,7 @@ struct ConnectAssistantView: View {
     nonisolated static let chatGptPluginsURL = URL(string: "https://chatgpt.com/plugins")!
 
     nonisolated static var serverURL: String {
-        "\(BissbilanzAPI.defaultBaseURL)/api/mcp"
+        "\(ServerConfig.baseURL())/api/mcp"
     }
 
     nonisolated static func claudeInstallURL(

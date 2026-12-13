@@ -115,13 +115,16 @@ final class WidgetPushRegistrar {
         forgetRegistration()
         defaults.removeObject(forKey: Self.remintKey)
         let storage = credentials
+        // The server of the account that signs out, read now: the user may
+        // point the app at another one before this task runs.
+        let baseURL = api.baseURL
         return Task {
             let retired: WidgetCredential? = await WidgetCredentialStorage.offMain {
                 WidgetPushRegistrar.retire(storage)
             }
             let installationId: String? = await WidgetCredentialStorage.offMain { storage.installationId.load() }
             if retired == nil, let accessToken, let installationId {
-                await removeInstallation(installationId, accessToken: accessToken)
+                await removeInstallation(installationId, accessToken: accessToken, baseURL: baseURL)
             }
             await retireCredentials()
         }
@@ -337,8 +340,8 @@ final class WidgetPushRegistrar {
 
     /// Without a widget credential (none was minted yet), the app's outgoing
     /// access token removes the installation.
-    private func removeInstallation(_ installationId: String, accessToken: String) async {
-        guard let url = URL(string: "\(api.baseURL)/api/widgets/installations/\(installationId)") else { return }
+    private func removeInstallation(_ installationId: String, accessToken: String, baseURL: String) async {
+        guard let url = URL(string: "\(baseURL)/api/widgets/installations/\(installationId)") else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")

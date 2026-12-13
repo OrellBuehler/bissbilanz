@@ -131,7 +131,13 @@ extension APIError {
 @MainActor
 @Observable
 final class BissbilanzAPI {
-    let baseURL: String
+    /// The server: the one `AuthManager` holds (the official one unless the
+    /// user chose their own), unless a fixed address was injected.
+    var baseURL: String {
+        fixedBaseURL ?? authManager.baseURL
+    }
+
+    private let fixedBaseURL: String?
     private let authManager: AuthManager
     private let session: URLSession
     private let decoder: JSONDecoder
@@ -142,12 +148,12 @@ final class BissbilanzAPI {
     nonisolated static let defaultBaseURL = "https://bissbilanz.orellbuehler.ch"
 
     init(
-        baseURL: String = BissbilanzAPI.defaultBaseURL,
+        baseURL: String? = nil,
         authManager: AuthManager,
         session: URLSession = .shared,
         updateGate: UpdateRequiredGate = UpdateRequiredGate()
     ) {
-        self.baseURL = baseURL
+        fixedBaseURL = baseURL
         self.authManager = authManager
         self.session = session
         self.updateGate = updateGate

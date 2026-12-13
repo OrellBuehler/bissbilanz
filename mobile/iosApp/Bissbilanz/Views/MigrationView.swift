@@ -8,6 +8,7 @@ struct MigrationView: View {
     @Environment(LocalDataMigrator.self) private var migrator
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(AuthManager.self) private var authManager
+    @Environment(BissbilanzAPI.self) private var api
 
     @State private var phase: Phase = .deciding
     @State private var showDiscardConfirmation = false
@@ -63,23 +64,40 @@ struct MigrationView: View {
     // MARK: - States
 
     private func choiceState(localItemCount: Int) -> some View {
-        LedgerFullScreenState(
+        let movedBack = MovedFromServer.matches(baseURL: api.baseURL)
+        return LedgerFullScreenState(
             title: L10n.migrationAccountHasData,
-            message: L10n.migrationChoiceDescription
+            message: movedBack ? L10n.migrationChoiceMovedBack : L10n.migrationChoiceDescription
         ) {
             LedgerAppMark()
         } actions: {
-            Button(L10n.migrationUploadItems(localItemCount)) {
-                Task { await startUpload() }
-            }
-            .buttonStyle(.ledgerPrimaryWide)
-            .controlSize(.large)
+            if movedBack {
+                // Uploading would send this server its own copy a second time, so
+                // its data is the one to take. Discarding is still confirmed.
+                Button(L10n.migrationUseServerData) {
+                    showDiscardConfirmation = true
+                }
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
 
-            Button(L10n.migrationStartFresh) {
-                showDiscardConfirmation = true
+                Button(L10n.migrationUploadItems(localItemCount)) {
+                    Task { await startUpload() }
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+                .controlSize(.large)
+            } else {
+                Button(L10n.migrationUploadItems(localItemCount)) {
+                    Task { await startUpload() }
+                }
+                .buttonStyle(.ledgerPrimaryWide)
+                .controlSize(.large)
+
+                Button(L10n.migrationStartFresh) {
+                    showDiscardConfirmation = true
+                }
+                .buttonStyle(.ledgerSecondaryWide)
+                .controlSize(.large)
             }
-            .buttonStyle(.ledgerSecondaryWide)
-            .controlSize(.large)
         }
     }
 
@@ -120,6 +138,7 @@ struct MigrationView: View {
         phase = .deciding
         let localItemCount = migrator.plan().total
         if localItemCount == 0 {
+            MovedFromServer.forget()
             appModeManager.setMode(.synced)
             return
         }

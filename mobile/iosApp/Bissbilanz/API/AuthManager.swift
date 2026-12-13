@@ -31,12 +31,24 @@ struct AuthTokenStorage: Sendable {
     )
 }
 
+/// Why the last sign-in attempt ended without tokens, when the server said so.
+enum SignInFailure: Equatable {
+    /// The server's allow-list of e-mail addresses refused a new account.
+    case signupClosed
+
+    static let signupClosedCode = "signup_closed"
+}
+
 @MainActor
 @Observable
 final class AuthManager {
     var authState: AuthState = .unauthenticated
 
-    private let baseURL: String
+    /// The server every request goes to. Changes only through `useServer`,
+    /// which refuses while tokens are stored.
+    private(set) var baseURL: String
+    private(set) var signInFailure: SignInFailure?
+    @ObservationIgnored private let serverDefaults: UserDefaults
     private let session: URLSession
     private let tokenStorage: AuthTokenStorage
     private let now: () -> Date
@@ -65,6 +77,9 @@ final class AuthManager {
     nonisolated static let accessTokenKey = "bissbilanz_access_token"
     nonisolated static let refreshTokenKey = "bissbilanz_refresh_token"
     nonisolated static let providerKey = "bissbilanz_auth_provider"
+    /// The self-hosted server the stored tokens were issued by. Never written
+    /// for the official server, so an existing sign-in has none.
+    nonisolated static let tokenServerKey = "bissbilanz_token_server"
 
     private static let refreshBackoffBase: TimeInterval = 2
     private static let refreshBackoffCap: TimeInterval = 60
@@ -75,13 +90,15 @@ final class AuthManager {
     }
 
     init(
-        baseURL: String = "https://bissbilanz.orellbuehler.ch",
+        baseURL: String? = nil,
         session: URLSession = .shared,
         updateGate: UpdateRequiredGate = UpdateRequiredGate(),
         tokenStorage: AuthTokenStorage = .keychain,
-        now: @escaping () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() },
+        serverDefaults: UserDefaults = ServerConfig.appGroupDefaults
     ) {
-        self.baseURL = baseURL
+        self.serverDefaults = serverDefaults
+        self.baseURL = baseURL ?? AuthManager.launchBaseURL(tokenStorage: tokenStorage, serverDefaults: serverDefaults)
         self.session = session
         self.updateGate = updateGate
         self.tokenStorage = tokenStorage
@@ -89,6 +106,24 @@ final class AuthManager {
         if tokenStorage.load(Self.accessTokenKey) != nil {
             authState = .authenticated
         }
+    }
+
+    /// The server at launch. Tokens belong to the server that issued them, and the
+    /// keychain outlives a reinstall while the App Group's stored address does not:
+    /// a sign-in at a self-hosted server therefore names its server next to its
+    /// tokens, and that address wins, so those tokens never go to another server.
+    /// Without that name (every sign-in at the official server) the stored choice
+    /// stands as it is.
+    private static func launchBaseURL(tokenStorage: AuthTokenStorage, serverDefaults: UserDefaults) -> String {
+        let configured = ServerConfig.baseURL(in: serverDefaults)
+        let hasTokens = tokenStorage.load(accessTokenKey) != nil || tokenStorage.load(refreshTokenKey) != nil
+        guard hasTokens,
+              let stored = tokenStorage.load(tokenServerKey),
+              case let .success(issuer) = ServerUrl.normalize(stored),
+              issuer != configured
+        else { return configured }
+        ServerConfig.set(issuer, in: serverDefaults)
+        return ServerConfig.baseURL(in: serverDefaults)
     }
 
     /// A proxy's 502 mid-deploy has no JSON body to decode (BISSBILANZ-4N): report the
@@ -190,6 +225,26 @@ final class AuthManager {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
+    /// Whether any token of an account is stored (a session that expired still
+    /// has them): the server cannot be changed until they are gone.
+    var hasStoredTokens: Bool {
+        accessToken != nil || tokenStorage.load(Self.refreshTokenKey) != nil
+    }
+
+    /// Points the app at another server (`nil` for the official one). Refused
+    /// while tokens are stored: they belong to the server that issued them.
+    @discardableResult
+    func useServer(_ newBaseURL: String?) -> Bool {
+        guard !hasStoredTokens else { return false }
+        ServerConfig.set(newBaseURL, in: serverDefaults)
+        baseURL = ServerConfig.baseURL(in: serverDefaults)
+        pendingState = nil
+        pendingCodeVerifier = nil
+        pendingProvider = nil
+        signInFailure = nil
+        return true
+    }
+
     /// Which sign-in providers the server has configured, or nil when the request fails.
     func fetchLoginProviders() async -> [String]? {
         guard let url = URL(string: "\(baseURL)/api/auth/providers") else { return nil }
@@ -199,7 +254,7 @@ final class AuthManager {
             let (data, response) = try await session.data(for: request)
             guard !flagIfUpdateRequired(response, data: data) else { return nil }
             try Self.requireSuccess(response, data: data)
-            return try JSONDecoder().decode(LoginProvidersResponse.self, from: data).providers
+            return try JSONDecoder().decode(LoginProvidersResponse.self, from: data).enabled
         } catch {
             ErrorReporter.captureWarning("Failed to fetch login providers", context: ["reason": ErrorReporter.reason(for: error)])
             return nil
@@ -207,6 +262,7 @@ final class AuthManager {
     }
 
     func buildLoginURL(provider: String = "infomaniak") -> URL? {
+        signInFailure = nil
         let state = UUID().uuidString
         let verifier = Self.generateCodeVerifier()
         pendingState = state
@@ -232,6 +288,13 @@ final class AuthManager {
 
     @discardableResult
     func handleCallback(url: URL) async -> Bool {
+        if let failure = callbackFailure(url: url) {
+            pendingState = nil
+            pendingCodeVerifier = nil
+            pendingProvider = nil
+            signInFailure = failure
+            return false
+        }
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let code = components.queryItems?.first(where: { $0.name == "code" })?.value,
               let state = components.queryItems?.first(where: { $0.name == "state" })?.value,
@@ -262,8 +325,10 @@ final class AuthManager {
             try Self.requireSuccess(response, data: data)
             let tokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
             storeTokens(tokenResponse)
+            rememberTokenServer()
             if let provider { tokenStorage.save(Self.providerKey, provider) }
             resetRefreshState()
+            signInFailure = nil
             onSignIn?()
             authState = .authenticated
             return true
@@ -273,11 +338,53 @@ final class AuthManager {
         }
     }
 
+    /// The closed-sign-up refusal in a callback (`?error=signup_closed&state=…`),
+    /// only when its state is the one of the sign-in this app started: anything
+    /// else that opens the `bissbilanz://` scheme is not an answer to it. Other
+    /// errors are left to the code path they always took.
+    private func callbackFailure(url: URL) -> SignInFailure? {
+        guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              items.first(where: { $0.name == "error" })?.value == SignInFailure.signupClosedCode,
+              let state = items.first(where: { $0.name == "state" })?.value,
+              state == pendingState
+        else { return nil }
+        return .signupClosed
+    }
+
+    /// The address a native Sign in with Apple is bound to: none for the official
+    /// server, whose sign-in stays exactly as it was, and the server's address for
+    /// a self-hosted one.
+    var appleNonceOrigin: String? {
+        baseURL == BissbilanzAPI.defaultBaseURL ? nil : baseURL
+    }
+
+    /// What Apple is asked to sign into the identity token: the SHA-256 of the raw
+    /// nonce, or, bound to a server, of the byte 0xff, the server's address, the
+    /// byte 0x00 and the raw nonce. Every Bissbilanz server accepts identity tokens
+    /// for this app, so a token that was not bound could be replayed by the server
+    /// it was sent to against any other, the official one included; a bound token
+    /// is refused everywhere else. No string starts with 0xff in UTF-8, so a bound
+    /// value never equals the plain hash of a raw nonce. Pinned with the server by
+    /// `tests/fixtures/shared/apple-nonce.json`.
+    nonisolated static func appleNonce(rawNonce: String, boundTo serverOrigin: String?) -> String {
+        var bytes = Data()
+        if let serverOrigin {
+            bytes.append(0xFF)
+            bytes.append(Data(serverOrigin.utf8))
+            bytes.append(0x00)
+        }
+        bytes.append(Data(rawNonce.utf8))
+        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
     /// Native Sign in with Apple: the device already holds a verified identity token,
     /// so the server only has to check it and issue our own tokens. There is no
-    /// authorization code and no browser round trip.
+    /// authorization code and no browser round trip. At a self-hosted server the
+    /// request names the address the token was bound to (`appleNonceOrigin`), which
+    /// the server compares with its own.
     @discardableResult
     func signInWithApple(identityToken: String, nonce: String, name: String?) async -> Bool {
+        signInFailure = nil
         guard let url = URL(string: "\(baseURL)/api/auth/mobile/apple") else { return false }
 
         var request = URLRequest(url: url)
@@ -287,6 +394,7 @@ final class AuthManager {
 
         var body = ["identity_token": identityToken, "nonce": nonce]
         if let name, !name.isEmpty { body["name"] = name }
+        if let appleNonceOrigin { body["server_origin"] = appleNonceOrigin }
         request.httpBody = try? JSONEncoder().encode(body)
 
         do {
@@ -294,11 +402,16 @@ final class AuthManager {
             guard !flagIfUpdateRequired(response, data: data) else { return false }
             guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                if status == 403, Self.errorCode(in: data) == SignInFailure.signupClosedCode {
+                    signInFailure = .signupClosed
+                    return false
+                }
                 ErrorReporter.captureWarning("Sign in with Apple rejected by server", context: ["status": String(status)])
                 return false
             }
             let tokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
             storeTokens(tokenResponse)
+            rememberTokenServer()
             tokenStorage.save(Self.providerKey, SignInPlan.appleProviderID)
             resetRefreshState()
             onSignIn?()
@@ -308,6 +421,11 @@ final class AuthManager {
             ErrorReporter.captureWarning("Sign in with Apple token exchange failed", context: ["reason": ErrorReporter.reason(for: error)])
             return false
         }
+    }
+
+    private nonisolated static func errorCode(in data: Data) -> String? {
+        struct Body: Decodable { let code: String? }
+        return try? JSONDecoder().decode(Body.self, from: data).code
     }
 
     /// `rejectedToken` is the access token the failing request was signed with.
@@ -418,6 +536,16 @@ final class AuthManager {
         }
     }
 
+    /// Names the server a new sign-in belongs to (see `launchBaseURL`). Nothing
+    /// is kept for the official server.
+    private func rememberTokenServer() {
+        if baseURL == BissbilanzAPI.defaultBaseURL {
+            tokenStorage.delete(Self.tokenServerKey)
+        } else {
+            tokenStorage.save(Self.tokenServerKey, baseURL)
+        }
+    }
+
     /// Blocks the next refresh for the server's `Retry-After` (capped), or
     /// else an exponential backoff that grows with each consecutive failure.
     private func blockRefresh(retryAfter: TimeInterval?) {
@@ -452,6 +580,7 @@ final class AuthManager {
         tokenStorage.delete(Self.accessTokenKey)
         tokenStorage.delete(Self.refreshTokenKey)
         tokenStorage.delete(Self.providerKey)
+        tokenStorage.delete(Self.tokenServerKey)
         resetRefreshState()
         accessTokenCache = nil
         accessTokenCacheLoaded = true
@@ -459,8 +588,16 @@ final class AuthManager {
     }
 }
 
-private struct LoginProvidersResponse: Codable {
+struct LoginProvidersResponse: Codable {
     let providers: [String]
+    /// Providers the app signs in with natively although the web flow is not
+    /// set up (Sign in with Apple on a self-hosted server). Absent on older servers.
+    let nativeProviders: [String]?
+
+    var enabled: [String] {
+        let native = (nativeProviders ?? []).filter { $0 == SignInPlan.appleProviderID && !providers.contains($0) }
+        return providers + native
+    }
 }
 
 private struct TokenResponse: Codable {
