@@ -3,9 +3,11 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 
 vi.mock('$lib/server/client-ip', () => ({ getRequestIp: () => '127.0.0.1' }));
 vi.mock('$lib/server/rate-limit', () => ({ rateLimit: () => {} }));
+const defaultProvider = vi.hoisted(() => ({ id: 'infomaniak' }));
 vi.mock('$lib/server/auth-providers', () => ({
+	defaultProviderId: () => defaultProvider.id,
 	getProvider: (id: string) =>
-		id === 'infomaniak' ? { id: 'infomaniak', mobileRedirectUri: 'x://cb' } : undefined
+		['infomaniak', 'google'].includes(id) ? { id, mobileRedirectUri: 'x://cb' } : undefined
 }));
 vi.mock('$lib/server/oidc', () => ({
 	generateCodeVerifier: () => 'provider-verifier',
@@ -65,6 +67,22 @@ describe('GET /api/auth/mobile/login', () => {
 			'infomaniak',
 			undefined
 		);
+	});
+
+	test('without ?provider= it uses the server default, so a Google-only server works', async () => {
+		defaultProvider.id = 'google';
+		try {
+			await login('state=s1');
+			expect(storePendingState).toHaveBeenCalledWith(
+				's1',
+				'provider-verifier',
+				'nonce',
+				'google',
+				undefined
+			);
+		} finally {
+			defaultProvider.id = 'infomaniak';
+		}
 	});
 
 	test('rejects a malformed challenge or a non-S256 method', async () => {

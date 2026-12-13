@@ -42,6 +42,10 @@
 			</div>
 		</div>
 
+		{#if data.signupClosed}
+			<p role="alert" class="type-body-dense text-destructive">{m.login_signup_closed()}</p>
+		{/if}
+
 		<div class="flex flex-col gap-3">
 			{#each data.providers as provider (provider)}
 				<Button variant="outline" size="lg" class="relative w-full" onclick={() => login(provider)}>

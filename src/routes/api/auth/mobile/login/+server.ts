@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { getProvider } from '$lib/server/auth-providers';
+import { defaultProviderId, getProvider } from '$lib/server/auth-providers';
 import {
 	generateCodeVerifier,
 	createCodeChallenge,
@@ -28,7 +28,7 @@ export const GET: RequestHandler = async (event) => {
 		}
 	}
 
-	const provider = getProvider(url.searchParams.get('provider') ?? 'infomaniak');
+	const provider = getProvider(url.searchParams.get('provider') ?? defaultProviderId());
 	if (!provider) throw error(404, 'Unknown or disabled sign-in provider');
 
 	try {

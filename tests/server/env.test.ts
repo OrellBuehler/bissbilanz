@@ -52,9 +52,9 @@ describe('validateEnv', () => {
 	test('reports every missing required var', () => {
 		const problems = validateEnv({});
 		expect(problems).toContain('DATABASE_URL is required');
-		expect(problems).toContain('INFOMANIAK_CLIENT_ID is required');
-		expect(problems).toContain('INFOMANIAK_CLIENT_SECRET is required');
-		expect(problems).toContain('INFOMANIAK_REDIRECT_URI is required');
+		expect(problems).toContain(
+			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+		);
 		expect(problems).toContain('SESSION_SECRET is required');
 		expect(problems).toContain('PUBLIC_APP_URL is required');
 	});

@@ -17,14 +17,27 @@ export const parseDatabaseConfig = (env: DatabaseEnv) => ({
 	applicationName: env.DATABASE_APPLICATION_NAME ?? 'bissbilanz'
 });
 
-const REQUIRED_VARS = [
-	'DATABASE_URL',
+const REQUIRED_VARS = ['DATABASE_URL', 'SESSION_SECRET', 'PUBLIC_APP_URL'] as const;
+
+const INFOMANIAK_VARS = [
 	'INFOMANIAK_CLIENT_ID',
 	'INFOMANIAK_CLIENT_SECRET',
-	'INFOMANIAK_REDIRECT_URI',
-	'SESSION_SECRET',
-	'PUBLIC_APP_URL'
+	'INFOMANIAK_REDIRECT_URI'
 ] as const;
+
+const SIGNUP_ENTRY = /^[^\s@,]*@[^\s@,]+\.[^\s@,]+$/;
+
+/**
+ * SIGNUP_ALLOWED_EMAILS: comma-separated addresses (`me@example.com`) and domains
+ * (`@example.com`). Unset or blank means everyone may sign up; returns null then.
+ */
+export function parseSignupAllowlist(value: string | undefined): string[] | null {
+	const entries = (value ?? '')
+		.split(',')
+		.map((entry) => entry.trim().toLowerCase())
+		.filter((entry) => entry.length > 0);
+	return entries.length > 0 ? entries : null;
+}
 
 const CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-5';
 const CLAUDE_DEFAULT_GLOBAL_BUDGET_USD = 90;
@@ -64,6 +77,30 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
 	}
 	if (env.DATABASE_URL && !/^postgres(ql)?:\/\//.test(env.DATABASE_URL)) {
 		problems.push('DATABASE_URL must be a postgres:// connection string');
+	}
+	// Infomaniak is optional like the others, but all-or-nothing: half-configured means a broken button.
+	const infomaniakSet = INFOMANIAK_VARS.filter((key) => env[key]?.trim());
+	if (infomaniakSet.length > 0 && infomaniakSet.length < INFOMANIAK_VARS.length) {
+		problems.push(`${INFOMANIAK_VARS.join(', ')} must be set together (or all left unset)`);
+	}
+	const hasGoogle = Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim());
+	const hasApple = Boolean(
+		env.APPLE_SERVICES_ID?.trim() &&
+		env.APPLE_TEAM_ID?.trim() &&
+		env.APPLE_KEY_ID?.trim() &&
+		env.APPLE_PRIVATE_KEY?.trim()
+	);
+	if (infomaniakSet.length === 0 && !hasGoogle && !hasApple) {
+		problems.push(
+			'Configure at least one sign-in provider: INFOMANIAK_*, GOOGLE_* or APPLE_* (web flow)'
+		);
+	}
+	for (const entry of parseSignupAllowlist(env.SIGNUP_ALLOWED_EMAILS) ?? []) {
+		if (!SIGNUP_ENTRY.test(entry)) {
+			problems.push(
+				`SIGNUP_ALLOWED_EMAILS entry "${entry}" must be an address (me@example.com) or a domain (@example.com)`
+			);
+		}
 	}
 	// Optional providers are all-or-nothing: half-configured means a broken button.
 	for (const provider of ['GOOGLE']) {
@@ -215,6 +252,10 @@ export const config = {
 	},
 	mcp: {
 		enabled: process.env.MCP_ENDPOINT_ENABLED === 'true'
+	},
+	signup: {
+		// null: anyone who signs in gets an account (the default).
+		allowedEmails: parseSignupAllowlist(process.env.SIGNUP_ALLOWED_EMAILS)
 	},
 	// Web Push (optional): unset keys keep the Notifications settings section
 	// hidden and the reminder dispatcher asleep.

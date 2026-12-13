@@ -1270,6 +1270,7 @@
 	"oauth_consent_redirect_host": "Weiterleitung an:",
 	"oauth_consent_loopback_warning": "Diese Anfrage leitet an eine App auf diesem Computer weiter. Bestätige sie nur, wenn du dich gerade aus einer lokalen App wie Claude Code anmeldest.",
 	"login_account_hint": "Deine Daten bleiben mit dem Konto verknüpft, mit dem du dich anmeldest.",
+	"login_signup_closed": "Dieser Server nimmt für diese E-Mail-Adresse keine neuen Konten an. Bitte die Person, die ihn betreibt, dich hinzuzufügen.",
 	"insights_teaser_label": "Einblicke",
 	"insights_teaser_text": "Sieh dir deine Ernährungstrends, Korrelationen und persönlichen Empfehlungen an.",
 	"settings_widget_insights_teaser": "Einblicke-Teaser",

@@ -5,7 +5,10 @@ import { z } from 'zod';
 // addable without breaking iOS Codable decoding on older builds.
 export const authProvidersResponseSchema = z
 	.object({
-		providers: z.array(z.string())
+		providers: z.array(z.string()),
+		// Providers the iOS app signs in with natively (Sign in with Apple), even when
+		// the web flow in `providers` is not configured. Absent on older servers.
+		nativeProviders: z.array(z.string()).optional()
 	})
 	.meta({ id: 'AuthProvidersResponse' });
 
@@ -19,3 +22,10 @@ export const mobileTokenResponseSchema = z
 		expires_in: z.number()
 	})
 	.meta({ id: 'MobileTokenResponse' });
+
+export const signupClosedResponseSchema = z
+	.object({
+		error: z.string(),
+		code: z.literal('signup_closed')
+	})
+	.meta({ id: 'SignupClosedResponse' });
