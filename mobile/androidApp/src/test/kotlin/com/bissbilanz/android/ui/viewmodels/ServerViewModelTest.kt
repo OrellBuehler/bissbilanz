@@ -98,7 +98,7 @@ class ServerViewModelTest {
         viewModel.check()
 
         assertEquals(ServerUrlError.INSECURE, viewModel.state.value.inputError)
-        coVerify(exactly = 0) { checker.check(any()) }
+        coVerify(exactly = 0) { checker.check(any(), any()) }
     }
 
     @Test
@@ -119,6 +119,36 @@ class ServerViewModelTest {
         assertTrue(viewModel.state.value.done)
         assertEquals("https://food.example.com", store.load("server_url"))
         verify { authManager.clearPendingLogin() }
+    }
+
+    @Test
+    fun anotherAddressIsHeldToTheMinimumVersion() {
+        coEvery { checker.check("https://food.example.com", true) } returns ServerCheckResult.TooOld("2.2.2", "2.3.0")
+        val viewModel = viewModel()
+        viewModel.onInputChange("food.example.com")
+        viewModel.check()
+
+        coVerify(exactly = 1) { checker.check("https://food.example.com", true) }
+        assertEquals(ServerCheckResult.TooOld("2.2.2", "2.3.0"), viewModel.state.value.result)
+    }
+
+    @Test
+    fun theDefaultServersAddressIsNotHeldToTheMinimumVersion() {
+        val officialUsable = ServerCheckResult.Usable("bissbilanz.orellbuehler.ch", "2.2.2", listOf("infomaniak"))
+        coEvery { checker.check(official, false) } returns officialUsable
+        store.save("server_url", "https://food.example.com")
+        val viewModel = viewModel()
+        viewModel.onInputChange("Bissbilanz.OrellBuehler.ch")
+        viewModel.check()
+
+        coVerify(exactly = 1) { checker.check(official, false) }
+        coVerify(exactly = 0) { checker.check(any(), true) }
+        assertEquals(officialUsable, viewModel.state.value.result)
+
+        viewModel.useServer()
+        assertTrue(viewModel.state.value.done)
+        assertFalse(viewModel.isCustom)
+        assertNull(store.load("server_url"))
     }
 
     @Test
@@ -168,7 +198,7 @@ class ServerViewModelTest {
         viewModel.check()
         viewModel.useDefault()
 
-        coVerify(exactly = 0) { checker.check(any()) }
+        coVerify(exactly = 0) { checker.check(any(), any()) }
         assertNull(store.load("server_url"))
     }
 
@@ -184,7 +214,7 @@ class ServerViewModelTest {
     fun openingTheSheetOnTheDefaultServerCallsNothing() {
         val viewModel = viewModel()
         viewModel.open()
-        coVerify(exactly = 0) { checker.check(any()) }
+        coVerify(exactly = 0) { checker.check(any(), any()) }
         coVerify(exactly = 0) { checker.health(any()) }
     }
 }

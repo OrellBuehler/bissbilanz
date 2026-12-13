@@ -55,8 +55,9 @@ sealed interface ServerCheckResult {
 }
 
 /**
- * Asks a server whether this app can use it. Only ever pointed at a server the user chose: the
- * official server is never checked. Requests carry no sign-in and no client headers.
+ * Asks a server whether this app can use it. Only ever pointed at an address the user typed in. The
+ * official server is never held to [minimumVersion]: its address is checked with
+ * `requireMinimumVersion = false`. Requests carry no sign-in and no client headers.
  */
 class ServerChecker(
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -96,8 +97,14 @@ class ServerChecker(
         return ServerHealth.Healthy((body["version"] as? JsonPrimitive)?.contentOrNull.orEmpty())
     }
 
-    /** Health, a supported version and at least one sign-in provider, in that order. */
-    suspend fun check(url: String): ServerCheckResult {
+    /**
+     * Health, a supported version and at least one sign-in provider, in that order. The version is
+     * only enforced while [requireMinimumVersion] is set.
+     */
+    suspend fun check(
+        url: String,
+        requireMinimumVersion: Boolean = true,
+    ): ServerCheckResult {
         val version =
             when (val health = health(url)) {
                 is ServerHealth.Healthy -> health.version
@@ -105,7 +112,9 @@ class ServerChecker(
                 ServerHealth.Redirects -> return ServerCheckResult.Redirects
                 is ServerHealth.NotBissbilanz -> return ServerCheckResult.NotBissbilanz(health.reason)
             }
-        if (!serverVersionSupported(version, minimumVersion)) return ServerCheckResult.TooOld(version, minimumVersion)
+        if (requireMinimumVersion && !serverVersionSupported(version, minimumVersion)) {
+            return ServerCheckResult.TooOld(version, minimumVersion)
+        }
         val response =
             try {
                 client.get("$url/api/auth/providers")

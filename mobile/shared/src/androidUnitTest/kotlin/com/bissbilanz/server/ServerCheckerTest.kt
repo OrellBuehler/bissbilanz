@@ -70,6 +70,26 @@ class ServerCheckerTest {
         }
 
     @Test
+    fun anOldServerIsUsableWhenTheMinimumIsNotRequired() =
+        runTest {
+            val result = checker { ok(version = "2.2.2")(it) }.check("https://bissbilanz.orellbuehler.ch", requireMinimumVersion = false)
+            assertEquals(ServerCheckResult.Usable("bissbilanz.orellbuehler.ch", "2.2.2", listOf("infomaniak", "google")), result)
+            assertEquals(listOf("/api/health", "/api/auth/providers"), requests.map { it.url.encodedPath })
+        }
+
+    @Test
+    fun withoutTheMinimumTheServerMustStillAnswerAndOfferASignIn() =
+        runTest {
+            val url = "https://bissbilanz.orellbuehler.ch"
+            val noProviders = checker { ok(version = "2.2.2", providers = "[]")(it) }
+            assertEquals(ServerCheckResult.NoProviders, noProviders.check(url, requireMinimumVersion = false))
+            val offline = checker { throw IOException("no route") }
+            assertEquals(ServerCheckResult.Unreachable, offline.check(url, requireMinimumVersion = false))
+            val website = checker { respond("<html>hello</html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html")) }
+            assertIs<ServerCheckResult.NotBissbilanz>(website.check(url, requireMinimumVersion = false))
+        }
+
+    @Test
     fun aServerWithoutProvidersIsRefused() =
         runTest {
             val result = checker { ok(providers = "[]")(it) }.check("https://food.example.com")

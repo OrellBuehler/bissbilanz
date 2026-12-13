@@ -77,7 +77,7 @@ class ServerViewModel(
             viewModelScope.launch {
                 val result =
                     try {
-                        checker.check(url)
+                        checker.check(url, requireMinimumVersion = url != serverConfig.defaultUrl)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         errorReporter.captureException(e)
