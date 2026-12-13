@@ -17,6 +17,7 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import { boundAppleNonce } from '$lib/server/apple-nonce';
 import { referenceIntake } from '$lib/analytics/niacin-equivalents';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
@@ -38,7 +39,8 @@ import { runRecipeMacros } from './runners';
 
 /**
  * Cross-platform consistency for goal rules, recipe math, label parsing,
- * budget suggestions, Today's big number and the nutrient reference sets. The same JSON fixtures (tests/fixtures/shared/) are
+ * budget suggestions, Today's big number, the nutrient reference sets and the
+ * server-bound Sign in with Apple nonce. The same JSON fixtures (tests/fixtures/shared/) are
  * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
  * (SharedFixtureTests), so the three implementations cannot drift apart
  * unnoticed.
@@ -135,6 +137,8 @@ function run(c: FixtureCase): unknown {
 			return sodiumCeilingMg(i.set, i.custom);
 		case 'referenceIntake':
 			return referenceIntake(i.nutrientKey, i.amount, i.protein);
+		case 'appleBoundNonce':
+			return boundAppleNonce(i.rawNonce, i.serverOrigin);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
@@ -157,7 +161,8 @@ for (const file of [
 	'label-parsing.json',
 	'budget-suggestions.json',
 	'today-hero.json',
-	'nutrient-references.json'
+	'nutrient-references.json',
+	'apple-nonce.json'
 ]) {
 	suite(file, loadFixture(file));
 }

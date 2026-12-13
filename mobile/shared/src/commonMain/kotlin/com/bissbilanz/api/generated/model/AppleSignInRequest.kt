@@ -25,10 +25,12 @@ import kotlinx.serialization.encoding.*
  * @param identityToken
  * @param nonce
  * @param name
+ * @param serverOrigin
  */
 @Serializable
 data class AppleSignInRequest(
     @SerialName(value = "identity_token") @Required val identityToken: kotlin.String,
     @SerialName(value = "nonce") @Required val nonce: kotlin.String,
     @SerialName(value = "name") val name: kotlin.String? = null,
+    @SerialName(value = "server_origin") val serverOrigin: kotlin.String? = null,
 )

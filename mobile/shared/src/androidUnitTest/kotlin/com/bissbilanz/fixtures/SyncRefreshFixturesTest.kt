@@ -12,6 +12,7 @@ import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.repository.WeightRepository
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.appModeManager
+import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import io.ktor.client.engine.mock.MockEngine
@@ -60,7 +61,7 @@ class SyncRefreshFixturesTest {
     private val reporter = Recorder()
     private val api =
         BissbilanzApi(
-            baseUrl = "https://api.example.com",
+            serverConfig = fixedServerConfig("https://api.example.com"),
             authManager = mockk(relaxed = true),
             engine =
                 MockEngine { request ->

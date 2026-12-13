@@ -204,6 +204,7 @@ import {
 } from './validation/responses/admin';
 import {
 	authProvidersResponseSchema,
+	signupClosedResponseSchema,
 	mobileTokenResponseSchema
 } from './validation/responses/auth';
 import { widgetInstallationUpsertSchema, widgetSummaryQuerySchema } from './validation/widgets';
@@ -319,6 +320,13 @@ const authRes404: ZodOpenApiResponseObject = {
 	content: { 'application/json': { schema: messageErrorResponseSchema } }
 };
 
+const authRes403SignupClosed: ZodOpenApiResponseObject = {
+	id: 'AuthSignupClosedResponse',
+	description:
+		'The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed)',
+	content: { 'application/json': { schema: signupClosedResponseSchema } }
+};
+
 const authRes429: ZodOpenApiResponseObject = {
 	id: 'AuthRateLimitedResponse',
 	description: 'Too many requests',
@@ -371,7 +379,7 @@ export const apiPaths = {
 			tags: ['Auth'],
 			security: [],
 			description:
-				'Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange.',
+				"Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce.",
 			requestBody: {
 				required: true,
 				content: { 'application/json': { schema: appleSignInRequestSchema } }
@@ -383,6 +391,7 @@ export const apiPaths = {
 				},
 				'400': authRes400,
 				'401': authRes401,
+				'403': authRes403SignupClosed,
 				'404': authRes404,
 				'429': authRes429
 			}

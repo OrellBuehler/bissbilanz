@@ -52,6 +52,7 @@ import com.bissbilanz.android.ui.viewmodels.InsightsViewModel
 import com.bissbilanz.android.ui.viewmodels.MigrationViewModel
 import com.bissbilanz.android.ui.viewmodels.RecipeSuggestionsViewModel
 import com.bissbilanz.android.ui.viewmodels.RemindersViewModel
+import com.bissbilanz.android.ui.viewmodels.ServerViewModel
 import com.bissbilanz.android.ui.viewmodels.SettingsViewModel
 import com.bissbilanz.android.ui.viewmodels.SleepViewModel
 import com.bissbilanz.android.ui.viewmodels.WeightViewModel
@@ -80,6 +81,7 @@ import com.bissbilanz.migration.AccountDowngrader
 import com.bissbilanz.migration.LocalDataMigrator
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.repository.*
+import com.bissbilanz.server.ServerConfig
 import com.bissbilanz.storage.PlainStorage
 import com.bissbilanz.sync.ConnectivityProvider
 import kotlinx.coroutines.CoroutineScope
@@ -94,7 +96,14 @@ import org.koin.dsl.module
 /** The app's own singletons and view models, started next to `sharedModule`; the JVM screenshot tests start the same graph. */
 internal val appModule =
     module {
-        single(named("baseUrl")) { BuildConfig.BASE_URL }
+        single {
+            ServerConfig(
+                defaultUrl = BuildConfig.BASE_URL,
+                storage = get<PlainStorage>(),
+                allowHttp = BuildConfig.DEBUG,
+                tokensStored = { get<AuthManager>().hasStoredTokens() },
+            )
+        }
         single(named("clientPlatform")) { "android" }
         single(named("clientVersion")) { sanitizeClientVersion(BuildConfig.VERSION_NAME) }
         single { SecureStorage(androidContext()) }
@@ -107,7 +116,7 @@ internal val appModule =
         // cancelled halfway through by the user leaving Settings.
         single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
         single<LocalDataMigrator.LocalPhotoReader> { AndroidLocalPhotoReader(androidContext()) }
-        single { FoodImageResolver(androidContext(), get(), get(named("baseUrl"))) }
+        single { FoodImageResolver(androidContext(), get(), get<ServerConfig>()) }
         single { LocalImageSweeper(androidContext(), get(), get(), get()) }
         single { FoodImageUploader(androidContext(), get(), get()) }
         single<FoodPackageArchive> { AndroidFoodPackageArchive() }
@@ -137,6 +146,7 @@ internal val appModule =
             AccountDowngrader(
                 api = get(),
                 db = get(),
+                cacheDb = get(),
                 syncQueue = get(),
                 authManager = get(),
                 appModeManager = get(),
@@ -152,6 +162,8 @@ internal val appModule =
                 scope = get(),
                 mcpConnectionStore = get(),
                 preferencesRepository = get(),
+                movedFromServer = get(),
+                serverConfig = get(),
             )
         }
         single { FastingSessionStore(androidContext(), get()) }
@@ -240,6 +252,7 @@ internal val appModule =
         viewModelOf(::SleepViewModel)
         viewModelOf(::RemindersViewModel)
         viewModelOf(::SettingsViewModel)
+        viewModelOf(::ServerViewModel)
         viewModel { AddFoodViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModelOf(::MigrationViewModel)
     }

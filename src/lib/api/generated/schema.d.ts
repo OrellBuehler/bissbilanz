@@ -47,7 +47,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. */
+		/** @description Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce. */
 		post: operations['mobileAppleSignIn'];
 		delete?: never;
 		options?: never;
@@ -1814,6 +1814,7 @@ export interface components {
 			identity_token: string;
 			nonce: string;
 			name?: string;
+			server_origin?: string;
 		};
 		GoalsUpdate: {
 			calorieGoal: number;
@@ -2568,6 +2569,7 @@ export interface components {
 		};
 		AuthProvidersResponse: {
 			providers: string[];
+			nativeProviders?: string[];
 		};
 		MobileTokenResponse: {
 			access_token: string;
@@ -2578,6 +2580,11 @@ export interface components {
 		};
 		MessageErrorResponse: {
 			message: string;
+		};
+		SignupClosedResponse: {
+			error: string;
+			/** @constant */
+			code: 'signup_closed';
 		};
 		GoalsResponse: {
 			goals: components['schemas']['Goals'] | null;
@@ -4741,6 +4748,15 @@ export interface components {
 				'application/json': components['schemas']['MessageErrorResponse'];
 			};
 		};
+		/** @description The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed) */
+		AuthSignupClosedResponse: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content: {
+				'application/json': components['schemas']['SignupClosedResponse'];
+			};
+		};
 		/** @description Not found */
 		AuthNotFoundResponse: {
 			headers: {
@@ -4892,6 +4908,7 @@ export interface operations {
 			};
 			400: components['responses']['AuthBadRequestResponse'];
 			401: components['responses']['AuthUnauthorizedResponse'];
+			403: components['responses']['AuthSignupClosedResponse'];
 			404: components['responses']['AuthNotFoundResponse'];
 			429: components['responses']['AuthRateLimitedResponse'];
 		};

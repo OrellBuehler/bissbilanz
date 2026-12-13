@@ -85,23 +85,43 @@ fun MigrationScreen() {
             is MigrationUiState.Choice ->
                 FullScreenState(
                     title = stringResource(R.string.migration_account_has_data),
-                    body = stringResource(R.string.migration_upload_or_discard),
+                    body =
+                        stringResource(
+                            if (state.movedBack) R.string.migration_moved_back_body else R.string.migration_upload_or_discard,
+                        ),
                     mark = { AppMark() },
                     modifier = insets,
                     actions = {
-                        PrimaryButton(
-                            text = pluralStringResource(R.plurals.migration_upload_button, state.localItemCount, state.localItemCount),
-                            onClick = viewModel::startUpload,
-                            large = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        // Discarding is confirmed in a dialog, so the button only says what it leads to.
-                        SecondaryButton(
-                            text = stringResource(R.string.migration_start_fresh),
-                            onClick = { showDiscardDialog = true },
-                            large = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        val upload = pluralStringResource(R.plurals.migration_upload_button, state.localItemCount, state.localItemCount)
+                        if (state.movedBack) {
+                            // Merging would upload the copy of this very account again: the server's data is the one to take.
+                            PrimaryButton(
+                                text = stringResource(R.string.migration_use_server_data),
+                                onClick = { showDiscardDialog = true },
+                                large = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            SecondaryButton(
+                                text = upload,
+                                onClick = viewModel::startUpload,
+                                large = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            PrimaryButton(
+                                text = upload,
+                                onClick = viewModel::startUpload,
+                                large = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            // Discarding is confirmed in a dialog, so the button only says what it leads to.
+                            SecondaryButton(
+                                text = stringResource(R.string.migration_start_fresh),
+                                onClick = { showDiscardDialog = true },
+                                large = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     },
                 )
 

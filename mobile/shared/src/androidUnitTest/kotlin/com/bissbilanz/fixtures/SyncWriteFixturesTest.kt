@@ -10,6 +10,7 @@ import com.bissbilanz.sync.SyncManager
 import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.appModeManager
+import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.test.inMemoryUserDataDatabase
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -146,7 +147,7 @@ class SyncWriteFixturesTest {
             val recorded = case["headers"]?.jsonObject.orEmpty().mapValues { listOf(it.value.jsonPrimitive.content) }
             val api =
                 BissbilanzApi(
-                    baseUrl = "https://api.example.com",
+                    serverConfig = fixedServerConfig("https://api.example.com"),
                     authManager = mockk(relaxed = true),
                     engine =
                         MockEngine { request ->

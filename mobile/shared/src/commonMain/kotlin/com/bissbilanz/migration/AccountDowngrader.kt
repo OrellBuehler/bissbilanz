@@ -3,6 +3,7 @@ package com.bissbilanz.migration
 import com.bissbilanz.api.BissbilanzApi
 import com.bissbilanz.api.generated.model.EntryRangeItem
 import com.bissbilanz.auth.AuthManager
+import com.bissbilanz.cache.BissbilanzDatabase
 import com.bissbilanz.mode.AppMode
 import com.bissbilanz.mode.AppModeManager
 import com.bissbilanz.model.Entry
@@ -39,6 +40,7 @@ import kotlin.time.Clock
 class AccountDowngrader(
     private val api: BissbilanzApi,
     private val db: UserDataDatabase,
+    private val cacheDb: BissbilanzDatabase,
     private val syncQueue: SyncQueue,
     private val authManager: AuthManager,
     private val appModeManager: AppModeManager,
@@ -111,6 +113,31 @@ class AccountDowngrader(
      */
     suspend fun finalize() {
         api.deleteAccount()
+        leaveAccount()
+    }
+
+    /**
+     * [finalize] without the delete: the account stays on its server, this device lets go of it
+     * (queue and sign-in cleared, mode [AppMode.LOCAL]) and keeps the downloaded data. For moving
+     * to another server; the same ordering rules apply as for [finalize].
+     */
+    suspend fun detach() {
+        try {
+            // What the old server's pulls left behind (foods checkpoint, last-synced times, meal
+            // types) would make a sign-in on the next server ask only for changes since then.
+            val cacheQueries = cacheDb.bissbilanzDatabaseQueries
+            cacheQueries.transaction {
+                cacheQueries.clearAllMealTypes()
+                cacheQueries.clearServerSyncMeta(LocalDataMigrator.NORMALIZED_MARKER, LocalDataMigrator.MIGRATION_ID_MARKER)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Failures.report(e)
+        }
+        leaveAccount()
+    }
+
+    private suspend fun leaveAccount() {
         try {
             syncQueue.clear()
             // The account is gone: foods still waiting to be uploaded stay as local foods, but

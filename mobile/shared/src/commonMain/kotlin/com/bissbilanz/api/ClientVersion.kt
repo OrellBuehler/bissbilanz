@@ -69,13 +69,12 @@ fun HttpMessageBuilder.applyClientVersionHeaders(
  * `downloadBytes` for a third-party image URL) can't be flagged by an unrelated host.
  */
 fun HttpClientConfig<*>.installUpdateGate(
-    baseUrl: String,
+    baseUrl: () -> String,
     updateGate: UpdateGate,
 ) {
-    val expectedHost = Url(baseUrl).host
     HttpResponseValidator {
         validateResponse { response: HttpResponse ->
-            if (response.call.request.url.host != expectedHost) return@validateResponse
+            if (response.call.request.url.host != Url(baseUrl()).host) return@validateResponse
             when {
                 response.status.value == HTTP_STATUS_UPDATE_REQUIRED ->
                     updateGate.flag(response.headers[HEADER_CLIENT_MIN_VERSION])
