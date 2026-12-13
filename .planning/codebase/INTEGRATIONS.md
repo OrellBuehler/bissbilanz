@@ -172,10 +172,10 @@
 
 - `MCP_ENDPOINT_ENABLED` - Enable `/api/mcp` endpoint (default: false)
 - `DATABASE_POOL_MAX` - Max DB connections (default: 10)
-- `DATABASE_IDLE_TIMEOUT_SECONDS` - Idle timeout (default: 30)
+- `DATABASE_IDLE_TIMEOUT_SECONDS` - Idle timeout (default: 300)
 - `DATABASE_CONNECT_TIMEOUT_SECONDS` - Connection timeout (default: 10)
 - `DATABASE_STATEMENT_TIMEOUT_MS` - Query timeout (default: 30000)
-- `DATABASE_MAX_LIFETIME_SECONDS` - Connection lifetime (default: 300)
+- `DATABASE_MAX_LIFETIME_SECONDS` - Connection lifetime (default: 1800)
 - `DATABASE_APPLICATION_NAME` - Identifier in logs (default: "bissbilanz")
 
 **Secrets Location:**

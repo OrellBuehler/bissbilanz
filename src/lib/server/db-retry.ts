@@ -5,10 +5,13 @@ const TRANSIENT_PATTERNS = [
 	'connection refused',
 	'connection reset',
 	'broken pipe',
-	'unexpected eof'
+	'unexpected eof',
+	// The lookup of the database host failed or timed out before a connection
+	// was opened (BISSBILANZ-4K).
+	'getaddrinfo'
 ];
 
-/** Returns true for database errors caused by stale/dropped connections. */
+/** Returns true for database errors caused by stale, dropped or unopened connections. */
 export function isTransientDbError(error: unknown): boolean {
 	const msg =
 		error instanceof Error

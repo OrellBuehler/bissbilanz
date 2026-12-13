@@ -398,7 +398,9 @@
 				The web, Android and iOS apps tell the server which platform and app version they are, with
 				every request. The server keeps a list of app versions and when each was last seen, not
 				linked to you or your account, so the developer knows when an old version is no longer in
-				use and can ask you to update. The version is also attached to error reports sent to Sentry.
+				use and can ask you to update. The platform and version are also attached to the error
+				reports and request timings the server sends to Sentry, together with whether the request
+				was signed in, but not who made it.
 			</p>
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">Data retention and deletion</h2>

@@ -36,6 +36,12 @@ describe('isTransientDbError', () => {
 		expect(isTransientDbError(outer)).toBe(true);
 	});
 
+	test('detects a failed lookup of the database host', () => {
+		const outer = new Error('Failed query: select "id" from "chat_runs"');
+		outer.cause = new Error('getaddrinfo ETIMEOUT docker-server-postgres');
+		expect(isTransientDbError(outer)).toBe(true);
+	});
+
 	test('returns false for non-transient errors', () => {
 		expect(isTransientDbError(new Error('unique constraint violation'))).toBe(false);
 		expect(isTransientDbError(new Error('syntax error'))).toBe(false);

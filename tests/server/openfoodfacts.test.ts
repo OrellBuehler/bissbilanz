@@ -523,6 +523,23 @@ describe('searchProducts', () => {
 		);
 	});
 
+	test('a DNS lookup or connect that times out counts as a timeout', async () => {
+		for (const failure of [
+			new TypeError('getaddrinfo ETIMEOUT world.openfoodfacts.org'),
+			Object.assign(new Error('connect failed'), { code: 'ETIMEDOUT' })
+		]) {
+			sentry.captureException.mockClear();
+			sentry.addBreadcrumb.mockClear();
+			fetchSpy.mockRejectedValueOnce(failure);
+
+			expect(await searchProductsResult('Abc')).toEqual({ products: [], unavailable: true });
+			expect(sentry.captureException).not.toHaveBeenCalled();
+			expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
+				expect.objectContaining({ category: 'openfoodfacts', data: { query: 'Abc' } })
+			);
+		}
+	});
+
 	test('any other failure is still reported', async () => {
 		sentry.captureException.mockClear();
 		const failure = new Error('network error');

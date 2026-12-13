@@ -7,13 +7,18 @@ const toNumber = (value: string | undefined, fallback: number) => {
 	return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+// The idle timeout has to outlast the gap between two runs of the background
+// sweeps (the shortest runs every 30 s). Below that every run, and the first
+// requests of every app launch, open a new connection: a DNS lookup of the
+// database host, a handshake and a type query before the first statement, and
+// one failed lookup fails the run (BISSBILANZ-4K).
 export const parseDatabaseConfig = (env: DatabaseEnv) => ({
 	url: env.DATABASE_URL!,
 	poolMax: toNumber(env.DATABASE_POOL_MAX, 5),
-	idleTimeoutSeconds: toNumber(env.DATABASE_IDLE_TIMEOUT_SECONDS, 20),
+	idleTimeoutSeconds: toNumber(env.DATABASE_IDLE_TIMEOUT_SECONDS, 300),
 	connectTimeoutSeconds: toNumber(env.DATABASE_CONNECT_TIMEOUT_SECONDS, 10),
 	statementTimeoutMs: toNumber(env.DATABASE_STATEMENT_TIMEOUT_MS, 30_000),
-	maxLifetimeSeconds: toNumber(env.DATABASE_MAX_LIFETIME_SECONDS, 300),
+	maxLifetimeSeconds: toNumber(env.DATABASE_MAX_LIFETIME_SECONDS, 1800),
 	applicationName: env.DATABASE_APPLICATION_NAME ?? 'bissbilanz'
 });
 
