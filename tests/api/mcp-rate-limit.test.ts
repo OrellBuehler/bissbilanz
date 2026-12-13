@@ -5,6 +5,7 @@ const sentry = vi.hoisted(() => ({
 	captureException: vi.fn(),
 	captureMessage: vi.fn(),
 	addBreadcrumb: vi.fn(),
+	getActiveSpan: vi.fn(),
 	logger: { error: vi.fn() }
 }));
 vi.mock('@sentry/sveltekit', () => sentry);
