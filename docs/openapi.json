@@ -80,7 +80,7 @@
 				"operationId": "mobileAppleSignIn",
 				"tags": ["Auth"],
 				"security": [],
-				"description": "Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange.",
+				"description": "Native Sign in with Apple on iOS. The device completes the flow itself and hands over an identity token verified against the app bundle id, rather than a code to exchange. With `server_origin` (the address the app signed in at) the token must carry the nonce bound to that address, SHA-256 over the byte 0xff, the address, the byte 0x00 and the raw nonce, and the address must be this server's own (401 otherwise); without it the token carries the SHA-256 of the raw nonce.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -107,6 +107,9 @@
 					},
 					"401": {
 						"$ref": "#/components/responses/AuthUnauthorizedResponse"
+					},
+					"403": {
+						"$ref": "#/components/responses/AuthSignupClosedResponse"
 					},
 					"404": {
 						"$ref": "#/components/responses/AuthNotFoundResponse"
@@ -6247,6 +6250,11 @@
 					"name": {
 						"type": "string",
 						"maxLength": 256
+					},
+					"server_origin": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 512
 					}
 				},
 				"required": ["identity_token", "nonce"]
@@ -10879,6 +10887,12 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"nativeProviders": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["providers"],
@@ -10912,6 +10926,20 @@
 					}
 				},
 				"required": ["message"],
+				"additionalProperties": false
+			},
+			"SignupClosedResponse": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "string"
+					},
+					"code": {
+						"type": "string",
+						"const": "signup_closed"
+					}
+				},
+				"required": ["error", "code"],
 				"additionalProperties": false
 			},
 			"GoalsResponse": {
@@ -19240,6 +19268,16 @@
 					"application/json": {
 						"schema": {
 							"$ref": "#/components/schemas/MessageErrorResponse"
+						}
+					}
+				}
+			},
+			"AuthSignupClosedResponse": {
+				"description": "The token is valid but no account exists for it and SIGNUP_ALLOWED_EMAILS does not admit its email (code: signup_closed)",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "#/components/schemas/SignupClosedResponse"
 						}
 					}
 				}

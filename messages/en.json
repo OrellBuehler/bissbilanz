@@ -1270,6 +1270,7 @@
 	"oauth_consent_redirect_host": "Redirects to:",
 	"oauth_consent_loopback_warning": "This request redirects to an app on this computer. Only approve it if you just started signing in from a local app such as Claude Code.",
 	"login_account_hint": "Your data stays tied to the account you sign in with.",
+	"login_signup_closed": "This server doesn't accept new accounts for this email address. Ask whoever runs it to add you.",
 	"insights_teaser_label": "Insights",
 	"insights_teaser_text": "View your nutrition trends, correlations, and personalized recommendations.",
 	"settings_widget_insights_teaser": "Insights Teaser",

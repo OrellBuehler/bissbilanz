@@ -19,6 +19,9 @@ export const appleSignInRequestSchema = z
 	.object({
 		identity_token: z.string().min(1).max(8192),
 		nonce: z.string().min(1).max(256),
-		name: z.string().max(256).optional()
+		name: z.string().max(256).optional(),
+		// The address the app signed in at (scheme, host, port). With it the token must
+		// carry the nonce bound to that address, and the address must be this server's.
+		server_origin: z.string().min(1).max(512).optional()
 	})
 	.meta({ id: 'AppleSignInRequest' });

@@ -19,6 +19,7 @@ vi.mock('$lib/server/env', () => ({
 	config: { app: { url: 'http://localhost:5173', secureCookies: false } }
 }));
 vi.mock('$lib/server/auth-providers', () => ({
+	defaultProviderId: () => 'infomaniak',
 	getProvider: () => ({ id: 'infomaniak', responseMode: 'form_post' })
 }));
 vi.mock('$lib/server/oidc', () => ({}));
