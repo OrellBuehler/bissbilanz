@@ -2,19 +2,20 @@ package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.test.fixedServerConfig
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.mockk.coEvery
-import io.mockk.mockk
+import io.mockk.every
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class BissbilanzApiTokenRefreshTest {
-    private val authManager: AuthManager = mockk(relaxed = true)
+    private val authManager: AuthManager = signedInAuthManager()
     private var token: String? = "old"
     private var refreshCalls = 0
     private val sentTokens = mutableListOf<String?>()
@@ -102,5 +103,19 @@ class BissbilanzApiTokenRefreshTest {
 
             assertEquals(1, refreshCalls)
             assertEquals(2, sentTokens.size)
+        }
+
+    @Test
+    fun nothingIsSentWithoutAStoredSignIn() =
+        runBlocking<Unit> {
+            every { authManager.hasStoredTokens() } returns false
+            val api = api { HttpStatusCode.OK }
+
+            assertFailsWith<UnauthorizedException> { api.getWeightEntries(30) }
+            assertEquals(emptyList<String?>(), sentTokens)
+
+            every { authManager.hasStoredTokens() } returns true
+            api.downloadFile("/api/account")
+            assertEquals(listOf<String?>("Bearer old"), sentTokens)
         }
 }

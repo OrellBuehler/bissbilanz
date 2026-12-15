@@ -2,20 +2,20 @@ package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.test.fixedServerConfig
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class BissbilanzApiSupplementsTest {
-    private val authManager: AuthManager = mockk(relaxed = true)
+    private val authManager: AuthManager = signedInAuthManager()
     private val requests = mutableListOf<HttpRequestData>()
 
     private fun api(status: HttpStatusCode) =

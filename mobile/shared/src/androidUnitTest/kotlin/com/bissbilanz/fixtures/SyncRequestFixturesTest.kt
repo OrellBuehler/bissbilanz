@@ -5,12 +5,12 @@ import com.bissbilanz.api.generated.model.EntryCreate
 import com.bissbilanz.api.generated.model.EntryUpdate
 import com.bissbilanz.api.generated.model.FoodCreate
 import com.bissbilanz.test.fixedServerConfig
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.content.TextContent
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -45,7 +45,7 @@ class SyncRequestFixturesTest {
     private val api =
         BissbilanzApi(
             serverConfig = fixedServerConfig("https://api.example.com"),
-            authManager = mockk(relaxed = true),
+            authManager = signedInAuthManager(),
             engine =
                 MockEngine { request ->
                     val body = (request.body as? TextContent)?.text ?: ""

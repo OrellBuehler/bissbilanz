@@ -11,23 +11,25 @@ export function annotateRequestSpan(attributes: Record<string, string>): void {
 	Sentry.getRootSpan(span).setAttributes(attributes);
 }
 
-export type RequestCredential =
-	'session' | 'bearer' | 'session_rejected' | 'bearer_rejected' | 'none';
+export type ClientIdentity = 'browser' | 'api' | 'browser_rejected' | 'api_rejected' | 'signed_out';
 
 /**
- * How an API request identified itself. Tells a signed-out client (`none`) from
- * one whose token or session the server no longer accepts, which a 401 alone
- * does not.
+ * How an API request identified itself: with a session cookie (`browser`) or a
+ * bearer token (`api`). Tells a signed-out client from one whose token or session
+ * the server no longer accepts, which a 401 alone does not.
+ *
+ * Sentry replaces an attribute with "[Filtered]" when its name or its value holds
+ * a word such as auth, token, bearer, session or credential, so none may appear here.
  */
-export function requestCredential(request: {
+export function clientIdentity(request: {
 	hasSession: boolean;
 	hasUser: boolean;
 	sentBearer: boolean;
 	sentSessionCookie: boolean;
-}): RequestCredential {
-	if (request.hasSession) return 'session';
-	if (request.hasUser) return 'bearer';
-	if (request.sentBearer) return 'bearer_rejected';
-	if (request.sentSessionCookie) return 'session_rejected';
-	return 'none';
+}): ClientIdentity {
+	if (request.hasSession) return 'browser';
+	if (request.hasUser) return 'api';
+	if (request.sentBearer) return 'api_rejected';
+	if (request.sentSessionCookie) return 'browser_rejected';
+	return 'signed_out';
 }
