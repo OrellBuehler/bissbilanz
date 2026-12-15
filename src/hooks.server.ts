@@ -44,7 +44,7 @@ import {
 } from '$lib/server/client-version';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENVIRONMENT } from '$app/env/public';
 import { sentryRelease } from '$lib/sentry-release';
-import { annotateRequestSpan, requestCredential } from '$lib/server/request-telemetry';
+import { annotateRequestSpan, clientIdentity } from '$lib/server/request-telemetry';
 
 // Both must be set: a DSN alone would make any local run of the built server
 // (default environment "production") report into the live Sentry project.
@@ -229,7 +229,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 
 	if (pathname.startsWith('/api/')) {
 		annotateRequestSpan({
-			'auth.credential': requestCredential({
+			'client.identity': clientIdentity({
 				hasSession: Boolean(event.locals.session),
 				hasUser: Boolean(event.locals.user),
 				sentBearer: Boolean(event.request.headers.get('authorization')?.startsWith('Bearer ')),

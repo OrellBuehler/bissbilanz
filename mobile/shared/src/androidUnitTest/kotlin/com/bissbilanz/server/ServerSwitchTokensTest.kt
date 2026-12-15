@@ -120,8 +120,12 @@ class ServerSwitchTokensTest {
             apiRejects = false
             sent.clear()
             config.use("food.example.com")
-            api.getRecipes()
+            assertFailsWith<UnauthorizedException> { api.getRecipes() }
+            assertEquals(emptyList<Pair<String, String?>>(), sent)
 
-            assertEquals(listOf<Pair<String, String?>>("food.example.com" to null), sent)
+            refreshRejected = false
+            signIn("token-custom")
+            api.getRecipes()
+            assertEquals(listOf<Pair<String, String?>>("food.example.com" to "Bearer token-custom"), sent)
         }
 }

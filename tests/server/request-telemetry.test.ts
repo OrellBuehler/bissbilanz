@@ -6,7 +6,7 @@ const sentry = vi.hoisted(() => ({
 }));
 vi.mock('@sentry/sveltekit', () => sentry);
 
-const { annotateRequestSpan, requestCredential } =
+const { annotateRequestSpan, clientIdentity } =
 	await import('../../src/lib/server/request-telemetry');
 
 describe('annotateRequestSpan', () => {
@@ -36,7 +36,7 @@ describe('annotateRequestSpan', () => {
 	});
 });
 
-describe('requestCredential', () => {
+describe('clientIdentity', () => {
 	const nothing = {
 		hasSession: false,
 		hasUser: false,
@@ -45,17 +45,18 @@ describe('requestCredential', () => {
 	};
 
 	test.each([
-		['a signed-out client', nothing, 'none'],
-		['a web session', { ...nothing, hasSession: true, hasUser: true }, 'session'],
-		['an accepted token', { ...nothing, hasUser: true, sentBearer: true }, 'bearer'],
-		['a refused token', { ...nothing, sentBearer: true }, 'bearer_rejected'],
-		['a refused session cookie', { ...nothing, sentSessionCookie: true }, 'session_rejected'],
+		['a signed-out client', nothing, 'signed_out'],
+		['a web session', { ...nothing, hasSession: true, hasUser: true }, 'browser'],
+		['an accepted token', { ...nothing, hasUser: true, sentBearer: true }, 'api'],
+		['a refused token', { ...nothing, sentBearer: true }, 'api_rejected'],
+		['a refused session cookie', { ...nothing, sentSessionCookie: true }, 'browser_rejected'],
 		[
 			'a refused token beside a stale cookie',
 			{ ...nothing, sentBearer: true, sentSessionCookie: true },
-			'bearer_rejected'
+			'api_rejected'
 		]
 	])('%s is %s', (_name, request, expected) => {
-		expect(requestCredential(request)).toBe(expected);
+		expect(clientIdentity(request)).toBe(expected);
+		expect(expected).not.toMatch(/auth|token|bearer|session|credential|secret|password/);
 	});
 });

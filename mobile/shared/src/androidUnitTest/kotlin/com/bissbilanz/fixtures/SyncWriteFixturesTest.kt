@@ -12,6 +12,7 @@ import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.test.inMemoryUserDataDatabase
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -148,7 +149,7 @@ class SyncWriteFixturesTest {
             val api =
                 BissbilanzApi(
                     serverConfig = fixedServerConfig("https://api.example.com"),
-                    authManager = mockk(relaxed = true),
+                    authManager = signedInAuthManager(),
                     engine =
                         MockEngine { request ->
                             val query = request.url.encodedQuery

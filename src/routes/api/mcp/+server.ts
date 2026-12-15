@@ -94,6 +94,7 @@ function jsonRpcError(
 /**
  * Notes on the request's span why it was turned away. The status alone does not
  * say: a 400 is a request without a session as much as one the transport refused.
+ * The reasons avoid the words Sentry redacts, see `clientIdentity`.
  */
 function refused(reason: string, response: Response, attributes: Record<string, string> = {}) {
 	annotateRequestSpan({ 'mcp.refusal': reason, ...attributes });
@@ -218,7 +219,7 @@ function getSessionTransport(
 export const POST: RequestHandler = async ({ request, url }) => {
 	const auth = await authenticateRequest(request);
 	if (!auth) {
-		return refused('unauthorized', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
+		return refused('not_signed_in', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
 	}
 
 	try {
@@ -238,7 +239,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	if (sessionId) {
 		const transport = getSessionTransport(sessionId, auth.userId);
 		if (!transport) {
-			return refused('session_not_found', jsonRpcError(404, -32001, 'Session not found'));
+			return refused('connection_not_found', jsonRpcError(404, -32001, 'Session not found'));
 		}
 		return handleWith(transport, request);
 	}
@@ -263,7 +264,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	enforceUserSessionCap(sessionTransports, auth.userId, MAX_SESSIONS_PER_USER);
 
 	if (sessionTransports.size >= MAX_SESSIONS) {
-		return refused('too_many_sessions', jsonRpcError(503, -32000, 'Too many active sessions'));
+		return refused('too_many_connections', jsonRpcError(503, -32000, 'Too many active sessions'));
 	}
 
 	const transport = await createSessionTransport(auth.userId);
@@ -273,20 +274,20 @@ export const POST: RequestHandler = async ({ request, url }) => {
 export const GET: RequestHandler = async ({ request, url }) => {
 	const auth = await authenticateRequest(request);
 	if (!auth) {
-		return refused('unauthorized', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
+		return refused('not_signed_in', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
 	}
 
 	const sessionId = request.headers.get('mcp-session-id');
 	if (!sessionId) {
 		return refused(
-			'missing_session_id',
+			'missing_connection_id',
 			jsonRpcError(400, -32000, 'Missing mcp-session-id header')
 		);
 	}
 
 	const transport = getSessionTransport(sessionId, auth.userId);
 	if (!transport) {
-		return refused('session_not_found', jsonRpcError(404, -32001, 'Session not found'));
+		return refused('connection_not_found', jsonRpcError(404, -32001, 'Session not found'));
 	}
 
 	return handleWith(transport, request);
@@ -295,20 +296,20 @@ export const GET: RequestHandler = async ({ request, url }) => {
 export const DELETE: RequestHandler = async ({ request, url }) => {
 	const auth = await authenticateRequest(request);
 	if (!auth) {
-		return refused('unauthorized', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
+		return refused('not_signed_in', unauthorizedResponse(url, 'Missing or invalid bearer token.'));
 	}
 
 	const sessionId = request.headers.get('mcp-session-id');
 	if (!sessionId) {
 		return refused(
-			'missing_session_id',
+			'missing_connection_id',
 			jsonRpcError(400, -32000, 'Missing mcp-session-id header')
 		);
 	}
 
 	const transport = getSessionTransport(sessionId, auth.userId);
 	if (!transport) {
-		return refused('session_not_found', jsonRpcError(404, -32001, 'Session not found'));
+		return refused('connection_not_found', jsonRpcError(404, -32001, 'Session not found'));
 	}
 
 	return handleWith(transport, request);

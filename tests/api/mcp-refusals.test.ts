@@ -88,7 +88,7 @@ describe('refused MCP requests say why on their span', () => {
 			mocks.annotateRequestSpan.mockClear();
 			const response = await call(handler, { body: initialize });
 			expect(response.status).toBe(401);
-			expect(noted()).toEqual([{ 'mcp.refusal': 'unauthorized' }]);
+			expect(noted()).toEqual([{ 'mcp.refusal': 'not_signed_in' }]);
 		}
 	});
 
@@ -128,7 +128,7 @@ describe('refused MCP requests say why on their span', () => {
 				headers: { 'mcp-session-id': 'gone' }
 			});
 			expect(response.status).toBe(404);
-			expect(noted()).toEqual([{ 'mcp.refusal': 'session_not_found' }]);
+			expect(noted()).toEqual([{ 'mcp.refusal': 'connection_not_found' }]);
 		}
 	});
 
@@ -137,7 +137,7 @@ describe('refused MCP requests say why on their span', () => {
 			mocks.annotateRequestSpan.mockClear();
 			const response = await call(handler);
 			expect(response.status).toBe(400);
-			expect(noted()).toEqual([{ 'mcp.refusal': 'missing_session_id' }]);
+			expect(noted()).toEqual([{ 'mcp.refusal': 'missing_connection_id' }]);
 		}
 	});
 

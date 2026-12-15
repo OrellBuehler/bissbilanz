@@ -2,10 +2,10 @@ package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.test.fixedServerConfig
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.*
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.*
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
  * covers the other half: that a completely separate client (OFF) never sees them.
  */
 class BissbilanzApiClientVersionTest {
-    private val authManager: AuthManager = mockk(relaxed = true)
+    private val authManager: AuthManager = signedInAuthManager()
 
     private fun apiRespondingWith(
         status: HttpStatusCode = HttpStatusCode.OK,
