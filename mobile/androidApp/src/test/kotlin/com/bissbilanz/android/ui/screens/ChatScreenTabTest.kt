@@ -3,8 +3,12 @@ package com.bissbilanz.android.ui.screens
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -16,9 +20,11 @@ import com.bissbilanz.android.chat.ChatOutbox
 import com.bissbilanz.android.chat.ChatPreferences
 import com.bissbilanz.android.chat.ChatRunWatcher
 import com.bissbilanz.android.chat.ViewedDiaryDay
+import com.bissbilanz.android.navigation.PendingChatShare
 import com.bissbilanz.android.navigation.Screen
 import com.bissbilanz.android.navigation.tabReselections
 import com.bissbilanz.android.navigation.tapTab
+import com.bissbilanz.android.ui.components.CHAT_SHARE_PICKER_TAG
 import com.bissbilanz.android.ui.theme.BissbilanzTheme
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.detail
 import com.bissbilanz.android.ui.viewmodels.ChatTestFixtures.listItem
@@ -161,5 +167,21 @@ class ChatScreenTabTest {
         tapChatTab()
 
         assertEquals(open, chat.state.value.openId)
+    }
+
+    @Test
+    fun sharedImagesAskForTheChatAndGoToThePickedOne() {
+        showChatTab()
+        compose.runOnUiThread { PendingChatShare.request(PendingChatShare.Request(listOf(byteArrayOf(1)))) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Add photos to chat").assertExists()
+
+        // The list behind the sheet shows the same chats.
+        compose.onNode(hasText("Breakfast ideas") and hasAnyAncestor(hasTestTag(CHAT_SHARE_PICKER_TAG))).performClick()
+        compose.waitForIdle()
+
+        assertEquals("c2", chat.state.value.openId)
+        assertEquals(1, chat.attachments.value.size)
+        compose.onNodeWithText("Add photos to chat").assertDoesNotExist()
     }
 }
