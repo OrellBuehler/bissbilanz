@@ -362,6 +362,53 @@ struct ChatAPITests {
         ))
     }
 
+    private static func sharedImages(_ count: Int) -> [UIImage] {
+        (0 ..< count).map { _ in UIImage() }
+    }
+
+    private static func photoMessage(_ count: Int) -> ChatMessage {
+        var message = Fixture.userMessage
+        message.parts = (0 ..< count).map {
+            ChatMessagePart(type: ChatMessagePart.imageType, url: "/uploads/\($0).webp")
+        }
+        return message
+    }
+
+    @Test("Photos shared to a new chat reach its composer once it is open")
+    func sharePhotosToNewChat() async throws {
+        let store = Self.store(try RepositoryHarness())
+        let route = store.startNewChat()
+        store.share(Self.sharedImages(2), to: route)
+        #expect(store.requestedRoute == route)
+        #expect(store.readyPhotos(for: route.id) == nil)
+
+        await store.open(route)
+        let taken = try #require(store.takeReadyPhotos(for: route.id, attached: 0))
+        #expect(taken.images.count == 2)
+        #expect(!taken.leftOut)
+        #expect(store.takeReadyPhotos(for: route.id, attached: 0) == nil)
+    }
+
+    @Test("Photos shared to an existing chat fill what its message and its photos leave", arguments: [
+        (0, 0, 5),
+        (0, 3, 2),
+        (18, 0, 2),
+        (20, 0, 0)
+    ])
+    func sharePhotosToExistingChat(held: Int, attached: Int, taken: Int) async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("GET", Self.detailPath, json: try Self.detail(messages: [Self.photoMessage(held)], lastSeq: 1))
+        let store = Self.store(harness)
+        let route = ChatRoute(id: Self.conversationId, isNew: false)
+        store.share(Self.sharedImages(5), to: route)
+        await store.open(route)
+        #expect(store.readyPhotos(for: "another-chat") == nil)
+
+        let result = try #require(store.takeReadyPhotos(for: route.id, attached: attached))
+        #expect(result.images.count == taken)
+        #expect(result.leftOut == (taken < 5))
+    }
+
     private static func stubCreate(_ harness: RepositoryHarness) throws {
         harness.stub(
             "POST", conversationsPath, status: 201,

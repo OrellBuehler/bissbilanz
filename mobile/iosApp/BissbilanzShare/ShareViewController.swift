@@ -17,7 +17,7 @@ private struct ProviderBox: @unchecked Sendable {
 /// The share sheet entry "Bissbilanz": reads the shared photos, downsizes them
 /// the way the chat composer does and leaves them in the App Group inbox
 /// (`ChatShareInbox`), then opens the app on `bissbilanz://chat?share=<batch>`.
-/// Nothing is sent: the app puts them in a new chat's composer. No UI beyond a
+/// Nothing is sent: the app asks which chat they go to and puts them in its composer. No UI beyond a
 /// spinner, and no decoding of a full-size image, so it stays far below the
 /// extension memory limit.
 final class ShareViewController: UIViewController {

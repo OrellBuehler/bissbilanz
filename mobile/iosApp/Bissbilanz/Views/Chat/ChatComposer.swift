@@ -33,6 +33,8 @@ struct ChatComposer: View {
     @State private var text = ""
     @State private var images: [UIImage] = []
     @State private var pickerItems: [PhotosPickerItem] = []
+    /// Set when shared photos did not all fit, until the composer changes.
+    @State private var photosNotice: String?
     @State private var showPhotoPicker = false
     @State private var showCamera = false
     @State private var voice = VoiceInputController()
@@ -79,6 +81,13 @@ struct ChatComposer: View {
                 field
                 trailingButton
             }
+            if let photosNotice {
+                Text(photosNotice)
+                    .ledgerType(.label)
+                    .foregroundStyle(Ledger.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 56)
+            }
             if isTooLong {
                 Text(L10n.chatTextTooLong(ChatLimits.maxTextLength))
                     .ledgerType(.label)
@@ -93,8 +102,17 @@ struct ChatComposer: View {
         .onAppear {
             text = store.draft(for: conversationId)
             images = store.attachments(for: conversationId)
+            takeSharedPhotos()
+        }
+        .onChange(of: store.readyPhotos(for: conversationId)?.id) { _, ready in
+            guard ready != nil else { return }
+            takeSharedPhotos()
         }
         .onChange(of: text) { _, newValue in
+            // Not for the draft put back when the composer appears.
+            if newValue != store.draft(for: conversationId) {
+                photosNotice = nil
+            }
             store.setDraft(newValue, for: conversationId)
             voice.dismissFailure()
         }
@@ -237,12 +255,24 @@ struct ChatComposer: View {
         }
     }
 
+    /// Photos shared from another app into this chat join what the composer
+    /// already holds.
+    private func takeSharedPhotos() {
+        guard let taken = store.takeReadyPhotos(for: conversationId, attached: images.count) else { return }
+        images += taken.images
+        guard taken.leftOut else { return }
+        let notice = store.photoRoom(in: conversationId) == 0 ? L10n.chatConversationPhotosFull : L10n.chatSharePhotosLeftOut
+        photosNotice = notice
+        UIAccessibility.post(notification: .announcement, argument: notice)
+    }
+
     private func send() {
         guard canSend else { return }
         let message = trimmed
         let photos = images
         text = ""
         images = []
+        photosNotice = nil
         onSend(message, photos)
     }
 

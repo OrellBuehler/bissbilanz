@@ -8,7 +8,7 @@ struct ChatHomeView: View {
     /// Read when a message goes out, not when the chat opened.
     var contextDate: @MainActor () -> String? = { nil }
     /// The instance ContentView shows for a photo share (the chat tab, or the
-    /// sheet when the tab is not in the bar) opens the chat the share made;
+    /// sheet when the tab is not in the bar) opens the chat picked for it;
     /// pushed copies leave it alone.
     var opensSharedChats = false
 
@@ -283,7 +283,7 @@ private struct ChatHomeScreen<Content: View>: View {
 
 /// A conversation as a two-line ledger row: its title, then when it was last
 /// active, or that it is working or waiting for you.
-private struct ChatConversationRow: View {
+struct ChatConversationRow: View {
     let item: ChatConversationListItem
 
     private var isWorking: Bool {
