@@ -3,8 +3,8 @@ import Foundation
 /// The App Group folder the share extension (`BissbilanzShare`) leaves photos
 /// in for the app: `SharedImages/<batch-uuid>/<index>.jpg`, in the order they
 /// were shared. The extension writes a batch and opens
-/// `bissbilanz://chat?share=<batch-uuid>`; the app reads it into a new chat's
-/// composer and deletes it. Foundation only, because the same file compiles
+/// `bissbilanz://chat?share=<batch-uuid>`; the app asks which chat it is for, reads
+/// it into that chat's composer and deletes it. Foundation only, because the same file compiles
 /// into the extension, which has none of the app's dependencies.
 struct ChatShareInbox: Sendable {
     struct Batch: Equatable {

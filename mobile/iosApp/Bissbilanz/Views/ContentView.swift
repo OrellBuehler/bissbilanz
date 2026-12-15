@@ -61,6 +61,11 @@ extension NavigableTab {
     }
 }
 
+private struct SharedPhotos {
+    let batch: UUID
+    let images: [UIImage]
+}
+
 struct ContentView: View {
     @Environment(AppModeManager.self) private var appModeManager
     @Environment(AuthManager.self) private var authManager
@@ -69,6 +74,9 @@ struct ContentView: View {
     @Environment(AiTaskStore.self) private var aiTaskStore
     @Environment(ChatStore.self) private var chatStore
     @State private var showsChatSheet = false
+    /// Photos shared from another app, until the user picked their chat.
+    @State private var sharedPhotos: SharedPhotos?
+    @State private var showsSharePicker = false
     @AppStorage(TabBarLayout.storageKey) private var selectedTabsRaw: String = TabBarLayout.defaultRaw
     @AppStorage(TabBarLayout.landingStorageKey) private var landingTabRaw: String = TabBarLayout.homeId
     /// Nil until the user switches tabs, so the app opens on the landing tab
@@ -202,6 +210,10 @@ struct ContentView: View {
             guard let batch else { return }
             deepLinkRouter.chatShare = nil
             openSharedChat(batch)
+        }
+        .sheet(isPresented: $showsSharePicker, onDismiss: sharePickerDismissed) {
+            ChatSharePicker(onPick: sendSharedPhotos)
+                .ledgerSheet()
         }
         .sheet(isPresented: $showsChatSheet) {
             NavigationStack {
@@ -346,8 +358,8 @@ struct ContentView: View {
         }
     }
 
-    /// Starts a new chat with the photos of a share extension batch in its
-    /// composer: on the chat tab when the bar has it, otherwise in a sheet.
+    /// Asks which chat the photos of a share extension batch go to and puts them
+    /// in its composer: on the chat tab when the bar has it, otherwise in a sheet.
     /// Local mode has no chat, so the sheet shows the chat screen's own
     /// sign-in message and the batch stays in the inbox (a day at most) for
     /// the first activation after signing in.
@@ -364,9 +376,8 @@ struct ContentView: View {
 
     private func deliverSharedImages(_ batch: UUID) async {
         let loaded: ChatShareInbox.LoadedBatch
-        let inbox: ChatShareInbox
         do {
-            inbox = try ChatShareInbox.standard()
+            let inbox = try ChatShareInbox.standard()
             loaded = try await Task.detached { try inbox.load(batch) }.value
         } catch {
             ErrorReporter.addBreadcrumb("Shared photos could not be read", category: "chat", data: [
@@ -380,16 +391,56 @@ struct ContentView: View {
                 "unreadable": loaded.unreadable + loaded.images.count - images.count
             ])
         }
-        let route = chatStore.startNewChat()
-        chatStore.setAttachments(Array(images.prefix(ChatLimits.maxPhotosPerMessage)), for: route.id)
-        chatStore.requestedRoute = route
+        // A share that arrives while the picker is up takes the place of the first.
+        if let replaced = sharedPhotos {
+            removeSharedBatch(replaced.batch)
+        }
+        sharedPhotos = SharedPhotos(batch: batch, images: images)
+        if images.isEmpty || chatStore.hasNoConversations {
+            // With the picker up, its dismissal shows the chat.
+            let pickerIsUp = showsSharePicker
+            sendSharedPhotos(to: nil)
+            if !pickerIsUp {
+                showSharedChat()
+            }
+        } else {
+            showsChatSheet = false
+            showsSharePicker = true
+        }
+    }
+
+    /// The batch stays in the inbox until here, so photos whose picker never
+    /// got an answer (the app was killed) are offered again at the next launch.
+    private func sendSharedPhotos(to route: ChatRoute?) {
+        guard let shared = sharedPhotos else { return }
+        sharedPhotos = nil
+        chatStore.share(shared.images, to: route ?? chatStore.startNewChat())
+        removeSharedBatch(shared.batch)
+        showsSharePicker = false
+    }
+
+    /// Closed without a choice, the photos are dropped; otherwise the chat
+    /// shows once the picker is gone, since it can be a sheet itself.
+    private func sharePickerDismissed() {
+        if let shared = sharedPhotos {
+            sharedPhotos = nil
+            removeSharedBatch(shared.batch)
+        } else {
+            showSharedChat()
+        }
+    }
+
+    private func showSharedChat() {
         if visibleTabs.contains(.chat) {
             selectedTab = NavigableTab.chat.rawValue
         } else {
             showsChatSheet = true
         }
+    }
+
+    private func removeSharedBatch(_ batch: UUID) {
         do {
-            try inbox.remove(batch)
+            try ChatShareInbox.standard().remove(batch)
         } catch {
             ErrorReporter.addBreadcrumb("Shared photos could not be deleted", category: "chat", data: [
                 "reason": ErrorReporter.reason(for: error)

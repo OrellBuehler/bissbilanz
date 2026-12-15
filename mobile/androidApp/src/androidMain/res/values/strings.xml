@@ -1735,6 +1735,9 @@
     <string name="chat_share_unreadable">The shared photos could not be read.</string>
     <string name="chat_share_some_unreadable">Some of the photos could not be read and were left out.</string>
     <string name="chat_share_too_many">Not all photos fit into one message, so the rest were left out.</string>
+    <string name="chat_share_chat_full">This chat holds no more photos. Share them to a new chat instead.</string>
+    <string name="chat_share_list_failed">Your other chats could not be loaded.</string>
+    <string name="chat_share_pick_title">Add photos to chat</string>
     <string name="chat_share_sign_in_first">Sign in to Bissbilanz first, then share the photos again.</string>
     <string name="chat_attach_photo">Add a photo</string>
     <string name="chat_send">Send</string>

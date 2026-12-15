@@ -292,6 +292,26 @@ extension L10n {
         )
     }
 
+    static var chatSharePickTitle: String {
+        localized("chat_share_pick_title", en: "Add photos to chat", de: "Fotos zu Chat hinzufügen")
+    }
+
+    static var chatShareListFailed: String {
+        localized(
+            "chat_share_list_failed",
+            en: "Your other chats could not be loaded.",
+            de: "Deine anderen Chats konnten nicht geladen werden."
+        )
+    }
+
+    static var chatSharePhotosLeftOut: String {
+        localized(
+            "chat_share_photos_left_out",
+            en: "Not all photos fit into this message, so the rest were left out.",
+            de: "Nicht alle Fotos passen in diese Nachricht, der Rest wurde weggelassen."
+        )
+    }
+
     static func chatTextTooLong(_ max: Int) -> String {
         localized(
             "chat_text_too_long",

@@ -71,6 +71,13 @@ data class ChatUiState(
     val activeRunWorking: Boolean get() = ChatStatus.isWorking(thread?.activeRun?.status)
 }
 
+/** Images shared from another app; [unreadable] and [leftOut] say what did not make it. */
+data class SharedChatPhotos(
+    val photos: List<ByteArray>,
+    val unreadable: Int = 0,
+    val leftOut: Boolean = false,
+)
+
 /**
  * The assistant chat (`docs/ai-chat.md`): the conversation list and one open conversation,
  * folded from the server's events while the screen is started ([whileVisible]). Messages are
@@ -120,15 +127,30 @@ class ChatViewModel(
     /** How many more photos the next message can take: 5 per message, 20 per conversation. */
     val photoRoom: StateFlow<Int> =
         combine(_state, _attachments, outbox.messages) { state, attached, outgoing ->
-            val inConversation =
-                state.thread
-                    ?.messages
-                    .orEmpty()
-                    .filter { it.role == ChatRole.USER }
-                    .sumOf { message -> message.parts.count { it.type == ChatPartType.IMAGE } } +
-                    outgoing.filter { it.conversationId == state.openId && it.accepted == null }.sumOf { it.photos.size }
-            minOf(MAX_PHOTOS_PER_MESSAGE - attached.size, MAX_PHOTOS_PER_CONVERSATION - inConversation - attached.size).coerceAtLeast(0)
+            minOf(MAX_PHOTOS_PER_MESSAGE, conversationRoom(state, outgoing)).minus(attached.size).coerceAtLeast(0)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, MAX_PHOTOS_PER_MESSAGE)
+
+    private fun conversationRoom(
+        state: ChatUiState,
+        outgoing: List<OutgoingChatMessage>,
+    ): Int {
+        val inConversation =
+            state.thread
+                ?.messages
+                .orEmpty()
+                .filter { it.role == ChatRole.USER }
+                .sumOf { message -> message.parts.count { it.type == ChatPartType.IMAGE } } +
+                outgoing.filter { it.conversationId == state.openId && it.accepted == null }.sumOf { it.photos.size }
+        return (MAX_PHOTOS_PER_CONVERSATION - inConversation).coerceAtLeast(0)
+    }
+
+    private val _sharedPhotos = MutableStateFlow<SharedChatPhotos?>(null)
+
+    /** Shared images waiting for the user to pick the chat they go to. */
+    val sharedPhotos: StateFlow<SharedChatPhotos?> = _sharedPhotos.asStateFlow()
+
+    /** Shared images on their way to an existing chat that is still loading, by its id. */
+    private var arriving: Pair<String, SharedChatPhotos>? = null
 
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 4)
 
@@ -147,6 +169,11 @@ class ChatViewModel(
                 .collect { (outgoing, id) -> if (id != null) takeAccepted(id, outgoing) }
         }
         viewModelScope.launch { outbox.failures.collect { onSendFailed(it) } }
+        // With no chat to pick from, shared images go straight to a new one.
+        viewModelScope.launch {
+            combine(_sharedPhotos, conversations) { shared, list -> shared.takeIf { list != null && list.isEmpty() } }
+                .collect { if (it != null) addSharedPhotosTo(null) }
+        }
     }
 
     /**
@@ -227,19 +254,43 @@ class ChatViewModel(
         _draftRevision.update { it + 1 }
     }
 
+    /** Images shared from another app: the user picks the chat, unless there is none yet. */
+    fun receiveSharedPhotos(shared: SharedChatPhotos) {
+        _sharedPhotos.value = shared
+    }
+
+    fun dismissSharedPhotos() {
+        _sharedPhotos.value = null
+    }
+
     /**
-     * A new chat with images shared from another app in the composer, nothing sent. Takes at most
-     * one message's worth; [unreadable] and [leftOut] say what did not make it, as snackbars.
+     * Puts the shared images into the composer of the chat [id], or of a new one, nothing sent.
+     * An existing chat takes them once it is loaded: only then is its photo room known.
      */
-    fun startNewWithSharedPhotos(
-        photos: List<ByteArray>,
-        unreadable: Int = 0,
-        leftOut: Boolean = false,
-    ) {
-        val taken = photos.take(MAX_PHOTOS_PER_MESSAGE)
-        startNew(photos = taken.map { ChatPhoto(Uuid.random().toString(), it) })
-        if (leftOut || photos.size > taken.size) _messages.tryEmit(R.string.chat_share_too_many)
-        if (unreadable > 0) _messages.tryEmit(R.string.chat_share_some_unreadable)
+    fun addSharedPhotosTo(id: String?) {
+        val shared = _sharedPhotos.value ?: return
+        _sharedPhotos.value = null
+        if (id == null) startNew() else open(id)
+        val target = _state.value.openId ?: return
+        arriving = target to shared
+        takeArriving(target)
+    }
+
+    /** Keeps what the composer already holds and adds what still fits, saying what did not. */
+    private fun takeArriving(id: String) {
+        val shared = arriving?.takeIf { it.first == id }?.second ?: return
+        if (currentThread(id) == null) return
+        arriving = null
+        val chatRoom = conversationRoom(_state.value, outbox.messages.value)
+        val room = (minOf(MAX_PHOTOS_PER_MESSAGE, chatRoom) - _attachments.value.size).coerceAtLeast(0)
+        val taken = shared.photos.take(room)
+        _attachments.update { it + taken.map { bytes -> ChatPhoto(Uuid.random().toString(), bytes) } }
+        if (chatRoom == 0) {
+            _messages.tryEmit(R.string.chat_share_chat_full)
+        } else if (shared.leftOut || shared.photos.size > taken.size) {
+            _messages.tryEmit(R.string.chat_share_too_many)
+        }
+        if (shared.unreadable > 0) _messages.tryEmit(R.string.chat_share_some_unreadable)
     }
 
     /** "New chat" on a message the full chat refused: the message moves along with it. */
@@ -277,6 +328,7 @@ class ChatViewModel(
         savedStateHandle[KEY_OPEN] = id
         savedStateHandle[KEY_OPEN_NEW] = isNew
         _attachments.value = emptyList()
+        arriving = null
         _state.update {
             it.copy(
                 openId = id,
@@ -692,6 +744,7 @@ class ChatViewModel(
                 .filter { outgoing -> fresh.messages.any { it.id == outgoing.id } }
                 .map { it.id },
         )
+        takeArriving(id)
     }
 
     private suspend fun conversationGone(id: String) {

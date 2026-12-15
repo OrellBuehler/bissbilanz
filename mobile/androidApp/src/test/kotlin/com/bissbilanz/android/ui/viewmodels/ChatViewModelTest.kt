@@ -804,7 +804,7 @@ class ChatViewModelTest {
             visible()
             val before = openId()
 
-            viewModel.startNewWithSharedPhotos(listOf(byteArrayOf(1), byteArrayOf(2)))
+            viewModel.receiveSharedPhotos(SharedChatPhotos(listOf(byteArrayOf(1), byteArrayOf(2))))
 
             val fresh = openId()
             assertNotEquals(before, fresh)
@@ -825,7 +825,7 @@ class ChatViewModelTest {
             visible()
             val messages = collectMessages()
 
-            viewModel.startNewWithSharedPhotos((1..7).map { byteArrayOf(it.toByte()) })
+            viewModel.receiveSharedPhotos(SharedChatPhotos((1..7).map { byteArrayOf(it.toByte()) }))
             runCurrent()
 
             assertEquals(
@@ -841,11 +841,119 @@ class ChatViewModelTest {
             visible()
             val messages = collectMessages()
 
-            viewModel.startNewWithSharedPhotos(listOf(byteArrayOf(1)), unreadable = 2, leftOut = true)
+            viewModel.receiveSharedPhotos(SharedChatPhotos(listOf(byteArrayOf(1)), unreadable = 2, leftOut = true))
             runCurrent()
 
             assertEquals(1, viewModel.attachments.value.size)
             assertEquals(listOf(R.string.chat_share_too_many, R.string.chat_share_some_unreadable), messages)
+        }
+
+    private fun userPhotos(
+        id: String,
+        count: Int,
+    ) = detail(
+        id,
+        listOf(message("m1", id, "user", List(count) { ChatMessagePart(type = "image", url = "/uploads/$it.webp") })),
+        lastSeq = 1,
+    )
+
+    private fun photos(vararg values: Int) = values.map { byteArrayOf(it.toByte()) }
+
+    private fun attached() = viewModel.attachments.value.map { it.jpeg.single().toInt() }
+
+    @Test
+    fun sharedImagesWaitForTheUserToPickAChat() =
+        runTest {
+            conversations.value = listOf(listItem("c1"))
+            visible()
+
+            viewModel.receiveSharedPhotos(SharedChatPhotos(photos(1)))
+            assertNull(viewModel.state.value.openId)
+            assertEquals(
+                1,
+                viewModel.sharedPhotos.value
+                    ?.photos
+                    ?.size,
+            )
+
+            viewModel.addSharedPhotosTo(null)
+            assertTrue(viewModel.state.value.isNew)
+            assertEquals(listOf(1), attached())
+            assertNull(viewModel.sharedPhotos.value)
+        }
+
+    @Test
+    fun dismissedSharedImagesGoNowhere() =
+        runTest {
+            conversations.value = listOf(listItem("c1"))
+            visible()
+            viewModel.receiveSharedPhotos(SharedChatPhotos(photos(1)))
+
+            viewModel.dismissSharedPhotos()
+
+            assertNull(viewModel.sharedPhotos.value)
+            assertNull(viewModel.state.value.openId)
+            assertEquals(emptyList(), attached())
+        }
+
+    @Test
+    fun sharedImagesReachAnExistingChatOnceItIsLoaded() =
+        runTest {
+            conversations.value = listOf(listItem("c1"))
+            val loaded = CompletableDeferred<Unit>()
+            coEvery { chatRepo.conversation("c1") } coAnswers {
+                loaded.await()
+                userPhotos("c1", 2)
+            }
+            visible()
+            viewModel.receiveSharedPhotos(SharedChatPhotos(photos(1, 2)))
+
+            viewModel.addSharedPhotosTo("c1")
+            assertEquals("c1", openId())
+            assertFalse(viewModel.state.value.isNew)
+            assertEquals(emptyList(), attached())
+
+            loaded.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(1, 2), attached())
+            assertEquals(emptyList(), sent)
+        }
+
+    @Test
+    fun sharedImagesJoinWhatTheOpenChatsComposerHolds() =
+        runTest {
+            conversations.value = listOf(listItem("c1"))
+            coEvery { chatRepo.conversation("c1") } returns userPhotos("c1", 0)
+            visible()
+            viewModel.open("c1")
+            runCurrent()
+            viewModel.updateDraft("And these")
+            viewModel.attach(photos(1, 2))
+            val messages = collectMessages()
+
+            viewModel.receiveSharedPhotos(SharedChatPhotos(photos(3, 4, 5, 6)))
+            viewModel.addSharedPhotosTo("c1")
+            runCurrent()
+
+            assertEquals(listOf(1, 2, 3, 4, 5), attached())
+            assertEquals("And these", viewModel.draftFor("c1"))
+            assertEquals(listOf(R.string.chat_share_too_many), messages)
+        }
+
+    @Test
+    fun aChatFullOfPhotosTakesNoSharedOnesAndSaysSo() =
+        runTest {
+            conversations.value = listOf(listItem("c1"))
+            coEvery { chatRepo.conversation("c1") } returns userPhotos("c1", ChatViewModel.MAX_PHOTOS_PER_CONVERSATION)
+            visible()
+            val messages = collectMessages()
+
+            viewModel.receiveSharedPhotos(SharedChatPhotos(photos(1)))
+            viewModel.addSharedPhotosTo("c1")
+            runCurrent()
+
+            assertEquals(emptyList(), attached())
+            assertEquals(listOf(R.string.chat_share_chat_full), messages)
         }
 
     @Test
