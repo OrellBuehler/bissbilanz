@@ -383,6 +383,9 @@ jobs:
             xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.Preferences "$key" -bool NO
           done
           xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.ContinuousPath EnabledForSimulator -bool NO
+          # The first keyboard of a new simulator shows an animated introduction to slide-to-type
+          # over its keys, with slide-to-type off too.
+          xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool YES
           xcodebuild test-without-building \
             -project Bissbilanz.xcodeproj \
             -scheme Bissbilanz \
