@@ -1,5 +1,26 @@
 import Foundation
 import SwiftData
+import SwiftUI
+import UIKit
+
+extension View {
+    /// SwiftUI without animations when a workflow UI test asks for it; see `UITestLaunch`.
+    @ViewBuilder
+    func uiTestAnimations() -> some View {
+        #if DEBUG
+        if UITestLaunch.disablesAnimations {
+            transaction { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
 
 #if DEBUG
 
@@ -8,8 +29,10 @@ import SwiftData
 /// app runs on an in-memory store with tips off and forgets everything an earlier launch left in the
 /// defaults. `UI_TEST_FOODS` holds a JSON array of food records to start with,
 /// and `UI_TEST_SCANNED_BARCODE` is what the barcode scanner reads instead of opening the camera.
+/// `-ui_test_animations off` runs UIKit and SwiftUI without animations.
 enum UITestLaunch {
     static let modeKey = "ui_test_mode"
+    static let animationsKey = "ui_test_animations"
     static let foodsKey = "UI_TEST_FOODS"
     static let scannedBarcodeKey = "UI_TEST_SCANNED_BARCODE"
 
@@ -19,6 +42,16 @@ enum UITestLaunch {
 
     static var isRequested: Bool {
         mode != nil
+    }
+
+    static let disablesAnimations = isRequested && UserDefaults.standard.string(forKey: animationsKey) == "off"
+
+    /// Runs in the app's init, before any window or view is built.
+    @MainActor
+    static func applyAnimations() {
+        if disablesAnimations {
+            UIView.setAnimationsEnabled(false)
+        }
     }
 
     static var scannedBarcode: String? {

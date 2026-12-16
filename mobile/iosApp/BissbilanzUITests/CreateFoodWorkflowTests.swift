@@ -3,6 +3,10 @@ import XCTest
 /// Create a food in the app, log it, then edit the food. Editing a food changes the macros
 /// shown for entries that use it (docs/ai-chat.md), so Today follows the edit.
 final class CreateFoodWorkflowTests: WorkflowUITestCase {
+    override class var launchesWithoutAnimations: Bool {
+        true
+    }
+
     func testCreateLogAndEditAFood() throws {
         let granola = TestFood(name: "Test Granola", calories: 450, protein: 10, carbs: 64, fat: 16, fiber: 7)
         let edited = TestFood(name: granola.name, calories: 520, protein: 12, carbs: 70, fat: 20, fiber: 9)
