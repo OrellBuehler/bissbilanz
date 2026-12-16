@@ -20,6 +20,7 @@ final class CreateFoodWorkflowTests: WorkflowUITestCase {
 
         openTab("foods")
         type(granola.name, into: app.textFields["foodSearch.field"], "the Foods search field")
+        submitSearch()
         let row = waitFor(button(labelStartingWith: "\(granola.name), "), "the row of \(granola.name) in Foods")
         row.press(forDuration: 1.2)
         tap(button(labeled: "Edit Food"), "Edit Food in the row's menu")
