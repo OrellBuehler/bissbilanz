@@ -120,6 +120,9 @@ struct BissbilanzApp: App {
         // Ledger chrome for the UIKit bars and controls, before any is built.
         MainActor.assumeIsolated {
             LedgerAppearance.install()
+            #if DEBUG
+            UITestLaunch.applyAnimations()
+            #endif
         }
 
         if UserDefaults.standard.bool(forKey: Self.resetTipsOnLaunchKey) {
@@ -574,6 +577,7 @@ struct BissbilanzApp: App {
             .appTheme()
             .ledgerTheme()
             .widgetGallery()
+            .uiTestAnimations()
             .environment(updateGate)
             .environment(authManager)
             .environment(api)

@@ -13,6 +13,11 @@ class WorkflowUITestCase: XCTestCase {
 
     nonisolated static let timeout: TimeInterval = 20
 
+    /// Launches the app without animations (`-ui_test_animations off`); the two non-gating tests set it.
+    class var launchesWithoutAnimations: Bool {
+        false
+    }
+
     override func setUp() async throws {
         continueAfterFailure = false
     }
@@ -21,6 +26,9 @@ class WorkflowUITestCase: XCTestCase {
 
     func launch(fresh: Bool = false, foods: [TestFood] = [], scannedBarcode: String? = nil) throws {
         app.launchArguments = ["-ui_test_mode", fresh ? "fresh" : "local", "-app_locale", "en"]
+        if Self.launchesWithoutAnimations {
+            app.launchArguments += ["-ui_test_animations", "off"]
+        }
         let records = try JSONSerialization.data(withJSONObject: foods.map(\.record))
         app.launchEnvironment["UI_TEST_FOODS"] = String(decoding: records, as: UTF8.self)
         if let scannedBarcode {
