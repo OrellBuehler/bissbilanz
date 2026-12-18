@@ -247,9 +247,14 @@ jobs:
       # leave settings behind that change the screens. One run, no retries;
       # only when iOS code, the shared module or this setup changed. After an
       # intended UI change, re-record with the "Record iOS Snapshots" workflow.
+      # They take about 11 minutes with the simulator boot; the timeout turns a
+      # hang into a failure with its log and result bundle instead of a job
+      # cancelled at 90 minutes with neither (twice on runner image
+      # 20261216.0451.1).
       - name: Run iOS snapshot tests
         id: snapshots
         if: ${{ !cancelled() && steps.build-tests.outcome == 'success' && needs.changes.outputs.snapshots == 'true' }}
+        timeout-minutes: 30
         env:
           SNAPSHOT_BUILD: '0'
           SNAPSHOT_ERASE: '0'
@@ -261,7 +266,7 @@ jobs:
       # reference, failure and difference images of each mismatch
       # (snapshot-failures/attachments/) and the result bundle.
       - name: Upload snapshot failures
-        if: ${{ always() && steps.snapshots.outcome == 'failure' }}
+        if: ${{ always() && (steps.snapshots.outcome == 'failure' || steps.snapshots.outcome == 'cancelled') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ios-snapshot-failures
