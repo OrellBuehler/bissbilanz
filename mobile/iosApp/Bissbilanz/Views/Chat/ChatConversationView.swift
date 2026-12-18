@@ -16,7 +16,13 @@ struct ChatConversationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(ChatStore.privacyAcknowledgedKey) private var privacyAcknowledged = false
     @State private var seed: ChatComposerSeed?
-    @State private var isNearBottom = true
+    /// The list keeps the end of the transcript in view as it grows. Only the
+    /// user's own scrolling lets go of it (and coming back down takes it up
+    /// again): content growing below and the list's animated scroll to the
+    /// bottom leave it alone, or a card arriving during that animation stayed
+    /// out of view (TestFlight 2.4.0).
+    @State private var followsBottom = true
+    @State private var isUserScrolling = false
     /// Bumped by a send, so the list follows the user's own message down.
     @State private var scrollToBottom = 0
     @State private var wasBackgrounded = false
@@ -29,6 +35,11 @@ struct ChatConversationView: View {
     @State private var expandedSteps: Set<String> = []
 
     private static let bottomId = "chat-bottom"
+
+    /// Within 120 pt of the end of the transcript counts as at the bottom.
+    private nonisolated static func isNearBottom(_ geometry: ScrollGeometry) -> Bool {
+        geometry.visibleRect.maxY >= geometry.contentSize.height - 120
+    }
 
     private var isCurrent: Bool {
         store.openId == route.id
@@ -128,10 +139,16 @@ struct ChatConversationView: View {
         }
     }
 
+    /// A plain stack, not a lazy one: anchored to the bottom, a lazy stack
+    /// worked from estimated heights when the screen's height changed (the
+    /// keyboard, the photo strip over the composer) and could leave the
+    /// transcript blank until the next scroll (TestFlight 2.4.0). A chat holds
+    /// at most 40 questions, and finished answers are parsed once
+    /// (`ChatMarkdownCache`).
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 22) {
                     transcriptRows
                     Color.clear
                         .frame(height: 1)
@@ -144,15 +161,30 @@ struct ChatConversationView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.visibleRect.maxY >= geometry.contentSize.height - 120
+                Self.isNearBottom(geometry)
             } action: { _, nearBottom in
-                isNearBottom = nearBottom
+                if nearBottom {
+                    followsBottom = true
+                } else if isUserScrolling {
+                    followsBottom = false
+                }
+            }
+            .onScrollPhaseChange { oldPhase, newPhase, context in
+                let nearBottom = Self.isNearBottom(context.geometry)
+                let wasUserScrolling = isUserScrolling
+                isUserScrolling = newPhase == .interacting || newPhase == .decelerating
+                if isUserScrolling || wasUserScrolling {
+                    followsBottom = nearBottom
+                } else if oldPhase == .animating, newPhase == .idle, followsBottom, !nearBottom {
+                    // The bottom moved on while the scroll to it ran.
+                    proxy.scrollTo(Self.bottomId, anchor: .bottom)
+                }
             }
             .onChange(of: scrollToBottom) { _, _ in
                 proxy.scrollTo(Self.bottomId, anchor: .bottom)
             }
             .onChange(of: scrollSignature) { _, _ in
-                guard isNearBottom else { return }
+                guard followsBottom, !isUserScrolling else { return }
                 if reduceMotion {
                     proxy.scrollTo(Self.bottomId, anchor: .bottom)
                 } else {
@@ -310,7 +342,7 @@ struct ChatConversationView: View {
     // MARK: - Actions
 
     private func send(_ text: String, _ images: [UIImage]) {
-        isNearBottom = true
+        followsBottom = true
         scrollToBottom += 1
         store.send(text: text, images: images, in: route.id, contextDate: contextDate())
     }
@@ -328,7 +360,7 @@ struct ChatConversationView: View {
         )
         guard offers else { return nil }
         return {
-            isNearBottom = true
+            followsBottom = true
             scrollToBottom += 1
             store.retryAnswer(in: route.id, contextDate: contextDate())
         }
