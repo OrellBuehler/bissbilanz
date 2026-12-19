@@ -6,6 +6,7 @@ import ChefHat from '@lucide/svelte/icons/chef-hat';
 import Pill from '@lucide/svelte/icons/pill';
 import Timer from '@lucide/svelte/icons/timer';
 import Sparkles from '@lucide/svelte/icons/sparkles';
+import MessageSquare from '@lucide/svelte/icons/message-square';
 import Weight from '@lucide/svelte/icons/weight';
 import Moon from '@lucide/svelte/icons/moon';
 import ChartBar from '@lucide/svelte/icons/chart-bar';
@@ -51,6 +52,7 @@ export const breadcrumbLabelKeys = [
 	'maintenance',
 	'mcp',
 	'ai-tasks',
+	'chat',
 	'recipe-suggestions',
 	'reminders',
 	'admin',
@@ -64,6 +66,7 @@ export function getNavGroups({ isAdmin = false }: NavOptions = {}): NavGroup[] {
 		{
 			items: [
 				{ title: () => m.ledger_today(), href: '/home', icon: Home },
+				{ title: () => m.chat_web_nav(), href: '/chat', icon: MessageSquare },
 				{ title: () => m.nav_favorites(), href: '/favorites', icon: Heart },
 				{ title: () => m.nav_history(), href: '/history', icon: Calendar }
 			]
