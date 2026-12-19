@@ -15,7 +15,8 @@
 			"./messages/ledger-foods/{locale}.json",
 			"./messages/ledger-day/{locale}.json",
 			"./messages/ledger-insights/{locale}.json",
-			"./messages/ledger-settings/{locale}.json"
+			"./messages/ledger-settings/{locale}.json",
+			"./messages/chat/{locale}.json"
 		]
 	}
 }
