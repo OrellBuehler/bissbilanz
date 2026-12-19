@@ -77,6 +77,7 @@ import com.bissbilanz.android.ui.components.ChatComposer
 import com.bissbilanz.android.ui.components.ChatMessageList
 import com.bissbilanz.android.ui.components.ChatPrivacyNotice
 import com.bissbilanz.android.ui.components.ChatRow
+import com.bissbilanz.android.ui.components.ChatSharePickerSheet
 import com.bissbilanz.android.ui.components.DialogAction
 import com.bissbilanz.android.ui.components.DialogActionTone
 import com.bissbilanz.android.ui.components.EmptyState
@@ -97,6 +98,7 @@ import com.bissbilanz.android.ui.components.rememberBackGesture
 import com.bissbilanz.android.ui.theme.Dimens
 import com.bissbilanz.android.ui.theme.Ledger
 import com.bissbilanz.android.ui.viewmodels.ChatViewModel
+import com.bissbilanz.android.ui.viewmodels.SharedChatPhotos
 import com.bissbilanz.android.util.formatIsoDateTime
 import com.bissbilanz.api.generated.model.ChatConversationListItem
 import com.bissbilanz.api.generated.model.ChatRun
@@ -151,6 +153,7 @@ fun ChatScreen(
     val draftRevision by viewModel.draftRevision.collectAsStateWithLifecycle()
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
     val photoRoom by viewModel.photoRoom.collectAsStateWithLifecycle()
+    val sharedPhotos by viewModel.sharedPhotos.collectAsStateWithLifecycle()
     val noticeSeen by chatPrefs.noticeSeen.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -178,7 +181,7 @@ fun ChatScreen(
     LaunchedEffect(viewModel) {
         PendingChatShare.request.filterNotNull().collect { share ->
             PendingChatShare.consume(share)
-            viewModel.startNewWithSharedPhotos(share.photos, share.unreadable, share.leftOut)
+            viewModel.receiveSharedPhotos(SharedChatPhotos(share.photos, share.unreadable, share.leftOut))
         }
     }
 
@@ -349,6 +352,16 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    // An empty list never asks: the view model starts a new chat with the photos itself.
+    if (sharedPhotos != null && conversations?.isEmpty() != true) {
+        ChatSharePickerSheet(
+            conversations = conversations,
+            failed = state.listFailed,
+            onPick = viewModel::addSharedPhotosTo,
+            onDismiss = viewModel::dismissSharedPhotos,
+        )
     }
 
     if (showAbout) {

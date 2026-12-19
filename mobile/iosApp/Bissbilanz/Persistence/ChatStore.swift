@@ -39,6 +39,14 @@ struct ChatPendingMessage: Identifiable, Equatable {
     var isRetry = false
 }
 
+/// Photos shared from another app, waiting for the composer of the chat the
+/// user picked for them.
+struct ChatArrivingPhotos: Identifiable {
+    let id = UUID()
+    let conversationId: String
+    let images: [UIImage]
+}
+
 enum ChatDetailState: Equatable {
     case idle
     case loading
@@ -121,6 +129,7 @@ final class ChatStore {
     /// A chat the chat screen should open next, set by a photo share; the
     /// screen takes it (sets it back to nil) and shows the conversation.
     var requestedRoute: ChatRoute?
+    private(set) var arrivingPhotos: ChatArrivingPhotos?
 
     @ObservationIgnored private var drafts: [String: String]
     @ObservationIgnored private var attachmentDrafts: [String: [UIImage]] = [:]
@@ -177,6 +186,11 @@ final class ChatStore {
         capability.flatMap(ChatNotice.forCapability)
     }
 
+    /// Known to have no chat yet, as opposed to a list not loaded or failed.
+    var hasNoConversations: Bool {
+        hasLoadedList && listNotice == nil && conversations.isEmpty
+    }
+
     private func adopt(_ capability: ChatCapability?) {
         guard let capability else { return }
         preferences.updateChatCapability(capability)
@@ -206,6 +220,30 @@ final class ChatStore {
 
     func setAttachments(_ images: [UIImage], for conversationId: String) {
         attachmentDrafts[conversationId] = images.isEmpty ? nil : images
+    }
+
+    /// Opens `route` with shared photos on their way to its composer.
+    func share(_ images: [UIImage], to route: ChatRoute) {
+        arrivingPhotos = images.isEmpty ? nil : ChatArrivingPhotos(conversationId: route.id, images: images)
+        requestedRoute = route
+    }
+
+    /// The shared photos the conversation's composer can take now: only once
+    /// the chat is loaded, since its photo room is not known before.
+    func readyPhotos(for conversationId: String) -> ChatArrivingPhotos? {
+        guard openId == conversationId, detailState == .loaded, arrivingPhotos?.conversationId == conversationId else {
+            return nil
+        }
+        return arrivingPhotos
+    }
+
+    /// Hands the ready photos over, as many as fit beside the `attached` ones
+    /// the composer holds, and says whether some did not.
+    func takeReadyPhotos(for conversationId: String, attached: Int) -> (images: [UIImage], leftOut: Bool)? {
+        guard let ready = readyPhotos(for: conversationId) else { return nil }
+        arrivingPhotos = nil
+        let images = Array(ready.images.prefix(max(0, photoRoom(in: conversationId) - attached)))
+        return (images, images.count < ready.images.count)
     }
 
     /// How many more photos the conversation takes, against both caps.
@@ -296,6 +334,9 @@ final class ChatStore {
         pending.removeAll { $0.conversationId == id }
         setDraft("", for: id)
         attachmentDrafts[id] = nil
+        if arrivingPhotos?.conversationId == id {
+            arrivingPhotos = nil
+        }
         runWatches.removeValue(forKey: id)?.cancel()
         guard openId == id else { return }
         stopFollowing()
@@ -1208,6 +1249,7 @@ final class ChatStore {
         drafts = [:]
         attachmentDrafts = [:]
         requestedRoute = nil
+        arrivingPhotos = nil
         defaults.removeObject(forKey: Self.draftsKey)
     }
 }

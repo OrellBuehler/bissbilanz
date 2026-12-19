@@ -6,6 +6,7 @@ import com.bissbilanz.server.ServerConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.clearAuthTokens
 import io.ktor.client.plugins.auth.providers.BearerTokens
@@ -64,6 +65,17 @@ class BissbilanzApi(
                 connectTimeoutMillis = 10_000
             }
             installUpdateGate({ serverConfig.current }, updateGate)
+            // Widgets and the sync queue keep running in the background after the session
+            // ended. Without a stored sign-in the server can only answer 401, so fail here.
+            install(
+                createClientPlugin("RequireSignIn") {
+                    onRequest { request, _ ->
+                        if (request.url.host == Url(serverConfig.current).host && !authManager.hasStoredTokens()) {
+                            throw UnauthorizedException()
+                        }
+                    }
+                },
+            )
             install(Auth) {
                 bearer {
                     loadTokens {

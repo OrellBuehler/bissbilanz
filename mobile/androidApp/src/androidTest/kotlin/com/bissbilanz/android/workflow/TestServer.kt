@@ -47,6 +47,21 @@ object TestServer {
     fun entries(date: String): List<JSONObject> =
         JSONObject(call("GET", "/api/entries?date=$date&limit=100")).getJSONArray("entries").objects()
 
+    fun createEntry(
+        foodId: String,
+        meal: String,
+        servings: Double,
+        date: String,
+    ) {
+        val body =
+            JSONObject()
+                .put("foodId", foodId)
+                .put("mealType", meal)
+                .put("servings", servings)
+                .put("date", date)
+        call("POST", "/api/entries", body)
+    }
+
     fun deleteEntry(id: String) {
         call("DELETE", "/api/entries/$id")
     }

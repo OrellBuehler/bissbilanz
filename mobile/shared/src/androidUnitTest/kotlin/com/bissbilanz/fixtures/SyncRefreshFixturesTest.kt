@@ -15,6 +15,7 @@ import com.bissbilanz.test.appModeManager
 import com.bissbilanz.test.fixedServerConfig
 import com.bissbilanz.test.inMemoryCacheDatabase
 import com.bissbilanz.test.inMemoryUserDataDatabase
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -62,7 +63,7 @@ class SyncRefreshFixturesTest {
     private val api =
         BissbilanzApi(
             serverConfig = fixedServerConfig("https://api.example.com"),
-            authManager = mockk(relaxed = true),
+            authManager = signedInAuthManager(),
             engine =
                 MockEngine { request ->
                     val body = routes["${request.method.value} ${request.url.encodedPath}"]

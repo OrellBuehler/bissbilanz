@@ -96,12 +96,12 @@ describe('request span attributes', () => {
 
 	test('a request without a credential is marked as such', async () => {
 		await send('/api/entries');
-		expect(attributes()).toEqual({ 'auth.credential': 'none' });
+		expect(attributes()).toEqual({ 'client.identity': 'signed_out' });
 	});
 
 	test('a token the server no longer accepts is told apart from none', async () => {
 		await send('/api/entries', { headers: { authorization: 'Bearer stale' } });
-		expect(attributes()).toEqual({ 'auth.credential': 'bearer_rejected' });
+		expect(attributes()).toEqual({ 'client.identity': 'api_rejected' });
 	});
 
 	test('an accepted token carries the app and its version', async () => {
@@ -121,7 +121,7 @@ describe('request span attributes', () => {
 		});
 
 		expect(attributes()).toEqual({
-			'auth.credential': 'bearer',
+			'client.identity': 'api',
 			'client.platform': 'ios',
 			'client.version': '2.0.4'
 		});
@@ -133,7 +133,7 @@ describe('request span attributes', () => {
 		});
 
 		expect(attributes()).toEqual({
-			'auth.credential': 'none',
+			'client.identity': 'signed_out',
 			'client.platform': 'android',
 			'client.version': '2.2.2'
 		});
@@ -142,12 +142,12 @@ describe('request span attributes', () => {
 	test('a web session and a stale session cookie are told apart', async () => {
 		mocks.getSessionWithUser.mockResolvedValue({ user: TEST_USER, session: { id: 's1' } });
 		await send('/api/entries', { sessionCookie: 's1' });
-		expect(attributes()).toEqual({ 'auth.credential': 'session' });
+		expect(attributes()).toEqual({ 'client.identity': 'browser' });
 
 		mocks.annotateRequestSpan.mockClear();
 		mocks.getSessionWithUser.mockResolvedValue(null);
 		await send('/api/entries', { sessionCookie: 'gone' });
-		expect(attributes()).toEqual({ 'auth.credential': 'session_rejected' });
+		expect(attributes()).toEqual({ 'client.identity': 'browser_rejected' });
 	});
 
 	test('pages are left alone', async () => {

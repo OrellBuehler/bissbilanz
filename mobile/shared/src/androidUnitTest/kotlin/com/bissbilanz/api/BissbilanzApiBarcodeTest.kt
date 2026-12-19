@@ -2,11 +2,11 @@ package com.bissbilanz.api
 
 import com.bissbilanz.auth.AuthManager
 import com.bissbilanz.test.fixedServerConfig
+import com.bissbilanz.test.signedInAuthManager
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,7 +14,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class BissbilanzApiBarcodeTest {
-    private val authManager: AuthManager = mockk(relaxed = true)
+    private val authManager: AuthManager = signedInAuthManager()
 
     private fun apiRespondingWith(
         status: HttpStatusCode,

@@ -13,6 +13,11 @@ class WorkflowUITestCase: XCTestCase {
 
     nonisolated static let timeout: TimeInterval = 20
 
+    /// Launches the app without animations (`-ui_test_animations off`); the two non-gating tests set it.
+    class var launchesWithoutAnimations: Bool {
+        false
+    }
+
     override func setUp() async throws {
         continueAfterFailure = false
     }
@@ -21,6 +26,9 @@ class WorkflowUITestCase: XCTestCase {
 
     func launch(fresh: Bool = false, foods: [TestFood] = [], scannedBarcode: String? = nil) throws {
         app.launchArguments = ["-ui_test_mode", fresh ? "fresh" : "local", "-app_locale", "en"]
+        if Self.launchesWithoutAnimations {
+            app.launchArguments += ["-ui_test_animations", "off"]
+        }
         let records = try JSONSerialization.data(withJSONObject: foods.map(\.record))
         app.launchEnvironment["UI_TEST_FOODS"] = String(decoding: records, as: UTF8.self)
         if let scannedBarcode {
@@ -79,16 +87,24 @@ class WorkflowUITestCase: XCTestCase {
         element.tap()
     }
 
-    /// Swipes up until [element] can be tapped, for rows further down a long screen.
+    /// Swipes up until [element] can be tapped, for rows further down a long screen. A row under
+    /// the tab bar counts as hittable, but the tap lands on the bar and switches the tab.
     func scrollTo(_ element: XCUIElement, _ description: String, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
-        while !(element.exists && element.isHittable), swipes < 10 {
+        while !isTappable(element), swipes < 10 {
             app.swipeUp()
             swipes += 1
         }
-        if !(element.exists && element.isHittable) {
+        if !isTappable(element) {
             fail("\(description) to scroll into view", timeout: 0, file: file, line: line)
         }
+    }
+
+    private func isTappable(_ element: XCUIElement) -> Bool {
+        guard element.exists, element.isHittable else { return false }
+        let tab = self.element("tab.home")
+        guard tab.exists, tab.isHittable else { return true }
+        return element.frame.maxY <= tab.frame.minY
     }
 
     private func fail(_ what: String, timeout: TimeInterval, file: StaticString, line: UInt) {
@@ -141,6 +157,13 @@ class WorkflowUITestCase: XCTestCase {
         guard done.exists else { return }
         done.tap()
         waitUntilGone(done, "the keyboard's Done button")
+    }
+
+    /// Closes the keyboard of a search field with its Search key. The tab bar is hidden while the
+    /// keyboard is up, and a field left focused takes the keyboard back when a sheet over it closes.
+    func submitSearch() {
+        app.typeText("\n")
+        waitUntilGone(app.keyboards.firstMatch, "the keyboard")
     }
 
     /// Drags the form until [element] sits in the upper half of the window, above where a bottom
