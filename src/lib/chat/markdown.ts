@@ -101,6 +101,8 @@ const closingBracket = (text: string, open: number): number => {
 
 type Destination = { address: string; end: number };
 
+const unescapeAddress = (address: string): string => address.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
 const destinationAt = (text: string, from: number): Destination | null => {
 	let k = from;
 	while (text[k] === ' ' || text[k] === '\t') k++;
@@ -136,7 +138,7 @@ const destinationAt = (text: string, from: number): Destination | null => {
 		k = close + 1;
 		while (text[k] === ' ' || text[k] === '\t' || text[k] === '\n') k++;
 	}
-	return text[k] === ')' ? { address, end: k + 1 } : null;
+	return text[k] === ')' ? { address: unescapeAddress(address), end: k + 1 } : null;
 };
 
 const trimAddress = (match: string): string => {

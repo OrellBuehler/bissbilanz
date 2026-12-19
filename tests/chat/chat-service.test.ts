@@ -58,6 +58,9 @@ vi.mock('$lib/services/preferences-service.svelte', () => ({
 	preferencesService: { fetchRemote: mocks.fetchRemote }
 }));
 
+import { ChatApiError } from '$lib/chat/errors';
+import { createChatService } from '$lib/services/chat-service.svelte';
+
 const NOW = '2026-12-19T10:00:00Z';
 const CONTEXT = { date: '2026-12-19', timezone: 'Europe/Zurich', locale: 'en' };
 
@@ -168,11 +171,7 @@ const channel = () => {
 
 const feed = (items: ChatEvent[]) => items.map((event): StreamItem => ({ kind: 'event', event }));
 
-type Service = (typeof import('$lib/services/chat-service.svelte'))['chatService'];
-type Errors = typeof import('$lib/chat/errors');
-
-let chatService: Service;
-let ChatApiError: Errors['ChatApiError'];
+let chatService: ReturnType<typeof createChatService>;
 let live: ReturnType<typeof channel>;
 
 const rejection = (
@@ -187,7 +186,7 @@ const rejection = (
 		retryAfter
 	);
 
-beforeEach(async () => {
+beforeEach(() => {
 	vi.useFakeTimers();
 	vi.stubGlobal('navigator', { onLine: true });
 	for (const mock of Object.values(mocks)) mock.mockReset();
@@ -199,9 +198,7 @@ beforeEach(async () => {
 	mocks.refreshChatChanges.mockResolvedValue(undefined);
 	mocks.fetchRemote.mockResolvedValue({ data: { claude: { chat: { available: true } } } });
 	mocks.listConversations.mockResolvedValue({ conversations: [], total: 0 });
-	vi.resetModules();
-	({ ChatApiError } = await import('$lib/chat/errors'));
-	({ chatService } = await import('$lib/services/chat-service.svelte'));
+	chatService = createChatService();
 });
 
 afterEach(() => {

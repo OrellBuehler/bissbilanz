@@ -230,6 +230,32 @@ describe('parseInline', () => {
 		expect(plain(parseInline(source))).toContain('x');
 	});
 
+	it('reads escaped brackets and code spans inside a link label', () => {
+		expect(parseInline('[a\\]b](https://example.com)')).toEqual([
+			link('https://example.com/', text('a]b'))
+		]);
+		expect(parseInline('[`x]`y](https://example.com)')).toEqual([
+			link('https://example.com/', { type: 'code', text: 'x]' }, text('y'))
+		]);
+	});
+
+	it('unescapes an escaped parenthesis in a link address', () => {
+		expect(parseInline('[a](https://example.com/a\\)b)')).toEqual([
+			link('https://example.com/a)b', text('a'))
+		]);
+	});
+
+	it('keeps an escaped marker inside emphasis as text', () => {
+		expect(parseInline('*a \\* b*')).toEqual([{ type: 'em', children: [text('a * b')] }]);
+		expect(parseInline('**bold \\** still**')).toEqual([
+			{ type: 'strong', children: [text('bold ** still')] }
+		]);
+	});
+
+	it('leaves an unclosed bracket as text', () => {
+		expect(parseInline('[open')).toEqual([text('[open')]);
+	});
+
 	it('never produces markup from HTML-looking text', () => {
 		const nodes = parseInline('<script>alert(1)</script> <img src=x onerror=alert(1)>');
 		expect(nodes.every((node) => node.type === 'text')).toBe(true);
