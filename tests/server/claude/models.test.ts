@@ -40,7 +40,14 @@ describe('CLAUDE_MODELS', () => {
 				inputUsdPerMtok: 8,
 				outputUsdPerMtok: 40
 			},
+			{ id: 'claude-opus-5-6', label: 'Claude Opus 5.6', inputUsdPerMtok: 4, outputUsdPerMtok: 20 },
 			{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5', inputUsdPerMtok: 4, outputUsdPerMtok: 20 },
+			{
+				id: 'claude-sonnet-5-6',
+				label: 'Claude Sonnet 5.6',
+				inputUsdPerMtok: 2,
+				outputUsdPerMtok: 10
+			},
 			{
 				id: 'claude-sonnet-5-5',
 				label: 'Claude Sonnet 5.5',
@@ -109,7 +116,9 @@ describe('resolveClaudeModel', () => {
 describe('webSearchTool', () => {
 	test.each([
 		['claude-fable-5-2', 'web_search_20260209'],
+		['claude-opus-5-6', 'web_search_20260209'],
 		['claude-opus-5-5', 'web_search_20260209'],
+		['claude-sonnet-5-6', 'web_search_20260209'],
 		['claude-sonnet-5-5', 'web_search_20260209'],
 		['claude-haiku-5-5', 'web_search_20250305'],
 		['claude-fable-5-1', 'web_search_20260209'],
@@ -122,7 +131,9 @@ describe('webSearchTool', () => {
 describe('webFetchTool', () => {
 	test.each([
 		['claude-fable-5-2'],
+		['claude-opus-5-6'],
 		['claude-opus-5-5'],
+		['claude-sonnet-5-6'],
 		['claude-sonnet-5-5'],
 		['claude-fable-5-1'],
 		['claude-opus-4-8']

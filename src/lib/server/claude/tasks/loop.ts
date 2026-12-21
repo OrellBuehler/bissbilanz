@@ -38,6 +38,10 @@ const hasUnansweredServerTool = (content: Anthropic.ContentBlock[]): boolean => 
 	return content.some((block) => block.type === 'server_tool_use' && !answered.has(block.id));
 };
 
+// A strict tool call that broke its schema: the reply is discarded, none of its calls run.
+const isSchemaFailure = (response: Anthropic.Message): boolean =>
+	(response.stop_reason as string | null) === 'schema_enforcement_failed';
+
 const isInvalidRequest = (error: unknown): error is ClaudeApiError =>
 	error instanceof ClaudeApiError && error.kind === 'invalid_request' && error.status === 400;
 
@@ -87,7 +91,7 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 	let tools = loop.tools;
 	let container: string | undefined;
 	let continuation = false;
-	let cutOffRetried = false;
+	let resent = false;
 	const call = (
 		requestTools: Anthropic.ToolUnion[],
 		expectedRejection?: (error: ClaudeApiError) => boolean
@@ -146,9 +150,12 @@ async function driveToolLoop(loop: ToolLoop, used: Record<string, number>): Prom
 			return;
 		}
 
-		if (response.stop_reason === 'max_tokens' && hasUnansweredServerTool(response.content)) {
-			if (cutOffRetried) break;
-			cutOffRetried = true;
+		if (
+			isSchemaFailure(response) ||
+			(response.stop_reason === 'max_tokens' && hasUnansweredServerTool(response.content))
+		) {
+			if (resent) break;
+			resent = true;
 			continue;
 		}
 		continuation =

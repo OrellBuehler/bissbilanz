@@ -424,7 +424,9 @@ describe('getAdminUserDetail', () => {
 		expect(detail.defaultModelLabel).toBe('Claude Sonnet 5.5');
 		expect(detail.models.map((model) => model.id)).toEqual([
 			'claude-fable-5-2',
+			'claude-opus-5-6',
 			'claude-opus-5-5',
+			'claude-sonnet-5-6',
 			'claude-sonnet-5-5',
 			'claude-haiku-5-5'
 		]);
