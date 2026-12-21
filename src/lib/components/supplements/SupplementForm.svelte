@@ -14,9 +14,14 @@
 	import SectionAction from '$lib/components/ledger/SectionAction.svelte';
 	import { round2 } from '$lib/utils/number';
 	import { parseDosage as parseDosageRaw } from '$lib/utils/supplements';
+	import ScheduleEditor from './ScheduleEditor.svelte';
+	import {
+		initialScheduleState,
+		scheduleStateValid,
+		schedulePayload,
+		type SchedulePayload
+	} from './schedule-editor';
 	import * as m from '$lib/paraglide/messages';
-
-	import type { ScheduleType } from '$lib/supplement-units';
 
 	type IngredientInput = {
 		/** Existing backing food id (if reusing a previously created supplement food) */
@@ -47,11 +52,8 @@
 		ingredientsText: string;
 	};
 
-	export type SupplementPayload = {
+	export type SupplementPayload = SchedulePayload & {
 		name: string;
-		scheduleType: ScheduleType;
-		scheduleDays?: number[];
-		scheduleStartDate?: string;
 		timeOfDay?: 'morning' | 'noon' | 'evening' | null;
 		/** Local wall-clock 'HH:MM' reminder times; only the mobile apps notify. */
 		reminderTimes?: string[];
@@ -73,6 +75,7 @@
 	type SupplementWithIngredients = {
 		id: string;
 		name: string;
+		scheduleRule?: string | null;
 		scheduleType: string;
 		scheduleDays: number[] | null;
 		scheduleStartDate: string | null;
@@ -106,11 +109,7 @@
 	// svelte-ignore state_referenced_locally
 	let name = $state(supplement?.name ?? '');
 	// svelte-ignore state_referenced_locally
-	let scheduleType: ScheduleType = $state((supplement?.scheduleType as ScheduleType) ?? 'daily');
-	// svelte-ignore state_referenced_locally
-	let scheduleDays = $state<number[]>(supplement?.scheduleDays ?? []);
-	// svelte-ignore state_referenced_locally
-	let scheduleStartDate = $state(supplement?.scheduleStartDate ?? today());
+	let schedule = $state(initialScheduleState(supplement, today()));
 	// svelte-ignore state_referenced_locally
 	let timeOfDay = $state<'morning' | 'noon' | 'evening' | null>(
 		(supplement?.timeOfDay as 'morning' | 'noon' | 'evening' | null) ?? null
@@ -144,38 +143,12 @@
 	});
 
 	const dosageUnits = dosageUnitValues;
-	const scheduleTypes = [
-		{ value: 'daily', label: () => m.supplements_schedule_daily() },
-		{ value: 'every_other_day', label: () => m.supplements_schedule_every_other_day() },
-		{ value: 'weekly', label: () => m.supplements_schedule_weekly() },
-		{ value: 'specific_days', label: () => m.supplements_schedule_specific_days() }
-	];
 	const timeOfDayOptions = [
 		{ value: 'morning', label: () => m.supplements_time_morning() },
 		{ value: 'noon', label: () => m.supplements_time_noon() },
 		{ value: 'evening', label: () => m.supplements_time_evening() },
 		{ value: '', label: () => m.supplements_time_anytime() }
 	];
-
-	const dayLabels = [
-		m.supplements_day_sun,
-		m.supplements_day_mon,
-		m.supplements_day_tue,
-		m.supplements_day_wed,
-		m.supplements_day_thu,
-		m.supplements_day_fri,
-		m.supplements_day_sat
-	];
-	// Shown Monday first; stored as 0 = Sunday.
-	const weekOrder = [1, 2, 3, 4, 5, 6, 0];
-
-	const toggleDay = (day: number) => {
-		if (scheduleDays.includes(day)) {
-			scheduleDays = scheduleDays.filter((d) => d !== day);
-		} else {
-			scheduleDays = [...scheduleDays, day].sort();
-		}
-	};
 
 	const addIngredient = () => {
 		ingredients = [...ingredients, { name: '', dosage: 0, dosageUnit: 'mg' }];
@@ -215,18 +188,13 @@
 		reminderTimes = reminderTimes.filter((_, i) => i !== index);
 	};
 
-	// weekly / specific_days schedules are meaningless (never due) with no days picked.
-	const requiresScheduleDays = $derived(
-		scheduleType === 'weekly' || scheduleType === 'specific_days'
-	);
-
 	const isValid = $derived(
 		name.trim().length > 0 &&
 			ingredients.length > 0 &&
 			ingredients.every(
 				(i) => i.name.trim().length > 0 && (i.dosage > 0 || (i.originalText ?? '').length > 0)
 			) &&
-			(!requiresScheduleDays || scheduleDays.length > 0) &&
+			scheduleStateValid(schedule) &&
 			// Native type="time" enforces this, but a browser without support degrades to text.
 			reminderTimes.every((t) => timeRe.test(t))
 	);
@@ -237,11 +205,12 @@
 
 	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
-		if (!isValid) return;
+		const scheduleFields = schedulePayload(schedule);
+		if (!isValid || !scheduleFields) return;
 		const payload: SupplementPayload = {
 			name,
 			isActive,
-			scheduleType,
+			...scheduleFields,
 			timeOfDay: timeOfDay || null,
 			ingredients: ingredients.map((ing, i) => {
 				if (ing.foodId) {
@@ -269,12 +238,6 @@
 				};
 			})
 		};
-		if (scheduleType === 'weekly' || scheduleType === 'specific_days') {
-			payload.scheduleDays = scheduleDays;
-		}
-		if (scheduleType === 'every_other_day') {
-			payload.scheduleStartDate = scheduleStartDate;
-		}
 		// Always sent, so removing the last row clears the stored times.
 		payload.reminderTimes = [...new Set(reminderTimes)].sort();
 
@@ -301,70 +264,7 @@
 
 	<section class="flex flex-col" aria-labelledby="{fieldId}-schedule">
 		<SectionHeader id="{fieldId}-schedule" title={m.supplements_schedule()} level={3} />
-		<LedgerRow labelSize="body" class="min-h-14">
-			{#snippet labelContent()}
-				<span id="{fieldId}-frequency" class="type-body text-ink">{m.ledger_day_frequency()}</span>
-			{/snippet}
-			{#snippet valueContent()}
-				<Select.Root
-					type="single"
-					value={scheduleType}
-					onValueChange={(v) => (scheduleType = v as ScheduleType)}
-				>
-					<Select.Trigger class="h-10 min-w-36" aria-labelledby="{fieldId}-frequency">
-						<span
-							>{scheduleTypes.find((s) => s.value === scheduleType)?.label() ?? scheduleType}</span
-						>
-					</Select.Trigger>
-					<Select.Content align="end">
-						{#each scheduleTypes as st}
-							<Select.Item value={st.value}>{st.label()}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
-			{/snippet}
-		</LedgerRow>
-
-		{#if scheduleType === 'weekly' || scheduleType === 'specific_days'}
-			<div class="flex flex-col gap-2 border-b border-hairline py-3">
-				<span id="{fieldId}-days" class="type-body text-ink">{m.supplements_days()}</span>
-				<div class="grid grid-cols-7 gap-1" role="group" aria-labelledby="{fieldId}-days">
-					{#each weekOrder as day (day)}
-						<Button
-							type="button"
-							size="sm"
-							variant={scheduleDays.includes(day) ? 'default' : 'outline'}
-							class="w-full min-w-0 px-0 text-xs"
-							aria-pressed={scheduleDays.includes(day)}
-							onclick={() => toggleDay(day)}
-						>
-							{dayLabels[day]()}
-						</Button>
-					{/each}
-				</div>
-			</div>
-		{/if}
-
-		{#if scheduleType === 'every_other_day'}
-			<LedgerRow labelSize="body" class="min-h-14">
-				{#snippet labelContent()}
-					<Label
-						for="{fieldId}-start"
-						class="type-body text-base leading-[1.4] font-normal text-ink"
-					>
-						{m.supplements_start_date()}
-					</Label>
-				{/snippet}
-				{#snippet valueContent()}
-					<Input
-						id="{fieldId}-start"
-						type="date"
-						class="h-10 w-40 font-mono"
-						bind:value={scheduleStartDate}
-					/>
-				{/snippet}
-			</LedgerRow>
-		{/if}
+		<ScheduleEditor id="{fieldId}-schedule-editor" bind:value={schedule} />
 
 		<LedgerRow labelSize="body" class="min-h-14">
 			{#snippet labelContent()}

@@ -167,7 +167,7 @@
 			"count": 1
 		},
 		"svelte/require-each-key": {
-			"count": 5
+			"count": 4
 		}
 	},
 	"src/lib/components/ui/chart/chart-utils.ts": {

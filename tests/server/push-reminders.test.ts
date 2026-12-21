@@ -11,6 +11,7 @@ const supplement = (overrides: Partial<ReminderSupplement> = {}): ReminderSupple
 	id: 'sup-1',
 	name: 'Vitamin D',
 	reminderTimes: ['08:00'],
+	scheduleRule: null,
 	scheduleType: 'daily',
 	scheduleDays: null,
 	scheduleStartDate: null,
@@ -132,6 +133,81 @@ describe('dueReminders', () => {
 			wednesdayOnly
 		]);
 		expect(result.map((s) => s.id)).toEqual(['sup-1']);
+	});
+
+	describe('recurrence rules', () => {
+		const everyOtherTuesday = supplement({
+			reminderTimes: ['07:00'],
+			scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU',
+			scheduleType: 'specific_days',
+			scheduleDays: [2],
+			scheduleStartDate: '2026-03-03'
+		});
+		const at = (isoDate: string) =>
+			due(new Date(`${isoDate}T07:00:00Z`), 'UTC', [everyOtherTuesday]);
+
+		test('every second week fires in the start week and every other week after it', () => {
+			expect(at('2026-03-03')).toHaveLength(1);
+			expect(at('2026-03-10')).toHaveLength(0);
+			expect(at('2026-03-17')).toHaveLength(1);
+			expect(at('2026-03-24')).toHaveLength(0);
+			expect(at('2026-03-31')).toHaveLength(1);
+		});
+
+		test('counts the weeks back before the start date too', () => {
+			expect(at('2026-02-24')).toHaveLength(0);
+			expect(at('2026-02-17')).toHaveLength(1);
+		});
+
+		test('the rule wins over the legacy fields it was stored beside', () => {
+			const everyTuesdayLegacy = { ...everyOtherTuesday, scheduleRule: null };
+			expect(due(new Date('2026-03-10T07:00:00Z'), 'UTC', [everyTuesdayLegacy])).toHaveLength(1);
+			expect(at('2026-03-10')).toHaveLength(0);
+		});
+
+		test('a supplement with a monthly rule fires on its days, a short month skipping the 31st', () => {
+			const monthly = supplement({
+				reminderTimes: ['07:00'],
+				scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,31',
+				scheduleType: 'daily'
+			});
+			const on = (isoDate: string) => due(new Date(`${isoDate}T07:00:00Z`), 'UTC', [monthly]);
+			expect(on('2026-03-01')).toHaveLength(1);
+			expect(on('2026-03-31')).toHaveLength(1);
+			expect(on('2026-04-01')).toHaveLength(1);
+			expect(on('2026-04-30')).toHaveLength(0);
+			expect(on('2026-03-15')).toHaveLength(0);
+		});
+
+		test('every other month on the last day counts months from the start date', () => {
+			const lastDay = supplement({
+				reminderTimes: ['07:00'],
+				scheduleRule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1',
+				scheduleType: 'daily',
+				scheduleStartDate: '2026-01-10'
+			});
+			const on = (isoDate: string) => due(new Date(`${isoDate}T07:00:00Z`), 'UTC', [lastDay]);
+			expect(on('2026-03-31')).toHaveLength(1);
+			expect(on('2026-04-30')).toHaveLength(0);
+			expect(on('2026-05-31')).toHaveLength(1);
+		});
+
+		test('reads the day in the user timezone, not UTC', () => {
+			// 23:00 UTC on Monday the 9th is already 08:00 Tuesday the 10th in Auckland.
+			const monthlyTenth = supplement({
+				reminderTimes: ['12:00'],
+				scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=10',
+				scheduleType: 'daily'
+			});
+			expect(
+				due(new Date('2026-03-09T23:00:00Z'), 'Pacific/Auckland', [monthlyTenth])
+			).toHaveLength(1);
+			expect(
+				due(new Date('2026-03-09T23:00:00Z'), 'UTC', [
+					{ ...monthlyTenth, reminderTimes: ['23:00'] }
+				])
+			).toHaveLength(0);
+		});
 	});
 
 	test('ignores supplements without reminder times', () => {

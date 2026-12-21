@@ -145,7 +145,7 @@ Conventions that apply to every tool:
 - Meal types are capitalized: "Breakfast", "Lunch", "Dinner", "Snacks". Lowercase aliases are normalized, but custom meal types are matched verbatim; call list_meal_types when unsure.
 - Search before you create. Check search_foods (then search_swiss_food_database for a generic food, and find_food_by_barcode or search_openfoodfacts for packaged products) before create_food, and prefer logging an existing foodId or recipeId over a quick log. Create a food only when you have a nutrition-label photo, a specific product description with nutrition facts, or a web link carrying them — always pass barcode when one is visible, and try find_food_by_barcode first. For a plain meal description, log a matched existing foodId or a quick entry; use quickName/quickCalories only for one-off estimates such as restaurant meals, never to justify creating a food.
 - Amounts are in servings of the food's own serving size (servingSize + servingUnit), not raw grams. Weight is kilograms; sleep duration is minutes. A recipe with a cookedWeight (grams of the finished dish) can be logged by weight: call get_recipe first, then servings = grams / (cookedWeight / totalServings).
-- Supplements: timeOfDay ("morning", "noon", "evening", or omitted for anytime) and reminderTimes (local "HH:MM") are scheduling preferences only. log_supplement marks a supplement taken for the whole day and creates the matching food entries; there are no per-slot logs. Check get_supplement_status before logging to avoid duplicates.
+- Supplements: scheduleRule (an iCalendar RRULE counted from scheduleStartDate, e.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH for every second week) decides which days a supplement is due; scheduleType/scheduleDays are only its legacy approximation. timeOfDay ("morning", "noon", "evening", or omitted for anytime) and reminderTimes (local "HH:MM") are scheduling preferences only. log_supplement marks a supplement taken for the whole day and creates the matching food entries; there are no per-slot logs. Check get_supplement_status before logging to avoid duplicates.
 - log_food and delete_entry return the updated daily status, so a follow-up get_daily_status is unnecessary after logging.
 - Food labels are general en_US nouns for what a food physically is ("banana", "bottle", "sandwich"), always English whatever the food is named in. Write them with set_food_labels_batch after paging list_unlabeled_foods; recipes are labelled the same way with set_recipe_labels_batch after list_unlabeled_recipes. The label_foods prompt does the whole sweep, foods and recipes.`;
 
@@ -798,6 +798,11 @@ export function createMcpServer(userId: string): McpServer {
 			message: 'Each ingredient must provide either foodId or food, not both'
 		});
 
+	const scheduleRuleDescription =
+		'Recurrence rule, an iCalendar RRULE subset counted from scheduleStartDate: FREQ=DAILY|WEEKLY|MONTHLY, optional INTERVAL (max 365 days, 52 weeks, 12 months), BYDAY=MO,TU,WE,TH,FR,SA,SU for WEEKLY, BYMONTHDAY=1-31 or -1 (last day) for MONTHLY. E.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH or FREQ=MONTHLY;BYMONTHDAY=1,-1. Overrides scheduleType.';
+	const scheduleRuleUpdateDescription =
+		'Recurrence rule as in create_supplement, e.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH. Overrides scheduleType.';
+
 	server.registerTool(
 		'create_supplement',
 		{
@@ -806,12 +811,19 @@ export function createMcpServer(userId: string): McpServer {
 				"Create a new supplement with schedule and ingredients. Each ingredient needs a backing food (kind='supplement') that carries its nutrient data. Pass `foodId` to reuse an existing backing food, or `food: { name, nutrients... }` to create one inline.",
 			inputSchema: {
 				name: z.string().describe('Supplement name'),
-				scheduleType: z.enum(scheduleTypeValues).describe('Schedule type'),
+				scheduleRule: z.string().optional().describe(scheduleRuleDescription),
+				scheduleType: z
+					.enum(scheduleTypeValues)
+					.optional()
+					.describe('Legacy; required without scheduleRule'),
 				scheduleDays: z
 					.array(z.number().int().min(0).max(6))
 					.optional()
 					.describe('Days of week (0=Sun..6=Sat) for weekly/specific_days'),
-				scheduleStartDate: z.string().optional().describe('Start date in YYYY-MM-DD format'),
+				scheduleStartDate: z
+					.string()
+					.optional()
+					.describe('Start date in YYYY-MM-DD format; an INTERVAL counts from it'),
 				timeOfDay: z
 					.enum(['morning', 'noon', 'evening'])
 					.optional()
@@ -862,6 +874,7 @@ export function createMcpServer(userId: string): McpServer {
 			inputSchema: {
 				supplementId: z.string().describe('The supplement ID to update'),
 				name: z.string().optional().describe('New name'),
+				scheduleRule: z.string().optional().nullable().describe(scheduleRuleUpdateDescription),
 				scheduleType: z.enum(scheduleTypeValues).optional().describe('New schedule type'),
 				scheduleDays: z
 					.array(z.number().int().min(0).max(6))

@@ -31,6 +31,7 @@ import {
 import { buildRecipeMacrosCte } from './recipe-macros';
 import { UPLOAD_DIR } from './images';
 import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
+import { resolvedScheduleRule } from '$lib/utils/supplement-schedule';
 
 export const EXPORT_FORMAT_VERSION = 1;
 
@@ -284,7 +285,10 @@ async function gatherData(userId: string) {
 		recipeIngredients: recipeIngredientRows,
 		recipeSteps: recipeStepRows,
 		entries: entryRows,
-		supplements: stripUserId(supplementRows),
+		supplements: stripUserId(supplementRows).map((row) => ({
+			...row,
+			scheduleRule: resolvedScheduleRule(row)
+		})),
 		supplementIngredients: supplementIngredientRows,
 		weightEntries: stripUserId(weightRows),
 		sleepEntries: stripUserId(sleepRows),
@@ -426,6 +430,7 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 				'schedule_type',
 				'schedule_days',
 				'schedule_start_date',
+				'schedule_rule',
 				'time_of_day',
 				'reminder_times',
 				'is_active'
@@ -435,6 +440,7 @@ function buildCsvFiles(data: ExportData): Record<string, string> {
 				supplement.scheduleType,
 				supplement.scheduleDays?.join(';'),
 				supplement.scheduleStartDate,
+				supplement.scheduleRule,
 				supplement.timeOfDay,
 				supplement.reminderTimes?.join(';'),
 				supplement.isActive

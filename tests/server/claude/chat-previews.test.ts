@@ -666,6 +666,32 @@ describe('confirmation previews', () => {
 		});
 	});
 
+	test('update_supplement shows the schedule rule the supplement runs on now', async () => {
+		queueResults([
+			[
+				{
+					id: ID,
+					name: 'Zinc',
+					scheduleType: 'every_other_day',
+					scheduleDays: null,
+					scheduleRule: null
+				}
+			],
+			[{ count: 0 }]
+		]);
+		expect(
+			await preview('update_supplement', {
+				supplementId: ID,
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'
+			})
+		).toMatchObject({
+			preview: {
+				summary: 'Change the supplement “Zinc”',
+				details: ['scheduleRule: FREQ=DAILY;INTERVAL=2 → FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH']
+			}
+		});
+	});
+
 	test('set_day_properties names each cleared field with what it held', async () => {
 		queueResults([
 			[

@@ -807,6 +807,68 @@ struct SupplementModelTests {
         #expect(checklist.id == "s1")
     }
 
+    @Test("a supplement decodes with, without and with an unreadable scheduleRule")
+    func supplementScheduleRuleDecoding() throws {
+        func decode(rule: Any?) throws -> Supplement {
+            var object: [String: Any] = [
+                "id": "s1", "userId": "u1", "name": "Vitamin D", "scheduleType": "specific_days",
+                "scheduleDays": [1, 4], "isActive": true, "sortOrder": 0, "ingredients": [Any](),
+            ]
+            if let rule { object["scheduleRule"] = rule }
+            return try JSONDecoder().decode(Supplement.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+
+        let ruled = try decode(rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+        #expect(ruled.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+        #expect(SupplementSchedule.rule(for: ruled)?.format() == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+
+        let older = try [decode(rule: nil), decode(rule: NSNull())]
+        for supplement in older {
+            #expect(supplement.scheduleRule == nil)
+            #expect(SupplementSchedule.rule(for: supplement)?.format() == "FREQ=WEEKLY;BYDAY=MO,TH")
+        }
+
+        let unreadable = try decode(rule: "FREQ=YEARLY;BYMONTH=1")
+        #expect(unreadable.scheduleRule == "FREQ=YEARLY;BYMONTH=1")
+        #expect(SupplementSchedule.rule(for: unreadable)?.format() == "FREQ=WEEKLY;BYDAY=MO,TH")
+    }
+
+    @Test("a decoded supplement keeps its rule when it is encoded again")
+    func supplementScheduleRuleRoundTrip() throws {
+        let json = """
+        {"id":"s1","userId":"u1","name":"Vitamin D","scheduleType":"daily","scheduleRule":"FREQ=DAILY;INTERVAL=3",
+        "scheduleStartDate":"2026-12-21","isActive":true,"sortOrder":0,"ingredients":[]}
+        """
+        let supplement = try JSONDecoder().decode(Supplement.self, from: Data(json.utf8))
+        let again = try JSONDecoder().decode(Supplement.self, from: JSONEncoder().encode(supplement))
+        #expect(again.scheduleRule == "FREQ=DAILY;INTERVAL=3")
+        #expect(again.scheduleStartDate == "2026-12-21")
+    }
+
+    @Test("the create and update bodies send the rule only when there is one")
+    func supplementBodiesCarryTheRule() throws {
+        func object(_ body: some Encodable) throws -> [String: Any] {
+            try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        }
+
+        let create = SupplementCreate(
+            name: "Vitamin D", scheduleType: .specificDays, scheduleDays: [1, 4],
+            scheduleStartDate: "2026-12-21", scheduleRule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", ingredients: []
+        )
+        let created = try object(create)
+        #expect(created["scheduleRule"] as? String == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+        #expect(created["scheduleType"] as? String == "specific_days")
+        #expect(created["scheduleDays"] as? [Int] == [1, 4])
+        #expect(created["scheduleStartDate"] as? String == "2026-12-21")
+        let plain = try object(SupplementCreate(name: "Vitamin D", scheduleType: .daily, ingredients: []))
+        #expect(plain["scheduleRule"] == nil)
+
+        let update = try object(SupplementUpdate(scheduleType: .daily, scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=1"))
+        #expect(update["scheduleRule"] as? String == "FREQ=MONTHLY;BYMONTHDAY=1")
+        let renamed = try object(SupplementUpdate(name: "Vitamin D"))
+        #expect(renamed["scheduleRule"] == nil)
+    }
+
     @Test("SupplementHistoryItem id combines supplement + date")
     func supplementHistoryItemId() {
         let item = SupplementHistoryItem(

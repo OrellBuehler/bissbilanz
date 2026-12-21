@@ -376,6 +376,70 @@ struct LocalizationTests {
         #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .over, value: 350)) == "350 zu viel")
         #expect(TodayHeroNumber.caption(TodayHero.Caption(kind: .goal, value: 2000)) == "Ziel 2000")
     }
+
+    @Test("The schedule editor's units agree with their number")
+    func supplementScheduleUnits() {
+        let savedLocale = L10n.currentLocale
+        defer { L10n.currentLocale = savedLocale }
+
+        L10n.currentLocale = .en
+        #expect(L10n.supplementScheduleUnit(1, .daily) == "day")
+        #expect(L10n.supplementScheduleUnit(2, .daily) == "days")
+        #expect(L10n.supplementScheduleUnit(1, .weekly) == "week")
+        #expect(L10n.supplementScheduleUnit(52, .weekly) == "weeks")
+        #expect(L10n.supplementScheduleUnit(1, .monthly) == "month")
+        #expect(L10n.supplementScheduleUnit(12, .monthly) == "months")
+        let english = ScheduleRule.Frequency.allCases.map { L10n.supplementScheduleFrequency($0) }
+        #expect(english == ["Days", "Weeks", "Months"])
+
+        L10n.currentLocale = .de
+        #expect(L10n.supplementScheduleUnit(1, .daily) == "Tag")
+        #expect(L10n.supplementScheduleUnit(2, .daily) == "Tage")
+        #expect(L10n.supplementScheduleUnit(1, .weekly) == "Woche")
+        #expect(L10n.supplementScheduleUnit(52, .weekly) == "Wochen")
+        #expect(L10n.supplementScheduleUnit(1, .monthly) == "Monat")
+        #expect(L10n.supplementScheduleUnit(12, .monthly) == "Monate")
+        let german = ScheduleRule.Frequency.allCases.map { L10n.supplementScheduleFrequency($0) }
+        #expect(german == ["Tage", "Wochen", "Monate"])
+    }
+
+    @Test("The schedule summary names the label and the next due day")
+    func supplementScheduleSummary() {
+        let savedLocale = L10n.currentLocale
+        defer { L10n.currentLocale = savedLocale }
+
+        L10n.currentLocale = .en
+        let today = "2026-12-21"
+        #expect(
+            L10n.supplementScheduleSummary(label: "Daily", nextDay: today, today: today)
+                == "Daily \u{00B7} Next dose: today"
+        )
+        #expect(
+            L10n.supplementScheduleSummary(label: "Daily", nextDay: "2026-12-22", today: today)
+                == "Daily \u{00B7} Next dose: tomorrow"
+        )
+        #expect(
+            L10n.supplementScheduleSummary(label: "Daily", nextDay: nil, today: today)
+                == "Daily \u{00B7} Not due in the next 400 days"
+        )
+        let later = L10n.supplementScheduleSummary(label: "Daily", nextDay: "2027-01-04", today: today)
+        #expect(later.hasPrefix("Daily \u{00B7} Next dose: "))
+        #expect(later.contains("2027"))
+
+        L10n.currentLocale = .de
+        #expect(
+            L10n.supplementScheduleSummary(label: "Täglich", nextDay: today, today: today)
+                == "Täglich \u{00B7} Nächste Einnahme: heute"
+        )
+        #expect(
+            L10n.supplementScheduleSummary(label: "Täglich", nextDay: "2026-12-22", today: today)
+                == "Täglich \u{00B7} Nächste Einnahme: morgen"
+        )
+        #expect(
+            L10n.supplementScheduleSummary(label: "Täglich", nextDay: nil, today: today)
+                == "Täglich \u{00B7} In den nächsten 400 Tagen nicht fällig"
+        )
+    }
 }
 
 @Suite("JSON Encoding Tests")

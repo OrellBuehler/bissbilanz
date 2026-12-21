@@ -1,5 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
+import { SCHEDULE_RULE_GRAMMAR } from '../supplements';
 import { foodKindField, nutrientFields } from './foods';
 
 // The whole foods row of the ingredient. Everything after ingredientsText was
@@ -53,6 +54,15 @@ const supplementSchema = z
 		scheduleType: z.enum(['daily', 'every_other_day', 'weekly', 'specific_days']),
 		scheduleDays: z.array(z.number().int()).nullable(),
 		scheduleStartDate: z.string().nullable(),
+		// Optional and nullable, not just a string: cached copies from older builds lack it, and a row
+		// whose legacy fields cannot be read keeps it null.
+		scheduleRule: z
+			.string()
+			.nullable()
+			.optional()
+			.meta({
+				description: `The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: ${SCHEDULE_RULE_GRAMMAR}. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule.`
+			}),
 		isActive: z.boolean().default(true),
 		sortOrder: z.number().int(),
 		timeOfDay: z.enum(['morning', 'noon', 'evening']).nullable(),

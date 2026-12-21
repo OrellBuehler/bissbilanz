@@ -555,6 +555,30 @@ class TempIdCoalescingTest {
         }
 
     @Test
+    fun supplementCreateThenUpdateKeepsTheEditedScheduleRuleInTheQueuedBody() =
+        runTest {
+            val repo = supplementRepository()
+            val temp = repo.createSupplement(supplementCreate(scheduleRule = "FREQ=DAILY;INTERVAL=3"))
+
+            repo.updateSupplement(temp.id, supplementCreate(scheduleRule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH"))
+
+            val create = syncQueue.drain().single().operation as SyncOperation.CreateSupplement
+            val body = json.decodeFromString<SupplementCreate>(create.body)
+            assertEquals("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", body.scheduleRule)
+        }
+
+    @Test
+    fun supplementUpdateOfAServerIdQueuesTheScheduleRule() =
+        runTest {
+            val repo = supplementRepository()
+
+            repo.updateSupplement("server-1", supplementCreate(scheduleRule = "FREQ=MONTHLY;BYMONTHDAY=1,15"))
+
+            val op = syncQueue.drain().single().operation as SyncOperation.UpdateSupplement
+            assertEquals("FREQ=MONTHLY;BYMONTHDAY=1,15", json.decodeFromString<SupplementCreate>(op.body).scheduleRule)
+        }
+
+    @Test
     fun supplementCreateThenDeleteLeavesQueueEmpty() =
         runTest {
             val repo = supplementRepository()
@@ -592,10 +616,13 @@ class TempIdCoalescingTest {
         fiber = 0.4,
     )
 
-    private fun supplementCreate(name: String = "Magnesium") =
-        SupplementCreate(
-            name = name,
-            scheduleType = SupplementCreate.ScheduleType.daily,
-            ingredients = emptyList(),
-        )
+    private fun supplementCreate(
+        name: String = "Magnesium",
+        scheduleRule: String? = null,
+    ) = SupplementCreate(
+        name = name,
+        scheduleType = SupplementCreate.ScheduleType.daily,
+        scheduleRule = scheduleRule,
+        ingredients = emptyList(),
+    )
 }

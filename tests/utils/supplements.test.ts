@@ -130,4 +130,43 @@ describe('isSupplementDueOnDay', () => {
 		const daily = { scheduleType: 'daily', scheduleDays: null, scheduleStartDate: null };
 		expect(isSupplementDueOnDay(daily, '2026-12-11')).toBe(true);
 	});
+
+	describe('with a recurrence rule', () => {
+		const everyOtherWeek = {
+			scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+			scheduleType: 'specific_days',
+			scheduleDays: [1, 4],
+			scheduleStartDate: '2026-12-07'
+		};
+
+		test('every other week counts its weeks from the start date', () => {
+			expect(isSupplementDueOnDay(everyOtherWeek, '2026-12-07')).toBe(true);
+			expect(isSupplementDueOnDay(everyOtherWeek, '2026-12-10')).toBe(true);
+			expect(isSupplementDueOnDay(everyOtherWeek, '2026-12-14')).toBe(false);
+			expect(isSupplementDueOnDay(everyOtherWeek, '2026-12-17')).toBe(false);
+			expect(isSupplementDueOnDay(everyOtherWeek, '2026-12-21')).toBe(true);
+		});
+
+		test('the rule wins over the legacy fields', () => {
+			const monthly = {
+				scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=-1',
+				scheduleType: 'daily',
+				scheduleDays: null,
+				scheduleStartDate: null
+			};
+			expect(isSupplementDueOnDay(monthly, '2026-12-31')).toBe(true);
+			expect(isSupplementDueOnDay(monthly, '2026-12-30')).toBe(false);
+		});
+
+		test('an unreadable rule falls back to the legacy fields', () => {
+			const broken = {
+				scheduleRule: 'FREQ=YEARLY',
+				scheduleType: 'specific_days',
+				scheduleDays: [1],
+				scheduleStartDate: null
+			};
+			expect(isSupplementDueOnDay(broken, '2026-12-14')).toBe(true);
+			expect(isSupplementDueOnDay(broken, '2026-12-15')).toBe(false);
+		});
+	});
 });

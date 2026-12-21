@@ -2,6 +2,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import { cn } from '$lib/utils';
+	import NumText from '$lib/components/ledger/NumText.svelte';
 	import { scheduleLabel, timeOfDayLabel, dosageSummary, ingredientList } from './schedule-label';
 	import * as m from '$lib/paraglide/messages';
 
@@ -9,6 +10,7 @@
 		supplement: {
 			name: string;
 			timeOfDay: string | null;
+			scheduleRule?: string | null;
 			scheduleType?: string;
 			scheduleDays?: number[] | null;
 			ingredients?: { food: { name: string; ingredientsText?: string | null } }[];
@@ -25,8 +27,12 @@
 	const dosage = $derived(dosageSummary(supplement.ingredients));
 	const caption = $derived(
 		[
-			supplement.scheduleType
-				? scheduleLabel(supplement.scheduleType, supplement.scheduleDays ?? null)
+			supplement.scheduleRule || supplement.scheduleType
+				? scheduleLabel({
+						scheduleRule: supplement.scheduleRule,
+						scheduleType: supplement.scheduleType ?? '',
+						scheduleDays: supplement.scheduleDays ?? null
+					})
 				: null,
 			timeOfDayLabel(supplement.timeOfDay)
 		]
@@ -60,7 +66,7 @@
 					>{/if}
 			</span>
 			{#if caption}
-				<span class="type-label text-ink-secondary">{caption}</span>
+				<span class="type-label text-ink-secondary"><NumText text={caption} /></span>
 			{/if}
 			{#if contents}
 				<span class="type-label num text-ink-secondary">{contents}</span>

@@ -439,6 +439,57 @@ struct SharedFixtureTests {
         return json
     }
 
+    // MARK: - Supplement schedules
+
+    @Test("Supplement schedules match the shared fixtures")
+    func supplementSchedule() throws {
+        let failures = try SharedFixtures.check("supplement-schedule") { fixtureCase in
+            let input = fixtureCase.input
+            let rule = ScheduleRule.parse(input["rule"] as? String)
+            let days = input["scheduleDays"] as? [Int]
+            let type = (input["scheduleType"] as? String).flatMap { ScheduleType(rawValue: $0) }
+            switch fixtureCase.fn {
+            case "normalizeScheduleRule":
+                return Self.orNull(ScheduleRule.normalize(input["rule"] as? String))
+            case "isScheduleDue":
+                return SupplementSchedule.isScheduleDue(
+                    rule,
+                    startDate: input["startDate"] as? String,
+                    day: input["day"] as? String ?? ""
+                )
+            case "scheduleRuleFromLegacy":
+                guard let type else { return NSNull() }
+                return Self.orNull(ScheduleRule.fromLegacy(scheduleType: type, scheduleDays: days)?.format())
+            case "legacyScheduleFromRule":
+                guard let legacy = rule?.legacySchedule else { return NSNull() }
+                return [
+                    "scheduleType": legacy.scheduleType.rawValue,
+                    "scheduleDays": Self.orNull(legacy.scheduleDays),
+                ] as [String: Any]
+            case "supplementScheduleRule":
+                let text = input["scheduleRule"] as? String
+                guard let type else { return Self.orNull(ScheduleRule.normalize(text)) }
+                let resolved = SupplementSchedule.rule(scheduleRule: text, scheduleType: type, scheduleDays: days)
+                return Self.orNull(resolved?.format())
+            case "nextScheduleDay":
+                return Self.orNull(SupplementSchedule.nextScheduleDay(
+                    rule,
+                    startDate: input["startDate"] as? String,
+                    from: input["from"] as? String ?? ""
+                ))
+            default:
+                throw SharedFixtureError.malformed("no Swift harness for fn \(fixtureCase.fn)")
+            }
+        }
+        let fixture = try SharedFixtures.load("supplement-schedule")
+        #expect(!fixture.cases.isEmpty, "swift is missing from the fixture's implementations")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    private static func orNull(_ value: Any?) -> Any {
+        value ?? NSNull()
+    }
+
     // MARK: - Server address
 
     @Test("Server addresses and versions match the shared fixtures")

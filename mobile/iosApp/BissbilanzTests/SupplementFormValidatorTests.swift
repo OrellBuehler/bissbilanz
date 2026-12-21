@@ -8,56 +8,61 @@ struct SupplementFormValidatorTests {
         name: "Vitamin D", dosage: "20", hasOriginalText: false
     )
 
+    private static let today = "2026-12-21"
+
     private static func valid(
         name: String = "Vitamin D",
-        type: ScheduleType = .daily,
-        days: Set<Int> = [],
+        schedule: SupplementScheduleDraft = SupplementScheduleDraft(today: SupplementFormValidatorTests.today),
         ingredients: [SupplementFormValidator.Ingredient] = [SupplementFormValidatorTests.vitamin]
     ) -> Bool {
-        SupplementFormValidator.isValid(
-            name: name, scheduleType: type, scheduleDays: days, ingredients: ingredients
-        )
+        SupplementFormValidator.isValid(name: name, schedule: schedule, ingredients: ingredients)
     }
 
-    @Test("only weekly and custom schedules need days")
-    func requiresScheduleDays() {
-        #expect(SupplementFormValidator.requiresScheduleDays(.weekly))
-        #expect(SupplementFormValidator.requiresScheduleDays(.specificDays))
-        #expect(!SupplementFormValidator.requiresScheduleDays(.daily))
-        #expect(!SupplementFormValidator.requiresScheduleDays(.everyOtherDay))
+    private static func weekly(_ days: Set<Int>, interval: Int = 1) -> SupplementScheduleDraft {
+        var draft = SupplementScheduleDraft(today: today)
+        draft.setFrequency(.weekly)
+        draft.weekdays = days
+        draft.setInterval(interval)
+        return draft
     }
 
-    @Test("a weekly or custom schedule without days is missing days")
-    func missingScheduleDays() {
-        #expect(SupplementFormValidator.isMissingScheduleDays(type: .weekly, days: []))
-        #expect(SupplementFormValidator.isMissingScheduleDays(type: .specificDays, days: []))
-        #expect(!SupplementFormValidator.isMissingScheduleDays(type: .weekly, days: [1]))
-        #expect(!SupplementFormValidator.isMissingScheduleDays(type: .specificDays, days: [0, 6]))
+    private static func monthly(_ days: Set<Int>, interval: Int = 1) -> SupplementScheduleDraft {
+        var draft = SupplementScheduleDraft(today: today)
+        draft.setFrequency(.monthly)
+        draft.monthDays = days
+        draft.setInterval(interval)
+        return draft
     }
 
-    @Test("daily and every-other-day schedules never need days")
-    func dailyAndEveryOtherDayIgnoreDays() {
-        #expect(!SupplementFormValidator.isMissingScheduleDays(type: .daily, days: []))
-        #expect(!SupplementFormValidator.isMissingScheduleDays(type: .everyOtherDay, days: []))
-        #expect(Self.valid(type: .daily))
-        #expect(Self.valid(type: .everyOtherDay))
+    @Test("every day and every n days never need a pick")
+    func daysNeedNoPick() {
+        var every = SupplementScheduleDraft(today: Self.today)
+        #expect(Self.valid(schedule: every))
+        every.setInterval(3)
+        #expect(Self.valid(schedule: every))
     }
 
-    @Test("weekly without days is invalid, with a day it is valid")
-    func weeklyNeedsADay() {
-        #expect(!Self.valid(type: .weekly, days: []))
-        #expect(Self.valid(type: .weekly, days: [3]))
-    }
-
-    @Test("custom without days is invalid, with days it is valid")
-    func customNeedsADay() {
-        #expect(!Self.valid(type: .specificDays, days: []))
-        #expect(Self.valid(type: .specificDays, days: [1, 4]))
+    @Test("weeks need a weekday, months a day of the month")
+    func weeksAndMonthsNeedADay() {
+        #expect(!Self.valid(schedule: Self.weekly([])))
+        #expect(Self.weekly([]).isMissingDays)
+        #expect(Self.valid(schedule: Self.weekly([3])))
+        #expect(!Self.valid(schedule: Self.monthly([])))
+        #expect(Self.monthly([]).isMissingDays)
+        #expect(Self.valid(schedule: Self.monthly([15])))
+        #expect(Self.valid(schedule: Self.monthly([ScheduleRule.lastDay])))
     }
 
     @Test("days left over from a weekly pick do not block a daily schedule")
     func staleDaysAreHarmless() {
-        #expect(Self.valid(type: .daily, days: [2]))
+        var draft = Self.weekly([2])
+        draft.setFrequency(.daily)
+        #expect(draft.weekdays == [2])
+        #expect(Self.valid(schedule: draft))
+
+        var months = Self.monthly([])
+        months.setFrequency(.daily)
+        #expect(Self.valid(schedule: months))
     }
 
     @Test("a blank name is invalid")
@@ -95,46 +100,29 @@ struct SupplementFormValidatorTests {
         #expect(SupplementFormValidator.isValidIngredient(ingredient("abc", label: true)))
     }
 
-    @Test("a form the validator accepts is due on at least one day of the week")
-    func acceptedFormsAreEventuallyDue() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
-        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 2, day: 16)))
-        let week = (0 ..< 7).compactMap { calendar.date(byAdding: .day, value: $0, to: monday) }
-
-        let forms: [(ScheduleType, Set<Int>)] = [
-            (.daily, []), (.everyOtherDay, []), (.weekly, [2]), (.specificDays, [0, 5]),
+    @Test("a form the validator accepts has a day it is due on")
+    func acceptedFormsAreEventuallyDue() {
+        let forms: [SupplementScheduleDraft] = [
+            SupplementScheduleDraft(today: Self.today),
+            Self.weekly([2]),
+            Self.weekly([0, 5], interval: 2),
+            Self.monthly([15]),
+            Self.monthly([31]),
+            Self.monthly([ScheduleRule.lastDay], interval: 12),
         ]
-        for (type, days) in forms {
-            #expect(Self.valid(type: type, days: days))
-            let due = week.contains {
-                SupplementSchedule.isDue(
-                    scheduleType: type,
-                    scheduleDays: days.isEmpty ? nil : Array(days).sorted(),
-                    scheduleStartDate: nil,
-                    on: $0,
-                    calendar: calendar
-                )
-            }
-            #expect(due)
+        for form in forms {
+            #expect(Self.valid(schedule: form))
+            #expect(form.nextDueDay != nil, "\(String(describing: form.ruleText)) is never due")
         }
     }
 
-    @Test("the schedule a rejected weekly form would have stored is never due")
-    func rejectedFormsWouldNeverBeDue() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
-        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 2, day: 16)))
-        let week = (0 ..< 7).compactMap { calendar.date(byAdding: .day, value: $0, to: monday) }
-
-        for type in [ScheduleType.weekly, .specificDays] {
-            #expect(!Self.valid(type: type, days: []))
-            let due = week.contains {
-                SupplementSchedule.isDue(
-                    scheduleType: type, scheduleDays: nil, scheduleStartDate: nil, on: $0, calendar: calendar
-                )
-            }
-            #expect(!due)
+    @Test("a form the validator rejects has no schedule to store")
+    func rejectedFormsStoreNothing() {
+        for form in [Self.weekly([]), Self.monthly([])] {
+            #expect(!Self.valid(schedule: form))
+            #expect(form.ruleText == nil)
+            #expect(form.legacySchedule == nil)
+            #expect(form.nextDueDay == nil)
         }
     }
 }

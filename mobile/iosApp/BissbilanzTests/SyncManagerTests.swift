@@ -1108,6 +1108,69 @@ struct SyncManagerTests {
         #expect(remapped.reminderTimes == ["08:00", "20:00"])
     }
 
+    @Test("A queued supplement create keeps its schedule when a food it uses gets its server id")
+    func supplementCreateRemapKeepsSchedule() {
+        var body = SupplementCreate(
+            name: "Vitamin D", scheduleType: .specificDays,
+            ingredients: [SupplementIngredientInput(foodId: "temp-f", servings: 1)]
+        )
+        body.scheduleDays = [1, 4]
+        body.scheduleStartDate = "2026-12-21"
+        body.scheduleRule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH"
+        let operation = SyncOperation.createSupplement(body: body, localId: "temp-s")
+
+        guard case let .createSupplement(remapped, _)? = operation.remappingReferences(from: "temp-f", to: "f-server")
+        else {
+            Issue.record("expected a remapped supplement create")
+            return
+        }
+        #expect(remapped.scheduleType == .specificDays)
+        #expect(remapped.scheduleDays == [1, 4])
+        #expect(remapped.scheduleStartDate == "2026-12-21")
+        #expect(remapped.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+    }
+
+    @Test("Changing a supplement's schedule while its create uploads sends the new rule in the update")
+    func supplementScheduleEditDuringInFlightCreateSendsTheRule() async throws {
+        let harness = try RepositoryHarness()
+        harness.stub("POST", "/api/supplements", json: """
+        {"supplement": {
+            "id": "s-server", "userId": "u1", "name": "Magnesium",
+            "scheduleType": "every_other_day", "isActive": true, "sortOrder": 0, "ingredients": []
+        }}
+        """, delayMs: 500)
+        harness.stub("PATCH", "/api/supplements/s-server", json: """
+        {"supplement": {
+            "id": "s-server", "userId": "u1", "name": "Magnesium",
+            "scheduleType": "specific_days", "scheduleDays": [1], "scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+            "isActive": true, "sortOrder": 0, "ingredients": []
+        }}
+        """)
+
+        let temp = try await harness.supplementRepository.createSupplement(SupplementCreate(
+            name: "Magnesium", scheduleType: .everyOtherDay, scheduleStartDate: "2026-12-21",
+            scheduleRule: "FREQ=DAILY;INTERVAL=2", ingredients: []
+        ))
+        let drainTask = Task { await harness.syncManager.drainPendingQueue() }
+        try await waitUntilSent("POST /api/supplements", by: harness)
+        _ = try await harness.supplementRepository.updateSupplement(id: temp.id, SupplementUpdate(
+            scheduleType: .specificDays, scheduleDays: [1], scheduleStartDate: "2026-12-21",
+            scheduleRule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+        ))
+        _ = await drainTask.value
+
+        #expect(harness.recordedRequests == ["POST /api/supplements", "PATCH /api/supplements/s-server"])
+        let sent = try #require(harness.recordedBodies("POST", "/api/supplements").first)
+        let created = try JSONDecoder().decode(SupplementCreate.self, from: sent)
+        #expect(created.scheduleRule == "FREQ=DAILY;INTERVAL=2")
+        let body = try #require(harness.recordedBodies("PATCH", "/api/supplements/s-server").first)
+        let update = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(update["scheduleRule"] as? String == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
+        #expect(update["scheduleType"] as? String == "specific_days")
+        #expect(update["scheduleDays"] as? [Int] == [1])
+        #expect(harness.syncManager.queuedRows().isEmpty)
+    }
+
     @Test("Queue survives across manager instances (persisted in the store)")
     func queuePersistsInStore() throws {
         let harness = try RepositoryHarness()

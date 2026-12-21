@@ -20,6 +20,8 @@ import com.bissbilanz.sync.SyncOperation
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.sync.rewriteQueuedCreate
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.LegacySchedule
+import com.bissbilanz.util.ScheduleRule
 import com.bissbilanz.util.SupplementField
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.isTempId
@@ -365,17 +367,33 @@ class SupplementRepository(
             }.mapNotNull { it.affectedId }
             .toSet()
 
+    /**
+     * The supplement the server would store for [supplement]: a readable `scheduleRule`
+     * decides, canonical, and `scheduleType` / `scheduleDays` become its legacy mapping whatever
+     * else was sent; without one the legacy fields stay as sent (a create without even a type
+     * is daily) and the rule they describe is filled in, so a cached supplement never keeps a
+     * rule an offline edit of the legacy fields has replaced.
+     */
     private fun supplementCreateToSupplement(
         supplement: SupplementCreate,
         id: String = newTempId(),
-    ): Supplement =
-        Supplement(
+    ): Supplement {
+        val given = ScheduleRule.parse(supplement.scheduleRule)
+        val legacy =
+            given?.legacySchedule
+                ?: LegacySchedule(
+                    supplement.scheduleType?.let { Supplement.ScheduleType.valueOf(it.name) } ?: Supplement.ScheduleType.daily,
+                    supplement.scheduleDays,
+                )
+        val rule = given ?: ScheduleRule.fromLegacy(legacy.scheduleType, legacy.scheduleDays)
+        return Supplement(
             id = id,
             userId = "",
             name = supplement.name,
-            scheduleType = Supplement.ScheduleType.valueOf(supplement.scheduleType.name),
-            scheduleDays = supplement.scheduleDays,
+            scheduleType = legacy.scheduleType,
+            scheduleDays = legacy.scheduleDays,
             scheduleStartDate = supplement.scheduleStartDate,
+            scheduleRule = rule?.format(),
             isActive = supplement.isActive ?: true,
             sortOrder = supplement.sortOrder ?: 0,
             timeOfDay = supplement.timeOfDay?.let { Supplement.TimeOfDay.valueOf(it.name) },
@@ -385,6 +403,7 @@ class SupplementRepository(
                     input.toSupplementIngredient(supplementId = id, index = index)
                 },
         )
+    }
 
     /**
      * Builds the cached ingredient from the create input. An inline `food` (no server

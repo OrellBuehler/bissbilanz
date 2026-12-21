@@ -4432,7 +4432,12 @@ enum L10n {
     /// Indexed by the server's Sun=0..Sat=6 `scheduleDays` numbering, so a label's
     /// position is the value that gets stored. Not the Monday-first `weekdayHeaders`.
     static var supplementWeekdays: [String] {
-        switch currentLocale {
+        supplementWeekdayNames(in: currentLocale)
+    }
+
+    /// `supplementWeekdays` in a given language, for text that is built for one.
+    static func supplementWeekdayNames(in locale: AppLocale) -> [String] {
+        switch locale {
         case .en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
         case .de: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
         }

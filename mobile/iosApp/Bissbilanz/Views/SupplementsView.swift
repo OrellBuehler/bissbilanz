@@ -376,13 +376,12 @@ private struct SupplementRowText: View {
         return parts.joined(separator: " \u{00B7} ")
     }
 
+    /// A supplement without a rule is a weekly one that has no day, which is never due.
     private var scheduleLabel: String {
-        switch supplement.scheduleType {
-        case .daily: L10n.daily
-        case .everyOtherDay: L10n.everyOtherDay
-        case .weekly: L10n.weekly
-        case .specificDays: L10n.custom
+        guard let rule = SupplementSchedule.rule(for: supplement) else {
+            return supplement.scheduleType == .specificDays ? L10n.custom : L10n.weekly
         }
+        return L10n.supplementScheduleLabel(rule)
     }
 
     static func timeOfDayLabel(_ time: String) -> String {
@@ -414,7 +413,7 @@ private struct SupplementRowText: View {
             Text(scheduleLine)
                 .ledgerType(.label)
                 .foregroundStyle(Ledger.secondary)
-                .lineLimit(1)
+                .lineLimit(2)
         }
         .padding(.vertical, 8)
     }
