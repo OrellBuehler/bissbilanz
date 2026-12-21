@@ -34,6 +34,7 @@
 		help: () => m.nav_help(),
 		mcp: () => 'MCP',
 		'ai-tasks': () => m.nav_ai_tasks(),
+		chat: () => m.chat_web_nav(),
 		reminders: () => m.nav_reminders(),
 		admin: () => m.nav_admin(),
 		users: () => m.admin_users_title()

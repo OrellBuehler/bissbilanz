@@ -495,6 +495,7 @@ export const aiTaskService = {
 	},
 	isUnread,
 	refresh,
+	uploadPhotos,
 	reply,
 	collectNewReplies,
 	poll,

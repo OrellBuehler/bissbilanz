@@ -1,0 +1,16 @@
+<script lang="ts">
+	import { Button } from '$lib/components/ui/button/index.js';
+	import ChatPrivacyBody from './ChatPrivacyBody.svelte';
+	import { dismiss, isDismissed } from '$lib/stores/hints.svelte';
+	import * as m from '$lib/paraglide/messages';
+
+	const CHAT_PRIVACY_HINT = 'chat-privacy';
+</script>
+
+{#if !isDismissed(CHAT_PRIVACY_HINT)}
+	<aside class="flex flex-col items-start gap-2.5 rounded-xl bg-raised px-4 py-3.5">
+		<p class="text-[0.9375rem] font-semibold text-ink">{m.chat_web_privacy_title()}</p>
+		<ChatPrivacyBody />
+		<Button size="sm" onclick={() => dismiss(CHAT_PRIVACY_HINT)}>{m.chat_web_privacy_ack()}</Button>
+	</aside>
+{/if}

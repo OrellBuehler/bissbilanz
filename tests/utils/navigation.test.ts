@@ -4,6 +4,7 @@ import { breadcrumbLabelKeys } from '../../src/lib/config/navigation';
 describe('breadcrumb label keys', () => {
 	test('every nav route segment has a breadcrumb label key', () => {
 		const navHrefs = [
+			'/chat',
 			'/favorites',
 			'/foods',
 			'/recipes',

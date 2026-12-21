@@ -1,5 +1,5 @@
 {
-	"implementations": { "chatTurn": ["kotlin", "swift"] },
+	"implementations": { "chatTurn": ["web", "kotlin", "swift"] },
 	"cases": [
 		{
 			"fn": "chatTurn",

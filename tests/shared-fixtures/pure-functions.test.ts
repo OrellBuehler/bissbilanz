@@ -28,6 +28,7 @@ import {
 	supplementScheduleRule
 } from '$lib/utils/supplement-schedule';
 import { boundAppleNonce } from '$lib/server/apple-nonce';
+import { chatTurn, type ChatTurnItem } from '$lib/chat/turn';
 import { referenceIntake } from '$lib/analytics/niacin-equivalents';
 import { assessAdequacy } from '$lib/analytics/nutrient-reference';
 import {
@@ -49,8 +50,8 @@ import { runRecipeMacros } from './runners';
 
 /**
  * Cross-platform consistency for goal rules, recipe math, label parsing,
- * budget suggestions, Today's big number, the nutrient reference sets and the
- * server-bound Sign in with Apple nonce. The same JSON fixtures (tests/fixtures/shared/) are
+ * budget suggestions, Today's big number, the nutrient reference sets, the assistant chat's
+ * tool step rows and the server-bound Sign in with Apple nonce. The same JSON fixtures (tests/fixtures/shared/) are
  * asserted by the Kotlin shared module (SharedFixturesTest) and the iOS app
  * (SharedFixtureTests), so the three implementations cannot drift apart
  * unnoticed.
@@ -67,6 +68,25 @@ const labelKeys = [
 	'salt',
 	'sodium'
 ] as const;
+
+const chatTurnItem = (item: ChatTurnItem) =>
+	item.kind === 'steps'
+		? {
+				key: item.key,
+				kind: item.kind,
+				state: item.state,
+				headline: item.headline.label,
+				steps: item.steps.length,
+				failed: item.failed,
+				failure: item.failure,
+				lines: item.lines.map((line) => ({
+					label: line.step.label,
+					state: line.step.state,
+					count: line.count,
+					failure: line.step.summary
+				}))
+			}
+		: { key: item.key, kind: item.kind };
 
 function run(c: FixtureCase): unknown {
 	const i = c.input;
@@ -149,6 +169,23 @@ function run(c: FixtureCase): unknown {
 			return referenceIntake(i.nutrientKey, i.amount, i.protein);
 		case 'appleBoundNonce':
 			return boundAppleNonce(i.rawNonce, i.serverOrigin);
+		case 'chatTurn':
+			return {
+				items: chatTurn(
+					{
+						id: 'm',
+						conversationId: 'c',
+						role: 'assistant',
+						status: i.status,
+						reason: i.reason ?? null,
+						runId: null,
+						parts: i.parts,
+						createdAt: '',
+						updatedAt: ''
+					},
+					i.working
+				).map(chatTurnItem)
+			};
 		case 'normalizeScheduleRule':
 			return normalizeScheduleRule(i.rule);
 		case 'isScheduleDue':
@@ -189,6 +226,7 @@ for (const file of [
 	'today-hero.json',
 	'nutrient-references.json',
 	'apple-nonce.json',
+	'chat-steps.json',
 	'supplement-schedule.json'
 ]) {
 	suite(file, loadFixture(file));
