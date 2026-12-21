@@ -2254,10 +2254,15 @@ export interface components {
 		};
 		SupplementCreate: {
 			name: string;
-			/** @enum {string} */
-			scheduleType: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
+			/**
+			 * @description Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).
+			 * @enum {string}
+			 */
+			scheduleType?: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays?: number[] | null;
 			scheduleStartDate?: string | null;
+			/** @description Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType. */
+			scheduleRule?: string | null;
 			isActive?: boolean;
 			sortOrder?: number;
 			timeOfDay?: ('morning' | 'noon' | 'evening' | 'anytime') | null;
@@ -2270,6 +2275,8 @@ export interface components {
 			scheduleType?: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays?: number[] | null;
 			scheduleStartDate?: string | null;
+			/** @description Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType. */
+			scheduleRule?: string | null;
 			isActive?: boolean;
 			sortOrder?: number;
 			timeOfDay?: ('morning' | 'noon' | 'evening' | 'anytime') | null;
@@ -3297,6 +3304,8 @@ export interface components {
 			scheduleType: 'daily' | 'every_other_day' | 'weekly' | 'specific_days';
 			scheduleDays: number[] | null;
 			scheduleStartDate: string | null;
+			/** @description The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule. */
+			scheduleRule?: string | null;
 			/** @default true */
 			isActive: boolean;
 			sortOrder: number;

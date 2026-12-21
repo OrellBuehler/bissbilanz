@@ -324,7 +324,7 @@ fun SupplementsScreen(
                                     title = supplement.name,
                                     subtitle =
                                         listOfNotNull(
-                                            scheduleDisplayName(supplement.scheduleType, supplement.scheduleDays),
+                                            scheduleDisplayName(supplement),
                                             supplement.timeOfDay?.let { timeOfDayDisplayName(it.value) },
                                         ).joinToString(" · "),
                                     onClick = { editingSupplementId = supplement.id },
@@ -376,7 +376,7 @@ fun SupplementChecklistItem(
 ) {
     val schedule =
         listOfNotNull(
-            scheduleDisplayName(supplement.scheduleType, supplement.scheduleDays),
+            scheduleDisplayName(supplement),
             supplement.timeOfDay?.let { timeOfDayDisplayName(it.value) },
         ).joinToString(" · ")
     val ings = supplement.ingredients

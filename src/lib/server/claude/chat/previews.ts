@@ -33,6 +33,7 @@ import {
 } from './labels';
 import { holdsValue, isCleared, PREFERENCE_LISTS, replacedPreferenceItems } from './policy';
 import { DEFAULT_VISIBLE_NUTRIENTS } from '$lib/nutrients';
+import { resolvedScheduleRule } from '$lib/utils/supplement-schedule';
 import { DEFAULT_PREFERENCES } from '../../preferences';
 import { resolvePreferencePatch } from '../../mcp/meal-names';
 
@@ -1120,7 +1121,12 @@ const updateSupplement = recordUpdate(
 			supplementIngredients.supplementId,
 			id
 		);
-		return { row, extra: { ingredients } };
+		const scheduleRule = resolvedScheduleRule({
+			scheduleRule: typeof row.scheduleRule === 'string' ? row.scheduleRule : null,
+			scheduleType: String(row.scheduleType),
+			scheduleDays: Array.isArray(row.scheduleDays) ? (row.scheduleDays as number[]) : null
+		});
+		return { row: { ...row, scheduleRule }, extra: { ingredients } };
 	},
 	(input, { extra }, names, locale): Record<string, string[]> =>
 		Array.isArray(input.ingredients) && input.ingredients.length > 0

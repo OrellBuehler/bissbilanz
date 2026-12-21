@@ -245,6 +245,8 @@ export type DexieSupplement = {
 	id: string;
 	userId: string;
 	name: string;
+	/** Recurrence rule (RRULE subset); absent on copies cached before it existed, then the legacy fields decide. */
+	scheduleRule?: string | null;
 	scheduleType: string;
 	scheduleDays: number[] | null;
 	scheduleStartDate: string | null;

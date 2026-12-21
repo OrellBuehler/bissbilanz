@@ -17,6 +17,16 @@ import {
 import { recipeScaleFactor, scaleIngredients } from '$lib/utils/recipe-scaling';
 import { isVolumeBasis, parseDecimal, parseRows } from '$lib/label-parser';
 import { todayHero } from '$lib/utils/today-hero';
+import {
+	formatScheduleRule,
+	isScheduleDue,
+	legacyScheduleFromRule,
+	nextScheduleDay,
+	normalizeScheduleRule,
+	parseScheduleRule,
+	scheduleRuleFromLegacy,
+	supplementScheduleRule
+} from '$lib/utils/supplement-schedule';
 import { boundAppleNonce } from '$lib/server/apple-nonce';
 import { chatTurn, type ChatTurnItem } from '$lib/chat/turn';
 import { referenceIntake } from '$lib/analytics/niacin-equivalents';
@@ -176,9 +186,25 @@ function run(c: FixtureCase): unknown {
 					i.working
 				).map(chatTurnItem)
 			};
+		case 'normalizeScheduleRule':
+			return normalizeScheduleRule(i.rule);
+		case 'isScheduleDue':
+			return isScheduleDue(parseScheduleRule(i.rule), i.startDate, i.day);
+		case 'scheduleRuleFromLegacy':
+			return ruleText(scheduleRuleFromLegacy(i.scheduleType, i.scheduleDays));
+		case 'legacyScheduleFromRule':
+			return legacyScheduleFromRule(parseScheduleRule(i.rule)!);
+		case 'supplementScheduleRule':
+			return ruleText(supplementScheduleRule(i as Parameters<typeof supplementScheduleRule>[0]));
+		case 'nextScheduleDay':
+			return nextScheduleDay(parseScheduleRule(i.rule), i.startDate, i.from);
 		default:
 			throw new Error(`no web harness for fn ${c.fn}`);
 	}
+}
+
+function ruleText(rule: ReturnType<typeof parseScheduleRule>) {
+	return rule ? formatScheduleRule(rule) : null;
 }
 
 function suite(file: string, fixture: FixtureFile) {
@@ -200,7 +226,8 @@ for (const file of [
 	'today-hero.json',
 	'nutrient-references.json',
 	'apple-nonce.json',
-	'chat-steps.json'
+	'chat-steps.json',
+	'supplement-schedule.json'
 ]) {
 	suite(file, loadFixture(file));
 }

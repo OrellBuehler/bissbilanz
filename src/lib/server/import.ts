@@ -15,6 +15,7 @@ import {
 	weightEntries
 } from './schema';
 import { ApiError } from './errors';
+import { resolveScheduleWrite } from './supplements';
 import { collect, inChunks } from './db-chunks';
 import {
 	importArchiveSchema,
@@ -593,8 +594,11 @@ export async function runImport(
 						id: row.id,
 						userId,
 						name: row.name,
-						scheduleType: row.scheduleType,
-						scheduleDays: row.scheduleDays ?? null,
+						...resolveScheduleWrite({
+							scheduleRule: row.scheduleRule,
+							scheduleType: row.scheduleType,
+							scheduleDays: row.scheduleDays ?? null
+						}),
 						scheduleStartDate: row.scheduleStartDate ?? null,
 						isActive: row.isActive ?? true,
 						sortOrder: row.sortOrder ?? 0,

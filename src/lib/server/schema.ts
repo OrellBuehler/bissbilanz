@@ -718,6 +718,11 @@ export const supplements = pgTable(
 		scheduleType: scheduleTypeEnum('schedule_type').notNull(),
 		scheduleDays: integer('schedule_days').array(),
 		scheduleStartDate: date('schedule_start_date'),
+		// Recurrence rule (a subset of iCalendar RRULE, see `$lib/utils/supplement-schedule`)
+		// anchored at scheduleStartDate. NULL means "derive it from scheduleType and
+		// scheduleDays"; those two keep carrying the nearest legacy approximation for
+		// app builds that do not know the rule.
+		scheduleRule: text('schedule_rule'),
 		isActive: boolean('is_active').notNull().default(true),
 		sortOrder: integer('sort_order').notNull().default(0),
 		timeOfDay: text('time_of_day'),

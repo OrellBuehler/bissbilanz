@@ -272,6 +272,7 @@ enum SyncOperation: Codable {
                 scheduleType: body.scheduleType,
                 scheduleDays: body.scheduleDays,
                 scheduleStartDate: body.scheduleStartDate,
+                scheduleRule: body.scheduleRule,
                 isActive: body.isActive,
                 sortOrder: body.sortOrder,
                 timeOfDay: body.timeOfDay,

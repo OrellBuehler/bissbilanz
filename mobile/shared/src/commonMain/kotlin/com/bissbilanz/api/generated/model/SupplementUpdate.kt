@@ -27,6 +27,7 @@ import kotlinx.serialization.encoding.*
  * @param scheduleType
  * @param scheduleDays
  * @param scheduleStartDate
+ * @param scheduleRule
  * @param isActive
  * @param sortOrder
  * @param timeOfDay
@@ -39,6 +40,7 @@ data class SupplementUpdate(
     @SerialName(value = "scheduleType") val scheduleType: SupplementUpdate.ScheduleType? = null,
     @SerialName(value = "scheduleDays") val scheduleDays: kotlin.collections.List<kotlin.Int>? = null,
     @SerialName(value = "scheduleStartDate") val scheduleStartDate: kotlin.String? = null,
+    @SerialName(value = "scheduleRule") val scheduleRule: kotlin.String? = null,
     @SerialName(value = "isActive") val isActive: kotlin.Boolean? = null,
     @SerialName(value = "sortOrder") val sortOrder: kotlin.Int? = null,
     @SerialName(value = "timeOfDay") val timeOfDay: SupplementUpdate.TimeOfDay? = null,

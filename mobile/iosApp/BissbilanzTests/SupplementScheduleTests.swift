@@ -22,13 +22,14 @@ struct SupplementScheduleTests {
         scheduleType: ScheduleType,
         scheduleDays: [Int]? = nil,
         scheduleStartDate: String? = nil,
+        scheduleRule: String? = nil,
         reminderTimes: [String]? = nil,
         isActive: Bool = true
     ) -> Supplement {
         Supplement(
             id: "s1", userId: "u1", name: "Vitamin D",
             scheduleType: scheduleType, scheduleDays: scheduleDays,
-            scheduleStartDate: scheduleStartDate, isActive: isActive, sortOrder: 0,
+            scheduleStartDate: scheduleStartDate, scheduleRule: scheduleRule, isActive: isActive, sortOrder: 0,
             timeOfDay: nil, reminderTimes: reminderTimes, createdAt: nil, updatedAt: nil,
             ingredients: []
         )
@@ -106,6 +107,137 @@ struct SupplementScheduleTests {
         #expect(!SupplementSchedule.isDue(
             supplement(scheduleType: .specificDays), on: day(2026, 2, 17), calendar: calendar
         ))
+    }
+
+    @Test("a rule is due on its own cycle: every other week counts whole Monday-to-Sunday weeks")
+    func everyOtherWeekRule() {
+        // 2026-12-23 is a Wednesday: its week (Mon 12-21 to Sun 12-27) is the first of the cycle.
+        let s = supplement(
+            scheduleType: .daily, scheduleStartDate: "2026-12-23", scheduleRule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR"
+        )
+        let due = ["2026-12-21", "2026-12-25", "2026-12-28", "2027-01-01", "2027-01-04", "2027-01-08", "2026-12-23"]
+            .map { SupplementSchedule.isDue(s, onDay: $0, calendar: calendar) }
+        #expect(due == [true, true, false, false, true, true, false])
+    }
+
+    @Test("a rule wins over the legacy fields, an unreadable one gives way to them")
+    func ruleOverLegacyFields() {
+        let monthly = supplement(scheduleType: .weekly, scheduleDays: [1], scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=15")
+        #expect(SupplementSchedule.isDue(monthly, onDay: "2026-12-15", calendar: calendar))
+        #expect(!SupplementSchedule.isDue(monthly, onDay: "2026-12-14", calendar: calendar))
+
+        let unreadable = supplement(scheduleType: .weekly, scheduleDays: [1], scheduleRule: "FREQ=YEARLY;BYMONTH=1")
+        #expect(SupplementSchedule.isDue(unreadable, onDay: "2026-12-14", calendar: calendar))
+        #expect(!SupplementSchedule.isDue(unreadable, onDay: "2026-12-15", calendar: calendar))
+
+        let blank = supplement(scheduleType: .everyOtherDay, scheduleStartDate: "2026-12-14", scheduleRule: "")
+        #expect(SupplementSchedule.isDue(blank, onDay: "2026-12-16", calendar: calendar))
+        #expect(!SupplementSchedule.isDue(blank, onDay: "2026-12-15", calendar: calendar))
+    }
+
+    @Test("a monthly rule skips a month without the day and finds the last day of any month")
+    func monthlyRules() {
+        let thirtyFirst = supplement(scheduleType: .daily, scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=31")
+        #expect(SupplementSchedule.isDue(thirtyFirst, onDay: "2026-12-31", calendar: calendar))
+        #expect(!SupplementSchedule.isDue(thirtyFirst, onDay: "2026-11-30", calendar: calendar))
+        #expect(SupplementSchedule.isDue(thirtyFirst, onDay: "2027-01-31", calendar: calendar))
+
+        let lastDay = supplement(
+            scheduleType: .daily, scheduleStartDate: "2026-12-01", scheduleRule: "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1"
+        )
+        let due = ["2026-12-31", "2027-01-31", "2027-02-27", "2027-02-28", "2028-02-29"]
+            .map { SupplementSchedule.isDue(lastDay, onDay: $0, calendar: calendar) }
+        #expect(due == [true, false, false, true, true])
+    }
+
+    @Test("isDue(on:) reads the day in the calendar's zone, whatever that calendar is")
+    func dayOfAnInstant() throws {
+        var zurich = Calendar(identifier: .gregorian)
+        zurich.timeZone = try #require(TimeZone(identifier: "Europe/Zurich"))
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = try #require(TimeZone(identifier: "UTC"))
+
+        let lateUtc = day(2026, 12, 21, hour: 23, minute: 30)
+        #expect(ScheduleDay(date: lateUtc, calendar: calendar)?.iso == "2026-12-21")
+        #expect(ScheduleDay(date: lateUtc, calendar: zurich)?.iso == "2026-12-22")
+        #expect(ScheduleDay(date: lateUtc, calendar: buddhist)?.iso == "2026-12-21")
+
+        let mondays = supplement(scheduleType: .weekly, scheduleDays: [1])
+        #expect(SupplementSchedule.isDue(mondays, on: lateUtc, calendar: calendar))
+        #expect(!SupplementSchedule.isDue(mondays, on: lateUtc, calendar: zurich))
+        #expect(SupplementSchedule.isDue(mondays, on: lateUtc, calendar: buddhist))
+    }
+
+    @Test("a daylight saving change does not move a day of the cycle")
+    func daylightSaving() throws {
+        var zurich = Calendar(identifier: .gregorian)
+        zurich.timeZone = try #require(TimeZone(identifier: "Europe/Zurich"))
+        let s = supplement(scheduleType: .daily, scheduleStartDate: "2027-03-26", scheduleRule: "FREQ=DAILY;INTERVAL=2")
+        // The clocks go forward on Sunday 2027-03-28.
+        let due = try (26 ... 31).map { dayOfMonth in
+            let parts = DateComponents(year: 2027, month: 3, day: dayOfMonth, hour: 0, minute: 30)
+            let date = try #require(zurich.date(from: parts))
+            return SupplementSchedule.isDue(s, on: date, calendar: zurich)
+        }
+        #expect(due == [true, false, true, false, true, false])
+    }
+
+    @Test("a day string that is not a YYYY-MM-DD day of the calendar counts as due")
+    func unreadableDayIsDue() {
+        let sundays = supplement(scheduleType: .weekly, scheduleDays: [0])
+        for bad in ["2026-2-3", "2026-12-1", "20261211", "2026-02-30", "2026-13-01", "", "2026-12-11T00:00"] {
+            #expect(SupplementSchedule.isDue(sundays, onDay: bad, calendar: calendar), "expected due for \(bad)")
+        }
+    }
+
+    @Test("a sparse rule is armed only once the window reaches its day, and again as the window rolls forward")
+    func sparseRuleWindow() {
+        let s = supplement(scheduleType: .daily, scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=15", reminderTimes: ["08:00"])
+        let before = SupplementSchedule.occurrences(
+            for: s, hhmm: "08:00", from: day(2026, 12, 16), days: 14, calendar: calendar
+        )
+        #expect(before.isEmpty)
+
+        let rolled = SupplementSchedule.occurrences(
+            for: s, hhmm: "08:00", from: day(2027, 1, 2), days: 14, calendar: calendar
+        )
+        #expect(rolled == [day(2027, 1, 15, hour: 8)])
+
+        let past = SupplementSchedule.allOccurrences(
+            for: s, from: day(2027, 1, 15, hour: 9), days: 14, calendar: calendar
+        )
+        #expect(past.isEmpty)
+    }
+
+    @Test("a weekly rule every second week has occurrences only in its weeks")
+    func everyOtherWeekOccurrences() {
+        let s = supplement(
+            scheduleType: .daily, scheduleStartDate: "2026-12-21", scheduleRule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+            reminderTimes: ["08:00"]
+        )
+        let found = SupplementSchedule.allOccurrences(
+            for: s, from: day(2026, 12, 20), days: 30, calendar: calendar
+        )
+        #expect(found == [day(2026, 12, 21, hour: 8), day(2027, 1, 4, hour: 8), day(2027, 1, 18, hour: 8)])
+    }
+
+    @Test("the rule of a supplement is its scheduleRule, else the one its legacy fields describe")
+    func ruleOfASupplement() {
+        let ruled = supplement(scheduleType: .daily, scheduleRule: "rrule:freq=weekly;byday=th,mo")
+        #expect(SupplementSchedule.rule(for: ruled)?.format() == "FREQ=WEEKLY;BYDAY=MO,TH")
+        let legacy = supplement(scheduleType: .specificDays, scheduleDays: [0, 3])
+        #expect(SupplementSchedule.rule(for: legacy)?.format() == "FREQ=WEEKLY;BYDAY=WE,SU")
+        let withoutDays = supplement(scheduleType: .weekly)
+        #expect(SupplementSchedule.rule(for: withoutDays) == nil)
+    }
+
+    @Test("the next due day looks 400 days ahead and counts from the given day")
+    func nextDueDay() throws {
+        let rule = try #require(ScheduleRule.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"))
+        #expect(SupplementSchedule.nextScheduleDay(rule, startDate: "2026-12-21", from: "2026-12-21") == "2026-12-21")
+        #expect(SupplementSchedule.nextScheduleDay(rule, startDate: "2026-12-21", from: "2026-12-22") == "2027-01-04")
+        #expect(SupplementSchedule.nextScheduleDay(rule, startDate: "2026-12-21", from: "later") == nil)
+        #expect(SupplementSchedule.nextScheduleDay(nil, startDate: nil, from: "2026-12-21") == nil)
     }
 
     @Test("parseTime accepts well-formed times")

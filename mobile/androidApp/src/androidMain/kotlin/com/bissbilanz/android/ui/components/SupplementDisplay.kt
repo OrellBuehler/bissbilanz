@@ -1,9 +1,20 @@
 package com.bissbilanz.android.ui.components
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.bissbilanz.android.R
-import com.bissbilanz.model.ScheduleType
+import com.bissbilanz.android.util.formatShortDate
+import com.bissbilanz.model.Supplement
+import com.bissbilanz.util.ScheduleFrequency
+import com.bissbilanz.util.ScheduleRule
+import com.bissbilanz.util.SupplementSchedule
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /** Localized label for a supplement's time-of-day schedule option. */
 @Composable
@@ -43,26 +54,100 @@ fun weekdayLabels(): List<String> =
         stringResource(R.string.supplement_day_sat),
     )
 
-/**
- * Localized one-line summary of a supplement's schedule. Weekly and specific-days
- * schedules list their days; both are only ever due on the days they name, so an
- * empty list reads as "no days set" rather than silently looking like "daily".
- */
+private val WEEKDAY_NAMES =
+    listOf(
+        R.string.supplement_day_sun,
+        R.string.supplement_day_mon,
+        R.string.supplement_day_tue,
+        R.string.supplement_day_wed,
+        R.string.supplement_day_thu,
+        R.string.supplement_day_fri,
+        R.string.supplement_day_sat,
+    )
+
+/** The resources of the composition, re-read when the configuration (the app language) changes. */
 @Composable
-fun scheduleDisplayName(
-    scheduleType: ScheduleType,
-    scheduleDays: List<Int>?,
+@ReadOnlyComposable
+private fun currentResources(): Resources {
+    LocalConfiguration.current
+    return LocalContext.current.resources
+}
+
+/**
+ * A schedule in words, in the language of [resources]: "Daily", "Every other day", "Every 3
+ * days", "Mon, Thu", "Every other week: Mon, Thu", "Monthly on day 1, 15", "Every 3 months on
+ * the last day". The one wording every screen uses, the same as the web's `scheduleRuleLabel`
+ * and the iOS `L10n.supplementScheduleLabel`.
+ */
+fun scheduleRuleLabel(
+    rule: ScheduleRule,
+    resources: Resources,
 ): String =
-    when (scheduleType) {
-        ScheduleType.daily -> stringResource(R.string.supplement_edit_daily)
-        ScheduleType.every_other_day -> stringResource(R.string.supplement_schedule_every_other_day)
-        ScheduleType.weekly, ScheduleType.specific_days -> {
-            val labels = weekdayLabels()
-            val days = scheduleDays.orEmpty().filter { it in labels.indices }.sorted()
-            if (days.isEmpty()) {
-                stringResource(R.string.supplement_schedule_no_days)
-            } else {
-                days.joinToString(", ") { labels[it] }
+    when (rule.frequency) {
+        ScheduleFrequency.DAILY ->
+            when (rule.interval) {
+                1 -> resources.getString(R.string.supplement_edit_daily)
+                2 -> resources.getString(R.string.supplement_schedule_every_other_day)
+                else -> resources.getString(R.string.supplement_schedule_every_n_days, rule.interval)
+            }
+
+        ScheduleFrequency.WEEKLY -> {
+            val days =
+                ScheduleRule
+                    .sortedWeekdays(rule.weekdays)
+                    .filter { it in WEEKDAY_NAMES.indices }
+                    .joinToString(", ") { resources.getString(WEEKDAY_NAMES[it]) }
+            when (rule.interval) {
+                1 -> days
+                2 -> resources.getString(R.string.supplement_schedule_every_other_week, days)
+                else -> resources.getString(R.string.supplement_schedule_every_n_weeks, rule.interval, days)
             }
         }
+
+        ScheduleFrequency.MONTHLY -> {
+            val sorted = ScheduleRule.sortedMonthDays(rule.monthDays)
+            val onlyLastDay = sorted.size == 1 && sorted.first() == ScheduleRule.LAST_DAY
+            val days =
+                sorted.joinToString(", ") {
+                    if (it == ScheduleRule.LAST_DAY) {
+                        resources.getString(R.string.supplement_schedule_month_day_last)
+                    } else {
+                        resources.getString(R.string.supplement_schedule_month_day, it)
+                    }
+                }
+            when {
+                rule.interval == 1 && onlyLastDay -> resources.getString(R.string.supplement_schedule_monthly_last)
+                rule.interval == 1 -> resources.getString(R.string.supplement_schedule_monthly, days)
+                rule.interval == 2 && onlyLastDay -> resources.getString(R.string.supplement_schedule_every_other_month_last)
+                rule.interval == 2 -> resources.getString(R.string.supplement_schedule_every_other_month, days)
+                onlyLastDay -> resources.getString(R.string.supplement_schedule_every_n_months_last, rule.interval)
+                else -> resources.getString(R.string.supplement_schedule_every_n_months, rule.interval, days)
+            }
+        }
+    }
+
+@Composable
+fun scheduleRuleLabel(rule: ScheduleRule): String = scheduleRuleLabel(rule, currentResources())
+
+/**
+ * Localized one-line summary of a supplement's schedule: the label of its recurrence rule, or,
+ * for a weekly schedule that has no day (never due), "No days set" rather than silently
+ * looking like "daily".
+ */
+@Composable
+fun scheduleDisplayName(supplement: Supplement): String {
+    val rule = SupplementSchedule.rule(supplement)
+    return if (rule == null) stringResource(R.string.supplement_schedule_no_days) else scheduleRuleLabel(rule)
+}
+
+/** "today", "tomorrow" or the date of [day], for the end of a sentence ("Next dose: today"). */
+@Composable
+fun scheduleDayText(
+    day: LocalDate,
+    today: LocalDate,
+): String =
+    when (day) {
+        today -> stringResource(R.string.weight_widget_today).lowercase()
+        today.plus(1, DateTimeUnit.DAY) -> stringResource(R.string.dashboard_tomorrow).lowercase()
+        else -> formatShortDate(day)
     }

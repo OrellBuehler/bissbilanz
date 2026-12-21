@@ -1,0 +1,1162 @@
+{
+	"$comment": "Supplement schedules. A schedule is a recurrence rule in a subset of iCalendar's RRULE (RFC 5545), anchored at the supplement's scheduleStartDate: FREQ=DAILY|WEEKLY|MONTHLY, INTERVAL (1-365 days, 1-52 weeks, 1-12 months), BYDAY (WEEKLY only and required there; MO..SU without ordinals), BYMONTHDAY (MONTHLY only and required there; 1-31 and -1 for the last day). Every other part (COUNT, UNTIL, WKST, BYMONTH, ...) and every other FREQ is refused. Reading is lenient (case, spaces, an 'RRULE:' prefix, part order, repeated days); the canonical form is FREQ, then INTERVAL when above 1, then BYDAY Monday first or BYMONTHDAY ascending with -1 last. Rules are given as strings in every input and expected value; a rule that cannot be read is null. Due rule: DAILY counts days, WEEKLY weeks (Monday to Sunday, so a start on any day anchors its whole week) and MONTHLY calendar months from the start date, and a day is in the cycle when that count is a multiple of INTERVAL (floor modulo, so it runs backwards before the start as well); INTERVAL 1, no start date or an unreadable one is always in the cycle. A month without the day (the 31st in April) is skipped, as in RFC 5545; -1 is the month's last day. Days are plain calendar days (YYYY-MM-DD), never instants, so daylight saving changes nothing. supplementScheduleRule is what a client reads: the scheduleRule when it can be read, otherwise the rule the older scheduleType/scheduleDays fields (Sun=0..Sat=6) describe. legacyScheduleFromRule is what scheduleType/scheduleDays are set to for apps that do not know scheduleRule: the nearest schedule that is due at least as often. nextScheduleDay is the first due day on or after 'from', looking 400 days ahead.",
+	"implementations": {
+		"normalizeScheduleRule": ["web", "kotlin", "swift"],
+		"isScheduleDue": ["web", "kotlin", "swift"],
+		"scheduleRuleFromLegacy": ["web", "kotlin", "swift"],
+		"legacyScheduleFromRule": ["web", "kotlin", "swift"],
+		"supplementScheduleRule": ["web", "kotlin", "swift"],
+		"nextScheduleDay": ["web", "kotlin", "swift"]
+	},
+	"cases": [
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "daily",
+			"input": {
+				"rule": "FREQ=DAILY"
+			},
+			"expected": "FREQ=DAILY"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "interval_one_is_dropped",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=1"
+			},
+			"expected": "FREQ=DAILY"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "every_three_days",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3"
+			},
+			"expected": "FREQ=DAILY;INTERVAL=3"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "daily_interval_upper_bound",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=365"
+			},
+			"expected": "FREQ=DAILY;INTERVAL=365"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "daily_interval_above_bound",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=366"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "interval_zero",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=0"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "interval_negative",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=-2"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "interval_fraction",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=1.5"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_days_sorted_monday_first",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=SU,TH,MO"
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=MO,TH,SU"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_duplicate_days_collapse",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,MO,WE"
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=MO,WE"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "every_second_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+			},
+			"expected": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "part_order_is_free",
+			"input": {
+				"rule": "BYDAY=TU;INTERVAL=2;FREQ=WEEKLY"
+			},
+			"expected": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "lowercase_prefix_and_spaces",
+			"input": {
+				"rule": "  rrule:freq=weekly; interval=2 ;byday=mo, th "
+			},
+			"expected": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_interval_upper_bound",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=52;BYDAY=FR"
+			},
+			"expected": "FREQ=WEEKLY;INTERVAL=52;BYDAY=FR"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_interval_above_bound",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=53;BYDAY=FR"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_needs_days",
+			"input": {
+				"rule": "FREQ=WEEKLY"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_unknown_day",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,XX"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_ordinal_day_refused",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=2MO"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "weekly_empty_day",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_days_sorted_last_day_last",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-1,15,1"
+			},
+			"expected": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_duplicate_days_collapse",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=15,15"
+			},
+			"expected": "FREQ=MONTHLY;BYMONTHDAY=15"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "every_third_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1"
+			},
+			"expected": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_interval_upper_bound",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31"
+			},
+			"expected": "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31"
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_interval_above_bound",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=13;BYMONTHDAY=1"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_needs_days",
+			"input": {
+				"rule": "FREQ=MONTHLY"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_day_zero",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=0"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_day_32",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=32"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "monthly_only_minus_one_counts_from_the_end",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-2"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "byday_only_with_weekly",
+			"input": {
+				"rule": "FREQ=DAILY;BYDAY=MO"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "byday_not_with_monthly",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=1"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "bymonthday_only_with_monthly",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO;BYMONTHDAY=1"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "yearly_refused",
+			"input": {
+				"rule": "FREQ=YEARLY"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "hourly_refused",
+			"input": {
+				"rule": "FREQ=HOURLY"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "count_refused",
+			"input": {
+				"rule": "FREQ=DAILY;COUNT=5"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "until_refused",
+			"input": {
+				"rule": "FREQ=DAILY;UNTIL=20270101"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "week_start_refused",
+			"input": {
+				"rule": "FREQ=WEEKLY;WKST=SU;BYDAY=MO"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "repeated_part_refused",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2;INTERVAL=3"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "missing_freq",
+			"input": {
+				"rule": "INTERVAL=2"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "empty",
+			"input": {
+				"rule": ""
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "null",
+			"input": {
+				"rule": null
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "cron_is_not_a_rule",
+			"input": {
+				"rule": "0 8 * * 1"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "trailing_separator",
+			"input": {
+				"rule": "FREQ=DAILY;"
+			},
+			"expected": null
+		},
+		{
+			"fn": "normalizeScheduleRule",
+			"name": "longer_than_120_characters",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO,MO"
+			},
+			"expected": null
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "daily",
+			"input": {
+				"rule": "FREQ=DAILY",
+				"startDate": "2026-12-21",
+				"day": "2026-12-25"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "daily_without_start",
+			"input": {
+				"rule": "FREQ=DAILY",
+				"startDate": null,
+				"day": "2026-12-25"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_on_start",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-02-01",
+				"day": "2026-02-01"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_day_after",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-02-01",
+				"day": "2026-02-02"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_two_days_after",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-02-01",
+				"day": "2026-02-03"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_across_daylight_saving_due",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-03-27",
+				"day": "2026-03-29"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_across_daylight_saving_not_due",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-03-27",
+				"day": "2026-03-30"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_other_day_across_autumn_change",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2",
+				"startDate": "2026-10-24",
+				"day": "2026-10-26"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "interval_without_start_is_always_in_cycle",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": null,
+				"day": "2026-12-22"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "interval_with_unreadable_start_is_always_in_cycle",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-02-30",
+				"day": "2026-12-22"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_on_start",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-21"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_one_after",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-22"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_two_after",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-23"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_three_after",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-24"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_across_year_end",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2027-01-02"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_three_before_start",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-18"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_one_before_start",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-20"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "every_three_days_two_before_start",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"day": "2026-12-19"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "weekly_on_a_listed_day",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+				"startDate": null,
+				"day": "2026-02-18"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "weekly_on_another_day",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+				"startDate": null,
+				"day": "2026-02-17"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "weekly_sunday",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=SU",
+				"startDate": "2026-12-21",
+				"day": "2026-12-27"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "weekly_saturday_is_not_sunday",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=SU",
+				"startDate": "2026-12-21",
+				"day": "2026-12-26"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_start_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2026-12-21"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_skipped_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2026-12-28"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_next_turn_across_year_end",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2027-01-04"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_wrong_day_in_due_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2026-12-22"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_counts_weeks_from_monday_not_from_start_day",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU",
+				"startDate": "2026-12-23",
+				"day": "2026-12-27"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_monday_before_a_midweek_start_is_in_its_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU",
+				"startDate": "2026-12-23",
+				"day": "2026-12-21"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_sunday_start_belongs_to_the_week_ending_then",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-27",
+				"day": "2026-12-28"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_monday_after_sunday_start_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-27",
+				"day": "2027-01-04"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_two_weeks_before_start",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2026-12-07"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "second_week_one_week_before_start",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"day": "2026-12-14"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "fourth_week_due",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=4;BYDAY=TH",
+				"startDate": "2026-12-24",
+				"day": "2027-01-21"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "fourth_week_two_weeks_in",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=4;BYDAY=TH",
+				"startDate": "2026-12-24",
+				"day": "2027-01-07"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "weekly_interval_without_start",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": null,
+				"day": "2026-12-28"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_on_the_day",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=1,15",
+				"startDate": null,
+				"day": "2026-12-15"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_on_another_day",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=1,15",
+				"startDate": null,
+				"day": "2026-12-16"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_31_in_a_long_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=31",
+				"startDate": "2026-01-31",
+				"day": "2026-03-31"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_31_skips_a_short_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=31",
+				"startDate": "2026-01-31",
+				"day": "2026-04-30"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_last_day_of_february",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+				"startDate": "2026-01-31",
+				"day": "2026-02-28"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_last_day_in_a_leap_february",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+				"startDate": "2026-01-31",
+				"day": "2028-02-29"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_last_day_is_not_the_28th_in_a_leap_year",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+				"startDate": "2026-01-31",
+				"day": "2028-02-28"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "monthly_last_day_and_31_once_in_december",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=31,-1",
+				"startDate": null,
+				"day": "2026-12-31"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_in_the_start_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2026-11-01"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_next_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2026-12-01"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_two_months_on",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2027-01-01"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_three_months_on_across_year_end",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2027-02-01"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_three_months_before_start",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2026-08-01"
+			},
+			"expected": true
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "third_month_wrong_day_in_due_month",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+				"startDate": "2026-11-15",
+				"day": "2027-02-02"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "unreadable_rule_is_never_due",
+			"input": {
+				"rule": "FREQ=YEARLY",
+				"startDate": "2026-12-21",
+				"day": "2026-12-21"
+			},
+			"expected": false
+		},
+		{
+			"fn": "isScheduleDue",
+			"name": "unreadable_day_is_never_due",
+			"input": {
+				"rule": "FREQ=DAILY",
+				"startDate": "2026-12-21",
+				"day": "2026-13-01"
+			},
+			"expected": false
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "daily",
+			"input": {
+				"scheduleType": "daily",
+				"scheduleDays": null
+			},
+			"expected": "FREQ=DAILY"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "daily_ignores_days",
+			"input": {
+				"scheduleType": "daily",
+				"scheduleDays": [1, 2]
+			},
+			"expected": "FREQ=DAILY"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "every_other_day",
+			"input": {
+				"scheduleType": "every_other_day",
+				"scheduleDays": null
+			},
+			"expected": "FREQ=DAILY;INTERVAL=2"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "weekly",
+			"input": {
+				"scheduleType": "weekly",
+				"scheduleDays": [2]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=TU"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "specific_days",
+			"input": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [5, 1, 3]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "specific_days_sunday_last",
+			"input": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [0, 6]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=SA,SU"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "specific_days_duplicates",
+			"input": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [1, 1]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=MO"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "specific_days_drops_days_out_of_range",
+			"input": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [1, 7, -1]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=MO"
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "specific_days_without_days",
+			"input": {
+				"scheduleType": "specific_days",
+				"scheduleDays": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "weekly_with_null_days",
+			"input": {
+				"scheduleType": "weekly",
+				"scheduleDays": null
+			},
+			"expected": null
+		},
+		{
+			"fn": "scheduleRuleFromLegacy",
+			"name": "unknown_type",
+			"input": {
+				"scheduleType": "fortnightly",
+				"scheduleDays": [1]
+			},
+			"expected": null
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "daily",
+			"input": {
+				"rule": "FREQ=DAILY"
+			},
+			"expected": {
+				"scheduleType": "daily",
+				"scheduleDays": null
+			}
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "every_other_day",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=2"
+			},
+			"expected": {
+				"scheduleType": "every_other_day",
+				"scheduleDays": null
+			}
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "every_three_days_reads_as_daily",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3"
+			},
+			"expected": {
+				"scheduleType": "daily",
+				"scheduleDays": null
+			}
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "weekly_days_ascending_sunday_first",
+			"input": {
+				"rule": "FREQ=WEEKLY;BYDAY=MO,TH,SU"
+			},
+			"expected": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [0, 1, 4]
+			}
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "every_second_week_reads_as_every_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+			},
+			"expected": {
+				"scheduleType": "specific_days",
+				"scheduleDays": [1]
+			}
+		},
+		{
+			"fn": "legacyScheduleFromRule",
+			"name": "monthly_reads_as_daily",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=1"
+			},
+			"expected": {
+				"scheduleType": "daily",
+				"scheduleDays": null
+			}
+		},
+		{
+			"fn": "supplementScheduleRule",
+			"name": "rule_wins_over_legacy_fields",
+			"input": {
+				"scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"scheduleType": "specific_days",
+				"scheduleDays": [1]
+			},
+			"expected": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+		},
+		{
+			"fn": "supplementScheduleRule",
+			"name": "null_rule_reads_legacy_fields",
+			"input": {
+				"scheduleRule": null,
+				"scheduleType": "every_other_day",
+				"scheduleDays": null
+			},
+			"expected": "FREQ=DAILY;INTERVAL=2"
+		},
+		{
+			"fn": "supplementScheduleRule",
+			"name": "unreadable_rule_reads_legacy_fields",
+			"input": {
+				"scheduleRule": "FREQ=YEARLY;BYMONTH=1",
+				"scheduleType": "specific_days",
+				"scheduleDays": [3]
+			},
+			"expected": "FREQ=WEEKLY;BYDAY=WE"
+		},
+		{
+			"fn": "supplementScheduleRule",
+			"name": "empty_rule_reads_legacy_fields",
+			"input": {
+				"scheduleRule": "",
+				"scheduleType": "daily",
+				"scheduleDays": null
+			},
+			"expected": "FREQ=DAILY"
+		},
+		{
+			"fn": "supplementScheduleRule",
+			"name": "nothing_usable",
+			"input": {
+				"scheduleRule": null,
+				"scheduleType": "specific_days",
+				"scheduleDays": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "daily_is_the_day_itself",
+			"input": {
+				"rule": "FREQ=DAILY",
+				"startDate": null,
+				"from": "2026-12-21"
+			},
+			"expected": "2026-12-21"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "from_is_included",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"from": "2026-12-21"
+			},
+			"expected": "2026-12-21"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "second_week_skips_a_week",
+			"input": {
+				"rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+				"startDate": "2026-12-21",
+				"from": "2026-12-22"
+			},
+			"expected": "2027-01-04"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "every_three_days",
+			"input": {
+				"rule": "FREQ=DAILY;INTERVAL=3",
+				"startDate": "2026-12-21",
+				"from": "2026-12-22"
+			},
+			"expected": "2026-12-24"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "monthly_last_day",
+			"input": {
+				"rule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+				"startDate": null,
+				"from": "2027-02-01"
+			},
+			"expected": "2027-02-28"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "yearly_turn_is_inside_the_horizon",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=10",
+				"startDate": "2026-12-10",
+				"from": "2026-12-11"
+			},
+			"expected": "2027-12-10"
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "a_day_that_never_comes",
+			"input": {
+				"rule": "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=30",
+				"startDate": "2026-02-10",
+				"from": "2026-12-21"
+			},
+			"expected": null
+		},
+		{
+			"fn": "nextScheduleDay",
+			"name": "unreadable_rule",
+			"input": {
+				"rule": "FREQ=YEARLY",
+				"startDate": null,
+				"from": "2026-12-21"
+			},
+			"expected": null
+		}
+	]
+}

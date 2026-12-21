@@ -1765,6 +1765,66 @@ struct RepositoryTests {
         #expect(updated.ingredients.first?.food.ingredientsText == "200 mg")
     }
 
+    @Test("A supplement keeps its schedule rule through edits of other fields and of its ingredients")
+    func supplementKeepsItsScheduleRule() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.supplementRepository
+
+        let created = try await repo.createSupplement(SupplementCreate(
+            name: "Magnesium", scheduleType: .specificDays, scheduleDays: [1],
+            scheduleStartDate: "2026-12-21", scheduleRule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", ingredients: []
+        ))
+        #expect(created.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
+
+        let inline = SupplementIngredientInput(
+            foodId: nil,
+            food: SupplementBackingFoodInput(
+                name: "Magnesium citrate", servingSize: 1, servingUnit: "g",
+                calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, ingredientsText: "300 mg"
+            ),
+            servings: 1,
+            sortOrder: 0
+        )
+        _ = try await repo.updateSupplement(
+            id: created.id, SupplementUpdate(name: "Magnesium 2", ingredients: [inline])
+        )
+        let renamed = try #require(repo.supplements().first)
+        #expect(renamed.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
+        #expect(renamed.scheduleStartDate == "2026-12-21")
+        #expect(renamed.ingredients.count == 1)
+
+        _ = try await repo.updateSupplement(id: created.id, SupplementUpdate(
+            scheduleType: .daily, scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=1"
+        ))
+        let changed = try #require(repo.supplements().first)
+        #expect(changed.scheduleRule == "FREQ=MONTHLY;BYMONTHDAY=1")
+        #expect(changed.scheduleType == .daily)
+        #expect(changed.ingredients.count == 1)
+    }
+
+    @Test("The local checklist lists a supplement on the days its rule is due")
+    func localChecklistFollowsTheRule() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        let repo = harness.supplementRepository
+        _ = try await repo.createSupplement(SupplementCreate(
+            name: "Every other day", scheduleType: .everyOtherDay, scheduleStartDate: "2026-06-02",
+            scheduleRule: "FREQ=DAILY;INTERVAL=2", ingredients: []
+        ))
+        _ = try await repo.createSupplement(SupplementCreate(
+            name: "Monthly", scheduleType: .daily, scheduleRule: "FREQ=MONTHLY;BYMONTHDAY=-1", ingredients: []
+        ))
+
+        let names = ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-30"].map { day in
+            repo.localChecklist(date: day).map(\.supplement.name).sorted()
+        }
+        #expect(names == [
+            [],
+            ["Every other day"],
+            [],
+            ["Every other day", "Monthly"],
+        ])
+    }
+
     // MARK: Reminders
 
     @Test("Drained reminder create replaces the temp row with the server record")

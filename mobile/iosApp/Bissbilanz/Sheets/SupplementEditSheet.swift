@@ -9,8 +9,7 @@ struct SupplementEditSheet: View {
     let onSaved: (Supplement) -> Void
 
     @State private var name = ""
-    @State private var scheduleType: ScheduleType = .daily
-    @State private var scheduleDays: Set<Int> = []
+    @State private var schedule = SupplementScheduleDraft(today: DateFormatting.today)
     @State private var timeOfDay = "anytime"
     @State private var reminderTimes: [String] = []
     @State private var notificationsAuthorized = true
@@ -53,11 +52,7 @@ struct SupplementEditSheet: View {
                 LedgerToggleRow(L10n.active, isOn: $isActive)
                     .ledgerListRow()
 
-                SupplementScheduleFields(
-                    scheduleType: $scheduleType,
-                    scheduleDays: $scheduleDays,
-                    timeOfDay: $timeOfDay
-                )
+                SupplementScheduleFields(schedule: $schedule, timeOfDay: $timeOfDay)
                 SupplementReminderFields(
                     reminderTimes: $reminderTimes,
                     notificationsAuthorized: $notificationsAuthorized,
@@ -97,8 +92,7 @@ struct SupplementEditSheet: View {
     private var isValid: Bool {
         SupplementFormValidator.isValid(
             name: name,
-            scheduleType: scheduleType,
-            scheduleDays: scheduleDays,
+            schedule: schedule,
             ingredients: ingredientRows.map { row in
                 SupplementFormValidator.Ingredient(
                     name: row.name,
@@ -132,8 +126,7 @@ struct SupplementEditSheet: View {
     private func prefill() {
         guard let s = existingSupplement else { return }
         name = s.name
-        scheduleType = s.scheduleType
-        scheduleDays = Set(s.scheduleDays ?? [])
+        schedule = SupplementScheduleDraft(supplement: s, today: DateFormatting.today)
         timeOfDay = s.timeOfDay ?? "anytime"
         reminderTimes = s.reminderTimes ?? []
         isActive = s.isActive
@@ -156,6 +149,10 @@ struct SupplementEditSheet: View {
     }
 
     private func save() async {
+        guard let legacy = schedule.legacySchedule else {
+            errorMessage = L10n.supplementDaysRequired
+            return
+        }
         isSaving = true
         errorMessage = nil
 
@@ -189,8 +186,10 @@ struct SupplementEditSheet: View {
             if let existing = existingSupplement {
                 let update = SupplementUpdate(
                     name: name,
-                    scheduleType: scheduleType,
-                    scheduleDays: scheduleDays.isEmpty ? nil : Array(scheduleDays).sorted(),
+                    scheduleType: legacy.scheduleType,
+                    scheduleDays: legacy.scheduleDays,
+                    scheduleStartDate: schedule.scheduleStartDate,
+                    scheduleRule: schedule.ruleText,
                     isActive: isActive,
                     timeOfDay: timeOfDay,
                     reminderTimes: storedReminderTimes,
@@ -200,8 +199,10 @@ struct SupplementEditSheet: View {
             } else {
                 let create = SupplementCreate(
                     name: name,
-                    scheduleType: scheduleType,
-                    scheduleDays: scheduleDays.isEmpty ? nil : Array(scheduleDays).sorted(),
+                    scheduleType: legacy.scheduleType,
+                    scheduleDays: legacy.scheduleDays,
+                    scheduleStartDate: schedule.scheduleStartDate,
+                    scheduleRule: schedule.ruleText,
                     isActive: isActive,
                     timeOfDay: timeOfDay,
                     reminderTimes: storedReminderTimes,
@@ -216,75 +217,6 @@ struct SupplementEditSheet: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
-    }
-}
-
-// MARK: - Schedule
-
-/// How often (and on which weekdays) and at what time of day.
-private struct SupplementScheduleFields: View {
-    @Binding var scheduleType: ScheduleType
-    @Binding var scheduleDays: Set<Int>
-    @Binding var timeOfDay: String
-
-    private static let scheduleTypes: [ScheduleType] = [.daily, .everyOtherDay, .weekly, .specificDays]
-    private static let timesOfDay = ["morning", "noon", "evening", "anytime"]
-
-    private static func scheduleLabel(_ type: ScheduleType) -> String {
-        switch type {
-        case .daily: L10n.daily
-        case .everyOtherDay: L10n.everyOtherDay
-        case .weekly: L10n.weekly
-        case .specificDays: L10n.custom
-        }
-    }
-
-    private static func timeOfDayLabel(_ time: String) -> String {
-        switch time {
-        case "morning": L10n.morning
-        case "noon": L10n.noon
-        case "evening": L10n.evening
-        default: L10n.anytime
-        }
-    }
-
-    var body: some View {
-        LedgerSectionHeader(L10n.schedule)
-            .ledgerBlockRow(top: 26)
-        LedgerChoiceRow(
-            L10n.type,
-            selection: $scheduleType,
-            options: Self.scheduleTypes,
-            title: { Self.scheduleLabel($0) }
-        )
-        .ledgerListRow()
-        if SupplementFormValidator.requiresScheduleDays(scheduleType) {
-            SupplementWeekdayPicker(scheduleDays: $scheduleDays)
-                .padding(.vertical, 10)
-                .ledgerListRow()
-        }
-        LedgerChoiceRow(
-            L10n.timeOfDay,
-            selection: $timeOfDay,
-            options: Self.timesOfDay,
-            title: { Self.timeOfDayLabel($0) }
-        )
-        .ledgerListRow()
-    }
-}
-
-/// The shared weekday picker (picked days solid ink); a destructive line
-/// when none is chosen.
-private struct SupplementWeekdayPicker: View {
-    @Binding var scheduleDays: Set<Int>
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LedgerWeekdayPicker(selection: $scheduleDays, labels: L10n.supplementWeekdays)
-            if scheduleDays.isEmpty {
-                LedgerFormNote(L10n.supplementDaysRequired, tint: Ledger.destructive)
-            }
-        }
     }
 }
 

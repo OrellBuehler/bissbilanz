@@ -10,6 +10,7 @@
 			id: string;
 			name: string;
 			timeOfDay: string | null;
+			scheduleRule?: string | null;
 			scheduleType?: string;
 			scheduleDays?: number[] | null;
 			ingredients?: { foodId: string; food: { name: string; ingredientsText?: string | null } }[];

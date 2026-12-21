@@ -1,4 +1,10 @@
 import * as m from '$lib/paraglide/messages';
+import {
+	SCHEDULE_LAST_DAY,
+	supplementScheduleRule,
+	type ScheduledSupplement,
+	type ScheduleRule
+} from '$lib/utils/supplement-schedule';
 
 const DAY_LABELS = [
 	m.supplements_day_sun,
@@ -10,24 +16,78 @@ const DAY_LABELS = [
 	m.supplements_day_sat
 ];
 
-/** "Daily", "Every other day", "Mon, Thu" in the app language. */
-export function scheduleLabel(scheduleType: string, scheduleDays: number[] | null): string {
-	switch (scheduleType) {
+const mondayFirst = (a: number, b: number) => ((a + 6) % 7) - ((b + 6) % 7);
+
+/** "Mon, Thu": the weekdays, Monday first. */
+function weekdayList(weekdays: number[]): string {
+	return [...weekdays]
+		.sort(mondayFirst)
+		.map((d) => DAY_LABELS[d]?.() ?? '')
+		.join(', ');
+}
+
+/** "1, 15, last day" / "1., 15., letzten Tag": the days of the month, the last day at the end. */
+function monthDayList(monthDays: number[]): string {
+	const lastDayLast = (d: number) => (d === SCHEDULE_LAST_DAY ? 32 : d);
+	return [...monthDays]
+		.sort((a, b) => lastDayLast(a) - lastDayLast(b))
+		.map((d) =>
+			d === SCHEDULE_LAST_DAY
+				? m.ledger_day_schedule_month_day_last()
+				: m.ledger_day_schedule_month_day({ day: String(d) })
+		)
+		.join(', ');
+}
+
+/**
+ * A schedule in words, in the app language: "Daily", "Every other day", "Every 3 days",
+ * "Mon, Thu", "Every other week: Mon, Thu", "Monthly on day 1, 15", "Every 3 months on the last day".
+ * The mobile apps use the same wordings (keys `ledger_day_schedule_*` and `supplements_*`).
+ */
+export function scheduleRuleLabel(rule: ScheduleRule | null): string {
+	if (!rule) return '';
+	const n = String(rule.interval);
+	switch (rule.freq) {
 		case 'daily':
-			return m.supplements_schedule_daily();
-		case 'every_other_day':
-			return m.supplements_schedule_every_other_day();
-		case 'weekly':
-		case 'specific_days':
-			if (!scheduleDays || scheduleDays.length === 0) return m.supplements_schedule_specific_days();
-			// Monday first, as the week is shown everywhere else.
-			return [...scheduleDays]
-				.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-				.map((d) => DAY_LABELS[d]?.() ?? '')
-				.join(', ');
-		default:
-			return '';
+			if (rule.interval === 1) return m.supplements_schedule_daily();
+			if (rule.interval === 2) return m.supplements_schedule_every_other_day();
+			return m.ledger_day_schedule_every_n_days({ n });
+		case 'weekly': {
+			const days = weekdayList(rule.weekdays);
+			if (rule.interval === 1) return days;
+			if (rule.interval === 2) return m.ledger_day_schedule_every_other_week({ days });
+			return m.ledger_day_schedule_every_n_weeks({ n, days });
+		}
+		case 'monthly': {
+			const days = monthDayList(rule.monthDays);
+			const lastOnly = rule.monthDays.length === 1 && rule.monthDays[0] === SCHEDULE_LAST_DAY;
+			if (rule.interval === 1) {
+				return lastOnly
+					? m.ledger_day_schedule_monthly_last()
+					: m.ledger_day_schedule_monthly({ days });
+			}
+			if (rule.interval === 2) {
+				return lastOnly
+					? m.ledger_day_schedule_every_other_month_last()
+					: m.ledger_day_schedule_every_other_month({ days });
+			}
+			return lastOnly
+				? m.ledger_day_schedule_every_n_months_last({ n })
+				: m.ledger_day_schedule_every_n_months({ n, days });
+		}
 	}
+}
+
+/**
+ * The label of a supplement's schedule: its recurrence rule when it has one, else the legacy
+ * fields. A weekly schedule with no days (unreadable) says "Specific days"; anything else unknown is empty.
+ */
+export function scheduleLabel(supplement: ScheduledSupplement): string {
+	const rule = supplementScheduleRule(supplement);
+	if (rule) return scheduleRuleLabel(rule);
+	return supplement.scheduleType === 'weekly' || supplement.scheduleType === 'specific_days'
+		? m.supplements_schedule_specific_days()
+		: '';
 }
 
 /** "Morning", "Noon", "Evening"; null for anytime. */

@@ -824,6 +824,115 @@ class LocalDataMigratorTest {
         }
 
     @Test
+    fun migrateUploadsTheSupplementScheduleRuleInItsCanonicalForm() =
+        runTest {
+            insertSupplement(
+                supplement(
+                    "temp_supp-1",
+                    foodId = "temp_food-a",
+                    scheduleType = Supplement.ScheduleType.specific_days,
+                    scheduleDays = listOf(1, 4),
+                    scheduleStartDate = "2026-12-07",
+                    scheduleRule = " rrule:freq=weekly;interval=2;byday=th,mo,mo ",
+                ),
+            )
+            val captures = stubHappyApi()
+
+            migrator.migrate()
+
+            val create = captures.supplementCreates.single()
+            assertEquals("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", create.scheduleRule)
+            assertEquals(SupplementCreate.ScheduleType.specific_days, create.scheduleType)
+            assertEquals(listOf(1, 4), create.scheduleDays)
+            assertEquals("2026-12-07", create.scheduleStartDate)
+        }
+
+    @Test
+    fun migrateLeavesOutAScheduleRuleTheServerWouldRefuse() =
+        runTest {
+            val unreadable =
+                listOf(
+                    "FREQ=YEARLY",
+                    "FREQ=WEEKLY",
+                    "FREQ=MONTHLY;INTERVAL=13;BYMONTHDAY=1",
+                    "FREQ=MONTHLY;BYMONTHDAY=32",
+                    "FREQ=DAILY;COUNT=3",
+                    "",
+                )
+            unreadable.forEachIndexed { index, rule ->
+                insertSupplement(supplement("temp_supp-$index", foodId = "temp_food-a", scheduleRule = rule))
+            }
+            val captures = stubHappyApi()
+
+            migrator.migrate()
+
+            assertEquals(unreadable.size, captures.supplementCreates.size)
+            assertTrue(captures.supplementCreates.all { it.scheduleRule == null })
+            assertTrue(captures.supplementCreates.all { it.scheduleType == SupplementCreate.ScheduleType.daily })
+        }
+
+    @Test
+    fun migrateUploadsASupplementWithoutARuleWithoutOne() =
+        runTest {
+            insertSupplement(supplement("temp_supp-1", foodId = "temp_food-a", scheduleType = Supplement.ScheduleType.every_other_day))
+            val captures = stubHappyApi()
+
+            migrator.migrate()
+
+            val create = captures.supplementCreates.single()
+            assertNull(create.scheduleRule)
+            assertEquals(SupplementCreate.ScheduleType.every_other_day, create.scheduleType)
+        }
+
+    @Test
+    fun migrateUploadsTheSupplementReminderTimes() =
+        runTest {
+            insertSupplement(supplement("temp_supp-1", foodId = "temp_food-a", reminderTimes = listOf("20:30", "08:00")))
+            val captures = stubHappyApi()
+
+            migrator.migrate()
+
+            assertEquals(listOf("08:00", "20:30"), captures.supplementCreates.single().reminderTimes)
+        }
+
+    @Test
+    fun migrateSendsOnlyReminderTimesTheServerAccepts() =
+        runTest {
+            insertSupplement(
+                supplement(
+                    "temp_supp-1",
+                    foodId = "temp_food-a",
+                    reminderTimes = listOf("9:00", "24:00", "08:60", "21:00", "21:00", "07:15", "noon"),
+                ),
+            )
+            insertSupplement(supplement("temp_supp-2", foodId = "temp_food-a", reminderTimes = listOf("25:00", "x")))
+            insertSupplement(supplement("temp_supp-3", foodId = "temp_food-a", reminderTimes = emptyList()))
+            insertSupplement(supplement("temp_supp-4", foodId = "temp_food-a"))
+            insertSupplement(
+                supplement(
+                    "temp_supp-5",
+                    foodId = "temp_food-a",
+                    reminderTimes = listOf("01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00"),
+                ),
+            )
+            val captures = stubHappyApi()
+
+            migrator.migrate()
+
+            val byRequest = captures.supplementCreates.map { it.reminderTimes }
+            assertEquals(
+                setOf(
+                    listOf("07:15", "21:00"),
+                    null,
+                    listOf("01:00", "02:00", "03:00", "04:00", "05:00", "06:00"),
+                ),
+                byRequest.toSet(),
+            )
+            assertEquals(5, byRequest.size)
+            assertEquals(3, byRequest.count { it == null })
+        }
+
+    @Test
     fun locallyCreatedRecipeCarriesPerServingMacrosBeforeMigration() =
         runTest {
             val foodRepo =
@@ -1394,13 +1503,20 @@ class LocalDataMigratorTest {
     private fun supplement(
         id: String,
         foodId: String,
+        scheduleType: Supplement.ScheduleType = Supplement.ScheduleType.daily,
+        scheduleDays: List<Int>? = null,
+        scheduleStartDate: String? = null,
+        scheduleRule: String? = null,
+        reminderTimes: List<String>? = null,
     ) = Supplement(
         id = id,
         userId = "user-1",
         name = "Supp",
-        scheduleType = Supplement.ScheduleType.daily,
-        scheduleDays = null,
-        scheduleStartDate = null,
+        scheduleType = scheduleType,
+        scheduleDays = scheduleDays,
+        scheduleStartDate = scheduleStartDate,
+        scheduleRule = scheduleRule,
+        reminderTimes = reminderTimes,
         isActive = true,
         sortOrder = 0,
         timeOfDay = null,

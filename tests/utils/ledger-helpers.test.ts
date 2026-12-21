@@ -126,11 +126,13 @@ describe('labels', () => {
 	});
 
 	test('supplement schedules list the days Monday first', () => {
-		expect(scheduleLabel('daily', null)).toBe('Daily');
-		expect(scheduleLabel('every_other_day', null)).not.toBe('');
-		expect(scheduleLabel('specific_days', [0, 1, 3])).toMatch(/^Mon, Wed, Sun$/);
-		expect(scheduleLabel('weekly', [])).not.toBe('');
-		expect(scheduleLabel('unknown', null)).toBe('');
+		const label = (scheduleType: string, scheduleDays: number[] | null) =>
+			scheduleLabel({ scheduleType, scheduleDays });
+		expect(label('daily', null)).toBe('Daily');
+		expect(label('every_other_day', null)).not.toBe('');
+		expect(label('specific_days', [0, 1, 3])).toMatch(/^Mon, Wed, Sun$/);
+		expect(label('weekly', [])).not.toBe('');
+		expect(label('unknown', null)).toBe('');
 	});
 
 	test('supplement time of day, dosage and ingredients', () => {

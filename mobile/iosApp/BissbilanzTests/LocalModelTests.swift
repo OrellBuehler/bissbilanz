@@ -193,6 +193,8 @@ struct LocalModelTests {
             "name": "Vitamin D",
             "scheduleType": "specific_days",
             "scheduleDays": [1, 3, 5],
+            "scheduleRule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR",
+            "scheduleStartDate": "2026-12-21",
             "isActive": true,
             "sortOrder": 2,
             "timeOfDay": "morning",
@@ -228,6 +230,8 @@ struct LocalModelTests {
         #expect(local.sortOrder == 2)
         #expect(restored.scheduleType == .specificDays)
         #expect(restored.scheduleDays == [1, 3, 5])
+        #expect(restored.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR")
+        #expect(restored.scheduleStartDate == "2026-12-21")
         #expect(restored.timeOfDay == "morning")
         #expect(restored.ingredients.first?.food.ingredientsText == "4000 IU")
     }

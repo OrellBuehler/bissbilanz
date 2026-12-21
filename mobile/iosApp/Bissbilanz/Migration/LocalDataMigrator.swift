@@ -526,9 +526,11 @@ final class LocalDataMigrator {
                 scheduleType: supplement.scheduleType,
                 scheduleDays: supplement.scheduleDays,
                 scheduleStartDate: supplement.scheduleStartDate,
+                scheduleRule: ScheduleRule.normalize(supplement.scheduleRule),
                 isActive: supplement.isActive,
                 sortOrder: supplement.sortOrder,
                 timeOfDay: supplement.timeOfDay,
+                reminderTimes: supplement.reminderTimes,
                 ingredients: supplement.ingredients.map { ingredient in
                     if LocalStore.isTempId(ingredient.foodId) {
                         // Local-only backing food (the Local-mode supplement

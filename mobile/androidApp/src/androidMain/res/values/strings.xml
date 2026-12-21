@@ -1066,9 +1066,7 @@
     <string name="supplement_edit_add_title">Add Supplement</string>
     <string name="supplement_edit_active">Active</string>
     <string name="supplement_edit_schedule">Schedule</string>
-    <string name="supplement_edit_frequency">Frequency</string>
     <string name="supplement_edit_daily">Daily</string>
-    <string name="supplement_edit_every_2_days">Every 2d</string>
     <string name="supplement_edit_time_of_day">Time of day</string>
     <string name="supplement_edit_ingredient_number">Ingredient %1$d</string>
     <string name="supplement_edit_ingredient_name">Name</string>
@@ -1477,8 +1475,6 @@
     <string name="fasting_discard_description">The fast is dropped completely — no history entry, no fasting day, nothing synced.</string>
 
     <!-- Supplements: weekly and custom-day schedules -->
-    <string name="supplement_edit_weekly">Weekly</string>
-    <string name="supplement_edit_specific_days">Custom days</string>
     <string name="supplement_edit_days">Days</string>
     <string name="supplement_edit_days_required">Pick at least one day.</string>
     <string name="supplement_schedule_every_other_day">Every other day</string>
@@ -1490,6 +1486,37 @@
     <string name="supplement_day_thu">Thu</string>
     <string name="supplement_day_fri">Fri</string>
     <string name="supplement_day_sat">Sat</string>
+
+    <!-- Supplements: recurrence rule (every N days, weeks or months) -->
+    <string name="supplement_schedule_repeats">Repeats</string>
+    <string name="supplement_schedule_frequency_daily">Days</string>
+    <string name="supplement_schedule_frequency_weekly">Weeks</string>
+    <string name="supplement_schedule_frequency_monthly">Months</string>
+    <string name="supplement_schedule_every">Every</string>
+    <string name="supplement_schedule_unit_day">day</string>
+    <string name="supplement_schedule_unit_days">days</string>
+    <string name="supplement_schedule_unit_week">week</string>
+    <string name="supplement_schedule_unit_weeks">weeks</string>
+    <string name="supplement_schedule_unit_month">month</string>
+    <string name="supplement_schedule_unit_months">months</string>
+    <string name="supplement_schedule_month_days">Days of the month</string>
+    <string name="supplement_schedule_last_day">Last day</string>
+    <string name="supplement_schedule_short_months">Months without this day are skipped.</string>
+    <string name="supplement_schedule_starting">Starting</string>
+    <string name="supplement_schedule_start_hint">Counting starts from this date.</string>
+    <string name="supplement_schedule_next">Next dose: %1$s</string>
+    <string name="supplement_schedule_no_next">Not due in the next 400 days</string>
+    <string name="supplement_schedule_every_n_days">Every %1$d days</string>
+    <string name="supplement_schedule_every_other_week">Every other week: %1$s</string>
+    <string name="supplement_schedule_every_n_weeks">Every %1$d weeks: %2$s</string>
+    <string name="supplement_schedule_monthly">Monthly on day %1$s</string>
+    <string name="supplement_schedule_monthly_last">Monthly on the last day</string>
+    <string name="supplement_schedule_every_other_month">Every other month on day %1$s</string>
+    <string name="supplement_schedule_every_other_month_last">Every other month on the last day</string>
+    <string name="supplement_schedule_every_n_months">Every %1$d months on day %2$s</string>
+    <string name="supplement_schedule_every_n_months_last">Every %1$d months on the last day</string>
+    <string name="supplement_schedule_month_day">%1$d</string>
+    <string name="supplement_schedule_month_day_last">last day</string>
 
     <!-- Settings: in-app language -->
     <string name="settings_language">Language</string>

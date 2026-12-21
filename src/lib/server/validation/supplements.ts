@@ -1,6 +1,11 @@
 import 'zod-openapi';
 import { z } from 'zod';
 import { scheduleTypeValues } from '../../supplement-units';
+import {
+	SCHEDULE_RULE_MAX_LENGTH,
+	normalizeScheduleRule,
+	parseScheduleRule
+} from '../../utils/supplement-schedule';
 import { foodCreateSchema } from './foods';
 
 // An ingredient either references an existing food (foodId) or creates a new one (food)
@@ -37,6 +42,22 @@ const reminderTimesSchema = z
 /** Calendar date backing a Postgres `date` column; unvalidated strings 500 on insert. */
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 
+export const SCHEDULE_RULE_GRAMMAR =
+	'FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1';
+
+export const SCHEDULE_RULE_DESCRIPTION = `Recurrence rule, a subset of the iCalendar RRULE (RFC 5545), anchored at scheduleStartDate: ${SCHEDULE_RULE_GRAMMAR}. A month without the chosen day (the 31st in April) is skipped. COUNT, UNTIL, WKST, BYMONTH and every other part are refused. Read leniently (case, an RRULE: prefix, part order) and stored and returned in canonical form. When given, it decides the schedule, and scheduleType and scheduleDays are set to the nearest legacy approximation whatever is sent alongside; prefer it over scheduleType.`;
+
+const SCHEDULE_RULE_MESSAGE = `scheduleRule must be an iCalendar RRULE: ${SCHEDULE_RULE_GRAMMAR}`;
+
+export const scheduleRuleSchema = z
+	.string()
+	.max(SCHEDULE_RULE_MAX_LENGTH, SCHEDULE_RULE_MESSAGE)
+	.refine((value) => parseScheduleRule(value) !== null, { message: SCHEDULE_RULE_MESSAGE })
+	.transform((value) => normalizeScheduleRule(value) as string)
+	.nullable()
+	.optional()
+	.meta({ description: SCHEDULE_RULE_DESCRIPTION });
+
 const timeOfDaySchema = z
 	.enum(['morning', 'noon', 'evening', 'anytime'])
 	.transform((value) => (value === 'anytime' ? null : value))
@@ -46,9 +67,13 @@ const timeOfDaySchema = z
 export const supplementCreateSchema = z
 	.object({
 		name: z.string().min(1).max(200),
-		scheduleType: z.enum(scheduleTypeValues),
+		scheduleType: z.enum(scheduleTypeValues).optional().meta({
+			description:
+				'Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).'
+		}),
 		scheduleDays: z.array(z.coerce.number().int().min(0).max(6)).optional().nullable(),
 		scheduleStartDate: dateStringSchema.optional().nullable(),
+		scheduleRule: scheduleRuleSchema,
 		isActive: z.coerce.boolean().optional(),
 		sortOrder: z.coerce.number().int().optional(),
 		timeOfDay: timeOfDaySchema,
@@ -56,15 +81,27 @@ export const supplementCreateSchema = z
 		ingredients: z.array(ingredientSchema).min(1).max(50)
 	})
 	.meta({ id: 'SupplementCreate' })
-	.refine(
-		(data) => {
-			if (data.scheduleType === 'weekly' || data.scheduleType === 'specific_days') {
-				return data.scheduleDays && data.scheduleDays.length > 0;
-			}
-			return true;
-		},
-		{ message: 'scheduleDays required for weekly/specific_days schedules', path: ['scheduleDays'] }
-	);
+	.superRefine((data, ctx) => {
+		const hasRule = (data.scheduleRule ?? null) !== null;
+		if (!hasRule && data.scheduleType === undefined) {
+			ctx.addIssue({
+				code: 'custom',
+				message: 'scheduleRule or scheduleType is required',
+				path: ['scheduleRule']
+			});
+		}
+		if (
+			!hasRule &&
+			(data.scheduleType === 'weekly' || data.scheduleType === 'specific_days') &&
+			!(data.scheduleDays && data.scheduleDays.length > 0)
+		) {
+			ctx.addIssue({
+				code: 'custom',
+				message: 'scheduleDays required for weekly/specific_days schedules',
+				path: ['scheduleDays']
+			});
+		}
+	});
 
 export const supplementUpdateSchema = z
 	.object({
@@ -72,6 +109,7 @@ export const supplementUpdateSchema = z
 		scheduleType: z.enum(scheduleTypeValues).optional(),
 		scheduleDays: z.array(z.coerce.number().int().min(0).max(6)).optional().nullable(),
 		scheduleStartDate: dateStringSchema.optional().nullable(),
+		scheduleRule: scheduleRuleSchema,
 		isActive: z.coerce.boolean().optional(),
 		sortOrder: z.coerce.number().int().optional(),
 		timeOfDay: timeOfDaySchema,

@@ -202,10 +202,7 @@
 						{#each notDue as supplement (supplement.id)}
 							<LedgerRow
 								label={supplement.name}
-								caption={[
-									scheduleLabel(supplement.scheduleType, supplement.scheduleDays),
-									timeOfDayLabel(supplement.timeOfDay)
-								]
+								caption={[scheduleLabel(supplement), timeOfDayLabel(supplement.timeOfDay)]
 									.filter(Boolean)
 									.join(' · ')}
 								labelSize="body"
@@ -233,10 +230,7 @@
 						{#each inactive as supplement (supplement.id)}
 							<LedgerRow
 								label={supplement.name}
-								caption={[
-									scheduleLabel(supplement.scheduleType, supplement.scheduleDays),
-									timeOfDayLabel(supplement.timeOfDay)
-								]
+								caption={[scheduleLabel(supplement), timeOfDayLabel(supplement.timeOfDay)]
 									.filter(Boolean)
 									.join(' · ')}
 								labelSize="body"

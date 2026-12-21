@@ -1074,6 +1074,7 @@ final class SyncManager {
                 scheduleType: edited.scheduleType,
                 scheduleDays: edited.scheduleDays,
                 scheduleStartDate: edited.scheduleStartDate,
+                scheduleRule: edited.scheduleRule,
                 isActive: edited.isActive,
                 sortOrder: edited.sortOrder,
                 timeOfDay: edited.timeOfDay,

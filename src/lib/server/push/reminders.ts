@@ -1,4 +1,4 @@
-import { isSupplementDue } from '$lib/utils/supplements';
+import { isSupplementScheduledOn } from '$lib/utils/supplement-schedule';
 import type { ScheduleType } from '$lib/supplement-units';
 import type { ReminderKind } from '$lib/server/schema';
 
@@ -6,6 +6,7 @@ export type ReminderSupplement = {
 	id: string;
 	name: string;
 	reminderTimes: string[] | null;
+	scheduleRule: string | null;
 	scheduleType: ScheduleType;
 	scheduleDays: number[] | null;
 	scheduleStartDate: string | null;
@@ -66,8 +67,6 @@ export const dueReminders = ({
 }: DueRemindersInput): ReminderSupplement[] => {
 	const clock = localClock(now, timeZone);
 	const logged = new Set(loggedSupplementIds);
-	const [year, month, day] = clock.date.split('-').map(Number);
-	const localDate = new Date(year, month - 1, day);
 
 	return supplements.filter((supplement) => {
 		if (!supplement.reminderTimes?.includes(clock.time)) return false;
@@ -80,12 +79,7 @@ export const dueReminders = ({
 			if (sent.date === clock.date && sent.time === clock.time) return false;
 			if (supplement.lastRemindedAt >= clock.minuteStart) return false;
 		}
-		return isSupplementDue(
-			supplement.scheduleType,
-			supplement.scheduleDays,
-			supplement.scheduleStartDate,
-			localDate
-		);
+		return isSupplementScheduledOn(supplement, clock.date);
 	});
 };
 
