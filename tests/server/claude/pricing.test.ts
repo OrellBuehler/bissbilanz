@@ -19,7 +19,9 @@ const usage = {
 describe('priceUsage', () => {
 	test.each([
 		['claude-fable-5-2', 8 + 40 + 10 + 0.2],
+		['claude-opus-5-6', 4 + 20 + 5 + 0.2],
 		['claude-opus-5-5', 4 + 20 + 5 + 0.2],
+		['claude-sonnet-5-6', 2 + 10 + 2.5 + 0.1],
 		['claude-sonnet-5-5', 2 + 10 + 2.5 + 0.1],
 		['claude-haiku-5-5', 0.5 + 2.5 + 0.625 + 0.05],
 		['claude-fable-5-1', 10 + 50 + 12.5 + 0.25]

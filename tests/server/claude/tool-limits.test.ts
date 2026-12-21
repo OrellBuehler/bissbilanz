@@ -31,7 +31,8 @@ const UNSUPPORTED = [
 	'minLength',
 	'maxLength',
 	'maxItems',
-	'$ref'
+	'$ref',
+	'nullable'
 ];
 
 type Schema = Record<string, unknown>;

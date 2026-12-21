@@ -533,6 +533,31 @@ describe('limits', () => {
 		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_incomplete');
 	});
 
+	test('discards a reply that broke a tool schema and re-sends the request', async () => {
+		h.callClaude
+			.mockResolvedValueOnce(
+				response('schema_enforcement_failed', [toolUse('toolu_x', 'complete_ai_task')])
+			)
+			.mockResolvedValueOnce(response('tool_use', [toolUse('toolu_c', 'complete_ai_task')]));
+		h.runTaskTool.mockResolvedValue({ content: '{}', isError: false, outcome: 'completed' });
+		await processTask(TASK_ID, options());
+		const [first, second] = h.callClaude.mock.calls.map((call) => call[0].params.messages);
+		expect(second).toEqual(first);
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.runTaskTool).toHaveBeenCalledTimes(1);
+		expect(h.dismissRun).not.toHaveBeenCalled();
+	});
+
+	test('gives up when the re-sent request breaks the schema again', async () => {
+		h.callClaude.mockResolvedValue(
+			response('schema_enforcement_failed', [toolUse('toolu_x', 'complete_ai_task')])
+		);
+		await processTask(TASK_ID, options());
+		expect(h.callClaude).toHaveBeenCalledTimes(2);
+		expect(h.runTaskTool).not.toHaveBeenCalled();
+		expect(h.dismissRun).toHaveBeenCalledWith(expect.anything(), 'claude_incomplete');
+	});
+
 	test('a cut-off retry does not use up the end-of-turn nudge', async () => {
 		const cutOff = [
 			{ type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'x' } }

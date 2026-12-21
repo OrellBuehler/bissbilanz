@@ -22,6 +22,16 @@ export const CLAUDE_PRICING_USD_PER_MTOK: Record<string, ModelRow> = {
 		cacheWrite: 10,
 		cacheRead: 0.2
 	},
+	'claude-opus-5-6': {
+		label: 'Claude Opus 5.6',
+		selectable: true,
+		webSearch: 'web_search_20260209',
+		webFetch: 'web_fetch_20260209',
+		input: 4,
+		output: 20,
+		cacheWrite: 5,
+		cacheRead: 0.2
+	},
 	'claude-opus-5-5': {
 		label: 'Claude Opus 5.5',
 		selectable: true,
@@ -31,6 +41,16 @@ export const CLAUDE_PRICING_USD_PER_MTOK: Record<string, ModelRow> = {
 		output: 20,
 		cacheWrite: 5,
 		cacheRead: 0.2
+	},
+	'claude-sonnet-5-6': {
+		label: 'Claude Sonnet 5.6',
+		selectable: true,
+		webSearch: 'web_search_20260209',
+		webFetch: 'web_fetch_20260209',
+		input: 2,
+		output: 10,
+		cacheWrite: 2.5,
+		cacheRead: 0.1
 	},
 	'claude-sonnet-5-5': {
 		label: 'Claude Sonnet 5.5',
