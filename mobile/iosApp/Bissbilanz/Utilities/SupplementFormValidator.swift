@@ -7,14 +7,6 @@ enum SupplementFormValidator {
         var hasOriginalText: Bool
     }
 
-    static func requiresScheduleDays(_ type: ScheduleType) -> Bool {
-        type == .weekly || type == .specificDays
-    }
-
-    static func isMissingScheduleDays(type: ScheduleType, days: Set<Int>) -> Bool {
-        requiresScheduleDays(type) && days.isEmpty
-    }
-
     static func isValidIngredient(_ ingredient: Ingredient) -> Bool {
         guard !isBlank(ingredient.name) else { return false }
         return (Double.parseUserInput(ingredient.dosage) ?? 0) > 0 || ingredient.hasOriginalText
@@ -22,12 +14,10 @@ enum SupplementFormValidator {
 
     static func isValid(
         name: String,
-        scheduleType: ScheduleType,
-        scheduleDays: Set<Int>,
+        schedule: SupplementScheduleDraft,
         ingredients: [Ingredient]
     ) -> Bool {
-        guard !isBlank(name), !ingredients.isEmpty else { return false }
-        guard !isMissingScheduleDays(type: scheduleType, days: scheduleDays) else { return false }
+        guard !isBlank(name), !ingredients.isEmpty, schedule.isValid else { return false }
         return ingredients.allSatisfy { isValidIngredient($0) }
     }
 

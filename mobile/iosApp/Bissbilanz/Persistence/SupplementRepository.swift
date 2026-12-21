@@ -41,7 +41,8 @@ final class SupplementRepository {
     }
 
     /// Local copy of the server checklist: the active supplements due on `date`
-    /// (a weekly one only on its day), with taken state from the cached logs.
+    /// (by their schedule rule, so a weekly one only on its day, an every-other-week
+    /// one every second week), with taken state from the cached logs.
     func localChecklist(date: String) -> [SupplementChecklist] {
         let logs = fetchLogs(date: date)
         // LocalSupplementLog has no unique constraint (CloudKit can't enforce one), so
@@ -272,6 +273,7 @@ final class SupplementRepository {
             scheduleType: create.scheduleType,
             scheduleDays: create.scheduleDays,
             scheduleStartDate: create.scheduleStartDate,
+            scheduleRule: create.scheduleRule,
             isActive: create.isActive ?? true,
             sortOrder: create.sortOrder ?? 0,
             timeOfDay: create.timeOfDay,
@@ -349,6 +351,7 @@ final class SupplementRepository {
             scheduleType: supplement.scheduleType,
             scheduleDays: supplement.scheduleDays,
             scheduleStartDate: supplement.scheduleStartDate,
+            scheduleRule: supplement.scheduleRule,
             isActive: supplement.isActive,
             sortOrder: supplement.sortOrder,
             timeOfDay: supplement.timeOfDay,

@@ -507,6 +507,87 @@ struct MigratorTests {
         #expect(create.ingredients.first?.food?.ingredientsText == "300 mg")
     }
 
+    @Test("A Local-mode supplement uploads its schedule rule in canonical form, with the legacy fields beside it")
+    func supplementScheduleRuleUploadsCanonical() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        _ = try await harness.supplementRepository.createSupplement(SupplementCreate(
+            name: "Magnesium",
+            scheduleType: .specificDays,
+            scheduleDays: [1, 4],
+            scheduleStartDate: "2026-12-21",
+            scheduleRule: "rrule:freq=weekly;interval=2;byday=th,mo",
+            ingredients: []
+        ))
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let body = try #require(harness.recordedBodies("POST", "/api/supplements").first)
+        let create = try JSONDecoder().decode(SupplementCreate.self, from: body)
+        #expect(create.scheduleRule == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH")
+        #expect(create.scheduleType == .specificDays)
+        #expect(create.scheduleDays == [1, 4])
+        #expect(create.scheduleStartDate == "2026-12-21")
+    }
+
+    @Test("A Local-mode supplement uploads its reminder times")
+    func supplementReminderTimesUpload() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        _ = try await harness.supplementRepository.createSupplement(SupplementCreate(
+            name: "Magnesium",
+            scheduleType: .daily,
+            reminderTimes: ["08:00", "20:30"],
+            ingredients: []
+        ))
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let body = try #require(harness.recordedBodies("POST", "/api/supplements").first)
+        let create = try JSONDecoder().decode(SupplementCreate.self, from: body)
+        #expect(create.reminderTimes == ["08:00", "20:30"])
+    }
+
+    @Test("A Local-mode supplement never uploads a schedule rule the server would refuse")
+    func supplementScheduleRuleUnreadableIsNotUploaded() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        _ = try await harness.supplementRepository.createSupplement(SupplementCreate(
+            name: "Magnesium",
+            scheduleType: .everyOtherDay,
+            scheduleRule: "FREQ=YEARLY;BYMONTH=1",
+            ingredients: []
+        ))
+        stubAllCreates(harness)
+
+        let migrator = harness.migrator
+        await migrator.migrate()
+
+        #expect(migrator.state == .completed)
+        let body = try #require(harness.recordedBodies("POST", "/api/supplements").first)
+        let create = try JSONDecoder().decode(SupplementCreate.self, from: body)
+        #expect(create.scheduleRule == nil)
+        #expect(create.scheduleType == .everyOtherDay)
+    }
+
+    @Test("A Local-mode supplement without a schedule rule uploads none")
+    func supplementWithoutScheduleRuleUploadsNone() async throws {
+        let harness = try RepositoryHarness(mode: .local)
+        _ = try await harness.supplementRepository.createSupplement(SupplementCreate(
+            name: "Magnesium", scheduleType: .daily, ingredients: []
+        ))
+        stubAllCreates(harness)
+
+        await harness.migrator.migrate()
+
+        let body = try #require(harness.recordedBodies("POST", "/api/supplements").first)
+        let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["scheduleRule"] == nil)
+    }
+
     @Test("wipeLocalData clears the store, the queue and the normalization marker")
     func wipeLocalDataClearsEverythingButKeepsMode() throws {
         let harness = try RepositoryHarness(mode: .synced)
