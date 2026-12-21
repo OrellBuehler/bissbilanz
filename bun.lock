@@ -89,7 +89,7 @@
         "workbox-core": "^7.4.1",
         "workbox-precaching": "^7.4.1",
         "workbox-window": "^7.4.1",
-        "zod-openapi": "^6.0.1",
+        "zod-openapi": "^6.0.3",
       },
     },
   },
@@ -1945,7 +1945,7 @@
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
-    "zod-openapi": ["zod-openapi@6.0.1", "", { "peerDependencies": { "zod": "^4.0.0" } }, "sha512-ITUfaevP/JcrsOavyVHFQHz788F7YcmN8wFYRZk20UM16BUafdUzxq8ZM4ahyTv3c6ESvY9ywA+MwLXzIvVVAw=="],
+    "zod-openapi": ["zod-openapi@6.0.3", "", { "peerDependencies": { "zod": "^4.0.0" } }, "sha512-eeXaDnKkQoMiDyz3JGZ90ACQt8BZhhT+62/kU2fELNFN50CQu/gXZRMUfpNdcvty3o38koV5U/2Xv3I93dPFGw=="],
 
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 

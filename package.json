@@ -116,7 +116,7 @@
 		"workbox-core": "^7.4.1",
 		"workbox-precaching": "^7.4.1",
 		"workbox-window": "^7.4.1",
-		"zod-openapi": "^6.0.1"
+		"zod-openapi": "^6.0.3"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "1.2.0",
