@@ -114,10 +114,7 @@ private fun computeAdherence(
     var current = to
     while (current >= from) {
         val dateStr = current.toString()
-        val due =
-            active.filter { s ->
-                SupplementSchedule.isSupplementDue(s.scheduleType, s.scheduleDays, s.scheduleStartDate, current)
-            }
+        val due = active.filter { SupplementSchedule.isDueOn(it, current) }
         if (due.isNotEmpty()) {
             val takenIds = logsByDate[dateStr] ?: emptySet()
 

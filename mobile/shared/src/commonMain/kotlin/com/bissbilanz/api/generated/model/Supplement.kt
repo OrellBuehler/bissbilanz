@@ -33,6 +33,7 @@ import kotlinx.serialization.encoding.*
  * @param sortOrder
  * @param timeOfDay
  * @param ingredients
+ * @param scheduleRule The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule.
  * @param reminderTimes
  * @param createdAt
  * @param updatedAt
@@ -50,6 +51,8 @@ data class Supplement(
     @SerialName(value = "sortOrder") @Required val sortOrder: kotlin.Int,
     @SerialName(value = "timeOfDay") @Required val timeOfDay: Supplement.TimeOfDay?,
     @SerialName(value = "ingredients") @Required val ingredients: kotlin.collections.List<SupplementIngredient>,
+    // The schedule as a recurrence rule, a subset of the iCalendar RRULE (RFC 5545) anchored at scheduleStartDate: FREQ=DAILY, FREQ=WEEKLY or FREQ=MONTHLY with an optional INTERVAL (up to 365 days, 52 weeks, 12 months); WEEKLY needs BYDAY (MO,TU,WE,TH,FR,SA,SU), MONTHLY needs BYMONTHDAY (1-31, -1 for the last day). Examples: FREQ=DAILY;INTERVAL=3, FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=1,15, FREQ=MONTHLY;BYMONTHDAY=-1. Always filled in canonical form by the server (the stored rule, or the one scheduleType and scheduleDays describe), so a client reads it first and falls back to scheduleType and scheduleDays only when it is absent or unreadable. scheduleType and scheduleDays carry the nearest legacy approximation (due at least as often) for builds that do not know the rule.
+    @SerialName(value = "scheduleRule") val scheduleRule: kotlin.String? = null,
     @SerialName(value = "reminderTimes") val reminderTimes: kotlin.collections.List<kotlin.String>? = null,
     @SerialName(value = "createdAt") val createdAt: kotlin.String? = null,
     @SerialName(value = "updatedAt") val updatedAt: kotlin.String? = null,

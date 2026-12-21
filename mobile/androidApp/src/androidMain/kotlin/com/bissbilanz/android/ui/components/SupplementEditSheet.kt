@@ -46,10 +46,14 @@ import com.bissbilanz.model.*
 import com.bissbilanz.repository.SupplementRepository
 import com.bissbilanz.util.SupplementField
 import com.bissbilanz.util.SupplementSchedule
+import com.bissbilanz.util.SupplementScheduleDraft
 import com.bissbilanz.util.toLocalizedDoubleOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.koin.compose.koinInject
+import kotlin.time.Clock
 import com.bissbilanz.api.generated.model.SupplementCreate as GenSupplementCreate
 
 private data class SupplementIngredientRow(
@@ -98,15 +102,14 @@ fun SupplementEditSheet(
     val isEditing = supplementId != null
 
     var name by rememberSaveable { mutableStateOf("") }
-    var scheduleType by rememberSaveable { mutableStateOf(ScheduleType.daily) }
-    // Server encoding: 0 = Sunday .. 6 = Saturday. Required (and non-empty) for the
-    // weekly and specific-days schedules, ignored for the other two.
-    var scheduleDays by rememberSaveable { mutableStateOf(setOf<Int>()) }
-    // The anchor an every_other_day schedule counts from. Purely carried through: the
-    // sheet never edits it, but dropping it made every edit — a rename included — reset
-    // the anchor locally, and `SupplementSchedule` then treated the supplement as due
-    // every day until the next server refresh put the real date back.
-    var scheduleStartDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
+    // The recurrence rule: Days, Weeks or Months, how many, which weekdays or days of the
+    // month, and the day an interval above one counts from. A new supplement is daily; an
+    // existing one opens with the rule it resolves to (its `scheduleRule`, else the one its
+    // legacy `scheduleType` / `scheduleDays` describe).
+    var schedule by rememberSaveable(stateSaver = SupplementScheduleDraftSaver) {
+        mutableStateOf(SupplementScheduleDraft(today))
+    }
     var timeOfDay by rememberSaveable { mutableStateOf("morning") }
     var reminderTimes by rememberSaveable { mutableStateOf(listOf<String>()) }
     var isActive by rememberSaveable { mutableStateOf(true) }
@@ -126,9 +129,7 @@ fun SupplementEditSheet(
                 val found = supplements.find { it.id == supplementId }
                 if (found != null) {
                     name = found.name
-                    scheduleType = found.scheduleType
-                    scheduleDays = found.scheduleDays?.toSet().orEmpty()
-                    scheduleStartDate = found.scheduleStartDate
+                    schedule = SupplementScheduleDraft.of(found, today)
                     timeOfDay = found.timeOfDay?.value ?: "morning"
                     reminderTimes = found.reminderTimes.orEmpty()
                     isActive = found.isActive
@@ -157,11 +158,9 @@ fun SupplementEditSheet(
 
     val timeOptions = listOf("morning", "noon", "evening", "anytime")
     val unitOptions = listOf("mg", "mcg", "g", "IU", "ml", "drops", "capsules", "tablets")
-    val needsScheduleDays =
-        scheduleType == ScheduleType.weekly || scheduleType == ScheduleType.specific_days
     val isValid =
         name.isNotBlank() &&
-            (!needsScheduleDays || scheduleDays.isNotEmpty()) &&
+            schedule.isValid &&
             ingredients.isNotEmpty() &&
             ingredients.all { row ->
                 row.name.isNotBlank() &&
@@ -170,6 +169,7 @@ fun SupplementEditSheet(
 
     val save: () -> Unit = save@{
         if (!isValid) return@save
+        val legacy = schedule.legacySchedule ?: return@save
         isSaving = true
         scope.launch {
             try {
@@ -206,12 +206,12 @@ fun SupplementEditSheet(
                         name = name.trim(),
                         scheduleType =
                             GenSupplementCreate.ScheduleType.entries.first {
-                                it.value == scheduleType.value
+                                it.value == legacy.scheduleType.value
                             },
                         ingredients = ingredientInputs,
-                        scheduleDays =
-                            if (needsScheduleDays) scheduleDays.sorted() else null,
-                        scheduleStartDate = scheduleStartDate,
+                        scheduleDays = legacy.scheduleDays,
+                        scheduleStartDate = schedule.scheduleStartDate,
+                        scheduleRule = schedule.ruleText,
                         timeOfDay =
                             GenSupplementCreate.TimeOfDay.entries.firstOrNull { tod ->
                                 tod.value == timeOfDay
@@ -221,17 +221,17 @@ fun SupplementEditSheet(
                     )
                 if (isEditing) {
                     val id = supplementId ?: return@launch
-                    // Switching weekly/specific-days back to daily has
-                    // to null `scheduleDays` server-side; an omitted
-                    // field would leave the stale days behind.
+                    // Switching a weekly schedule to days or months has to null
+                    // `scheduleDays` server-side; an omitted field would leave the
+                    // stale days behind.
                     supplementRepo.updateSupplement(
                         id,
                         create,
                         cleared =
-                            if (needsScheduleDays) {
-                                emptySet()
-                            } else {
+                            if (legacy.scheduleDays == null) {
                                 setOf(SupplementField.SCHEDULE_DAYS)
+                            } else {
+                                emptySet()
                             },
                     )
                 } else {
@@ -295,43 +295,7 @@ fun SupplementEditSheet(
             // Schedule
             Spacer(Modifier.height(Dimens.CardGap))
             SectionHeader(stringResource(R.string.supplement_edit_schedule))
-            // A dropdown rather than a segmented row: four options with translated
-            // labels don't fit side by side, and it matches the iOS frequency picker.
-            val frequencyOptions =
-                listOf(
-                    stringResource(R.string.supplement_edit_daily) to ScheduleType.daily,
-                    stringResource(R.string.supplement_edit_every_2_days) to ScheduleType.every_other_day,
-                    stringResource(R.string.supplement_edit_weekly) to ScheduleType.weekly,
-                    stringResource(R.string.supplement_edit_specific_days) to ScheduleType.specific_days,
-                )
-            ChoiceRow(
-                label = stringResource(R.string.supplement_edit_frequency),
-                selectedLabel = frequencyOptions.first { it.second == scheduleType }.first,
-                options = frequencyOptions,
-                selected = scheduleType,
-                onSelect = { scheduleType = it },
-            )
-
-            if (needsScheduleDays) {
-                SettingSubheader(stringResource(R.string.supplement_edit_days))
-                val dayLabels = weekdayLabels()
-                LedgerWeekdayPicker(
-                    labels = dayLabels,
-                    selected = scheduleDays,
-                    onToggle = { day -> scheduleDays = if (day in scheduleDays) scheduleDays - day else scheduleDays + day },
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                )
-                if (scheduleDays.isEmpty()) {
-                    Text(
-                        stringResource(R.string.supplement_edit_days_required),
-                        style = Ledger.type.label,
-                        color = Ledger.colors.destructive,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                HairlineRule()
-            }
+            SupplementScheduleFields(draft = schedule, onChange = { schedule = it })
 
             ChoiceRow(
                 label = stringResource(R.string.supplement_edit_time_of_day),

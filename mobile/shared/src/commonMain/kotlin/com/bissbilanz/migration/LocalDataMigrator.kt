@@ -36,6 +36,7 @@ import com.bissbilanz.model.EntryCreate
 import com.bissbilanz.sync.SyncQueue
 import com.bissbilanz.userdata.CachedEntry
 import com.bissbilanz.userdata.UserDataDatabase
+import com.bissbilanz.util.ScheduleRule
 import com.bissbilanz.util.decodeOrNull
 import com.bissbilanz.util.decodePreferencesOrNull
 import com.bissbilanz.util.isTempId
@@ -790,9 +791,11 @@ class LocalDataMigrator(
                     ingredients = ingredients,
                     scheduleDays = cached.scheduleDays,
                     scheduleStartDate = cached.scheduleStartDate,
+                    scheduleRule = ScheduleRule.normalize(cached.scheduleRule),
                     isActive = cached.isActive,
                     sortOrder = cached.sortOrder,
                     timeOfDay = cached.timeOfDay?.let { SupplementCreate.TimeOfDay.valueOf(it.name) },
+                    reminderTimes = uploadableReminderTimes(cached.reminderTimes),
                 )
             val server = api.createSupplement(create, uploadKey(row.id))
             queries.transaction {
@@ -1201,3 +1204,21 @@ class LocalDataMigrator(
         const val STEP_DAY_PROPERTIES = "day_properties"
     }
 }
+
+/** What the server accepts for a supplement's `reminderTimes`: "HH:MM", 24 hours. */
+private val SERVER_REMINDER_TIME = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
+
+private const val MAX_SERVER_REMINDER_TIMES = 6
+
+/**
+ * A local supplement's reminder times as the server takes them: valid, distinct, sorted and at
+ * most six, so one stray value cannot make the server refuse the whole supplement. Null when
+ * none is left.
+ */
+private fun uploadableReminderTimes(times: List<String>?): List<String>? =
+    times
+        ?.filter { SERVER_REMINDER_TIME.matches(it) }
+        ?.distinct()
+        ?.sorted()
+        ?.take(MAX_SERVER_REMINDER_TIMES)
+        ?.ifEmpty { null }

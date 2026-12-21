@@ -24,10 +24,11 @@ import kotlinx.serialization.encoding.*
  *
  *
  * @param name
- * @param scheduleType
  * @param ingredients
+ * @param scheduleType Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).
  * @param scheduleDays
  * @param scheduleStartDate
+ * @param scheduleRule
  * @param isActive
  * @param sortOrder
  * @param timeOfDay
@@ -36,17 +37,19 @@ import kotlinx.serialization.encoding.*
 @Serializable
 data class SupplementCreate(
     @SerialName(value = "name") @Required val name: kotlin.String,
-    @SerialName(value = "scheduleType") @Required val scheduleType: SupplementCreate.ScheduleType,
     @SerialName(value = "ingredients") @Required val ingredients: kotlin.collections.List<SupplementIngredientInput>,
+    // Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).
+    @SerialName(value = "scheduleType") val scheduleType: SupplementCreate.ScheduleType? = null,
     @SerialName(value = "scheduleDays") val scheduleDays: kotlin.collections.List<kotlin.Int>? = null,
     @SerialName(value = "scheduleStartDate") val scheduleStartDate: kotlin.String? = null,
+    @SerialName(value = "scheduleRule") val scheduleRule: kotlin.String? = null,
     @SerialName(value = "isActive") val isActive: kotlin.Boolean? = null,
     @SerialName(value = "sortOrder") val sortOrder: kotlin.Int? = null,
     @SerialName(value = "timeOfDay") val timeOfDay: SupplementCreate.TimeOfDay? = null,
     @SerialName(value = "reminderTimes") val reminderTimes: kotlin.collections.List<kotlin.String>? = null,
 ) {
     /**
-     *
+     * Legacy schedule. Required unless scheduleRule is given; ignored when it is (the server then derives it from the rule).
      *
      * Values: daily,every_other_day,weekly,specific_days
      */

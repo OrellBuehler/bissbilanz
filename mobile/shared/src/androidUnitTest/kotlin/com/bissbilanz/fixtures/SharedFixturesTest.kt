@@ -29,11 +29,14 @@ import com.bissbilanz.api.generated.model.Goals
 import com.bissbilanz.api.generated.model.MacroSummary
 import com.bissbilanz.api.generated.model.RecipeDetail
 import com.bissbilanz.api.generated.model.RecipeIngredient
+import com.bissbilanz.api.generated.model.Supplement
 import com.bissbilanz.label.NutritionLabelParser
 import com.bissbilanz.server.ServerUrl
 import com.bissbilanz.server.ServerUrlResult
 import com.bissbilanz.server.serverVersionSupported
 import com.bissbilanz.util.RecipeScaleMode
+import com.bissbilanz.util.ScheduleRule
+import com.bissbilanz.util.SupplementSchedule
 import com.bissbilanz.util.caloriesPerHundredGrams
 import com.bissbilanz.util.computeRecipePerServingMacros
 import com.bissbilanz.util.convertQuantityForMacros
@@ -66,7 +69,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
- * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,server-url}.json and the
+ * Asserts tests/fixtures/shared/{goal-rules,recipe-math,label-parsing,budget-suggestions,today-hero,nutrient-references,supplement-schedule,server-url}.json and the
  * generated-*.json grids (scripts/shared-fixtures) against the shared Kotlin
  * implementation. The web and iOS suites assert the same files.
  */
@@ -88,6 +91,9 @@ class SharedFixturesTest {
 
     @Test
     fun nutrientReferencesFixture() = runFixture("nutrient-references.json", ::runNutrientReferences)
+
+    @Test
+    fun supplementScheduleFixture() = runFixture("supplement-schedule.json", ::runSupplementSchedule)
 
     @Test
     fun serverUrlFixture() = runFixture("server-url.json", ::runServerUrl)
@@ -226,6 +232,55 @@ class SharedFixturesTest {
             else -> error("no Kotlin harness for fn ${case.fn}")
         }
     }
+
+    private fun runSupplementSchedule(case: FixtureCase): JsonElement {
+        val i = case.input
+        return when (case.fn) {
+            "normalizeScheduleRule" -> ScheduleRule.normalize(i.stringOrNull("rule")).json()
+
+            "isScheduleDue" ->
+                JsonPrimitive(
+                    SupplementSchedule.isScheduleDue(
+                        ScheduleRule.parse(i.stringOrNull("rule")),
+                        i.stringOrNull("startDate"),
+                        i.string("day"),
+                    ),
+                )
+
+            "scheduleRuleFromLegacy" ->
+                scheduleType(i.string("scheduleType"))
+                    ?.let { ScheduleRule.fromLegacy(it, i.ints("scheduleDays")) }
+                    ?.format()
+                    .json()
+
+            "legacyScheduleFromRule" -> {
+                val legacy = ScheduleRule.parse(i.stringOrNull("rule"))!!.legacySchedule
+                buildJsonObject {
+                    put("scheduleType", legacy.scheduleType.value)
+                    put("scheduleDays", legacy.scheduleDays?.let { days -> JsonArray(days.map { JsonPrimitive(it) }) } ?: JsonNull)
+                }
+            }
+
+            "supplementScheduleRule" ->
+                scheduleType(i.string("scheduleType"))
+                    ?.let { SupplementSchedule.rule(i.stringOrNull("scheduleRule"), it, i.ints("scheduleDays")) }
+                    ?.format()
+                    .json()
+
+            "nextScheduleDay" ->
+                SupplementSchedule
+                    .nextScheduleDay(
+                        ScheduleRule.parse(i.stringOrNull("rule")),
+                        i.stringOrNull("startDate"),
+                        i.string("from"),
+                    ).json()
+
+            else -> error("no Kotlin harness for fn ${case.fn}")
+        }
+    }
+
+    /** The legacy `scheduleType` a fixture names; one this build does not know describes no rule. */
+    private fun scheduleType(value: String): Supplement.ScheduleType? = Supplement.ScheduleType.entries.firstOrNull { it.value == value }
 
     private fun runServerUrl(case: FixtureCase): JsonElement {
         val i = case.input
@@ -586,6 +641,8 @@ class SharedFixturesTest {
     private fun JsonObject.doubleOrNull(key: String): Double? = getValue(key).jsonPrimitive.doubleOrNull
 
     private fun JsonObject.strings(key: String): List<String> = getValue(key).jsonArray.map { it.jsonPrimitive.content }
+
+    private fun JsonObject.ints(key: String): List<Int>? = (get(key) as? JsonArray)?.map { it.jsonPrimitive.int }
 
     private fun String?.json(): JsonElement = if (this == null) JsonNull else JsonPrimitive(this)
 

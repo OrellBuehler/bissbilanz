@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -21,28 +22,33 @@ class ReminderAlarmsTest {
     private val zurich = TimeZone.of("Europe/Zurich")
     private val newYork = TimeZone.of("America/New_York")
 
-    private fun supplement(isActive: Boolean = true) =
-        Supplement(
-            id = "s1",
-            userId = "u1",
-            name = "Vitamin D",
-            scheduleType = Supplement.ScheduleType.daily,
-            scheduleDays = null,
-            scheduleStartDate = null,
-            isActive = isActive,
-            sortOrder = 0,
-            timeOfDay = null,
-            reminderTimes = listOf("08:00"),
-            ingredients = emptyList(),
-        )
+    private fun supplement(
+        isActive: Boolean = true,
+        scheduleRule: String? = null,
+        scheduleStartDate: String? = null,
+    ) = Supplement(
+        id = "s1",
+        userId = "u1",
+        name = "Vitamin D",
+        scheduleType = Supplement.ScheduleType.daily,
+        scheduleDays = null,
+        scheduleStartDate = scheduleStartDate,
+        scheduleRule = scheduleRule,
+        isActive = isActive,
+        sortOrder = 0,
+        timeOfDay = null,
+        reminderTimes = listOf("08:00"),
+        ingredients = emptyList(),
+    )
 
     private fun nextTrigger(
         now: String,
         zone: TimeZone,
         hhmm: String = "08:00",
+        supplement: Supplement = supplement(),
     ): ReminderTrigger? {
         val local = Instant.parse(now).toLocalDateTime(zone)
-        val next = SupplementSchedule.nextOccurrence(supplement(), hhmm, local) ?: return null
+        val next = SupplementSchedule.nextOccurrence(supplement, hhmm, local) ?: return null
         return ReminderAlarms.trigger(next, zone)
     }
 
@@ -111,6 +117,37 @@ class ReminderAlarmsTest {
 
         assertEquals(millis("2026-10-24T06:00:00Z"), beforeFallBack.atMillis)
         assertEquals(millis("2026-10-26T07:00:00Z"), afterFallBack.atMillis)
+    }
+
+    @Test
+    fun aYearlyRuleArmsTheAlarmAYearAhead() {
+        val yearly = supplement(scheduleRule = "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=10", scheduleStartDate = "2026-12-10")
+
+        val trigger = assertNotNull(nextTrigger("2026-12-10T07:30:00Z", zurich, supplement = yearly))
+
+        assertEquals(millis("2027-12-10T07:00:00Z"), trigger.atMillis)
+        assertEquals(LocalDate(2027, 12, 10), trigger.date)
+    }
+
+    @Test
+    fun aSparseRuleKeepsTheWallClockTimeAcrossTheOffsetChange() {
+        val everySixMonths = supplement(scheduleRule = "FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=10", scheduleStartDate = "2026-12-10")
+
+        val trigger = assertNotNull(nextTrigger("2026-12-10T07:30:00Z", zurich, supplement = everySixMonths))
+
+        assertEquals(LocalDate(2027, 6, 10), trigger.date)
+        assertEquals(millis("2027-06-10T06:00:00Z"), trigger.atMillis)
+    }
+
+    @Test
+    fun aLeapDayRuleArmsOnceTheLeapDayIsWithinTheHorizon() {
+        val leapDay = supplement(scheduleRule = "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=29", scheduleStartDate = "2025-02-10")
+
+        assertNull(nextTrigger("2026-12-10T07:30:00Z", zurich, supplement = leapDay))
+        val trigger = assertNotNull(nextTrigger("2027-03-01T07:30:00Z", zurich, supplement = leapDay))
+
+        assertEquals(LocalDate(2028, 2, 29), trigger.date)
+        assertEquals(millis("2028-02-29T07:00:00Z"), trigger.atMillis)
     }
 
     @Test
