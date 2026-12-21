@@ -68,9 +68,10 @@ const seed = ({
 			id: 'sup-1',
 			name: 'Vitamin D',
 			reminderTimes: ['08:00'],
+			scheduleRule: null as string | null,
 			scheduleType: 'daily',
 			scheduleDays: null,
-			scheduleStartDate: null,
+			scheduleStartDate: null as string | null,
 			lastRemindedAt: null
 		}
 	],
@@ -168,6 +169,31 @@ describe('dispatchRemindersForUser', () => {
 			{ title: string }
 		];
 		expect(payload.title).toContain('Vitamin D');
+	});
+
+	const everyOtherWeekTuesday = (scheduleStartDate: string) => [
+		{
+			id: 'sup-1',
+			name: 'Vitamin D',
+			reminderTimes: ['08:00'],
+			scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU',
+			scheduleType: 'daily',
+			scheduleDays: null,
+			scheduleStartDate,
+			lastRemindedAt: null
+		}
+	];
+
+	test('reminds on the weeks a recurrence rule is due', async () => {
+		seed({ supplements: everyOtherWeekTuesday('2026-02-24') });
+		await dispatchRemindersForUser(USER, NOW);
+		expect(sendToSubscriptions).toHaveBeenCalledTimes(1);
+	});
+
+	test('stays quiet on the weeks a recurrence rule skips', async () => {
+		seed({ supplements: everyOtherWeekTuesday('2026-03-03') });
+		await dispatchRemindersForUser(USER, NOW);
+		expect(sendToSubscriptions).not.toHaveBeenCalled();
 	});
 
 	test('sends nothing when no reminder matches this minute', async () => {

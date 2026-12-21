@@ -5,6 +5,7 @@ import { ALL_NUTRIENT_KEYS } from '$lib/nutrients';
 import { servingUnitValues } from '$lib/units';
 import { scheduleTypeValues } from '$lib/supplement-units';
 import { reminderKindValues } from '$lib/server/schema';
+import { scheduleRuleSchema } from './supplements';
 
 const uuid = z.string().uuid();
 const isoDate = z
@@ -71,6 +72,7 @@ export const importSupplementSchema = z.object({
 	scheduleType: z.enum(scheduleTypeValues),
 	scheduleDays: z.array(z.number().int().min(0).max(6)).nullish(),
 	scheduleStartDate: isoDate.nullish(),
+	scheduleRule: scheduleRuleSchema,
 	isActive: z.boolean().nullish(),
 	sortOrder: z.number().int().nullish(),
 	timeOfDay: optionalText(20),

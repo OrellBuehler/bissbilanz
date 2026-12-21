@@ -7,7 +7,7 @@ import {
 	VALID_MULTI_SUPPLEMENT_PAYLOAD
 } from '../helpers/fixtures';
 
-const { db, setResult, setError, reset } = createMockDB();
+const { db, setResult, setError, reset, queueResults, getCalls } = createMockDB();
 const schema = await import('$lib/server/schema');
 
 vi.mock('$lib/server/db', () => ({
@@ -37,6 +37,21 @@ const {
 	getLogsForRange,
 	getSupplementChecklist
 } = await import('$lib/server/supplements');
+
+const callArgs = (method: string) =>
+	getCalls()
+		.filter((call) => call.method === method)
+		.map((call) => call.args[0]);
+
+const insertedSupplement = () =>
+	callArgs('values').find((args) => args && !Array.isArray(args) && 'scheduleType' in args);
+
+const everyOtherWeekRow = {
+	...TEST_SUPPLEMENT,
+	scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+	scheduleType: 'specific_days' as const,
+	scheduleDays: [1, 4]
+};
 
 describe('supplements-db', () => {
 	beforeEach(() => {
@@ -85,6 +100,40 @@ describe('supplements-db', () => {
 		});
 	});
 
+	describe('the schedule rule of a listed supplement', () => {
+		const listed = async (row: Record<string, unknown>) => {
+			setResult([{ ...TEST_SUPPLEMENT, ...row }]);
+			return (await listSupplements(TEST_USER.id))[0].scheduleRule;
+		};
+
+		test('is the stored rule in canonical form', async () => {
+			expect(
+				await listed({
+					...everyOtherWeekRow,
+					scheduleRule: 'rrule:freq=weekly;byday=th,mo;interval=2'
+				})
+			).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH');
+		});
+
+		test('is derived from the legacy fields when none is stored', async () => {
+			expect(await listed({ scheduleType: 'daily' })).toBe('FREQ=DAILY');
+			expect(await listed({ scheduleType: 'every_other_day' })).toBe('FREQ=DAILY;INTERVAL=2');
+			expect(await listed({ scheduleType: 'specific_days', scheduleDays: [4, 1] })).toBe(
+				'FREQ=WEEKLY;BYDAY=MO,TH'
+			);
+		});
+
+		test('falls back to the legacy fields when the stored rule cannot be read', async () => {
+			expect(await listed({ scheduleRule: 'FREQ=YEARLY', scheduleType: 'every_other_day' })).toBe(
+				'FREQ=DAILY;INTERVAL=2'
+			);
+		});
+
+		test('stays null when neither the rule nor the legacy fields can be read', async () => {
+			expect(await listed({ scheduleType: 'weekly', scheduleDays: null })).toBeNull();
+		});
+	});
+
 	describe('getSupplementById', () => {
 		test('returns supplement when found', async () => {
 			setResult([TEST_SUPPLEMENT]);
@@ -98,6 +147,17 @@ describe('supplements-db', () => {
 			setResult([]);
 			const result = await getSupplementById(TEST_USER.id, 'nonexistent-id');
 			expect(result).toBeNull();
+		});
+
+		test('reports the rule of the schedule', async () => {
+			setResult([everyOtherWeekRow]);
+			expect((await getSupplementById(TEST_USER.id, TEST_SUPPLEMENT.id))!.scheduleRule).toBe(
+				'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'
+			);
+			setResult([TEST_SUPPLEMENT]);
+			expect((await getSupplementById(TEST_USER.id, TEST_SUPPLEMENT.id))!.scheduleRule).toBe(
+				'FREQ=DAILY'
+			);
 		});
 	});
 
@@ -233,6 +293,74 @@ describe('supplements-db', () => {
 			expect(result.success).toBe(true);
 		});
 
+		describe('schedule rule', () => {
+			const ruleCreate = (extra: Record<string, unknown>) => {
+				const { scheduleType: _type, ...rest } = VALID_SUPPLEMENT_PAYLOAD;
+				return createSupplement(TEST_USER.id, { ...rest, ...extra });
+			};
+
+			test('stores a rule canonical, with the legacy approximation beside it', async () => {
+				setResult([TEST_SUPPLEMENT]);
+				const result = await ruleCreate({
+					scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,MO',
+					scheduleStartDate: '2026-02-02'
+				});
+				expect(result.success).toBe(true);
+				expect(insertedSupplement()).toMatchObject({
+					scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+					scheduleType: 'specific_days',
+					scheduleDays: [1, 4],
+					scheduleStartDate: '2026-02-02'
+				});
+			});
+
+			test('a rule needs no scheduleType, and decides over one that is sent', async () => {
+				setResult([TEST_SUPPLEMENT]);
+				const result = await ruleCreate({
+					scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,15',
+					scheduleType: 'weekly'
+				});
+				expect(result.success).toBe(true);
+				expect(insertedSupplement()).toMatchObject({
+					scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=1,15',
+					scheduleType: 'daily',
+					scheduleDays: null
+				});
+			});
+
+			test('legacy fields alone are stored with the rule they describe', async () => {
+				setResult([TEST_SUPPLEMENT]);
+				await createSupplement(TEST_USER.id, {
+					...VALID_SUPPLEMENT_PAYLOAD,
+					scheduleType: 'every_other_day'
+				});
+				expect(insertedSupplement()).toMatchObject({
+					scheduleRule: 'FREQ=DAILY;INTERVAL=2',
+					scheduleType: 'every_other_day',
+					scheduleDays: null
+				});
+			});
+
+			test('answers with the rule of the stored row', async () => {
+				setResult([everyOtherWeekRow]);
+				const result = await ruleCreate({ scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH' });
+				expect(result.success && result.data.scheduleRule).toBe(
+					'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'
+				);
+			});
+
+			test('refuses a rule it cannot read, naming the grammar', async () => {
+				const result = await ruleCreate({ scheduleRule: 'FREQ=YEARLY' });
+				expect(result.success).toBe(false);
+				expect(!result.success && result.error.message).toMatch(/FREQ=DAILY.*BYDAY.*BYMONTHDAY/s);
+			});
+
+			test('needs a rule or a schedule type', async () => {
+				expect((await ruleCreate({})).success).toBe(false);
+				expect((await ruleCreate({ scheduleRule: null })).success).toBe(false);
+			});
+		});
+
 		test('rejects invalid scheduleType', async () => {
 			const result = await createSupplement(TEST_USER.id, {
 				...VALID_SUPPLEMENT_PAYLOAD,
@@ -297,6 +425,103 @@ describe('supplements-db', () => {
 				ingredients: []
 			});
 			expect(result.success).toBe(false);
+		});
+
+		describe('schedule', () => {
+			const update = (payload: Record<string, unknown>) =>
+				updateSupplement(TEST_USER.id, TEST_SUPPLEMENT.id, payload);
+			const lastSet = () => callArgs('set').at(-1);
+			const selects = () => callArgs('select').length;
+
+			test('a rule replaces the schedule and its legacy approximation', async () => {
+				queueResults([
+					[everyOtherWeekRow],
+					[{ ...TEST_SUPPLEMENT, scheduleRule: 'FREQ=DAILY;INTERVAL=3' }]
+				]);
+				const result = await update({ scheduleRule: 'rrule:freq=daily;interval=3' });
+				expect(lastSet()).toMatchObject({
+					scheduleRule: 'FREQ=DAILY;INTERVAL=3',
+					scheduleType: 'daily',
+					scheduleDays: null
+				});
+				expect(result.success && result.data?.scheduleRule).toBe('FREQ=DAILY;INTERVAL=3');
+			});
+
+			test('an old app resaving the schedule it was shown keeps the stored rule', async () => {
+				queueResults([[everyOtherWeekRow], [everyOtherWeekRow]]);
+				await update({ scheduleType: 'weekly', scheduleDays: [4, 1], name: 'Renamed' });
+				expect(lastSet()).toMatchObject({
+					scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+					scheduleType: 'weekly',
+					scheduleDays: [4, 1],
+					name: 'Renamed'
+				});
+			});
+
+			test('an old app that changes the days replaces the rule', async () => {
+				queueResults([[everyOtherWeekRow], [everyOtherWeekRow]]);
+				await update({ scheduleType: 'specific_days', scheduleDays: [1, 5] });
+				expect(lastSet()).toMatchObject({
+					scheduleRule: 'FREQ=WEEKLY;BYDAY=MO,FR',
+					scheduleDays: [1, 5]
+				});
+			});
+
+			test('a lone scheduleDays is merged with the stored type', async () => {
+				queueResults([[everyOtherWeekRow], [everyOtherWeekRow]]);
+				await update({ scheduleDays: [2] });
+				expect(lastSet()).toMatchObject({
+					scheduleRule: 'FREQ=WEEKLY;BYDAY=TU',
+					scheduleType: 'specific_days',
+					scheduleDays: [2]
+				});
+			});
+
+			test('an explicit null rule re-derives from the legacy fields', async () => {
+				queueResults([[everyOtherWeekRow], [everyOtherWeekRow]]);
+				await update({ scheduleRule: null, scheduleType: 'specific_days', scheduleDays: [1, 4] });
+				expect(lastSet()).toMatchObject({ scheduleRule: 'FREQ=WEEKLY;BYDAY=MO,TH' });
+			});
+
+			test('a request without a schedule leaves it alone, and does not read it', async () => {
+				setResult([everyOtherWeekRow]);
+				await update({ scheduleStartDate: '2026-03-02', scheduleRule: null });
+				const set = lastSet();
+				expect(set).toMatchObject({ scheduleStartDate: '2026-03-02' });
+				expect(set).not.toHaveProperty('scheduleRule');
+				expect(set).not.toHaveProperty('scheduleType');
+				expect(set).not.toHaveProperty('scheduleDays');
+				expect(selects()).toBe(1);
+			});
+
+			test('a schedule change on a supplement that is not there finds nothing', async () => {
+				queueResults([[]]);
+				const result = await update({ scheduleRule: 'FREQ=DAILY' });
+				expect(result.success && result.data).toBeUndefined();
+				expect(callArgs('update')).toHaveLength(0);
+			});
+
+			test('refuses a weekly schedule with no days, stored or sent', async () => {
+				queueResults([[{ ...TEST_SUPPLEMENT, scheduleType: 'daily', scheduleDays: null }]]);
+				const result = await update({ scheduleType: 'weekly' });
+				expect(result.success).toBe(false);
+				expect(!result.success && result.error.message).toMatch(/scheduleDays/);
+			});
+
+			test('refuses a rule it cannot read, naming the grammar', async () => {
+				const result = await update({ scheduleRule: 'FREQ=WEEKLY' });
+				expect(result.success).toBe(false);
+				expect(!result.success && result.error.message).toMatch(/BYDAY/);
+			});
+
+			test('answers with the rule derived for a row without one', async () => {
+				queueResults([
+					[{ ...TEST_SUPPLEMENT, scheduleType: 'every_other_day', scheduleRule: null }],
+					[{ ...TEST_SUPPLEMENT, scheduleType: 'every_other_day', scheduleRule: null }]
+				]);
+				const result = await update({ name: 'Renamed' });
+				expect(result.success && result.data?.scheduleRule).toBe('FREQ=DAILY;INTERVAL=2');
+			});
 		});
 	});
 
@@ -399,6 +624,66 @@ describe('supplements-db', () => {
 			setResult([everyOtherDay]);
 			const result = await getSupplementChecklist(TEST_USER.id, '2026-02-17');
 			expect(result.length).toBe(1);
+		});
+
+		describe('with a recurrence rule', () => {
+			// 2026-02-17 is a Tuesday.
+			const onDay = async (row: Record<string, unknown>, day = '2026-02-17') => {
+				setResult([{ ...TEST_SUPPLEMENT, ...row }]);
+				return (await getSupplementChecklist(TEST_USER.id, day)).length === 1;
+			};
+			const everyOtherTuesday = {
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU',
+				scheduleType: 'specific_days' as const,
+				scheduleDays: [2]
+			};
+
+			test('lists a supplement every second week, counted from the start week', async () => {
+				expect(await onDay({ ...everyOtherTuesday, scheduleStartDate: '2026-02-03' })).toBe(true);
+				expect(await onDay({ ...everyOtherTuesday, scheduleStartDate: '2026-02-10' })).toBe(false);
+				expect(
+					await onDay({ ...everyOtherTuesday, scheduleStartDate: '2026-02-03' }, '2026-02-24')
+				).toBe(false);
+				expect(
+					await onDay({ ...everyOtherTuesday, scheduleStartDate: '2026-02-03' }, '2026-03-03')
+				).toBe(true);
+			});
+
+			test('the rule decides over the legacy fields beside it', async () => {
+				expect(
+					await onDay({ ...everyOtherTuesday, scheduleStartDate: '2026-02-10', scheduleDays: [2] })
+				).toBe(false);
+				expect(
+					await onDay({ ...everyOtherTuesday, scheduleRule: null, scheduleStartDate: '2026-02-10' })
+				).toBe(true);
+			});
+
+			test('lists a monthly supplement on its days, the last day included', async () => {
+				const monthly = {
+					scheduleRule: 'FREQ=MONTHLY;BYMONTHDAY=17,-1',
+					scheduleType: 'daily' as const
+				};
+				expect(await onDay(monthly)).toBe(true);
+				expect(await onDay(monthly, '2026-02-28')).toBe(true);
+				expect(await onDay(monthly, '2026-02-27')).toBe(false);
+			});
+
+			test('counts months from the start date for an interval', async () => {
+				const everyOtherMonth = {
+					scheduleRule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=17',
+					scheduleType: 'daily' as const
+				};
+				expect(await onDay({ ...everyOtherMonth, scheduleStartDate: '2025-12-01' })).toBe(true);
+				expect(await onDay({ ...everyOtherMonth, scheduleStartDate: '2026-01-01' })).toBe(false);
+			});
+
+			test('offers the rule on each listed supplement', async () => {
+				setResult([
+					{ ...TEST_SUPPLEMENT, scheduleType: 'every_other_day', scheduleStartDate: '2026-02-01' }
+				]);
+				const [item] = await getSupplementChecklist(TEST_USER.id, '2026-02-17');
+				expect(item.supplement.scheduleRule).toBe('FREQ=DAILY;INTERVAL=2');
+			});
 		});
 
 		test('handles every_other_day schedule (odd diff = not due)', async () => {

@@ -14,6 +14,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { reminderService } from '$lib/services/reminder-service.svelte';
 	import { supplementService } from '$lib/services/supplement-service.svelte';
+	import { scheduleLabel } from '$lib/components/supplements/schedule-label';
 	import { mealTypeService } from '$lib/services/meal-type-service.svelte';
 	import { useLiveQuery } from '$lib/db/live.svelte';
 	import { mealLabel } from '$lib/utils/meal-label';
@@ -154,6 +155,7 @@
 			{#each supplementReminders as supplement (supplement.id)}
 				<SettingRow
 					label={supplement.name}
+					description={scheduleLabel(supplement)}
 					value={supplement.reminderTimes?.join(', ')}
 					mono
 					href={`/supplements?edit=${supplement.id}`}

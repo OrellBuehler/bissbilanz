@@ -105,6 +105,7 @@ const loadReminderSupplements = async (userId: string): Promise<ReminderSuppleme
 			id: supplements.id,
 			name: supplements.name,
 			reminderTimes: supplements.reminderTimes,
+			scheduleRule: supplements.scheduleRule,
 			scheduleType: supplements.scheduleType,
 			scheduleDays: supplements.scheduleDays,
 			scheduleStartDate: supplements.scheduleStartDate,

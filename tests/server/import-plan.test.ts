@@ -2,7 +2,7 @@ import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { createMockDB } from '../helpers/mock-db';
 import { TEST_USER } from '../helpers/fixtures';
 
-const { db, setResult, reset } = createMockDB();
+const { db, setResult, reset, getCalls } = createMockDB();
 
 vi.mock('$lib/server/db', async () => {
 	const schema = await import('$lib/server/schema');
@@ -142,5 +142,61 @@ describe('planImport recipes', () => {
 		const messages = summary.issues.map((i) => i.message);
 		expect(messages).toContain('Recipe "Nothing" has no usable ingredients');
 		expect(messages).toContain('Recipe "Ghost" has no usable ingredients');
+	});
+});
+
+describe('runImport supplements', () => {
+	beforeEach(() => reset());
+
+	const SUPPLEMENT_A = '40000000-0000-4000-8000-000000000001';
+	const SUPPLEMENT_B = '40000000-0000-4000-8000-000000000002';
+	const SUPPLEMENT_C = '40000000-0000-4000-8000-000000000003';
+
+	const supplementRows = async (supplements: Record<string, unknown>[]) => {
+		setResult([]);
+		await runImport(
+			TEST_USER.id,
+			parsed({ supplements: supplements.map((row) => ({ sortOrder: 0, ...row })) }),
+			'commit'
+		);
+		return getCalls()
+			.filter((call) => call.method === 'values')
+			.flatMap((call) => call.args[0] as Record<string, unknown>[])
+			.filter((row) => 'scheduleType' in row);
+	};
+
+	test('keeps the rule of an export and the legacy fields it maps to', async () => {
+		const [row] = await supplementRows([
+			{
+				id: SUPPLEMENT_A,
+				name: 'Zinc',
+				scheduleType: 'daily',
+				scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+				scheduleStartDate: '2026-12-07'
+			}
+		]);
+		expect(row).toMatchObject({
+			scheduleRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH',
+			scheduleType: 'specific_days',
+			scheduleDays: [1, 4],
+			scheduleStartDate: '2026-12-07'
+		});
+	});
+
+	test('derives the rule of an older export from its legacy fields', async () => {
+		const rows = await supplementRows([
+			{ id: SUPPLEMENT_B, name: 'Iron', scheduleType: 'specific_days', scheduleDays: [2, 5] },
+			{ id: SUPPLEMENT_C, name: 'D3', scheduleType: 'every_other_day' }
+		]);
+		expect(rows[0]).toMatchObject({
+			scheduleRule: 'FREQ=WEEKLY;BYDAY=TU,FR',
+			scheduleType: 'specific_days',
+			scheduleDays: [2, 5]
+		});
+		expect(rows[1]).toMatchObject({
+			scheduleRule: 'FREQ=DAILY;INTERVAL=2',
+			scheduleType: 'every_other_day',
+			scheduleDays: null
+		});
 	});
 });

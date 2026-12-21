@@ -574,10 +574,14 @@
 								"type": "object",
 								"properties": {
 									"name": { "type": "string", "description": "Supplement name" },
+									"scheduleRule": {
+										"description": "Recurrence rule, an iCalendar RRULE subset counted from scheduleStartDate: FREQ=DAILY|WEEKLY|MONTHLY, optional INTERVAL (max 365 days, 52 weeks, 12 months), BYDAY=MO,TU,WE,TH,FR,SA,SU for WEEKLY, BYMONTHDAY=1-31 or -1 (last day) for MONTHLY. E.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH or FREQ=MONTHLY;BYMONTHDAY=1,-1. Overrides scheduleType.",
+										"type": "string"
+									},
 									"scheduleType": {
+										"description": "Legacy; required without scheduleRule",
 										"type": "string",
-										"enum": ["daily", "every_other_day", "weekly", "specific_days"],
-										"description": "Schedule type"
+										"enum": ["daily", "every_other_day", "weekly", "specific_days"]
 									},
 									"scheduleDays": {
 										"description": "Days of week (0=Sun..6=Sat) for weekly/specific_days",
@@ -585,7 +589,7 @@
 										"items": { "type": "integer", "minimum": 0, "maximum": 6 }
 									},
 									"scheduleStartDate": {
-										"description": "Start date in YYYY-MM-DD format",
+										"description": "Start date in YYYY-MM-DD format; an INTERVAL counts from it",
 										"type": "string"
 									},
 									"timeOfDay": {
@@ -810,7 +814,7 @@
 										"type": "boolean"
 									}
 								},
-								"required": ["name", "scheduleType", "ingredients"]
+								"required": ["name", "ingredients"]
 							}
 						}
 					}
@@ -4993,6 +4997,10 @@
 										"description": "The supplement ID to update"
 									},
 									"name": { "description": "New name", "type": "string" },
+									"scheduleRule": {
+										"description": "Recurrence rule as in create_supplement, e.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH. Overrides scheduleType.",
+										"type": ["string", "null"]
+									},
 									"scheduleType": {
 										"description": "New schedule type",
 										"type": "string",

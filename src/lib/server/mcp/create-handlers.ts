@@ -617,6 +617,7 @@ export function createHandlers(d: HandlerDeps) {
 			const checklist = items.map((item) => ({
 				id: item.supplement.id,
 				name: item.supplement.name,
+				scheduleRule: item.supplement.scheduleRule,
 				ingredients: (item.supplement.ingredients ?? []).map((ing) => ({
 					foodId: ing.foodId,
 					name: ing.food.name,
