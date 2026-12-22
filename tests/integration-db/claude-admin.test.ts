@@ -448,7 +448,8 @@ describe('getAdminUserDetail', () => {
 			inputUsdPerMtok: 8,
 			outputUsdPerMtok: 40,
 			provider: 'anthropic',
-			supportsImages: true
+			supportsImages: true,
+			available: true
 		});
 	});
 
