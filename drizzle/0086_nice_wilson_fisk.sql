@@ -1,0 +1,4 @@
+ALTER TABLE "admin_audit_log" DROP CONSTRAINT "admin_audit_log_action_valid";--> statement-breakpoint
+ALTER TABLE "claude_access" ADD COLUMN "fallback_models" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "claude_access" ADD COLUMN "task_fallback_models" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "admin_audit_log" ADD CONSTRAINT "admin_audit_log_action_valid" CHECK ("admin_audit_log"."action" IN ('admin.grant', 'admin.revoke', 'claude_access.grant', 'claude_access.revoke', 'claude_access.update', 'settings.claude_enabled', 'settings.claude_models', 'ai_model.create', 'ai_model.update', 'ai_model.delete'));

@@ -18,7 +18,13 @@ const h = vi.hoisted(() => ({
 	getUserTimeZone: vi.fn(),
 	loadTaskPhotos: vi.fn(),
 	captureException: vi.fn(),
-	config: { model: 'claude-sonnet-5-5', maxIterations: 4, maxWebSearches: 0, maxWebFetches: 0 }
+	config: {
+		model: 'claude-sonnet-5-5',
+		maxIterations: 4,
+		maxWebSearches: 0,
+		maxWebFetches: 0,
+		configured: true
+	}
 }));
 
 const { db, queueResults, reset } = createMockDB();

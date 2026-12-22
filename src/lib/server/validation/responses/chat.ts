@@ -187,8 +187,14 @@ export const chatCapabilitySchema = z
 			.string()
 			.optional()
 			.meta({
-				description: `Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). ${UNKNOWN_HINT}`,
+				description: `Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). ${UNKNOWN_HINT}`,
 				'x-extensible-enum': [...modelProviderValues]
+			}),
+		providers: z
+			.array(z.string())
+			.optional()
+			.meta({
+				description: `Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. ${UNKNOWN_HINT}`
 			})
 	})
 	.meta({

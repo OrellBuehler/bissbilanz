@@ -21,14 +21,16 @@ import { callClaude } from '../call';
 import { assertClaudeGates } from '../capability';
 import { claudeConfig } from '../config';
 import { CHAT_FEATURE } from '../constants';
+import { loadAssistantOptions } from '../assistant-options';
 import { ClaudeAbortedError, ClaudeApiError, ClaudeGateError, apiErrorExtra } from '../errors';
+import { ModelRoute } from '../fallback';
 import {
 	acceptWebFetch,
 	isWebFetchAccepted,
 	isWebFetchRejected,
 	isWebFetchTool,
-	rejectWebFetch,
-	resolveModel
+	loadModelList,
+	rejectWebFetch
 } from '../models';
 import { changedDomains, mergeChanges, parseChanges, type ChatChange } from './changes';
 import {
@@ -57,6 +59,7 @@ import {
 	loadDayDetails,
 	loadPreferenceLists
 } from './previews';
+import { isStoredImage } from './prompt';
 import { entryDate, getConversation, serializeAction, serializeRun, userToday } from './store';
 import {
 	connectMcp,
@@ -67,6 +70,7 @@ import {
 } from './tools';
 import {
 	appendRaw,
+	buildPromptSnapshot,
 	currentTurnStart,
 	danglingToolUses,
 	ensurePromptSnapshot,
@@ -237,7 +241,7 @@ type RunContext = {
 	conversationId: string;
 	messageId: string;
 	locale: ChatLocale;
-	model: string;
+	route: ModelRoute;
 	snapshot: PromptSnapshot & { fromPosition: number };
 	raw: RawMessage[];
 	images: ImageCache;
@@ -257,11 +261,13 @@ type RunContext = {
 
 type LoopOutcome = { paused: true } | { paused: false; ending: RunEnding };
 
-const hasUnansweredServerTool = (content: Anthropic.ContentBlock[]): boolean => {
+const hasUnansweredServerTool = (content: { type: string }[]): boolean => {
 	const answered = new Set(
 		content.flatMap((block) => ('tool_use_id' in block ? [block.tool_use_id] : []))
 	);
-	return content.some((block) => block.type === 'server_tool_use' && !answered.has(block.id));
+	return content.some(
+		(block) => block.type === 'server_tool_use' && 'id' in block && !answered.has(block.id)
+	);
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -376,16 +382,16 @@ async function startMessage(
 	return { messageId, parts: [] };
 }
 
-async function loadModelAndLocale(userId: string) {
+async function loadModelsAndLocale(userId: string) {
 	const db = getDB();
 	const [[access], [owner]] = await Promise.all([
 		db
-			.select({ model: claudeAccess.model })
+			.select({ model: claudeAccess.model, fallbackModels: claudeAccess.fallbackModels })
 			.from(claudeAccess)
 			.where(eq(claudeAccess.userId, userId)),
 		db.select({ locale: users.locale }).from(users).where(eq(users.id, userId))
 	]);
-	return { model: await resolveModel(access?.model), userLocale: owner?.locale ?? null };
+	return { models: await loadModelList(db, access, 'chat'), userLocale: owner?.locale ?? null };
 }
 
 async function countUnconfirmedWrites(runId: string): Promise<number> {
@@ -824,8 +830,22 @@ const isHistoryRejection = (error: unknown): error is ClaudeApiError =>
 	(error.topic === undefined || error.topic === 'web_fetch');
 
 /**
+ * The prompt of a model the run moves to, for the turns from here on. Like a conversation whose
+ * model was changed, it replays none of the thinking before.
+ */
+async function promptFor(ctx: RunContext, model: string): Promise<RunContext['snapshot']> {
+	return {
+		...(await buildPromptSnapshot(model, await loadAssistantOptions(ctx.userId))),
+		fromPosition: ctx.raw.length
+	};
+}
+
+/**
  * One model call with up to RETRY_DELAYS_MS.length retries (isRetryable); each
- * try is its own reservation. When the API rejects the web fetch tool, the call
+ * try is its own reservation. With a fallback model left there is one retry at
+ * most, then the call goes to that model, unless part of the answer is already
+ * shown or belongs to a paused turn; once it answers, the conversation goes on
+ * with its prompt. When the API rejects the web fetch tool, the call
  * is tried once more without it, and only once that succeeds is web fetch
  * dropped (for the conversation and, like the task loop, the process). Once per
  * run, a 400 about the history gets one more try with the thinking of the turns
@@ -840,6 +860,8 @@ async function callWithRetries(
 	paused: RawMessage[],
 	continuation: boolean
 ): Promise<Anthropic.Message> {
+	const { route } = ctx;
+	const startedWith = route.model;
 	let prompt = ctx.snapshot;
 	let withoutFetch = false;
 	let rejected: ClaudeApiError | null = null;
@@ -863,7 +885,7 @@ async function callWithRetries(
 			ctx.repairsReported = true;
 			Sentry.captureMessage('A chat history was repaired before the call', {
 				level: 'warning',
-				tags: { job: 'chat-run', model: ctx.model },
+				tags: { job: 'chat-run', model: route.model },
 				extra: { repairs }
 			});
 		}
@@ -874,7 +896,7 @@ async function callWithRetries(
 			response = await callClaude({
 				userId: ctx.userId,
 				feature: CHAT_FEATURE,
-				model: ctx.model,
+				model: route.model,
 				chatConversationId: ctx.conversationId,
 				params: { ...request, ...(ctx.container ? { container: ctx.container } : {}) },
 				imageCount: hydrated.imageCount,
@@ -900,7 +922,7 @@ async function callWithRetries(
 			});
 		} catch (error) {
 			if (mayDropFetch && !progress.streamed && isWebFetchRejection(error)) {
-				prompt = withoutWebFetch(ctx.model, prompt, ctx.raw.length);
+				prompt = withoutWebFetch(route.model, prompt, ctx.raw.length);
 				withoutFetch = true;
 				continue;
 			}
@@ -910,18 +932,32 @@ async function callWithRetries(
 				prompt = { ...prompt, fromPosition: turnStart };
 				continue;
 			}
+			const movable = !progress.streamed && !continuation;
 			const delay = RETRY_DELAYS_MS[retries++];
-			if (!isRetryable(error, progress) || delay === undefined) throw error;
 			const asked = error instanceof ClaudeApiError ? (error.retryAfterMs ?? 0) : 0;
+			const waits = isRetryable(error, progress) && delay !== undefined;
+			if (!waits || (movable && route.hasNext(error) && (retries > 1 || asked > delay))) {
+				if (!movable) throw error;
+				prompt = await promptFor(ctx, route.next(error));
+				// Only a web tool still waiting for its result needs the container it was called from.
+				const asking = ctx.raw.findLast((message) => message.role === 'assistant');
+				if (!asking || !hasUnansweredServerTool(asking.content)) ctx.container = undefined;
+				retries = 0;
+				withoutFetch = false;
+				rejected = null;
+				await regate(ctx);
+				continue;
+			}
 			await ctx.sleep(Math.max(delay, Math.min(asked, MAX_RETRY_AFTER_MS)), ctx.signal);
 			await regate(ctx);
 			continue;
 		}
+		route.succeeded();
 		if (declaresFetch) acceptWebFetch();
 		if (withoutFetch && rejectWebFetch()) {
 			Sentry.captureMessage(
 				'The API rejected a chat request with web fetch; web fetch is off until the next restart',
-				{ level: 'warning', tags: { job: 'chat-run' }, extra: { model: ctx.model } }
+				{ level: 'warning', tags: { job: 'chat-run' }, extra: { model: route.model } }
 			);
 		}
 		if (rejected) {
@@ -929,25 +965,32 @@ async function callWithRetries(
 				'The API rejected a rebuilt chat history; it went through without the earlier thinking',
 				{
 					level: 'warning',
-					tags: { job: 'chat-run', model: ctx.model },
+					tags: { job: 'chat-run', model: route.model },
 					extra: { ...apiErrorExtra(rejected), repairs }
 				}
 			);
 		}
-		if (prompt !== ctx.snapshot) await replayFrom(ctx, prompt);
+		if (prompt !== ctx.snapshot) await replayFrom(ctx, prompt, route.model !== startedWith);
 		return response;
 	}
 }
 
 /**
  * A call went through with another prompt than the stored one (without web
- * fetch, or replayed without the thinking before fromPosition): the
- * conversation replays that prompt from here on.
+ * fetch, replayed without the thinking before fromPosition, or on a fallback
+ * model): the conversation replays that prompt from here on.
  */
-async function replayFrom(ctx: RunContext, prompt: RunContext['snapshot']) {
-	await fenced(ctx.fence, (tx) =>
-		storePromptSnapshot(ctx.conversationId, ctx.model, prompt, prompt.fromPosition, tx)
-	);
+async function replayFrom(ctx: RunContext, prompt: RunContext['snapshot'], switched: boolean) {
+	const { model } = ctx.route;
+	await fenced(ctx.fence, async (tx) => {
+		await storePromptSnapshot(ctx.conversationId, model, prompt, prompt.fromPosition, tx);
+		if (switched) {
+			await tx
+				.update(chatRuns)
+				.set({ model, updatedAt: sql`now()` })
+				.where(eq(chatRuns.id, ctx.run.id));
+		}
+	});
 	ctx.snapshot = prompt;
 	ctx.conversation = {
 		...ctx.conversation,
@@ -1129,7 +1172,12 @@ export async function executeChatRun(runId: string, options: RunOptions): Promis
 	try {
 		const conversation = await getConversation(getDB(), run.userId, run.conversationId);
 		if (!conversation) return;
-		const { model, userLocale } = await loadModelAndLocale(run.userId);
+		const { models, userLocale } = await loadModelsAndLocale(run.userId);
+		const raw = await loadRaw(getDB(), run.conversationId);
+		const route = new ModelRoute(models, {
+			feature: CHAT_FEATURE,
+			photos: raw.some((message) => message.content.some(isStoredImage))
+		});
 		const [userMessage] = await getDB()
 			.select({ context: chatMessages.context })
 			.from(chatMessages)
@@ -1140,9 +1188,8 @@ export async function executeChatRun(runId: string, options: RunOptions): Promis
 			runId: run.id,
 			instanceId: options.instanceId
 		};
-		const { messageId, parts } = await startMessage(run, fence, model);
-		const raw = await loadRaw(getDB(), run.conversationId);
-		const snapshot = await ensurePromptSnapshot(conversation, model, {
+		const { messageId, parts } = await startMessage(run, fence, route.model);
+		const snapshot = await ensurePromptSnapshot(conversation, route.model, {
 			transcriptLength: raw.length
 		});
 		mcp = await connectMcp(run.userId);
@@ -1158,7 +1205,7 @@ export async function executeChatRun(runId: string, options: RunOptions): Promis
 			conversationId: run.conversationId,
 			messageId,
 			locale: toChatLocale(contextLocale ?? userLocale),
-			model,
+			route,
 			snapshot,
 			raw,
 			images: new Map(),

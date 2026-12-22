@@ -15,7 +15,8 @@ import {
 	type AssistantOptions
 } from '../assistant-options';
 import { isFdcConfigured } from '../../fooddata-central';
-import { resolveTaskModel, taskServerTools } from '../models';
+import { ModelRoute } from '../fallback';
+import { loadModelList, taskServerTools } from '../models';
 import { AI_TASK_FEATURE } from '../constants';
 import {
 	ClaudeAbortedError,
@@ -77,7 +78,7 @@ type Loaded = {
 	locale: string | null;
 	content: Anthropic.ContentBlockParam[];
 	imageCount: number;
-	model: string;
+	models: string[];
 	options: AssistantOptions;
 };
 
@@ -101,7 +102,12 @@ async function loadInputs(run: ClaudeRun, locale: string | null): Promise<Loaded
 		listLoggedLedger(db, run.taskId, run.userId),
 		loadTaskPhotos(run.userId, task.photoUrls),
 		db
-			.select({ model: claudeAccess.model, taskModel: claudeAccess.taskModel })
+			.select({
+				model: claudeAccess.model,
+				fallbackModels: claudeAccess.fallbackModels,
+				taskModel: claudeAccess.taskModel,
+				taskFallbackModels: claudeAccess.taskFallbackModels
+			})
 			.from(claudeAccess)
 			.where(eq(claudeAccess.userId, run.userId))
 	]);
@@ -120,7 +126,7 @@ async function loadInputs(run: ClaudeRun, locale: string | null): Promise<Loaded
 		locale,
 		content,
 		imageCount: content.filter((block) => block.type === 'image').length,
-		model: await resolveTaskModel(access),
+		models: await loadModelList(db, access, 'task'),
 		options: resolveAssistantOptions(prefs)
 	};
 }
@@ -137,7 +143,6 @@ async function runLoop(
 	signal: AbortSignal
 ): Promise<void> {
 	const { task, mode, options } = loaded;
-	const tools = firstRunTools(loaded.model, isFdcConfigured(), options);
 	const toolCtx: TaskToolContext = {
 		userId: run.userId,
 		task: { id: task.id, date: task.date, mealType: task.mealType, eatenAt: task.eatenAt },
@@ -158,11 +163,16 @@ async function runLoop(
 		userId: run.userId,
 		taskId: task.id,
 		feature: AI_TASK_FEATURE,
-		model: loaded.model,
-		system: taskSystem(options, tools),
+		route: new ModelRoute(loaded.models, {
+			feature: AI_TASK_FEATURE,
+			photos: loaded.imageCount > 0
+		}),
+		prepare: (model) => {
+			const tools = firstRunTools(model, isFdcConfigured(), options);
+			return { system: taskSystem(options, tools), tools };
+		},
 		content: loaded.content,
 		imageCount: loaded.imageCount,
-		tools,
 		signal,
 		nudge: NUDGE,
 		nudgeNoTerminal: NUDGE_NO_TERMINAL,

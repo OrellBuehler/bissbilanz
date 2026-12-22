@@ -1,7 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import type { AdminDbOrTx } from '../admin/audit';
 import { catalogEntry } from './catalog-cache';
 import { loadModelCatalog } from './catalog';
 import { claudeConfig } from './config';
+import { getDefaultModels } from './default-models';
 import { CLAUDE_PRICING_USD_PER_MTOK, WEB_FETCH_MAX_CONTENT_TOKENS } from './pricing';
 import { isOpenRouterConfigured, providerOf } from './providers';
 
@@ -29,33 +31,82 @@ export const isSelectableModel = (id: string): boolean =>
 export const claudeModelLabel = (id: string): string =>
 	CLAUDE_PRICING_USD_PER_MTOK[id]?.label ?? catalogEntry(id)?.label ?? id;
 
-export const resolveClaudeModel = (stored: string | null | undefined): string =>
-	stored && isSelectableModel(stored) ? stored : claudeConfig().model;
+// Models in one list: the first choice and its fallbacks.
+export const MAX_LISTED_MODELS = 5;
 
-/** Loads the catalog when one of these ids or the server default is an OpenRouter model. */
+export type ModelFeature = 'task' | 'chat';
+
+/** The lists claude_access stores: a first model and the ones tried after it, for the chat and for AI tasks. */
+export type ModelChoice = {
+	model: string | null;
+	fallbackModels?: string[] | null;
+	taskModel?: string | null;
+	taskFallbackModels?: string[] | null;
+};
+
+const NO_CHOICE: ModelChoice = { model: null };
+
+// A Claude model that is no longer offered runs as the server default, so a release that
+// retires one locks nobody out. Only a Claude default stands in: a list never gains a provider.
+const currentModel = (id: string): string => {
+	const { model } = claudeConfig();
+	return providerOf(id) === 'anthropic' &&
+		!isSelectableModel(id) &&
+		providerOf(model) === 'anthropic'
+		? model
+		: id;
+};
+
+/** The models of a feature in the admin's order, after prepareModels: the user's own list, else defaults. */
+export function modelList(
+	access: ModelChoice | null | undefined,
+	feature: ModelFeature,
+	defaults: string[]
+): string[] {
+	const { model, fallbackModels, taskModel, taskFallbackModels } = access ?? NO_CHOICE;
+	const chat = model ? [model, ...(fallbackModels ?? [])] : defaults;
+	const list = feature === 'task' && taskModel ? [taskModel, ...(taskFallbackModels ?? [])] : chat;
+	return [...new Set(list.map(currentModel))];
+}
+
+/** The models of a list that can run now: offered, and with the key of their provider set. */
+export const usableModels = (list: string[]): string[] => {
+	const { model, configured } = claudeConfig();
+	return list.filter(
+		(id) =>
+			isModelUsable(id, configured) &&
+			(providerOf(id) !== 'anthropic' || isSelectableModel(id) || id === model)
+	);
+};
+
+/** The model a list starts with: its first usable one, else (nothing can run) its first. */
+export const leadingModel = (list: string[]): string => usableModels(list)[0] ?? list[0]!;
+
+/** Loads the catalog when one of these ids is an OpenRouter model. */
 export async function prepareModels(ids: (string | null | undefined)[]): Promise<void> {
-	if ([...ids, claudeConfig().model].some((id) => !!id && providerOf(id) === 'openrouter')) {
-		await loadModelCatalog();
-	}
+	if (ids.some((id) => !!id && providerOf(id) === 'openrouter')) await loadModelCatalog();
 }
 
-export type ModelChoice = { model: string | null; taskModel?: string | null };
+export const listedIds = (access: ModelChoice | null | undefined): (string | null | undefined)[] =>
+	access
+		? [
+				access.model,
+				...(access.fallbackModels ?? []),
+				access.taskModel,
+				...(access.taskFallbackModels ?? [])
+			]
+		: [];
 
-/** The model of AI tasks and their replies, after prepareModels: taskModel when usable, else the chat model. */
-export const resolvePreparedTaskModel = (access: ModelChoice | null | undefined): string =>
-	access?.taskModel && isSelectableModel(access.taskModel)
-		? access.taskModel
-		: resolveClaudeModel(access?.model);
-
-/** resolveClaudeModel after loading the catalog, which only an OpenRouter id needs. */
-export async function resolveModel(stored: string | null | undefined): Promise<string> {
-	await prepareModels([stored]);
-	return resolveClaudeModel(stored);
-}
-
-export async function resolveTaskModel(access: ModelChoice | null | undefined): Promise<string> {
-	await prepareModels([access?.taskModel, access?.model]);
-	return resolvePreparedTaskModel(access);
+/** modelList with what it needs loaded: the default list (only without an own one) and the catalog. */
+export async function loadModelList(
+	db: AdminDbOrTx,
+	access: ModelChoice | null | undefined,
+	feature: ModelFeature
+): Promise<string[]> {
+	const own = access?.model || (feature === 'task' && access?.taskModel);
+	const defaults = own ? [] : await getDefaultModels(db);
+	await prepareModels([...listedIds(access), ...defaults]);
+	return modelList(access, feature, defaults);
 }
 
 export type ModelSupport = { images: boolean; tools: boolean; contextLength: number | null };

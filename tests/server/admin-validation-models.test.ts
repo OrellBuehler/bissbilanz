@@ -49,6 +49,30 @@ describe('adminClaudeAccessUpdateSchema models', () => {
 		expect(task.error?.issues[0]).toMatchObject({ path: ['taskModel'], message: 'Unknown model' });
 	});
 
+	test.each([
+		[
+			'an ordered list',
+			{
+				model: 'claude-opus-5-5',
+				fallbackModels: ['openrouter:openai/gpt-5-mini', 'claude-haiku-5-5']
+			}
+		],
+		['a task list', { taskModel: 'claude-opus-5-5', taskFallbackModels: ['claude-haiku-5-5'] }],
+		['fallbacks alone', { fallbackModels: ['claude-haiku-5-5'] }],
+		['no fallbacks', { fallbackModels: [] }]
+	])('accepts %s', (_name, body) => {
+		expect(adminClaudeAccessUpdateSchema.safeParse(body).data).toEqual(body);
+	});
+
+	test.each([
+		['an unknown fallback', { fallbackModels: ['gpt-5'] }],
+		['a fallback that is null', { fallbackModels: [null] }],
+		['no list', { taskFallbackModels: null }],
+		['a fifth fallback', { fallbackModels: Array(5).fill('claude-haiku-5-5') }]
+	])('rejects %s', (_name, body) => {
+		expect(adminClaudeAccessUpdateSchema.safeParse(body).success).toBe(false);
+	});
+
 	test('needs at least one field', () => {
 		const result = adminClaudeAccessUpdateSchema.safeParse({});
 		expect(result.success).toBe(false);

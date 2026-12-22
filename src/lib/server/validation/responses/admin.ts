@@ -8,12 +8,19 @@ const provider = (description: string) =>
 		'x-extensible-enum': [...modelProviderValues]
 	});
 
-const taskModelFields = {
+const modelListFields = {
+	fallbackModels: z.array(z.string()).optional().meta({
+		description: 'The models tried after `model`, in this order; empty without a `model`.'
+	}),
 	taskModel: z.string().nullable().optional().meta({
-		description: 'The model of AI tasks; null (or absent) uses `model`.'
+		description: 'The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`.'
+	}),
+	taskFallbackModels: z.array(z.string()).optional().meta({
+		description: 'The models tried after `taskModel`, in this order; empty without a `taskModel`.'
 	}),
 	effectiveTaskModel: z.string().optional().meta({
-		description: 'The model AI tasks run with now: taskModel, model or the server default.'
+		description:
+			'The model AI tasks start with now: the first usable one of their list, the chat list or the default list.'
 	})
 };
 
@@ -29,7 +36,7 @@ const adminUserClaudeSchema = z
 		note: z.string().nullable(),
 		model: z.string().nullable(),
 		effectiveModel: z.string(),
-		...taskModelFields
+		...modelListFields
 	})
 	.meta({ id: 'AdminUserClaude' });
 
@@ -103,6 +110,9 @@ const adminClaudeModelSchema = z
 		supportsImages: z.boolean().optional().meta({
 			description:
 				'Whether the model reads photos; AI tasks and chats with photos fail on one that does not.'
+		}),
+		available: z.boolean().optional().meta({
+			description: 'Whether the key of its provider is set; without it the model is skipped.'
 		})
 	})
 	.meta({ id: 'AdminClaudeModel' });
@@ -114,7 +124,10 @@ export const adminUserDetailResponseSchema = z
 		recentCalls: z.array(adminRecentCallSchema),
 		auditLog: z.array(adminAuditEntrySchema),
 		models: z.array(adminClaudeModelSchema),
-		defaultModel: z.string(),
+		defaultModels: z.array(z.string()).optional().meta({
+			description: 'The models of a user without a `model`, in the order they are tried.'
+		}),
+		defaultModel: z.string().meta({ description: 'The first usable one of defaultModels.' }),
 		defaultModelLabel: z.string()
 	})
 	.meta({ id: 'AdminUserDetailResponse' });
@@ -127,7 +140,7 @@ const adminClaudeAccessSchema = z
 		note: z.string().nullable(),
 		model: z.string().nullable(),
 		effectiveModel: z.string(),
-		...taskModelFields,
+		...modelListFields,
 		grantedAt: z.string().nullable(),
 		updatedAt: z.string()
 	})
@@ -149,6 +162,14 @@ const adminTopUserSchema = z
 	})
 	.meta({ id: 'AdminTopUser' });
 
+const adminProviderSpendSchema = z
+	.object({
+		provider: provider('Who was called.'),
+		spendUsd: z.number(),
+		calls: z.number().int()
+	})
+	.meta({ id: 'AdminProviderSpend' });
+
 const adminClaudeRunsSchema = z
 	.object({
 		queued: z.number().int(),
@@ -167,12 +188,23 @@ export const adminClaudeOverviewResponseSchema = z
 			description: 'Whether OPENROUTER_API_KEY is set; without it the catalog models cannot run.'
 		}),
 		enabled: z.boolean(),
-		model: z.string(),
+		model: z.string().meta({ description: 'The first usable one of defaultModels.' }),
+		defaultModels: z.array(z.string()).optional().meta({
+			description:
+				'The models of every user without a list of their own, in the order they are tried.'
+		}),
+		models: z.array(adminClaudeModelSchema).optional().meta({
+			description: 'Every model that can be put in a list.'
+		}),
 		monthStart: z.string(),
 		globalBudgetUsd: z.number(),
 		defaultUserBudgetUsd: z.number(),
 		monthSpendUsd: z.number(),
 		monthCalls: z.number().int(),
+		spendByProvider: z.array(adminProviderSpendSchema).optional().meta({
+			description:
+				"This month's spend of each provider that was called. Only calls of this server count, not other use of the same provider account."
+		}),
 		openReservations: z.number().int(),
 		topUsers: z.array(adminTopUserSchema),
 		runs: adminClaudeRunsSchema
@@ -181,7 +213,8 @@ export const adminClaudeOverviewResponseSchema = z
 
 export const adminClaudeSettingsResponseSchema = z
 	.object({
-		enabled: z.boolean()
+		enabled: z.boolean(),
+		defaultModels: z.array(z.string()).optional()
 	})
 	.meta({ id: 'AdminClaudeSettingsResponse' });
 
@@ -218,8 +251,8 @@ export const adminAiModelSchema = z
 		pricesOverridden: z.boolean().meta({
 			description: 'The prices were typed by an admin; a refresh from the provider replaces them.'
 		}),
-		usedBy: z.number().int().meta({ description: 'Users whose model or task model this is.' }),
-		isDefault: z.boolean().meta({ description: 'The server default model (CLAUDE_MODEL).' }),
+		usedBy: z.number().int().meta({ description: 'Users with this model in one of their lists.' }),
+		isDefault: z.boolean().meta({ description: 'Whether the default list holds this model.' }),
 		pricesUpdatedAt: z.string(),
 		createdAt: z.string(),
 		updatedAt: z.string()

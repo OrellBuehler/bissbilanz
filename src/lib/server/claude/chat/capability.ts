@@ -11,7 +11,7 @@ import {
 import type { ClaudeGateCode } from '../errors';
 import { taskServerTools } from '../models';
 import { maxCallCostUsd } from '../pricing';
-import { providerOf, type ModelProvider } from '../providers';
+import type { ModelProvider } from '../providers';
 import { CHAT_FIRST_CALL_INPUT_TOKENS, CHAT_MAX_TOKENS } from './constants';
 
 export const minChatCallUsd: GateMinimum = Object.assign(
@@ -30,6 +30,7 @@ export type ChatCapability = {
 	blockedReason?: ClaudeGateCode;
 	remainingBudgetUsd?: number;
 	provider?: ModelProvider;
+	providers?: ModelProvider[];
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -38,8 +39,16 @@ export function getChatGateState(userId: string): Promise<ClaudeGateState> {
 	return gateStateFor(userId, minChatCallUsd);
 }
 
+// One provider is named as provider, several only as providers: a build that knows just the first
+// field then words its notice generically instead of leaving one out.
+function providerFields(providers: ModelProvider[] = []) {
+	const [provider] = providers;
+	if (!provider) return {};
+	return providers.length > 1 ? { providers } : { provider };
+}
+
 export function toChatCapability(state: ClaudeGateState): ChatCapability {
-	const provider = state.model ? { provider: providerOf(state.model) } : {};
+	const provider = providerFields(state.providers);
 	if (!state.available) {
 		return state.blockedBy
 			? { available: false, blockedReason: state.blockedBy, ...provider }

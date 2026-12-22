@@ -1,6 +1,6 @@
 import 'zod-openapi';
 import { z } from 'zod';
-import { isSelectableModel } from '$lib/server/claude/models';
+import { MAX_LISTED_MODELS, isSelectableModel } from '$lib/server/claude/models';
 import { isOpenRouterModelId, isOpenRouterSlug } from '$lib/server/claude/model-ids';
 
 const emptyToUndefined = (value: unknown) =>
@@ -39,6 +39,17 @@ export const adminUserDetailQuerySchema = z
 // the catalog and enabled is checked against the database (updateClaudeAccess).
 const assignableModel = (id: string) => isSelectableModel(id) || isOpenRouterModelId(id);
 
+const listedModel = z.string().refine(assignableModel, { message: 'Unknown model' });
+
+const fallbackModels = (first: string) =>
+	z
+		.array(listedModel)
+		.max(MAX_LISTED_MODELS - 1)
+		.optional()
+		.meta({
+			description: `The models tried in this order after \`${first}\`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same \`models\` list. It replaces the stored list; a repeated id and \`${first}\` itself are dropped. Needs a \`${first}\`: setting that to null clears it.`
+		});
+
 export const adminClaudeAccessUpdateSchema = z
 	.object({
 		enabled: z.boolean().optional(),
@@ -51,8 +62,9 @@ export const adminClaudeAccessUpdateSchema = z
 			.optional()
 			.meta({
 				description:
-					'The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default.'
+					'The first model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. The user runs on this model and `fallbackModels` only. null uses the default list.'
 			}),
+		fallbackModels: fallbackModels('model'),
 		taskModel: z
 			.string()
 			.refine(assignableModel, { message: 'Unknown model' })
@@ -60,8 +72,9 @@ export const adminClaudeAccessUpdateSchema = z
 			.optional()
 			.meta({
 				description:
-					'The model of AI tasks and replies to them, from the same `models` list. null uses `model`.'
-			})
+					'The first model of AI tasks and replies to them, from the same `models` list. null uses `model` and `fallbackModels`.'
+			}),
+		taskFallbackModels: fallbackModels('taskModel')
 	})
 	.refine(
 		(value) =>
@@ -69,7 +82,9 @@ export const adminClaudeAccessUpdateSchema = z
 			value.monthlyBudgetUsd !== undefined ||
 			value.note !== undefined ||
 			value.model !== undefined ||
-			value.taskModel !== undefined,
+			value.fallbackModels !== undefined ||
+			value.taskModel !== undefined ||
+			value.taskFallbackModels !== undefined,
 		{ message: 'At least one field is required' }
 	)
 	.meta({ id: 'AdminClaudeAccessUpdate' });
@@ -123,6 +138,13 @@ export const adminAiModelUpdateSchema = z
 
 export const adminClaudeSettingsUpdateSchema = z
 	.object({
-		enabled: z.boolean()
+		enabled: z.boolean().optional(),
+		defaultModels: z.array(listedModel).min(1).max(MAX_LISTED_MODELS).optional().meta({
+			description:
+				'The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server.'
+		})
+	})
+	.refine((value) => value.enabled !== undefined || value.defaultModels !== undefined, {
+		message: 'At least one field is required'
 	})
 	.meta({ id: 'AdminClaudeSettingsUpdate' });

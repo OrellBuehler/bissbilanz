@@ -3,6 +3,7 @@ import { createMockDB } from '../helpers/mock-db';
 
 const h = vi.hoisted(() => ({
 	loadModelCatalog: vi.fn(async () => {}),
+	defaults: undefined as string[] | undefined,
 	openrouter: { apiKey: undefined as string | undefined },
 	config: {
 		model: 'claude-sonnet-5-5',
@@ -16,6 +17,9 @@ const { db, queueResults, reset } = createMockDB();
 
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
+vi.mock('$lib/server/claude/default-models', () => ({
+	getDefaultModels: async () => h.defaults ?? [h.config.model]
+}));
 vi.mock('$lib/server/claude/catalog', () => ({ loadModelCatalog: h.loadModelCatalog }));
 vi.mock('$lib/server/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/server/env')>();
@@ -62,7 +66,9 @@ const userRow = (overrides: Record<string, unknown> = {}) => ({
 	accessBudget: null,
 	accessNote: null,
 	accessModel: 'claude-opus-5-5',
+	accessFallbackModels: [],
 	accessTaskModel: FLASH,
+	accessTaskFallbackModels: [],
 	monthSpendUsd: 0,
 	monthCalls: 0,
 	...overrides
@@ -72,6 +78,8 @@ beforeEach(() => {
 	reset();
 	h.loadModelCatalog.mockClear();
 	h.openrouter = { apiKey: undefined };
+	h.config.configured = true;
+	h.defaults = undefined;
 	cache.replaceCatalog([
 		{
 			id: FLASH,
@@ -100,7 +108,8 @@ describe('admin models of a user', () => {
 			inputUsdPerMtok: 0.3,
 			outputUsdPerMtok: 2.5,
 			provider: 'openrouter',
-			supportsImages: false
+			supportsImages: false,
+			available: false
 		});
 	});
 
@@ -113,6 +122,19 @@ describe('admin models of a user', () => {
 			effectiveModel: 'claude-opus-5-5',
 			taskModel: FLASH,
 			effectiveTaskModel: FLASH
+		});
+	});
+
+	test('shows the fallbacks, and the first one that can run as the effective model', async () => {
+		const own = { accessModel: FLASH, accessFallbackModels: ['claude-haiku-5-5'] };
+		queueResults([[userRow({ ...own, accessTaskModel: null })], []]);
+		const user = await users.getAdminUser(db as never, userRow().id);
+		expect(user?.claude).toMatchObject({
+			model: FLASH,
+			fallbackModels: ['claude-haiku-5-5'],
+			effectiveModel: 'claude-haiku-5-5',
+			taskFallbackModels: [],
+			effectiveTaskModel: 'claude-haiku-5-5'
 		});
 	});
 
@@ -130,7 +152,12 @@ describe('admin models of a user', () => {
 	test('the overview says whether the OpenRouter key is set', async () => {
 		const results = () => [
 			[],
-			[{ spendUsd: 0, calls: 0 }],
+			[{ spendUsd: 3, calls: 5 }],
+			[
+				{ provider: 'openrouter', spendUsd: 1, calls: 2 },
+				{ provider: 'anthropic', spendUsd: 2, calls: 3 }
+			],
+			[catalogRow()],
 			[{ ms: '1795000000000' }],
 			[{ open: 0 }],
 			[],
@@ -139,7 +166,17 @@ describe('admin models of a user', () => {
 		queueResults(results());
 		expect((await users.getClaudeOverview(db as never)).openRouterConfigured).toBe(false);
 		h.openrouter = { apiKey: 'sk-or-test' };
+		h.config.configured = false;
+		h.defaults = ['claude-opus-5-5', FLASH];
 		queueResults(results());
-		expect((await users.getClaudeOverview(db as never)).openRouterConfigured).toBe(true);
+		const overview = await users.getClaudeOverview(db as never);
+		expect(overview.openRouterConfigured).toBe(true);
+		expect(overview.defaultModels).toEqual(['claude-opus-5-5', FLASH]);
+		expect(overview.model).toBe(FLASH);
+		expect(overview.models.at(-1)?.id).toBe(FLASH);
+		expect(overview.spendByProvider).toEqual([
+			{ provider: 'anthropic', spendUsd: 2, calls: 3 },
+			{ provider: 'openrouter', spendUsd: 1, calls: 2 }
+		]);
 	});
 });

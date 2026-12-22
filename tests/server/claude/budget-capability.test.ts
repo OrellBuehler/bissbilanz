@@ -274,7 +274,8 @@ describe('capability', () => {
 			available: true,
 			remainingUsd: 5,
 			blockedBy: null,
-			model: 'claude-opus-5-5'
+			model: 'claude-opus-5-5',
+			providers: ['anthropic']
 		});
 		access([{ enabled: true, monthlyBudgetUsd: 5 }]);
 		spend(4.5, 0);

@@ -3,8 +3,9 @@ import type { RequestHandler } from './$types';
 import { requireAdmin } from '$lib/server/admin/guard';
 import { requireAdminActor } from '$lib/server/admin/claude-access';
 import { getClaudeOverview } from '$lib/server/admin/users';
+import { getDefaultModels, setDefaultModels } from '$lib/server/claude/default-models';
 import { emitClaudeAccessChanged } from '$lib/server/claude/events';
-import { setClaudeEnabled } from '$lib/server/claude/settings';
+import { getClaudeEnabled, setClaudeEnabled } from '$lib/server/claude/settings';
 import { getDB } from '$lib/server/db';
 import { handleApiError, parseJsonBody, validationError } from '$lib/server/errors';
 import { adminClaudeSettingsUpdateSchema } from '$lib/server/validation/admin';
@@ -25,9 +26,17 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 		const body = adminClaudeSettingsUpdateSchema.safeParse(await parseJsonBody(request));
 		if (!body.success) return validationError(body.error);
 
-		const { changed } = await setClaudeEnabled(getDB(), actor, body.data.enabled);
-		if (changed) emitClaudeAccessChanged({});
-		return json({ enabled: body.data.enabled });
+		const db = getDB();
+		const { enabled, defaultModels } = body.data;
+		const changes = [
+			defaultModels && (await setDefaultModels(db, actor, defaultModels)),
+			enabled !== undefined && (await setClaudeEnabled(db, actor, enabled))
+		];
+		if (changes.some((change) => change && change.changed)) emitClaudeAccessChanged({});
+		return json({
+			enabled: await getClaudeEnabled(db),
+			defaultModels: await getDefaultModels(db)
+		});
 	} catch (error) {
 		return handleApiError(error);
 	}

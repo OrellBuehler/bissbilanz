@@ -10,7 +10,8 @@ const h = vi.hoisted(() => ({
 		maxWebFetches: 3
 	},
 	openrouter: { apiKey: 'sk-or-test' as string | undefined },
-	anthropicConfigured: true
+	anthropicConfigured: true,
+	defaults: undefined as string[] | undefined
 }));
 
 const { db, setResult, setError, reset, getCalls } = createMockDB();
@@ -19,6 +20,9 @@ vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/config', () => ({
 	claudeConfig: () => h.config,
 	isClaudeConfigured: () => h.anthropicConfigured
+}));
+vi.mock('$lib/server/claude/default-models', () => ({
+	getDefaultModels: async () => h.defaults ?? [h.config.model]
 }));
 vi.mock('$lib/server/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/server/env')>();
@@ -135,43 +139,33 @@ describe('model selection with the catalog', () => {
 		expect(models.claudeModelLabel('openrouter:not/added')).toBe('openrouter:not/added');
 	});
 
-	test('resolveModel loads the catalog only for an OpenRouter id', async () => {
+	test('loadModelList loads the catalog only for an OpenRouter id', async () => {
+		h.defaults = ['claude-sonnet-5-5'];
 		setResult([row()]);
-		expect(await models.resolveModel('claude-haiku-5-5')).toBe('claude-haiku-5-5');
-		expect(await models.resolveModel(null)).toBe('claude-sonnet-5-5');
-		expect(selects()).toBe(0);
-		expect(await models.resolveModel(FLASH)).toBe(FLASH);
-		expect(selects()).toBe(1);
-		expect(await models.resolveModel('openrouter:not/added')).toBe('claude-sonnet-5-5');
-	});
-
-	test('an OpenRouter server default loads the catalog too', async () => {
-		h.config.model = FLASH;
-		setResult([row()]);
-		expect(await models.resolveModel(null)).toBe(FLASH);
-		expect(selects()).toBe(1);
-	});
-
-	test('the task model wins when usable and falls back to the chat model', async () => {
-		setResult([
-			row(),
-			{ ...row({ id: MINI, providerModel: 'openai/gpt-5-nano', enabled: false }) }
+		expect(await models.loadModelList({} as never, { model: 'claude-haiku-5-5' }, 'chat')).toEqual([
+			'claude-haiku-5-5'
 		]);
-		expect(await models.resolveTaskModel({ model: 'claude-opus-5-5', taskModel: FLASH })).toBe(
-			FLASH
-		);
-		expect(await models.resolveTaskModel({ model: 'claude-opus-5-5', taskModel: MINI })).toBe(
-			'claude-opus-5-5'
-		);
-		expect(await models.resolveTaskModel({ model: FLASH, taskModel: null })).toBe(FLASH);
-		expect(await models.resolveTaskModel({ model: null })).toBe('claude-sonnet-5-5');
-		expect(await models.resolveTaskModel(null)).toBe('claude-sonnet-5-5');
+		expect(await models.loadModelList({} as never, null, 'chat')).toEqual(['claude-sonnet-5-5']);
+		expect(selects()).toBe(0);
 		expect(
-			await models.resolveTaskModel({ model: 'claude-opus-5-5', taskModel: 'claude-haiku-5-5' })
-		).toBe('claude-haiku-5-5');
-		expect(models.resolvePreparedTaskModel({ model: MINI, taskModel: 'claude-retired' })).toBe(
+			await models.loadModelList(
+				{} as never,
+				{ model: 'claude-haiku-5-5', fallbackModels: [FLASH] },
+				'chat'
+			)
+		).toEqual(['claude-haiku-5-5', FLASH]);
+		expect(selects()).toBe(1);
+		expect(models.isSelectableModel(FLASH)).toBe(true);
+	});
+
+	test('an OpenRouter model in the default list loads the catalog too', async () => {
+		h.defaults = [FLASH, 'claude-sonnet-5-5'];
+		setResult([row()]);
+		expect(await models.loadModelList({} as never, null, 'task')).toEqual([
+			FLASH,
 			'claude-sonnet-5-5'
-		);
+		]);
+		expect(selects()).toBe(1);
 	});
 
 	test('reports what a model can take', () => {

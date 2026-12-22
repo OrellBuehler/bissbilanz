@@ -9,6 +9,7 @@ import {
 } from './helpers';
 import {
 	adminAuditLog,
+	aiModels,
 	aiTasks,
 	appSettings,
 	claudeAccess,
@@ -21,16 +22,23 @@ import {
 } from '$lib/server/schema';
 import { getAdminUserDetail, getClaudeOverview, listAdminUsers } from '$lib/server/admin/users';
 import { updateClaudeAccess } from '$lib/server/admin/claude-access';
+import { deleteAiModel, listAiModels, updateAiModel } from '$lib/server/admin/ai-models';
+import { getDefaultModels, setDefaultModels } from '$lib/server/claude/default-models';
+import { invalidateModelCatalog } from '$lib/server/claude/catalog';
 import { setClaudeEnabled } from '$lib/server/claude/settings';
 import { onClaudeAccessChanged } from '$lib/server/claude/events';
 import { ApiError } from '$lib/server/errors';
 
 vi.hoisted(() => {
 	process.env.ANTHROPIC_API_KEY = 'sk-ant-secret-for-admin-test';
+	process.env.OPENROUTER_API_KEY = 'sk-or-secret-for-admin-test';
 });
 
 const DB_NAME = 'test_claude_admin';
 let dbUrl: string;
+
+// The model catalog is a process-wide cache with its own handle.
+vi.mock('$lib/server/db', () => ({ getDB: () => getTestDB(dbUrl) }));
 
 beforeAll(async () => {
 	dbUrl = await createTestDatabase(DB_NAME);
@@ -69,6 +77,8 @@ beforeEach(async () => {
 	await db().delete(appSettings);
 	await db().delete(claudeUsage);
 	await db().delete(users);
+	await db().delete(aiModels);
+	invalidateModelCatalog();
 });
 
 describe('listAdminUsers', () => {
@@ -162,8 +172,10 @@ describe('listAdminUsers', () => {
 			monthCalls: 0,
 			note: null,
 			model: null,
+			fallbackModels: [],
 			effectiveModel: 'claude-sonnet-5-5',
 			taskModel: null,
+			taskFallbackModels: [],
 			effectiveTaskModel: 'claude-sonnet-5-5'
 		});
 	});
@@ -639,6 +651,173 @@ describe('updateClaudeAccess', () => {
 			enabled: true
 		});
 		expect((await audit(ada.id))[0].actorLabel).toBe(admin.id);
+	});
+});
+
+describe('model lists', () => {
+	const GPT = 'openrouter:openai/gpt-5-mini';
+	const FLASH = 'openrouter:google/gemini-2.5-flash';
+
+	const addModel = (id: string, enabled = true) =>
+		db()
+			.insert(aiModels)
+			.values({
+				id,
+				provider: 'openrouter',
+				providerModel: id.replace('openrouter:', ''),
+				label: id,
+				inputUsdPerMtok: 0.25,
+				outputUsdPerMtok: 2,
+				cacheReadUsdPerMtok: 0.025,
+				cacheWriteUsdPerMtok: 0.25,
+				contextLength: 400_000,
+				supportsTools: true,
+				supportsImages: true,
+				supportsReasoning: true,
+				enabled
+			});
+	const conflict = (error: unknown) => (error as ApiError).status === 409;
+
+	async function people() {
+		const admin = await insertUser('root@example.com', { isAdmin: true });
+		const ada = await insertUser('ada@example.com');
+		return { actor: { userId: admin.id, label: 'root@example.com' }, ada };
+	}
+
+	it('stores the order of a user, audits it and clears the fallbacks with the model', async () => {
+		const { actor, ada } = await people();
+		await addModel(GPT);
+		const patch = { model: 'claude-opus-5-5', fallbackModels: [GPT, 'claude-haiku-5-5', GPT] };
+		const view = await updateClaudeAccess(db(), actor, ada.id, patch);
+		expect(view).toMatchObject({
+			model: 'claude-opus-5-5',
+			fallbackModels: [GPT, 'claude-haiku-5-5'],
+			taskModel: null,
+			taskFallbackModels: []
+		});
+		await updateClaudeAccess(db(), actor, ada.id, {
+			taskModel: GPT,
+			taskFallbackModels: ['claude-haiku-5-5']
+		});
+		const [row] = await db().select().from(claudeAccess).where(eq(claudeAccess.userId, ada.id));
+		expect(row).toMatchObject({
+			model: 'claude-opus-5-5',
+			fallbackModels: [GPT, 'claude-haiku-5-5'],
+			taskModel: GPT,
+			taskFallbackModels: ['claude-haiku-5-5']
+		});
+		expect((await getAdminUserDetail(db(), ada.id, 7)).user.claude).toMatchObject({
+			fallbackModels: [GPT, 'claude-haiku-5-5'],
+			effectiveModel: 'claude-opus-5-5',
+			taskFallbackModels: ['claude-haiku-5-5'],
+			effectiveTaskModel: GPT
+		});
+
+		await updateClaudeAccess(db(), actor, ada.id, { model: null });
+		const audits = await db().select().from(adminAuditLog).orderBy(adminAuditLog.createdAt);
+		expect(audits.at(-1)!.before).toMatchObject({ fallbackModels: [GPT, 'claude-haiku-5-5'] });
+		expect(audits.at(-1)!.after).not.toHaveProperty('fallbackModels');
+		expect(audits.at(-1)!.after).toMatchObject({ model: null, taskModel: GPT });
+	});
+
+	it('a model that is only a fallback counts as used and cannot be deleted', async () => {
+		const { actor, ada } = await people();
+		await addModel(GPT);
+		await addModel(FLASH);
+		await updateClaudeAccess(db(), actor, ada.id, {
+			model: 'claude-opus-5-5',
+			fallbackModels: [GPT],
+			taskModel: 'claude-haiku-5-5',
+			taskFallbackModels: [GPT]
+		});
+		const { models } = await listAiModels(db());
+		expect(models.map((model) => [model.id, model.usedBy, model.isDefault])).toEqual([
+			[FLASH, 0, false],
+			[GPT, 1, false]
+		]);
+		await expect(deleteAiModel(db(), actor, GPT)).rejects.toSatisfy(conflict);
+		await deleteAiModel(db(), actor, FLASH);
+		await updateClaudeAccess(db(), actor, ada.id, { fallbackModels: [], taskFallbackModels: [] });
+		await deleteAiModel(db(), actor, GPT);
+		expect((await listAiModels(db())).models).toEqual([]);
+	});
+
+	it('the default list starts as the server setting, is stored in order and guards its models', async () => {
+		const { actor, ada } = await people();
+		await addModel(GPT);
+		await addModel(FLASH, false);
+		expect(await getDefaultModels(db())).toEqual(['claude-sonnet-5-5']);
+		await expect(setDefaultModels(db(), actor, [FLASH])).rejects.toMatchObject({ status: 400 });
+		expect(await setDefaultModels(db(), actor, [GPT, 'claude-haiku-5-5'])).toEqual({
+			changed: true
+		});
+		expect(await setDefaultModels(db(), actor, [GPT, 'claude-haiku-5-5'])).toEqual({
+			changed: false
+		});
+		expect(await getDefaultModels(db())).toEqual([GPT, 'claude-haiku-5-5']);
+		invalidateModelCatalog();
+
+		const overview = await getClaudeOverview(db());
+		expect(overview).toMatchObject({ model: GPT, defaultModels: [GPT, 'claude-haiku-5-5'] });
+		expect((await getAdminUserDetail(db(), ada.id, 7)).user.claude).toMatchObject({
+			model: null,
+			effectiveModel: GPT,
+			effectiveTaskModel: GPT
+		});
+		expect((await listAiModels(db())).models.find((model) => model.id === GPT)!.isDefault).toBe(
+			true
+		);
+		await expect(deleteAiModel(db(), actor, GPT)).rejects.toSatisfy(conflict);
+		await expect(updateAiModel(db(), actor, GPT, { enabled: false })).rejects.toSatisfy(conflict);
+
+		const audits = await db().select().from(adminAuditLog).orderBy(adminAuditLog.createdAt);
+		expect(audits.map((row) => [row.action, row.before, row.after])).toEqual([
+			[
+				'settings.claude_models',
+				{ models: ['claude-sonnet-5-5'] },
+				{ models: [GPT, 'claude-haiku-5-5'] }
+			]
+		]);
+	});
+
+	it('assigning and disabling the same model at once never leaves a disabled model in use', async () => {
+		const { actor, ada } = await people();
+		for (let round = 0; round < 5; round++) {
+			await db().delete(aiModels);
+			await db().delete(claudeAccess);
+			await addModel(GPT);
+			const [assigned, removed] = await Promise.allSettled([
+				updateClaudeAccess(db(), actor, ada.id, {
+					model: 'claude-opus-5-5',
+					fallbackModels: [GPT]
+				}),
+				deleteAiModel(db(), actor, GPT)
+			]);
+			expect([assigned.status, removed.status].sort()).toEqual(['fulfilled', 'rejected']);
+		}
+	});
+
+	it('splits the spend of the month by provider', async () => {
+		const ada = await insertUser('ada@example.com');
+		await db()
+			.insert(claudeUsage)
+			.values([
+				{ ...usageBase, userId: ada.id, status: 'succeeded', costUsd: 2 },
+				{ ...usageBase, userId: ada.id, status: 'reserved', reservedUsd: 0.5 },
+				{ ...usageBase, model: GPT, userId: null, status: 'succeeded', costUsd: 0.25 },
+				{
+					...usageBase,
+					model: GPT,
+					userId: ada.id,
+					status: 'succeeded',
+					costUsd: 9,
+					createdAt: ago(40)
+				}
+			]);
+		expect((await getClaudeOverview(db())).spendByProvider).toEqual([
+			{ provider: 'anthropic', spendUsd: 2.5, calls: 2 },
+			{ provider: 'openrouter', spendUsd: 0.25, calls: 1 }
+		]);
 	});
 });
 

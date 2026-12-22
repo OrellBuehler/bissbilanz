@@ -2548,13 +2548,19 @@ export interface components {
 			enabled?: boolean;
 			monthlyBudgetUsd?: number | null;
 			note?: string | null;
-			/** @description The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default. */
+			/** @description The first model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. The user runs on this model and `fallbackModels` only. null uses the default list. */
 			model?: string | null;
-			/** @description The model of AI tasks and replies to them, from the same `models` list. null uses `model`. */
+			/** @description The models tried in this order after `model`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `model` itself are dropped. Needs a `model`: setting that to null clears it. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks and replies to them, from the same `models` list. null uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
+			/** @description The models tried in this order after `taskModel`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `taskModel` itself are dropped. Needs a `taskModel`: setting that to null clears it. */
+			taskFallbackModels?: string[];
 		};
 		AdminClaudeSettingsUpdate: {
-			enabled: boolean;
+			enabled?: boolean;
+			/** @description The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server. */
+			defaultModels?: string[];
 		};
 		AdminAiModelCreate: {
 			/** @description The OpenRouter model id (author/model, optionally :variant; never :online). The server reads its name, prices and capabilities from OpenRouter. */
@@ -3676,8 +3682,10 @@ export interface components {
 			blockedReason?: string;
 			/** @description USD left this month (2 decimals), only when available. */
 			remainingBudgetUsd?: number;
-			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here. */
+			/** @description Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here. */
 			provider?: string;
+			/** @description Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here. */
+			providers?: string[];
 		};
 		MealTypesListResponse: {
 			mealTypes: components['schemas']['MealType'][];
@@ -4573,9 +4581,13 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
-			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			/** @description The models tried after `model`, in this order; empty without a `model`. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
-			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			/** @description The models tried after `taskModel`, in this order; empty without a `taskModel`. */
+			taskFallbackModels?: string[];
+			/** @description The model AI tasks start with now: the first usable one of their list, the chat list or the default list. */
 			effectiveTaskModel?: string;
 		};
 		AdminUserDetailResponse: {
@@ -4584,6 +4596,9 @@ export interface components {
 			recentCalls: components['schemas']['AdminRecentCall'][];
 			auditLog: components['schemas']['AdminAuditEntry'][];
 			models: components['schemas']['AdminClaudeModel'][];
+			/** @description The models of a user without a `model`, in the order they are tried. */
+			defaultModels?: string[];
+			/** @description The first usable one of defaultModels. */
 			defaultModel: string;
 			defaultModelLabel: string;
 		};
@@ -4630,6 +4645,8 @@ export interface components {
 			provider?: string;
 			/** @description Whether the model reads photos; AI tasks and chats with photos fail on one that does not. */
 			supportsImages?: boolean;
+			/** @description Whether the key of its provider is set; without it the model is skipped. */
+			available?: boolean;
 		};
 		AdminClaudeAccessResponse: {
 			access: components['schemas']['AdminClaudeAccess'];
@@ -4641,9 +4658,13 @@ export interface components {
 			note: string | null;
 			model: string | null;
 			effectiveModel: string;
-			/** @description The model of AI tasks; null (or absent) uses `model`. */
+			/** @description The models tried after `model`, in this order; empty without a `model`. */
+			fallbackModels?: string[];
+			/** @description The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`. */
 			taskModel?: string | null;
-			/** @description The model AI tasks run with now: taskModel, model or the server default. */
+			/** @description The models tried after `taskModel`, in this order; empty without a `taskModel`. */
+			taskFallbackModels?: string[];
+			/** @description The model AI tasks start with now: the first usable one of their list, the chat list or the default list. */
 			effectiveTaskModel?: string;
 			grantedAt: string | null;
 			updatedAt: string;
@@ -4653,15 +4674,28 @@ export interface components {
 			/** @description Whether OPENROUTER_API_KEY is set; without it the catalog models cannot run. */
 			openRouterConfigured?: boolean;
 			enabled: boolean;
+			/** @description The first usable one of defaultModels. */
 			model: string;
+			/** @description The models of every user without a list of their own, in the order they are tried. */
+			defaultModels?: string[];
+			/** @description Every model that can be put in a list. */
+			models?: components['schemas']['AdminClaudeModel'][];
 			monthStart: string;
 			globalBudgetUsd: number;
 			defaultUserBudgetUsd: number;
 			monthSpendUsd: number;
 			monthCalls: number;
+			/** @description This month's spend of each provider that was called. Only calls of this server count, not other use of the same provider account. */
+			spendByProvider?: components['schemas']['AdminProviderSpend'][];
 			openReservations: number;
 			topUsers: components['schemas']['AdminTopUser'][];
 			runs: components['schemas']['AdminClaudeRuns'];
+		};
+		AdminProviderSpend: {
+			/** @description Who was called. Values: anthropic, openrouter; more can be added, so accept unknown values. */
+			provider: string;
+			spendUsd: number;
+			calls: number;
 		};
 		AdminTopUser: {
 			userId: string | null;
@@ -4680,6 +4714,7 @@ export interface components {
 		};
 		AdminClaudeSettingsResponse: {
 			enabled: boolean;
+			defaultModels?: string[];
 		};
 		AdminAiModelsResponse: {
 			models: components['schemas']['AdminAiModel'][];
@@ -4715,9 +4750,9 @@ export interface components {
 			enabled: boolean;
 			/** @description The prices were typed by an admin; a refresh from the provider replaces them. */
 			pricesOverridden: boolean;
-			/** @description Users whose model or task model this is. */
+			/** @description Users with this model in one of their lists. */
 			usedBy: number;
-			/** @description The server default model (CLAUDE_MODEL). */
+			/** @description Whether the default list holds this model. */
 			isDefault: boolean;
 			pricesUpdatedAt: string;
 			createdAt: string;

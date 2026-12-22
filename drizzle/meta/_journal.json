@@ -603,6 +603,13 @@
       "when": 1797845355570,
       "tag": "0085_bouncy_maverick",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797924804012,
+      "tag": "0086_nice_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

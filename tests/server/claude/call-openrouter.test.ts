@@ -697,7 +697,8 @@ describe('settlementFor', () => {
 			mod.settlementFor({ error, sent: true, reservedUsd: 0.4, provider: 'openrouter' })
 		).toEqual({ status: 'failed', costUsd: 0, errorCode: 'credits_exhausted', requestId: 'gen-5' });
 		expect(mod.settlementFor({ error, sent: true, reservedUsd: 0.4 })).toMatchObject({
-			errorCode: 'other'
+			errorCode: 'credits_exhausted',
+			requestId: null
 		});
 	});
 
