@@ -117,6 +117,7 @@
 	"chat_web_privacy_body": "Your messages, the photos you attach and the diary data the assistant looks up to answer are sent to {provider} to be processed. Chats stay until you delete them.",
 	"chat_web_privacy_provider_anthropic": "Anthropic (Claude)",
 	"chat_web_privacy_provider_openrouter": "OpenRouter and the provider of the chosen model",
+	"chat_web_privacy_provider_both": "Anthropic (Claude) or, depending on which model answers, to OpenRouter and the provider of that model",
 	"chat_web_privacy_provider_unknown": "the AI provider of your account",
 	"chat_web_privacy_changes": "The assistant can change your diary. Before deleting anything it asks you first.",
 	"chat_web_privacy_link": "Read the privacy policy",

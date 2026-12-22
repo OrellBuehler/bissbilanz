@@ -117,6 +117,7 @@
 	"chat_web_privacy_body": "Deine Nachrichten, angehängte Fotos und die Tagebuchdaten, die der Assistent für eine Antwort abruft, werden zur Verarbeitung an {provider} gesendet. Chats bleiben gespeichert, bis du sie löschst.",
 	"chat_web_privacy_provider_anthropic": "Anthropic (Claude)",
 	"chat_web_privacy_provider_openrouter": "OpenRouter und den Anbieter des gewählten Modells",
+	"chat_web_privacy_provider_both": "Anthropic (Claude) oder, je nachdem, welches Modell antwortet, an OpenRouter und den Anbieter dieses Modells",
 	"chat_web_privacy_provider_unknown": "den KI-Anbieter deines Kontos",
 	"chat_web_privacy_changes": "Der Assistent kann dein Tagebuch ändern. Bevor er etwas löscht, fragt er dich.",
 	"chat_web_privacy_link": "Datenschutzerklärung lesen",

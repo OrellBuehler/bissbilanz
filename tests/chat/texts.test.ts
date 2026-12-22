@@ -92,10 +92,22 @@ describe('relativeRetry', () => {
 describe('providerName', () => {
 	it('names the documented providers and is generic otherwise', () => {
 		setLocale('en');
-		expect(providerName('anthropic')).toBe('Anthropic (Claude)');
-		expect(providerName('openrouter')).toContain('OpenRouter');
-		expect(providerName(undefined)).toBe(m.chat_web_privacy_provider_unknown());
-		expect(providerName('mistral')).toBe(m.chat_web_privacy_provider_unknown());
+		expect(providerName({ provider: 'anthropic' })).toBe('Anthropic (Claude)');
+		expect(providerName({ provider: 'openrouter' })).toContain('OpenRouter');
+		for (const capability of [undefined, null, {}, { provider: 'mistral' }]) {
+			expect(providerName(capability)).toBe(m.chat_web_privacy_provider_unknown());
+		}
+	});
+
+	it('names both providers of a chat with fallback models, in any order', () => {
+		setLocale('en');
+		const both = providerName({ providers: ['anthropic', 'openrouter'] });
+		expect(both).toContain('Anthropic (Claude)');
+		expect(both).toContain('OpenRouter');
+		expect(providerName({ providers: ['openrouter', 'anthropic'] })).toBe(both);
+		expect(providerName({ providers: ['anthropic', 'mistral'] })).toBe(
+			m.chat_web_privacy_provider_unknown()
+		);
 	});
 });
 

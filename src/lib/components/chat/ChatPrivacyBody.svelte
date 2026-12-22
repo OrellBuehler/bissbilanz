@@ -3,7 +3,7 @@
 	import { providerName } from '$lib/chat/texts';
 	import * as m from '$lib/paraglide/messages';
 
-	const provider = $derived(providerName(chatService.capability?.provider));
+	const provider = $derived(providerName(chatService.capability));
 </script>
 
 <div class="flex flex-col gap-2">

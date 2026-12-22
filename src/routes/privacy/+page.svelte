@@ -214,9 +214,10 @@
 
 			<h2 class="mb-3 mt-8 text-xl font-semibold">AI model providers</h2>
 			<p class="mb-6">
-				The administrator chooses the AI model for each account, and can choose a separate one for
-				queued meals. The data described in the two sections above goes to the provider of that
-				model, and nowhere else:
+				The administrator chooses the AI models for each account, and can choose separate ones for
+				queued meals. With more than one, the next model takes over when the one before it cannot
+				answer, for example because its provider is down. The data described in the two sections
+				above goes to the providers of those models, and nowhere else:
 			</p>
 			<ul class="mb-6 list-disc space-y-2 pl-6">
 				<li>
