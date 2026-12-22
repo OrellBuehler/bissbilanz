@@ -28,9 +28,17 @@
 		type AdminUserSort
 	} from './admin-api';
 	import BudgetInput from './BudgetInput.svelte';
-	import { formatDate, formatUsd, initialOf, providerLabel } from './format';
+	import {
+		formatDate,
+		formatUsd,
+		initialOf,
+		listOf,
+		modelListText,
+		providerLabel,
+		type ModelLabel
+	} from './format';
 
-	let { defaultBudget }: { defaultBudget: number | null } = $props();
+	let { defaultBudget, models }: { defaultBudget: number | null; models: ModelLabel[] } = $props();
 
 	const PER_PAGE = 25;
 
@@ -219,6 +227,15 @@
 {#snippet providerList(row: AdminUserRow)}
 	{#if row.providers.length > 0}
 		<p class="type-label text-ink-secondary">{row.providers.map(providerLabel).join(' · ')}</p>
+	{/if}
+	{#if row.claude.enabled && models.length > 0}
+		<p class="type-label text-ink-secondary" data-testid="admin-user-models">
+			{m.admin_users_models({
+				models:
+					modelListText(models, listOf(row.claude.model, row.claude.fallbackModels)) ||
+					m.admin_audit_models_default()
+			})}
+		</p>
 	{/if}
 {/snippet}
 

@@ -37,6 +37,9 @@
 	] as const;
 	type PriceField = (typeof PRICE_FIELDS)[number][0];
 
+	/** A model was added, changed or deleted: the model lists offer other models now. */
+	let { onChange }: { onChange?: () => void } = $props();
+
 	let catalog = $state<AdminAiModels | null>(null);
 	let failed = $state(false);
 	let busy = $state<string | null>(null);
@@ -60,6 +63,15 @@
 		}
 	}
 
+	/** Reloads quietly, after the default list changed. */
+	export async function refreshCatalog() {
+		try {
+			catalog = await fetchAiModels();
+		} catch (error) {
+			if (isUnexpectedFailure(error)) Sentry.captureException(error);
+		}
+	}
+
 	onMount(load);
 
 	function reportFailure(error: unknown) {
@@ -78,6 +90,7 @@
 		busy = key;
 		try {
 			await action();
+			onChange?.();
 		} catch (error) {
 			reportFailure(error);
 		} finally {
