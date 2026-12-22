@@ -10827,12 +10827,28 @@
 						]
 					},
 					"model": {
-						"description": "The model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. null uses the server default.",
+						"description": "The first model of the assistant chat, and of AI tasks while taskModel is null: an id from the `models` list returned by GET /api/admin/users/{id} (Anthropic ids, and `openrouter:<slug>` for models in the catalog); that set can change, and any other id is rejected. The user runs on this model and `fallbackModels` only. null uses the default list.",
 						"type": ["string", "null"]
 					},
+					"fallbackModels": {
+						"description": "The models tried in this order after `model`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `model` itself are dropped. Needs a `model`: setting that to null clears it.",
+						"maxItems": 4,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks and replies to them, from the same `models` list. null uses `model`.",
+						"description": "The first model of AI tasks and replies to them, from the same `models` list. null uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
+					},
+					"taskFallbackModels": {
+						"description": "The models tried in this order after `taskModel`, when it or its provider cannot answer (no credit, a rate limit, an outage), from the same `models` list. It replaces the stored list; a repeated id and `taskModel` itself are dropped. Needs a `taskModel`: setting that to null clears it.",
+						"maxItems": 4,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				}
 			},
@@ -10841,9 +10857,17 @@
 				"properties": {
 					"enabled": {
 						"type": "boolean"
+					},
+					"defaultModels": {
+						"description": "The models of every user without a list of their own, tried in this order: ids from the `models` list of GET /api/admin/claude. Until it is set, the CLAUDE_MODEL setting of the server.",
+						"minItems": 1,
+						"maxItems": 5,
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
-				},
-				"required": ["enabled"]
+				}
 			},
 			"AdminAiModelCreate": {
 				"type": "object",
@@ -15191,9 +15215,16 @@
 						"type": "number"
 					},
 					"provider": {
-						"description": "Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access). Clients must accept values not listed here.",
+						"description": "Who runs the user's chat model, and so receives the chat data: anthropic (Claude, directly) or openrouter (OpenRouter and the model provider behind it). Absent when unknown (e.g. no access) and when it is more than one (see providers). Clients must accept values not listed here.",
 						"x-extensible-enum": ["anthropic", "openrouter"],
 						"type": "string"
+					},
+					"providers": {
+						"description": "Set instead of provider when the user's chat has fallback models of another provider: every one that may receive the chat data, the first choice first. Same values as provider. Clients must accept values not listed here.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["available"],
@@ -18638,12 +18669,26 @@
 					"effectiveModel": {
 						"type": "string"
 					},
+					"fallbackModels": {
+						"description": "The models tried after `model`, in this order; empty without a `model`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks; null (or absent) uses `model`.",
+						"description": "The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
 					},
+					"taskFallbackModels": {
+						"description": "The models tried after `taskModel`, in this order; empty without a `taskModel`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"effectiveTaskModel": {
-						"description": "The model AI tasks run with now: taskModel, model or the server default.",
+						"description": "The model AI tasks start with now: the first usable one of their list, the chat list or the default list.",
 						"type": "string"
 					}
 				},
@@ -18689,8 +18734,16 @@
 							"$ref": "#/components/schemas/AdminClaudeModel"
 						}
 					},
+					"defaultModels": {
+						"description": "The models of a user without a `model`, in the order they are tried.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"defaultModel": {
-						"type": "string"
+						"type": "string",
+						"description": "The first usable one of defaultModels."
 					},
 					"defaultModelLabel": {
 						"type": "string"
@@ -18876,6 +18929,10 @@
 					"supportsImages": {
 						"description": "Whether the model reads photos; AI tasks and chats with photos fail on one that does not.",
 						"type": "boolean"
+					},
+					"available": {
+						"description": "Whether the key of its provider is set; without it the model is skipped.",
+						"type": "boolean"
 					}
 				},
 				"required": ["id", "label", "inputUsdPerMtok", "outputUsdPerMtok"],
@@ -18912,12 +18969,26 @@
 					"effectiveModel": {
 						"type": "string"
 					},
+					"fallbackModels": {
+						"description": "The models tried after `model`, in this order; empty without a `model`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"taskModel": {
-						"description": "The model of AI tasks; null (or absent) uses `model`.",
+						"description": "The first model of AI tasks; null (or absent) uses `model` and `fallbackModels`.",
 						"type": ["string", "null"]
 					},
+					"taskFallbackModels": {
+						"description": "The models tried after `taskModel`, in this order; empty without a `taskModel`.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
 					"effectiveTaskModel": {
-						"description": "The model AI tasks run with now: taskModel, model or the server default.",
+						"description": "The model AI tasks start with now: the first usable one of their list, the chat list or the default list.",
 						"type": "string"
 					},
 					"grantedAt": {
@@ -18953,7 +19024,22 @@
 						"type": "boolean"
 					},
 					"model": {
-						"type": "string"
+						"type": "string",
+						"description": "The first usable one of defaultModels."
+					},
+					"defaultModels": {
+						"description": "The models of every user without a list of their own, in the order they are tried.",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"models": {
+						"description": "Every model that can be put in a list.",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/AdminClaudeModel"
+						}
 					},
 					"monthStart": {
 						"type": "string"
@@ -18971,6 +19057,13 @@
 						"type": "integer",
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991
+					},
+					"spendByProvider": {
+						"description": "This month's spend of each provider that was called. Only calls of this server count, not other use of the same provider account.",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/AdminProviderSpend"
+						}
 					},
 					"openReservations": {
 						"type": "integer",
@@ -19000,6 +19093,26 @@
 					"topUsers",
 					"runs"
 				],
+				"additionalProperties": false
+			},
+			"AdminProviderSpend": {
+				"type": "object",
+				"properties": {
+					"provider": {
+						"type": "string",
+						"description": "Who was called. Values: anthropic, openrouter; more can be added, so accept unknown values.",
+						"x-extensible-enum": ["anthropic", "openrouter"]
+					},
+					"spendUsd": {
+						"type": "number"
+					},
+					"calls": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": ["provider", "spendUsd", "calls"],
 				"additionalProperties": false
 			},
 			"AdminTopUser": {
@@ -19077,6 +19190,12 @@
 				"properties": {
 					"enabled": {
 						"type": "boolean"
+					},
+					"defaultModels": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
 					}
 				},
 				"required": ["enabled"],
@@ -19210,11 +19329,11 @@
 						"type": "integer",
 						"minimum": -9007199254740991,
 						"maximum": 9007199254740991,
-						"description": "Users whose model or task model this is."
+						"description": "Users with this model in one of their lists."
 					},
 					"isDefault": {
 						"type": "boolean",
-						"description": "The server default model (CLAUDE_MODEL)."
+						"description": "Whether the default list holds this model."
 					},
 					"pricesUpdatedAt": {
 						"type": "string"

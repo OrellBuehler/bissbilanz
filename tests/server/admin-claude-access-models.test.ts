@@ -4,6 +4,7 @@ import { createMockDB } from '../helpers/mock-db';
 const h = vi.hoisted(() => ({
 	emit: vi.fn(),
 	loadModelCatalog: vi.fn(async () => {}),
+	defaults: undefined as string[] | undefined,
 	config: { model: 'claude-sonnet-5-5', defaultUserBudgetUsd: 10, configured: true }
 }));
 
@@ -11,6 +12,9 @@ const { db, queueResults, reset, getCalls } = createMockDB();
 
 vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
+vi.mock('$lib/server/claude/default-models', () => ({
+	getDefaultModels: async () => h.defaults ?? [h.config.model]
+}));
 vi.mock('$lib/server/claude/events', () => ({ emitClaudeAccessChanged: h.emit }));
 vi.mock('$lib/server/claude/catalog', () => ({ loadModelCatalog: h.loadModelCatalog }));
 
@@ -27,7 +31,9 @@ const accessRow = (overrides: Record<string, unknown> = {}) => ({
 	enabled: true,
 	monthlyBudgetUsd: null,
 	model: null,
+	fallbackModels: [],
 	taskModel: null,
+	taskFallbackModels: [],
 	grantedBy: null,
 	grantedAt: new Date('2026-11-01T00:00:00Z'),
 	note: null,
@@ -152,7 +158,7 @@ describe('updateClaudeAccess with catalog models', () => {
 		expect(view.taskModel).toBe(FLASH);
 	});
 
-	test('a disabled task model falls back to the chat model in the view', async () => {
+	test('a disabled task model stays the task model: nothing outside its list runs', async () => {
 		cache.replaceCatalog([catalogEntry(false)]);
 		queueResults([
 			[{ id: 'user-1' }],
@@ -160,6 +166,85 @@ describe('updateClaudeAccess with catalog models', () => {
 			[accessRow({ model: 'claude-opus-5-5', taskModel: FLASH })]
 		]);
 		const view = await updateClaudeAccess(db as never, actor, 'user-1', { taskModel: FLASH });
-		expect(view.effectiveTaskModel).toBe('claude-opus-5-5');
+		expect(view.effectiveTaskModel).toBe(FLASH);
+	});
+
+	describe('fallback models', () => {
+		const patched = async (
+			current: Record<string, unknown>,
+			patch: Parameters<typeof updateClaudeAccess>[3],
+			modelRows: unknown[][] = []
+		) => {
+			reset();
+			queueResults([[{ id: 'user-1' }], [], [accessRow(current)], ...modelRows, [accessRow()], []]);
+			await updateClaudeAccess(db as never, actor, 'user-1', patch);
+			return { set: sets()[0]?.args[0], audit: valuesOf().at(-1)?.args[0] };
+		};
+
+		test('stores the order, without repeats and without the first model', async () => {
+			const { set, audit } = await patched(
+				{},
+				{
+					model: 'claude-opus-5-5',
+					fallbackModels: [FLASH, 'claude-opus-5-5', FLASH, 'claude-haiku-5-5']
+				},
+				[[{ enabled: true }]]
+			);
+			expect(set).toMatchObject({
+				model: 'claude-opus-5-5',
+				fallbackModels: [FLASH, 'claude-haiku-5-5'],
+				taskModel: null,
+				taskFallbackModels: []
+			});
+			expect(audit.before).not.toHaveProperty('fallbackModels');
+			expect(audit.after).toMatchObject({ fallbackModels: [FLASH, 'claude-haiku-5-5'] });
+			expect(modelReads()).toHaveLength(1);
+		});
+
+		test('a new order alone is a change', async () => {
+			const { set } = await patched(
+				{ model: 'claude-opus-5-5', fallbackModels: [FLASH, 'claude-haiku-5-5'] },
+				{ fallbackModels: ['claude-haiku-5-5', FLASH] }
+			);
+			expect(set.fallbackModels).toEqual(['claude-haiku-5-5', FLASH]);
+			expect(modelReads()).toHaveLength(0);
+		});
+
+		test('keeps the fallbacks when only the first model changes, minus the new first', async () => {
+			const { set } = await patched(
+				{ model: 'claude-opus-5-5', fallbackModels: [FLASH, 'claude-haiku-5-5'] },
+				{ model: 'claude-haiku-5-5' }
+			);
+			expect(set).toMatchObject({ model: 'claude-haiku-5-5', fallbackModels: [FLASH] });
+		});
+
+		test('clearing the first model clears its fallbacks only', async () => {
+			const { set } = await patched(
+				{
+					model: 'claude-opus-5-5',
+					fallbackModels: [FLASH],
+					taskModel: 'claude-haiku-5-5',
+					taskFallbackModels: [FLASH]
+				},
+				{ model: null }
+			);
+			expect(set).toMatchObject({
+				model: null,
+				fallbackModels: [],
+				taskModel: 'claude-haiku-5-5',
+				taskFallbackModels: [FLASH]
+			});
+		});
+
+		test('needs a first model, and every new fallback has to be in the catalog', async () => {
+			await expect(patched({}, { taskFallbackModels: [FLASH] })).rejects.toMatchObject({
+				status: 400,
+				message: 'Fallback models need a first model'
+			});
+			await expect(
+				patched({ model: 'claude-opus-5-5' }, { fallbackModels: [FLASH] }, [[{ enabled: false }]])
+			).rejects.toMatchObject({ status: 400, message: 'Unknown model' });
+			expect(sets()).toHaveLength(0);
+		});
 	});
 });

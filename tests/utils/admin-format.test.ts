@@ -4,8 +4,10 @@ import {
 	formatDayLabel,
 	formatUsd,
 	initialOf,
+	listOf,
 	modelLabel,
-	modelLabels,
+	modelListText,
+	moveItem,
 	parseBudgetInput,
 	providerLabel
 } from '$lib/components/admin/format';
@@ -68,14 +70,26 @@ describe('small helpers', () => {
 		expect(modelLabel(models, 'claude-opus-4-8')).toBe('claude-opus-4-8');
 	});
 
-	test('modelLabels adds the label of a default that is priced but not selectable', () => {
-		const labels = modelLabels({
-			models: [{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }],
-			defaultModel: 'claude-fable-5-1',
-			defaultModelLabel: 'Claude Fable 5.1'
-		});
-		expect(modelLabel(labels, 'claude-fable-5-1')).toBe('Claude Fable 5.1');
-		expect(modelLabel(labels, 'claude-opus-5-5')).toBe('Claude Opus 5.5');
+	test('listOf puts the first model before its fallbacks and is empty without one', () => {
+		expect(listOf('a', ['b', 'c'])).toEqual(['a', 'b', 'c']);
+		expect(listOf('a')).toEqual(['a']);
+		expect(listOf(null, ['b'])).toEqual([]);
+		expect(listOf(undefined)).toEqual([]);
+	});
+
+	test('modelListText names the models in order', () => {
+		const models = [{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }];
+		expect(modelListText(models, ['gone', 'claude-opus-5-5'])).toBe('gone, Claude Opus 5.5');
+		expect(modelListText(models, [])).toBe('');
+	});
+
+	test('moveItem swaps neighbours and stops at the ends', () => {
+		const list = ['a', 'b', 'c'];
+		expect(moveItem(list, 1, -1)).toEqual(['b', 'a', 'c']);
+		expect(moveItem(list, 1, 1)).toEqual(['a', 'c', 'b']);
+		expect(moveItem(list, 0, -1)).toEqual(list);
+		expect(moveItem(list, 2, 1)).toEqual(list);
+		expect(list).toEqual(['a', 'b', 'c']);
 	});
 
 	test('initialOf prefers name, then email, then a placeholder', () => {

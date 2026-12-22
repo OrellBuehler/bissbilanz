@@ -29,12 +29,18 @@ right now is the capability, which comes from four places, all with the same sha
 ```json
 { "available": true, "remainingBudgetUsd": 8.31, "provider": "anthropic" }
 { "available": false, "blockedReason": "user_budget_exhausted", "provider": "openrouter" }
+{ "available": true, "remainingBudgetUsd": 8.31, "providers": ["anthropic", "openrouter"] }
 ```
 
 `provider` (optional, extensible) names who runs the user's chat model and so receives the chat
 data: `anthropic` (Claude, directly) or `openrouter` (OpenRouter and the provider of the chosen
 model). It is absent when unknown (for example without access); unknown value → word the privacy
 notice generically ("the AI provider of your account").
+
+`providers` (optional, extensible) is sent **instead of** `provider` when the account's chat has
+fallback models of another provider: every provider that may receive the chat data, the first choice
+first. The privacy notice then names all of them. A client that only knows `provider` sees it absent
+and words the notice generically.
 
 `blockedReason` (absent when available, may be absent when unknown): `not_configured`,
 `disabled` (admin kill switch), `no_access` (user not granted), `user_budget_exhausted`,
@@ -357,6 +363,10 @@ data, or 10 minutes in total) or a stream that breaks after data arrived is not 
 that call may already be billed. `api_error` means the retries did not help, or the failure was
 one of these. A request the API finds too long for the model's context window ends `failed` /
 `conversation_too_long`.
+When the account has fallback models, a call that the model or its provider cannot answer (no
+credit, rate limit, server error, lost connection) is retried once at most and then goes to the next
+model of the list, as long as nothing of that answer was shown yet. The run and its events look the
+same to the client, and the conversation goes on with the model that answered.
 `interrupted` / `server_restart` also covers a run that stopped without a known cause (e.g. its
 access was revoked and restored while it stopped). A run left by a restart is settled within about
 1.5 minutes (the heartbeat goes stale after 60 s, the sweep runs every 30 s) or when the
@@ -527,6 +537,8 @@ appear in `changed`.
 Everything the user writes or attaches in a chat, the conversation so far, and whatever diary data
 the assistant looks up to answer (potentially any of the user's data) is sent to the provider of the
 account's chat model: Anthropic for Claude, or OpenRouter, which forwards it to a provider of the
-chosen model that does not collect the data (`capability.provider` says which). Conversations stay until the user deletes them (or the account), and are part
-of the account export (`chatConversations`, `chatMessages` in `bissbilanz.json`). The privacy
+chosen model that does not collect the data (`capability.provider` says which). An account with
+fallback models can use both (`capability.providers`): the next model gets the conversation when the
+one before it cannot answer. Conversations stay until the user deletes them (or the account), and
+are part of the account export (`chatConversations`, `chatMessages` in `bissbilanz.json`). The privacy
 policy says this; link to it from the chat's first-use screen.

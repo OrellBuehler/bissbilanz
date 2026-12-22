@@ -68,12 +68,16 @@ export function noticeText(value: ChatNotice): string {
 }
 
 /** Who receives the chat data, named in the first-use notice; generic when the server does not say. */
-export function providerName(provider: string | null | undefined): string {
-	switch (provider) {
+export function providerName(
+	capability: { provider?: string; providers?: string[] } | null | undefined
+): string {
+	switch ((capability?.providers ?? [capability?.provider]).toSorted().join()) {
 		case 'anthropic':
 			return m.chat_web_privacy_provider_anthropic();
 		case 'openrouter':
 			return m.chat_web_privacy_provider_openrouter();
+		case 'anthropic,openrouter':
+			return m.chat_web_privacy_provider_both();
 		default:
 			return m.chat_web_privacy_provider_unknown();
 	}

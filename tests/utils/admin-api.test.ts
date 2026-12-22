@@ -6,6 +6,7 @@ import {
 	fetchUsers,
 	isUnexpectedFailure,
 	patchClaudeAccess,
+	patchDefaultModels,
 	patchKillSwitch,
 	runOptimistic
 } from '$lib/components/admin/admin-api';
@@ -94,6 +95,12 @@ describe('admin requests', () => {
 		mockFetch(200, { enabled: true });
 		expect(await patchKillSwitch(true)).toBe(true);
 		expect(await requests[0].json()).toEqual({ enabled: true });
+	});
+
+	test('patchDefaultModels sends the list and returns the stored one', async () => {
+		mockFetch(200, { enabled: true, defaultModels: ['a', 'b'] });
+		expect(await patchDefaultModels(['a', 'b', 'a'])).toEqual(['a', 'b']);
+		expect(await requests[0].json()).toEqual({ defaultModels: ['a', 'b', 'a'] });
 	});
 
 	test('fetchClaudeOverview returns the overview', async () => {

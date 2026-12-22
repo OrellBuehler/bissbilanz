@@ -2,20 +2,18 @@
 	import * as m from '$lib/paraglide/messages';
 	import NumText from '$lib/components/ledger/NumText.svelte';
 	import type { AdminUserDetail } from './admin-api';
-	import { formatDateTime, formatUsd, modelLabel, type ModelLabel } from './format';
+	import { formatDateTime, formatUsd, listOf, modelListText, type ModelLabel } from './format';
 
 	type Entry = AdminUserDetail['auditLog'][number];
 
 	let {
 		entries,
 		defaultBudget,
-		models,
-		defaultModel
+		models
 	}: {
 		entries: Entry[];
 		defaultBudget: number | null;
 		models: ModelLabel[];
-		defaultModel: string;
 	} = $props();
 
 	const actionLabels: Record<string, () => string> = {
@@ -34,15 +32,13 @@
 				? '—'
 				: m.admin_users_budget_default({ amount: formatUsd(defaultBudget) });
 
-	const modelText = (value: unknown) =>
-		typeof value === 'string'
-			? modelLabel(models, value)
-			: m.admin_user_model_default({ model: modelLabel(models, defaultModel) });
+	type Payload = NonNullable<Entry['after']>;
 
-	const taskModelText = (value: unknown, chatModel: unknown) =>
-		typeof value === 'string'
-			? modelLabel(models, value)
-			: m.admin_user_task_model_same({ model: modelText(chatModel) });
+	const listText = (payload: Payload, first: string, fallbacks: string) =>
+		modelListText(models, listOf(payload[first] as string | null, payload[fallbacks] as string[]));
+
+	const chatListText = (payload: Payload) => listText(payload, 'model', 'fallbackModels');
+	const taskListText = (payload: Payload) => listText(payload, 'taskModel', 'taskFallbackModels');
 
 	function details(entry: Entry): string[] {
 		const before = entry.before ?? {};
@@ -52,11 +48,15 @@
 		if (before.monthlyBudgetUsd !== after.monthlyBudgetUsd) {
 			lines.push(m.admin_audit_budget({ value: budgetText(after.monthlyBudgetUsd) }));
 		}
-		if ('model' in after && before.model !== after.model) {
-			lines.push(m.admin_audit_model({ value: modelText(after.model) }));
+		if ('model' in after && chatListText(before) !== chatListText(after)) {
+			lines.push(
+				m.admin_audit_model({ value: chatListText(after) || m.admin_audit_models_default() })
+			);
 		}
-		if ((before.taskModel ?? null) !== (after.taskModel ?? null)) {
-			lines.push(m.admin_audit_task_model({ value: taskModelText(after.taskModel, after.model) }));
+		if (taskListText(before) !== taskListText(after)) {
+			lines.push(
+				m.admin_audit_task_model({ value: taskListText(after) || m.admin_audit_models_same() })
+			);
 		}
 		if (before.note !== after.note && typeof after.note === 'string' && after.note) {
 			lines.push(m.admin_audit_note({ value: after.note }));

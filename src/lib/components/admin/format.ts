@@ -101,12 +101,23 @@ export function providerLabel(provider: string): string {
 
 export type ModelLabel = { id: string; label: string };
 
-export function modelLabels(detail: {
-	models: ModelLabel[];
-	defaultModel: string;
-	defaultModelLabel: string;
-}): ModelLabel[] {
-	return [...detail.models, { id: detail.defaultModel, label: detail.defaultModelLabel }];
+// Models in one list, as the API allows.
+export const MAX_LISTED_MODELS = 5;
+
+/** The stored list of a feature in order; empty when it uses another list. */
+export const listOf = (first: string | null | undefined, fallbacks?: string[]): string[] =>
+	first ? [first, ...(fallbacks ?? [])] : [];
+
+export const modelListText = (models: ModelLabel[], ids: string[]): string =>
+	ids.map((id) => modelLabel(models, id)).join(', ');
+
+/** The list with the item at index moved one place up (-1) or down (1). */
+export function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
+	const target = index + by;
+	if (target < 0 || target >= list.length) return list;
+	const next = [...list];
+	[next[index], next[target]] = [next[target]!, next[index]!];
+	return next;
 }
 
 export function modelLabel(models: ModelLabel[], id: string): string {

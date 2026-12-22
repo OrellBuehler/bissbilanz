@@ -244,12 +244,39 @@ export function serverToolAllowanceOf(tools: Anthropic.ToolUnion[]): ServerToolA
 	return allowance;
 }
 
-// The SDK keeps the JSON body as error: { type: 'error', error: { type, message } }.
+// The SDK keeps the JSON body as error: { type: 'error', error: { type, message, details? } }.
+function apiErrorBody(error: InstanceType<typeof Anthropic.APIError> | undefined) {
+	const body = error?.error as
+		| { error?: { type?: unknown; message?: unknown; details?: { error_code?: unknown } | null } }
+		| undefined;
+	const { type, message, details } = body?.error ?? {};
+	return { type, message: typeof message === 'string' ? message : '', code: details?.error_code };
+}
+
+const SPEND_LIMIT_CODES = new Set(['enforced_spend_limit_reached', 'contract_spend_limit_reached']);
+
+/**
+ * The account cannot pay for calls: a billing error, the monthly cap of its tier (a 429 told apart
+ * by its code), or a limit set in the Console or used-up prepaid credit, both 400s that only their
+ * message names. https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap
+ */
+function isOutOfCredit(error: InstanceType<typeof Anthropic.APIError>): boolean {
+	const { type, message, code } = apiErrorBody(error);
+	return (
+		error.status === 402 ||
+		type === 'billing_error' ||
+		SPEND_LIMIT_CODES.has(code as string) ||
+		(error.status === 400 &&
+			/^(you have reached your specified (workspace )?API usage limits|your credit balance is too low)/i.test(
+				message
+			))
+	);
+}
+
 function errorTopic(
 	error: InstanceType<typeof Anthropic.APIError> | undefined
 ): ClaudeApiErrorTopic | undefined {
-	const body = error?.error as { error?: { message?: unknown } } | undefined;
-	const message = typeof body?.error?.message === 'string' ? body.error.message : '';
+	const { message } = apiErrorBody(error);
 	if (/prompt is too long/i.test(message)) return 'prompt_too_long';
 	if (/web_?fetch/i.test(message)) return 'web_fetch';
 	return undefined;
@@ -274,6 +301,9 @@ export function mapSdkError(error: unknown): ClaudeApiError | ClaudeAbortedError
 		});
 	if (error instanceof Anthropic.APIConnectionTimeoutError) return api('timeout', true, error);
 	if (error instanceof Anthropic.APIConnectionError) return api('connection', true, error);
+	if (error instanceof Anthropic.APIError && isOutOfCredit(error)) {
+		return api('credits_exhausted', false, error);
+	}
 	if (error instanceof Anthropic.RateLimitError) return api('rate_limited', true, error);
 	if (error instanceof Anthropic.InternalServerError) return api('server', true, error);
 	if (

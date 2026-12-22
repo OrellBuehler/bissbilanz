@@ -325,6 +325,95 @@ describe('a plain question', () => {
 	});
 });
 
+describe('fallback models', () => {
+	const noCredit = () =>
+		Anthropic.APIError.generate(
+			400,
+			{
+				type: 'error',
+				error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' }
+			},
+			undefined,
+			new Headers()
+		);
+	const overloaded = () =>
+		Anthropic.APIError.generate(
+			529,
+			{ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+			undefined,
+			new Headers({ 'retry-after': '20' })
+		);
+
+	it('answers with the next model, stores it and starts there while the first is paused', async () => {
+		const { resetPausesForTests } = await import('$lib/server/claude/fallback');
+		resetPausesForTests();
+		const user = await seedUser(db);
+		await db
+			.update(claudeAccess)
+			.set({ model: 'claude-opus-5-5', fallbackModels: ['claude-haiku-5-5'] })
+			.where(eq(claudeAccess.userId, user.id));
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([
+			message([thinkingBlock(), textBlock('First answer')], 'end_turn'),
+			overloaded(),
+			message([textBlock('Second answer')], 'end_turn'),
+			message([textBlock('Third answer')], 'end_turn')
+		]);
+		await send(user.id, conversation.id, 'First');
+		const second = await send(user.id, conversation.id, 'Second');
+		const third = await send(user.id, conversation.id, 'Third');
+		resetPausesForTests();
+
+		expect(fake.calls.map((call) => call.model)).toEqual([
+			'claude-opus-5-5',
+			'claude-opus-5-5',
+			'claude-haiku-5-5',
+			'claude-haiku-5-5'
+		]);
+		expect(await runOf(second.run.id)).toMatchObject({
+			status: 'completed',
+			model: 'claude-haiku-5-5'
+		});
+		expect(await runOf(third.run.id)).toMatchObject({
+			status: 'completed',
+			model: 'claude-haiku-5-5'
+		});
+		expect(fake.calls[1]!.messages[1]!.content).toEqual([
+			thinkingBlock(),
+			textBlock('First answer')
+		]);
+		expect(JSON.stringify(fake.calls[2]!.messages)).not.toContain('"thinking"');
+		expect(JSON.stringify(fake.calls[3]!.system)).toBe(JSON.stringify(fake.calls[2]!.system));
+		for (const call of fake.calls)
+			expect(messagesApiViolations(call.messages, call.tools)).toEqual([]);
+		const usage = await db.select().from(claudeUsage).orderBy(asc(claudeUsage.createdAt));
+		expect(usage.map((row) => row.status)).toEqual([
+			'succeeded',
+			'failed',
+			'succeeded',
+			'succeeded'
+		]);
+	});
+
+	it('without credit and without another provider the run fails after one call', async () => {
+		const { resetPausesForTests } = await import('$lib/server/claude/fallback');
+		resetPausesForTests();
+		const user = await seedUser(db);
+		await db
+			.update(claudeAccess)
+			.set({ model: 'claude-opus-5-5', fallbackModels: ['claude-haiku-5-5'] })
+			.where(eq(claudeAccess.userId, user.id));
+		const conversation = await newConversation(user.id);
+		const fake = fakeClaude([noCredit()]);
+		const accepted = await send(user.id, conversation.id);
+		resetPausesForTests();
+		expect(fake.calls).toHaveLength(1);
+		expect(await runOf(accepted.run.id)).toMatchObject({ status: 'failed', reason: 'api_error' });
+		const [usage] = await db.select().from(claudeUsage);
+		expect(usage).toMatchObject({ status: 'failed', errorCode: 'credits_exhausted', costUsd: 0 });
+	});
+});
+
 describe('tools', () => {
 	it('runs reads and writes through MCP, records the changes and never logs twice', async () => {
 		const user = await seedUser(db);

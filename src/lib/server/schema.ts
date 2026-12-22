@@ -106,6 +106,7 @@ export const adminAuditActionValues = [
 	'claude_access.revoke',
 	'claude_access.update',
 	'settings.claude_enabled',
+	'settings.claude_models',
 	'ai_model.create',
 	'ai_model.update',
 	'ai_model.delete'
@@ -992,9 +993,19 @@ export const claudeAccess = pgTable(
 		enabled: boolean('enabled').notNull().default(false),
 		// Null falls back to the default user budget from the environment.
 		monthlyBudgetUsd: numeric('monthly_budget_usd', { precision: 10, scale: 2, mode: 'number' }),
+		// The models the user may use, tried in this order: model, then fallbackModels. Null uses the
+		// admin's default list (app_settings) for both.
 		model: text('model'),
-		// The model of AI tasks and their replies; null uses model.
+		fallbackModels: text('fallback_models')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		// The same for AI tasks and their replies; null uses the chat list above.
 		taskModel: text('task_model'),
+		taskFallbackModels: text('task_fallback_models')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
 		grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
 		grantedAt: timestamp('granted_at', { withTimezone: true }),
 		note: text('note'),

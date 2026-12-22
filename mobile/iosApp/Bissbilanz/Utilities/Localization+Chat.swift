@@ -538,9 +538,11 @@ extension L10n {
         localized(
             "chat_privacy_body",
             en: "Your messages, the photos you attach and the diary data the assistant looks up to answer are sent "
-                + "to Anthropic to be processed by Claude. Chats stay until you delete them.",
+                + "to the provider of the AI model set up for your account to be processed: Anthropic for Claude, or "
+                + "OpenRouter and the provider of the chosen model. Chats stay until you delete them.",
             de: "Deine Nachrichten, angehängte Fotos und die Tagebuchdaten, die der Assistent für eine Antwort "
-                + "abruft, werden zur Verarbeitung durch Claude an Anthropic gesendet. Chats bleiben gespeichert, "
+                + "abruft, werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic "
+                + "für Claude, oder OpenRouter und der Anbieter des gewählten Modells. Chats bleiben gespeichert, "
                 + "bis du sie löschst."
         )
     }

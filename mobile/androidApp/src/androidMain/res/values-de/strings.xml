@@ -1565,7 +1565,7 @@
     <string name="settings_ai_task_auto_log_hint_claude">Ist dies deaktiviert, schlägt Claude dir Einträge zur Prüfung vor, bevor etwas eingetragen wird.</string>
     <string name="settings_ai_task_processor_claude">Claude (automatisch)</string>
     <string name="settings_ai_task_processor_claude_unavailable">Claude (nicht verfügbar)</string>
-    <string name="settings_ai_task_processor_claude_privacy">Mahlzeitbeschreibungen und Fotos werden zur Verarbeitung durch Claude an Anthropic gesendet.</string>
+    <string name="settings_ai_task_processor_claude_privacy">Mahlzeitbeschreibungen, Fotos und deine Antworten werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic für Claude, oder OpenRouter und der Anbieter des gewählten Modells.</string>
     <string name="settings_ai_task_processor_claude_unavailable_hint">Claude ist für dein Konto gerade nicht verfügbar. Erfasste Mahlzeiten warten, bis es wieder verfügbar ist, oder auf deinen KI-Assistenten.</string>
     <string name="settings_ai_task_processor_claude_remaining">Diesen Monat noch %1$s</string>
     <!-- Settings: water goal -->
@@ -1798,7 +1798,7 @@
     <string name="chat_suggestion_dinner">Schlag ein Abendessen vor, das zu meinen Zielen passt</string>
     <string name="chat_suggestion_log">Ich hatte eine Banane zum Frühstück</string>
     <string name="chat_privacy_title">Bevor du loslegst</string>
-    <string name="chat_privacy_text">Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden zur Verarbeitung durch Claude an Anthropic gesendet. Chats bleiben gespeichert, bis du sie löschst.</string>
+    <string name="chat_privacy_text">Deine Nachrichten, angehängte Fotos, das bisherige Gespräch und alle Tagebuchdaten, die der Assistent für die Antwort nachschlägt (das können alle deine Daten sein), werden zur Verarbeitung an den Anbieter des KI-Modells deines Kontos gesendet: Anthropic für Claude, oder OpenRouter und der Anbieter des gewählten Modells. Chats bleiben gespeichert, bis du sie löschst.</string>
     <string name="chat_privacy_ok">Verstanden</string>
     <string name="chat_action_needs_confirmation">Braucht deine Bestätigung</string>
     <string name="chat_action_approve">Bestätigen</string>

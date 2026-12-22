@@ -29,7 +29,9 @@ class AiTaskProcessorCardTest {
 
     private val claudeLabel = "Claude (automatic)"
     private val claudeUnavailableLabel = "Claude (unavailable)"
-    private val privacyNote = "Meal descriptions and photos are sent to Anthropic to be processed by Claude."
+    private val privacyNote =
+        "Meal descriptions, photos and your replies are sent to the provider of the AI model set up for " +
+            "your account to be processed: Anthropic for Claude, or OpenRouter and the provider of the chosen model."
     private val unavailableHint =
         "Claude is not available for your account right now. Queued meals wait until it is back or for your AI assistant."
 

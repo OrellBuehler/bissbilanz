@@ -38,6 +38,7 @@ import {
 	ClaudeGateError,
 	type ClaudeApiErrorTopic
 } from '$lib/server/claude/errors';
+import { resetPausesForTests } from '$lib/server/claude/fallback';
 import { MISSING_TOOL_RESULT } from '$lib/server/claude/chat/transcript';
 import { messagesApiViolations } from '../../helpers/messages-api';
 import {
@@ -60,6 +61,7 @@ const h = vi.hoisted(() => ({
 	appendRaw: vi.fn(),
 	ensurePromptSnapshot: vi.fn(),
 	storePromptSnapshot: vi.fn(),
+	buildPromptSnapshot: vi.fn(),
 	hydrate: vi.fn(),
 	connectMcp: vi.fn(),
 	buildActionPreview: vi.fn(),
@@ -68,7 +70,12 @@ const h = vi.hoisted(() => ({
 	parseToolInput: vi.fn(),
 	captureException: vi.fn(),
 	captureMessage: vi.fn(),
-	config: { model: 'claude-opus-5-5', effort: 'medium', maxIterations: 10 }
+	config: {
+		model: 'claude-opus-5-5',
+		effort: 'medium',
+		maxIterations: 10,
+		configured: true
+	}
 }));
 
 type Query = {
@@ -143,6 +150,10 @@ vi.mock('$lib/server/db', () => ({ getDB: () => db }));
 vi.mock('$lib/server/preferences', () => ({ getUserTimeZone: vi.fn() }));
 vi.mock('$lib/server/claude/call', () => ({ callClaude: h.callClaude }));
 vi.mock('$lib/server/claude/capability', () => ({ assertClaudeGates: h.assertClaudeGates }));
+vi.mock('$lib/server/claude/assistant-options', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/claude/assistant-options')>()),
+	loadAssistantOptions: async (userId: string) => ({ optionsOf: userId })
+}));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
 vi.mock('$lib/server/claude/chat/finalize', () => ({ finalizeRun: h.finalizeRun }));
 vi.mock('$lib/server/claude/chat/previews', () => ({
@@ -173,6 +184,7 @@ vi.mock('$lib/server/claude/chat/transcript', async (importOriginal) => ({
 	appendRaw: h.appendRaw,
 	ensurePromptSnapshot: h.ensurePromptSnapshot,
 	storePromptSnapshot: h.storePromptSnapshot,
+	buildPromptSnapshot: h.buildPromptSnapshot,
 	hydrate: h.hydrate
 }));
 
@@ -245,6 +257,11 @@ const snapshot = {
 	tools: [{ name: 'search_foods' }, { name: 'log_food' }],
 	fromPosition: 0
 };
+const fallbackSnapshot = (model: string) => ({
+	id: `snap-${model}`,
+	system: [{ type: 'text', text: `prompt of ${model}` }],
+	tools: [{ name: `tool of ${model}` }]
+});
 const FETCH_TOOL = { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 3 };
 const fetchSnapshot = (id: string, fromPosition = 0) => ({
 	...snapshot,
@@ -257,7 +274,7 @@ const EPHEMERAL = { type: 'ephemeral' };
 
 const fresh = () => ({
 	claimed: runRow() as ChatRun | null,
-	access: { model: null } as { model: string | null } | null,
+	access: { model: null } as { model: string | null; fallbackModels?: string[] } | null,
 	userLocale: 'en' as string | null,
 	context: { date: '2026-11-18', timezone: 'Europe/Zurich', locale: 'en' } as unknown,
 	resumedMessage: null as { parts: unknown[] } | null,
@@ -490,6 +507,7 @@ beforeEach(() => {
 	h.config.maxIterations = 10;
 	h.config.model = 'claude-opus-5-5';
 	resetWebFetchForTests();
+	resetPausesForTests();
 	for (const key of Object.keys(queriesAtEvent)) delete queriesAtEvent[key];
 	for (const key of Object.keys(txAtEvent)) delete txAtEvent[key];
 	for (const fn of [
@@ -505,6 +523,7 @@ beforeEach(() => {
 	stopReason.mockImplementation(() => stop);
 	h.getConversation.mockResolvedValue(conversation);
 	h.ensurePromptSnapshot.mockResolvedValue(snapshot);
+	h.buildPromptSnapshot.mockImplementation(async (model: string) => fallbackSnapshot(model));
 	h.loadRaw.mockImplementation(async () => [structuredClone(userTurn)]);
 	h.appendRaw.mockResolvedValue(undefined);
 	h.appendEvents.mockImplementation(async (_tx: unknown, _id: string, events: Event[]) => {
@@ -608,9 +627,6 @@ describe('starting a run', () => {
 		expect(h.loadRaw).toHaveBeenCalledWith(db, 'conv-1');
 		expect(h.hydrate).toHaveBeenCalledWith('user-1', [userTurn], expect.any(Map), 0);
 		expect(h.appendEvents.mock.invocationCallOrder[0]).toBeLessThan(
-			h.loadRaw.mock.invocationCallOrder[0]!
-		);
-		expect(h.loadRaw.mock.invocationCallOrder[0]).toBeLessThan(
 			h.ensurePromptSnapshot.mock.invocationCallOrder[0]!
 		);
 
@@ -2109,7 +2125,7 @@ describe('starting under the lease', () => {
 		expect(insertsOf(T.messages)).toEqual([]);
 		expect(updatesOf(T.runs)).toHaveLength(1);
 		expect(h.appendEvents).not.toHaveBeenCalled();
-		expect(h.loadRaw).not.toHaveBeenCalled();
+		expect(h.ensurePromptSnapshot).not.toHaveBeenCalled();
 		expect(h.connectMcp).not.toHaveBeenCalled();
 		expect(h.finalizeRun).not.toHaveBeenCalled();
 		expect(h.captureException).not.toHaveBeenCalled();
@@ -2838,6 +2854,136 @@ describe('model call retries', () => {
 		expect(h.callClaude).toHaveBeenCalledTimes(2);
 		expect(sleep).not.toHaveBeenCalled();
 		expect(finalized()).toEqual([completed]);
+	});
+});
+
+describe('fallback models', () => {
+	const FIRST = 'claude-opus-5-5';
+	const SECOND = 'claude-haiku-5-5';
+	const THIRD = 'claude-sonnet-5-5';
+	const noCredit = () =>
+		new ClaudeApiError({ kind: 'credits_exhausted', status: 402, retryable: false });
+	const overloaded = (retryAfterMs?: number) =>
+		new ClaudeApiError({ kind: 'server', status: 529, retryable: true, retryAfterMs });
+	const requests = () => h.callClaude.mock.calls.map(([options]) => options as CallOptions);
+	const modelsAsked = () => requests().map((request) => request.model);
+	const list = (...fallbackModels: string[]) => {
+		state.access = { model: FIRST, fallbackModels };
+	};
+
+	test('retries the first model once, then asks the next one with its own prompt', async () => {
+		list(SECOND);
+		script(overloaded(), overloaded(), message([text('From the second')]));
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, FIRST, SECOND]);
+		expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([RETRY_DELAYS_MS[0]]);
+		expect(h.assertClaudeGates).toHaveBeenCalledTimes(3);
+		expect(h.buildPromptSnapshot).toHaveBeenCalledExactlyOnceWith(SECOND, { optionsOf: 'user-1' });
+		expect(requests()[2]!.params).toMatchObject({
+			system: [{ text: `prompt of ${SECOND}` }],
+			tools: [{ name: `tool of ${SECOND}` }]
+		});
+		expect(h.hydrate.mock.calls.map(([, , , from]) => from)).toEqual([0, 0, 1]);
+		expect(textDeltas().map((event) => event.text)).toEqual(['From the second']);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('the conversation goes on with the model that answered, stored under the lease', async () => {
+		list(SECOND);
+		script(
+			overloaded(20_000),
+			message([toolUse('search_foods', { query: 'skyr' }, 'toolu_1')], 'tool_use'),
+			message([text('Done')])
+		);
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, SECOND, SECOND]);
+		expect(sleep).not.toHaveBeenCalled();
+		expect(h.storePromptSnapshot).toHaveBeenCalledExactlyOnceWith(
+			'conv-1',
+			SECOND,
+			{ ...fallbackSnapshot(SECOND), fromPosition: 1 },
+			1,
+			db
+		);
+		expect(updatesOf(T.runs).flatMap((set) => ('model' in set ? [set.model] : []))).toEqual([
+			FIRST,
+			SECOND
+		]);
+		expect(requests()[2]!.params.system).toMatchObject([{ text: `prompt of ${SECOND}` }]);
+		expect(finalized()).toEqual([completed]);
+	});
+
+	test('stores nothing when no model answers, and reports the failure worth a retry', async () => {
+		list(SECOND, THIRD);
+		script(
+			overloaded(20_000),
+			new ClaudeApiError({ kind: 'invalid_request', status: 400, retryable: false }),
+			new ClaudeGateError('user_budget_exhausted')
+		);
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, SECOND, THIRD]);
+		expect(h.storePromptSnapshot).not.toHaveBeenCalled();
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('without credit it asks no other model of the same provider', async () => {
+		list(SECOND);
+		script(noCredit());
+		await go();
+		expect(modelsAsked()).toEqual([FIRST]);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('the user budget is not a reason to switch', async () => {
+		list(SECOND);
+		script(new ClaudeGateError('user_budget_exhausted'));
+		await go();
+		expect(modelsAsked()).toEqual([FIRST]);
+		expect(finalized()).toEqual([failedWith('user_budget_exhausted')]);
+	});
+
+	test('a started answer is never continued by another model', async () => {
+		list(SECOND);
+		script(async (options) => {
+			options.stream.onText('Half an answer');
+			throw overloaded();
+		});
+		await go();
+		expect(modelsAsked()).toEqual([FIRST]);
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('a paused turn stays with its model', async () => {
+		list(SECOND);
+		script(
+			message([serverSearch('srv_1')], 'pause_turn'),
+			overloaded(),
+			overloaded(),
+			overloaded()
+		);
+		await go();
+		expect(new Set(modelsAsked())).toEqual(new Set([FIRST]));
+		expect(finalized()).toEqual([failedWith('api_error')]);
+	});
+
+	test('the next run starts on the fallback while the first choice is paused', async () => {
+		list(SECOND);
+		script(overloaded(20_000), message([text('One')]), message([text('Two')]));
+		await go();
+		await go();
+		expect(modelsAsked()).toEqual([FIRST, SECOND, SECOND]);
+		expect(h.ensurePromptSnapshot.mock.calls.map(([, model]) => model)).toEqual([FIRST, SECOND]);
+	});
+
+	test('checks the gates before it asks the next model', async () => {
+		list(SECOND);
+		script(async () => {
+			h.assertClaudeGates.mockRejectedValue(new ClaudeGateError('disabled'));
+			throw overloaded(20_000);
+		});
+		await go();
+		expect(modelsAsked()).toEqual([FIRST]);
+		expect(finalized()).toEqual([failedWith('disabled')]);
 	});
 });
 

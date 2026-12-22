@@ -23,7 +23,8 @@ export class ClaudeProcessorChangedError extends Error {
 	}
 }
 
-// credits_exhausted: the provider account has no credit left (OpenRouter 402); an admin has to top it up.
+// credits_exhausted: the provider account has no credit left or reached a spend limit; an admin has
+// to top it up or raise the limit.
 // no_provider: no provider serves the model within the routing rules (data collection denied, the
 // catalog price as max_price); an admin raises the model's prices or picks another model.
 export type ClaudeApiErrorKind =

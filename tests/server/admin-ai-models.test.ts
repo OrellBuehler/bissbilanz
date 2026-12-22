@@ -7,7 +7,8 @@ import { MIN_CONTEXT_TOKENS } from '$lib/server/claude/openrouter-models';
 const h = vi.hoisted(() => ({
 	invalidateModelCatalog: vi.fn(),
 	openrouter: { apiKey: undefined as string | undefined },
-	config: { model: 'claude-sonnet-5-5' }
+	config: { model: 'claude-sonnet-5-5' },
+	defaults: undefined as string[] | undefined
 }));
 
 const { db, queueResults, reset, getCalls } = createMockDB();
@@ -16,6 +17,9 @@ vi.mock('$lib/server/claude/catalog', () => ({
 	invalidateModelCatalog: h.invalidateModelCatalog
 }));
 vi.mock('$lib/server/claude/config', () => ({ claudeConfig: () => h.config }));
+vi.mock('$lib/server/claude/default-models', () => ({
+	getDefaultModels: async () => h.defaults ?? [h.config.model]
+}));
 vi.mock('$lib/server/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/server/env')>();
 	return {
@@ -773,7 +777,7 @@ describe('deleteAiModel', () => {
 		expect(error).toBeInstanceOf(ApiError);
 		expect(error).toMatchObject({
 			status: 409,
-			message: 'This model is the server default (CLAUDE_MODEL)'
+			message: 'This model is in the default list'
 		});
 		expect(callsOf('delete')).toEqual([]);
 		expect(insertedTables()).toEqual([]);
@@ -851,7 +855,7 @@ describe('the server default and long-prompt tiers', () => {
 		queueResults([[row()]]);
 		await expect(updateAiModel(db as never, ADMIN, ID, { enabled: false })).rejects.toMatchObject({
 			status: 409,
-			message: 'This model is the server default (CLAUDE_MODEL)'
+			message: 'This model is in the default list'
 		});
 		expect(callsOf('update')).toEqual([]);
 		expect(h.invalidateModelCatalog).not.toHaveBeenCalled();
