@@ -47,8 +47,8 @@ struct AdaptiveTDEECard: View {
     }
 }
 
-/// The estimated daily expenditure as the figure, the average intake as a bar
-/// against it, then the weekly rate.
+/// The estimated daily expenditure as the figure with its likely range, the
+/// average intake as a bar against it, then the weekly rate.
 private struct AdaptiveTDEEBody: View {
     let result: TDEEResult
 
@@ -58,6 +58,7 @@ private struct AdaptiveTDEEBody: View {
         VStack(alignment: .leading, spacing: 10) {
             if let tdee {
                 InsightHeadline(value: "\(tdee.rounded0)", caption: L10n.ledgerInsightKcalPerDayUnit)
+                LikelyRangeLine(low: result.rangeLow?.doubleValue, high: result.rangeHigh?.doubleValue)
             } else {
                 // Enough logged days for a trend, too few weigh-ins to divide by.
                 InsightEmptyState(message: L10n.insightsTdeeInsufficientWeightData)

@@ -121,6 +121,10 @@ extension CalendarDay {
 
 struct MaintenanceResponse: Codable {
     let maintenanceCalories: Double
+    /// The likely range of `maintenanceCalories`, nil without at least three
+    /// weigh-ins over a week. Absent from servers and copies before it.
+    var rangeLow: Double?
+    var rangeHigh: Double?
     let avgDailyCalories: Double
     let dailyDeficitSurplus: Double
     let weightChange: Double

@@ -15,7 +15,7 @@ struct NutritionInsightsTab: View {
         OmegaRatioCard(result: bundle.omega, references: references)
         DIIScoreCard(result: bundle.dii)
         TEFCard(result: bundle.tef)
-        ProteinDistributionCard(result: bundle.proteinDistribution)
+        ProteinPerDayCard(result: bundle.proteinPerDay)
         CalorieFrontLoadingCard(result: bundle.frontLoading)
         CalorieCyclingCard(result: bundle.calorieCycling)
         WeekdayWeekendCard(result: bundle.weekdayWeekend, rangeDays: rangeDays)

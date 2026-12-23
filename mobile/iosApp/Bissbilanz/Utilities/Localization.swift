@@ -4588,20 +4588,8 @@ enum L10n {
         localized("insights_avg_intake", en: "Avg intake", de: "Ø Aufnahme")
     }
 
-    static var insightsAvgPerMeal: String {
-        localized("insights_avg_per_meal", en: "avg per meal", de: "Ø pro Mahlzeit")
-    }
-
     static var insightsBetterSleep: String {
         localized("insights_better_sleep", en: "Better sleep", de: "Besserer Schlaf")
-    }
-
-    static func insightsCaffeineCutoff(_ a1: Int) -> String {
-        localized("insights_caffeine_cutoff", en: "Cut off at \(a1):00", de: "Grenze bei \(a1):00 Uhr")
-    }
-
-    static var insightsCaffeineNoCutoff: String {
-        localized("insights_caffeine_no_cutoff", en: "No clear cutoff found", de: "Keine klare Grenze gefunden")
     }
 
     static var insightsCaffeineSleepTitle: String {
@@ -4666,10 +4654,6 @@ enum L10n {
 
     static var insightsDiiTopContributors: String {
         localized("insights_dii_top_contributors", en: "Top contributors", de: "Hauptfaktoren")
-    }
-
-    static var insightsDistributionScore: String {
-        localized("insights_distribution_score", en: "distribution score", de: "Verteilungswert")
     }
 
     static func insightsDiversityBasedOn(_ a1: Int) -> String {
@@ -4802,10 +4786,6 @@ enum L10n {
 
     static var insightsMealTimingTitle: String {
         localized("insights_meal_timing_title", en: "Meal Timing", de: "Mahlzeitenzeitpunkt")
-    }
-
-    static var insightsMealsBelowThreshold: String {
-        localized("insights_meals_below_threshold", en: "meals below threshold", de: "Mahlzeiten unter Schwellenwert")
     }
 
     static func insightsMgPerDay(_ a1: Int) -> String {
@@ -4958,10 +4938,6 @@ enum L10n {
 
     static var insightsPreSleepWindowTitle: String {
         localized("insights_pre_sleep_window_title", en: "Pre-Sleep Eating Window", de: "Essfenster vor dem Schlafen")
-    }
-
-    static var insightsProteinDistributionTitle: String {
-        localized("insights_protein_distribution_title", en: "Protein Distribution", de: "Proteinverteilung")
     }
 
     static func insightsQualityOutOf10(_ a1: String) -> String {
