@@ -158,6 +158,29 @@ struct ChatConversationDetailResponse: Codable, Equatable, Sendable {
     let activeRun: ChatRun?
     let lastSeq: Int
     let capability: ChatCapability?
+    /// Messages waiting for the assistant, oldest first, not in `messages` yet.
+    /// Absent on older servers.
+    var queuedMessages: [ChatQueuedMessage]?
+}
+
+/// A message sent while the assistant was still busy. It waits on the server,
+/// which starts it by itself unless `holdReason` says it waits for the user.
+struct ChatQueuedMessage: Codable, Equatable, Sendable, Identifiable {
+    let id: String
+    var conversationId: String?
+    var text: String
+    var imageUrls: [String]
+    var holdReason: String?
+    var createdAt: String?
+}
+
+/// The 202 of `POST …/queue`: `queued` when the message waits, `message` and
+/// `run` when it started. `seq` is null when the id was already waiting.
+struct ChatMessageQueuedResponse: Codable, Equatable, Sendable {
+    var queued: ChatQueuedMessage?
+    var message: ChatMessage?
+    var run: ChatRun?
+    var seq: Int?
 }
 
 struct ChatMessageAcceptedResponse: Codable, Equatable, Sendable {
@@ -219,6 +242,7 @@ struct ChatEvent: Codable, Equatable, Sendable {
     var capability: ChatCapability?
     var code: String?
     var error: String?
+    var queued: ChatQueuedMessage?
 }
 
 // MARK: - Requests
@@ -271,6 +295,8 @@ enum ChatLimits {
     /// The user's messages a conversation takes (the server's
     /// `MAX_USER_MESSAGES_PER_CONVERSATION`); its byte caps are not known here.
     static let maxUserMessagesPerConversation = 40
+    /// Messages that can wait in a conversation.
+    static let maxQueuedMessages = 10
     static let maxTitleLength = 120
 
     /// Length as the server counts it: UTF-16 code units.

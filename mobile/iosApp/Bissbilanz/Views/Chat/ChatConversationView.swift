@@ -53,6 +53,10 @@ struct ChatConversationView: View {
         store.pending.filter { $0.conversationId == route.id }
     }
 
+    private var queued: [ChatQueuedMessage] {
+        isCurrent ? store.transcript.queued : []
+    }
+
     private var activeRun: ChatRun? {
         isCurrent ? store.transcript.activeRun : nil
     }
@@ -203,7 +207,7 @@ struct ChatConversationView: View {
                 privacyAcknowledged = true
             }
         }
-        if messages.isEmpty, pending.isEmpty {
+        if messages.isEmpty, pending.isEmpty, queued.isEmpty {
             ChatEmptyState(isEnabled: store.unavailableNotice == nil, onSelect: select)
         }
         ForEach(messages) { message in
@@ -215,6 +219,10 @@ struct ChatConversationView: View {
                 onRetry: retryAction(for: message)
             )
         }
+        if let thinking = thinkingText {
+            ChatThinkingRow(text: thinking)
+        }
+        queuedRows
         ForEach(pending) { message in
             ChatPendingMessageView(
                 message: message,
@@ -224,11 +232,20 @@ struct ChatConversationView: View {
                 onNewChat: { onOpen(store.moveToNewChat(message.id)) }
             )
         }
-        if let thinking = thinkingText {
-            ChatThinkingRow(text: thinking)
-        }
         if isCurrent, let notice = store.notice {
             ChatNoticeRow(notice: notice, onNewChat: { startNewChat(after: nil) })
+        }
+    }
+
+    private var queuedRows: some View {
+        ForEach(queued) { message in
+            ChatQueuedMessageView(
+                message: message,
+                isResending: store.resendingIds.contains(message.id),
+                onResend: { Task { await store.resendQueued(message.id) } },
+                onRemove: { Task { await store.removeQueued(message.id) } },
+                onNewChat: { onOpen(store.startNewChat(carrying: message.text)) }
+            )
         }
     }
 
@@ -236,7 +253,11 @@ struct ChatConversationView: View {
     private var scrollSignature: [Int] {
         let last = messages.last
         let lastText = last?.parts.last?.text?.count ?? 0
-        return [messages.count, last?.parts.count ?? 0, lastText, pending.count, thinkingText == nil ? 0 : 1]
+        let held = queued.filter { $0.holdReason != nil }.count
+        return [
+            messages.count, last?.parts.count ?? 0, lastText, pending.count, queued.count, held,
+            thinkingText == nil ? 0 : 1,
+        ]
     }
 
     /// The run works on something not on screen yet: before its first part,
@@ -354,7 +375,7 @@ struct ChatConversationView: View {
             message,
             isLast: message.id == messages.last?.id,
             run: activeRun,
-            hasPending: !pending.isEmpty,
+            hasPending: !pending.isEmpty || !queued.isEmpty,
             canSend: canCompose,
             userMessages: store.transcript.userMessageCount
         )

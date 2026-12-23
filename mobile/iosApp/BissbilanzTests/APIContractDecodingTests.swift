@@ -112,6 +112,8 @@ struct APIContractDecodingTests {
         entry("ChatConversationResponse", ChatConversationResponse.self),
         entry("ChatConversationDetailResponse", ChatConversationDetailResponse.self),
         entry("ChatMessageAcceptedResponse", ChatMessageAcceptedResponse.self),
+        entry("ChatQueuedMessage", ChatQueuedMessage.self),
+        entry("ChatMessageQueuedResponse", ChatMessageQueuedResponse.self),
         entry("ChatEventsResponse", ChatEventsResponse.self),
         // One event of the `text/event-stream` form, decoded from each `data` line.
         entry("ChatEvent", ChatEvent.self),
