@@ -88,9 +88,10 @@ medical questions. Re-check this answer before the chat ships in the Android app
 - **Data safety:** see above.
 - **Health apps declaration:** applies — the Android app integrates Health
   Connect (read and write weight and sleep, write nutrition, read exercise and
-  active calories burned). The declaration was submitted and approved on
-  2026-08-29. The app still makes no health
-  claims. If the permissions change, the declaration has to be refiled.
+  active calories burned). The declaration approved on 2026-08-29 named weight,
+  sleep and nutrition; whether it covers the workout permissions is open (see
+  `store/RELEASE.md`). The app still makes no health claims. If the
+  permissions change, the declaration has to be refiled.
 - **Target audience:** 18+ (or 13+; do NOT include under-13 — avoids Families
   policy requirements).
 - **News app:** No. **COVID-19 app:** No. **Government app:** No.
