@@ -89,6 +89,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
@@ -762,11 +763,11 @@ private fun formatStartLabel(
 private fun formatDateTime(instant: Instant): String {
     val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     val day =
-        local.date.dayOfMonth
+        local.date.day
             .toString()
             .padStart(2, '0')
     val month =
-        local.date.monthNumber
+        local.date.month.number
             .toString()
             .padStart(2, '0')
     return "$day.$month. ${formatTime(instant)}"
