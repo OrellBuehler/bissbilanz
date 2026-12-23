@@ -12,6 +12,7 @@
 	import SettingsSubheader from '$lib/components/settings/SettingsSubheader.svelte';
 	import { theme, setThemePreference, type ThemePreference } from '$lib/stores/theme.svelte';
 	import { SortableList, sortItems } from '@rodrigodagostino/svelte-sortable-list';
+	import { autoScroll } from '@rodrigodagostino/svelte-sortable-list/modules';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -274,9 +275,9 @@
 		toast.error((error as { error?: string })?.error ?? m.settings_save_failed());
 	};
 
-	const handleMealSort = (event: any) => {
-		const { draggedItemIndex, targetItemIndex } = event;
-		if (draggedItemIndex == null || targetItemIndex == null) return;
+	const handleMealSort = (event: SortableList.RootEvents['ondragend']) => {
+		const { draggedItemIndex, targetItemIndex, isCanceled } = event;
+		if (isCanceled || targetItemIndex === null || targetItemIndex === draggedItemIndex) return;
 		mealOrder = sortItems(mealOrder, draggedItemIndex, targetItemIndex);
 		const newOrder = mealOrder.map((mo) => mo.name);
 		savePreference('mealOrder', newOrder);
@@ -355,20 +356,20 @@
 				description={m.settings_meal_order_desc()}
 			/>
 			{#if prefsLoaded}
-				<SortableList.Root gap={0} ondrop={handleMealSort}>
+				<SortableList.Root gap={0} modules={[autoScroll()]} ondragend={handleMealSort}>
 					{#each mealOrder as meal, index (meal.id)}
 						{@const customMeal = meal.isDefault
 							? undefined
 							: mealTypes.find((mt) => mt.name === meal.name)}
 						<SortableList.Item id={meal.id} {index}>
 							<div class="flex min-h-12 items-center gap-2 border-b border-hairline bg-ground">
-								<SortableList.ItemHandle>
+								<SortableList.Handle>
 									<span
 										class="-ml-2 flex size-9 cursor-grab items-center justify-center text-ink-tertiary"
 									>
 										<GripVertical class="size-[18px]" />
 									</span>
-								</SortableList.ItemHandle>
+								</SortableList.Handle>
 								<span class="type-body min-w-0 flex-1 break-words text-ink">
 									{meal.isDefault ? mealLabel(meal.name) : meal.name}
 								</span>

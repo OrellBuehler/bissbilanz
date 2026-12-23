@@ -11,7 +11,7 @@
         "@hono/node-server": "^2.1.11",
         "@inlang/paraglide-js": "^3.4.0",
         "@modelcontextprotocol/sdk": "^1.32.3",
-        "@rodrigodagostino/svelte-sortable-list": "^2.2.6",
+        "@rodrigodagostino/svelte-sortable-list": "^3.2.0",
         "@sentry/sveltekit": "^11.20.0",
         "@zxing/browser": "^0.2.1",
         "@zxing/library": "^0.23.0",
@@ -597,7 +597,7 @@
 
     "@redocly/openapi-core": ["@redocly/openapi-core@1.34.19", "", { "dependencies": { "@redocly/ajv": "8.11.2", "@redocly/config": "0.22.0", "colorette": "1.4.0", "https-proxy-agent": "7.0.6", "js-levenshtein": "1.1.6", "js-yaml": "4.3.1", "minimatch": "5.1.9", "pluralize": "8.0.0", "yaml-ast-parser": "0.0.43" } }, "sha512-o/0VgsBXgwcY1lyeqcVtSGdTQAPnVggo0fbFVPlxl5XVDKUcVH0OLRqt3CbkwByT5FU305E0iE0O7MzThjDblw=="],
 
-    "@rodrigodagostino/svelte-sortable-list": ["@rodrigodagostino/svelte-sortable-list@2.2.6", "", { "peerDependencies": { "svelte": "^5.29.0" } }, "sha512-gKPKHTaP4VViIXuS46OVk5WXYEmzQp9kyOcVESaymI63gui7YnDBjEXkWUm5cmOrk1Ad5PhjE1yqKqd0UAsA5A=="],
+    "@rodrigodagostino/svelte-sortable-list": ["@rodrigodagostino/svelte-sortable-list@3.2.0", "", { "peerDependencies": { "svelte": "^5.29.0" } }, "sha512-uBWAcZJO4ISEfDHznmJRovgUEhQQonJYJbymjRN9ZkokB00ZVRmPhNw/CY3iaBySlojislB1sbEizSt0E0ZwTA=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.5.1", "", { "os": "android", "cpu": "arm" }, "sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ=="],
 
