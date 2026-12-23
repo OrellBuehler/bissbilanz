@@ -33,7 +33,7 @@ Then add this iOS-only paragraph before the closing "ONLY FOR YOU" / "NUR FÜR D
   MADE FOR iPHONE
   • Home-screen and lock-screen widgets for one-tap logging
   • Apple Watch app for logging on the go
-  • Apple Health: import weight and sleep, write back weight, sleep and nutrition
+  • Apple Health: import weight, sleep and workout calories, write back weight, sleep and nutrition
   • Fasting timer with Live Activity
   • Ask Siri to log food or check today's stats
   ```
@@ -44,7 +44,7 @@ Then add this iOS-only paragraph before the closing "ONLY FOR YOU" / "NUR FÜR D
   FÜR DAS iPHONE GEMACHT
   • Homescreen- und Sperrbildschirm-Widgets zum Loggen mit einem Tipp
   • Apple-Watch-App für unterwegs
-  • Apple Health: Gewicht und Schlaf importieren, Gewicht, Schlaf und Nährwerte zurückschreiben
+  • Apple Health: Gewicht, Schlaf und Trainingskalorien importieren, Gewicht, Schlaf und Nährwerte zurückschreiben
   • Fasten-Timer mit Live Activity
   • Mit Siri Essen loggen oder den Tagesstand abfragen
   ```
@@ -74,15 +74,15 @@ form, `store/play-data-safety.md`) before the release that ships it.
 Data used to track you: **none**.
 Data linked to you:
 
-| Data type                                                         | Purpose           | Notes                                                                                                                                                                                                                 |
-| ----------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name                                                              | App Functionality | From the sign-in provider                                                                                                                                                                                             |
-| Email address                                                     | App Functionality | From the sign-in provider; a relay address when Hide My Email is used                                                                                                                                                 |
-| User ID                                                           | App Functionality | The account identifier each linked provider uses for the user                                                                                                                                                         |
-| Health & Fitness                                                  | App Functionality | Food, weight, sleep logs; optional Apple Health (weight/sleep import; write of weight, sleep and, per nutrient the user opts into, nutrition)                                                                         |
-| Photos (user photos)                                              | App Functionality | Food/recipe photos, AI meal estimation                                                                                                                                                                                |
-| User content                                                      | App Functionality | Foods, recipes, notes                                                                                                                                                                                                 |
-| Diagnostics (Crash Data, Performance Data, Other Diagnostic Data) | App Functionality | Sentry. Linked via a persistent internal account identifier (not name or email); crash events also attach an on-device screenshot and view hierarchy of the screen in use, which can show food-log or account content |
+| Data type                                                         | Purpose           | Notes                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name                                                              | App Functionality | From the sign-in provider                                                                                                                                                                                                                 |
+| Email address                                                     | App Functionality | From the sign-in provider; a relay address when Hide My Email is used                                                                                                                                                                     |
+| User ID                                                           | App Functionality | The account identifier each linked provider uses for the user                                                                                                                                                                             |
+| Health & Fitness                                                  | App Functionality | Food, weight, sleep logs and daily activity calories; optional Apple Health (weight/sleep import; workouts and active energy read, kept as a daily calorie total; write of weight, sleep and, per nutrient the user opts into, nutrition) |
+| Photos (user photos)                                              | App Functionality | Food/recipe photos, AI meal estimation                                                                                                                                                                                                    |
+| User content                                                      | App Functionality | Foods, recipes, notes                                                                                                                                                                                                                     |
+| Diagnostics (Crash Data, Performance Data, Other Diagnostic Data) | App Functionality | Sentry. Linked via a persistent internal account identifier (not name or email); crash events also attach an on-device screenshot and view hierarchy of the screen in use, which can show food-log or account content                     |
 
 Sign-in providers: Infomaniak, Google and Sign in with Apple. Only the one the user picks is
 involved; where the provider supplies a profile picture (Infomaniak, Google), its URL is stored with
