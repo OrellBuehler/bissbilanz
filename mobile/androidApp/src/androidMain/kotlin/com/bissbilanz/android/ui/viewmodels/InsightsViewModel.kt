@@ -97,7 +97,9 @@ class InsightsViewModel(
     val calendarMonth: StateFlow<Int> =
         savedStateHandle.getStateFlow(
             KEY_CALENDAR_MONTH,
-            Clock.System.todayIn(TimeZone.currentSystemDefault()).monthNumber,
+            Clock.System
+                .todayIn(TimeZone.currentSystemDefault())
+                .month.number,
         )
 
     val calendarYear: StateFlow<Int> =
