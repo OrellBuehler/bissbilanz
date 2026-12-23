@@ -4,7 +4,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Test packages in the shape `crawler/lib/package-writer.ts` writes: a manifest plus uncompressed images. */
+/** Test packages in the shape of a big one: a manifest plus uncompressed images. */
 internal object BulkPackageFixtures {
     /** A tiny but valid lossy webp header, enough for [webp] sniffing and 400 x 400 dimension checks. */
     val webp: ByteArray =

@@ -29,7 +29,7 @@ jobs:
   # Path detection happens here instead of a workflow-level `paths:` filter: a
   # required check from a workflow that never starts stays "expected" forever
   # and blocks the PR. The gate job below always reports.
-  # The filter includes this file's own path (like codeql-swift.yml) so a change
+  # The filter includes this file's own path so a change
   # to the Xcode selection or build steps gets validated on the PR that makes it.
   changes:
     if: github.event_name == 'push' || github.event.pull_request.draft == false
