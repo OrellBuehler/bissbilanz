@@ -1,0 +1,623 @@
+{
+	"$comment": "Minutes by effort and calories above resting of one workout, against training-data/dist. A workout is `minutes` long (null: still running); the cardio sets of a strength workout are listed as they are stored, flattened.",
+	"implementations": {
+		"cardioMinutes": ["web", "kotlin"],
+		"sessionEnergy": ["web", "kotlin"]
+	},
+	"cases": [
+		{
+			"fn": "cardioMinutes",
+			"name": "unrated_run_is_hard_by_its_type",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 30,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "unrated_run_is_hard_by_its_type",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 300,
+				"met": 8.5
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "unrated_dance_is_moderate_by_its_type",
+			"input": {
+				"activity": "dancing",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 30,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "unrated_dance_is_moderate_by_its_type",
+			"input": {
+				"activity": "dancing",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 160,
+				"met": 5
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "easy_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 3,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 30,
+				"moderateMin": 0,
+				"hardMin": 0,
+				"source": "rating"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "easy_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 3,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 260,
+				"met": 7.5
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "moderate_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 6,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 30,
+				"hardMin": 0,
+				"source": "rating"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "moderate_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 6,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 332,
+				"met": 9.3
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "hard_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 7,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 30,
+				"source": "rating"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "hard_run",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": 7,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 400,
+				"met": 11
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "stroll_does_not_count",
+			"input": {
+				"activity": "walking",
+				"minutes": 60,
+				"distanceM": 3900,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "stroll_does_not_count",
+			"input": {
+				"activity": "walking",
+				"minutes": 60,
+				"distanceM": 3900,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 224,
+				"met": 3.8
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "walk_at_four_km_per_hour_counts",
+			"input": {
+				"activity": "walking",
+				"minutes": 60,
+				"distanceM": 4000,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 60,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "walk_without_distance_counts",
+			"input": {
+				"activity": "walking",
+				"minutes": 60,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 60,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "slow_hike_counts",
+			"input": {
+				"activity": "hiking",
+				"minutes": 60,
+				"distanceM": 3000,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 60,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "unknown_activity_counts_as_other",
+			"input": {
+				"activity": "underwater-hockey",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 30,
+				"hardMin": 0,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "unknown_activity_counts_as_other",
+			"input": {
+				"activity": "underwater-hockey",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"netKcal": 120,
+				"met": 4
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "less_than_a_minute_is_rounded",
+			"input": {
+				"activity": "running",
+				"minutes": 0.75,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 1,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "running_workout_has_no_result_yet",
+			"input": {
+				"activity": "running",
+				"minutes": null,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "running_workout_has_no_result_yet",
+			"input": {
+				"activity": "running",
+				"minutes": null,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "no_body_weight_no_calories",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": null,
+				"items": []
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 30,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "no_body_weight_no_calories",
+			"input": {
+				"activity": "running",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": null,
+				"items": []
+			},
+			"expected": null
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "lifting_alone_has_no_cardio",
+			"input": {
+				"activity": "strength",
+				"minutes": 60,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "bench",
+						"mode": "reps",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": null,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": null
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "lifting_alone_has_no_cardio",
+			"input": {
+				"activity": "strength",
+				"minutes": 60,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "bench",
+						"mode": "reps",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": null,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": {
+				"netKcal": 200,
+				"met": 3.5
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "cardio_inside_a_strength_workout",
+			"input": {
+				"activity": "strength",
+				"minutes": 60,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "bench",
+						"mode": "reps",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": null,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					},
+					{
+						"exerciseId": "running",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 1200,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					},
+					{
+						"exerciseId": "rowing",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							},
+							{
+								"status": "done",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							},
+							{
+								"status": "skipped",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 26,
+				"source": "rating"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "cardio_inside_a_strength_workout",
+			"input": {
+				"activity": "strength",
+				"minutes": 60,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "bench",
+						"mode": "reps",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": null,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					},
+					{
+						"exerciseId": "running",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 1200,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					},
+					{
+						"exerciseId": "rowing",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							},
+							{
+								"status": "done",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							},
+							{
+								"status": "skipped",
+								"seconds": 180,
+								"intensity": "hard",
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": {
+				"netKcal": 365,
+				"met": 5.57
+			}
+		},
+		{
+			"fn": "cardioMinutes",
+			"name": "cardio_never_takes_more_than_the_workout",
+			"input": {
+				"activity": "strength",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "running",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 3600,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": {
+				"easyMin": 0,
+				"moderateMin": 0,
+				"hardMin": 60,
+				"source": "type"
+			}
+		},
+		{
+			"fn": "sessionEnergy",
+			"name": "cardio_never_takes_more_than_the_workout",
+			"input": {
+				"activity": "strength",
+				"minutes": 30,
+				"distanceM": null,
+				"workoutEffort": null,
+				"bodyWeightKg": 80,
+				"items": [
+					{
+						"exerciseId": "running",
+						"mode": "cardio",
+						"sets": [
+							{
+								"status": "done",
+								"seconds": 3600,
+								"intensity": null,
+								"meters": null
+							}
+						]
+					}
+				]
+			},
+			"expected": {
+				"netKcal": 300,
+				"met": 8.5
+			}
+		}
+	]
+}

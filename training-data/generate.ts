@@ -89,12 +89,14 @@ const rulesSchema = z.strictObject({
 	weightStepKg: z.record(equipment, z.number().positive()),
 	cardio: z.strictObject({
 		hardFactor: z.number(),
+		easyUpToRating: z.number().int(),
 		hardFromRating: z.number().int(),
 		hardFromMet: met,
 		heartCoverage: z.number().max(1),
 		moderateFromHeartRate: z.number().max(1),
 		hardFromHeartRate: z.number().max(1),
 		strollBelowKmh: z.number(),
+		strollActivities: z.array(slug),
 		ratings: z.strictObject({
 			easy: z.number().int(),
 			moderate: z.number().int(),
@@ -164,6 +166,8 @@ for (const e of exercises) {
 }
 for (const pattern of Object.keys(rules.patterns))
 	if (!exercises.some((e) => e.pattern === pattern)) problem(`pattern ${pattern} is not used`);
+for (const id of rules.cardio.strollActivities)
+	if (!activities.some((a) => a.id === id)) problem(`strollActivities: unknown activity ${id}`);
 for (const a of activities) {
 	const { easy, moderate, hard } = a.metByEffort;
 	if (!(easy <= moderate && moderate <= hard)) problem(`${a.id}: MET values out of order`);

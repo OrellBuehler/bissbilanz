@@ -53,12 +53,14 @@
 	},
 	"cardio": {
 		"hardFactor": 2,
+		"easyUpToRating": 3,
 		"hardFromRating": 7,
 		"hardFromMet": 6,
 		"heartCoverage": 0.8,
 		"moderateFromHeartRate": 0.64,
 		"hardFromHeartRate": 0.77,
 		"strollBelowKmh": 4,
+		"strollActivities": ["walking", "treadmill"],
 		"ratings": { "easy": 3, "moderate": 5, "hard": 8 }
 	},
 	"strengthMet": 3.5
