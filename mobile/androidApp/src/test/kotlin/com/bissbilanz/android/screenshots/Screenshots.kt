@@ -12,8 +12,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import com.bissbilanz.android.R
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
@@ -35,13 +37,15 @@ private const val STABLE_POLLS = 3
 private val objectId = Regex("@[0-9a-f]+")
 
 /**
- * Waits until every one of [texts] is on screen, the semantics tree has stopped changing and two
- * captures in a row are the same pixels (charts and bars draw on a canvas without semantics).
+ * Waits until every one of [texts] is on screen, no search is still waiting for Open Food Facts,
+ * the semantics tree has stopped changing and two captures in a row are the same pixels (charts
+ * and bars draw on a canvas without semantics).
  * The app loads its data on background threads that Compose's idling does not see, and debounces
  * on the main looper, whose clock Robolectric only moves when asked: each poll moves it on with
  * real time.
  */
 fun ComposeContentTestRule.settle(vararg texts: String) {
+    val searchingOff = RuntimeEnvironment.getApplication().getString(R.string.food_search_off_searching)
     var last = ""
     var changed = emptyList<String>()
     var missing = texts.toList()
@@ -66,7 +70,7 @@ fun ComposeContentTestRule.settle(vararg texts: String) {
             previousFrame = emptyList()
         }
         last = tree
-        if (missing.isNotEmpty() || stable < STABLE_POLLS) continue
+        if (missing.isNotEmpty() || stable < STABLE_POLLS || shows(searchingOff)) continue
         val frame = frame()
         if (frame.size == previousFrame.size && frame.zip(previousFrame).all { (a, b) -> a.sameAs(b) }) return
         changed = listOf("pixels only")

@@ -128,7 +128,8 @@
 			swissOffered.length === 0 &&
 			external.off.length === 0 &&
 			!external.swissLoading &&
-			!external.offLoading
+			!external.offLoading &&
+			!external.offUnavailable
 	);
 
 	const selectedFood = $derived(selectedMatches.value[0]);
@@ -242,11 +243,15 @@
 							{/if}
 						</Command.Group>
 					{/if}
-					{#if external.offLoading || external.off.length > 0}
+					{#if external.offLoading || external.offUnavailable || external.off.length > 0}
 						<Command.Group heading={m.add_food_off_section()}>
 							{#if external.offLoading}
 								<p class="type-label px-2 py-3 text-ink-secondary" aria-live="polite">
 									{m.add_food_off_searching()}
+								</p>
+							{:else if external.offUnavailable}
+								<p class="type-label px-2 py-3 text-ink-secondary" aria-live="polite">
+									{m.add_food_off_unavailable()}
 								</p>
 							{:else}
 								{#each external.off as product (product.barcode)}

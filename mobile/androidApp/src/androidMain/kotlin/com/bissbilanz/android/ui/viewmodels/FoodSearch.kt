@@ -8,6 +8,7 @@ import com.bissbilanz.model.Food
 import com.bissbilanz.repository.FoodRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,8 +31,9 @@ internal enum class SwissSearch {
 /**
  * The debounced food search of the food pickers' view models, in the order the lists show it:
  * the user's own foods, the Swiss Food Composition Database (never holding them or Open Food
- * Facts up), then Open Food Facts when the own foods are few. Also the copy-on-use of an Open
- * Food Facts or Swiss hit.
+ * Facts up), then Open Food Facts when the own foods are few. Open Food Facts limits searches and
+ * bars search-as-you-type, so it is asked only after a second without typing, for three characters
+ * or more. Also the copy-on-use of an Open Food Facts or Swiss hit.
  */
 internal class FoodSearch(
     private val scope: CoroutineScope,
@@ -63,8 +65,14 @@ internal class FoodSearch(
     private val _offResults = MutableStateFlow<List<OpenFoodFactsProduct>>(emptyList())
     val offResults: StateFlow<List<OpenFoodFactsProduct>> = _offResults.asStateFlow()
 
+    /** True from when Open Food Facts is due to be asked, the wait for it included. */
     private val _isSearchingOff = MutableStateFlow(false)
     val isSearchingOff: StateFlow<Boolean> = _isSearchingOff.asStateFlow()
+
+    private val _offUnavailable = MutableStateFlow(false)
+
+    /** Open Food Facts could not be asked, so its group must not read as "nothing found". */
+    val offUnavailable: StateFlow<Boolean> = _offUnavailable.asStateFlow()
 
     private val _isResolvingOff = MutableStateFlow(false)
     val isResolvingOff: StateFlow<Boolean> = _isResolvingOff.asStateFlow()
@@ -94,13 +102,15 @@ internal class FoodSearch(
                     clear()
                     _swissResults.value = emptyList()
                     _isSearchingSwiss.value = false
-                    _offResults.value = emptyList()
+                    clearOff()
                     return@launch
                 }
                 // Searching from the first keystroke, so the debounce never shows the previous
                 // query's "no results". The previous results stay until the new ones arrive, so
                 // the list does not blink per keystroke.
                 _isSearching.value = true
+                // Runs from the keystroke beside the debounce, so only Open Food Facts waits for it.
+                val offWait = async { delay(OFF_DEBOUNCE_MS) }
                 delay(DEBOUNCE_MS)
                 val term = newQuery.trim()
                 val swissTerm = term.length >= 2
@@ -117,10 +127,13 @@ internal class FoodSearch(
                         }
                     _results.value = results
                     alsoSearch(newQuery)
-                    _isSearching.value = false
                     // Mirrors the web FoodPicker: only fall back to Open Food Facts
                     // when the user's own database has few matches.
                     val sparse = results.size < OFF_FALLBACK_THRESHOLD
+                    val askOff = openFoodFacts && sparse && term.length >= OFF_MIN_CHARS && !foodRepo.isOffline
+                    // Before the spinner stops, so the wait never shows as "no results".
+                    if (askOff) _isSearchingOff.value = true else clearOff()
+                    _isSearching.value = false
                     when {
                         swiss == SwissSearch.ALWAYS && swissTerm -> Unit
                         swiss == SwissSearch.WHEN_SPARSE && swissTerm && sparse -> launch { searchSwiss(newQuery, term) }
@@ -129,15 +142,19 @@ internal class FoodSearch(
                             _isSearchingSwiss.value = false
                         }
                     }
-                    if (openFoodFacts && sparse) {
-                        _isSearchingOff.value = true
+                    if (askOff) {
                         try {
-                            _offResults.value = foodRepo.searchOpenFoodFacts(newQuery)
+                            // Not join(): a keystroke can cancel the wait before this coroutine hears
+                            // of it, and only await() then throws instead of sending the old query.
+                            offWait.await()
+                            val found = foodRepo.searchOpenFoodFacts(term)
+                            _offResults.value = found.results
+                            _offUnavailable.value = found.unavailable == true
                         } finally {
                             _isSearchingOff.value = false
                         }
                     } else {
-                        _offResults.value = emptyList()
+                        offWait.cancel()
                     }
                 }
             }
@@ -165,9 +182,14 @@ internal class FoodSearch(
         _query.value = ""
         _results.value = emptyList()
         _swissResults.value = emptyList()
-        _offResults.value = emptyList()
         _isSearching.value = false
         _isSearchingSwiss.value = false
+        clearOff()
+    }
+
+    private fun clearOff() {
+        _offResults.value = emptyList()
+        _offUnavailable.value = false
         _isSearchingOff.value = false
     }
 
@@ -236,6 +258,8 @@ internal class FoodSearch(
 
     private companion object {
         const val DEBOUNCE_MS = 300L
+        const val OFF_DEBOUNCE_MS = 1_000L
+        const val OFF_MIN_CHARS = 3
         const val OFF_FALLBACK_THRESHOLD = 5
     }
 }

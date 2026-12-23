@@ -115,6 +115,24 @@ test('a search lists own foods, then the Swiss Food Composition Database, then O
 	expect(at('From catalog')).toBeLessThan(at('Apple juice'));
 });
 
+test('Open Food Facts is asked once typing rests, and a search it does not answer says so', async ({
+	page
+}) => {
+	const asked: (string | null)[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/openfoodfacts/search',
+		(route) => {
+			asked.push(new URL(route.request().url()).searchParams.get('q'));
+			return route.fulfill({ json: { results: [], unavailable: true } });
+		}
+	);
+	await page.getByPlaceholder('Search foods...').pressSequentially('zzzzz', { delay: 400 });
+	const panel = page.getByRole('tabpanel');
+	await expect(panel.getByText("Open Food Facts can't be reached right now.")).toBeVisible();
+	await expect(panel.getByRole('button', { name: 'Create food' })).toBeVisible();
+	expect(asked).toEqual(['zzzzz']);
+});
+
 test('the "+" of a Swiss food copies it into the foods and logs it', async ({ page }) => {
 	const egg = {
 		name: 'Egg, whole, raw',

@@ -100,13 +100,89 @@ extension BissbilanzAPI {
 
     struct OpenFoodFactsSearchResponse: Decodable {
         let results: [OpenFoodFactsSearchHit]
+        /// Open Food Facts did not answer the server, so `results` is empty or
+        /// an older answer. Absent on servers before 2.6.0.
+        let unavailable: Bool?
     }
 
-    func searchOpenFoodFacts(query: String, limit: Int = 10) async throws -> [OpenFoodFactsSearchHit] {
-        let response: OpenFoodFactsSearchResponse = try await get(
-            "/api/openfoodfacts/search",
-            params: ["q": query, "limit": "\(limit)"]
-        )
-        return response.results
+    /// `GET /api/openfoodfacts/search`. A refusal (our rate limit, a gateway
+    /// that cannot reach the server) leaves a breadcrumb and throws
+    /// `OpenFoodFactsLookupFailure.unavailable`, with the wait its
+    /// `Retry-After` asks for after a 429; any other status and an unreadable
+    /// answer are reported.
+    func searchOpenFoodFacts(query: String, limit: Int = 10) async throws -> OpenFoodFactsSearchResponse {
+        guard var components = URLComponents(string: "\(baseURL)/api/openfoodfacts/search") else {
+            throw APIError.badRequest("Invalid URL: /api/openfoodfacts/search")
+        }
+        components.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        guard let url = components.url else {
+            throw APIError.badRequest("Invalid URL: /api/openfoodfacts/search")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        ErrorReporter.addBreadcrumb("GET /api/openfoodfacts/search", category: "http")
+        let (data, response) = try await executeRequestData(request)
+        let status = response.statusCode
+        guard (200 ..< 300).contains(status) else {
+            guard [403, 429, 502, 503, 504].contains(status) else {
+                let error = APIError.serverError(status, String(data: data, encoding: .utf8))
+                ErrorReporter.capture(error, context: Self.errorContext(for: request, error: error))
+                throw error
+            }
+            ErrorReporter.addBreadcrumb(
+                "Open Food Facts search refused",
+                category: "openfoodfacts",
+                level: .warning,
+                data: ["status_code": status]
+            )
+            let retryAfter = status == 429
+                ? AiTaskRequestInProgress.retryDelay(header: response.value(forHTTPHeaderField: "Retry-After"))
+                : nil
+            throw OpenFoodFactsLookupFailure.unavailable(retryAfter: retryAfter)
+        }
+        do {
+            return try JSONDecoder().decode(OpenFoodFactsSearchResponse.self, from: data)
+        } catch {
+            let decodingError = APIError.decodingError(
+                error,
+                statusCode: status,
+                body: String(data: data, encoding: .utf8)
+            )
+            ErrorReporter.capture(decodingError, context: Self.errorContext(for: request, error: decodingError))
+            throw decodingError
+        }
+    }
+}
+
+/// What a food search shows of Open Food Facts.
+enum OpenFoodFactsSearchOutcome: Equatable {
+    /// Not asked, or superseded.
+    case absent
+    /// Open Food Facts did not answer and there is nothing to list: a quiet
+    /// line, never an alert.
+    case unavailable
+    case found([BissbilanzAPI.OpenFoodFactsSearchHit])
+
+    init(_ response: BissbilanzAPI.OpenFoodFactsSearchResponse) {
+        if response.results.isEmpty, response.unavailable == true {
+            self = .unavailable
+        } else {
+            self = .found(response.results)
+        }
+    }
+
+    var hits: [BissbilanzAPI.OpenFoodFactsSearchHit] {
+        if case let .found(hits) = self { return hits }
+        return []
+    }
+
+    /// Whether the group has rows or its line, so the search must not read as
+    /// having found nothing.
+    var showsGroup: Bool {
+        self == .unavailable || !hits.isEmpty
     }
 }

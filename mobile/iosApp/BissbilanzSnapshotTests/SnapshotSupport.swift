@@ -114,10 +114,17 @@ enum SnapshotRenderer {
     /// everything the screen shows, and fails if one still cuts content off.
     /// The render server refuses windows that tall, so a whole screen is drawn
     /// from its layers on the CPU (Ledger has no blur or glass it would miss).
-    static func screen(_ view: some View, style: UIUserInterfaceStyle, whole: Bool = false) async throws -> UIImage {
+    /// `after` holds the first draw back, for a screen that waits before it asks.
+    static func screen(
+        _ view: some View,
+        style: UIUserInterfaceStyle,
+        whole: Bool = false,
+        after delay: Duration = .zero
+    ) async throws -> UIImage {
         let scene = try windowScene()
         let controller = UIHostingController(rootView: view)
-        return try await draw(controller, in: scene, size: scene.screen.bounds.size, style: style, whole: whole)
+        let size = scene.screen.bounds.size
+        return try await draw(controller, in: scene, size: size, style: style, whole: whole, after: delay)
     }
 
     /// A block of views at the screen's width, as tall as it needs, without
@@ -144,7 +151,8 @@ enum SnapshotRenderer {
         in scene: UIWindowScene,
         size: CGSize,
         style: UIUserInterfaceStyle,
-        whole: Bool
+        whole: Bool,
+        after delay: Duration = .zero
     ) async throws -> UIImage {
         let animationsWereEnabled = UIView.areAnimationsEnabled
         UIView.setAnimationsEnabled(false)
@@ -162,6 +170,7 @@ enum SnapshotRenderer {
             window.isHidden = true
             window.rootViewController = nil
         }
+        try await Task.sleep(for: delay)
         var image = try await settledImage(of: window, fromLayers: whole)
         guard whole else { return image }
         for _ in 0 ..< growLimit {

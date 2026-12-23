@@ -5,10 +5,13 @@ import {
 	type SwissFoodProduct,
 	type SwissLang
 } from '$lib/services/food-service.svelte';
+import {
+	OFF_SEARCH_PAUSE_MS,
+	askOff,
+	offSearchTerm,
+	type OffProduct
+} from '$lib/services/off-search';
 import type { DexieFood } from '$lib/db/types';
-import type { components } from '$lib/api/generated/schema';
-
-export type OffProduct = components['schemas']['OpenFoodFactsProduct'];
 
 export type ExternalPick =
 	{ kind: 'swiss'; product: SwissFoodProduct } | { kind: 'off'; product: OffProduct };
@@ -18,13 +21,15 @@ export type ExternalHits = {
 	off: OffProduct[];
 	swissLoading: boolean;
 	offLoading: boolean;
+	offUnavailable: boolean;
 };
 
 export const NO_EXTERNAL_HITS: ExternalHits = {
 	swiss: [],
 	off: [],
 	swissLoading: false,
-	offLoading: false
+	offLoading: false,
+	offUnavailable: false
 };
 
 const MIN_QUERY_LENGTH = 2;
@@ -73,22 +78,13 @@ async function searchSwissHits(term: string, lang: SwissLang): Promise<SwissFood
 	}
 }
 
-async function searchOffHits(term: string): Promise<OffProduct[]> {
-	try {
-		const { data } = await foodService.searchOff(term);
-		return data?.results ?? [];
-	} catch (err) {
-		reportUnlessOffline(err, 'ingredient-sources.offSearch');
-		return [];
-	}
-}
-
 /**
- * Asks both sources for `term` after the debounce, each answering on its own so
- * the Swiss hits never wait for Open Food Facts. `onUpdate` gets the loading
- * state at once and then every answer; the returned function cancels the pending
- * or running search, after which `onUpdate` is not called again. A failed or
- * unavailable source answers with no hits.
+ * Asks both sources for `term`, each answering on its own so the Swiss hits
+ * never wait for Open Food Facts, which is asked later and not for two letters
+ * (`offSearchTerm`). `onUpdate` gets the loading state at once and then every
+ * answer; the returned function cancels the pending or running search, after
+ * which `onUpdate` is not called again. A failed or unavailable source answers
+ * with no hits; `offUnavailable` tells that apart from nothing found.
  */
 export function startExternalSearch(
 	term: string,
@@ -96,20 +92,33 @@ export function startExternalSearch(
 	onUpdate: (hits: ExternalHits) => void
 ): () => void {
 	let cancelled = false;
-	let hits: ExternalHits = { swiss: [], off: [], swissLoading: true, offLoading: true };
+	const offTerm = offSearchTerm(term, true);
+	let hits: ExternalHits = {
+		...NO_EXTERNAL_HITS,
+		swissLoading: true,
+		offLoading: offTerm !== null
+	};
 	const update = (patch: Partial<ExternalHits>) => {
 		if (cancelled) return;
 		hits = { ...hits, ...patch };
 		onUpdate(hits);
 	};
 	onUpdate(hits);
-	const timer = setTimeout(() => {
+	const swissTimer = setTimeout(() => {
 		void searchSwissHits(term, lang).then((swiss) => update({ swiss, swissLoading: false }));
-		void searchOffHits(term).then((off) => update({ off, offLoading: false }));
 	}, EXTERNAL_DEBOUNCE_MS);
+	const offTimer =
+		offTerm === null
+			? undefined
+			: setTimeout(() => {
+					void askOff(offTerm, 'ingredient-sources.offSearch').then(({ results, unavailable }) =>
+						update({ off: results, offLoading: false, offUnavailable: unavailable })
+					);
+				}, OFF_SEARCH_PAUSE_MS);
 	return () => {
 		cancelled = true;
-		clearTimeout(timer);
+		clearTimeout(swissTimer);
+		clearTimeout(offTimer);
 	};
 }
 

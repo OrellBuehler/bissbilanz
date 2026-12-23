@@ -25,7 +25,7 @@ struct FoodPicker: View {
 
     @State private var query = ""
     @State private var results: [Food] = []
-    @State private var offResults: [BissbilanzAPI.OpenFoodFactsSearchHit] = []
+    @State private var offOutcome = OpenFoodFactsSearchOutcome.absent
     @State private var swiss = SwissFoodResults()
     @State private var isSearching = false
     @State private var isSearchingOff = false
@@ -34,6 +34,8 @@ struct FoodPicker: View {
     @State private var errorMessage: String?
     @State private var searchTask: Task<Void, Never>?
     @State private var swissTask: Task<Void, Never>?
+    /// When the query last changed: Open Food Facts waits for a pause in typing.
+    @State private var typedAt = ContinuousClock.now
 
     /// A hit being copied into the user's foods: every row waits for it, so a second tap can't
     /// pick another food after the first one has closed the picker.
@@ -56,6 +58,7 @@ struct FoodPicker: View {
         .navigationTitle(L10n.selectFood)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: query) { _, newValue in
+            typedAt = ContinuousClock.now
             searchTask?.cancel()
             swissTask?.cancel()
             searchTask = Task {
@@ -84,7 +87,7 @@ struct FoodPicker: View {
                 .padding(.top, 12)
         } else if isSearching {
             LoadingView()
-        } else if results.isEmpty, swissShown.isEmpty, offResults.isEmpty, !isSearchingOff, !swiss.isLoading {
+        } else if results.isEmpty, swissShown.isEmpty, !offOutcome.showsGroup, !isSearchingOff, !swiss.isLoading {
             LedgerEmptyState(title: L10n.noResults, message: "\(L10n.noResults): \"\(query)\"")
                 .padding(.horizontal, Ledger.Metric.screenPadding)
                 .padding(.top, 12)
@@ -116,7 +119,7 @@ struct FoodPicker: View {
                 if allowsOpenFoodFacts {
                     swissSection(swissShown)
                 }
-                if isSearchingOff || !offResults.isEmpty {
+                if isSearchingOff || offOutcome.showsGroup {
                     openFoodFactsSection
                 }
             }
@@ -137,7 +140,7 @@ struct FoodPicker: View {
                     swissRow(product)
                 }
                 if products.isEmpty {
-                    SwissFoodStatusRow(text: L10n.swissFoodsSearching)
+                    FoodSourceStatusRow(text: L10n.swissFoodsSearching)
                 }
                 if let first = products.first {
                     SwissFoodAttribution(source: first.sourceName, url: SwissFoodSource.url(first.sourceUrl))
@@ -199,8 +202,10 @@ struct FoodPicker: View {
                 }
                 .ledgerListRow()
                 .listRowSeparator(.hidden)
+            } else if offOutcome == .unavailable {
+                FoodSourceStatusRow(text: L10n.openFoodFactsUnavailable)
             } else {
-                ForEach(offResults) { hit in
+                ForEach(FoodPickerSources.openFoodFacts(offOutcome.hits)) { hit in
                     Button {
                         Task { await pickFromOpenFoodFacts(hit) }
                     } label: {
@@ -263,7 +268,8 @@ struct FoodPicker: View {
     /// spinners, including the cancellation guards below — a superseded search can't switch off
     /// the flags its successor just turned on (guarded on the query still being the one in the
     /// field). The own foods come first; the Swiss group and Open Food Facts are asked once they
-    /// are in, on the number of foods the search found (`FoodPickerSources`).
+    /// are in, on the number of foods the search found (`FoodPickerSources`), Open Food Facts only
+    /// after a pause in typing (`OpenFoodFactsSearchRule`), which more typing cancels.
     private func search(_ query: String) async {
         defer {
             if query == self.query {
@@ -273,7 +279,7 @@ struct FoodPicker: View {
         }
         guard query.count >= 2 else {
             results = []
-            offResults = []
+            offOutcome = .absent
             swiss.clear()
             return
         }
@@ -283,15 +289,22 @@ struct FoodPicker: View {
         results = FoodPickerSources.pickable(found, excluding: excludingIds, dimension: dimension)
         isSearching = false
         searchSwiss(query, ownMatches: found.count)
-        guard FoodPickerSources.asksOpenFoodFacts(allowsExternal: allowsOpenFoodFacts, ownMatches: found.count) else {
-            offResults = []
+        offOutcome = .absent
+        guard FoodPickerSources.asksOpenFoodFacts(
+            allowsExternal: allowsOpenFoodFacts,
+            query: query,
+            isOnline: connectivity.isOnline,
+            ownMatches: found.count
+        ) else {
+            isSearchingOff = false
             return
         }
         isSearchingOff = true
-        offResults = []
-        let hits = await foodRepository.searchOpenFoodFacts(query: query)
+        try? await Task.sleep(until: typedAt.advanced(by: OpenFoodFactsSearchRule.typingPause), clock: .continuous)
         guard !Task.isCancelled, query == self.query else { return }
-        offResults = FoodPickerSources.openFoodFacts(hits)
+        let outcome = await foodRepository.searchOpenFoodFacts(query: query)
+        guard !Task.isCancelled, query == self.query else { return }
+        offOutcome = outcome
     }
 
     /// The Swiss group, in the app's language (`SwissFoodSource.language`) and beside Open Food

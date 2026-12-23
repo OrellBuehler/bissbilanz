@@ -241,7 +241,7 @@ fun AddFoodSheet(
                 Spacer(Modifier.height(Dimens.HeaderGap))
                 SearchRow(
                     query = query,
-                    onQuery = { viewModel.updateQuery(it, swiss = selectedTab != TAB_RECIPES) },
+                    onQuery = { viewModel.updateQuery(it, external = selectedTab != TAB_RECIPES) },
                     onScanBarcode = onScanBarcode,
                     placeholder =
                         stringResource(
@@ -666,13 +666,14 @@ private fun SearchResults(
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val offResults by viewModel.offResults.collectAsStateWithLifecycle()
     val isSearchingOff by viewModel.isSearchingOff.collectAsStateWithLifecycle()
+    val offUnavailable by viewModel.offUnavailable.collectAsStateWithLifecycle()
     val isResolvingOff by viewModel.isResolvingOff.collectAsStateWithLifecycle()
     val swissResults by viewModel.swissResults.collectAsStateWithLifecycle()
     val isSearchingSwiss by viewModel.isSearchingSwiss.collectAsStateWithLifecycle()
     val resolvingSwissId by viewModel.resolvingSwissId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     // A query typed on the Recipes tab did not ask the Swiss Food Composition Database.
-    LaunchedEffect(query) { viewModel.showSwissGroup() }
+    LaunchedEffect(query) { viewModel.showExternalGroups() }
     // A fresh result set starts at its top.
     LaunchedEffect(isSearching) {
         if (!isSearching) listState.scrollToItem(0)
@@ -683,7 +684,7 @@ private fun SearchResults(
             LedgerLoadingRow()
         }
 
-        !isSearching && !hasResults && !isSearchingOff && !isSearchingSwiss -> {
+        !isSearching && !hasResults && !offUnavailable && !isSearchingOff && !isSearchingSwiss -> {
             EmptyState(stringResource(R.string.food_search_no_results, query))
         }
 
@@ -709,6 +710,7 @@ private fun SearchResults(
                     openFoodFactsSection(
                         products = offResults,
                         isLoading = isSearchingOff,
+                        unavailable = offUnavailable,
                         enabled = !isResolvingOff,
                         onSelect = { product: OpenFoodFactsProduct ->
                             viewModel.selectOffProduct(product) { food -> picker.onExpand("food:${food.id}") }
